@@ -16,6 +16,7 @@ import net.minecraft.entity.IProjectile;
 import net.minecraft.entity.monster.EntityEnderman;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
+import net.minecraft.entity.projectile.EntityArrow;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.network.Packet;
@@ -31,7 +32,7 @@ import net.minecraft.world.World;
 import zairus.worldexplorer.archery.items.DartEffectHelper;
 import zairus.worldexplorer.archery.items.WEArcheryItems;
 
-public class EntityDart extends Entity implements IProjectile, IThrowableEntity, IEntitySyncData {
+public class EntityDart extends EntityArrow implements IProjectile, IThrowableEntity, IEntitySyncData {
     public int canBePickedUp;
     public int arrowShake;
     public Entity shootingEntity;
@@ -69,15 +70,15 @@ public class EntityDart extends Entity implements IProjectile, IThrowableEntity,
             this.canBePickedUp = 1;
         }
         this.setLocationAndAngles(shooter.posX, shooter.posY + (double)shooter.getEyeHeight(), shooter.posZ, shooter.rotationYaw, shooter.rotationPitch);
-        this.posX -= (double)(MathHelper.cos((float)(this.rotationYaw / 180.0f * (float)Math.PI)) * 0.16f);
-        this.posY -= (double)0.1f;
-        this.posZ -= (double)(MathHelper.sin((float)(this.rotationYaw / 180.0f * (float)Math.PI)) * 0.16f);
+        if (!ModConfig.riftExplorerBlowdartsFromScreenCenter) {
+            this.posX -= (double)(MathHelper.cos((float)(this.rotationYaw / 180.0f * (float)Math.PI)) * 0.16f);
+            this.posY -= (double)0.1f;
+            this.posZ -= (double)(MathHelper.sin((float)(this.rotationYaw / 180.0f * (float)Math.PI)) * 0.16f);
+        }
         this.setPosition(this.posX, this.posY, this.posZ);
         this.yOffset = 0.0f;
-        this.motionX = -MathHelper.sin((float)(this.rotationYaw / 180.0f * (float)Math.PI)) * MathHelper.cos((float)(this.rotationPitch / 180.0f * (float)Math.PI));
-        this.motionZ = MathHelper.cos((float)(this.rotationYaw / 180.0f * (float)Math.PI)) * MathHelper.cos((float)(this.rotationPitch / 180.0f * (float)Math.PI));
-        this.motionY = -MathHelper.sin((float)(this.rotationPitch / 180.0f * (float)Math.PI));
-        this.setThrowableHeading(this.motionX, this.motionY, this.motionZ, power * 1.5f, 1.0f);
+        Vec3 look = shooter.getLookVec();
+        this.setThrowableHeading(look.xCoord, look.yCoord, look.zCoord, power * 1.5f, 1.0f);
     }
 
     @Override
@@ -94,9 +95,9 @@ public class EntityDart extends Entity implements IProjectile, IThrowableEntity,
         y /= (double)length;
         z /= (double)length;
         float configuredInaccuracy = ModConfig.riftExplorerDartInaccuracy;
-        x += this.rand.nextGaussian() * (double)(this.rand.nextBoolean() ? -1 : 1) * (double)0.0075f * (double)configuredInaccuracy;
-        y += this.rand.nextGaussian() * (double)(this.rand.nextBoolean() ? -1 : 1) * (double)0.0075f * (double)configuredInaccuracy;
-        z += this.rand.nextGaussian() * (double)(this.rand.nextBoolean() ? -1 : 1) * (double)0.0075f * (double)configuredInaccuracy;
+        x += this.rand.nextGaussian() * (double)0.0075f * (double)configuredInaccuracy;
+        y += this.rand.nextGaussian() * (double)0.0075f * (double)configuredInaccuracy;
+        z += this.rand.nextGaussian() * (double)0.0075f * (double)configuredInaccuracy;
         this.motionX = x *= (double)velocity;
         this.motionY = y *= (double)velocity;
         this.motionZ = z *= (double)velocity;
@@ -129,7 +130,7 @@ public class EntityDart extends Entity implements IProjectile, IThrowableEntity,
     @Override
     public void onUpdate() {
         Block block;
-        super.onUpdate();
+        this.onEntityUpdate();
         if (this.prevRotationPitch == 0.0f && this.prevRotationYaw == 0.0f) {
             float horizontal = MathHelper.sqrt_double((double)(this.motionX * this.motionX + this.motionZ * this.motionZ));
             this.prevRotationYaw = this.rotationYaw = (float)(Math.atan2(this.motionX, this.motionZ) * 180.0 / Math.PI);
@@ -213,7 +214,11 @@ public class EntityDart extends Entity implements IProjectile, IThrowableEntity,
 
         if (this.getIsCritical()) {
             for (int i = 0; i < 1; ++i) {
-                this.worldObj.spawnParticle("crit", this.posX + this.motionX * (double)i / 4.0, this.posY + this.motionY * (double)i / 4.0, this.posZ + this.motionZ * (double)i / 4.0, -this.motionX, -this.motionY + 0.2, -this.motionZ);
+                this.spawnCriticalParticle(
+                        this.posX + this.motionX * (double)i / 4.0,
+                        this.posY + this.motionY * (double)i / 4.0,
+                        this.posZ + this.motionZ * (double)i / 4.0
+                );
             }
         }
 
@@ -307,14 +312,14 @@ public class EntityDart extends Entity implements IProjectile, IThrowableEntity,
         this.motionZ = (float)(hit.hitVec.zCoord - this.posZ);
         float motionLength = MathHelper.sqrt_double((double)(this.motionX * this.motionX + this.motionY * this.motionY + this.motionZ * this.motionZ));
         if (motionLength > 0.0f) {
-            this.posX -= this.motionX / (double)motionLength * (double)0.05f;
-            this.posY -= this.motionY / (double)motionLength * (double)0.05f;
-            this.posZ -= this.motionZ / (double)motionLength * (double)0.05f;
+            this.posX -= this.motionX / (double)motionLength * 0.05D;
+            this.posY -= this.motionY / (double)motionLength * 0.05D;
+            this.posZ -= this.motionZ / (double)motionLength * 0.05D;
         }
         this.playSound("random.bowhit", 1.0f, 1.2f / (this.rand.nextFloat() * 0.2f + 0.9f));
         this.inGround = true;
         this.arrowShake = 7;
-        this.setIsCritical(false);
+        this.critical = false;
         if (this.collisionBlock != null && this.collisionBlock.getMaterial() != Material.air) {
             this.collisionBlock.onEntityCollidedWithBlock(this.worldObj, this.blockX, this.blockY, this.blockZ, (Entity)this);
         }
@@ -410,6 +415,26 @@ public class EntityDart extends Entity implements IProjectile, IThrowableEntity,
 
     public boolean getIsCritical() {
         return this.critical;
+    }
+
+    private void spawnCriticalParticle(double x, double y, double z) {
+        if (!ModConfig.riftExplorerBlowdartsFromScreenCenter || !(this.shootingEntity instanceof EntityLivingBase)) {
+            this.worldObj.spawnParticle("crit", x, y, z, -this.motionX, -this.motionY + 0.2D, -this.motionZ);
+            return;
+        }
+        EntityLivingBase shooter = (EntityLivingBase)this.shootingEntity;
+        double dx = x - shooter.posX;
+        double dy = y - (shooter.posY + (double)shooter.getEyeHeight());
+        double dz = z - shooter.posZ;
+        double distanceSq = dx * dx + dy * dy + dz * dz;
+        if (distanceSq < 1.5625D) {
+            return;
+        }
+        if (distanceSq < 64.0D) {
+            this.worldObj.spawnParticle("crit", x, y, z, 0.0D, 0.0D, 0.0D);
+            return;
+        }
+        this.worldObj.spawnParticle("crit", x, y, z, -this.motionX, -this.motionY + 0.2D, -this.motionZ);
     }
 
     private void setDartStack(ItemStack stack) {

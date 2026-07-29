@@ -12,6 +12,8 @@
  */
 package zairus.worldexplorer.archery.client.renderer.entity;
 
+import com.voidsrift.riftflux.ModConfig;
+import com.voidsrift.riftflux.client.render.CenteredProjectileRenderHelper;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import net.minecraft.client.renderer.Tessellator;
@@ -27,6 +29,15 @@ extends Render {
     private static final ResourceLocation arrowTextures = new ResourceLocation("worldexplorer", "textures/model/dart_textures.png");
 
     public void doRender(EntityDart entity, double x, double y, double z, float p_76986_8_, float p_76986_9_) {
+        if (CenteredProjectileRenderHelper.shouldHide(
+                entity.shootingEntity,
+                ModConfig.riftExplorerBlowdartsFromScreenCenter,
+                x,
+                y,
+                z
+        )) {
+            return;
+        }
         GL11.glPushMatrix();
         this.bindTexture(arrowTextures);
         GL11.glTranslatef((float)((float)x), (float)((float)y), (float)((float)z));

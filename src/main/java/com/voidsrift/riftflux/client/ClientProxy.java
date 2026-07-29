@@ -39,6 +39,7 @@ import com.voidsrift.riftflux.util.RFPlantContext;
 import com.voidsrift.riftflux.tweaks.ladder.client.DoubleSidedLadderRenderer;
 import com.voidsrift.riftflux.tweaks.ladder.client.RFRenderIds;
 import com.voidsrift.riftflux.wheatfield.WheatfieldContent;
+import com.voidsrift.riftflux.sparklestone.SparklestoneContent;
 import cpw.mods.fml.common.Loader;
 import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.client.registry.RenderingRegistry;
@@ -235,6 +236,7 @@ public class ClientProxy extends CommonProxy {
         MinecraftForge.EVENT_BUS.register(new RiftExplorerSlingshotAmmoTooltipHandler());
         MinecraftForge.EVENT_BUS.register(new IceRodPlacementPreviewRenderer());
         com.voidsrift.riftflux.geostrata.client.GeoStrataDecoGenTextureEvents.bootstrap();
+        SparklestoneContent.initClient();
         FMLCommonHandler.instance().bus().register(new EyeOfCthulhuMusicHandler());
 
     }

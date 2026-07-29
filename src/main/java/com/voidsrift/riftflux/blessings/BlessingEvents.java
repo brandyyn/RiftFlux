@@ -566,7 +566,7 @@ public class BlessingEvents {
             event.ammount *= 0.67f;
         }
         if ("Mechanic".equals(blessing) && event.source != null && event.source.isExplosion()) {
-            event.ammount *= 0.75f;
+            event.ammount *= 1.0f - ModConfig.blessingMechanicExplosionDamageReductionPercent / 100.0f;
         }
         if ("Vampire".equals(blessing) && isInDirectSun(player)) {
             event.ammount *= 1.2f;

@@ -458,6 +458,17 @@ public final class BlessingHelper {
     }
 
     public static String getDescription(String blessing) {
+        if ("Mechanic".equals(blessing)) {
+            String key = getDescriptionKey(blessing);
+            String translated = StatCollector.translateToLocalFormatted(
+                    key,
+                    formatPercent(ModConfig.blessingMechanicExplosionDamageReductionPercent)
+            );
+            if (translated != null && !translated.isEmpty() && !key.equals(translated)) {
+                return translated;
+            }
+            return "";
+        }
         if ("Vampire".equals(blessing)) {
             String key = getDescriptionKey(blessing);
             String translated = StatCollector.translateToLocalFormatted(key, formatPercent(ModConfig.blessingVampireHealPercent));

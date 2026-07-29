@@ -16,6 +16,7 @@ import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.util.IIcon;
+import net.minecraft.util.MathHelper;
 import net.minecraft.world.World;
 import zairus.worldexplorer.archery.entity.EntitySpecialArrow;
 import zairus.worldexplorer.core.WorldExplorer;
@@ -138,6 +139,7 @@ public class LongBow extends WEItemRanged {
             }
         } else {
             arrow = new EntityArrow(world, player, pull * 2.5F);
+            alignWithSpawnPacketPrecision(arrow);
             if (pull == 1.0F) {
                 arrow.setIsCritical(true);
             }
@@ -158,6 +160,22 @@ public class LongBow extends WEItemRanged {
             return specialArrow;
         }
         return arrow;
+    }
+
+    private static void alignWithSpawnPacketPrecision(EntityArrow arrow) {
+        arrow.setPosition(
+                MathHelper.floor_double(arrow.posX * 32.0D) / 32.0D,
+                MathHelper.floor_double(arrow.posY * 32.0D) / 32.0D,
+                MathHelper.floor_double(arrow.posZ * 32.0D) / 32.0D
+        );
+        arrow.motionX = encodeSpawnVelocity(arrow.motionX);
+        arrow.motionY = encodeSpawnVelocity(arrow.motionY);
+        arrow.motionZ = encodeSpawnVelocity(arrow.motionZ);
+    }
+
+    private static double encodeSpawnVelocity(double velocity) {
+        double clamped = Math.max(-3.9D, Math.min(3.9D, velocity));
+        return (double)((int)(clamped * 8000.0D)) / 8000.0D;
     }
 
     public ItemStack onItemRightClick(ItemStack stack, World world, EntityPlayer player) {

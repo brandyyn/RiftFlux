@@ -201,6 +201,7 @@ public class RFEarlyMixins implements IFMLLoadingPlugin, IEarlyMixinLoader {
             mixins.add("early.MixinItemInWorldManager_LegacyBreakProgress");
         }
         if (cpw.mods.fml.relauncher.FMLLaunchHandler.side() == cpw.mods.fml.relauncher.Side.CLIENT) {
+            mixins.add("early.MixinRenderArrow_HideCenteredSpawn");
             mixins.add("early.MixinRender_NameTagBackground");
             mixins.add("early.MixinRendererLivingEntity_NameTagBloomExclusion");
             mixins.add("early.MixinRendererLivingEntity_PetKnockdown");

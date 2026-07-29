@@ -11,6 +11,8 @@
  */
 package zairus.worldexplorer.archery.client.renderer.entity;
 
+import com.voidsrift.riftflux.ModConfig;
+import com.voidsrift.riftflux.client.render.CenteredProjectileRenderHelper;
 import net.minecraft.client.renderer.Tessellator;
 import net.minecraft.client.renderer.entity.Render;
 import net.minecraft.entity.Entity;
@@ -24,6 +26,15 @@ extends Render {
     private static final ResourceLocation[] arrowTextures = new ResourceLocation[]{new ResourceLocation("worldexplorer", "textures/entity/arrow_stick.png"), new ResourceLocation("worldexplorer", "textures/entity/arrow_stone.png"), new ResourceLocation("worldexplorer", "textures/entity/arrow_flint.png"), new ResourceLocation("worldexplorer", "textures/entity/arrow_iron.png"), new ResourceLocation("worldexplorer", "textures/entity/arrow_diamond.png"), new ResourceLocation("worldexplorer", "textures/entity/arrow_obsidian.png")};
 
     public void doRender(EntitySpecialArrow arrow, double p_76986_2_, double p_76986_4_, double p_76986_6_, float p_76986_8_, float p_76986_9_) {
+        if (CenteredProjectileRenderHelper.shouldHide(
+                arrow.shootingEntity,
+                ModConfig.riftExplorerLongbowArrowsFromScreenCenter,
+                p_76986_2_,
+                p_76986_4_,
+                p_76986_6_
+        )) {
+            return;
+        }
         this.bindEntityTexture(arrow);
         GL11.glPushMatrix();
         GL11.glTranslatef((float)((float)p_76986_2_), (float)((float)p_76986_4_), (float)((float)p_76986_6_));

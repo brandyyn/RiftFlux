@@ -43,6 +43,7 @@ import com.voidsrift.riftflux.gokistats.GokiStatsContent;
 import com.voidsrift.riftflux.gravestone.GravestoneContent;
 import com.voidsrift.riftflux.wam.WAMContent;
 import com.voidsrift.riftflux.wheatfield.WheatfieldContent;
+import com.voidsrift.riftflux.sparklestone.SparklestoneContent;
 import com.voidsrift.riftflux.util.LegacyRegistryAliasHelper;
 import de.rinonline.korinrpg.Springmain;
 import de.sanandrew.mods.claysoldiers.util.ClaySoldiersMod;
@@ -86,6 +87,7 @@ public class riftflux {
     @EventHandler
     public void preInit(FMLPreInitializationEvent event) {
         ModConfig.init(event.getSuggestedConfigurationFile());
+        SparklestoneContent.preInit();
         ClaySoldiersMod.preInit(event);
         vortexContent.preInit(event);
         com.voidsrift.riftflux.placeditem.PlacedItemContent.init();

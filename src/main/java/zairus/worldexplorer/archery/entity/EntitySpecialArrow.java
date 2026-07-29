@@ -45,6 +45,7 @@ import net.minecraft.entity.IProjectile;
 import net.minecraft.entity.monster.EntityEnderman;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
+import net.minecraft.entity.projectile.EntityArrow;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
@@ -62,7 +63,7 @@ import zairus.worldexplorer.archery.items.SpecialArrow;
 import zairus.worldexplorer.archery.items.WEArcheryItems;
 
 public class EntitySpecialArrow
-extends Entity
+extends EntityArrow
 implements IProjectile, IThrowableEntity, IEntitySyncData {
     public int canBePickedUp;
     public int arrowShake;
@@ -78,7 +79,6 @@ implements IProjectile, IThrowableEntity, IEntitySyncData {
     private int ticksInAir;
     private double damage = 2.0;
     private int knockbackStrength;
-    private boolean critical;
     private int arrowType;
 
     public EntitySpecialArrow(World world) {
@@ -138,6 +138,11 @@ implements IProjectile, IThrowableEntity, IEntitySyncData {
         this.posX -= (double)(MathHelper.cos((float)(this.rotationYaw / 180.0f * (float)Math.PI)) * 0.16f);
         this.posY -= (double)0.1f;
         this.posZ -= (double)(MathHelper.sin((float)(this.rotationYaw / 180.0f * (float)Math.PI)) * 0.16f);
+        if (ModConfig.riftExplorerLongbowArrowsFromScreenCenter) {
+            this.posX = shooter.posX;
+            this.posY = shooter.posY + (double)shooter.getEyeHeight();
+            this.posZ = shooter.posZ;
+        }
         this.setPosition(this.posX, this.posY, this.posZ);
         this.yOffset = 0.0f;
         this.motionX = -MathHelper.sin((float)(this.rotationYaw / 180.0f * (float)Math.PI)) * MathHelper.cos((float)(this.rotationPitch / 180.0f * (float)Math.PI));
@@ -147,6 +152,7 @@ implements IProjectile, IThrowableEntity, IEntitySyncData {
     }
 
     protected void entityInit() {
+        super.entityInit();
     }
 
     public void setThrowableHeading(double p_70186_1_, double p_70186_3_, double p_70186_5_, float p_70186_7_, float p_70186_8_) {
@@ -192,7 +198,7 @@ implements IProjectile, IThrowableEntity, IEntitySyncData {
 
     public void onUpdate() {
         Block block;
-        super.onUpdate();
+        this.onEntityUpdate();
         if (this.prevRotationPitch == 0.0f && this.prevRotationYaw == 0.0f) {
             float f = MathHelper.sqrt_double((double)(this.motionX * this.motionX + this.motionZ * this.motionZ));
             this.prevRotationYaw = this.rotationYaw = (float)(Math.atan2(this.motionX, this.motionZ) * 180.0 / Math.PI);
@@ -308,9 +314,11 @@ implements IProjectile, IThrowableEntity, IEntitySyncData {
                     this.motionY = (float)(movingobjectposition.hitVec.yCoord - this.posY);
                     this.motionZ = (float)(movingobjectposition.hitVec.zCoord - this.posZ);
                     float f2 = MathHelper.sqrt_double((double)(this.motionX * this.motionX + this.motionY * this.motionY + this.motionZ * this.motionZ));
-                    this.posX -= this.motionX / (double)f2 * (double)0.05f;
-                    this.posY -= this.motionY / (double)f2 * (double)0.05f;
-                    this.posZ -= this.motionZ / (double)f2 * (double)0.05f;
+                    if (f2 > 0.0f) {
+                        this.posX -= this.motionX / (double)f2 * 0.05D;
+                        this.posY -= this.motionY / (double)f2 * 0.05D;
+                        this.posZ -= this.motionZ / (double)f2 * 0.05D;
+                    }
                     this.playSound("random.bowhit", 1.0f, 1.2f / (this.rand.nextFloat() * 0.2f + 0.9f));
                     this.inGround = true;
                     this.arrowShake = 7;
@@ -322,7 +330,11 @@ implements IProjectile, IThrowableEntity, IEntitySyncData {
             }
             if (this.getIsCritical()) {
                 for (i = 0; i < 4; ++i) {
-                    this.worldObj.spawnParticle("crit", this.posX + this.motionX * (double)i / 4.0, this.posY + this.motionY * (double)i / 4.0, this.posZ + this.motionZ * (double)i / 4.0, -this.motionX, -this.motionY + 0.2, -this.motionZ);
+                    this.spawnCriticalParticle(
+                            this.posX + this.motionX * (double)i / 4.0,
+                            this.posY + this.motionY * (double)i / 4.0,
+                            this.posZ + this.motionZ * (double)i / 4.0
+                    );
                 }
             }
             this.posX += this.motionX;
@@ -442,15 +454,32 @@ implements IProjectile, IThrowableEntity, IEntitySyncData {
     }
 
     public void setIsCritical(boolean p_70243_1_) {
-        if (this.critical == p_70243_1_) {
-            return;
-        }
-        this.critical = p_70243_1_;
-        EntitySyncHelper.sync(this);
+        super.setIsCritical(p_70243_1_);
     }
 
     public boolean getIsCritical() {
-        return this.critical;
+        return super.getIsCritical();
+    }
+
+    private void spawnCriticalParticle(double x, double y, double z) {
+        if (!ModConfig.riftExplorerLongbowArrowsFromScreenCenter
+                || !(this.shootingEntity instanceof EntityLivingBase)) {
+            this.worldObj.spawnParticle("crit", x, y, z, -this.motionX, -this.motionY + 0.2D, -this.motionZ);
+            return;
+        }
+        EntityLivingBase shooter = (EntityLivingBase)this.shootingEntity;
+        double dx = x - shooter.posX;
+        double dy = y - (shooter.posY + (double)shooter.getEyeHeight());
+        double dz = z - shooter.posZ;
+        double distanceSq = dx * dx + dy * dy + dz * dz;
+        if (distanceSq < 1.5625D) {
+            return;
+        }
+        if (distanceSq < 64.0D) {
+            this.worldObj.spawnParticle("crit", x, y, z, 0.0D, 0.0D, 0.0D);
+            return;
+        }
+        this.worldObj.spawnParticle("crit", x, y, z, -this.motionX, -this.motionY + 0.2D, -this.motionZ);
     }
 
     public int getArrowType() {
@@ -487,13 +516,13 @@ implements IProjectile, IThrowableEntity, IEntitySyncData {
 
     @Override
     public void rf$writeSyncData(NBTTagCompound tag) {
-        tag.setBoolean("Critical", this.critical);
+        tag.setBoolean("Critical", this.getIsCritical());
         tag.setInteger("ArrowType", this.arrowType);
     }
 
     @Override
     public void rf$readSyncData(NBTTagCompound tag) {
-        this.critical = tag.getBoolean("Critical");
+        this.setIsCritical(tag.getBoolean("Critical"));
         this.arrowType = this.normalizeArrowType(tag.getInteger("ArrowType"));
         this.arrowStack = new ItemStack((Item)WEArcheryItems.specialarrow, 1, this.arrowType);
     }

@@ -72,15 +72,20 @@ extends MessageToMessageCodec<FMLProxyPacket, AbstractPacket> {
 
     protected void encode(ChannelHandlerContext ctx, AbstractPacket msg, List<Object> out) throws Exception {
         ByteBuf buffer = Unpooled.buffer();
-        Class<?> clazz = msg.getClass();
-        if (!this.packets.contains(msg.getClass())) {
-            throw new NullPointerException("No Packet Registered for: " + msg.getClass().getCanonicalName());
+        try {
+            Class<?> clazz = msg.getClass();
+            if (!this.packets.contains(msg.getClass())) {
+                throw new NullPointerException("No Packet Registered for: " + msg.getClass().getCanonicalName());
+            }
+            byte discriminator = (byte)this.packets.indexOf(clazz);
+            buffer.writeByte((int)discriminator);
+            msg.encodeInto(ctx, buffer);
+            FMLProxyPacket proxyPacket = new FMLProxyPacket(buffer.copy(), (String)ctx.channel().attr(NetworkRegistry.FML_CHANNEL).get());
+            out.add(proxyPacket);
         }
-        byte discriminator = (byte)this.packets.indexOf(clazz);
-        buffer.writeByte((int)discriminator);
-        msg.encodeInto(ctx, buffer);
-        FMLProxyPacket proxyPacket = new FMLProxyPacket(buffer.copy(), (String)ctx.channel().attr(NetworkRegistry.FML_CHANNEL).get());
-        out.add(proxyPacket);
+        finally {
+            buffer.release();
+        }
     }
 
     protected void decode(ChannelHandlerContext ctx, FMLProxyPacket msg, List<Object> out) throws Exception {
@@ -105,7 +110,6 @@ extends MessageToMessageCodec<FMLProxyPacket, AbstractPacket> {
                 break;
             }
         }
-        out.add(pkt);
     }
 
     public void initialise() {

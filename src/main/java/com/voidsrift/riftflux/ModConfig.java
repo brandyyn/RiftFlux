@@ -181,6 +181,8 @@ public class ModConfig {
     public static float stickDamageBonus;
     public static boolean enableThornsArmorTweaks;
     public static float vanillaArrowInaccuracy;
+    public static boolean bowArrowsFromScreenCenter;
+    public static float centeredProjectileRenderDistance;
     public static float riftExplorerSpecialArrowInaccuracy;
     public static float riftExplorerDartInaccuracy;
     public static float riftExplorerPebbleInaccuracy;
@@ -439,6 +441,7 @@ public class ModConfig {
     public static int artifactActiveLightLevel;
     public static boolean artifactExclusiveActivation;
     public static int blessingNinjaInvisCooldownSeconds;
+    public static float blessingMechanicExplosionDamageReductionPercent;
     public static float blessingVampireHealPercent;
     public static boolean loseBlessingOnArtifactBreak;
     public static boolean artifactActivationAroundMonsters;
@@ -686,6 +689,8 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
     public static float riftExplorerSlingshotBaseDamage;
     public static String[] riftExplorerDisabledLongbowArrows;
     public static int riftExplorerLongbowDurability;
+    public static boolean riftExplorerLongbowArrowsFromScreenCenter;
+    public static boolean riftExplorerBlowdartsFromScreenCenter;
     public static int riftExplorerSlingshotDurability;
     public static int riftExplorerBoomerangDurability;
     public static String[] riftExplorerBoomerangImpactModifierItems;
@@ -1552,6 +1557,11 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
     public static int glowCarpetLightLevel;
     public static boolean randomizeGlowCarpetTextureOnPlacement;
     public static boolean randomizeGlowCarpetRotation;
+    public static int sparklestoneLightLevel;
+    public static boolean randomizeSparklestoneTextureOnPlacement;
+    public static boolean randomizeSparklestoneRotationOnPlacement;
+    public static int sparklestoneMinGlowLayers;
+    public static int sparklestoneMaxGlowLayers;
     public static int voidFluxLightLevel;
     public static boolean placeableGunpowderSetsFireBelow;
     public static boolean placeableGunpowderEmitsRedstone;
@@ -1986,6 +1996,22 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 0.0F,
                 100.0F,
                 "Inaccuracy passed to vanilla EntityArrow.setThrowableHeading. Vanilla bow default is 1.0; 0.0 removes random spread."
+        );
+
+        bowArrowsFromScreenCenter = config.getBoolean(
+                "BowArrowsFromScreenCenter",
+                "combat",
+                true,
+                "If true, arrows fired from normal bows start at the shooter's eye/crosshair center instead of vanilla's offset position."
+        );
+
+        centeredProjectileRenderDistance = config.getFloat(
+                "CenteredProjectileRenderDistance",
+                "combat",
+                1.5F,
+                0.0F,
+                16.0F,
+                "Distance in blocks a centered arrow, longbow arrow, or blowdart must travel before its model is rendered in first person. Set to 0 to render immediately."
         );
 
         riftExplorerSpecialArrowInaccuracy = config.getFloat(
@@ -4066,6 +4092,15 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 0,
                 3600,
                 "Cooldown in seconds before Ninja invisibility can be applied again."
+        );
+
+        blessingMechanicExplosionDamageReductionPercent = config.getFloat(
+                "BlessingMechanicExplosionDamageReductionPercent",
+                "Blessings",
+                50.0F,
+                0.0F,
+                100.0F,
+                "Percent of explosive damage prevented by the Mechanic blessing."
         );
 
         blessingVampireHealPercent = config.getFloat(
@@ -6554,7 +6589,7 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
         hotSpringsLavaLakesPerChunk = config.getInt(
                 "LavaLakesPerChunk",
                 "hotsprings",
-                8,
+                4,
                 0,
                 32,
                 "Underground lava-lake attempts per Hot Springs chunk."
@@ -7093,6 +7128,18 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 "riftexplorer",
                 true,
                 "Master switch for integrated Rift Explorer content."
+        );
+        riftExplorerLongbowArrowsFromScreenCenter = config.getBoolean(
+                "LongbowArrowsFromScreenCenter",
+                "riftexplorer",
+                true,
+                "If true, arrows fired from the Rift Explorer longbow start at the shooter's eye/crosshair center instead of the normal offset position."
+        );
+        riftExplorerBlowdartsFromScreenCenter = config.getBoolean(
+                "BlowdartsFromScreenCenter",
+                "riftexplorer",
+                true,
+                "If true, darts fired from the Rift Explorer blowpipe start at the shooter's eye/crosshair center instead of the original offset position."
         );
         riftExplorerEnablePebbleRecipes = config.getBoolean(
                 "EnablePebbleRecipes",
@@ -9009,7 +9056,7 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
         thrownPrimedTntSpinSpeed = config.getFloat(
                 "thrownPrimedTntSpinSpeed",
                 "general",
-                72.0F,
+                16.0F,
                 0.0F,
                 360.0F,
                 "Thrown primed TNT spin speed in degrees per tick. Minecraft normally runs at 20 ticks per second."
@@ -9593,6 +9640,40 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 true,
                 "If true, newly added Glow Carpet randomly chooses and stores one of four texture rotations."
         );
+
+        sparklestoneLightLevel = config.getInt(
+                "LightLevel",
+                "sparklestone",
+                7,
+                0,
+                15,
+                "Light level emitted by Sparklestone. Set to 0 for no emitted light; vanilla torch is 14 and glowstone block is 15."
+        );
+
+        randomizeSparklestoneTextureOnPlacement = config.getBoolean(
+                "RandomizeTextureOnPlacement",
+                "sparklestone",
+                true,
+                "If true, newly added Sparklestone randomly chooses a glow variant. If false, new placements choose a repeatable coordinate-based variant."
+        );
+
+        randomizeSparklestoneRotationOnPlacement = config.getBoolean(
+                "RandomizeRotationOnPlacement",
+                "sparklestone",
+                true,
+                "If true, newly added Sparklestone randomly rotates its glow overlays in 90-degree increments."
+        );
+
+        int[] sparklestoneGlowLayerRange = getIntRange(
+                "GlowLayerCountRange",
+                "sparklestone",
+                "1-8",
+                1,
+                8,
+                "Inclusive minimum-maximum number of distinct glow layers rendered on each Sparklestone block. Example: 2-4. Valid range: 1-8."
+        );
+        sparklestoneMinGlowLayers = sparklestoneGlowLayerRange[0];
+        sparklestoneMaxGlowLayers = sparklestoneGlowLayerRange[1];
 
         voidFluxLightLevel = config.getInt(
                 "VoidFluxLightLevel",
