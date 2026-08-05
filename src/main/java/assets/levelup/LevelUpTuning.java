@@ -10,7 +10,7 @@ import java.util.Locale;
 import java.util.Random;
 
 public final class LevelUpTuning {
-    private static final int NETWORK_VERSION = 3;
+    private static final int NETWORK_VERSION = 4;
     private static byte[] serverSnapshot;
 
     private LevelUpTuning() {
@@ -153,6 +153,7 @@ public final class LevelUpTuning {
         buf.writeInt(ClassBonus.skillNames.length);
         for (int classIndex = 0; classIndex < ClassBonus.getClassCount(); ++classIndex) {
             ByteBufUtils.writeUTF8String(buf, ClassBonus.getRawClassName(classIndex));
+            ByteBufUtils.writeUTF8String(buf, ClassBonus.getRawClassTooltipName(classIndex));
             buf.writeByte(ClassBonus.getBonusSources(classIndex));
             for (int skillIndex = 0; skillIndex < ClassBonus.skillNames.length; ++skillIndex) {
                 buf.writeInt(ClassBonus.getConfiguredBonus(classIndex, skillIndex));
@@ -236,16 +237,18 @@ public final class LevelUpTuning {
             return;
         }
         String[] classNames = new String[classCount];
+        String[] classTooltipNames = new String[classCount];
         int[] bonusSources = new int[classCount];
         int[][] bonuses = new int[classCount][skillCount];
         for (int classIndex = 0; classIndex < classCount; ++classIndex) {
             classNames[classIndex] = ByteBufUtils.readUTF8String(buf);
+            classTooltipNames[classIndex] = ByteBufUtils.readUTF8String(buf);
             bonusSources[classIndex] = buf.readUnsignedByte();
             for (int skillIndex = 0; skillIndex < skillCount; ++skillIndex) {
                 bonuses[classIndex][skillIndex] = buf.readInt();
             }
         }
-        ClassBonus.setConfiguredClasses(classNames, bonusSources, bonuses);
+        ClassBonus.setConfiguredClasses(classNames, classTooltipNames, bonusSources, bonuses);
 
         ModConfig.levelUpMiningOreBonusChancePerPointPercent = buf.readFloat();
         ModConfig.levelUpMiningBonusDropCount = buf.readInt();

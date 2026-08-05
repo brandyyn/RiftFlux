@@ -16,6 +16,9 @@ import gravestone.entity.monster.EntityWitherSkullCrawler;
 import gravestone.entity.monster.EntityZombieSkullCrawler;
 import gravestone.item.corpse.CorpseHelper;
 import gravestone.item.enums.EnumCorpse;
+import gravestone.structures.catacombs.CatacombsGenerator;
+import gravestone.structures.graves.SingleGraveGenerator;
+import gravestone.structures.memorials.MemorialGenerator;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.item.EntityItem;
 import net.minecraft.entity.monster.EntitySkeleton;
@@ -32,6 +35,8 @@ import net.minecraftforge.event.entity.living.LivingDeathEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.event.entity.player.PlayerDropsEvent;
 import net.minecraftforge.event.world.WorldEvent.Load;
+import net.minecraftforge.event.world.WorldEvent.Save;
+import net.minecraftforge.event.world.WorldEvent.Unload;
 
 public class GSEventsHandler {
    @SubscribeEvent(
@@ -117,8 +122,31 @@ public class GSEventsHandler {
    @SubscribeEvent
    public void worldLoading(Load event) {
       if (FMLCommonHandler.instance().getEffectiveSide().isServer()) {
+         if (event.world.provider.dimensionId == 0) {
+            MobHandler.clearCache();
+         }
          MobHandler.loadMobsSpawnTime(event.world);
          GravesLogger.setWorldDirectory(event.world.getSaveHandler().getWorldDirectory());
+      }
+   }
+
+   @SubscribeEvent
+   public void worldSaving(Save event) {
+      if (FMLCommonHandler.instance().getEffectiveSide().isServer()
+            && event.world.provider.dimensionId == 0) {
+         MobHandler.saveMobsSpawnTime(event.world);
+      }
+   }
+
+   @SubscribeEvent
+   public void worldUnloading(Unload event) {
+      if (FMLCommonHandler.instance().getEffectiveSide().isServer()
+            && event.world.provider.dimensionId == 0) {
+         MobHandler.saveMobsSpawnTime(event.world);
+         MobHandler.clearCache();
+         SingleGraveGenerator.clearStructureCache();
+         MemorialGenerator.clearStructureCache();
+         CatacombsGenerator.clearStructureCache();
       }
    }
 }

@@ -2,6 +2,7 @@ package invmod.common.entity.ai;
 
 //NOOB HAUS: File Done
 
+import com.voidsrift.riftflux.ModConfig;
 import invmod.common.mod_Invasion;
 import invmod.common.entity.EntityIMLiving;
 import invmod.common.entity.EntityIMZombie;
@@ -24,6 +25,9 @@ public class EntityAIAttackNexus extends EntityAIBase
 
   public boolean shouldExecute()
   {
+    if (ModConfig.invasionAllMobsCanDamageNexus) {
+      return false;
+    }
     if ((this.theEntity.attackTime == 0) && (this.theEntity.getAIGoal() == Goal.BREAK_NEXUS) && (this.theEntity.findDistanceToNexus() > 4.0D))
     {
       this.theEntity.attackTime = 5;

@@ -205,6 +205,10 @@ public abstract class EntityDestroyerBase extends EntityMob implements IMob {
         if (living == null || living.isDead || living == this || living instanceof EntityDestroyerBase || living instanceof EntityDestroyerProbe) {
             return false;
         }
+        EntityDestroyerHead head = this.findDestroyerHead();
+        if (head != null && head.isInvasionBoss() && !(living instanceof EntityPlayer)) {
+            return false;
+        }
         return true;
     }
 
@@ -258,8 +262,10 @@ public abstract class EntityDestroyerBase extends EntityMob implements IMob {
         if (this instanceof EntityDestroyerHead) {
             return (EntityDestroyerHead) this;
         }
-        List heads = this.worldObj.getEntitiesWithinAABB(EntityDestroyerHead.class, this.boundingBox.expand(192.0D, 192.0D, 192.0D));
-        for (Object obj : heads) {
+        for (Object obj : this.worldObj.loadedEntityList) {
+            if (!(obj instanceof EntityDestroyerHead)) {
+                continue;
+            }
             EntityDestroyerHead head = (EntityDestroyerHead) obj;
             if (!head.isDead && head.getUniqueWormId() == this.getUniqueWormId()) {
                 return head;

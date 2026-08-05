@@ -90,7 +90,27 @@ public class EntityDestroyerLaser extends EntityThrowable {
         if (entity == null || entity == this.getThrower()) {
             return false;
         }
+        EntityLivingBase thrower = this.getThrower();
+        if (thrower instanceof EntityDestroyerBase) {
+            EntityDestroyerHead head = ((EntityDestroyerBase) thrower).findDestroyerHead();
+            if (head != null && head.isInvasionBoss() && !(entity instanceof net.minecraft.entity.player.EntityPlayer)) {
+                return false;
+            }
+        } else if (thrower instanceof EntityDestroyerProbe
+                && ((EntityDestroyerProbe) thrower).isSpawnedByInvasionBoss()
+                && !(entity instanceof net.minecraft.entity.player.EntityPlayer)) {
+            return false;
+        }
         return !(entity instanceof EntityDestroyerBase) && !(entity instanceof EntityDestroyerProbe);
+    }
+
+    public boolean wasFiredByDestroyer(int wormId) {
+        EntityLivingBase thrower = this.getThrower();
+        if (thrower instanceof EntityDestroyerBase) {
+            return ((EntityDestroyerBase) thrower).getUniqueWormId() == wormId;
+        }
+        return thrower instanceof EntityDestroyerProbe
+                && ((EntityDestroyerProbe) thrower).getSpawnerWormId() == wormId;
     }
 
     public void setDamage(float damage) {

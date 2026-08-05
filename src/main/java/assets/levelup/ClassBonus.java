@@ -13,6 +13,7 @@ public final class ClassBonus {
     private static int bonusPoints = 20;
     private static int maxSkillPoints = 50;
     private static String[] classNames = new String[]{"None"};
+    private static String[] classTooltipNames = new String[]{""};
     private static int[] bonusSources = new int[]{0};
     private static int[][] configuredBonuses = new int[1][skillNames.length];
 
@@ -89,9 +90,11 @@ public final class ClassBonus {
 
     public static void configureBonuses(String[] profiles) {
         List<String> names = new ArrayList<String>();
+        List<String> tooltipNames = new ArrayList<String>();
         List<Integer> sources = new ArrayList<Integer>();
         List<int[]> bonusesByClass = new ArrayList<int[]>();
         names.add("None");
+        tooltipNames.add("");
         sources.add(0);
         bonusesByClass.add(new int[skillNames.length]);
 
@@ -109,6 +112,7 @@ public final class ClassBonus {
                     continue;
                 }
                 int[] bonuses = new int[skillNames.length];
+                String tooltipName = "";
                 int classBonusSources = defaultBuiltInBonus(name).getMask();
                 boolean explicitBonusSources = false;
                 String[] entries = profile.substring(equals + 1).split(",");
@@ -119,6 +123,10 @@ public final class ClassBonus {
                     }
                     String key = entry.substring(0, colon);
                     String value = entry.substring(colon + 1).trim();
+                    if (normalize(key).equals("tooltip") || normalize(key).equals("tooltipname")) {
+                        tooltipName = value;
+                        continue;
+                    }
                     if (normalize(key).equals("bonus")) {
                         if (!explicitBonusSources) {
                             classBonusSources = 0;
@@ -137,12 +145,14 @@ public final class ClassBonus {
                     }
                 }
                 names.add(name);
+                tooltipNames.add(tooltipName);
                 sources.add(classBonusSources);
                 bonusesByClass.add(bonuses);
             }
         }
 
         classNames = names.toArray(new String[names.size()]);
+        classTooltipNames = tooltipNames.toArray(new String[tooltipNames.size()]);
         bonusSources = new int[sources.size()];
         for (int index = 0; index < sources.size(); ++index) {
             bonusSources[index] = sources.get(index);
@@ -150,17 +160,21 @@ public final class ClassBonus {
         configuredBonuses = bonusesByClass.toArray(new int[bonusesByClass.size()][]);
     }
 
-    public static void setConfiguredClasses(String[] names, int[] sources, int[][] values) {
+    public static void setConfiguredClasses(String[] names, String[] tooltipNames, int[] sources, int[][] values) {
         int count = Math.min(Byte.MAX_VALUE, Math.min(names == null ? 0 : names.length, values == null ? 0 : values.length));
         if (count <= 0) {
             return;
         }
         classNames = new String[count];
+        classTooltipNames = new String[count];
         bonusSources = new int[count];
         configuredBonuses = new int[count][skillNames.length];
         classNames[0] = "None";
         for (int classIndex = 1; classIndex < count; ++classIndex) {
             classNames[classIndex] = names[classIndex] == null || names[classIndex].trim().length() == 0 ? "Class " + classIndex : names[classIndex];
+            classTooltipNames[classIndex] = tooltipNames != null && classIndex < tooltipNames.length && tooltipNames[classIndex] != null
+                    ? tooltipNames[classIndex]
+                    : "";
             bonusSources[classIndex] = sources != null && classIndex < sources.length ? sources[classIndex] & BonusType.ALL_MASK : 0;
             if (values[classIndex] == null) {
                 continue;
@@ -194,16 +208,45 @@ public final class ClassBonus {
         if (classIndex == 0) {
             return StatCollector.translateToLocal("class0.name");
         }
-        if (classIndex < BUILT_IN_NAMES.length
-                && (normalize(BUILT_IN_NAMES[classIndex]).equals(normalize(classNames[classIndex]))
-                || classIndex == 13 && normalize(classNames[classIndex]).equals("freelance"))) {
+        if (isBuiltInClass(classIndex)) {
             return StatCollector.translateToLocal("class" + classIndex + ".name");
         }
         return classNames[classIndex];
     }
 
+    public static String getClassTooltipName(int classIndex) {
+        if (classIndex <= 0 || classIndex >= classNames.length) {
+            return "";
+        }
+        if (classIndex < classTooltipNames.length && classTooltipNames[classIndex] != null
+                && classTooltipNames[classIndex].trim().length() > 0) {
+            return classTooltipNames[classIndex];
+        }
+        if (isBuiltInClass(classIndex)) {
+            String localizedTooltip = StatCollector.translateToLocal("class" + classIndex + ".tooltip");
+            int separator = localizedTooltip.indexOf(':');
+            if (separator < 0) {
+                separator = localizedTooltip.indexOf('\uFF1A');
+            }
+            if (separator > 0) {
+                return localizedTooltip.substring(0, separator).trim();
+            }
+        }
+        return getClassName(classIndex);
+    }
+
     public static String getRawClassName(int classIndex) {
         return classIndex >= 0 && classIndex < classNames.length ? classNames[classIndex] : "";
+    }
+
+    public static String getRawClassTooltipName(int classIndex) {
+        return classIndex >= 0 && classIndex < classTooltipNames.length ? classTooltipNames[classIndex] : "";
+    }
+
+    private static boolean isBuiltInClass(int classIndex) {
+        return classIndex > 0 && classIndex < BUILT_IN_NAMES.length
+                && (normalize(BUILT_IN_NAMES[classIndex]).equals(normalize(classNames[classIndex]))
+                || classIndex == 13 && normalize(classNames[classIndex]).equals("freelance"));
     }
 
     public static int getBonusSources(int classIndex) {

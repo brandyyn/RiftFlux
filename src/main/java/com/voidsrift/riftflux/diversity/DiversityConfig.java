@@ -1,0 +1,241 @@
+package com.voidsrift.riftflux.diversity;
+
+import diversity.utils.Economy;
+import net.minecraftforge.common.config.Configuration;
+
+import java.util.LinkedHashMap;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * RiftFlux-owned configuration for the integrated Diversity module.
+ *
+ * Property names intentionally match Diversity 1.6.1 so every original
+ * setting remains recognizable, but all values now live in riftflux.cfg.
+ */
+public final class DiversityConfig {
+    public static final String CATEGORY = "diversity";
+    public static final String ECONOMY_CATEGORY = "diversity.economy";
+
+    public static boolean enableDiversity;
+    public static boolean removeVanillaSpawnEgg;
+    public static int tickUntilRandomVillagerBecomesChief;
+
+    private static final Map<String, Integer> GENERATION_RATES = new LinkedHashMap<String, Integer>();
+    private static final Map<String, String> BIOME_GROUPS = new LinkedHashMap<String, String>();
+    private static final Map<String, String> BIOME_BLACKLISTS = new LinkedHashMap<String, String>();
+    private static final Map<String, Integer> BIOME_DEFAULT_WEIGHTS = new LinkedHashMap<String, Integer>();
+    private static final Map<String, String> BIOME_WEIGHT_RULES = new LinkedHashMap<String, String>();
+    private static final Set<Integer> STRUCTURE_DIMENSION_WHITELIST = new HashSet<Integer>();
+    private static final Set<Integer> STRUCTURE_DIMENSION_BLACKLIST = new HashSet<Integer>();
+    private static boolean allStructureDimensions;
+
+    static {
+        GENERATION_RATES.put("MAXDISTANCEBETWEENVILLAGES", 32);
+        GENERATION_RATES.put("MINDISTANCEBETWEENVILLAGES", 8);
+        GENERATION_RATES.put("MAXDISTANCEBETWEENSTRUCTURES", 32);
+        GENERATION_RATES.put("MINDISTANCEBETWEENSTRUCTURES", 8);
+        GENERATION_RATES.put("MAXDISTANCEBETWEENCAVES", 32);
+        GENERATION_RATES.put("MINDISTANCEBETWEENCAVES", 8);
+
+        BIOME_GROUPS.put("EGYPTIAN_PYRAMID", "2,17");
+        BIOME_GROUPS.put("AZTEC_PYRAMID", "21,22");
+        BIOME_GROUPS.put("CATACOMB", "4");
+        BIOME_GROUPS.put("WITCH_HUTT", "6");
+        BIOME_GROUPS.put("INN", "1");
+        BIOME_GROUPS.put("JUNGLE_VALLEY", "ALL");
+        BIOME_GROUPS.put("SHROOM_CAVE", "ALL");
+        BIOME_GROUPS.put("YETI_DEN", "13,140");
+        BIOME_GROUPS.put("SPIDER_DEN", "29");
+        BIOME_GROUPS.put("DWARVEN_CAVE", "ALL");
+        BIOME_GROUPS.put("APACHE_VILLAGE", "ALL");
+        BIOME_GROUPS.put("AZTEC_VILLAGE", "21");
+        BIOME_GROUPS.put("INUIT_VILLAGE", "12");
+        BIOME_GROUPS.put("SETTLED_VILLAGE", "1");
+        BIOME_GROUPS.put("ZULU_VILLAGE", "35");
+        BIOME_GROUPS.put("TIBETAN_VILLAGE", "3");
+        BIOME_GROUPS.put("EGYPTIAN_VILLAGE", "2");
+        BIOME_GROUPS.put("LAKESIDE_VILLAGE", "6");
+
+        for (String key : BIOME_GROUPS.keySet()) {
+            BIOME_BLACKLISTS.put(key, "");
+            BIOME_DEFAULT_WEIGHTS.put(key, 10);
+            BIOME_WEIGHT_RULES.put(key, "");
+        }
+        BIOME_DEFAULT_WEIGHTS.put("SHROOM_CAVE", 1);
+        BIOME_WEIGHT_RULES.put("SHROOM_CAVE", "type:JUNGLE=10,type:SWAMP=10");
+    }
+
+    private DiversityConfig() {
+    }
+
+    public static void sync(Configuration config) {
+        enableDiversity = config.getBoolean(
+                "EnableDiversity",
+                CATEGORY,
+                true,
+                "Enables RiftFlux's integrated Diversity module. Requires restart."
+        );
+        syncStructureDimensions(config);
+
+        syncGenerationRate(config, "MAXDISTANCEBETWEENVILLAGES");
+        syncGenerationRate(config, "MINDISTANCEBETWEENVILLAGES");
+        syncGenerationRate(config, "MAXDISTANCEBETWEENSTRUCTURES");
+        syncGenerationRate(config, "MINDISTANCEBETWEENSTRUCTURES");
+        syncGenerationRate(config, "MAXDISTANCEBETWEENCAVES");
+        syncGenerationRate(config, "MINDISTANCEBETWEENCAVES");
+
+        for (Map.Entry<String, String> entry : BIOME_GROUPS.entrySet()) {
+            String key = entry.getKey();
+            entry.setValue(config.getString(
+                    key,
+                    CATEGORY,
+                    entry.getValue(),
+                    "Biome whitelist for this Diversity structure group. Accepts ALL, biome IDs, id:<id>, name:<name>, and type:<BiomeDictionary type>. Requires restart."
+            ));
+            BIOME_BLACKLISTS.put(key, config.getString(
+                    key + "_BIOME_BLACKLIST",
+                    CATEGORY,
+                    BIOME_BLACKLISTS.get(key),
+                    "Biome blacklist; matching entries override the whitelist. Same selector syntax as the whitelist. Requires restart."
+            ));
+            BIOME_DEFAULT_WEIGHTS.put(key, config.getInt(
+                    key + "_WEIGHT",
+                    CATEGORY,
+                    BIOME_DEFAULT_WEIGHTS.get(key),
+                    0,
+                    1000000,
+                    "Base selection weight when this structure is allowed in a biome. Zero disables it."
+            ));
+            BIOME_WEIGHT_RULES.put(key, config.getString(
+                    key + "_BIOME_WEIGHTS",
+                    CATEGORY,
+                    BIOME_WEIGHT_RULES.get(key),
+                    "Comma-separated selector=weight overrides. Highest matching weight wins. Example: type:JUNGLE=10,type:SWAMP=10."
+            ));
+        }
+
+        tickUntilRandomVillagerBecomesChief = config.getInt(
+                "TICK_UNTIL_RANDOM_VILLAGER_BECOMES_CHIEF",
+                CATEGORY,
+                5000,
+                1,
+                Integer.MAX_VALUE,
+                "Original Diversity chief-selection chance denominator, checked every 70-119 ticks."
+        );
+        removeVanillaSpawnEgg = config.getBoolean(
+                "REMOVE_VANILLA_SPAWN_EGG",
+                CATEGORY,
+                true,
+                "Removes vanilla villager spawn egg ID 120, matching original Diversity behavior."
+        );
+        normalizeSpacingPair("MINDISTANCEBETWEENVILLAGES", "MAXDISTANCEBETWEENVILLAGES");
+        normalizeSpacingPair("MINDISTANCEBETWEENSTRUCTURES", "MAXDISTANCEBETWEENSTRUCTURES");
+        normalizeSpacingPair("MINDISTANCEBETWEENCAVES", "MAXDISTANCEBETWEENCAVES");
+    }
+
+    private static void syncStructureDimensions(Configuration config) {
+        String whitelist = config.getString(
+                "STRUCTURE_DIMENSION_WHITELIST",
+                CATEGORY,
+                "0",
+                "Dimensions where Diversity villages, surface structures, and caves may generate. Comma-separated IDs or ALL. Vanilla generation is unaffected."
+        );
+        String blacklist = config.getString(
+                "STRUCTURE_DIMENSION_BLACKLIST",
+                CATEGORY,
+                "",
+                "Dimensions where Diversity structures may never generate. Blacklist overrides whitelist."
+        );
+        STRUCTURE_DIMENSION_WHITELIST.clear();
+        STRUCTURE_DIMENSION_BLACKLIST.clear();
+        allStructureDimensions = parseDimensionList(whitelist, STRUCTURE_DIMENSION_WHITELIST);
+        parseDimensionList(blacklist, STRUCTURE_DIMENSION_BLACKLIST);
+    }
+
+    private static boolean parseDimensionList(String value, Set<Integer> dimensions) {
+        boolean all = false;
+        if (value == null) {
+            return false;
+        }
+        for (String part : value.split(",")) {
+            String token = part.trim();
+            if ("ALL".equalsIgnoreCase(token)) {
+                all = true;
+                continue;
+            }
+            try {
+                dimensions.add(Integer.valueOf(token));
+            } catch (NumberFormatException ignored) {
+            }
+        }
+        return all;
+    }
+
+    /**
+     * Economy prices reference vanilla Blocks and Items, so this must only run
+     * during normal FML pre-init, never while the early mixin loader is active.
+     */
+    public static void syncEconomy(Configuration config) {
+        Economy.syncPrices(config, ECONOMY_CATEGORY);
+        if (config.hasChanged()) {
+            config.save();
+        }
+    }
+
+    private static void syncGenerationRate(Configuration config, String key) {
+        int defaultValue = GENERATION_RATES.get(key);
+        GENERATION_RATES.put(key, config.getInt(
+                key,
+                CATEGORY,
+                defaultValue,
+                1,
+                4096,
+                "Original Diversity generation spacing in chunks. Maximum must be greater than minimum. Requires restart."
+        ));
+    }
+
+    private static void normalizeSpacingPair(String minimumKey, String maximumKey) {
+        int minimum = GENERATION_RATES.get(minimumKey);
+        int maximum = GENERATION_RATES.get(maximumKey);
+        if (maximum <= minimum) {
+            maximum = minimum == 4096 ? 4096 : minimum + 1;
+            if (maximum == minimum) {
+                minimum = Math.max(1, maximum - 1);
+            }
+            GENERATION_RATES.put(minimumKey, minimum);
+            GENERATION_RATES.put(maximumKey, maximum);
+        }
+    }
+
+    public static int getGenerationRate(String key) {
+        Integer value = GENERATION_RATES.get(key);
+        return value == null ? 1 : value;
+    }
+
+    public static String getBiomeGroup(String key) {
+        String value = BIOME_GROUPS.get(key);
+        return value == null ? "" : value;
+    }
+
+    public static String getBiomeBlacklist(String key) {
+        String value = BIOME_BLACKLISTS.get(key);
+        return value == null ? "" : value;
+    }
+
+    public static int getBiomeDefaultWeight(String key) {
+        Integer value = BIOME_DEFAULT_WEIGHTS.get(key);
+        return value == null ? 0 : value;
+    }
+
+    public static String getBiomeWeightRules(String key) {
+        String value = BIOME_WEIGHT_RULES.get(key);
+        return value == null ? "" : value;
+    }
+
+    public static boolean isStructureDimensionAllowed(int dimensionId) {
+        return !STRUCTURE_DIMENSION_BLACKLIST.contains(dimensionId)
+                && (allStructureDimensions || STRUCTURE_DIMENSION_WHITELIST.contains(dimensionId));
+    }
+}

@@ -51,6 +51,8 @@ public final class TerrariaContent {
     private static boolean preInited;
     private static boolean initialized;
     private static boolean clientInited;
+    private static boolean destroyerEntitiesRegistered;
+    private static boolean destroyerRenderersRegistered;
 
     private TerrariaContent() {
     }
@@ -62,6 +64,9 @@ public final class TerrariaContent {
         preInited = true;
 
         if (!ModConfig.enableTerraModule) {
+            if (isDestroyerRequiredByInvasion()) {
+                registerDestroyerEntities();
+            }
             return;
         }
 
@@ -141,15 +146,19 @@ public final class TerrariaContent {
         }
         clientInited = true;
 
-        if (!ModConfig.enableTerraModule) {
+        if (!ModConfig.enableTerraModule && !isDestroyerRequiredByInvasion()) {
             return;
         }
 
-        RenderingRegistry.registerEntityRenderingHandler(EntityDemonEye.class, new RenderDemonEye(new ModelDemonEye(), 0.5F));
-        RenderingRegistry.registerEntityRenderingHandler(EntityEyeOfCthulhu.class, new RenderEyeOfCthulhu(new ModelEyeOfCthulhu(), 0.5F));
-        RenderingRegistry.registerEntityRenderingHandler(EntityDestroyerBase.class, new RenderDestroyerSegment(new ModelDestroyer(true), 2.0F));
-        RenderingRegistry.registerEntityRenderingHandler(EntityDestroyerProbe.class, new RenderDestroyerSegment(new ModelDestroyer(false), 1.5F));
-        RenderingRegistry.registerEntityRenderingHandler(EntityDestroyerLaser.class, new RenderDestroyerLaser());
+        if (ModConfig.enableTerraModule) {
+            RenderingRegistry.registerEntityRenderingHandler(EntityDemonEye.class, new RenderDemonEye(new ModelDemonEye(), 0.5F));
+            RenderingRegistry.registerEntityRenderingHandler(EntityEyeOfCthulhu.class, new RenderEyeOfCthulhu(new ModelEyeOfCthulhu(), 0.5F));
+        }
+        registerDestroyerRenderers();
+
+        if (!ModConfig.enableTerraModule) {
+            return;
+        }
 
         ResourceLocation demonAltarTexture = new ResourceLocation(Constants.MODID, "textures/models/demon_altar.png");
         ResourceLocation hellForgeTexture = new ResourceLocation(Constants.MODID, "textures/models/hellforge.png");
@@ -180,10 +189,32 @@ public final class TerrariaContent {
     private static void registerEntities() {
         RiftFluxEntityRegistry.registerModEntity(EntityDemonEye.class, "DemonEye", riftflux.instance, 80, 3, true);
         RiftFluxEntityRegistry.registerModEntity(EntityEyeOfCthulhu.class, "EyeOfCthulhu", riftflux.instance, 128, 3, true);
+        registerDestroyerEntities();
+    }
+
+    private static void registerDestroyerEntities() {
+        if (destroyerEntitiesRegistered) {
+            return;
+        }
+        destroyerEntitiesRegistered = true;
         RiftFluxEntityRegistry.registerModEntity(EntityDestroyerHead.class, "DestroyerHead", riftflux.instance, 160, 3, true);
         RiftFluxEntityRegistry.registerModEntity(EntityDestroyerBody.class, "DestroyerBody", riftflux.instance, 160, 3, true);
         RiftFluxEntityRegistry.registerModEntity(EntityDestroyerProbe.class, "DestroyerProbe", riftflux.instance, 96, 3, true);
         RiftFluxEntityRegistry.registerModEntity(EntityDestroyerLaser.class, "DestroyerLaser", riftflux.instance, 96, 10, true);
+    }
+
+    private static void registerDestroyerRenderers() {
+        if (destroyerRenderersRegistered) {
+            return;
+        }
+        destroyerRenderersRegistered = true;
+        RenderingRegistry.registerEntityRenderingHandler(EntityDestroyerBase.class, new RenderDestroyerSegment(new ModelDestroyer(true), 2.0F));
+        RenderingRegistry.registerEntityRenderingHandler(EntityDestroyerProbe.class, new RenderDestroyerSegment(new ModelDestroyer(false), 1.5F));
+        RenderingRegistry.registerEntityRenderingHandler(EntityDestroyerLaser.class, new RenderDestroyerLaser());
+    }
+
+    private static boolean isDestroyerRequiredByInvasion() {
+        return ModConfig.enableInvasionModule && ModConfig.invasionFinalWaveEnabled;
     }
 
     private static void registerRecipes() {

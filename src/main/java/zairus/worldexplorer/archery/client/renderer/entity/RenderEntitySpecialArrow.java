@@ -29,6 +29,7 @@ extends Render {
         if (CenteredProjectileRenderHelper.shouldHide(
                 arrow.shootingEntity,
                 ModConfig.riftExplorerLongbowArrowsFromScreenCenter,
+                ModConfig.riftExplorerLongbowProjectileRenderDistance,
                 p_76986_2_,
                 p_76986_4_,
                 p_76986_6_

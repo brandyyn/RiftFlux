@@ -45,7 +45,7 @@ import cpw.mods.fml.common.gameevent.PlayerEvent;
 import cpw.mods.fml.common.gameevent.TickEvent;
 import cpw.mods.fml.common.registry.GameData;
 import cpw.mods.fml.relauncher.Side;
-import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Random;
 import java.util.UUID;
@@ -63,7 +63,6 @@ import net.minecraft.item.ItemDye;
 import net.minecraft.item.ItemHoe;
 import net.minecraft.item.ItemStack;
 import net.minecraft.tileentity.TileEntityFurnace;
-import net.minecraft.world.IBlockAccess;
 import net.minecraft.world.World;
 import net.minecraftforge.common.ForgeHooks;
 import net.minecraftforge.common.IPlantable;
@@ -74,7 +73,7 @@ public final class FMLEventHandler {
     private static final UUID sneakID = UUID.fromString("a4dc0b04-f78a-43f6-8805-5ebfbab10b18");
     private static final int maxFurnaceCookTime = 200;
     public static final FMLEventHandler INSTANCE = new FMLEventHandler();
-    private List<IPlantable> blackListedCrops;
+    private HashSet<IPlantable> blackListedCrops;
 
     private FMLEventHandler() {
     }
@@ -126,17 +125,17 @@ public final class FMLEventHandler {
             IAttributeInstance atinst = player.getEntityAttribute(SharedMonsterAttributes.movementSpeed);
             skill = FMLEventHandler.getSkill(player, 6);
             if (skill != 0) {
-                AttributeModifier mod = new AttributeModifier(
-                        speedID,
-                        "SprintingSkillSpeed",
-                        (double)((float)skill * ModConfig.levelUpAthleticsSprintSpeedPercentPerPoint / 100.0F),
-                        2
-                );
+                AttributeModifier mod = atinst.getModifier(speedID);
                 if (player.isSprinting()) {
-                    if (atinst.getModifier(speedID) == null) {
-                        atinst.applyModifier(mod);
+                    if (mod == null) {
+                        atinst.applyModifier(new AttributeModifier(
+                                speedID,
+                                "SprintingSkillSpeed",
+                                (double)((float)skill * ModConfig.levelUpAthleticsSprintSpeedPercentPerPoint / 100.0F),
+                                2
+                        ));
                     }
-                } else if (atinst.getModifier(speedID) != null) {
+                } else if (mod != null) {
                     atinst.removeModifier(mod);
                 }
                 if (player.fallDistance > 0.0f) {
@@ -148,17 +147,17 @@ public final class FMLEventHandler {
                 }
             }
             if ((skill = FMLEventHandler.getSkill(player, 8)) != 0) {
-                AttributeModifier mod = new AttributeModifier(
-                        sneakID,
-                        "SneakingSkillSpeed",
-                        (double)((float)skill * ModConfig.levelUpSneakingSpeedPercentPerPoint / 100.0F),
-                        2
-                );
+                AttributeModifier mod = atinst.getModifier(sneakID);
                 if (player.isSneaking()) {
-                    if (atinst.getModifier(sneakID) == null) {
-                        atinst.applyModifier(mod);
+                    if (mod == null) {
+                        atinst.applyModifier(new AttributeModifier(
+                                sneakID,
+                                "SneakingSkillSpeed",
+                                (double)((float)skill * ModConfig.levelUpSneakingSpeedPercentPerPoint / 100.0F),
+                                2
+                        ));
                     }
-                } else if (atinst.getModifier(sneakID) != null) {
+                } else if (mod != null) {
                     atinst.removeModifier(mod);
                 }
             }
@@ -170,15 +169,27 @@ public final class FMLEventHandler {
         int posY = (int)player.posY;
         int posZ = (int)player.posZ;
         int dist = range / 2 + 2;
-        for (int x = posX - dist; x < posX + dist + 1; ++x) {
-            block1: for (int z = posZ - dist; z < posZ + dist + 1; ++z) {
-                for (int y = posY - dist; y < posY + dist + 1; ++y) {
-                    Block soil;
-                    if (!world.isAirBlock(x, y + 1, z)) continue;
-                    Block block = world.getBlock(x, y, z);
-                    if (!(block instanceof IPlantable) || this.blackListedCrops.contains(block) || (soil = world.getBlock(x, y - 1, z)).isAir((IBlockAccess)world, x, y - 1, z) || !soil.canSustainPlant((IBlockAccess)world, x, y - 1, z, ForgeDirection.UP, (IPlantable)block)) continue block1;
-                    ItemDye.applyBonemeal((ItemStack)new ItemStack(Items.dye, 1, 15), (World)world, (int)x, (int)y, (int)z, (EntityPlayer)player);
-                    continue block1;
+        int minY = posY - dist;
+        int maxY = posY + dist;
+        for (int x = posX - dist; x <= posX + dist; x++) {
+            column: for (int z = posZ - dist; z <= posZ + dist; z++) {
+                Block block = world.getBlock(x, minY, z);
+                for (int y = minY; y <= maxY; y++) {
+                    Block above = world.getBlock(x, y + 1, z);
+                    if (above.isAir(world, x, y + 1, z)) {
+                        if (!(block instanceof IPlantable)
+                                || this.blackListedCrops != null && this.blackListedCrops.contains(block)) {
+                            continue column;
+                        }
+                        Block soil = world.getBlock(x, y - 1, z);
+                        if (soil.isAir(world, x, y - 1, z)
+                                || !soil.canSustainPlant(world, x, y - 1, z, ForgeDirection.UP, (IPlantable)block)) {
+                            continue column;
+                        }
+                        ItemDye.applyBonemeal(new ItemStack(Items.dye, 1, 15), world, x, y, z, player);
+                        continue column;
+                    }
+                    block = above;
                 }
             }
         }
@@ -186,7 +197,7 @@ public final class FMLEventHandler {
 
     public void addCropsToBlackList(List<String> blackList) {
         if (this.blackListedCrops == null) {
-            this.blackListedCrops = new ArrayList<IPlantable>(blackList.size());
+            this.blackListedCrops = new HashSet<IPlantable>(blackList.size());
         }
         for (String txt : blackList) {
             Object crop = GameData.getBlockRegistry().getObject(txt);

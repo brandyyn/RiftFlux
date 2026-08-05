@@ -3,6 +3,7 @@ package gravestone.structures.catacombs;
 import gravestone.config.GraveStoneConfig;
 import gravestone.core.logger.GSLogger;
 import gravestone.structures.GSStructureGenerator;
+import gravestone.structures.StructurePositionIndex;
 import java.util.LinkedList;
 import java.util.Random;
 import net.minecraft.util.ChunkCoordinates;
@@ -17,6 +18,7 @@ public class CatacombsGenerator implements GSStructureGenerator {
    public static final int DISTANCE_FROM_SPAWN = 1000;
    public static final double DEFAULT_GENERATION_CHANCE = 3.3E-4D;
    protected static LinkedList<CatacombsPosition> structuresList = new LinkedList<>();
+   private static final StructurePositionIndex STRUCTURE_INDEX = new StructurePositionIndex(256);
 
    private CatacombsGenerator() {
       instance = this;
@@ -36,6 +38,7 @@ public class CatacombsGenerator implements GSStructureGenerator {
          }
 
          structuresList.add(new CatacombsPosition(world.provider.dimensionId, x, z));
+         STRUCTURE_INDEX.add(world.provider.dimensionId, x, z);
          return true;
       } else {
          return false;
@@ -48,12 +51,8 @@ public class CatacombsGenerator implements GSStructureGenerator {
    }
 
    protected static boolean noAnyInRange(int x, int z, World world) {
-      GSLogger.logInfo("Catacombs generation - Begin Checking area for another catacombs or villages");
-
-      for(CatacombsPosition position : structuresList) {
-         if (position.dimensionId == world.provider.dimensionId && checkStructuresInRange(position.x, position.z, x, z, 1500)) {
-            return false;
-         }
+      if (STRUCTURE_INDEX.hasInRange(world.provider.dimensionId, x, z, CATACOMBS_DISTANCE)) {
+         return false;
       }
 
       if (world.villageCollectionObj != null && world.villageCollectionObj.getVillageList() != null) {
@@ -68,7 +67,6 @@ public class CatacombsGenerator implements GSStructureGenerator {
       if (checkStructuresInRange(world.getWorldInfo().getSpawnX(), world.getWorldInfo().getSpawnZ(), x, z, 1000)) {
          return false;
       } else {
-         GSLogger.logInfo("Catacombs generation - End Checking area for another catacombs or villages");
          return true;
       }
    }
@@ -81,16 +79,15 @@ public class CatacombsGenerator implements GSStructureGenerator {
       if (world == null || world.provider == null) {
          return false;
       }
-      for (CatacombsPosition position : structuresList) {
-         if (position.dimensionId == world.provider.dimensionId && checkStructuresInRange(position.x, position.z, x, z, range)) {
-            return true;
-         }
-      }
-      return false;
+      return STRUCTURE_INDEX.hasInRange(world.provider.dimensionId, x, z, range);
+   }
+
+   public static void clearStructureCache() {
+      structuresList.clear();
+      STRUCTURE_INDEX.clear();
    }
 
    private static boolean isHeightAcceptable(World world, int x, int z) {
-      GSLogger.logInfo("Catacombs generation - Begin Checking area height");
       int height = 0;
       int count = 0;
 
@@ -100,8 +97,6 @@ public class CatacombsGenerator implements GSStructureGenerator {
             ++count;
          }
       }
-
-      GSLogger.logInfo("Catacombs generation - End Checking area height");
       return height / count < GraveStoneConfig.maxCatacombsHeight;
    }
 

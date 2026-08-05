@@ -74,15 +74,19 @@ extends MessageToMessageCodec<FMLProxyPacket, AbstractPacket> {
 
     protected void encode(ChannelHandlerContext ctx, AbstractPacket msg, List<Object> out) throws Exception {
         ByteBuf buffer = Unpooled.buffer();
-        Class<?> clazz = msg.getClass();
-        if (!this.packets.contains(msg.getClass())) {
-            throw new NullPointerException("No Packet Registered for: " + msg.getClass().getCanonicalName());
+        try {
+            Class<?> clazz = msg.getClass();
+            if (!this.packets.contains(msg.getClass())) {
+                throw new NullPointerException("No Packet Registered for: " + msg.getClass().getCanonicalName());
+            }
+            byte discriminator = (byte)this.packets.indexOf(clazz);
+            buffer.writeByte((int)discriminator);
+            msg.encodeInto(ctx, buffer);
+            FMLProxyPacket proxyPacket = new FMLProxyPacket(buffer.copy(), (String)ctx.channel().attr(NetworkRegistry.FML_CHANNEL).get());
+            out.add(proxyPacket);
+        } finally {
+            buffer.release();
         }
-        byte discriminator = (byte)this.packets.indexOf(clazz);
-        buffer.writeByte((int)discriminator);
-        msg.encodeInto(ctx, buffer);
-        FMLProxyPacket proxyPacket = new FMLProxyPacket(buffer.copy(), (String)ctx.channel().attr(NetworkRegistry.FML_CHANNEL).get());
-        out.add(proxyPacket);
     }
 
     protected void decode(ChannelHandlerContext ctx, FMLProxyPacket msg, List<Object> out) throws Exception {
@@ -143,26 +147,46 @@ extends MessageToMessageCodec<FMLProxyPacket, AbstractPacket> {
     }
 
     public void sendToAll(AbstractPacket message) {
-        this.channels.get(Side.SERVER).attr(FMLOutboundHandler.FML_MESSAGETARGET).set(FMLOutboundHandler.OutboundTarget.ALL);
-        this.channels.get(Side.SERVER).writeAndFlush((Object)message);
+        FMLEmbeddedChannel channel = this.channels.get(Side.SERVER);
+        channel.attr(FMLOutboundHandler.FML_MESSAGETARGET).set(FMLOutboundHandler.OutboundTarget.ALL);
+        try {
+            channel.writeAndFlush((Object)message);
+        } finally {
+            channel.attr(FMLOutboundHandler.FML_MESSAGETARGETARGS).set(null);
+        }
     }
 
     public void sendTo(AbstractPacket message, EntityPlayerMP player) {
-        this.channels.get(Side.SERVER).attr(FMLOutboundHandler.FML_MESSAGETARGET).set(FMLOutboundHandler.OutboundTarget.PLAYER);
-        this.channels.get(Side.SERVER).attr(FMLOutboundHandler.FML_MESSAGETARGETARGS).set((Object)player);
-        this.channels.get(Side.SERVER).writeAndFlush((Object)message);
+        FMLEmbeddedChannel channel = this.channels.get(Side.SERVER);
+        channel.attr(FMLOutboundHandler.FML_MESSAGETARGET).set(FMLOutboundHandler.OutboundTarget.PLAYER);
+        channel.attr(FMLOutboundHandler.FML_MESSAGETARGETARGS).set((Object)player);
+        try {
+            channel.writeAndFlush((Object)message);
+        } finally {
+            channel.attr(FMLOutboundHandler.FML_MESSAGETARGETARGS).set(null);
+        }
     }
 
     public void sendToAllAround(AbstractPacket message, NetworkRegistry.TargetPoint point) {
-        this.channels.get(Side.SERVER).attr(FMLOutboundHandler.FML_MESSAGETARGET).set(FMLOutboundHandler.OutboundTarget.ALLAROUNDPOINT);
-        this.channels.get(Side.SERVER).attr(FMLOutboundHandler.FML_MESSAGETARGETARGS).set((Object)point);
-        this.channels.get(Side.SERVER).writeAndFlush((Object)message);
+        FMLEmbeddedChannel channel = this.channels.get(Side.SERVER);
+        channel.attr(FMLOutboundHandler.FML_MESSAGETARGET).set(FMLOutboundHandler.OutboundTarget.ALLAROUNDPOINT);
+        channel.attr(FMLOutboundHandler.FML_MESSAGETARGETARGS).set((Object)point);
+        try {
+            channel.writeAndFlush((Object)message);
+        } finally {
+            channel.attr(FMLOutboundHandler.FML_MESSAGETARGETARGS).set(null);
+        }
     }
 
     public void sendToDimension(AbstractPacket message, int dimensionId) {
-        this.channels.get(Side.SERVER).attr(FMLOutboundHandler.FML_MESSAGETARGET).set(FMLOutboundHandler.OutboundTarget.DIMENSION);
-        this.channels.get(Side.SERVER).attr(FMLOutboundHandler.FML_MESSAGETARGETARGS).set((Object)dimensionId);
-        this.channels.get(Side.SERVER).writeAndFlush((Object)message);
+        FMLEmbeddedChannel channel = this.channels.get(Side.SERVER);
+        channel.attr(FMLOutboundHandler.FML_MESSAGETARGET).set(FMLOutboundHandler.OutboundTarget.DIMENSION);
+        channel.attr(FMLOutboundHandler.FML_MESSAGETARGETARGS).set((Object)dimensionId);
+        try {
+            channel.writeAndFlush((Object)message);
+        } finally {
+            channel.attr(FMLOutboundHandler.FML_MESSAGETARGETARGS).set(null);
+        }
     }
 
     public void sendToServer(AbstractPacket message) {

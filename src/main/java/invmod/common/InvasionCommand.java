@@ -31,6 +31,25 @@ public class InvasionCommand extends CommandBase {
 				} else {
 					sender.addChatMessage(new ChatComponentText("There is no invasion to end.").setChatStyle(new ChatStyle().setColor(EnumChatFormatting.RED)));
 				}
+			} else if (args[0].equalsIgnoreCase("wave") || args[0].equalsIgnoreCase("skip")) {
+				if (args.length != 2) {
+					sender.addChatMessage(new ChatComponentText("Usage: /invasion wave <number>").setChatStyle(new ChatStyle().setColor(EnumChatFormatting.RED)));
+				} else if (mod_Invasion.getActiveNexus() == null) {
+					sender.addChatMessage(new ChatComponentText("There is no active invasion.").setChatStyle(new ChatStyle().setColor(EnumChatFormatting.RED)));
+				} else {
+					try {
+						int wave = Integer.parseInt(args[1]);
+						if (wave < 1) {
+							sender.addChatMessage(new ChatComponentText("Wave number must be at least 1.").setChatStyle(new ChatStyle().setColor(EnumChatFormatting.RED)));
+						} else if (mod_Invasion.getActiveNexus().skipToWave(wave)) {
+							sender.addChatMessage(new ChatComponentText("Skipped the invasion to wave " + EnumChatFormatting.DARK_GREEN + wave + ".").setChatStyle(new ChatStyle().setColor(EnumChatFormatting.GREEN)));
+						} else {
+							sender.addChatMessage(new ChatComponentText("The invasion is not currently spawning waves.").setChatStyle(new ChatStyle().setColor(EnumChatFormatting.RED)));
+						}
+					} catch (NumberFormatException e) {
+						sender.addChatMessage(new ChatComponentText("Wave number must be a whole number.").setChatStyle(new ChatStyle().setColor(EnumChatFormatting.RED)));
+					}
+				}
 			} else if (args[0].equalsIgnoreCase("range")) {
 				if (args.length == 2) {
 					int radius = Integer.parseInt(args[1]);
@@ -125,6 +144,7 @@ public class InvasionCommand extends CommandBase {
 		sender.addChatMessage(new ChatComponentText("--- Showing Invasion help page 1 of 1 ---").setChatStyle(new ChatStyle().setColor(EnumChatFormatting.DARK_GREEN)));
 		sender.addChatMessage(new ChatComponentText("/invasion begin x" + EnumChatFormatting.GRAY + " - start a wave").setChatStyle(new ChatStyle().setColor(EnumChatFormatting.GREEN)));
 		sender.addChatMessage(new ChatComponentText("/invasion end" + EnumChatFormatting.GRAY + " - end the current invasion").setChatStyle(new ChatStyle().setColor(EnumChatFormatting.GREEN)));
+		sender.addChatMessage(new ChatComponentText("/invasion wave x" + EnumChatFormatting.GRAY + " - skip the active invasion to a wave").setChatStyle(new ChatStyle().setColor(EnumChatFormatting.GREEN)));
 		sender.addChatMessage(new ChatComponentText("/invasion range x" + EnumChatFormatting.GRAY + " - set the spawn range").setChatStyle(new ChatStyle().setColor(EnumChatFormatting.GREEN)));
 	}
 	

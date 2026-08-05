@@ -24,6 +24,7 @@ import de.sanandrew.mods.claysoldiers.util.soldier.upgrade.ASoldierUpgrade;
 import de.sanandrew.mods.claysoldiers.util.soldier.upgrade.IThrowableUpgrade;
 import de.sanandrew.mods.claysoldiers.util.soldier.upgrade.SoldierUpgrades;
 import java.lang.reflect.InvocationTargetException;
+import java.util.Collections;
 import java.util.Iterator;
 import java.util.List;
 import net.minecraft.entity.Entity;
@@ -72,6 +73,8 @@ implements IInventory {
     private Class<? extends ISoldierProjectile<? extends EntityThrowable>> p_tempThrowableCls = null;
     private AxisAlignedBB p_searchArea;
     private AxisAlignedBB p_damageArea;
+    private List<EntityClayMan> p_cachedEnemies = Collections.emptyList();
+    private long p_enemyCacheTick = Long.MIN_VALUE;
 
     @Override
     public void updateEntity() {
@@ -110,13 +113,13 @@ implements IInventory {
                         this.markDirty();
                         this.worldObj.markBlockForUpdate(this.xCoord, this.yCoord, this.zCoord);
                     }
-                    List<EntityClayMan> enemies = this.getEnemies(true);
+                    List<EntityClayMan> enemies = this.getCachedEnemies();
                     for (EntityClayMan dalek : enemies) {
                         if (dalek.hasPath()) continue;
                         dalek.setPathToEntity(BugfixHelper.getEntityPathToXYZ(this.worldObj, dalek, this.xCoord, this.yCoord, this.zCoord, 64.0f, true, false, false, true));
                     }
                 }
-                if (this.ticksActive % (long)this.spawnThrowableInterval == 0L && this.p_throwableSlot != null && (clayMen = this.getEnemies(true)).size() > 0) {
+                if (this.ticksActive % (long)this.spawnThrowableInterval == 0L && this.p_throwableSlot != null && (clayMen = this.getCachedEnemies()).size() > 0) {
                     EntityClayMan target = clayMen.get(SAPUtils.RNG.nextInt(clayMen.size()));
                     double deltaX = target.posX - (double)this.xCoord + 0.5;
                     double deltaZ = target.posZ - (double)this.zCoord + 0.5;
@@ -375,6 +378,14 @@ implements IInventory {
             iterator.remove();
         }
         return soldiers;
+    }
+
+    private List<EntityClayMan> getCachedEnemies() {
+        if (this.p_enemyCacheTick != this.ticksActive) {
+            this.p_cachedEnemies = this.getEnemies(true);
+            this.p_enemyCacheTick = this.ticksActive;
+        }
+        return this.p_cachedEnemies;
     }
 
     private int countDamagingEnemies() {

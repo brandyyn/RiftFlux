@@ -16,6 +16,7 @@ import java.util.Locale;
 import java.io.File;
 import makamys.mclib.config.item.BackpackConfigHelper;
 import com.voidsrift.riftflux.dualhotbar.DualHotbarConfig;
+import com.voidsrift.riftflux.diversity.DiversityConfig;
 
 public class ModConfig {
     private static final String PALARIA_CATEGORY = "palaria";
@@ -182,7 +183,7 @@ public class ModConfig {
     public static boolean enableThornsArmorTweaks;
     public static float vanillaArrowInaccuracy;
     public static boolean bowArrowsFromScreenCenter;
-    public static float centeredProjectileRenderDistance;
+    public static float bowProjectileRenderDistance;
     public static float riftExplorerSpecialArrowInaccuracy;
     public static float riftExplorerDartInaccuracy;
     public static float riftExplorerPebbleInaccuracy;
@@ -241,6 +242,8 @@ public class ModConfig {
     public static float postProcessSunEventExposureCompensationPercent;
     public static float postProcessMoonEventExposureCompensationPercent;
     public static float postProcessSaturationPercent;
+    public static float postProcessVibrancyPercent;
+    public static float postProcessLuminosityPercent;
     public static float postProcessRedMultiplier;
     public static float postProcessGreenMultiplier;
     public static float postProcessBlueMultiplier;
@@ -348,6 +351,8 @@ public class ModConfig {
     public static boolean levelUpOpenClassSkillsMenuAtAnyLevel;
     public static int levelUpClassSelectionLevel;
     public static int levelUpClassSelectionRows;
+    public static int levelUpClassSelectionColumns;
+    public static int levelUpClassSelectionButtonWidth;
     public static String[] levelUpClassSkillBonuses;
     public static float levelUpMiningOreBonusChancePerPointPercent;
     public static int levelUpMiningBonusDropCount;
@@ -666,6 +671,45 @@ public class ModConfig {
     public static boolean enableGravestoneModule;
     public static boolean waterlogGravestones;
     public static boolean enableInvasionModule;
+    public static boolean invasionIncrementalSpawnPointPreparation;
+    public static boolean invasionFinalWaveEnabled;
+    public static int invasionFinalWaveNumber;
+    public static boolean invasionEndsWhenNoPlayersAlive;
+    public static int[] invasionActivationDimensionWhitelist;
+    public static int[] invasionActivationDimensionBlacklist;
+    public static String[] invasionAdditionalMobSpawns;
+    public static int invasionNexusHealth;
+    public static boolean invasionDespawnMobsWhenNexusDestroyed;
+    public static int invasionVoidSchismDurability;
+    public static float invasionVoidSchismDamage;
+    public static int invasionFluxFissionDurability;
+    public static float invasionFluxFissionDamage;
+    public static float invasionFluxFissionOverloadedDamage;
+    public static int invasionFluxFissionArrowCount;
+    public static int invasionFluxFissionBonusArrowCount;
+    public static float invasionFluxFissionBonusArrowChance;
+    public static int invasionFluxFissionSpecialChargeTicks;
+    public static int invasionFluxFissionSpecialArrowCost;
+    public static boolean invasionFluxFissionSpecialIgnoresEnchantments;
+    public static float invasionFluxFissionBlazingEffectChance;
+    public static float invasionFluxFissionEnderEffectChance;
+    public static float invasionFluxFissionFrostbiteEffectChance;
+    public static float invasionFluxFissionCrystalEffectChance;
+    public static boolean invasionNightMobsBurnInDay;
+    public static boolean invasionAllMobsCanDamageNexus;
+    public static String[] invasionRiftFluxGeneratingWaves;
+    public static int invasionDemonEyeStartWave;
+    public static int invasionDemonEyeNexusDamage;
+    public static float invasionDemonEyeT1Health;
+    public static float invasionDemonEyeT1RarityWeight;
+    public static String[] invasionDemonEyeT1DropEntries;
+    public static int invasionDemonEyeT2StartWave;
+    public static int invasionDemonEyeT2NexusDamage;
+    public static float invasionDemonEyeT2Health;
+    public static float invasionDemonEyeT2RarityWeight;
+    public static String[] invasionDemonEyeT2DropEntries;
+    public static String[] invasionSmallRemnantDropWhitelist;
+    public static String[] invasionSmallRemnantDropBlacklist;
     public static boolean invasionNightMobsDropSmallRemnants;
     public static boolean invasionNightMobsCanMineBlocks;
     public static boolean invasionNightMobsCanDirectlyDestroyBlocks;
@@ -690,7 +734,9 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
     public static String[] riftExplorerDisabledLongbowArrows;
     public static int riftExplorerLongbowDurability;
     public static boolean riftExplorerLongbowArrowsFromScreenCenter;
+    public static float riftExplorerLongbowProjectileRenderDistance;
     public static boolean riftExplorerBlowdartsFromScreenCenter;
+    public static float riftExplorerBlowdartProjectileRenderDistance;
     public static int riftExplorerSlingshotDurability;
     public static int riftExplorerBoomerangDurability;
     public static String[] riftExplorerBoomerangImpactModifierItems;
@@ -1619,6 +1665,7 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
     }
 
     public static void syncConfig(){
+        DiversityConfig.sync(config);
         enableConfigHotReload = config.getBoolean(
                 "EnableConfigHotReload",
                 Configuration.CATEGORY_GENERAL,
@@ -2005,13 +2052,13 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 "If true, arrows fired from normal bows start at the shooter's eye/crosshair center instead of vanilla's offset position."
         );
 
-        centeredProjectileRenderDistance = config.getFloat(
-                "CenteredProjectileRenderDistance",
+        bowProjectileRenderDistance = config.getFloat(
+                "BowProjectileRenderDistance",
                 "combat",
-                1.5F,
+                1.25F,
                 0.0F,
                 16.0F,
-                "Distance in blocks a centered arrow, longbow arrow, or blowdart must travel before its model is rendered in first person. Set to 0 to render immediately."
+                "Distance in blocks a centered normal bow arrow must travel before its model is rendered in first person. Set to 0 to render immediately."
         );
 
         riftExplorerSpecialArrowInaccuracy = config.getFloat(
@@ -2344,6 +2391,22 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 -100.0F,
                 100.0F,
                 "Saturation adjustment using the reference final-shader math. 0 is unchanged; negative values desaturate, positive values oversaturate."
+        );
+        postProcessVibrancyPercent = config.getFloat(
+                "PostProcessVibrancyPercent",
+                POST_PROCESSING_CATEGORY,
+                0.0F,
+                -100.0F,
+                100.0F,
+                "Selective saturation adjustment. Positive values strengthen muted colors while protecting already-saturated colors; negative values reduce muted colors. 0 is unchanged."
+        );
+        postProcessLuminosityPercent = config.getFloat(
+                "PostProcessLuminosityPercent",
+                POST_PROCESSING_CATEGORY,
+                0.0F,
+                -100.0F,
+                100.0F,
+                "Luminosity adjustment. Positive values move colors toward white; negative values move colors toward black. 0 is unchanged."
         );
         postProcessRedMultiplier = config.getFloat(
                 "PostProcessRedMultiplier",
@@ -3586,6 +3649,22 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 32,
                 "Maximum number of horizontal class-button rows shown on each class selection page."
         );
+        levelUpClassSelectionColumns = config.getInt(
+                "ClassSelectionColumns",
+                "LevelUp",
+                5,
+                1,
+                32,
+                "Maximum number of class buttons shown in each row. Screen width may reduce this value."
+        );
+        levelUpClassSelectionButtonWidth = config.getInt(
+                "ClassSelectionButtonWidth",
+                "LevelUp",
+                96,
+                20,
+                512,
+                "Width of each class selection button in pixels. Screen width may limit the effective width."
+        );
         levelUpClassSkillBonuses = config.getStringList(
                 "ClassSkillBonuses",
                 "LevelUp",
@@ -3614,7 +3693,8 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                         "Sunshine=Bonus:None,Cooking:30"
                 },
                 "Defines every class, its extra-XP sources, and starting skills. Add another list entry to add another class. "
-                        + "Format: Class=Bonus:type+type,Skill:amount,Skill:amount. Bonus types: Mining, Combat, Crafting, None. "
+                        + "Format: Class=Tooltip:name,Bonus:type+type,Skill:amount,Skill:amount. Tooltip is optional and may differ from the button/class name. "
+                        + "Bonus types: Mining, Combat, Crafting, None. "
                         + "Join multiple bonus sources with +, such as Bonus:Mining+Crafting. "
                         + "Valid skills: Mining, Sword, Defense, WoodCutting, Smelting, Archery, Athletics, "
                         + "Cooking, Sneaking, Farming, Fishing, Digging, XP. Class order becomes its saved numeric ID; "
@@ -4527,7 +4607,7 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 10.0F,
                 1.0F,
                 80.0F,
-                "Y level The Destroyer dives toward during its burrowing cycle. The original Destroyer uses Y=10."
+                "Blocks below local terrain The Destroyer dives during its brief burrowing attack."
         );
 
         destroyerDiveCycleTicks = config.getInt(
@@ -4536,7 +4616,7 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 160,
                 40,
                 1200,
-                "Length of The Destroyer dive/surface attack cycle in ticks."
+                "Ticks The Destroyer normally remains above ground between brief burrowing attacks."
         );
 
         destroyerArmoredHealthThreshold = config.getFloat(
@@ -7135,11 +7215,27 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 true,
                 "If true, arrows fired from the Rift Explorer longbow start at the shooter's eye/crosshair center instead of the normal offset position."
         );
+        riftExplorerLongbowProjectileRenderDistance = config.getFloat(
+                "LongbowProjectileRenderDistance",
+                "riftexplorer",
+                1.5F,
+                0.0F,
+                16.0F,
+                "Distance in blocks a centered Rift Explorer longbow arrow must travel before its model is rendered in first person. Set to 0 to render immediately."
+        );
         riftExplorerBlowdartsFromScreenCenter = config.getBoolean(
                 "BlowdartsFromScreenCenter",
                 "riftexplorer",
                 true,
                 "If true, darts fired from the Rift Explorer blowpipe start at the shooter's eye/crosshair center instead of the original offset position."
+        );
+        riftExplorerBlowdartProjectileRenderDistance = config.getFloat(
+                "BlowdartProjectileRenderDistance",
+                "riftexplorer",
+                0.5F,
+                0.0F,
+                16.0F,
+                "Distance in blocks a centered Rift Explorer blowdart must travel before its model is rendered in first person. Set to 0 to render immediately."
         );
         riftExplorerEnablePebbleRecipes = config.getBoolean(
                 "EnablePebbleRecipes",
@@ -9667,7 +9763,7 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
         int[] sparklestoneGlowLayerRange = getIntRange(
                 "GlowLayerCountRange",
                 "sparklestone",
-                "1-8",
+                "1-4",
                 1,
                 8,
                 "Inclusive minimum-maximum number of distinct glow layers rendered on each Sparklestone block. Example: 2-4. Valid range: 1-8."
@@ -9893,6 +9989,130 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
     private static void registerInvasionConfigSchema() {
         final String category = "invasion";
 
+        invasionIncrementalSpawnPointPreparation = config.getBoolean(
+                "IncrementalSpawnPointPreparation", category, true,
+                "Prepare Nexus invasion spawn points gradually while inactive. False restores the original full synchronous scan when an invasion starts.");
+        invasionFinalWaveEnabled = config.getBoolean(
+                "final-wave-enabled", category, true,
+                "End Nexus invasions by spawning the Destroyer on the configured final wave. False preserves endless original Invasion behavior.");
+        invasionFinalWaveNumber = config.getInt(
+                "final-wave-number", category, 20, 1, Integer.MAX_VALUE,
+                "Wave that becomes the repeating final wave and spawns the Destroyer.");
+        invasionEndsWhenNoPlayersAlive = config.getBoolean(
+                "end-when-no-players-alive", category, true,
+                "End the invasion and despawn its mobs when no living players remain in the Nexus combat area. False preserves the invasion through player death or leaving the area.");
+        invasionActivationDimensionWhitelist = ConfigResolver.parseIntegerList(config.getStringList(
+                "activation-dimension-whitelist", category, new String[0],
+                "Dimension IDs where a Rift Nexus may activate. Empty allows every dimension unless blacklisted."));
+        invasionActivationDimensionBlacklist = ConfigResolver.parseIntegerList(config.getStringList(
+                "activation-dimension-blacklist", category, new String[0],
+                "Dimension IDs where a Rift Nexus may never activate. Blacklist takes precedence over activation-dimension-whitelist."));
+        invasionAdditionalMobSpawns = config.getStringList(
+                "additional-mob-spawns", category, new String[0],
+                "Additional registered mobs independently rolled whenever an Invasion mob spawns. "
+                        + "Format: entity-id|chance|min-max. Chance accepts 0.05 or 5 for 5 percent. "
+                        + "Example: Zombie|25|1-2. Spawned mobs persist and are linked to this invasion's cleanup.");
+        invasionNexusHealth = config.getInt(
+                "rift-nexus-health", category, 100, 1, 32767,
+                "Maximum health of the Rift Nexus in invasion and continuous modes.");
+        invasionDespawnMobsWhenNexusDestroyed = config.getBoolean(
+                "despawn-mobs-when-nexus-destroyed", category, false,
+                "Despawn Nexus-bound Invasion mobs, configured additional mobs, and the final-wave boss when the Rift Nexus is destroyed.");
+        invasionVoidSchismDurability = config.getInt(
+                "void-schism-durability", category, 1561, 0, Integer.MAX_VALUE,
+                "Durability of Void Schism. Set to 0 to make it unbreakable.");
+        invasionVoidSchismDamage = config.getFloat(
+                "void-schism-damage", category, 7.0F, 0.0F, 1000.0F,
+                "Attack damage modifier applied while holding Void Schism.");
+        invasionFluxFissionDurability = config.getInt(
+                "flux-fission-durability", category, 384, 0, Integer.MAX_VALUE,
+                "Durability of Flux Fission. Set to 0 to make it unbreakable.");
+        invasionFluxFissionDamage = config.getFloat(
+                "flux-fission-damage", category, 2.0F, 0.0F, 1000.0F,
+                "Base damage of each arrow fired by Flux Fission before enchantments and bow effects.");
+        invasionFluxFissionOverloadedDamage = config.getFloat(
+                "flux-fission-overloaded-damage", category, 5.5F, 0.0F, 1000.0F,
+                "Base damage of each overloaded Flux Fission arrow before enchantments and the selected bow effect.");
+        invasionFluxFissionArrowCount = config.getInt(
+                "flux-fission-arrow-count", category, 4, 1, 32,
+                "Normal number of arrows in each Flux Fission volley.");
+        invasionFluxFissionBonusArrowCount = config.getInt(
+                "flux-fission-bonus-arrow-count", category, 5, 1, 32,
+                "Number of arrows fired when Flux Fission's bonus-arrow chance succeeds.");
+        invasionFluxFissionBonusArrowChance = config.getFloat(
+                "flux-fission-bonus-arrow-chance", category, 10.0F, 0.0F, 100.0F,
+                "Percent chance for a Flux Fission volley to use the bonus arrow count.");
+        invasionFluxFissionSpecialChargeTicks = config.getInt(
+                "flux-fission-special-shot-charge-ticks", category, 60, 1, 72000,
+                "Draw time required for Flux Fission's red special shot. 20 ticks equals one second.");
+        invasionFluxFissionSpecialArrowCost = config.getInt(
+                "flux-fission-special-shot-arrow-cost", category, 3, 0, 64,
+                "Arrows consumed by each Flux Fission special shot. Creative mode and an applied Infinity enchantment consume none unless special shots ignore enchantments.");
+        invasionFluxFissionSpecialIgnoresEnchantments = config.getBoolean(
+                "flux-fission-special-shot-ignores-enchantments", category, false,
+                "Make Flux Fission special shots ignore Power, Punch, Flame, and Infinity enchantments.");
+        invasionFluxFissionBlazingEffectChance = config.getFloat(
+                "flux-fission-blazing-effect-chance", category, 50.0F, 0.0F, 100.0F,
+                "Relative chance weight for an overloaded volley to use the Blazing Bow effect.");
+        invasionFluxFissionEnderEffectChance = config.getFloat(
+                "flux-fission-ender-effect-chance", category, 15.0F, 0.0F, 100.0F,
+                "Relative chance weight for an overloaded volley to use the Ender Bow effect.");
+        invasionFluxFissionFrostbiteEffectChance = config.getFloat(
+                "flux-fission-frostbite-effect-chance", category, 30.0F, 0.0F, 100.0F,
+                "Relative chance weight for an overloaded volley to use the Frostbite Bow effect.");
+        invasionFluxFissionCrystalEffectChance = config.getFloat(
+                "flux-fission-crystal-effect-chance", category, 5.0F, 0.0F, 100.0F,
+                "Relative chance weight for an overloaded volley to use the Crystal Bow effect. Weights are normalized when their total is not 100.");
+        invasionAllMobsCanDamageNexus = config.getBoolean(
+                "all-invasion-mobs-can-damage-nexus", category, true,
+                "Allow every Nexus-bound Invasion mob to damage the Rift Nexus on contact, including mobs that cannot mine blocks.");
+        invasionRiftFluxGeneratingWaves = config.getStringList(
+                "rift-flux-generating-waves", category, new String[]{"6+"},
+                "Nexus invasion waves that generate Rift Flux. Entries may be a wave (8), inclusive range (6-10), open range (6+), or * for every wave.");
+        invasionDemonEyeStartWave = config.getInt(
+                "demon-eye-start-wave", category, 8, 0, Integer.MAX_VALUE,
+                "First Nexus invasion wave that spawns Demon Eyes. Set to 0 to disable them.");
+        invasionDemonEyeNexusDamage = config.getInt(
+                "demon-eye-nexus-damage", category, 2, 0, 100,
+                "Rift Nexus HP removed when an invasion Demon Eye completes its dive-bomb attack.");
+        invasionDemonEyeT1Health = config.getFloat(
+                "demon-eye-t1-health", category, demonEyeHealth, 1.0F, 1000000.0F,
+                "Demon Eye T1 maximum health. Defaults to the original Demon Eye's configured base health.");
+        invasionDemonEyeT1RarityWeight = config.getFloat(
+                "demon-eye-t1-rarity-weight", category, 1.0F, 0.0F, 100000.0F,
+                "Relative wave-pool weight for Demon Eye T1. Zero prevents it from being selected.");
+        invasionDemonEyeT1DropEntries = config.getStringList(
+                "demon-eye-t1-drop-entries", category, new String[]{
+                        "riftflux:lens*1|23",
+                        "riftflux:black_lens*1|1"
+                },
+                "Independent Demon Eye T1 drops. Format: modid:item[@meta][*min-max]|chance. Chance accepts 0.05 or 5 for 5 percent.");
+        invasionDemonEyeT2StartWave = config.getInt(
+                "demon-eye-t2-start-wave", category, 12, 0, Integer.MAX_VALUE,
+                "First Nexus invasion wave that may spawn Void Eye T2. Set to 0 to disable it.");
+        invasionDemonEyeT2NexusDamage = config.getInt(
+                "demon-eye-t2-nexus-damage", category, 4, 0, 100,
+                "Rift Nexus HP removed when Void Eye T2 completes its dive-bomb attack.");
+        invasionDemonEyeT2Health = config.getFloat(
+                "demon-eye-t2-health", category, demonEyeHealth * 2.0F, 1.0F, 1000000.0F,
+                "Void Eye T2 maximum health. Defaults to twice the original Demon Eye's configured base health.");
+        invasionDemonEyeT2RarityWeight = config.getFloat(
+                "demon-eye-t2-rarity-weight", category, 0.5F, 0.0F, 100000.0F,
+                "Relative wave-pool weight for Void Eye T2. Zero prevents it from being selected.");
+        invasionDemonEyeT2DropEntries = config.getStringList(
+                "demon-eye-t2-drop-entries", category, new String[]{
+                        "riftflux:riftFlux*1|100",
+                        "riftflux:lens*1|23",
+                        "riftflux:black_lens*1|1"
+                },
+                "Independent Void Eye T2 drops. Rift Flux is guaranteed by default. Format: modid:item[@meta][*min-max]|chance.");
+        invasionSmallRemnantDropWhitelist = config.getStringList(
+                "small-remnant-drop-whitelist", category, new String[0],
+                "Invasion mobs allowed to drop Small Remnants. Empty allows every invasion mob unless blacklisted. "
+                        + "Match registry ID, class name, species, or tiered internal name such as IMZombie-T2.");
+        invasionSmallRemnantDropBlacklist = config.getStringList(
+                "small-remnant-drop-blacklist", category, new String[0],
+                "Invasion mobs forbidden from dropping Small Remnants. Blacklist takes precedence over whitelist. Natural night variants are controlled separately.");
         config.get(category, "update-messages-enabled", false, "Unused legacy update-notification switch retained as an Invasion setting.");
         config.get(category, "enable-log-file", false, "Write Invasion diagnostic messages to logs/invasion_log.log.");
         config.get(category, "mobs-drop-small-remnants", true, "Allow Invasion mobs to drop Small Remnants.");
@@ -9908,7 +10128,9 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
         config.get(category, "night-mob-spawn-chance", 240, "Natural Invasion mob spawn weight.");
         config.get(category, "night-mob-max-group-size", 3, "Maximum natural Invasion mob group size.");
         config.get(category, "mob-limit-override", 70, "Global monster creature cap used when natural Invasion spawning is enabled.");
-        config.get(category, "night-mobs-burn-in-day", true, "Whether naturally spawned Invasion mobs burn in daylight.");
+        invasionNightMobsBurnInDay = config.getBoolean(
+                "night-mobs-burn-in-day", category, true,
+                "Make the separate natural night-spawn Invasion mobs burn in direct daylight.");
         invasionNightMobsDropSmallRemnants = config.getBoolean(
                 "night-mobs-drop-small-remnants", category, false,
                 "Allow the separate natural night-spawn variants to drop Small Remnants.");
@@ -9941,7 +10163,6 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
             config.get(category, mobNames[i] + "-nightSpawn-health", mobHealth[i],
                     "Health for this mob when spawned naturally at night.");
         }
-
         String[] spawnPatterns = new String[]{
                 "zombie_t1_any", "zombie_t2_any_basic", "zombie_t2_plain", "zombie_t2_tar",
                 "none", "zombie_t3_any", "zombiePigman_t1_any", "zombiePigman_t2_any",
@@ -9957,6 +10178,60 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
             config.get(category, "nm-spawnpool1-slot" + slot + "-weight", spawnWeights[i],
                     "Selection weight for natural Invasion spawn-pool slot " + slot + ".");
         }
+    }
+
+    public static boolean doesInvasionWaveGenerateRiftFlux(int wave) {
+        if (wave < 1) {
+            return false;
+        }
+        if (invasionRiftFluxGeneratingWaves == null || invasionRiftFluxGeneratingWaves.length == 0) {
+            return true;
+        }
+        boolean hasEntry = false;
+        for (String rawEntry : invasionRiftFluxGeneratingWaves) {
+            if (rawEntry == null) {
+                continue;
+            }
+            String entry = rawEntry.trim();
+            if (entry.isEmpty()) {
+                continue;
+            }
+            hasEntry = true;
+            if ("*".equals(entry)) {
+                return true;
+            }
+            try {
+                if (entry.endsWith("+")) {
+                    int minimum = Integer.parseInt(entry.substring(0, entry.length() - 1).trim());
+                    if (wave >= minimum) {
+                        return true;
+                    }
+                } else {
+                    int separator = entry.indexOf('-');
+                    if (separator > 0) {
+                        int minimum = Integer.parseInt(entry.substring(0, separator).trim());
+                        int maximum = Integer.parseInt(entry.substring(separator + 1).trim());
+                        if (wave >= Math.min(minimum, maximum) && wave <= Math.max(minimum, maximum)) {
+                            return true;
+                        }
+                    } else if (wave == Integer.parseInt(entry)) {
+                        return true;
+                    }
+                }
+            } catch (NumberFormatException ignored) {
+                // Ignore malformed entries without disabling valid wave definitions.
+            }
+        }
+        return !hasEntry;
+    }
+
+    public static boolean isInvasionActivationDimensionAllowed(int dimensionId) {
+        if (containsInt(invasionActivationDimensionBlacklist, dimensionId)) {
+            return false;
+        }
+        return invasionActivationDimensionWhitelist == null
+                || invasionActivationDimensionWhitelist.length == 0
+                || containsInt(invasionActivationDimensionWhitelist, dimensionId);
     }
 
     /** Registers Gravestone properties during RiftFlux's primary config pass so comments are always serialized. */
@@ -10942,6 +11217,8 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
     public static boolean isPostProcessingActive() {
         return enablePostProcessing && (
                 postProcessSaturationPercent != 0.0F
+                        || postProcessVibrancyPercent != 0.0F
+                        || postProcessLuminosityPercent != 0.0F
                         || postProcessGamma != 0.5F
                         || postProcessBrightness != 0.0F
                         || postProcessContrast != 0.0F

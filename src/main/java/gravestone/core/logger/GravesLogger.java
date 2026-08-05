@@ -72,8 +72,7 @@ public class GravesLogger extends AbstractLogger {
             loggedStr.append(baos.toString());
          }
 
-         try {
-            PrintWriter out = new PrintWriter(new FileWriter(logFile, true), true);
+         try (PrintWriter out = new PrintWriter(new FileWriter(logFile, true), true)) {
             out.println(loggedStr.toString());
          } catch (IOException var10) {
             GSLogger.logError("Error while writing in graves log file!");

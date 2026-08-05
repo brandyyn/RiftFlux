@@ -1,6 +1,8 @@
 package gravestone.renderer.item;
 
 import com.google.common.collect.Maps;
+import cpw.mods.fml.common.eventhandler.SubscribeEvent;
+import cpw.mods.fml.common.network.FMLNetworkEvent;
 import cpw.mods.fml.common.registry.VillagerRegistry;
 import gravestone.core.Resources;
 import gravestone.item.corpse.CatCorpseHelper;
@@ -35,6 +37,14 @@ public class ItemGSCorpseRenderer implements IItemRenderer {
    private static EntityWolf dog;
    private static EntityOcelot cat;
    private static EntityHorse horse;
+
+   @SubscribeEvent
+   public void onClientDisconnect(FMLNetworkEvent.ClientDisconnectionFromServerEvent event) {
+      villager = null;
+      dog = null;
+      cat = null;
+      horse = null;
+   }
 
    public boolean handleRenderType(ItemStack item, ItemRenderType type) {
       return true;

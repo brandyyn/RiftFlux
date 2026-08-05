@@ -83,7 +83,9 @@ public class EntityDestroyerProbe extends EntityFlying implements IMob {
             }
             if (!this.isValidProbeTarget(this.target, 96.0D) || this.aggroCooldown <= 0) {
                 EntityLivingBase headTarget = this.spawnerHead.getDestroyerTarget();
-                this.target = this.isValidProbeTarget(headTarget, 128.0D) ? headTarget : this.findNearestPlayerIncludingCreative(96.0D);
+                this.target = this.isValidProbeTarget(headTarget, 128.0D)
+                        ? headTarget
+                        : this.spawnerHead.isInvasionBoss() ? null : this.findNearestPlayerIncludingCreative(96.0D);
                 this.aggroCooldown = 20;
             }
 
@@ -166,6 +168,7 @@ public class EntityDestroyerProbe extends EntityFlying implements IMob {
                 && target.getHealth() > 0.0F
                 && !(target instanceof EntityDestroyerBase)
                 && !(target instanceof EntityDestroyerProbe)
+                && (this.spawnerHead == null || this.spawnerHead.isWithinInvasionArea(target))
                 && this.getDistanceSqToEntity(target) <= range * range;
     }
 
@@ -221,6 +224,14 @@ public class EntityDestroyerProbe extends EntityFlying implements IMob {
 
     public void setSpawnerWormId(int spawnerWormId) {
         this.spawnerWormId = spawnerWormId;
+    }
+
+    public int getSpawnerWormId() {
+        return this.spawnerWormId;
+    }
+
+    public boolean isSpawnedByInvasionBoss() {
+        return this.spawnerHead != null && this.spawnerHead.isInvasionBoss();
     }
 
     public void setTarget(EntityLivingBase target) {

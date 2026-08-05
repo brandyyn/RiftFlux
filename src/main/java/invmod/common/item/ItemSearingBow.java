@@ -1,24 +1,27 @@
 package invmod.common.item;
 
+import com.voidsrift.riftflux.ModConfig;
+import com.voidsrift.riftflux.combat.volley.VolleyArrow;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import invmod.common.mod_Invasion;
+import invmod.common.entity.EntityFluxFissionArrow;
 
-import java.util.Random;
+import java.util.List;
 
 import net.minecraft.client.renderer.texture.IIconRegister;
 import net.minecraft.enchantment.Enchantment;
 import net.minecraft.enchantment.EnchantmentHelper;
 import net.minecraft.entity.player.EntityPlayer;
-import net.minecraft.entity.player.InventoryPlayer;
-import net.minecraft.entity.player.PlayerCapabilities;
-import net.minecraft.entity.projectile.EntityArrow;
 import net.minecraft.init.Items;
 import net.minecraft.item.EnumAction;
+import net.minecraft.item.EnumRarity;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemBow;
 import net.minecraft.item.ItemStack;
+import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.util.IIcon;
+import net.minecraft.util.StatCollector;
 import net.minecraft.world.World;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.entity.player.ArrowLooseEvent;
@@ -46,6 +49,7 @@ public class ItemSearingBow extends ItemBow
     super();
     this.setUnlocalizedName("searingBow");
     this.setCreativeTab(mod_Invasion.tabInvmod);
+    this.setMaxDamage(Math.max(0, ModConfig.invasionFluxFissionDurability));
   }
 
   @Override
@@ -61,21 +65,21 @@ public class ItemSearingBow extends ItemBow
     }
     var6 = event.charge;
 
-    boolean var5 = (par3EntityPlayer.capabilities.isCreativeMode) || (EnchantmentHelper.getEnchantmentLevel(Enchantment.infinity.effectId, par1ItemStack) > 0);
-
-    if ((var5) || (par3EntityPlayer.inventory.hasItem(Items.arrow)))
+    boolean creative = par3EntityPlayer.capabilities.isCreativeMode;
+    boolean hasInfinity = EnchantmentHelper.getEnchantmentLevel(Enchantment.infinity.effectId, par1ItemStack) > 0;
+    if (creative || hasInfinity || par3EntityPlayer.inventory.hasItem(Items.arrow)
+        || ModConfig.invasionFluxFissionSpecialArrowCost == 0)
     {
       float f = var6 / 20.0F;
       f = (f * f + f * 2.0F) / 3.0F;
-      boolean special = false;
+      boolean overloaded = var6 >= Math.max(1, ModConfig.invasionFluxFissionSpecialChargeTicks);
 
-      if (f < 0.1D)
+      if (!overloaded && f < 0.1D)
       {
         return;
       }
-      if (f >= 3.8F)
+      if (overloaded)
       {
-        special = true;
         f = 1.0F;
       }
       else if (f > 1.0F)
@@ -83,62 +87,148 @@ public class ItemSearingBow extends ItemBow
         f = 1.0F;
       }
 
-      if (!special)
+      boolean ignoresEnchantments = overloaded && ModConfig.invasionFluxFissionSpecialIgnoresEnchantments;
+      boolean infinity = !ignoresEnchantments && hasInfinity;
+      boolean infiniteArrows = creative || infinity;
+      int arrowCost = overloaded
+          ? Math.max(0, ModConfig.invasionFluxFissionSpecialArrowCost)
+          : 1;
+      if (!infiniteArrows && countArrows(par3EntityPlayer) < arrowCost)
       {
-        EntityArrow var8 = new EntityArrow(par2World, par3EntityPlayer, f * 2.0F);
-        if (f == 1.0F)
+        return;
+      }
+
+      int arrowCount = itemRand.nextFloat() * 100.0F < ModConfig.invasionFluxFissionBonusArrowChance
+          ? Math.max(1, ModConfig.invasionFluxFissionBonusArrowCount)
+          : Math.max(1, ModConfig.invasionFluxFissionArrowCount);
+      byte bowEffect = overloaded ? selectOverloadedEffect() : EntityFluxFissionArrow.EFFECT_NONE;
+      int power = ignoresEnchantments ? 0
+          : EnchantmentHelper.getEnchantmentLevel(Enchantment.power.effectId, par1ItemStack);
+      int punch = ignoresEnchantments ? 0
+          : EnchantmentHelper.getEnchantmentLevel(Enchantment.punch.effectId, par1ItemStack);
+      boolean flame = !ignoresEnchantments
+          && EnchantmentHelper.getEnchantmentLevel(Enchantment.flame.effectId, par1ItemStack) > 0;
+
+      for (int arrowIndex = 0; arrowIndex < arrowCount; ++arrowIndex)
+      {
+        EntityFluxFissionArrow arrow = new EntityFluxFissionArrow(
+            par2World,
+            par3EntityPlayer,
+            f * 2.0F,
+            bowEffect
+        );
+        ((VolleyArrow)(Object)arrow).riftFlux$setVolleyArrow(true);
+        float spreadIndex = arrowIndex - (arrowCount - 1) * 0.5F;
+        arrow.motionY += spreadIndex * 0.15D;
+        arrow.posY += spreadIndex * 0.025D;
+
+        if (!overloaded && f == 1.0F)
         {
-          var8.setIsCritical(true);
+          arrow.setIsCritical(true);
         }
 
-        int var9 = EnchantmentHelper.getEnchantmentLevel(Enchantment.power.effectId, par1ItemStack);
-
-        if (var9 > 0)
+        double damage = overloaded
+            ? Math.max(0.0F, ModConfig.invasionFluxFissionOverloadedDamage)
+            : Math.max(0.0F, ModConfig.invasionFluxFissionDamage);
+        if (power > 0)
         {
-          var8.setDamage(var8.getDamage() + var9 * 0.5D + 0.5D);
+          damage += power * 0.5D + 0.5D;
+        }
+        if (bowEffect == EntityFluxFissionArrow.EFFECT_BLAZING)
+        {
+          damage *= 2.0D;
+        }
+        else if (bowEffect == EntityFluxFissionArrow.EFFECT_CRYSTAL)
+        {
+          damage *= 2.25D;
+        }
+        arrow.setDamage(damage);
+
+        if (punch > 0)
+        {
+          arrow.setKnockbackStrength(punch);
+        }
+        if (flame || bowEffect == EntityFluxFissionArrow.EFFECT_BLAZING)
+        {
+          arrow.setFire(100);
         }
 
-        int var10 = EnchantmentHelper.getEnchantmentLevel(Enchantment.punch.effectId, par1ItemStack);
-
-        if (var10 > 0)
-        {
-          var8.setKnockbackStrength(var10);
-        }
-
-        if (EnchantmentHelper.getEnchantmentLevel(Enchantment.flame.effectId, par1ItemStack) > 0)
-        {
-          var8.setFire(100);
-        }
-
-        if (var5)
-        {
-          var8.canBePickedUp = 2;
-        }
-        else
-        {
-          par3EntityPlayer.inventory.consumeInventoryItem(Items.arrow);
-        }
-
+        arrow.canBePickedUp = arrowIndex == 0 && !infiniteArrows && !overloaded ? 1 : 2;
         if (!par2World.isRemote)
         {
-          par2World.spawnEntityInWorld(var8);
+          par2World.spawnEntityInWorld(arrow);
         }
       }
-      else
+
+      if (!infiniteArrows)
       {
-    	  EntityArrow var8 = new EntityArrow(par2World, par3EntityPlayer, f * 2.0F);
-    	  
-    	  var8.setFire(100);
-    	  var8.setDamage((var8.getDamage() +  1* 0.5D + 0.5D)* 3 / 2 + 1);
-        if (!par2World.isRemote)
+        for (int i = 0; i < arrowCost; ++i)
         {
-          par2World.spawnEntityInWorld(var8);
+          par3EntityPlayer.inventory.consumeInventoryItem(Items.arrow);
         }
       }
 
       par1ItemStack.damageItem(1, par3EntityPlayer);
       par2World.playSoundAtEntity(par3EntityPlayer, "random.bow", 1.0F, 1.0F / (Item.itemRand.nextFloat() * 0.4F + 1.2F) + f * 0.5F);
     }
+  }
+
+  private int countArrows(EntityPlayer player)
+  {
+    int count = 0;
+    for (ItemStack stack : player.inventory.mainInventory)
+    {
+      if (stack != null && stack.getItem() == Items.arrow)
+      {
+        count += stack.stackSize;
+      }
+    }
+    return count;
+  }
+
+  private byte selectOverloadedEffect()
+  {
+    float blazing = Math.max(0.0F, ModConfig.invasionFluxFissionBlazingEffectChance);
+    float ender = Math.max(0.0F, ModConfig.invasionFluxFissionEnderEffectChance);
+    float frostbite = Math.max(0.0F, ModConfig.invasionFluxFissionFrostbiteEffectChance);
+    float crystal = Math.max(0.0F, ModConfig.invasionFluxFissionCrystalEffectChance);
+    float total = blazing + ender + frostbite + crystal;
+    if (total <= 0.0F)
+    {
+      return EntityFluxFissionArrow.EFFECT_BLAZING;
+    }
+
+    float roll = itemRand.nextFloat() * total;
+    if ((roll -= blazing) < 0.0F)
+    {
+      return EntityFluxFissionArrow.EFFECT_BLAZING;
+    }
+    if ((roll -= ender) < 0.0F)
+    {
+      return EntityFluxFissionArrow.EFFECT_ENDER;
+    }
+    if ((roll -= frostbite) < 0.0F)
+    {
+      return EntityFluxFissionArrow.EFFECT_FROSTBITE;
+    }
+    return EntityFluxFissionArrow.EFFECT_CRYSTAL;
+  }
+
+  @Override
+  public EnumRarity getRarity(ItemStack stack)
+  {
+    return mod_Invasion.rarityGold;
+  }
+
+  @Override
+  @SideOnly(Side.CLIENT)
+  public void addInformation(ItemStack stack, EntityPlayer player, List tooltip, boolean advanced)
+  {
+    tooltip.add(EnumChatFormatting.LIGHT_PURPLE + StatCollector.translateToLocal("item.searingBow.tooltip.1"));
+    tooltip.add(EnumChatFormatting.LIGHT_PURPLE + StatCollector.translateToLocal("item.searingBow.tooltip.2"));
+    tooltip.add(EnumChatFormatting.LIGHT_PURPLE + StatCollector.translateToLocal("item.searingBow.tooltip.3"));
+    tooltip.add(EnumChatFormatting.DARK_RED.toString() + EnumChatFormatting.ITALIC
+        + StatCollector.translateToLocal("item.searingBow.tooltip.4"));
   }
 
 
@@ -167,7 +257,10 @@ public class ItemSearingBow extends ItemBow
       return event.result;
     }
 
-    if ((entityPlayer.capabilities.isCreativeMode) || (entityPlayer.inventory.hasItem(Items.arrow)))
+    if (entityPlayer.capabilities.isCreativeMode
+        || entityPlayer.inventory.hasItem(Items.arrow)
+        || EnchantmentHelper.getEnchantmentLevel(Enchantment.infinity.effectId, itemStack) > 0
+        || ModConfig.invasionFluxFissionSpecialArrowCost == 0)
     {
       entityPlayer.setItemInUse(itemStack, getMaxItemUseDuration(itemStack));
     }
@@ -194,9 +287,7 @@ public class ItemSearingBow extends ItemBow
   {
    if(player.getItemInUse() == null) return this.itemIcon;
       int Pulling = stack.getMaxItemUseDuration() - useRemaining;
-      float f = Pulling / 20.0F;
-      f = (f * f + f * 2.0F) / 3.0F;
-      if (f >= 3.8F)
+      if (Pulling >= Math.max(1, ModConfig.invasionFluxFissionSpecialChargeTicks))
       {
        return iconArray[3];
       }

@@ -5,6 +5,7 @@ import com.voidsrift.riftflux.riftflux;
 
 import java.util.Random;
 
+import net.minecraft.block.Block;
 import net.minecraft.block.BlockContainer;
 import net.minecraft.block.material.Material;
 import net.minecraft.client.renderer.texture.IIconRegister;
@@ -139,6 +140,52 @@ public class BlockNexus extends BlockContainer {
 	@Override
 	public TileEntity createNewTileEntity(World world, int metadata) {
 		return new TileEntityNexus(world);
+	}
+
+	@Override
+	public void breakBlock(World world, int x, int y, int z, Block block, int metadata) {
+		TileEntity tileEntity = world.getTileEntity(x, y, z);
+		if (!world.isRemote && tileEntity instanceof TileEntityNexus) {
+			TileEntityNexus nexus = (TileEntityNexus) tileEntity;
+			for (int slot = 0; slot < nexus.getSizeInventory(); ++slot) {
+				ItemStack stack = nexus.getStackInSlot(slot);
+				if (stack == null) {
+					continue;
+				}
+
+				float offsetX = world.rand.nextFloat() * 0.8F + 0.1F;
+				float offsetY = world.rand.nextFloat() * 0.8F + 0.1F;
+				float offsetZ = world.rand.nextFloat() * 0.8F + 0.1F;
+				while (stack.stackSize > 0) {
+					int amount = world.rand.nextInt(21) + 10;
+					if (amount > stack.stackSize) {
+						amount = stack.stackSize;
+					}
+					stack.stackSize -= amount;
+
+					ItemStack droppedStack = new ItemStack(stack.getItem(), amount, stack.getItemDamage());
+					if (stack.hasTagCompound()) {
+						droppedStack.setTagCompound((net.minecraft.nbt.NBTTagCompound) stack.getTagCompound().copy());
+					}
+
+					EntityItem droppedItem = new EntityItem(
+							world,
+							x + offsetX,
+							y + offsetY,
+							z + offsetZ,
+							droppedStack
+					);
+					float velocity = 0.05F;
+					droppedItem.motionX = world.rand.nextGaussian() * velocity;
+					droppedItem.motionY = world.rand.nextGaussian() * velocity + 0.2F;
+					droppedItem.motionZ = world.rand.nextGaussian() * velocity;
+					world.spawnEntityInWorld(droppedItem);
+				}
+				nexus.setInventorySlotContents(slot, null);
+			}
+		}
+
+		super.breakBlock(world, x, y, z, block, metadata);
 	}
 	
 	@Override

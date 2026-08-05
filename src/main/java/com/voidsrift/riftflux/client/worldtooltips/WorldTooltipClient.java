@@ -2,6 +2,7 @@ package com.voidsrift.riftflux.client.worldtooltips;
 
 import cpw.mods.fml.common.Loader;
 import cpw.mods.fml.common.ModContainer;
+import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import java.util.HashMap;
@@ -34,6 +35,7 @@ public final class WorldTooltipClient {
         populateModNameCache();
         populateRarityColors();
         MinecraftForge.EVENT_BUS.register(RENDER_HANDLER);
+        FMLCommonHandler.instance().bus().register(RENDER_HANDLER);
     }
 
     public static String getModName(Item item) {

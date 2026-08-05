@@ -1,11 +1,15 @@
-tile.blockNexus.name=Nexus
+tile.blockNexus.name=Rift Nexus
 
 item.phaseCrystal.name=Phase Crystal
 item.riftFlux.name=Rift Flux
 
 item.nexusCatalyst.name=Nexus Catalyst
-item.infusedSword.name=Infused Sword
-item.searingBow.name=Searing Bow
+item.infusedSword.name=Void Schism
+item.searingBow.name=Flux Fission
+item.searingBow.tooltip.1=Harnessing the power of the breaching void.
+item.searingBow.tooltip.2=The Flux Fission is a gambler's dream.
+item.searingBow.tooltip.3=The ultimate power, with a side of luck.
+item.searingBow.tooltip.4=you wouldn't be here without it anyway...
 item.catalystMixture.name=Catalyst Mixture
 item.stableCatalystMixture.name=Stable Catalyst Mixture
 item.stableNexusCatalyst.name=Stable Nexus Catalyst
@@ -33,6 +37,8 @@ entity.riftflux.IMBird.name=WIP Bird
 entity.riftflux.IMThrower.name=Thrower
 entity.riftflux.IMWolf.name=Wolf
 entity.riftflux.IMCreeper.name=Creeper
+entity.riftflux.IMDemonEye.name=Demon Eye
+entity.riftflux.IMVoidEye.name=Void Eye T2
 entity.riftflux.IMGiantBird.name=Vulture
 entity.riftflux.IMBoulder.name=Boulder
 entity.riftflux.IMEgg.name=Spider Egg
@@ -78,7 +84,10 @@ invmod.message.nexus.couldnotactivate=Couldn't activate Nexus!
 invmod.message.nexus.destabilizing=Forces are destabilizing the Nexus!
 invmod.message.nexus.lifenowbound=%s life is now bound to the Nexus.
 invmod.message.nexus.severelydamaged=Nexus severely damaged!
-invmod.message.nexus.destroyed=The Nexus was DESTROYED - the mobs win!
+invmod.message.nexus.destroyed=The Nexus has been destroyed.
+invmod.message.nexus.dimensionblocked=The Rift Nexus cannot be activated in this dimension.
+invmod.message.nexus.invasionstopped=You've stopped the invasion.
+invmod.message.nexus.noplayersalive=No players were alive to stop the invasion.
 
 invmod.message.wave.complete=Wave %s almost complete!
 invmod.message.wave.begin=Wave %s about to begin...

@@ -31,6 +31,7 @@ import net.minecraftforge.client.event.RenderGameOverlayEvent;
 import net.minecraftforge.client.event.RenderPlayerEvent;
 import net.minecraftforge.event.entity.player.EntityItemPickupEvent;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
+import net.minecraftforge.event.world.WorldEvent;
 import zairus.worldexplorer.core.WorldExplorer;
 import zairus.worldexplorer.core.client.IPlayerRenderer;
 import zairus.worldexplorer.core.items.WEItem;
@@ -38,6 +39,13 @@ import zairus.worldexplorer.core.items.WorldExplorerItems;
 import zairus.worldexplorer.core.player.CorePlayerManager;
 
 public class WEEventHandler {
+    @SubscribeEvent
+    public void onWorldUnload(WorldEvent.Unload event) {
+        if (event.world.provider != null && event.world.provider.dimensionId == 0) {
+            CorePlayerManager.clearCache();
+        }
+    }
+
     @SubscribeEvent
     public void itemCrafted(PlayerEvent.ItemCraftedEvent event) {
         CorePlayerManager.unlockItem(event.player, event.crafting.getItem());
@@ -96,4 +104,3 @@ public class WEEventHandler {
         }
     }
 }
-

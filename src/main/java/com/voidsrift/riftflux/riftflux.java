@@ -1,6 +1,7 @@
 package com.voidsrift.riftflux;
 
 import com.voidsrift.riftflux.combat.StickTooltipHandler;
+import com.voidsrift.riftflux.combat.volley.VolleyArrowEvents;
 import com.voidsrift.riftflux.chatbubbles.ChatBubbleColorManager;
 import com.voidsrift.riftflux.chester.ChesterContent;
 import com.voidsrift.riftflux.command.CommandRiftFlux;
@@ -10,6 +11,9 @@ import com.voidsrift.riftflux.compat.waila.RiftFluxWailaCompat;
 import com.voidsrift.riftflux.combat.torohealth.ToroHealthContent;
 import com.voidsrift.riftflux.dualhotbar.DualHotbarState;
 import com.voidsrift.riftflux.duckling.DucklingContent;
+import com.voidsrift.riftflux.diversity.DiversityContent;
+import diversity.suppliers.EnumBlock;
+import diversity.suppliers.EnumItem;
 import com.voidsrift.riftflux.inventorypets.InventoryPetsContent;
 import com.voidsrift.riftflux.invasion.InvasionContent;
 import com.voidsrift.riftflux.legendgear.LegendGearAdditionsContent;
@@ -87,6 +91,7 @@ public class riftflux {
     @EventHandler
     public void preInit(FMLPreInitializationEvent event) {
         ModConfig.init(event.getSuggestedConfigurationFile());
+        DiversityContent.preInit(event);
         SparklestoneContent.preInit();
         ClaySoldiersMod.preInit(event);
         vortexContent.preInit(event);
@@ -146,6 +151,7 @@ public class riftflux {
         ChesterContent.init();
         AxolotlContent.init(event);
         DucklingContent.init(event);
+        DiversityContent.init(event);
 
         com.voidsrift.riftflux.tweaks.ladder.RiftFluxLadderContent.init();
 
@@ -168,6 +174,7 @@ public class riftflux {
         MinecraftForge.EVENT_BUS.register(new com.voidsrift.riftflux.pets.PetKnockdownTimeoutEvents());
         MinecraftForge.EVENT_BUS.register(new com.voidsrift.riftflux.pets.PetKnockdownCarryEvents());
         MinecraftForge.EVENT_BUS.register(new com.voidsrift.riftflux.entity.PrimedTntCarryEvents());
+        MinecraftForge.EVENT_BUS.register(new VolleyArrowEvents());
         ChatBubbleColorManager.bootstrapServer();
         MinecraftForge.EVENT_BUS.register(new com.voidsrift.riftflux.util.RFPlantContextEvents());
         final com.voidsrift.riftflux.server.ChestLaunchEvents chestLaunchEvents =
@@ -245,6 +252,7 @@ public class riftflux {
         InvasionContent.postInit(event);
         GokiStatsContent.postInit(event);
         RiftExplorerContent.postInit(event);
+        DiversityContent.postInit(event);
     }
 
     @EventHandler
@@ -308,6 +316,9 @@ public class riftflux {
                 if (target == null) {
                     target = resolveGhibliItemAlias(mapping.name);
                 }
+                if (target == null && DiversityContent.isEnabled()) {
+                    target = resolveDiversityItemAlias(mapping.name);
+                }
                 if (target != null) {
                     mapping.remap(target);
                 }
@@ -319,11 +330,50 @@ public class riftflux {
                 if (target == null && legendGearEnabled && isLegendGearNamespace(mapping.name)) {
                     target = resolveLegendGearBlockAlias(mapping.name);
                 }
+                if (target == null && DiversityContent.isEnabled()) {
+                    target = resolveDiversityBlockAlias(mapping.name);
+                }
                 if (target != null) {
                     mapping.remap(target);
                 }
             }
         }
+    }
+
+    private static Item resolveDiversityItemAlias(String fullName) {
+        if (!isDiversityNamespace(fullName)) {
+            return null;
+        }
+        String key = diversityAliasKey(fullName);
+        for (EnumItem item : EnumItem.values()) {
+            if (item.name().equalsIgnoreCase(key)) {
+                return item.item;
+            }
+        }
+        Block block = resolveDiversityBlockAlias(fullName);
+        return block == null ? null : Item.getItemFromBlock(block);
+    }
+
+    private static Block resolveDiversityBlockAlias(String fullName) {
+        if (!isDiversityNamespace(fullName)) {
+            return null;
+        }
+        String key = diversityAliasKey(fullName);
+        for (EnumBlock block : EnumBlock.values()) {
+            if (block.name().equalsIgnoreCase(key)) {
+                return block.block;
+            }
+        }
+        return null;
+    }
+
+    private static boolean isDiversityNamespace(String fullName) {
+        return fullName != null && fullName.toLowerCase(Locale.ROOT).startsWith("diversity:");
+    }
+
+    private static String diversityAliasKey(String fullName) {
+        int split = fullName.indexOf(':');
+        return (split >= 0 ? fullName.substring(split + 1) : fullName).toLowerCase(Locale.ROOT);
     }
 
     private static boolean isLegendGearNamespace(String fullName) {

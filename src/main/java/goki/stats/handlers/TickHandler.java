@@ -11,6 +11,7 @@ import net.minecraft.entity.ai.attributes.AttributeModifier;
 import net.minecraft.entity.ai.attributes.IAttributeInstance;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.tileentity.TileEntityFurnace;
+import net.minecraft.world.chunk.Chunk;
 
 public class TickHandler {
     public static final UUID knockbackResistanceID = UUID.randomUUID();
@@ -86,38 +87,57 @@ public class TickHandler {
         int tickBonus = (int) Stat.STAT_FURNACE_FINESSE.getBonus(player);
         float timeBonus = (int) Stat.STAT_FURNACE_FINESSE.getSecondaryBonus(player);
 
-        for (Object entry : player.worldObj.loadedTileEntityList) {
-            if (!(entry instanceof TileEntityFurnace)) {
-                continue;
-            }
-
-            TileEntityFurnace furnace = (TileEntityFurnace) entry;
-            if (player.getDistance(furnace.xCoord, furnace.yCoord, furnace.zCoord) >= 4.0F) {
-                continue;
-            }
-
-            if (player.getRNG().nextFloat() < 0.3F) {
-                player.worldObj.spawnParticle(
-                        "reddust",
-                        furnace.xCoord + 0.5D,
-                        furnace.yCoord + 1.0D,
-                        furnace.zCoord + 0.5D,
-                        1.0D,
-                        1.0D,
-                        0.0D
-                );
-            }
-
-            if (!furnace.isBurning()) {
-                continue;
-            }
-            if (furnace.furnaceCookTime < 200) {
-                if ((float) player.getRNG().nextInt(100) < timeBonus) {
-                    furnace.furnaceCookTime += tickBonus;
+        int minChunkX = ((int)Math.floor(player.posX - 4.0D)) >> 4;
+        int maxChunkX = ((int)Math.floor(player.posX + 4.0D)) >> 4;
+        int minChunkZ = ((int)Math.floor(player.posZ - 4.0D)) >> 4;
+        int maxChunkZ = ((int)Math.floor(player.posZ + 4.0D)) >> 4;
+        for (int chunkX = minChunkX; chunkX <= maxChunkX; chunkX++) {
+            for (int chunkZ = minChunkZ; chunkZ <= maxChunkZ; chunkZ++) {
+                if (!player.worldObj.getChunkProvider().chunkExists(chunkX, chunkZ)) {
+                    continue;
                 }
-            } else {
-                furnace.furnaceCookTime = 199;
+                Chunk chunk = player.worldObj.getChunkFromChunkCoords(chunkX, chunkZ);
+                if (chunk == null || chunk.chunkTileEntityMap == null) {
+                    continue;
+                }
+                for (Object entry : chunk.chunkTileEntityMap.values()) {
+                    if (entry instanceof TileEntityFurnace) {
+                        boostFurnace(player, (TileEntityFurnace)entry, tickBonus, timeBonus);
+                    }
+                }
             }
+        }
+    }
+
+    private static void boostFurnace(EntityPlayer player, TileEntityFurnace furnace, int tickBonus, float timeBonus) {
+        double dx = player.posX - furnace.xCoord;
+        double dy = player.posY - furnace.yCoord;
+        double dz = player.posZ - furnace.zCoord;
+        if (dx * dx + dy * dy + dz * dz >= 16.0D) {
+            return;
+        }
+
+        if (player.getRNG().nextFloat() < 0.3F) {
+            player.worldObj.spawnParticle(
+                    "reddust",
+                    furnace.xCoord + 0.5D,
+                    furnace.yCoord + 1.0D,
+                    furnace.zCoord + 0.5D,
+                    1.0D,
+                    1.0D,
+                    0.0D
+            );
+        }
+
+        if (!furnace.isBurning()) {
+            return;
+        }
+        if (furnace.furnaceCookTime < 200) {
+            if ((float) player.getRNG().nextInt(100) < timeBonus) {
+                furnace.furnaceCookTime += tickBonus;
+            }
+        } else {
+            furnace.furnaceCookTime = 199;
         }
     }
 }

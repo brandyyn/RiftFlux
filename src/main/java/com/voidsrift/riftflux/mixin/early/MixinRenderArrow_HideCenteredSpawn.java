@@ -36,7 +36,17 @@ public class MixinRenderArrow_HideCenteredSpawn {
         boolean centered = fromLongbow
                 ? ModConfig.riftExplorerLongbowArrowsFromScreenCenter
                 : ModConfig.bowArrowsFromScreenCenter;
-        if (CenteredProjectileRenderHelper.shouldHide(arrow.shootingEntity, centered, x, y, z)) {
+        double renderDistance = fromLongbow
+                ? ModConfig.riftExplorerLongbowProjectileRenderDistance
+                : ModConfig.bowProjectileRenderDistance;
+        if (CenteredProjectileRenderHelper.shouldHide(
+                arrow.shootingEntity,
+                centered,
+                renderDistance,
+                x,
+                y,
+                z
+        )) {
             ci.cancel();
         }
     }

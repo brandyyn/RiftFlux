@@ -69,7 +69,7 @@ extends Gui {
 
     @SubscribeEvent
     public void onFOV(FOVUpdateEvent event) {
-        if (!LevelUp.changeFOV && !event.entity.isUsingItem()) {
+        if (LevelUp.changeFOV && !event.entity.isUsingItem()) {
             float speedPercent = 0.0F;
             if (event.entity.isSneaking()) {
                 speedPercent = (float)FMLEventHandler.getSkill((EntityPlayer)event.entity, 8)

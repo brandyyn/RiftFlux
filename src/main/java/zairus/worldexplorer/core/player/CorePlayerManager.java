@@ -29,6 +29,10 @@ public class CorePlayerManager {
     public static final String KEY_JOURNALGIVEN = "journalGiven";
     public static final String KEY_PLAYEREQUIPMENTINVENTORY = "equipmentInventory";
 
+    public static void clearCache() {
+        worldExplorerData = null;
+    }
+
     public static void checkInitialize(EntityPlayer player) {
         if (worldExplorerData == null) {
             worldExplorerData = new NBTTagCompound();
@@ -133,4 +137,3 @@ public class CorePlayerManager {
         }
     }
 }
-

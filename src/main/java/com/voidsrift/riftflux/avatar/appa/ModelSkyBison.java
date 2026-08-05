@@ -13,6 +13,7 @@ import net.minecraft.util.MathHelper;
 
 import com.voidsrift.riftflux.mixin.accessor.ModelBoxAccessor;
 
+import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
@@ -182,23 +183,30 @@ public class ModelSkyBison extends ModelBase {
         if (stream == null) {
             return CemBuildResult.empty();
         }
-        CemRoot cem = GSON.fromJson(new InputStreamReader(stream, StandardCharsets.UTF_8), CemRoot.class);
-        if (cem == null || cem.models == null) {
-            return CemBuildResult.empty();
+        try {
+            CemRoot cem = GSON.fromJson(new InputStreamReader(stream, StandardCharsets.UTF_8), CemRoot.class);
+            if (cem == null || cem.models == null) {
+                return CemBuildResult.empty();
+            }
+            CemPart bisonPart = findById(cem.models, "body");
+            if (bisonPart == null) {
+                bisonPart = findById(cem.models, "bison");
+            }
+            if (bisonPart == null) {
+                return CemBuildResult.empty();
+            }
+            int texWidth = cem.textureSize != null && cem.textureSize.length > 0 ? cem.textureSize[0] : 64;
+            int texHeight = cem.textureSize != null && cem.textureSize.length > 1 ? cem.textureSize[1] : 64;
+            CemBuildResult result = new CemBuildResult();
+            result.parts = new HashMap<String, ModelRenderer>();
+            result.root = buildPart(this, bisonPart, texWidth, texHeight, result.parts);
+            return result;
+        } finally {
+            try {
+                stream.close();
+            } catch (IOException ignored) {
+            }
         }
-        CemPart bisonPart = findById(cem.models, "body");
-        if (bisonPart == null) {
-            bisonPart = findById(cem.models, "bison");
-        }
-        if (bisonPart == null) {
-            return CemBuildResult.empty();
-        }
-        int texWidth = cem.textureSize != null && cem.textureSize.length > 0 ? cem.textureSize[0] : 64;
-        int texHeight = cem.textureSize != null && cem.textureSize.length > 1 ? cem.textureSize[1] : 64;
-        CemBuildResult result = new CemBuildResult();
-        result.parts = new HashMap<String, ModelRenderer>();
-        result.root = buildPart(this, bisonPart, texWidth, texHeight, result.parts);
-        return result;
     }
 
     private static CemPart findById(List<CemPart> parts, String id) {

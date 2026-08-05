@@ -3,6 +3,7 @@ package com.voidsrift.riftflux.client.worldtooltips;
 import com.voidsrift.riftflux.ModConfig;
 import com.voidsrift.riftflux.client.PostProcessRenderer;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
+import cpw.mods.fml.common.gameevent.TickEvent;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import java.util.List;
@@ -39,6 +40,23 @@ public final class WorldTooltipRenderHandler {
     }
 
     @SubscribeEvent
+    public void onClientTick(TickEvent.ClientTickEvent event) {
+        if (event.phase != TickEvent.Phase.END) {
+            return;
+        }
+        if (!ModConfig.enableWorldTooltips) {
+            clearCachedTooltip();
+            return;
+        }
+        Minecraft mc = Minecraft.getMinecraft();
+        if (mc == null || mc.theWorld == null || mc.renderViewEntity == null) {
+            clearCachedTooltip();
+            return;
+        }
+        getOrCreateTooltip(getHoveredItem(mc, 1.0F));
+    }
+
+    @SubscribeEvent
     public void onRenderWorldLast(RenderWorldLastEvent event) {
         if (!ModConfig.enableWorldTooltips) {
             clearCachedTooltip();
@@ -51,8 +69,7 @@ public final class WorldTooltipRenderHandler {
             return;
         }
 
-        EntityItem hoveredItem = getHoveredItem(mc, event.partialTicks);
-        WorldTooltip tooltip = getOrCreateTooltip(hoveredItem);
+        WorldTooltip tooltip = cachedTooltip;
         if (tooltip == null || !tooltip.isRenderable()) {
             return;
         }

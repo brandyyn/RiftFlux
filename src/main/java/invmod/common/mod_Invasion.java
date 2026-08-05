@@ -6,6 +6,9 @@ import invmod.common.entity.EntityIMBolt;
 import invmod.common.entity.EntityIMBoulder;
 import invmod.common.entity.EntityIMBurrower;
 import invmod.common.entity.EntityIMCreeper;
+import invmod.common.entity.EntityIMDemonEye;
+import invmod.common.entity.EntityIMVoidEye;
+import invmod.common.entity.EntityFluxFissionArrow;
 import invmod.common.entity.EntityIMEgg;
 import invmod.common.entity.EntityIMGiantBird;
 import invmod.common.entity.EntityIMImp;
@@ -50,6 +53,7 @@ import invmod.common.nexus.BlockNexus;
 import invmod.common.nexus.IEntityIMPattern;
 import invmod.common.nexus.IMWaveBuilder;
 import invmod.common.nexus.MobBuilder;
+import invmod.common.nexus.ItemBlockNexus;
 import invmod.common.nexus.TileEntityNexus;
 import invmod.common.util.ISelect;
 import invmod.common.util.RandomSelectionPool;
@@ -60,6 +64,8 @@ import invmod.common.util.spawneggs.SpawnEggInfo;
 import invmod.common.util.spawneggs.SpawnEggRegistry;
 import com.voidsrift.riftflux.riftflux;
 import com.voidsrift.riftflux.entity.RiftFluxEntityRegistry;
+import com.voidsrift.riftflux.invasion.TwilightForestRecipeCompat;
+import com.voidsrift.riftflux.morebows.MoreBowsContent;
 
 import java.io.BufferedWriter;
 import java.io.ByteArrayInputStream;
@@ -80,6 +86,7 @@ import net.minecraft.command.CommandHandler;
 import net.minecraft.command.ICommandManager;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EnumCreatureType;
+import net.minecraft.entity.monster.EntityBlaze;
 import net.minecraft.entity.monster.EntityGhast;
 import net.minecraft.entity.monster.EntitySkeleton;
 import net.minecraft.entity.monster.EntitySpider;
@@ -89,8 +96,11 @@ import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.init.Blocks;
 import net.minecraft.init.Items;
 import net.minecraft.item.Item;
+import net.minecraft.item.EnumRarity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.potion.Potion;
+import net.minecraft.potion.PotionEffect;
 import net.minecraft.util.ChatComponentText;
 import net.minecraft.util.ChatComponentTranslation;
 import net.minecraft.util.ChatStyle;
@@ -99,9 +109,11 @@ import net.minecraft.util.StringTranslate;
 import net.minecraft.world.World;
 import net.minecraft.world.biome.BiomeGenBase;
 import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.entity.living.LivingHurtEvent;
 import net.minecraftforge.oredict.OreDictionary;
 import cpw.mods.fml.client.FMLClientHandler;
 import cpw.mods.fml.common.FMLCommonHandler;
+import cpw.mods.fml.common.Loader;
 import cpw.mods.fml.common.event.FMLInitializationEvent;
 import cpw.mods.fml.common.event.FMLInterModComms;
 import cpw.mods.fml.common.event.FMLPostInitializationEvent;
@@ -114,6 +126,8 @@ import cpw.mods.fml.common.registry.GameRegistry;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import net.minecraft.client.resources.IReloadableResourceManager;
+import net.minecraftforge.common.util.EnumHelper;
+import net.nmccoy.legendgear.LegendGear2;
 
 public class mod_Invasion 
 {
@@ -214,7 +228,12 @@ public class mod_Invasion
 	public static Item itemStrongCatalyst;
 	public static Item itemEngyHammer;
 	public static Item itemDebugWand;
-    public static ItemSpawnEgg itemSpawnEgg;
+	public static ItemSpawnEgg itemSpawnEgg;
+	public static final EnumRarity rarityGold = EnumHelper.addRarity(
+			"RIFTFLUX_GOLD",
+			EnumChatFormatting.GOLD,
+			"Gold"
+	);
 	public static mod_Invasion instance;
 
 	public mod_Invasion() 
@@ -365,6 +384,23 @@ public class mod_Invasion
 		}
 	}
 
+	@SubscribeEvent
+	public void onFluxFissionArrowHurt(LivingHurtEvent event)
+	{
+		if (!(event.source.getSourceOfDamage() instanceof EntityFluxFissionArrow)) {
+			return;
+		}
+		EntityFluxFissionArrow arrow = (EntityFluxFissionArrow) event.source.getSourceOfDamage();
+		if (arrow.getBowEffect() != EntityFluxFissionArrow.EFFECT_FROSTBITE) {
+			return;
+		}
+		if (event.entityLiving instanceof EntityBlaze) {
+			event.ammount *= 3.0F;
+		}
+		event.entityLiving.extinguish();
+		event.entityLiving.addPotionEffect(new PotionEffect(Potion.moveSlowdown.id, 300, 2));
+	}
+
 	/*@SubscribeEvent
     public void PlayerLoggedInEvent (cpw.mods.fml.common.gameevent.PlayerEvent.PlayerLoggedInEvent event)
     {
@@ -402,6 +438,7 @@ public class mod_Invasion
 		mobHealthInvasion.put(invasionKey, configInvasion.getPropertyValueInt(invasionKey, defaultHealth));
 		mobHealthNightspawn.put(nightKey, configInvasion.getPropertyValueInt(nightKey, defaultHealth));
 	}
+
 	//load Creativetab
 	protected void loadCreativeTabs()
 	{
@@ -412,7 +449,7 @@ public class mod_Invasion
 	protected void loadBlocks() 
 	{
 		blockNexus = new BlockNexus();
-		GameRegistry.registerBlock(blockNexus, blockNexus.getUnlocalizedName().substring(5));
+		GameRegistry.registerBlock(blockNexus, ItemBlockNexus.class, blockNexus.getUnlocalizedName().substring(5));
 		GameRegistry.registerTileEntity(TileEntityNexus.class, "Nexus");
 	}
 
@@ -485,6 +522,9 @@ public class mod_Invasion
 		RiftFluxEntityRegistry.registerModEntity(EntityIMImp.class, "IMImp", riftflux.instance, 128, 1, true);
 		RiftFluxEntityRegistry.registerModEntity(EntityIMZombiePigman.class, "IMZombiePigman", riftflux.instance, 128, 1, true);
 		RiftFluxEntityRegistry.registerModEntity(EntityIMThrower.class, "IMThrower", riftflux.instance, 128, 1, true);
+		RiftFluxEntityRegistry.registerModEntity(EntityIMDemonEye.class, "IMDemonEye", riftflux.instance, 128, 1, true);
+		RiftFluxEntityRegistry.registerModEntity(EntityIMVoidEye.class, "IMVoidEye", riftflux.instance, 128, 1, true);
+		RiftFluxEntityRegistry.registerModEntity(EntityFluxFissionArrow.class, "FluxFissionArrow", riftflux.instance, 64, 20, true);
 		RiftFluxEntityRegistry.registerModEntity(EntityIMBoulder.class, "IMBoulder", riftflux.instance, 36, 4, true);
 		RiftFluxEntityRegistry.registerModEntity(EntityIMBolt.class, "IMBolt", riftflux.instance, 36, 5, false);
 		RiftFluxEntityRegistry.registerModEntity(EntityIMTrap.class, "IMTrap", riftflux.instance, 36, 5, false);
@@ -527,6 +567,8 @@ public class mod_Invasion
 		SpawnEggRegistry.registerSpawnEgg(new SpawnEggInfo((short) 15, "riftflux.IMZombiePigman", "Zombie Pigman T1", CustomTags.IMZombiePigman_T1(), 0xEB8E91, 0x49652F));
 		SpawnEggRegistry.registerSpawnEgg(new SpawnEggInfo((short) 16, "riftflux.IMZombiePigman", "Zombie Pigman T2", CustomTags.IMZombiePigman_T2(), 0xEB8E91, 0x49652F));
 		SpawnEggRegistry.registerSpawnEgg(new SpawnEggInfo((short) 17, "riftflux.IMZombiePigman", "Zombie Pigman T3", CustomTags.IMZombiePigman_T3(), 0xEB8E91, 0x49652F));
+		SpawnEggRegistry.registerSpawnEgg(new SpawnEggInfo((short) 38, "riftflux.IMDemonEye", "Demon Eye T1", new NBTTagCompound(), 0xFFFFFF, 0xB52525));
+		SpawnEggRegistry.registerSpawnEgg(new SpawnEggInfo((short) 39, "riftflux.IMVoidEye", "Void Eye T2", new NBTTagCompound(), 0xFFFFFF, 0x4A0C73));
 
 		// Separate natural-night entity eggs. Tier/flavour NBT is retained, but night mob names intentionally omit tier labels.
 		SpawnEggRegistry.registerSpawnEgg(new SpawnEggInfo((short) 19, "riftflux.NightIMZombie", "Zombie", CustomTags.IMZombie_T1(), 0x6B753F, 0x281B0A));
@@ -610,7 +652,7 @@ public class mod_Invasion
 
 		GameRegistry.addRecipe(new ItemStack(itemStrangeBone, 1), new Object[] { "   ", "X#X", "   ", Character.valueOf('X'), new ItemStack(itemRiftFlux, 1), Character.valueOf('#'), Items.bone });
 
-		GameRegistry.addRecipe(new ItemStack(itemSearingBow, 1), new Object[] { "XXX", "X# ", "X  ", Character.valueOf('X'), new ItemStack(itemRiftFlux, 1), Character.valueOf('#'),new ItemStack(Items.bow, 1, OreDictionary.WILDCARD_VALUE) });
+		addFluxFissionRecipe();
 
 		GameRegistry.addRecipe(new ItemStack(Items.gunpowder, 16), new Object[] { " X ", " X ", " X ", Character.valueOf('X'), new ItemStack(itemRiftFlux, 1) });
 		GameRegistry.addRecipe(new ItemStack(Items.gunpowder, 16), new Object[] { "   ", "XXX", "   ", Character.valueOf('X'), new ItemStack(itemRiftFlux, 1) });
@@ -633,6 +675,38 @@ public class mod_Invasion
 
 		GameRegistry.addSmelting(itemCatalystMixture, new ItemStack(itemNexusCatalyst), 1.0F);
 		GameRegistry.addSmelting(itemStableCatalystMixture, new ItemStack(itemStableNexusCatalyst), 1.0F);
+	}
+
+	private void addFluxFissionRecipe()
+	{
+		Item legiaBow = MoreBowsContent.getLegiaBow();
+		Item blazingBow = MoreBowsContent.getBlazingBow();
+		Item finalBow = Loader.isModLoaded("TwilightForest")
+				? TwilightForestRecipeCompat.getTripleBow()
+				: MoreBowsContent.getCrystalBow();
+		if (finalBow == null) {
+			finalBow = MoreBowsContent.getCrystalBow();
+		}
+		if (legiaBow == null || blazingBow == null || finalBow == null || LegendGear2.starDust == null) {
+			log("Flux Fission recipe was not registered because one or more required module items are unavailable.");
+			return;
+		}
+
+		ItemStack flux = new ItemStack(itemRiftFlux, 1);
+		ItemStack infusedStarPiece = new ItemStack(LegendGear2.starDust, 1, 4);
+		GameRegistry.addRecipe(
+				new ItemStack(itemSearingBow, 1),
+				new Object[] {
+						"LXX",
+						"XBS",
+						"XST",
+						Character.valueOf('L'), new ItemStack(legiaBow, 1, OreDictionary.WILDCARD_VALUE),
+						Character.valueOf('X'), flux,
+						Character.valueOf('B'), new ItemStack(blazingBow, 1, OreDictionary.WILDCARD_VALUE),
+						Character.valueOf('S'), infusedStarPiece,
+						Character.valueOf('T'), new ItemStack(finalBow, 1, OreDictionary.WILDCARD_VALUE)
+				}
+		);
 	}
 
 	protected void nightSpawnConfig() 
@@ -785,12 +859,17 @@ public class mod_Invasion
 	{
 		if (nexus == activeNexus)
 		{
+			isInvasionActive = true;
 			return true;
 		}
 		if (nexus == null)
 		{
 			String s = "Nexus entity invalid";
 			log(s);
+		}
+		else if ((activeNexus != null) && isInvasionActive)
+		{
+			return false;
 		}
 		else
 		{
@@ -806,6 +885,7 @@ public class mod_Invasion
 		if (activeNexus == nexus)
 		{
 			isInvasionActive = false;
+			activeNexus = null;
 		}
 	}
 
@@ -813,8 +893,12 @@ public class mod_Invasion
 	{
 		if (activeNexus == nexus) 
 		{
-			nexus = null;
+			activeNexus = null;
 			isInvasionActive = false;
+		}
+		if (focusNexus == nexus)
+		{
+			focusNexus = null;
 		}
 	}
 

@@ -32,6 +32,7 @@ extends Render {
         if (CenteredProjectileRenderHelper.shouldHide(
                 entity.shootingEntity,
                 ModConfig.riftExplorerBlowdartsFromScreenCenter,
+                ModConfig.riftExplorerBlowdartProjectileRenderDistance,
                 x,
                 y,
                 z

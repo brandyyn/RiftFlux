@@ -622,6 +622,10 @@ public class IMWaveBuilder
     creeper.addTier(1, 1.0F);
     EntityPattern imp = new EntityPattern(IMEntityType.IMP);
     imp.addTier(1, 1.0F);
+    EntityPattern demonEye = new EntityPattern(IMEntityType.DEMON_EYE);
+    demonEye.addTier(1, 1.0F);
+    EntityPattern voidEye = new EntityPattern(IMEntityType.DEMON_EYE);
+    voidEye.addTier(2, 1.0F);
     commonPatterns.put("zombie_t1_any", zombieT1Any);
     commonPatterns.put("zombie_t2_any_basic", zombieT2Basic);
     commonPatterns.put("zombie_t2_plain", zombieT2Plain);
@@ -646,5 +650,7 @@ public class IMWaveBuilder
     }
     commonPatterns.put("creeper_t1_basic", creeper);
     commonPatterns.put("imp_t1", imp);
+    commonPatterns.put("demon_eye_t1", demonEye);
+    commonPatterns.put("demon_eye_t2", voidEye);
   }
 }

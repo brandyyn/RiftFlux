@@ -1,6 +1,4 @@
 package com.voidsrift.riftflux.client.render;
-
-import com.voidsrift.riftflux.ModConfig;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import net.minecraft.client.Minecraft;
@@ -14,6 +12,7 @@ public final class CenteredProjectileRenderHelper {
     public static boolean shouldHide(
             Entity shooter,
             boolean centered,
+            double renderDistance,
             double renderX,
             double renderY,
             double renderZ
@@ -25,7 +24,7 @@ public final class CenteredProjectileRenderHelper {
                 || shooter != minecraft.thePlayer) {
             return false;
         }
-        double renderDistance = Math.max(0.0D, (double)ModConfig.centeredProjectileRenderDistance);
+        renderDistance = Math.max(0.0D, renderDistance);
         return renderX * renderX + renderY * renderY + renderZ * renderZ < renderDistance * renderDistance;
     }
 }

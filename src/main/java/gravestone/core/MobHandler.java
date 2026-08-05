@@ -17,10 +17,17 @@ public class MobHandler {
    public static final String MOBS_SPAWN_TIME_FILE_NAME = "mobsSpawnTime.gs";
    public static final String MOBS_SPAWN_TIME_BACKUP_FILE_NAME = "mobsSpawnTimeBackup.gs";
    private static HashMap<String, Long> mobsSpawnTime = new HashMap<>();
+   private static boolean dirty;
+
+   public static void clearCache() {
+      mobsSpawnTime.clear();
+      dirty = false;
+   }
 
    public static void clearMobsSpawnTime(Entity entity) {
-      mobsSpawnTime.remove(entity.getUniqueID().toString());
-      saveMobsSpawnTime(entity.worldObj);
+      if (mobsSpawnTime.remove(entity.getUniqueID().toString()) != null) {
+         dirty = true;
+      }
    }
 
    public static long getAndRemoveSpawnTime(Entity entity) {
@@ -36,7 +43,7 @@ public class MobHandler {
    public static long getMobSpawnTime(Entity entity) {
       if (!mobsSpawnTime.containsKey(entity.getUniqueID().toString())) {
          mobsSpawnTime.put(entity.getUniqueID().toString(), entity.worldObj.getWorldTime());
-         saveMobsSpawnTime(entity.worldObj);
+         dirty = true;
       }
 
       return mobsSpawnTime.get(entity.getUniqueID().toString());
@@ -45,7 +52,7 @@ public class MobHandler {
    public static void setMobSpawnTime(Entity entity) {
       if (!mobsSpawnTime.containsKey(entity.getUniqueID().toString())) {
          mobsSpawnTime.put(entity.getUniqueID().toString(), entity.worldObj.getWorldTime());
-         saveMobsSpawnTime(entity.worldObj);
+         dirty = true;
       }
 
    }
@@ -75,6 +82,7 @@ public class MobHandler {
             }
 
             if (save) {
+               dirty = true;
                saveMobsSpawnTime(world);
             }
          }
@@ -86,7 +94,7 @@ public class MobHandler {
    }
 
    public static void saveMobsSpawnTime(World world) {
-      if (world != null && !world.isRemote && mobsSpawnTime != null) {
+      if (world != null && !world.isRemote && mobsSpawnTime != null && dirty) {
          try {
             File file = new File(world.getSaveHandler().getWorldDirectory(), "mobsSpawnTime.gs");
             File backup = new File(world.getSaveHandler().getWorldDirectory(), "mobsSpawnTimeBackup.gs");
@@ -108,9 +116,10 @@ public class MobHandler {
                      }
                   }
 
-                  FileOutputStream fileoutputstream = new FileOutputStream(file);
-                  CompressedStreamTools.writeCompressed(data, fileoutputstream);
-                  fileoutputstream.close();
+                  try (FileOutputStream fileoutputstream = new FileOutputStream(file)) {
+                     CompressedStreamTools.writeCompressed(data, fileoutputstream);
+                  }
+                  dirty = false;
                }
             } catch (Exception var8) {
                GSLogger.logError("Could not save spawn time file");
@@ -133,10 +142,8 @@ public class MobHandler {
    private static NBTTagCompound getDataFromFile(File file) {
       NBTTagCompound data = null;
 
-      try {
-         FileInputStream fileinputstream = new FileInputStream(file);
+      try (FileInputStream fileinputstream = new FileInputStream(file)) {
          data = CompressedStreamTools.readCompressed(fileinputstream);
-         fileinputstream.close();
       } catch (IOException var3) {
          var3.printStackTrace();
       }

@@ -261,7 +261,7 @@ public final class PhotoModeLiquidBoundaryRenderer {
         return new double[]{1.0D, 1.0D, 1.0D, 1.0D};
     }
 
-    private static void clearCache() {
+    public static void clearCache() {
         if (cachedWorld == null && cachedGridVersion == Long.MIN_VALUE) {
             return;
         }

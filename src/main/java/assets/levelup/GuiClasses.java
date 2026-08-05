@@ -8,8 +8,6 @@ import net.minecraft.client.gui.GuiScreen;
 import net.minecraft.util.StatCollector;
 
 public final class GuiClasses extends GuiScreen {
-    private static final int MAX_COLUMNS = 5;
-    private static final int BUTTON_WIDTH = 96;
     private static final int COLUMN_SPACING = 8;
     private static final int ROW_SPACING = 28;
     private static final int DONE = 1000;
@@ -61,7 +59,7 @@ public final class GuiClasses extends GuiScreen {
         if (!ClassBonus.isValidClass(this.selectedClass)) {
             return "";
         }
-        StringBuilder tooltip = new StringBuilder(ClassBonus.getClassName(this.selectedClass)).append(": ");
+        StringBuilder tooltip = new StringBuilder(ClassBonus.getClassTooltipName(this.selectedClass)).append(": ");
         boolean added = false;
         for (int skillIndex = 0; skillIndex < ClassBonus.skillNames.length; ++skillIndex) {
             int bonus = ClassBonus.getConfiguredBonus(this.selectedClass, skillIndex);
@@ -98,18 +96,19 @@ public final class GuiClasses extends GuiScreen {
         int visible = Math.max(0, Math.min(classesPerPage, ClassBonus.getClassCount() - startClass));
         int rows = Math.max(1, (visible + columns - 1) / columns);
         int top = this.getTop(rows);
+        int buttonWidth = this.getButtonWidth();
         for (int offset = 0; offset < visible; ++offset) {
             int classIndex = startClass + offset;
             int column = offset % columns;
             int row = offset / columns;
             int buttonsInRow = Math.min(columns, visible - row * columns);
-            int rowWidth = buttonsInRow * BUTTON_WIDTH + (buttonsInRow - 1) * COLUMN_SPACING;
+            int rowWidth = buttonsInRow * buttonWidth + (buttonsInRow - 1) * COLUMN_SPACING;
             int rowLeft = (this.width - rowWidth) / 2;
             this.buttonList.add(new GuiButton(
                     classIndex,
-                    rowLeft + column * (BUTTON_WIDTH + COLUMN_SPACING),
+                    rowLeft + column * (buttonWidth + COLUMN_SPACING),
                     top + row * ROW_SPACING,
-                    BUTTON_WIDTH,
+                    buttonWidth,
                     20,
                     ClassBonus.getClassName(classIndex)
             ));
@@ -142,8 +141,14 @@ public final class GuiClasses extends GuiScreen {
     }
 
     private int getColumns() {
-        int available = Math.max(BUTTON_WIDTH, this.width - 16);
-        return Math.max(1, Math.min(MAX_COLUMNS, (available + COLUMN_SPACING) / (BUTTON_WIDTH + COLUMN_SPACING)));
+        int buttonWidth = this.getButtonWidth();
+        int available = Math.max(buttonWidth, this.width - 16);
+        int columnsThatFit = Math.max(1, (available + COLUMN_SPACING) / (buttonWidth + COLUMN_SPACING));
+        return Math.min(Math.max(1, ModConfig.levelUpClassSelectionColumns), columnsThatFit);
+    }
+
+    private int getButtonWidth() {
+        return Math.max(20, Math.min(ModConfig.levelUpClassSelectionButtonWidth, Math.max(20, this.width - 16)));
     }
 
     private int getClassesPerPage() {

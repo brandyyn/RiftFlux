@@ -2,6 +2,7 @@ package com.voidsrift.riftflux.legendgear;
 
 import com.voidsrift.riftflux.Constants;
 import com.voidsrift.riftflux.ModConfig;
+import com.voidsrift.riftflux.compat.BackhandCompat;
 import com.voidsrift.riftflux.entity.RiftFluxEntityRegistry;
 import com.voidsrift.riftflux.util.EnchantmentIdGuard;
 import com.voidsrift.riftflux.util.LegacyRegistryAliasHelper;
@@ -700,6 +701,7 @@ public final class LegendGearLegacyContent {
         MinecraftForge.EVENT_BUS.register(LegendGear.enderMedallion);
         MinecraftForge.EVENT_BUS.register(LegendGear.titanBand);
         FMLCommonHandler.instance().bus().register(LegendGear.titanBand);
+        BackhandCompat.addOffhandPriorityItems(ItemTitanBand.class);
         MinecraftForge.EVENT_BUS.register(LegendGear.bombBag);
         MinecraftForge.EVENT_BUS.register(LegendGear.aeroAmulet);
         MinecraftForge.EVENT_BUS.register(LegendGear.itemMagicPowder);

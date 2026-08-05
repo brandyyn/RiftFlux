@@ -3,6 +3,8 @@ package invmod.common.nexus;
 import invmod.common.mod_Invasion;
 import invmod.common.entity.EntityIMBurrower;
 import invmod.common.entity.EntityIMCreeper;
+import invmod.common.entity.EntityIMDemonEye;
+import invmod.common.entity.EntityIMVoidEye;
 import invmod.common.entity.EntityIMImp;
 import invmod.common.entity.EntityIMLiving;
 import invmod.common.entity.EntityIMPigEngy;
@@ -90,6 +92,13 @@ public class MobBuilder
         EntityIMImp imp = nightMob ? new EntityNightIMImp(world, nexus) : new EntityIMImp(world, nexus);
         mob = imp;
         break;
+    case DEMON_EYE:
+      if (!nightMob) {
+        mob = mobConstruct.getTier() >= 2
+            ? new EntityIMVoidEye(world, nexus)
+            : new EntityIMDemonEye(world, nexus);
+      }
+      break;
     default:
       mod_Invasion.log("Missing mob type in MobBuilder: " + mobConstruct.getMobType());
       mob = null;

@@ -24,6 +24,7 @@
  */
 package iDiamondhunter.morebows;
 
+import com.voidsrift.riftflux.combat.volley.VolleyArrow;
 import cpw.mods.fml.common.eventhandler.Event;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
@@ -150,6 +151,9 @@ extends ItemBow {
                     int n4 = EnchantmentHelper.getEnchantmentLevel((int)Enchantment.punch.effectId, (ItemStack)itemStack);
                     boolean bl4 = EnchantmentHelper.getEnchantmentLevel((int)Enchantment.flame.effectId, (ItemStack)itemStack) > 0;
                     for (n2 = 0; n2 < entityArrowArray.length; ++n2) {
+                        if (this.var_boolean_a && this.var_byte_a == 0) {
+                            ((VolleyArrow)(Object)entityArrowArray[n2]).riftFlux$setVolleyArrow(true);
+                        }
                         if (bl2) {
                             entityArrowArray[n2].setIsCritical(true);
                         }

@@ -24,12 +24,27 @@ import net.minecraftforge.oredict.ShapedOreRecipe;
 
 public final class MoreBowsContent {
     private static boolean preInited;
+    private static Item crystalBow;
+    private static Item blazingBow;
+    private static Item legiaBow;
 
     private MoreBowsContent() {
     }
 
     public static boolean isEnabled() {
         return ModConfig.enableMoreBowsModule;
+    }
+
+    public static Item getCrystalBow() {
+        return crystalBow;
+    }
+
+    public static Item getBlazingBow() {
+        return blazingBow;
+    }
+
+    public static Item getLegiaBow() {
+        return legiaBow;
     }
 
     public static void preInit(FMLPreInitializationEvent event) {
@@ -95,6 +110,9 @@ public final class MoreBowsContent {
         Item ironBow = getStaticFieldAnyName(moreBowsClass, Item.class, "f");
         Item multiBow = getStaticFieldAnyName(moreBowsClass, Item.class, "g");
         Item stoneBow = getStaticFieldAnyName(moreBowsClass, Item.class, "h");
+        crystalBow = diamondBow;
+        blazingBow = flameBow;
+        legiaBow = multiBow;
 
         GameRegistry.registerItem(diamondBow, "DiamondBow");
         GameRegistry.registerItem(enderBow, "EnderBow");

@@ -24,6 +24,7 @@ import net.minecraft.block.material.Material;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityCreature;
 import net.minecraft.entity.EntityLiving;
+import net.minecraft.entity.EntityList;
 import net.minecraft.entity.SharedMonsterAttributes;
 import net.minecraft.entity.ai.EntityAITasks;
 import net.minecraft.entity.monster.IMob;
@@ -31,6 +32,7 @@ import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.init.Blocks;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.util.DamageSource;
 import net.minecraft.util.MathHelper;
 import net.minecraft.world.EnumSkyBlock;
@@ -91,6 +93,7 @@ public abstract class EntityIMLiving extends EntityCreature implements IMob, IPa
 	private int aggroRange;
 	private int senseRange;
 	private int stunTimer;
+	private int universalNexusAttackCooldown;
 	protected int throttled;
 	protected int throttled2;
 	protected int pathThrottle;
@@ -181,7 +184,7 @@ public abstract class EntityIMLiving extends EntityCreature implements IMob, IPa
 			this.senseRange=6;
 		}else {
 			this.nexusBound = false;
-			this.burnsInDay=mod_Invasion.getNightMobsBurnInDay();
+			this.burnsInDay=this instanceof INightInvasionMob && ModConfig.invasionNightMobsBurnInDay;
 			this.aggroRange=mod_Invasion.getNightMobSightRange();
 			this.senseRange=mod_Invasion.getNightMobSenseRange();
 		}
@@ -354,7 +357,52 @@ public abstract class EntityIMLiving extends EntityCreature implements IMob, IPa
 				}
 			}
 		}
+		updateUniversalNexusAttack();
 		super.onLivingUpdate();
+	}
+
+	private void updateUniversalNexusAttack() {
+		if (this.worldObj.isRemote
+				|| !usesUniversalNexusContactAttack()
+				|| !ModConfig.invasionAllMobsCanDamageNexus
+				|| !this.nexusBound
+				|| this.targetNexus == null) {
+			return;
+		}
+		if (this.worldObj.getBlock(
+				this.targetNexus.getXCoord(),
+				this.targetNexus.getYCoord(),
+				this.targetNexus.getZCoord()) != mod_Invasion.blockNexus) {
+			return;
+		}
+		if (this.universalNexusAttackCooldown > 0) {
+			--this.universalNexusAttackCooldown;
+			return;
+		}
+		if (this.attackTime > 0) {
+			return;
+		}
+
+		AxisAlignedBB nexusBounds = AxisAlignedBB.getBoundingBox(
+				this.targetNexus.getXCoord(),
+				this.targetNexus.getYCoord(),
+				this.targetNexus.getZCoord(),
+				this.targetNexus.getXCoord() + 1.0D,
+				this.targetNexus.getYCoord() + 1.0D,
+				this.targetNexus.getZCoord() + 1.0D
+		);
+		if (this.boundingBox.expand(0.35D, 0.35D, 0.35D).intersectsWith(nexusBounds)) {
+			if (this instanceof EntityIMZombie) {
+				((EntityIMZombie) this).updateAnimation(true);
+			}
+			this.targetNexus.attackNexus(2);
+			this.attackTime = 40;
+			this.universalNexusAttackCooldown = 40;
+		}
+	}
+
+	protected boolean usesUniversalNexusContactAttack() {
+		return true;
 	}
 
 	@Override
@@ -622,7 +670,7 @@ public abstract class EntityIMLiving extends EntityCreature implements IMob, IPa
 		if (this.alwaysIndependent) {
 			setAggroRange(mod_Invasion.getNightMobSightRange());
 			setSenseRange(mod_Invasion.getNightMobSenseRange());
-			setBurnsInDay(mod_Invasion.getNightMobsBurnInDay());
+			setBurnsInDay(this instanceof INightInvasionMob && ModConfig.invasionNightMobsBurnInDay);
 		}
 		super.readEntityFromNBT(nbttagcompound);
 	}
@@ -691,6 +739,10 @@ public abstract class EntityIMLiving extends EntityCreature implements IMob, IPa
 			lightFlag = true;
 		}
 		return (super.getCanSpawnHere()) && (lightFlag) && (this.worldObj.isBlockNormalCubeDefault(MathHelper.floor_double(this.posX), MathHelper.floor_double(this.boundingBox.minY + 0.5D) - 1, MathHelper.floor_double(this.posZ),true));
+	}
+
+	public int getPreferredSpawnHeightOffset() {
+		return 0;
 	}
 
 	public MoveState getMoveState() {
@@ -1200,9 +1252,59 @@ public abstract class EntityIMLiving extends EntityCreature implements IMob, IPa
 	}
 
 	protected boolean shouldDropSmallRemnants() {
-		return this instanceof INightInvasionMob
-				? ModConfig.invasionNightMobsDropSmallRemnants
-				: mod_Invasion.getMobsDropSmallRemnants();
+		if (this instanceof INightInvasionMob) {
+			return ModConfig.invasionNightMobsDropSmallRemnants;
+		}
+		if (!mod_Invasion.getMobsDropSmallRemnants()
+				|| matchesSmallRemnantList(ModConfig.invasionSmallRemnantDropBlacklist)) {
+			return false;
+		}
+		return !hasSmallRemnantListEntries(ModConfig.invasionSmallRemnantDropWhitelist)
+				|| matchesSmallRemnantList(ModConfig.invasionSmallRemnantDropWhitelist);
+	}
+
+	private boolean matchesSmallRemnantList(String[] entries) {
+		if (entries == null) {
+			return false;
+		}
+		String registryName = EntityList.getEntityString(this);
+		String classSimpleName = getClass().getSimpleName();
+		String className = getClass().getName();
+		String internalName = toString();
+		String species = getSpecies();
+		String tieredSpecies = species + "-T" + getTier();
+		for (String raw : entries) {
+			if (raw == null) {
+				continue;
+			}
+			String entry = raw.trim();
+			if ("*".equals(entry)
+					|| equalsIgnoreCase(entry, registryName)
+					|| equalsIgnoreCase(entry, classSimpleName)
+					|| equalsIgnoreCase(entry, className)
+					|| equalsIgnoreCase(entry, internalName)
+					|| equalsIgnoreCase(entry, species)
+					|| equalsIgnoreCase(entry, tieredSpecies)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	private static boolean hasSmallRemnantListEntries(String[] entries) {
+		if (entries == null) {
+			return false;
+		}
+		for (String entry : entries) {
+			if (entry != null && !entry.trim().isEmpty() && !entry.trim().startsWith("#")) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	private static boolean equalsIgnoreCase(String left, String right) {
+		return right != null && left.equalsIgnoreCase(right);
 	}
 
 	protected float calcBlockPathCost(PathNode prevNode, PathNode node, IBlockAccess terrainMap) {

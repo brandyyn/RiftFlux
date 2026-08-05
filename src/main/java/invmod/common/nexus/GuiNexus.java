@@ -28,7 +28,8 @@ public class GuiNexus extends GuiContainer
   {
     this.fontRendererObj.drawString(StatCollector.translateToLocal("tile.blockNexus.name") + " - " + StatCollector.translateToLocal("invmod.gui.nexus.level") + " " + this.tileEntityNexus.getNexusLevel(), 46, 6, 4210752);
     this.fontRendererObj.drawString(this.tileEntityNexus.getNexusKills() + " " + StatCollector.translateToLocal("invmod.gui.nexus.mobskilled"), 96, 60, 4210752);
-    this.fontRendererObj.drawString("R: " + this.tileEntityNexus.getSpawnRadius(), 142, 72, 4210752);
+    String radiusText = "Radius: " + this.tileEntityNexus.getSpawnRadius();
+    this.fontRendererObj.drawString(radiusText, this.xSize - this.fontRendererObj.getStringWidth(radiusText) - 5, 72, 4210752);
 
     if ((this.tileEntityNexus.getMode() == 1) || (this.tileEntityNexus.getMode() == 3))
     {

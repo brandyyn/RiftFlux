@@ -27,6 +27,7 @@ public final class TorchBillboardRenderer {
     private static final int VERTICAL_SCAN_RADIUS = 24;
     private static final int RESCAN_INTERVAL_TICKS = 10;
     private static final int RESCAN_BLOCK_DELTA = 8;
+    private static final int SCAN_X_COLUMNS_PER_TICK = 4;
     private static final int COORD_BITS = 26;
     private static final int COORD_MASK = (1 << COORD_BITS) - 1;
     private static final TorchBillboardRenderer INSTANCE = new TorchBillboardRenderer();
@@ -35,6 +36,16 @@ public final class TorchBillboardRenderer {
 
     private long[] torches = new long[0];
     private int torchCount;
+    private long[] pendingTorches = new long[0];
+    private int pendingTorchCount;
+    private boolean scanActive;
+    private int scanNextX;
+    private int scanMaxX;
+    private int scanCenterZ;
+    private int scanMinY;
+    private int scanMaxY;
+    private int scanChunkCheckY;
+    private int lastScanWorkTick = Integer.MIN_VALUE;
     private World cachedWorld;
     private int lastScanTick = Integer.MIN_VALUE;
     private int lastScanX = Integer.MIN_VALUE;
@@ -106,41 +117,66 @@ public final class TorchBillboardRenderer {
                 || Math.abs(cameraY - this.lastScanY) >= RESCAN_BLOCK_DELTA
                 || Math.abs(cameraZ - this.lastScanZ) >= RESCAN_BLOCK_DELTA;
 
-        if (!worldChanged && !tickExpired && !movedFar) {
-            return;
+        if (worldChanged) {
+            this.clearCache();
+            this.cachedWorld = world;
         }
-
-        this.cachedWorld = world;
-        this.lastScanTick = tick;
-        this.lastScanX = cameraX;
-        this.lastScanY = cameraY;
-        this.lastScanZ = cameraZ;
-        this.scanTorches(world, cameraX, cameraY, cameraZ);
+        if (!this.scanActive && (worldChanged || tickExpired || movedFar)) {
+            this.beginTorchScan(cameraX, cameraY, cameraZ, tick);
+        } else if (this.scanActive && movedFar) {
+            this.beginTorchScan(cameraX, cameraY, cameraZ, tick);
+        }
+        if (this.scanActive && this.lastScanWorkTick != tick) {
+            this.lastScanWorkTick = tick;
+            this.scanTorchColumns(world);
+        }
     }
 
-    private void scanTorches(World world, int centerX, int centerY, int centerZ) {
-        this.torchCount = 0;
-
-        int minY = Math.max(0, centerY - VERTICAL_SCAN_RADIUS);
-        int maxY = Math.min(255, centerY + VERTICAL_SCAN_RADIUS);
-        if (minY > maxY) {
+    private void beginTorchScan(int centerX, int centerY, int centerZ, int tick) {
+        this.pendingTorchCount = 0;
+        this.scanMinY = Math.max(0, centerY - VERTICAL_SCAN_RADIUS);
+        this.scanMaxY = Math.min(255, centerY + VERTICAL_SCAN_RADIUS);
+        if (this.scanMinY > this.scanMaxY) {
+            this.scanActive = false;
             return;
         }
-        int chunkCheckY = Math.max(minY, Math.min(maxY, centerY));
+        this.lastScanTick = tick;
+        this.lastScanX = centerX;
+        this.lastScanY = centerY;
+        this.lastScanZ = centerZ;
+        this.scanNextX = centerX - HORIZONTAL_SCAN_RADIUS;
+        this.scanMaxX = centerX + HORIZONTAL_SCAN_RADIUS;
+        this.scanCenterZ = centerZ;
+        this.scanChunkCheckY = Math.max(this.scanMinY, Math.min(this.scanMaxY, centerY));
+        this.scanActive = true;
+    }
 
-        for (int x = centerX - HORIZONTAL_SCAN_RADIUS; x <= centerX + HORIZONTAL_SCAN_RADIUS; x++) {
-            for (int z = centerZ - HORIZONTAL_SCAN_RADIUS; z <= centerZ + HORIZONTAL_SCAN_RADIUS; z++) {
-                if (!world.blockExists(x, chunkCheckY, z)) {
+    private void scanTorchColumns(World world) {
+        int columns = 0;
+        while (this.scanNextX <= this.scanMaxX && columns++ < SCAN_X_COLUMNS_PER_TICK) {
+            int x = this.scanNextX++;
+            for (int z = this.scanCenterZ - HORIZONTAL_SCAN_RADIUS; z <= this.scanCenterZ + HORIZONTAL_SCAN_RADIUS; z++) {
+                if (!world.blockExists(x, this.scanChunkCheckY, z)) {
                     continue;
                 }
-                for (int y = minY; y <= maxY; y++) {
+                for (int y = this.scanMinY; y <= this.scanMaxY; y++) {
                     Block block = world.getBlock(x, y, z);
-                    if (!this.shouldRenderBillboard(block, world.getBlockMetadata(x, y, z))) {
+                    if (!TorchRenderRules.isTorchRenderType(block)
+                            || !this.shouldRenderBillboard(block, world.getBlockMetadata(x, y, z))) {
                         continue;
                     }
-                    this.addTorch(x, y, z);
+                    this.addPendingTorch(x, y, z);
                 }
             }
+        }
+        if (this.scanNextX > this.scanMaxX) {
+            long[] reusable = this.torches;
+            this.torches = this.pendingTorches;
+            this.torchCount = this.pendingTorchCount;
+            this.pendingTorches = reusable;
+            this.pendingTorchCount = 0;
+            this.scanActive = false;
+            this.lastScanTick = this.lastScanWorkTick;
         }
     }
 
@@ -296,20 +332,24 @@ public final class TorchBillboardRenderer {
         this.cachedWorld = null;
         this.torches = new long[0];
         this.torchCount = 0;
+        this.pendingTorches = new long[0];
+        this.pendingTorchCount = 0;
+        this.scanActive = false;
+        this.lastScanWorkTick = Integer.MIN_VALUE;
         this.lastScanTick = Integer.MIN_VALUE;
         this.lastScanX = Integer.MIN_VALUE;
         this.lastScanY = Integer.MIN_VALUE;
         this.lastScanZ = Integer.MIN_VALUE;
     }
 
-    private void addTorch(int x, int y, int z) {
-        if (this.torchCount >= this.torches.length) {
-            int newSize = this.torches.length == 0 ? 64 : this.torches.length << 1;
+    private void addPendingTorch(int x, int y, int z) {
+        if (this.pendingTorchCount >= this.pendingTorches.length) {
+            int newSize = this.pendingTorches.length == 0 ? 64 : this.pendingTorches.length << 1;
             long[] grown = new long[newSize];
-            System.arraycopy(this.torches, 0, grown, 0, this.torchCount);
-            this.torches = grown;
+            System.arraycopy(this.pendingTorches, 0, grown, 0, this.pendingTorchCount);
+            this.pendingTorches = grown;
         }
-        this.torches[this.torchCount++] = packPos(x, y, z);
+        this.pendingTorches[this.pendingTorchCount++] = packPos(x, y, z);
     }
 
     private static long packPos(int x, int y, int z) {

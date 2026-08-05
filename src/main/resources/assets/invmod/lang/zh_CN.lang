@@ -1,11 +1,11 @@
-tile.blockNexus.name=入侵核心
+tile.blockNexus.name=Rift Nexus
 
 item.phaseCrystal.name=相位水晶
 item.riftFlux.name=裂隙流涌
 
 item.nexusCatalyst.name=激活剂
-item.infusedSword.name=炼化之剑
-item.searingBow.name=灼热之弓
+item.infusedSword.name=Void Schism
+item.searingBow.name=Flux Fission
 item.catalystMixture.name=激活剂泥
 item.stableCatalystMixture.name=稳定激活剂泥
 item.stableNexusCatalyst.name=稳定激活剂
@@ -33,6 +33,7 @@ entity.riftflux.IMBird.name=[WIP]鸟
 entity.riftflux.IMThrower.name=肉山投掷者
 entity.riftflux.IMWolf.name=狼
 entity.riftflux.IMCreeper.name=苦力怕
+entity.riftflux.IMDemonEye.name=恶魔眼
 entity.riftflux.IMGiantBird.name=秃鹫
 entity.riftflux.IMBoulder.name=石巨人
 entity.riftflux.IMEgg.name=蜘蛛卵
@@ -78,6 +79,8 @@ invmod.message.nexus.destabilizing=狂暴的能量正在扰乱核心!
 invmod.message.nexus.lifenowbound=%s 已经和核心绑定.
 invmod.message.nexus.severelydamaged=核心已经被严重损坏!
 invmod.message.nexus.destroyed=核心被毁 - 怪物们取得了胜利!
+invmod.message.nexus.invasionstopped=你阻止了入侵。
+invmod.message.nexus.noplayersalive=没有存活的玩家能够阻止入侵。
 
 invmod.message.wave.complete=第 %s 波即将结束!
 invmod.message.wave.begin=第 %s 波即将来袭...

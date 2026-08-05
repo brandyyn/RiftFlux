@@ -73,6 +73,8 @@ public final class PostProcessRenderer {
     private int uniformContrast = -1;
     private int uniformExposure = -1;
     private int uniformSaturation = -1;
+    private int uniformVibrancy = -1;
+    private int uniformLuminosity = -1;
     private int uniformRedMultiplier = -1;
     private int uniformGreenMultiplier = -1;
     private int uniformBlueMultiplier = -1;
@@ -98,6 +100,8 @@ public final class PostProcessRenderer {
     private float cachedContrast = Float.NaN;
     private float cachedExposure = Float.NaN;
     private float cachedSaturation = Float.NaN;
+    private float cachedVibrancy = Float.NaN;
+    private float cachedLuminosity = Float.NaN;
     private float cachedRedMultiplier = Float.NaN;
     private float cachedGreenMultiplier = Float.NaN;
     private float cachedBlueMultiplier = Float.NaN;
@@ -373,6 +377,8 @@ public final class PostProcessRenderer {
                         || Math.abs(ModConfig.postProcessContrast) > 0.001F
                         || Math.abs(ModConfig.postProcessExposure) > 0.001F
                         || Math.abs(ModConfig.postProcessSaturationPercent) > 0.001F
+                        || Math.abs(ModConfig.postProcessVibrancyPercent) > 0.001F
+                        || Math.abs(ModConfig.postProcessLuminosityPercent) > 0.001F
                         || Math.abs(ModConfig.postProcessRedMultiplier - 1.0F) > 0.001F
                         || Math.abs(ModConfig.postProcessGreenMultiplier - 1.0F) > 0.001F
                         || Math.abs(ModConfig.postProcessBlueMultiplier - 1.0F) > 0.001F);
@@ -803,6 +809,8 @@ public final class PostProcessRenderer {
             cachedContrast = uploadUniformIfChanged(uniformContrast, clamp(ModConfig.postProcessContrast, -1.0F, 1.0F), cachedContrast);
             cachedExposure = uploadUniformIfChanged(uniformExposure, clamp(ModConfig.postProcessExposure, -1.0F, 1.0F), cachedExposure);
             cachedSaturation = uploadUniformIfChanged(uniformSaturation, clamp(ModConfig.postProcessSaturationPercent / 100.0F, -1.0F, 1.0F), cachedSaturation);
+            cachedVibrancy = uploadUniformIfChanged(uniformVibrancy, clamp(ModConfig.postProcessVibrancyPercent / 100.0F, -1.0F, 1.0F), cachedVibrancy);
+            cachedLuminosity = uploadUniformIfChanged(uniformLuminosity, clamp(ModConfig.postProcessLuminosityPercent / 100.0F, -1.0F, 1.0F), cachedLuminosity);
             cachedRedMultiplier = uploadUniformIfChanged(uniformRedMultiplier, clamp(ModConfig.postProcessRedMultiplier, 0.0F, 3.0F), cachedRedMultiplier);
             cachedGreenMultiplier = uploadUniformIfChanged(uniformGreenMultiplier, clamp(ModConfig.postProcessGreenMultiplier, 0.0F, 3.0F), cachedGreenMultiplier);
             cachedBlueMultiplier = uploadUniformIfChanged(uniformBlueMultiplier, clamp(ModConfig.postProcessBlueMultiplier, 0.0F, 3.0F), cachedBlueMultiplier);
@@ -888,6 +896,8 @@ public final class PostProcessRenderer {
                         "uniform float uContrast;\n" +
                         "uniform float uExposure;\n" +
                         "uniform float uSaturation;\n" +
+                        "uniform float uVibrancy;\n" +
+                        "uniform float uLuminosity;\n" +
                         "uniform float uRedMultiplier;\n" +
                         "uniform float uGreenMultiplier;\n" +
                         "uniform float uBlueMultiplier;\n" +
@@ -921,7 +931,17 @@ public final class PostProcessRenderer {
                         "    color += vec3(uBrightness);\n" +
                         "    color = 0.5 + (1.0 + uContrast) * (color - 0.5);\n" +
                         "    color *= 1.0 + uExposure;\n" +
-                        "    color = mix(vec3(luma(color)), color, 1.0 + uSaturation);\n" +
+                        "    if (abs(uSaturation) > 0.00001) {\n" +
+                        "        color = mix(vec3(luma(color)), color, 1.0 + uSaturation);\n" +
+                        "    }\n" +
+                        "    if (abs(uVibrancy) > 0.00001) {\n" +
+                        "        float chroma = max(max(color.r, color.g), color.b) - min(min(color.r, color.g), color.b);\n" +
+                        "        float vibrancyScale = max(0.0, 1.0 + uVibrancy * (1.0 - clamp(chroma, 0.0, 1.0)));\n" +
+                        "        color = mix(vec3(luma(color)), color, vibrancyScale);\n" +
+                        "    }\n" +
+                        "    if (abs(uLuminosity) > 0.00001) {\n" +
+                        "        color = uLuminosity > 0.0 ? mix(color, vec3(1.0), uLuminosity) : mix(color, vec3(0.0), -uLuminosity);\n" +
+                        "    }\n" +
                         "    color *= vec3(uRedMultiplier, uGreenMultiplier, uBlueMultiplier);\n" +
                         "    return mix(original, color, gradeMask);\n" +
                         "}\n" +
@@ -1041,6 +1061,8 @@ public final class PostProcessRenderer {
         uniformContrast = GL20.glGetUniformLocation(program, "uContrast");
         uniformExposure = GL20.glGetUniformLocation(program, "uExposure");
         uniformSaturation = GL20.glGetUniformLocation(program, "uSaturation");
+        uniformVibrancy = GL20.glGetUniformLocation(program, "uVibrancy");
+        uniformLuminosity = GL20.glGetUniformLocation(program, "uLuminosity");
         uniformRedMultiplier = GL20.glGetUniformLocation(program, "uRedMultiplier");
         uniformGreenMultiplier = GL20.glGetUniformLocation(program, "uGreenMultiplier");
         uniformBlueMultiplier = GL20.glGetUniformLocation(program, "uBlueMultiplier");

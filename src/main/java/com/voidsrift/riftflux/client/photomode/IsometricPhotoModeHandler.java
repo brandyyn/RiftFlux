@@ -170,6 +170,7 @@ public final class IsometricPhotoModeHandler {
 
     @SubscribeEvent
     public void onClientDisconnected(FMLNetworkEvent.ClientDisconnectionFromServerEvent event) {
+        PhotoModeLiquidBoundaryRenderer.clearCache();
         IsometricPhotoModeController.instance().onDisconnect();
     }
 

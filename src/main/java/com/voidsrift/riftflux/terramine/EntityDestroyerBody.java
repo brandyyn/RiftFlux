@@ -17,6 +17,7 @@ public class EntityDestroyerBody extends EntityDestroyerBase {
     private static final ResourceLocation DESTROYER_BODY_GOLD_TEXTURE = new ResourceLocation("riftflux:textures/entities/destroyer/bodyGold.png");
 
     private Entity followedEntity;
+    private EntityDestroyerHead followedHead;
     private int missingHeadTicks;
 
     public EntityDestroyerBody(World world) {
@@ -49,47 +50,59 @@ public class EntityDestroyerBody extends EntityDestroyerBase {
             return;
         }
 
-        EntityDestroyerHead head = null;
-        if (!this.worldObj.isRemote) {
-            this.resolveFollowedEntity();
-            head = this.findDestroyerHead();
-            if (head == null || head.isDead || head.getHealth() <= 0.0F) {
-                if (++this.missingHeadTicks > 60) {
-                    this.setDead();
-                    return;
-                }
-            } else {
-                this.missingHeadTicks = 0;
-                this.destroyerTarget = head.getDestroyerTarget();
-                boolean canFire = this.shouldShootBodyLaser() && this.destroyerTarget != null && this.canSeeTarget(this.destroyerTarget);
-                if (this.updateLaserAttackCounter(canFire, 10, Math.max(0, ModConfig.destroyerBodyLaserCooldownTicks - 10))) {
-                    this.shootDestroyerLaser(
-                            this.destroyerTarget,
-                            Math.max(0.0F, ModConfig.destroyerBodyLaserDamage),
-                            2.5F,
-                            4.0F,
-                            false
-                    );
-                }
+        EntityDestroyerHead head = this.followedHead;
+        if (head == null || head.isDead || head.getHealth() <= 0.0F) {
+            if (++this.missingHeadTicks > 60) {
+                this.setDead();
+                return;
+            }
+        } else {
+            this.missingHeadTicks = 0;
+            this.destroyerTarget = head.getDestroyerTarget();
+            boolean canFire = this.shouldShootBodyLaser() && this.destroyerTarget != null && this.canSeeTarget(this.destroyerTarget);
+            if (this.updateLaserAttackCounter(canFire, 10, Math.max(0, ModConfig.destroyerBodyLaserCooldownTicks - 10))) {
+                this.shootDestroyerLaser(
+                        this.destroyerTarget,
+                        Math.max(0.0F, ModConfig.destroyerBodyLaserDamage),
+                        2.5F,
+                        4.0F,
+                        false
+                );
             }
         }
 
-        this.updateFollowWaypoint();
-        this.steerBody();
-        if (head != null && !this.worldObj.isRemote) {
+        if (head != null) {
             this.setHealth(head.getHealth());
         }
     }
 
-    private void updateFollowWaypoint() {
-        if (this.followedEntity != null && !this.followedEntity.isDead) {
-            this.waypointX = this.followedEntity.posX;
-            this.waypointY = this.followedEntity.posY;
-            this.waypointZ = this.followedEntity.posZ;
+    @Override
+    protected void updateAITasks() {
+        super.updateAITasks();
+        if (!this.worldObj.isRemote) {
+            this.updateOriginalBodyMovement();
         }
     }
 
-    private void steerBody() {
+    private void updateOriginalBodyMovement() {
+        if (this.ticksExisted == 1
+                || this.ticksExisted % 60 == 0
+                || this.followedEntity == null
+                || this.followedEntity.isDead
+                || this.followedHead == null
+                || this.followedHead.isDead) {
+            this.resolveFollowedEntities();
+        }
+
+        if (this.followedEntity != null
+                && !this.followedEntity.isDead
+                && this.getDistanceSqToEntity(this.followedEntity) < 128.0D * 128.0D) {
+            this.waypointX = this.followedEntity.posX;
+            this.waypointY = this.followedEntity.posY;
+            this.waypointZ = this.followedEntity.posZ;
+            this.faceEntity(this.followedEntity, 180.0F, 180.0F);
+        }
+
         double dx = this.waypointX - this.posX;
         double dy = this.waypointY - this.posY;
         double dz = this.waypointZ - this.posZ;
@@ -109,12 +122,17 @@ public class EntityDestroyerBody extends EntityDestroyerBase {
             this.motionY = dy / distance * speed;
             this.motionZ = dz / distance * speed;
         }
+    }
 
+    @Override
+    public void moveEntityWithHeading(float strafe, float forward) {
+        double drag = this.isCourseTraversable() ? 0.98D : 0.995D;
+        drag *= 0.9D;
+        this.moveFlying(strafe, forward, 0.02F);
         this.moveEntity(this.motionX, this.motionY, this.motionZ);
-        this.motionX *= 0.98D;
-        this.motionY *= 0.98D;
-        this.motionZ *= 0.98D;
-        this.updateRotationFromMotion();
+        this.motionX *= drag;
+        this.motionY *= drag;
+        this.motionZ *= drag;
     }
 
     private boolean shouldShootBodyLaser() {
@@ -124,33 +142,31 @@ public class EntityDestroyerBody extends EntityDestroyerBase {
 
     public void setFollowedEntity(Entity followedEntity) {
         this.followedEntity = followedEntity;
+        if (followedEntity instanceof EntityDestroyerHead) {
+            this.followedHead = (EntityDestroyerHead) followedEntity;
+        }
     }
 
-    private void resolveFollowedEntity() {
-        if (this.followedEntity != null && !this.followedEntity.isDead) {
-            return;
-        }
-
-        List parts = this.worldObj.getEntitiesWithinAABB(EntityDestroyerBase.class, this.boundingBox.expand(96.0D, 96.0D, 96.0D));
-        Entity fallback = null;
+    private void resolveFollowedEntities() {
+        List parts = this.worldObj.getEntitiesWithinAABB(
+                EntityDestroyerBase.class,
+                this.boundingBox.expand(70.0D, 70.0D, 70.0D)
+        );
         for (Object obj : parts) {
             EntityDestroyerBase part = (EntityDestroyerBase) obj;
             if (part == this || part.getUniqueWormId() != this.getUniqueWormId()) {
                 continue;
             }
-            if (this.partId == 0 && part instanceof EntityDestroyerHead) {
-                this.followedEntity = part;
-                return;
-            }
-            if (part instanceof EntityDestroyerBody && ((EntityDestroyerBody) part).getPartId() == this.partId - 1) {
-                this.followedEntity = part;
-                return;
-            }
             if (part instanceof EntityDestroyerHead) {
-                fallback = part;
+                this.followedHead = (EntityDestroyerHead) part;
+                if (this.partId == 0) {
+                    this.followedEntity = part;
+                }
+            } else if (part instanceof EntityDestroyerBody
+                    && ((EntityDestroyerBody) part).getPartId() == this.partId - 1) {
+                this.followedEntity = part;
             }
         }
-        this.followedEntity = fallback;
     }
 
     @Override

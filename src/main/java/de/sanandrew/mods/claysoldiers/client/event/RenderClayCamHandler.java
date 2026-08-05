@@ -12,6 +12,7 @@ package de.sanandrew.mods.claysoldiers.client.event;
 
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.common.gameevent.TickEvent;
+import cpw.mods.fml.common.network.FMLNetworkEvent;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import de.sanandrew.mods.claysoldiers.client.render.EntityRendererClayCam;
@@ -27,6 +28,11 @@ public class RenderClayCamHandler {
     private EntityRendererClayCam p_clayCamRenderer;
     private EntityRenderer p_prevEntityRenderer;
     private int viewMode = -1;
+
+    @SubscribeEvent
+    public void onClientDisconnect(FMLNetworkEvent.ClientDisconnectionFromServerEvent event) {
+        ClaySoldiersMod.proxy.switchClayCam(false, null);
+    }
 
     @SubscribeEvent
     public void onRenderTick(TickEvent.RenderTickEvent event) {
@@ -71,4 +77,3 @@ public class RenderClayCamHandler {
         }
     }
 }
-

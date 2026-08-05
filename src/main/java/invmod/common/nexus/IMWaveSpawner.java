@@ -1,8 +1,10 @@
 package invmod.common.nexus;
 
+import com.voidsrift.riftflux.ModConfig;
 import invmod.common.mod_Invasion;
 import invmod.common.entity.EntityIMLiving;
 import invmod.common.entity.EntityIMZombie;
+import invmod.common.util.RandomSelectionPool;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -31,6 +33,15 @@ public class IMWaveSpawner implements ISpawnerAccess {
 	private int currentWaveNumber;
 	private int successfulSpawns;
 	private long elapsed;
+	private List<SpawnPoint> preparingSpawnPoints;
+	private EntityIMZombie preparingProbe;
+	private int preparingX;
+	private int preparingY;
+	private int preparingZ;
+	private int preparingVertical;
+	private int preparingRadiusOffset;
+	private int preparingSymmetry;
+	private boolean spawnPointsPrepared;
 
 	public IMWaveSpawner(INexusAccess tileEntityNexus, int radius) {
 		this.nexus = tileEntityNexus;
@@ -52,13 +63,50 @@ public class IMWaveSpawner implements ISpawnerAccess {
 	}
 
 	public void setRadius(int radius) {
-		if (radius > 8) {
+		if (radius > 8 && radius != this.spawnRadius) {
 			this.spawnRadius = radius;
+			invalidateSpawnPoints();
 		}
 	}
 
 	public void beginNextWave(int waveNumber) throws WaveSpawnerException {
-		beginNextWave(IMWaveBuilder.generateMainInvasionWave(waveNumber));
+		Wave wave = IMWaveBuilder.generateMainInvasionWave(waveNumber);
+		int firstEligibleWave = Integer.MAX_VALUE;
+		boolean hasDemonEye = false;
+		int demonEyeStartWave = ModConfig.invasionDemonEyeStartWave;
+		int voidEyeStartWave = ModConfig.invasionDemonEyeT2StartWave;
+		float demonEyeWeight = Math.max(0.0F, ModConfig.invasionDemonEyeT1RarityWeight);
+		float voidEyeWeight = Math.max(0.0F, ModConfig.invasionDemonEyeT2RarityWeight);
+		if ((demonEyeStartWave > 0 && waveNumber >= demonEyeStartWave && demonEyeWeight > 0.0F)
+				|| (voidEyeStartWave > 0 && waveNumber >= voidEyeStartWave && voidEyeWeight > 0.0F)) {
+			if (demonEyeStartWave > 0 && waveNumber >= demonEyeStartWave && demonEyeWeight > 0.0F) {
+				firstEligibleWave = Math.min(firstEligibleWave, demonEyeStartWave);
+				hasDemonEye = true;
+			}
+			if (voidEyeStartWave > 0 && waveNumber >= voidEyeStartWave && voidEyeWeight > 0.0F) {
+				firstEligibleWave = Math.min(firstEligibleWave, voidEyeStartWave);
+				hasDemonEye = true;
+			}
+		}
+		if (hasDemonEye) {
+			RandomSelectionPool<IEntityIMPattern> demonEyes = new RandomSelectionPool<IEntityIMPattern>();
+			if (demonEyeStartWave > 0 && waveNumber >= demonEyeStartWave && demonEyeWeight > 0.0F) {
+				demonEyes.addEntry(IMWaveBuilder.getPattern("demon_eye_t1"), demonEyeWeight);
+			}
+			if (voidEyeStartWave > 0 && waveNumber >= voidEyeStartWave && voidEyeWeight > 0.0F) {
+				demonEyes.addEntry(IMWaveBuilder.getPattern("demon_eye_t2"), voidEyeWeight);
+			}
+			int demonEyeCount = Math.min(10, 2 + (waveNumber - firstEligibleWave) / 2);
+			int spawnStart = Math.min(5000, Math.max(0, wave.getWaveTotalTime() - 1000));
+			wave.addEntry(new WaveEntry(
+					spawnStart,
+					wave.getWaveTotalTime(),
+					demonEyeCount,
+					2000,
+					demonEyes
+			));
+		}
+		beginNextWave(wave);
 	}
 
 	public void beginNextWave(Wave wave) throws WaveSpawnerException {
@@ -86,6 +134,7 @@ public class IMWaveSpawner implements ISpawnerAccess {
 		}
 
 		if (this.spawnPointContainer.getNumberOfSpawnPoints(SpawnType.HUMANOID) < 10) {
+			invalidateSpawnPoints();
 			generateSpawnPoints();
 			if (this.spawnPointContainer.getNumberOfSpawnPoints(SpawnType.HUMANOID) < 10) {
 				throw new WaveSpawnerException("Not enough spawn points for type " + SpawnType.HUMANOID);
@@ -136,6 +185,58 @@ public class IMWaveSpawner implements ISpawnerAccess {
 		}
 
 		return false;
+	}
+
+	public void prepareSpawnPoints(int budget) {
+		if (!ModConfig.invasionIncrementalSpawnPointPreparation
+				|| budget <= 0 || this.active || this.spawnPointsPrepared
+				|| this.nexus == null || this.nexus.getWorld() == null) {
+			return;
+		}
+		advanceSpawnPointPreparation(budget);
+	}
+
+	private void advanceSpawnPointPreparation(int budget) {
+		if (this.preparingSpawnPoints == null
+				|| this.preparingX != this.nexus.getXCoord()
+				|| this.preparingY != this.nexus.getYCoord()
+				|| this.preparingZ != this.nexus.getZCoord()) {
+			beginPreparingSpawnPoints();
+		}
+
+		int maxRadiusOffset = (int)(this.spawnRadius * 0.7D + 1.0D);
+		while (budget > 0 && this.preparingVertical < 128) {
+			if (this.preparingY + this.preparingVertical > 252) {
+				advancePreparingVertical();
+				continue;
+			}
+			int i = this.preparingRadiusOffset;
+			int j = (int)Math.round(this.spawnRadius * Math.cos(Math.asin(i / this.spawnRadius)));
+			int x;
+			int z;
+			switch (this.preparingSymmetry) {
+				case 0: x = this.preparingX + i; z = this.preparingZ + j; break;
+				case 1: x = this.preparingX + j; z = this.preparingZ + i; break;
+				case 2: x = this.preparingX + i; z = this.preparingZ - j; break;
+				case 3: x = this.preparingX + j; z = this.preparingZ - i; break;
+				case 4: x = this.preparingX - i; z = this.preparingZ + j; break;
+				case 5: x = this.preparingX - j; z = this.preparingZ + i; break;
+				case 6: x = this.preparingX - i; z = this.preparingZ - j; break;
+				default: x = this.preparingX - j; z = this.preparingZ - i; break;
+			}
+			addValidSpawn(this.preparingProbe, this.preparingSpawnPoints, x,
+					this.preparingY + this.preparingVertical, z);
+			budget--;
+			if (++this.preparingSymmetry >= 8) {
+				this.preparingSymmetry = 0;
+				if (++this.preparingRadiusOffset > maxRadiusOffset) {
+					advancePreparingVertical();
+				}
+			}
+		}
+		if (this.preparingVertical >= 128) {
+			finishPreparingSpawnPoints();
+		}
 	}
 
 	public boolean isWaveComplete() {
@@ -226,10 +327,14 @@ public class IMWaveSpawner implements ISpawnerAccess {
 				return true;
 			}
 
-			mob.setLocationAndAngles(spawnPoint.getXCoord(), spawnPoint.getYCoord(), spawnPoint.getZCoord(), 0.0F, 0.0F);
+			int spawnY = Math.min(252, spawnPoint.getYCoord() + mob.getPreferredSpawnHeightOffset());
+			mob.setLocationAndAngles(spawnPoint.getXCoord(), spawnY, spawnPoint.getZCoord(), 0.0F, 0.0F);
 			if (mob.getCanSpawnHere()) {
 				this.successfulSpawns += 1;
-				this.nexus.getWorld().spawnEntityInWorld(mob);
+				if (!this.nexus.getWorld().spawnEntityInWorld(mob)) {
+					return false;
+				}
+				ConfiguredInvasionMobSpawner.spawnAlongside(mob, this.nexus, this.rand);
 				if (this.debugMode) {
 					mod_Invasion.log("[Spawn] Time: " + this.currentWave.getTimeInWave() / 1000 + "  Type: " + mob.toString() + "  Coords: " + mob.posX + ", " + mob.posY + ", " + mob.posZ + "  θ" + spawnPoint.getAngle() + "  Specified: " + minAngle + "," + maxAngle);
 				}
@@ -242,36 +347,34 @@ public class IMWaveSpawner implements ISpawnerAccess {
 	}
 
 	private void generateSpawnPoints() {
-		if (this.nexus.getWorld() == null) {
+		if (this.nexus.getWorld() == null || this.spawnPointsPrepared) {
 			return;
 		}
-		EntityIMZombie zombie = new EntityIMZombie(this.nexus.getWorld(), this.nexus);
-		List spawnPoints = new ArrayList();
-		int x = this.nexus.getXCoord();
-		int y = this.nexus.getYCoord();
-		int z = this.nexus.getZCoord();
-		for (int vertical = 0; vertical < 128; vertical = vertical > 0 ? vertical * -1 : vertical * -1 + 1) {
-			if (y + vertical <= 252) {
-				for (int i = 0; i <= this.spawnRadius * 0.7D + 1.0D; i++) {
-					int j = (int) Math.round(this.spawnRadius * Math.cos(Math.asin(i / this.spawnRadius)));
+		advanceSpawnPointPreparation(Integer.MAX_VALUE);
+	}
 
-					addValidSpawn(zombie, spawnPoints, x + i, y + vertical, z + j);
-					addValidSpawn(zombie, spawnPoints, x + j, y + vertical, z + i);
+	private void beginPreparingSpawnPoints() {
+		this.preparingSpawnPoints = new ArrayList();
+		this.preparingProbe = new EntityIMZombie(this.nexus.getWorld(), this.nexus);
+		this.preparingX = this.nexus.getXCoord();
+		this.preparingY = this.nexus.getYCoord();
+		this.preparingZ = this.nexus.getZCoord();
+		this.preparingVertical = 0;
+		this.preparingRadiusOffset = 0;
+		this.preparingSymmetry = 0;
+	}
 
-					addValidSpawn(zombie, spawnPoints, x + i, y + vertical, z - j);
-					addValidSpawn(zombie, spawnPoints, x + j, y + vertical, z - i);
+	private void advancePreparingVertical() {
+		this.preparingVertical = this.preparingVertical > 0
+				? this.preparingVertical * -1
+				: this.preparingVertical * -1 + 1;
+		this.preparingRadiusOffset = 0;
+		this.preparingSymmetry = 0;
+	}
 
-					addValidSpawn(zombie, spawnPoints, x - i, y + vertical, z + j);
-					addValidSpawn(zombie, spawnPoints, x - j, y + vertical, z + i);
-
-					addValidSpawn(zombie, spawnPoints, x - i, y + vertical, z - j);
-					addValidSpawn(zombie, spawnPoints, x - j, y + vertical, z - i);
-				}
-
-			}
-
-		}
-
+	private void finishPreparingSpawnPoints() {
+		List<SpawnPoint> spawnPoints = this.preparingSpawnPoints;
+		int y = this.preparingY;
 		if (spawnPoints.size() > 15) 
 		{
 			int i;
@@ -297,6 +400,16 @@ public class IMWaveSpawner implements ISpawnerAccess {
 		}
 
 		mod_Invasion.log("Num. Spawn Points: " + Integer.toString(this.spawnPointContainer.getNumberOfSpawnPoints(SpawnType.HUMANOID)));
+		this.preparingSpawnPoints = null;
+		this.preparingProbe = null;
+		this.spawnPointsPrepared = true;
+	}
+
+	private void invalidateSpawnPoints() {
+		this.spawnPointContainer = new SpawnPointContainer();
+		this.preparingSpawnPoints = null;
+		this.preparingProbe = null;
+		this.spawnPointsPrepared = false;
 	}
 
 	private void addValidSpawn(EntityIMLiving entity, List<SpawnPoint> spawnPoints, int x, int y, int z) {

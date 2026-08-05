@@ -1,13 +1,16 @@
 package com.voidsrift.riftflux.mixin.early;
 
 import com.voidsrift.riftflux.ModConfig;
+import com.voidsrift.riftflux.combat.volley.VolleyArrow;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.projectile.EntityArrow;
 import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.world.World;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
@@ -16,7 +19,10 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import zairus.worldexplorer.archery.items.LongBow;
 
 @Mixin(EntityArrow.class)
-public class MixinEntityArrow_NoRandomSpread {
+public class MixinEntityArrow_NoRandomSpread implements VolleyArrow {
+    @Unique
+    private boolean riftFlux$volleyArrow;
+
     @Shadow
     private int ticksInAir;
 
@@ -50,6 +56,28 @@ public class MixinEntityArrow_NoRandomSpread {
                     shooter.posZ
             );
         }
+    }
+
+    @Override
+    public boolean riftFlux$isVolleyArrow() {
+        return this.riftFlux$volleyArrow;
+    }
+
+    @Override
+    public void riftFlux$setVolleyArrow(boolean volleyArrow) {
+        this.riftFlux$volleyArrow = volleyArrow;
+    }
+
+    @Inject(method = "writeEntityToNBT", at = @At("TAIL"))
+    private void riftflux$writeVolleyArrow(NBTTagCompound tag, CallbackInfo ci) {
+        if (this.riftFlux$volleyArrow) {
+            tag.setBoolean("RiftFluxVolleyArrow", true);
+        }
+    }
+
+    @Inject(method = "readEntityFromNBT", at = @At("TAIL"))
+    private void riftflux$readVolleyArrow(NBTTagCompound tag, CallbackInfo ci) {
+        this.riftFlux$volleyArrow = tag.getBoolean("RiftFluxVolleyArrow");
     }
 
     @Redirect(

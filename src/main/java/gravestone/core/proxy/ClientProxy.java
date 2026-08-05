@@ -74,7 +74,9 @@ public class ClientProxy extends CommonProxy {
       MinecraftForgeClient.registerItemRenderer(Item.getItemFromBlock(GSBlock.candle), new ItemGSCandleRenderer());
       ClientRegistry.registerTileEntity(TileEntityGSPileOfBones.class, "GSPileOfBones", new TileEntityGSPileOfBonesRenderer());
       MinecraftForgeClient.registerItemRenderer(Item.getItemFromBlock(GSBlock.pileOfBones), new ItemGSPileOfBonesRenderer());
-      MinecraftForgeClient.registerItemRenderer(GSItem.corpse, new ItemGSCorpseRenderer());
+      ItemGSCorpseRenderer corpseRenderer = new ItemGSCorpseRenderer();
+      MinecraftForgeClient.registerItemRenderer(GSItem.corpse, corpseRenderer);
+      FMLCommonHandler.instance().bus().register(corpseRenderer);
       ClientRegistry.bindTileEntitySpecialRenderer(TileEntityGSAltar.class, new RenderAltar());
    }
 
