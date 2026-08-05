@@ -18,6 +18,8 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import it.unimi.dsi.fastutil.objects.Reference2IntOpenHashMap;
+import it.unimi.dsi.fastutil.objects.Reference2FloatOpenHashMap;
 
 import net.minecraft.block.Block;
 import net.minecraft.block.material.Material;
@@ -112,10 +114,10 @@ public abstract class EntityIMLiving extends EntityCreature implements IMob, IPa
 	protected static final float DEFAULT_SOFT_COST = 2.0F;
 	protected static final float DEFAULT_HARD_COST = 3.2F;
 	protected static final float AIR_BASE_COST = 1.0F;
-	protected static final Map<Block, Float> blockCosts = new HashMap();
-	private static final Map<Block, Float> blockStrength = new HashMap();
+	protected static final Reference2FloatOpenHashMap<Block> blockCosts = new Reference2FloatOpenHashMap<Block>();
+	private static final Reference2FloatOpenHashMap<Block> blockStrength = new Reference2FloatOpenHashMap<Block>();
 	private static final Map<Block, BlockSpecial> blockSpecials = new HashMap();
-	private static final Map<Block, Integer> blockType = new HashMap();
+	private static final Reference2IntOpenHashMap<Block> blockType = new Reference2IntOpenHashMap<Block>();
     protected static List<Block> unDestructableBlocks=Arrays.asList(Blocks.bedrock, Blocks.command_block, Blocks.end_portal_frame, Blocks.ladder, Blocks.chest);
 	
 	public EntityIMLiving(World world) 
@@ -1329,7 +1331,7 @@ public abstract class EntityIMLiving extends EntityCreature implements IMob, IPa
 
 		Block block = terrainMap.getBlock(node.xCoord, node.yCoord, node.zCoord);
 		if (blockCosts.containsKey(block)) {
-			return prevNode.distanceTo(node) * ((Float) blockCosts.get(block)).floatValue() * multiplier;
+			return prevNode.distanceTo(node) * blockCosts.getFloat(block) * multiplier;
 		}
 		if (block.isCollidable()) {
 			return prevNode.distanceTo(node) * 3.2F * multiplier;
@@ -1662,7 +1664,7 @@ public abstract class EntityIMLiving extends EntityCreature implements IMob, IPa
 
 	public static int getBlockType(Block block) {
 		if (blockType.containsKey(block)) {
-			return ((Integer) blockType.get(block)).intValue();
+			return blockType.getInt(block);
 		}
 		return 0;
 	}
@@ -1686,7 +1688,7 @@ public abstract class EntityIMLiving extends EntityCreature implements IMob, IPa
 				if (world.getBlock(x, y, z - 1) == block)
 					bonus++;
 
-				return ((Float) blockStrength.get(block)).floatValue() * (1.0F + bonus * 0.1F);
+				return blockStrength.getFloat(block) * (1.0F + bonus * 0.1F);
 			}
 			if (special == BlockSpecial.CONSTRUCTION_STONE) {
 				int bonus = 0;
@@ -1708,12 +1710,12 @@ public abstract class EntityIMLiving extends EntityCreature implements IMob, IPa
 				adjBlock = world.getBlock(x, y, z + 1);
 				if ((adjBlock == Blocks.stone) || (adjBlock == Blocks.cobblestone) || (adjBlock == Blocks.mossy_cobblestone) || (adjBlock == Blocks.stonebrick))
 					bonus++;
-				return ((Float) blockStrength.get(block)).floatValue() * (1.0F + bonus * 0.1F);
+				return blockStrength.getFloat(block) * (1.0F + bonus * 0.1F);
 			}
 		}
 
 		if (blockStrength.containsKey(block)) {
-			return ((Float) blockStrength.get(block)).floatValue();
+			return blockStrength.getFloat(block);
 		}
 		return 2.5F;
 	}

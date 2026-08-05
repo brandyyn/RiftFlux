@@ -14,6 +14,7 @@ import net.minecraft.tileentity.TileEntityChest;
 import net.minecraft.util.MathHelper;
 import net.minecraft.world.World;
 import net.minecraftforge.event.entity.player.PlayerOpenContainerEvent;
+import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
@@ -22,7 +23,11 @@ import java.util.*;
 public final class ChestLaunchEvents {
 
     // Fire once per open (player, windowId) to avoid double impulses
-    private final Map<UUID, Integer> lastWinId = new HashMap<UUID, Integer>();
+    private final Object2IntOpenHashMap<UUID> lastWinId = new Object2IntOpenHashMap<UUID>();
+
+    {
+        lastWinId.defaultReturnValue(-1);
+    }
 
     @SubscribeEvent
     public void onPlayerLoggedOut(PlayerEvent.PlayerLoggedOutEvent event) {
@@ -47,8 +52,7 @@ public final class ChestLaunchEvents {
 
         // Debounce: one launch per windowId per player
         final UUID pid = p.getUniqueID();
-        final Integer last = lastWinId.get(pid);
-        if (last != null && last == c.windowId) return;
+        if (lastWinId.getInt(pid) == c.windowId) return;
         lastWinId.put(pid, c.windowId);
 
         // Resolve the TE backing this container (vanilla & modded)

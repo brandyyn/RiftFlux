@@ -1,7 +1,7 @@
 package invmod.common.entity;
 
 import invmod.common.IPathfindable;
-import net.minecraft.util.IntHashMap;
+import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import net.minecraft.world.IBlockAccess;
 
 public class PathfinderIM
@@ -9,7 +9,7 @@ public class PathfinderIM
   private static PathfinderIM pathfinder = new PathfinderIM();
   private IBlockAccess worldMap;
   private NodeContainer path;
-  private IntHashMap pointMap;
+  private final Int2ObjectOpenHashMap<PathNode> pointMap;
   private PathNode[] pathOptions;
   private PathNode finalTarget;
   private float targetRadius;
@@ -26,7 +26,7 @@ public class PathfinderIM
   public PathfinderIM()
   {
     this.path = new NodeContainer();
-    this.pointMap = new IntHashMap();
+    this.pointMap = new Int2ObjectOpenHashMap<PathNode>();
     this.pathOptions = new PathNode[32];
   }
 
@@ -37,7 +37,7 @@ public class PathfinderIM
     this.nodesOpened = 1;
     this.searchRange = maxSearchRange;
     this.path.clearPath();
-    this.pointMap.clearMap();
+    this.pointMap.clear();
     PathNode start = openPoint(x, y, z);
     PathNode target = openPoint(x2, y2, z2);
     this.finalTarget = target;
@@ -132,11 +132,11 @@ public class PathfinderIM
   protected PathNode openPoint(int x, int y, int z, PathAction action)
   {
     int hash = PathNode.makeHash(x, y, z, action);
-    PathNode pathpoint = (PathNode)this.pointMap.lookup(hash);
+    PathNode pathpoint = this.pointMap.get(hash);
     if (pathpoint == null)
     {
       pathpoint = new PathNode(x, y, z, action);
-      this.pointMap.addKey(hash, pathpoint);
+      this.pointMap.put(hash, pathpoint);
       this.nodesOpened += 1;
     }
 

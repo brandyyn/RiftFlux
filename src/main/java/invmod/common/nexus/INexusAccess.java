@@ -4,8 +4,8 @@ import invmod.common.entity.EntityIMLiving;
 import invmod.common.entity.ai.AttackerAI;
 import invmod.common.util.IPosition;
 
-import java.util.HashMap;
 import java.util.List;
+import it.unimi.dsi.fastutil.objects.Object2LongOpenHashMap;
 
 import net.minecraft.world.World;
 
@@ -39,5 +39,5 @@ public abstract interface INexusAccess extends IPosition
 
   public abstract void askForRespawn(EntityIMLiving paramEntityIMLiving);
   
-  public abstract HashMap<String, Long> getBoundPlayers();
+  public abstract Object2LongOpenHashMap<String> getBoundPlayers();
 }

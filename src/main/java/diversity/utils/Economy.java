@@ -461,6 +461,7 @@ public class Economy {
         }
 
         public IItem[] getIPrices() {
+            // Guava Table.row() has a fixed boxed Map view; retain boxing only at this API boundary.
             Map<Integer, IPrice> map = IPrice.priceMap.row(this.item);
             IItem[] prices = new IItem[map.size()];
             int index = 0;

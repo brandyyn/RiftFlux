@@ -1,15 +1,17 @@
 package com.voidsrift.riftflux.entity;
 
 import cpw.mods.fml.common.registry.EntityRegistry;
+import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
+import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
 import net.minecraft.entity.Entity;
 
 public final class RiftFluxEntityRegistry {
-    private static final Map<Integer, String> CLAIMED_IDS = new HashMap<Integer, String>();
+    private static final Int2ObjectOpenHashMap<String> CLAIMED_IDS = new Int2ObjectOpenHashMap<String>();
     private static final Map<String, String> CLAIMED_NAMES = new HashMap<String, String>();
-    private static final Map<String, Integer> CLAIMED_CLASSES = new HashMap<String, Integer>();
+    private static final Object2IntOpenHashMap<String> CLAIMED_CLASSES = new Object2IntOpenHashMap<String>();
 
     private RiftFluxEntityRegistry() {
     }

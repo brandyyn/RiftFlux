@@ -74,6 +74,8 @@ import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.Map;
 import java.util.Set;
+import it.unimi.dsi.fastutil.bytes.Byte2ObjectOpenHashMap;
+import it.unimi.dsi.fastutil.objects.Object2ByteOpenHashMap;
 import net.minecraft.init.Blocks;
 import net.minecraft.init.Items;
 import net.minecraft.item.Item;
@@ -139,8 +141,10 @@ public final class SoldierUpgrades {
     private static final Map<String, ASoldierUpgrade> NAME_TO_UPGRADE_MAP_ = Maps.newHashMap();
     private static final Map<ASoldierUpgrade, String> UPGRADE_TO_NAME_MAP_ = Maps.newHashMap();
     private static final Map<Pair<Item, Integer>, ASoldierUpgrade> ITEM_TO_UPGRADE_MAP_ = Maps.newHashMap();
-    private static final Map<ASoldierUpgrade, Byte> UPGRADE_TO_RENDER_ID_MAP_ = Maps.newHashMap();
-    private static final Map<Byte, ASoldierUpgrade> RENDER_ID_TO_UPGRADE_MAP_ = Maps.newHashMap();
+    private static final Object2ByteOpenHashMap<ASoldierUpgrade> UPGRADE_TO_RENDER_ID_MAP_ =
+            new Object2ByteOpenHashMap<ASoldierUpgrade>();
+    private static final Byte2ObjectOpenHashMap<ASoldierUpgrade> RENDER_ID_TO_UPGRADE_MAP_ =
+            new Byte2ObjectOpenHashMap<ASoldierUpgrade>();
     private static byte currRenderId = 0;
 
     public static void registerUpgrade(String name, ItemStack item, ASoldierUpgrade instance) {
@@ -198,7 +202,7 @@ public final class SoldierUpgrades {
 
     public static byte getRenderId(ASoldierUpgrade upgrade) {
         if (UPGRADE_TO_RENDER_ID_MAP_.containsKey(upgrade)) {
-            return UPGRADE_TO_RENDER_ID_MAP_.get(upgrade);
+            return UPGRADE_TO_RENDER_ID_MAP_.getByte(upgrade);
         }
         return -1;
     }

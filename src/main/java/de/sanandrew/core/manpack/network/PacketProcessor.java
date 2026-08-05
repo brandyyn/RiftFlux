@@ -14,14 +14,14 @@ import de.sanandrew.core.manpack.init.ManPackLoadingPlugin;
 import de.sanandrew.core.manpack.network.IPacket;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.ByteBufInputStream;
+import it.unimi.dsi.fastutil.shorts.Short2ObjectOpenHashMap;
 import java.io.IOException;
-import java.util.Map;
 import net.minecraft.network.INetHandler;
 import org.apache.logging.log4j.Level;
 
 public final class PacketProcessor {
     private final String modId;
-    private final Map<Short, IPacket> packetMap = Maps.newHashMap();
+    private final Short2ObjectOpenHashMap<IPacket> packetMap = new Short2ObjectOpenHashMap<IPacket>();
 
     public PacketProcessor(String modId) {
         this.modId = modId;

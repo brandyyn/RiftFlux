@@ -38,10 +38,10 @@ import net.minecraft.util.MathHelper;
 import net.minecraft.world.World;
 import net.minecraftforge.common.ForgeHooks;
 
-import java.util.HashMap;
-import java.util.Iterator;
+import it.unimi.dsi.fastutil.ints.Int2IntMap;
+import it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap;
+import it.unimi.dsi.fastutil.objects.ObjectIterator;
 import java.util.List;
-import java.util.Map;
 
 public class EntityNimatin extends EntityTameable implements IEntitySyncData {
     private float headRotationCourse;
@@ -63,7 +63,7 @@ public class EntityNimatin extends EntityTameable implements IEntitySyncData {
     private boolean usedDoubleJump;
     private int mountedJumpTicks;
     private final EntityNimatinSeat[] passengerSeats = new EntityNimatinSeat[PASSENGER_SEATS];
-    private final Map<Integer, Integer> seatNoRemountTicks = new HashMap<Integer, Integer>();
+    private final Int2IntOpenHashMap seatNoRemountTicks = new Int2IntOpenHashMap();
     private boolean angry;
     private boolean begging;
 
@@ -783,14 +783,14 @@ public class EntityNimatin extends EntityTameable implements IEntitySyncData {
         if (seatNoRemountTicks.isEmpty()) {
             return;
         }
-        Iterator<Map.Entry<Integer, Integer>> iterator = seatNoRemountTicks.entrySet().iterator();
+        ObjectIterator<Int2IntMap.Entry> iterator = seatNoRemountTicks.int2IntEntrySet().fastIterator();
         while (iterator.hasNext()) {
-            Map.Entry<Integer, Integer> entry = iterator.next();
-            int next = entry.getValue().intValue() - 1;
+            Int2IntMap.Entry entry = iterator.next();
+            int next = entry.getIntValue() - 1;
             if (next <= 0) {
                 iterator.remove();
             } else {
-                entry.setValue(Integer.valueOf(next));
+                entry.setValue(next);
             }
         }
     }
@@ -799,13 +799,12 @@ public class EntityNimatin extends EntityTameable implements IEntitySyncData {
         if (entity == null) {
             return false;
         }
-        Integer ticks = seatNoRemountTicks.get(Integer.valueOf(entity.getEntityId()));
-        return ticks != null && ticks.intValue() > 0;
+        return seatNoRemountTicks.get(entity.getEntityId()) > 0;
     }
 
     private void setNoRemountCooldown(Entity entity, int ticks) {
         if (entity != null && ticks > 0) {
-            seatNoRemountTicks.put(Integer.valueOf(entity.getEntityId()), Integer.valueOf(ticks));
+            seatNoRemountTicks.put(entity.getEntityId(), ticks);
         }
     }
 

@@ -1,7 +1,6 @@
 package com.voidsrift.riftflux.vortex.event;
 
-import java.util.HashSet;
-import java.util.Set;
+import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.common.gameevent.PlayerEvent;
@@ -19,7 +18,7 @@ import com.voidsrift.riftflux.ModConfig;
 import com.voidsrift.riftflux.vortex.lib.helper.LogHelper;
 
 public class WorldEventHandler {
-    private final Set<Integer> queuedDimensions = new HashSet<Integer>();
+    private final IntOpenHashSet queuedDimensions = new IntOpenHashSet();
 
     public WorldEventHandler() {
         if (isEnabled()) {

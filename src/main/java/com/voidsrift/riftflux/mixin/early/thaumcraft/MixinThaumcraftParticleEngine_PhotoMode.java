@@ -32,6 +32,7 @@ public abstract class MixinThaumcraftParticleEngine_PhotoMode {
             new ResourceLocation("thaumcraft", "textures/misc/particles2.png");
 
     @Shadow
+    // Exact target field type; mixin shadows cannot substitute FastUtil collections.
     private HashMap<Integer, ArrayList<EntityFX>>[] particles;
 
     @Inject(method = "onRenderWorldLast", at = @At("HEAD"), cancellable = true, require = 0)

@@ -1,10 +1,12 @@
 package com.voidsrift.riftflux.diversity;
 
 import diversity.utils.Economy;
+import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
+import it.unimi.dsi.fastutil.ints.IntSet;
+import it.unimi.dsi.fastutil.objects.Object2IntLinkedOpenHashMap;
 import net.minecraftforge.common.config.Configuration;
 
 import java.util.LinkedHashMap;
-import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 
@@ -22,13 +24,15 @@ public final class DiversityConfig {
     public static boolean removeVanillaSpawnEgg;
     public static int tickUntilRandomVillagerBecomesChief;
 
-    private static final Map<String, Integer> GENERATION_RATES = new LinkedHashMap<String, Integer>();
+    private static final Object2IntLinkedOpenHashMap<String> GENERATION_RATES =
+            new Object2IntLinkedOpenHashMap<String>();
     private static final Map<String, String> BIOME_GROUPS = new LinkedHashMap<String, String>();
     private static final Map<String, String> BIOME_BLACKLISTS = new LinkedHashMap<String, String>();
-    private static final Map<String, Integer> BIOME_DEFAULT_WEIGHTS = new LinkedHashMap<String, Integer>();
+    private static final Object2IntLinkedOpenHashMap<String> BIOME_DEFAULT_WEIGHTS =
+            new Object2IntLinkedOpenHashMap<String>();
     private static final Map<String, String> BIOME_WEIGHT_RULES = new LinkedHashMap<String, String>();
-    private static final Set<Integer> STRUCTURE_DIMENSION_WHITELIST = new HashSet<Integer>();
-    private static final Set<Integer> STRUCTURE_DIMENSION_BLACKLIST = new HashSet<Integer>();
+    private static final IntSet STRUCTURE_DIMENSION_WHITELIST = new IntOpenHashSet();
+    private static final IntSet STRUCTURE_DIMENSION_BLACKLIST = new IntOpenHashSet();
     private static boolean allStructureDimensions;
 
     static {
@@ -103,7 +107,7 @@ public final class DiversityConfig {
             BIOME_DEFAULT_WEIGHTS.put(key, config.getInt(
                     key + "_WEIGHT",
                     CATEGORY,
-                    BIOME_DEFAULT_WEIGHTS.get(key),
+                    BIOME_DEFAULT_WEIGHTS.getInt(key),
                     0,
                     1000000,
                     "Base selection weight when this structure is allowed in a biome. Zero disables it."
@@ -154,7 +158,7 @@ public final class DiversityConfig {
         parseDimensionList(blacklist, STRUCTURE_DIMENSION_BLACKLIST);
     }
 
-    private static boolean parseDimensionList(String value, Set<Integer> dimensions) {
+    private static boolean parseDimensionList(String value, IntSet dimensions) {
         boolean all = false;
         if (value == null) {
             return false;
@@ -185,7 +189,7 @@ public final class DiversityConfig {
     }
 
     private static void syncGenerationRate(Configuration config, String key) {
-        int defaultValue = GENERATION_RATES.get(key);
+        int defaultValue = GENERATION_RATES.getInt(key);
         GENERATION_RATES.put(key, config.getInt(
                 key,
                 CATEGORY,
@@ -197,8 +201,8 @@ public final class DiversityConfig {
     }
 
     private static void normalizeSpacingPair(String minimumKey, String maximumKey) {
-        int minimum = GENERATION_RATES.get(minimumKey);
-        int maximum = GENERATION_RATES.get(maximumKey);
+        int minimum = GENERATION_RATES.getInt(minimumKey);
+        int maximum = GENERATION_RATES.getInt(maximumKey);
         if (maximum <= minimum) {
             maximum = minimum == 4096 ? 4096 : minimum + 1;
             if (maximum == minimum) {
@@ -210,8 +214,7 @@ public final class DiversityConfig {
     }
 
     public static int getGenerationRate(String key) {
-        Integer value = GENERATION_RATES.get(key);
-        return value == null ? 1 : value;
+        return GENERATION_RATES.containsKey(key) ? GENERATION_RATES.getInt(key) : 1;
     }
 
     public static String getBiomeGroup(String key) {
@@ -225,8 +228,7 @@ public final class DiversityConfig {
     }
 
     public static int getBiomeDefaultWeight(String key) {
-        Integer value = BIOME_DEFAULT_WEIGHTS.get(key);
-        return value == null ? 0 : value;
+        return BIOME_DEFAULT_WEIGHTS.getInt(key);
     }
 
     public static String getBiomeWeightRules(String key) {

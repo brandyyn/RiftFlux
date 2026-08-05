@@ -12,10 +12,9 @@ import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.server.MinecraftServer;
 import net.minecraftforge.common.MinecraftForge;
+import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
 
 import java.awt.Color;
-import java.util.HashMap;
-import java.util.Map;
 import java.util.UUID;
 
 public final class ChatBubbleColorManager {
@@ -26,12 +25,18 @@ public final class ChatBubbleColorManager {
     private static final String NBT_COLOR = "RiftFluxChatBubbleColor";
     private static final String NBT_HAS_TEXT_COLOR = "RiftFluxChatBubbleTextColorSet";
     private static final String NBT_TEXT_COLOR = "RiftFluxChatBubbleTextColor";
-    private static final Map<UUID, Integer> CLIENT_COLORS = new HashMap<UUID, Integer>();
-    private static final Map<UUID, Integer> CLIENT_TEXT_COLORS = new HashMap<UUID, Integer>();
-    private static final Map<UUID, Integer> CLIENT_UUID_COLORS = new HashMap<UUID, Integer>();
+    private static final Object2IntOpenHashMap<UUID> CLIENT_COLORS = new Object2IntOpenHashMap<UUID>();
+    private static final Object2IntOpenHashMap<UUID> CLIENT_TEXT_COLORS = new Object2IntOpenHashMap<UUID>();
+    private static final Object2IntOpenHashMap<UUID> CLIENT_UUID_COLORS = new Object2IntOpenHashMap<UUID>();
     private static final ServerEvents SERVER_EVENTS = new ServerEvents();
 
     private static boolean serverEventsRegistered;
+
+    static {
+        CLIENT_COLORS.defaultReturnValue(-1);
+        CLIENT_TEXT_COLORS.defaultReturnValue(-1);
+        CLIENT_UUID_COLORS.defaultReturnValue(-1);
+    }
 
     private ChatBubbleColorManager() {
     }
@@ -107,7 +112,8 @@ public final class ChatBubbleColorManager {
         if (uuid == null) {
             return null;
         }
-        return CLIENT_COLORS.get(uuid);
+        int color = CLIENT_COLORS.getInt(uuid);
+        return color < 0 ? null : Integer.valueOf(color);
     }
 
     public static void applyClientTextColor(String uuid, boolean hasColor, int color) {
@@ -126,7 +132,8 @@ public final class ChatBubbleColorManager {
         if (uuid == null) {
             return null;
         }
-        return CLIENT_TEXT_COLORS.get(uuid);
+        int color = CLIENT_TEXT_COLORS.getInt(uuid);
+        return color < 0 ? null : Integer.valueOf(color);
     }
 
     public static Integer getServerColor(EntityPlayer player) {
@@ -262,12 +269,12 @@ public final class ChatBubbleColorManager {
         if (uuid == null) {
             return uuidColor(null, fallbackName);
         }
-        Integer cached = CLIENT_UUID_COLORS.get(uuid);
-        if (cached == null) {
-            cached = Integer.valueOf(uuidColor(uuid, fallbackName));
+        int cached = CLIENT_UUID_COLORS.getInt(uuid);
+        if (cached < 0) {
+            cached = uuidColor(uuid, fallbackName);
             CLIENT_UUID_COLORS.put(uuid, cached);
         }
-        return cached.intValue();
+        return cached;
     }
 
     private static int uuidColor(UUID uuid, String fallbackName) {

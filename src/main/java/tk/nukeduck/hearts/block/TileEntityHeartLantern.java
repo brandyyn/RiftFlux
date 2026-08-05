@@ -7,11 +7,11 @@
  */
 package tk.nukeduck.hearts.block;
 
+import it.unimi.dsi.fastutil.ints.Int2ObjectLinkedOpenHashMap;
+import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import java.util.Map;
-import java.util.LinkedHashMap;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
@@ -252,7 +252,7 @@ extends TileEntity {
     }
 
     private List<HeartsConfig.LanternAuraEffect> getAuraEffects() {
-        LinkedHashMap<Integer, HeartsConfig.LanternAuraEffect> merged = new LinkedHashMap<Integer, HeartsConfig.LanternAuraEffect>();
+        Int2ObjectLinkedOpenHashMap<HeartsConfig.LanternAuraEffect> merged = new Int2ObjectLinkedOpenHashMap<HeartsConfig.LanternAuraEffect>();
         this.mergeAuraEffects(merged, this.getBaseAuraEffects());
         this.mergeAuraEffects(merged, this.infusedAuraEffects);
         if (merged.isEmpty()) {
@@ -261,7 +261,7 @@ extends TileEntity {
         return new ArrayList<HeartsConfig.LanternAuraEffect>(merged.values());
     }
 
-    private void mergeAuraEffects(Map<Integer, HeartsConfig.LanternAuraEffect> merged, List<HeartsConfig.LanternAuraEffect> effects) {
+    private void mergeAuraEffects(Int2ObjectMap<HeartsConfig.LanternAuraEffect> merged, List<HeartsConfig.LanternAuraEffect> effects) {
         if (effects == null || effects.isEmpty()) {
             return;
         }

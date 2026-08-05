@@ -19,6 +19,7 @@ package net.nmccoy.legendgear.block;
 
 import java.util.ArrayList;
 import java.util.HashSet;
+import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 import java.util.List;
 import net.minecraft.block.Block;
 import net.minecraft.entity.Entity;
@@ -214,7 +215,7 @@ extends TileEntity {
         if (!this.stable) {
             return recipe;
         }
-        HashSet<Integer> counted = new HashSet<Integer>();
+        IntOpenHashSet counted = new IntOpenHashSet();
         for (Edge e : this.grid.edges) {
             Block block1 = this.grid.blockOnPoint(e.first, this.worldObj);
             int meta1 = this.grid.metaOnPoint(e.first, this.worldObj);

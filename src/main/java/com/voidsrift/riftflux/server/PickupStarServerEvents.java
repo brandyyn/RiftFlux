@@ -6,6 +6,8 @@ import com.voidsrift.riftflux.net.RFNetwork;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.common.gameevent.PlayerEvent;
 import cpw.mods.fml.common.gameevent.TickEvent;
+import it.unimi.dsi.fastutil.objects.Object2IntMap;
+import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.inventory.Container;
@@ -47,8 +49,8 @@ public final class PickupStarServerEvents {
     }
 
     private static final class State {
-        Map<Key,Integer> lastTotals;
-        Map<Key,Integer> baseTotals;
+        Object2IntOpenHashMap<Key> lastTotals;
+        Object2IntOpenHashMap<Key> baseTotals;
         final Set<Key> pickupKeys = new HashSet<Key>();
         boolean pending;
         int idleTicks;
@@ -117,7 +119,7 @@ public final class PickupStarServerEvents {
                 // Synthetic pickup events (boomerang-return payload, etc.) happen after inventory mutation.
                 // Use current totals minus the announced stack so unrelated changes (like boomerang return)
                 // do not get reported as "picked up".
-                Map<Key, Integer> syntheticBaseline = buildSyntheticBaseline(player, pickedStack);
+                Object2IntOpenHashMap<Key> syntheticBaseline = buildSyntheticBaseline(player, pickedStack);
                 if (st.baseTotals == null) {
                     st.baseTotals = syntheticBaseline;
                 } else {
@@ -144,10 +146,10 @@ public final class PickupStarServerEvents {
         }
     }
 
-    private static Map<Key, Integer> buildSyntheticBaseline(EntityPlayer player, ItemStack pickedStack) {
-        Map<Key, Integer> baseline = totalsNow(player.openContainer, player);
+    private static Object2IntOpenHashMap<Key> buildSyntheticBaseline(EntityPlayer player, ItemStack pickedStack) {
+        Object2IntOpenHashMap<Key> baseline = totalsNow(player.openContainer, player);
         Key key = Key.of(pickedStack);
-        int current = baseline.getOrDefault(key, 0);
+        int current = baseline.getInt(key);
         int adjusted = current - Math.max(1, pickedStack.stackSize);
         if (adjusted > 0) {
             baseline.put(key, adjusted);
@@ -157,12 +159,12 @@ public final class PickupStarServerEvents {
         return baseline;
     }
 
-    private static void mergeSyntheticBaseline(Map<Key, Integer> baseline, ItemStack pickedStack) {
+    private static void mergeSyntheticBaseline(Object2IntOpenHashMap<Key> baseline, ItemStack pickedStack) {
         if (baseline == null || pickedStack == null || pickedStack.getItem() == null) {
             return;
         }
         Key key = Key.of(pickedStack);
-        int current = baseline.getOrDefault(key, 0);
+        int current = baseline.getInt(key);
         int adjusted = current - Math.max(1, pickedStack.stackSize);
         if (adjusted > 0) {
             baseline.put(key, adjusted);
@@ -188,9 +190,9 @@ public final class PickupStarServerEvents {
             State st = states.computeIfAbsent(id, k -> new State());
 
             // Always update lastTotals while the pickup notifier is enabled.
-            Map<Key, Integer> cur = st.lastTotals;
+            Object2IntOpenHashMap<Key> cur = st.lastTotals;
             if (cur == null) {
-                cur = new HashMap<Key, Integer>();
+                cur = new Object2IntOpenHashMap<Key>();
                 st.lastTotals = cur;
             }
             totalsNowInto(cur, player.openContainer, player);
@@ -200,13 +202,13 @@ public final class PickupStarServerEvents {
                     int sent = 0;
                     boolean changed = false;
 
-                    for (Map.Entry<Key, Integer> ent : cur.entrySet()) {
+                    for (Object2IntMap.Entry<Key> ent : cur.object2IntEntrySet()) {
                         if (sent >= MAX_PER_TICK_KEYS) break;
 
                         final Key k = ent.getKey();
                         if (!st.pickupKeys.contains(k)) continue;
-                        final int now = ent.getValue();
-                        final int before = st.baseTotals.getOrDefault(k, 0);
+                        final int now = ent.getIntValue();
+                        final int before = st.baseTotals.getInt(k);
                         final int delta = now - before;
 
                         if (delta > 0) {
@@ -277,13 +279,13 @@ public final class PickupStarServerEvents {
 
     // ---- inventory aggregation ----
 
-    private static Map<Key,Integer> totalsNow(Container cur, EntityPlayer p){
-        final Map<Key,Integer> m = new HashMap<>();
+    private static Object2IntOpenHashMap<Key> totalsNow(Container cur, EntityPlayer p){
+        final Object2IntOpenHashMap<Key> m = new Object2IntOpenHashMap<Key>();
         totalsNowInto(m, cur, p);
         return m;
     }
 
-    private static void totalsNowInto(Map<Key,Integer> m, Container cur, EntityPlayer p){
+    private static void totalsNowInto(Object2IntOpenHashMap<Key> m, Container cur, EntityPlayer p){
         m.clear();
         addTotals(m, p.inventory.mainInventory);
 
@@ -300,12 +302,13 @@ public final class PickupStarServerEvents {
         }
     }
 
-    private static Map<Key, Integer> copyTotalsInto(Map<Key, Integer> dest, Map<Key, Integer> source) {
+    private static Object2IntOpenHashMap<Key> copyTotalsInto(Object2IntOpenHashMap<Key> dest,
+                                                              Object2IntOpenHashMap<Key> source) {
         if (source == null) {
             return null;
         }
         if (dest == null || dest == source) {
-            dest = new HashMap<Key, Integer>(source.size());
+            dest = new Object2IntOpenHashMap<Key>(source.size());
         } else {
             dest.clear();
         }
@@ -313,7 +316,7 @@ public final class PickupStarServerEvents {
         return dest;
     }
 
-    private static void addTotals(Map<Key,Integer> m, ItemStack[] arr){
+    private static void addTotals(Object2IntOpenHashMap<Key> m, ItemStack[] arr){
         if (arr == null) return;
         for (ItemStack st : arr) {
             if (st == null || st.getItem() == null || st.stackSize <= 0) continue;
@@ -321,9 +324,9 @@ public final class PickupStarServerEvents {
         }
     }
 
-    private static void addOne(Map<Key,Integer> m, ItemStack st){
+    private static void addOne(Object2IntOpenHashMap<Key> m, ItemStack st){
         final Key k = Key.of(st);
-        m.put(k, m.getOrDefault(k, 0) + st.stackSize);
+        m.addTo(k, st.stackSize);
     }
 
     private static void clearStarsInNonPlayerSlots(Container cont, EntityPlayer p) {

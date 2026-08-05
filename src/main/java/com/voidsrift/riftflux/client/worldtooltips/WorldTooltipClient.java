@@ -5,6 +5,7 @@ import cpw.mods.fml.common.ModContainer;
 import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import it.unimi.dsi.fastutil.objects.Reference2IntOpenHashMap;
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
@@ -15,11 +16,15 @@ import net.minecraftforge.common.MinecraftForge;
 @SideOnly(Side.CLIENT)
 public final class WorldTooltipClient {
     private static final Map<String, String> ITEM_ID_TO_MOD_NAME = new HashMap<String, String>();
-    private static final Map<EnumChatFormatting, Integer> RARITY_COLOR_CODES =
-            new HashMap<EnumChatFormatting, Integer>();
+    private static final Reference2IntOpenHashMap<EnumChatFormatting> RARITY_COLOR_CODES =
+            new Reference2IntOpenHashMap<EnumChatFormatting>();
     private static final WorldTooltipRenderHandler RENDER_HANDLER = new WorldTooltipRenderHandler();
     private static boolean bootstrapped;
     private static boolean hideModNameForCompat;
+
+    static {
+        RARITY_COLOR_CODES.defaultReturnValue(Integer.MIN_VALUE);
+    }
 
     private WorldTooltipClient() {
     }
@@ -72,8 +77,8 @@ public final class WorldTooltipClient {
     }
 
     public static int getRarityColor(EnumChatFormatting formatting, int fallback) {
-        Integer color = RARITY_COLOR_CODES.get(formatting);
-        return color != null ? color.intValue() : fallback;
+        int color = RARITY_COLOR_CODES.getInt(formatting);
+        return color != Integer.MIN_VALUE ? color : fallback;
     }
 
     public static boolean shouldHideModName() {

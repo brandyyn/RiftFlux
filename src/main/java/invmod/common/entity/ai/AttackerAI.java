@@ -15,13 +15,13 @@ import invmod.common.entity.Scaffold;
 import invmod.common.nexus.INexusAccess;
 import invmod.common.util.Distance;
 import invmod.common.util.IPosition;
+import it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap;
 
 import java.util.ArrayList;
 import java.util.List;
 
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
-import net.minecraft.util.IntHashMap;
 import net.minecraft.util.MathHelper;
 import net.minecraft.world.ChunkCache;
 import net.minecraft.world.IBlockAccess;
@@ -30,7 +30,7 @@ public class AttackerAI
 {
 	private INexusAccess nexus;
 	private IPathSource pathSource;
-	private IntHashMap entityDensityData;
+	private final Int2IntOpenHashMap entityDensityData;
 	private List<Scaffold> scaffolds;
 	private int scaffoldLimit;
 	private int minDistanceBetweenScaffolds;
@@ -44,7 +44,7 @@ public class AttackerAI
 		this.pathSource = new PathCreator();
 		this.pathSource.setSearchDepth(8500);
 		this.pathSource.setQuickFailDepth(8500);
-		this.entityDensityData = new IntHashMap();
+		this.entityDensityData = new Int2IntOpenHashMap();
 		this.scaffolds = new ArrayList();
 	}
 
@@ -116,7 +116,7 @@ public class AttackerAI
 			for (int i = 0; i < scaffoldPositions.size(); i++) {
 				TerrainDataLayer terrainMap = new TerrainDataLayer(getChunkCache(x, y, z, this.nexus.getXCoord(), this.nexus.getYCoord(), this.nexus.getZCoord(), 12.0F));
 				Scaffold s = (Scaffold) scaffoldPositions.get(i);
-				terrainMap.setData(s.getXCoord(), s.getYCoord(), s.getZCoord(), Integer.valueOf(200000));
+				terrainMap.setData(s.getXCoord(), s.getYCoord(), s.getZCoord(), 200000);
 				Path path = createPath(pather, x, y, z, this.nexus.getXCoord(), this.nexus.getYCoord(), this.nexus.getZCoord(), terrainMap);
 				if ((path.getTotalPathCost() < lowestCost) && (path.getFinalPathPoint().equals(this.nexus.getXCoord(), this.nexus.getYCoord(), this.nexus.getZCoord()))) {
 					lowestCostIndex = i;
@@ -135,7 +135,7 @@ public class AttackerAI
 				Scaffold s = (Scaffold) scaffoldPositions.get(i);
 				for (int j = 0; j < scaffoldPositions.size(); j++) {
 					if (j != i) {
-						terrainMap.setData(s.getXCoord(), s.getYCoord(), s.getZCoord(), Integer.valueOf(200000));
+						terrainMap.setData(s.getXCoord(), s.getYCoord(), s.getZCoord(), 200000);
 					}
 				}
 				Path path = createPath(pather, x, y, z, this.nexus.getXCoord(), this.nexus.getYCoord(), this.nexus.getZCoord(), terrainMap);
@@ -160,7 +160,7 @@ public class AttackerAI
 		for (Scaffold scaffold : this.scaffolds) {
 			for (int i = 0; i < scaffold.getTargetHeight(); i++) {
 				int data = terrainMap.getLayeredData(scaffold.getXCoord(), scaffold.getYCoord() + i, scaffold.getZCoord());
-				terrainMap.setData(scaffold.getXCoord(), scaffold.getYCoord() + i, scaffold.getZCoord(), Integer.valueOf(data | 0x4000));
+				terrainMap.setData(scaffold.getXCoord(), scaffold.getYCoord() + i, scaffold.getZCoord(), data | 0x4000);
 			}
 		}
 	}
@@ -326,17 +326,13 @@ public class AttackerAI
 	}
 
 	private void updateDensityData() {
-		this.entityDensityData.clearMap();
+		this.entityDensityData.clear();
 		List<EntityIMLiving> mobs = this.nexus.getMobList();
 		for (EntityIMLiving mob : mobs) {
 			int coordHash = PathNode.makeHash(mob.getXCoord(), mob.getYCoord(), mob.getZCoord(), PathAction.NONE);
-			if (this.entityDensityData.containsItem(coordHash)) {
-				Integer value = (Integer) this.entityDensityData.lookup(coordHash);
-				if (value.intValue() < 7) {
-					this.entityDensityData.addKey(coordHash, Integer.valueOf(value.intValue() + 1));
-				}
-			} else {
-				this.entityDensityData.addKey(coordHash, Integer.valueOf(1));
+			int value = this.entityDensityData.get(coordHash);
+			if (value < 7) {
+				this.entityDensityData.put(coordHash, value + 1);
 			}
 		}
 	}

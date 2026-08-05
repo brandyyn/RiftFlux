@@ -2,16 +2,15 @@ package gravestone.structures.catacombs;
 
 import com.voidsrift.riftflux.util.ConfigResolver;
 import gravestone.core.logger.GSLogger;
-import java.util.LinkedHashMap;
+import it.unimi.dsi.fastutil.ints.Int2DoubleLinkedOpenHashMap;
 import java.util.LinkedList;
 import java.util.List;
-import java.util.Map;
 import net.minecraft.world.World;
 import net.minecraft.world.biome.BiomeGenBase;
 
 public final class CatacombsGenerationConfig {
    private static final double DISABLED_CHANCE = -1.0D;
-   private static final Map<Integer, Double> dimensionChances = new LinkedHashMap<>();
+   private static final Int2DoubleLinkedOpenHashMap dimensionChances = new Int2DoubleLinkedOpenHashMap();
    private static final List<BiomeChance> biomeChances = new LinkedList<>();
    private static String[] biomeBlacklist = new String[0];
 
@@ -41,10 +40,11 @@ public final class CatacombsGenerationConfig {
          return DISABLED_CHANCE;
       }
 
-      Double dimensionChance = dimensionChances.get(world.provider.dimensionId);
-      if (dimensionChance == null) {
+      int dimensionId = world.provider.dimensionId;
+      if (!dimensionChances.containsKey(dimensionId)) {
          return DISABLED_CHANCE;
       }
+      double dimensionChance = dimensionChances.get(dimensionId);
 
       BiomeGenBase biome = world.getBiomeGenForCoords(x, z);
       if (matchesAnyBiome(biome, biomeBlacklist)) {
@@ -72,13 +72,13 @@ public final class CatacombsGenerationConfig {
       }
 
       try {
-         Integer dimensionId = Integer.valueOf(parts[0]);
+         int dimensionId = Integer.parseInt(parts[0]);
          Double chance = parseChance(parts[1]);
          if (chance == null || dimensionChances.containsKey(dimensionId)) {
             logInvalidEntry("dimension", entry, "dimensionId|percent with a unique dimension ID and percent from 0 to 100");
             return;
          }
-         dimensionChances.put(dimensionId, chance);
+         dimensionChances.put(dimensionId, chance.doubleValue());
       } catch (NumberFormatException ignored) {
          logInvalidEntry("dimension", entry, "dimensionId|percent");
       }

@@ -13,6 +13,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
+import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 import java.io.File;
 import makamys.mclib.config.item.BackpackConfigHelper;
 import com.voidsrift.riftflux.dualhotbar.DualHotbarConfig;
@@ -1590,7 +1591,7 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
     public static int floatingLaddersMaxScan;
 
     // parsed set of disabled potion IDs (e.g. 14 for invisibility)
-    private static final Set<Integer> disabledPotionIdsSet = new HashSet<Integer>();
+    private static final IntOpenHashSet disabledPotionIdsSet = new IntOpenHashSet();
     private static final Set<String> disabledBlessingsSet = new HashSet<String>();
 
     // vortex configs

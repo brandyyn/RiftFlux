@@ -1,5 +1,6 @@
 package com.voidsrift.riftflux.offlawn;
 
+import com.gtnewhorizon.gtnhlib.datastructs.space.HashSet2D;
 import com.voidsrift.riftflux.ModConfig;
 import com.voidsrift.riftflux.util.ConfigResolver;
 import com.voidsrift.riftflux.wheatfield.WheatfieldContent;
@@ -12,10 +13,8 @@ import net.minecraft.world.biome.BiomeGenBase;
 import net.minecraft.world.chunk.IChunkProvider;
 import net.minecraftforge.common.BiomeDictionary;
 
-import java.util.HashSet;
 import java.util.Locale;
 import java.util.Random;
-import java.util.Set;
 
 public class OffLawnWorldGenerator implements IWorldGenerator {
     private static final int CHUNK_SIZE = 16;
@@ -131,7 +130,7 @@ public class OffLawnWorldGenerator implements IWorldGenerator {
         double spiralTurns = 2.75D + patchRandom.nextDouble() * 1.25D;
         double armWidth = Math.max(3.5D, patchRadius * 0.16D);
         double radialJitterScale = Math.max(1.5D, patchRadius * 0.04D);
-        Set<Long> triedPositions = new HashSet<Long>();
+        HashSet2D triedPositions = new HashSet2D();
         int placed = 0;
         for (int i = 0; i < maxCandidates && placed < targetPlacements; i++) {
             double t = maxCandidates <= 1 ? 0.0D : ((double) i + patchRandom.nextDouble() * 0.35D) / (double) (maxCandidates - 1);
@@ -154,8 +153,7 @@ public class OffLawnWorldGenerator implements IWorldGenerator {
                 continue;
             }
 
-            long positionKey = (((long) x) << 32) ^ (z & 0xFFFFFFFFL);
-            if (!triedPositions.add(positionKey)) {
+            if (!triedPositions.add(x, z)) {
                 continue;
             }
             if (tryPlaceSunflower(world, x, z, patchRandom, settings, mode)) {

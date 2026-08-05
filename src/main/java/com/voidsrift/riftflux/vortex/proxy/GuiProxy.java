@@ -28,8 +28,8 @@ import makamys.satchels.gui.GuiEquipment;
 import makamys.satchels.inventory.ContainerSatchels;
 import makamys.satchels.inventory.ContainerEquipment;
 import makamys.satchels.item.ItemPouch;
-import java.util.HashMap;
-import java.util.Map;
+import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
+import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import zairus.worldexplorer.core.gui.GuiStudyDesk;
 import zairus.worldexplorer.core.inventory.ContainerStudyDesk;
 import zairus.worldexplorer.core.tileentity.TileEntityDesk;
@@ -43,7 +43,7 @@ public class GuiProxy implements IGuiHandler {
    private static final invmod.common.GuiHandler INVASION_GUI_HANDLER = new invmod.common.GuiHandler();
 
    static {
-      Map<Integer, String> claimedIds = new HashMap<Integer, String>();
+      Int2ObjectMap<String> claimedIds = new Int2ObjectOpenHashMap<String>();
       claimGuiId(claimedIds, toolbeltId, "Vortex toolbelt");
       claimGuiId(claimedIds, backpackId, "Vortex backpack");
       claimGuiId(claimedIds, gluttonyCharmId, "Vortex gluttony charm");
@@ -60,7 +60,7 @@ public class GuiProxy implements IGuiHandler {
       }
    }
 
-   private static void claimGuiId(Map<Integer, String> claimedIds, int id, String owner) {
+   private static void claimGuiId(Int2ObjectMap<String> claimedIds, int id, String owner) {
       String existing = claimedIds.put(id, owner);
       if (existing != null) {
          throw new IllegalStateException("RiftFlux GUI ID collision at " + id + " between " + existing + " and " + owner);

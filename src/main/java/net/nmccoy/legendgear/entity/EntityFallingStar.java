@@ -26,10 +26,9 @@ package net.nmccoy.legendgear.entity;
 
 import cpw.mods.fml.common.registry.IEntityAdditionalSpawnData;
 import io.netty.buffer.ByteBuf;
+import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Set;
 import net.minecraft.block.material.Material;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLivingBase;
@@ -61,7 +60,7 @@ implements IEntityAdditionalSpawnData {
     public boolean special;
     public static int DWINDLE_TIME = 440;
     public List<ItemStack> contents;
-    private final Set<Integer> hitEntityIds;
+    private final IntOpenHashSet hitEntityIds;
 
     public EntityFallingStar(World par1World) {
         super(par1World);
@@ -71,7 +70,7 @@ implements IEntityAdditionalSpawnData {
         this.dwindle_timer = DWINDLE_TIME = LegendGear2.starFadeTime;
         this.renderDistanceWeight = 10.0;
         this.contents = new ArrayList<ItemStack>();
-        this.hitEntityIds = new HashSet<Integer>();
+        this.hitEntityIds = new IntOpenHashSet();
     }
 
     public void addItem(ItemStack stack) {

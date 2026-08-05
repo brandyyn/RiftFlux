@@ -2,10 +2,11 @@ package invmod.common;
 
 import invmod.common.entity.PathAction;
 import invmod.common.entity.PathNode;
+import it.unimi.dsi.fastutil.ints.Int2IntMap;
+import it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap;
 import net.minecraft.block.Block;
 import net.minecraft.block.material.Material;
 import net.minecraft.tileentity.TileEntity;
-import net.minecraft.util.IntHashMap;
 import net.minecraft.util.Vec3;
 import net.minecraft.world.IBlockAccess;
 import net.minecraft.world.biome.BiomeGenBase;
@@ -15,29 +16,26 @@ public class TerrainDataLayer
 {
   public static final int EXT_DATA_SCAFFOLD_METAPOSITION = 16384;
   private IBlockAccess world;
-  private IntHashMap dataLayer;
+  private Int2IntMap dataLayer;
 
   public TerrainDataLayer(IBlockAccess world)
   {
     this.world = world;
-    this.dataLayer = new IntHashMap();
+    this.dataLayer = new Int2IntOpenHashMap();
   }
 
-  public void setData(int x, int y, int z, Integer data)
+  public void setData(int x, int y, int z, int data)
   {
-    this.dataLayer.addKey(PathNode.makeHash(x, y, z, PathAction.NONE), data);
+    this.dataLayer.put(PathNode.makeHash(x, y, z, PathAction.NONE), data);
   }
 
   public int getLayeredData(int x, int y, int z)
   {
     int key = PathNode.makeHash(x, y, z, PathAction.NONE);
-    if (this.dataLayer.containsItem(key)) {
-      return ((Integer)this.dataLayer.lookup(key)).intValue();
-    }
-    return 0;
+    return this.dataLayer.get(key);
   }
 
-  public void setAllData(IntHashMap data)
+  public void setAllData(Int2IntMap data)
   {
     this.dataLayer = data;
   }

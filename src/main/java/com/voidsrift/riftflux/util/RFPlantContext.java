@@ -1,16 +1,15 @@
 package com.voidsrift.riftflux.util;
 
+import com.gtnewhorizon.gtnhlib.datastructs.space.HashSet3D;
+import com.gtnewhorizon.gtnhlib.util.CoordinatePacker;
 import com.voidsrift.riftflux.net.MsgSyncCrossedPlantFacing;
 import com.voidsrift.riftflux.net.RFNetwork;
+import it.unimi.dsi.fastutil.longs.Long2ByteOpenHashMap;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.util.MathHelper;
 import net.minecraft.world.World;
 
-import java.util.Collections;
-import java.util.HashMap;
-import java.util.HashSet;
 import java.util.Map;
-import java.util.Set;
 import java.util.WeakHashMap;
 
 /**
@@ -44,29 +43,22 @@ public class RFPlantContext {
     // Player-placed bush tracking (for survival checks)
     // ------------------------------------------------------------------------
 
-    private static final Map<World, Set<Long>> PLAYER_PLACED =
-            new WeakHashMap<World, Set<Long>>();
-    private static final Map<World, Map<Long, Byte>> CROSSED_PLANT_FACING =
-            new WeakHashMap<World, Map<Long, Byte>>();
+    private static final Map<World, HashSet3D> PLAYER_PLACED =
+            new WeakHashMap<World, HashSet3D>();
+    private static final Map<World, Long2ByteOpenHashMap> CROSSED_PLANT_FACING =
+            new WeakHashMap<World, Long2ByteOpenHashMap>();
     private static volatile boolean hasAnyCrossedPlantFacing;
-
-    private static long pack(int x, int y, int z) {
-        long lx = (long) x & 0x3FFFFFFL; // 26 bits
-        long ly = (long) y & 0xFFFL;     // 12 bits
-        long lz = (long) z & 0x3FFFFFFL; // 26 bits
-        return (lx << 38) | (ly << 26) | lz;
-    }
 
     /** Mark a bush at the given position as being placed by a player. */
     public static void markPlayerPlaced(World world, int x, int y, int z) {
         if (world == null) return;
         synchronized (PLAYER_PLACED) {
-            Set<Long> set = PLAYER_PLACED.get(world);
+            HashSet3D set = PLAYER_PLACED.get(world);
             if (set == null) {
-                set = Collections.synchronizedSet(new HashSet<Long>());
+                set = new HashSet3D();
                 PLAYER_PLACED.put(world, set);
             }
-            set.add(pack(x, y, z));
+            set.add(x, y, z);
         }
     }
 
@@ -86,12 +78,13 @@ public class RFPlantContext {
      */
     public static void markCrossedPlantFacing(World world, int x, int y, int z, int facing) {
         if (world == null) return;
-        long key = pack(x, y, z);
+        long key = CoordinatePacker.pack(x, y, z);
         byte value = (byte) (facing & 3);
         synchronized (CROSSED_PLANT_FACING) {
-            Map<Long, Byte> map = CROSSED_PLANT_FACING.get(world);
+            Long2ByteOpenHashMap map = CROSSED_PLANT_FACING.get(world);
             if (map == null) {
-                map = Collections.synchronizedMap(new HashMap<Long, Byte>());
+                map = new Long2ByteOpenHashMap();
+                map.defaultReturnValue((byte) -1);
                 CROSSED_PLANT_FACING.put(world, map);
             }
             map.put(key, value);
@@ -110,14 +103,14 @@ public class RFPlantContext {
      */
     public static int getCrossedPlantFacing(World world, int x, int y, int z, int fallback) {
         if (world == null || !hasAnyCrossedPlantFacing) return fallback & 3;
-        long key = pack(x, y, z);
+        long key = CoordinatePacker.pack(x, y, z);
         synchronized (CROSSED_PLANT_FACING) {
-            Map<Long, Byte> map = CROSSED_PLANT_FACING.get(world);
+            Long2ByteOpenHashMap map = CROSSED_PLANT_FACING.get(world);
             if (map == null) {
                 return fallback & 3;
             }
-            Byte value = map.get(key);
-            return value == null ? (fallback & 3) : (value.intValue() & 3);
+            byte value = map.get(key);
+            return value < 0 ? (fallback & 3) : (value & 3);
         }
     }
 
@@ -129,26 +122,26 @@ public class RFPlantContext {
     public static boolean isPlayerPlaced(World world, int x, int y, int z) {
         if (world == null) return false;
         synchronized (PLAYER_PLACED) {
-            Set<Long> set = PLAYER_PLACED.get(world);
-            return set != null && set.contains(pack(x, y, z));
+            HashSet3D set = PLAYER_PLACED.get(world);
+            return set != null && set.contains(x, y, z);
         }
     }
 
     /** Optional cleanup when a bush is removed; purely to limit map size. */
     public static void clearPlayerPlaced(World world, int x, int y, int z) {
         if (world == null) return;
-        long key = pack(x, y, z);
+        long key = CoordinatePacker.pack(x, y, z);
         synchronized (PLAYER_PLACED) {
-            Set<Long> set = PLAYER_PLACED.get(world);
+            HashSet3D set = PLAYER_PLACED.get(world);
             if (set != null) {
-                set.remove(key);
+                set.remove(x, y, z);
                 if (set.isEmpty()) {
                     PLAYER_PLACED.remove(world);
                 }
             }
         }
         synchronized (CROSSED_PLANT_FACING) {
-            Map<Long, Byte> map = CROSSED_PLANT_FACING.get(world);
+            Long2ByteOpenHashMap map = CROSSED_PLANT_FACING.get(world);
             if (map != null) {
                 map.remove(key);
                 if (map.isEmpty()) {

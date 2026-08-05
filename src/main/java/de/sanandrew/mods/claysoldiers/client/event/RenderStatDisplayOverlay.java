@@ -9,7 +9,6 @@
  */
 package de.sanandrew.mods.claysoldiers.client.event;
 
-import com.google.common.collect.Maps;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
@@ -24,9 +23,9 @@ import de.sanandrew.mods.claysoldiers.util.RegistryItems;
 import de.sanandrew.mods.claysoldiers.util.mount.EnumHorseType;
 import de.sanandrew.mods.claysoldiers.util.soldier.ClaymanTeam;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
+import it.unimi.dsi.fastutil.objects.Object2IntMap;
+import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.FontRenderer;
 import net.minecraft.client.gui.Gui;
@@ -65,20 +64,20 @@ extends Gui {
     private void renderSoldiers(Minecraft mc) {
         List<EntityClayMan> soldiers = mc.theWorld.getEntitiesWithinAABB(EntityClayMan.class, RenderStatDisplayOverlay.getRangeAabbFromPlayer(mc.thePlayer));
         ArrayList<Quartet<Integer, String, Integer, ItemStack>> teams = new ArrayList<Quartet<Integer, String, Integer, ItemStack>>();
-        HashMap<String, Integer> teamCounts = Maps.newHashMap();
+        Object2IntOpenHashMap<String> teamCounts = new Object2IntOpenHashMap<String>();
         for (EntityClayMan entityClayMan : soldiers) {
             String team = entityClayMan.getClayTeam();
             if (teamCounts.containsKey(team)) {
-                teamCounts.put(team, (Integer)teamCounts.get(team) + 1);
+                teamCounts.addTo(team, 1);
                 continue;
             }
             teamCounts.put(team, 1);
         }
-        for (Map.Entry<String, Integer> entry : teamCounts.entrySet()) {
+        for (Object2IntMap.Entry<String> entry : teamCounts.object2IntEntrySet()) {
             ClaymanTeam teamInst = ClaymanTeam.getTeam(entry.getKey());
             ItemStack renderedItem = new ItemStack(RegistryItems.dollSoldier);
             ItemClayManDoll.setTeamForItem(entry.getKey(), renderedItem);
-            teams.add(Quartet.with(teamInst.getTeamColor(), renderedItem.getUnlocalizedName() + ".color", entry.getValue(), renderedItem));
+            teams.add(Quartet.with(teamInst.getTeamColor(), renderedItem.getUnlocalizedName() + ".color", entry.getIntValue(), renderedItem));
         }
         this.renderStats(mc, SAPUtils.translate(RegistryItems.statDisplay.getUnlocalizedName() + ".title.soldiers"), teams, 5, 5);
     }
@@ -86,18 +85,18 @@ extends Gui {
     private void renderMounts(Minecraft mc) {
         List<EntityHorseMount> horses = mc.theWorld.getEntitiesWithinAABB(EntityHorseMount.class, RenderStatDisplayOverlay.getRangeAabbFromPlayer(mc.thePlayer));
         ArrayList<Quartet<Integer, String, Integer, ItemStack>> teams = new ArrayList<Quartet<Integer, String, Integer, ItemStack>>();
-        HashMap<String, Integer> teamCounts = Maps.newHashMap();
+        Object2IntOpenHashMap<String> teamCounts = new Object2IntOpenHashMap<String>();
         for (EntityHorseMount entityHorseMount : horses) {
             String team = EnumHorseType.VALUES[entityHorseMount.getType()].toString();
             if (teamCounts.containsKey(team)) {
-                teamCounts.put(team, (Integer)teamCounts.get(team) + 1);
+                teamCounts.addTo(team, 1);
                 continue;
             }
             teamCounts.put(team, 1);
         }
-        for (Map.Entry<String, Integer> entry : teamCounts.entrySet()) {
+        for (Object2IntMap.Entry<String> entry : teamCounts.object2IntEntrySet()) {
             EnumHorseType teamInst = EnumHorseType.valueOf(entry.getKey());
-            teams.add(Quartet.with(teamInst.typeColor, entry.getKey(), entry.getValue(), null));
+            teams.add(Quartet.with(teamInst.typeColor, entry.getKey(), entry.getIntValue(), null));
         }
         this.renderStats(mc, SAPUtils.translate(RegistryItems.statDisplay.getUnlocalizedName() + ".title.mounts"), teams, 110, 5);
     }

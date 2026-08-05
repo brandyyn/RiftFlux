@@ -21,8 +21,8 @@ import com.voidsrift.riftflux.vortex.lib.helper.EnchantHelper;
 import com.voidsrift.riftflux.placeditem.VanillaToolRenderContext;
 import java.util.Map;
 import java.util.Random;
-import java.util.IdentityHashMap;
 import java.util.concurrent.ConcurrentHashMap;
+import it.unimi.dsi.fastutil.objects.Reference2IntOpenHashMap;
 import net.minecraft.client.renderer.RenderBlocks;
 import net.minecraft.client.renderer.ItemRenderer;
 import net.minecraft.client.renderer.OpenGlHelper;
@@ -69,7 +69,8 @@ public class TileEntityGSGraveStoneRenderer extends TileEntityGSRenderer {
    public static int renderFlower_calls = 0;
    public static Random random = new Random();
    public static RenderBlocks field_147909_c = new RenderBlocks();
-   private static final Map<ModelGraveStone, Integer> STATIC_MODEL_LISTS = new IdentityHashMap<ModelGraveStone, Integer>();
+   private static final Reference2IntOpenHashMap<ModelGraveStone> STATIC_MODEL_LISTS =
+           new Reference2IntOpenHashMap<ModelGraveStone>();
 
    public TileEntityGSGraveStoneRenderer() {
       instance = this;
@@ -271,18 +272,17 @@ public class TileEntityGSGraveStoneRenderer extends TileEntityGSRenderer {
    }
 
    private static void renderStaticModel(ModelGraveStone model) {
-      Integer displayList = STATIC_MODEL_LISTS.get(model);
-      if (displayList == null) {
+      if (!STATIC_MODEL_LISTS.containsKey(model)) {
          // ModelRenderer lazily creates its own lists. Warm those before compiling our aggregate list.
          model.renderAll();
-         displayList = GLAllocation.generateDisplayLists(1);
+         int displayList = GLAllocation.generateDisplayLists(1);
          GL11.glNewList(displayList, GL11.GL_COMPILE);
          model.renderAll();
          GL11.glEndList();
          STATIC_MODEL_LISTS.put(model, displayList);
          return;
       }
-      GL11.glCallList(displayList);
+      GL11.glCallList(STATIC_MODEL_LISTS.getInt(model));
    }
 
    private void renderFlower(TileEntityGSGraveStone te) {

@@ -2,10 +2,10 @@ package zairus.worldexplorer.archery.items;
 
 import com.voidsrift.riftflux.ModConfig;
 import com.voidsrift.riftflux.util.ConfigResolver;
+import it.unimi.dsi.fastutil.ints.Int2ObjectLinkedOpenHashMap;
+import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.init.Items;
@@ -83,7 +83,7 @@ public final class DartEffectHelper {
             return null;
         }
 
-        LinkedHashMap<Integer, PotionEffect> merged = new LinkedHashMap<Integer, PotionEffect>();
+        Int2ObjectLinkedOpenHashMap<PotionEffect> merged = new Int2ObjectLinkedOpenHashMap<PotionEffect>();
         List<PotionEffect> existingEffects = getExtraEffects(dartStack);
         for (int i = 0; i < existingEffects.size(); i++) {
             PotionEffect effect = existingEffects.get(i);
@@ -147,7 +147,7 @@ public final class DartEffectHelper {
         }
 
         NBTTagList effectList = new NBTTagList();
-        for (Map.Entry<Integer, PotionEffect> entry : merged.entrySet()) {
+        for (Int2ObjectMap.Entry<PotionEffect> entry : merged.int2ObjectEntrySet()) {
             effectList.appendTag(entry.getValue().writeCustomPotionEffectToNBT(new NBTTagCompound()));
         }
         if (effectList.tagCount() > 0) {

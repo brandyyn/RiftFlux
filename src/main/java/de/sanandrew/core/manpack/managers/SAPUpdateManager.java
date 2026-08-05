@@ -28,6 +28,7 @@ import de.sanandrew.core.manpack.mod.ConfigurationManager;
 import de.sanandrew.core.manpack.mod.ModCntManPack;
 import de.sanandrew.core.manpack.util.MutableString;
 import de.sanandrew.core.manpack.util.javatuples.Triplet;
+import it.unimi.dsi.fastutil.ints.Int2BooleanOpenHashMap;
 import java.io.BufferedReader;
 import java.io.File;
 import java.io.IOException;
@@ -53,7 +54,7 @@ import org.apache.logging.log4j.Level;
 
 public class SAPUpdateManager {
     public static final List<Triplet<SAPUpdateManager, MutableBoolean, MutableString>> UPD_MANAGERS = new ArrayList<Triplet<SAPUpdateManager, MutableBoolean, MutableString>>();
-    public static final Map<Integer, Boolean> IS_IN_RENDER_QUEUE = Maps.newHashMap();
+    public static final Int2BooleanOpenHashMap IS_IN_RENDER_QUEUE = new Int2BooleanOpenHashMap();
     private boolean checkedForUpdate = false;
     private Version version;
     private String modName;
@@ -452,4 +453,3 @@ public class SAPUpdateManager {
         }
     }
 }
-

@@ -6,6 +6,8 @@ import net.minecraft.entity.EntityLiving;
 import net.minecraft.world.World;
 import net.minecraft.world.biome.BiomeGenBase;
 import net.minecraftforge.common.BiomeDictionary;
+import it.unimi.dsi.fastutil.ints.IntLinkedOpenHashSet;
+import it.unimi.dsi.fastutil.ints.IntSet;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -73,8 +75,8 @@ public final class ConfigResolver {
         }
     }
 
-    public static Set<Integer> parseIntegerSet(String raw) {
-        LinkedHashSet<Integer> out = new LinkedHashSet<Integer>();
+    public static IntSet parseIntegerSet(String raw) {
+        IntSet out = new IntLinkedOpenHashSet();
         if (raw == null) {
             return out;
         }

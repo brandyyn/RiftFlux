@@ -1,5 +1,6 @@
 package com.voidsrift.riftflux.duckling;
 
+import com.gtnewhorizon.gtnhlib.datastructs.space.HashMap2D;
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -58,7 +59,7 @@ final class SootSpriteTargetCache {
 
     private static final class WorldCache {
         private final Map<ItemScanKey, TimedItemRefs> itemScans = new HashMap<ItemScanKey, TimedItemRefs>();
-        private final Map<ChunkKey, TimedList<TilePos>> inventoryChunks = new HashMap<ChunkKey, TimedList<TilePos>>();
+        private final HashMap2D<TimedList<TilePos>> inventoryChunks = new HashMap2D<TimedList<TilePos>>();
         private long lastPruneTick;
 
         EntityItem findNearestItem(World world, EntitySootSprite sprite, double horizontalRange, double verticalRange) {
@@ -158,11 +159,10 @@ final class SootSpriteTargetCache {
         }
 
         private List<TilePos> getInventoryChunk(World world, int chunkX, int chunkZ, long now) {
-            ChunkKey key = new ChunkKey(chunkX, chunkZ);
-            TimedList<TilePos> cached = this.inventoryChunks.get(key);
+            TimedList<TilePos> cached = this.inventoryChunks.get(chunkX, chunkZ);
             if (cached == null || now - cached.tick > INVENTORY_CHUNK_CACHE_TICKS) {
                 cached = new TimedList<TilePos>(now, this.collectInventoryTiles(world, chunkX, chunkZ));
-                this.inventoryChunks.put(key, cached);
+                this.inventoryChunks.put(chunkX, chunkZ, cached);
             }
             return cached.entries;
         }
@@ -344,33 +344,6 @@ final class SootSpriteTargetCache {
             result = 31 * result + this.horizontalRange;
             result = 31 * result + this.verticalRange;
             return result;
-        }
-    }
-
-    private static final class ChunkKey {
-        private final int chunkX;
-        private final int chunkZ;
-
-        private ChunkKey(int chunkX, int chunkZ) {
-            this.chunkX = chunkX;
-            this.chunkZ = chunkZ;
-        }
-
-        @Override
-        public boolean equals(Object obj) {
-            if (this == obj) {
-                return true;
-            }
-            if (!(obj instanceof ChunkKey)) {
-                return false;
-            }
-            ChunkKey other = (ChunkKey)obj;
-            return this.chunkX == other.chunkX && this.chunkZ == other.chunkZ;
-        }
-
-        @Override
-        public int hashCode() {
-            return 31 * this.chunkX + this.chunkZ;
         }
     }
 

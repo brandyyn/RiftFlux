@@ -62,11 +62,11 @@ import cpw.mods.fml.common.eventhandler.Event;
 import cpw.mods.fml.common.eventhandler.EventPriority;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import java.util.ArrayList;
-import java.util.IdentityHashMap;
 import java.util.Iterator;
 import java.util.Map;
 import java.util.Random;
 import java.util.Set;
+import it.unimi.dsi.fastutil.objects.Reference2IntOpenHashMap;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockCrops;
 import net.minecraft.block.BlockDirt;
@@ -118,7 +118,7 @@ public final class PlayerEventHandler {
     public static double xpPerLevel = 3.0;
     public static final int minLevel = 4;
     private static ItemStack[] lootList = new ItemStack[]{new ItemStack(Items.bone), new ItemStack(Items.reeds), new ItemStack(Items.arrow), new ItemStack(Items.apple), new ItemStack(Items.bucket), new ItemStack(Items.boat), new ItemStack(Items.ender_pearl), new ItemStack((Item)Items.fishing_rod), new ItemStack((Item)Items.chainmail_chestplate), new ItemStack(Items.iron_ingot)};
-    private static Map<Block, Integer> blockToCounter = new IdentityHashMap<Block, Integer>();
+    private static Reference2IntOpenHashMap<Block> blockToCounter = new Reference2IntOpenHashMap<Block>();
     private static ItemStack[] digLoot;
     private static ItemStack[] digLoot1;
     private static ItemStack[] digLoot2;
@@ -226,7 +226,7 @@ public final class PlayerEventHandler {
                     blockToCounter.put(event.block, blockToCounter.size());
                 }
                 if (!event.isSilkTouching) {
-                    LevelUp.incrementOreCounter(event.harvester, blockToCounter.get(event.block));
+                    LevelUp.incrementOreCounter(event.harvester, blockToCounter.getInt(event.block));
                 }
                 if (ModConfig.levelUpMiningBonusDropCount > 0
                         && LevelUpTuning.rollPerPoint(random, skill, ModConfig.levelUpMiningOreBonusChancePerPointPercent)) {

@@ -8,6 +8,13 @@ import cpw.mods.fml.common.eventhandler.Event;
 import cpw.mods.fml.common.eventhandler.EventPriority;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.common.registry.EntityRegistry;
+import it.unimi.dsi.fastutil.ints.Int2IntLinkedOpenHashMap;
+import it.unimi.dsi.fastutil.ints.Int2IntMap;
+import it.unimi.dsi.fastutil.ints.Int2ObjectLinkedOpenHashMap;
+import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
+import it.unimi.dsi.fastutil.ints.IntIterator;
+import it.unimi.dsi.fastutil.ints.IntLinkedOpenHashSet;
+import it.unimi.dsi.fastutil.ints.IntSet;
 import java.util.ArrayList;
 import java.util.BitSet;
 import java.util.HashMap;
@@ -151,14 +158,14 @@ public final class ConfiguredMobSpawns {
 
     private static void registerWhitelistSpawns(RuleSet ruleSet) {
         for (SpawnRule rule : ruleSet.whitelist) {
-            Map<Integer, List<BiomeGenBase>> biomesByWeight = collectRegistrationBiomesByWeight(rule);
-            for (Map.Entry<Integer, List<BiomeGenBase>> entry : biomesByWeight.entrySet()) {
-                if (entry.getKey().intValue() <= 0 || entry.getValue().isEmpty()) {
+            Int2ObjectLinkedOpenHashMap<List<BiomeGenBase>> biomesByWeight = collectRegistrationBiomesByWeight(rule);
+            for (Int2ObjectMap.Entry<List<BiomeGenBase>> entry : biomesByWeight.int2ObjectEntrySet()) {
+                if (entry.getIntKey() <= 0 || entry.getValue().isEmpty()) {
                     continue;
                 }
                 EntityRegistry.addSpawn(
                         ruleSet.entityClass,
-                        entry.getKey().intValue(),
+                        entry.getIntKey(),
                         rule.minGroup,
                         rule.maxGroup,
                         ruleSet.creatureType,
@@ -168,8 +175,8 @@ public final class ConfiguredMobSpawns {
         }
     }
 
-    private static Map<Integer, List<BiomeGenBase>> collectRegistrationBiomesByWeight(SpawnRule rule) {
-        Map<Integer, List<BiomeGenBase>> out = new LinkedHashMap<Integer, List<BiomeGenBase>>();
+    private static Int2ObjectLinkedOpenHashMap<List<BiomeGenBase>> collectRegistrationBiomesByWeight(SpawnRule rule) {
+        Int2ObjectLinkedOpenHashMap<List<BiomeGenBase>> out = new Int2ObjectLinkedOpenHashMap<List<BiomeGenBase>>();
         BiomeGenBase[] biomes = BiomeGenBase.getBiomeGenArray();
         if (biomes == null) {
             return out;
@@ -177,7 +184,7 @@ public final class ConfiguredMobSpawns {
 
         for (BiomeGenBase biome : biomes) {
             if (biome != null && rule.matchesBiome(biome)) {
-                Integer weight = Integer.valueOf(rule.getRegistrationWeight(biome));
+                int weight = rule.getRegistrationWeight(biome);
                 List<BiomeGenBase> weightedBiomes = out.get(weight);
                 if (weightedBiomes == null) {
                     weightedBiomes = new ArrayList<BiomeGenBase>();
@@ -271,8 +278,8 @@ public final class ConfiguredMobSpawns {
         return rules;
     }
 
-    private static Set<Integer> parseWhitelistOnlyBiomes(String[] entries) {
-        Set<Integer> out = new LinkedHashSet<Integer>();
+    private static IntSet parseWhitelistOnlyBiomes(String[] entries) {
+        IntSet out = new IntLinkedOpenHashSet();
         if (entries == null) {
             return out;
         }
@@ -283,15 +290,16 @@ public final class ConfiguredMobSpawns {
         return out;
     }
 
-    private static void setWhitelistOnlyBiomes(Set<Integer> biomeIds) {
+    private static void setWhitelistOnlyBiomes(IntSet biomeIds) {
         WHITELIST_ONLY_BIOME_IDS.clear();
         if (biomeIds == null) {
             return;
         }
 
-        for (Integer biomeId : biomeIds) {
-            if (biomeId != null && biomeId.intValue() >= 0) {
-                WHITELIST_ONLY_BIOME_IDS.set(biomeId.intValue());
+        for (IntIterator iterator = biomeIds.iterator(); iterator.hasNext();) {
+            int biomeId = iterator.nextInt();
+            if (biomeId >= 0) {
+                WHITELIST_ONLY_BIOME_IDS.set(biomeId);
             }
         }
     }
@@ -466,21 +474,21 @@ public final class ConfiguredMobSpawns {
         private final int weight;
         private final int minGroup;
         private final int maxGroup;
-        private final Set<Integer> dimensions;
+        private final IntSet dimensions;
         private final Set<BiomeDictionary.Type> biomeTypes;
-        private final Set<Integer> biomeIds;
+        private final IntSet biomeIds;
         private final boolean anyBiome;
         private final BitSet matchingBiomeIds;
-        private final Map<Integer, Integer> biomeWeights;
+        private final Int2IntMap biomeWeights;
         private SpawnRule(
                 String mobName,
                 int weight,
                 int minGroup,
                 int maxGroup,
-                Set<Integer> dimensions,
+                IntSet dimensions,
                 Set<BiomeDictionary.Type> biomeTypes,
-                Set<Integer> biomeIds,
-                Map<Integer, Integer> biomeWeights
+                IntSet biomeIds,
+                Int2IntMap biomeWeights
         ) {
             this.mobName = mobName;
             this.weight = weight;
@@ -551,8 +559,7 @@ public final class ConfiguredMobSpawns {
             if (biome == null) {
                 return weight;
             }
-            Integer biomeWeight = biomeWeights.get(Integer.valueOf(biome.biomeID));
-            return biomeWeight == null ? weight : biomeWeight.intValue();
+            return biomeWeights.getOrDefault(biome.biomeID, weight);
         }
 
         private static String getPart(String[] parts, int index) {
@@ -586,8 +593,8 @@ public final class ConfiguredMobSpawns {
             return new int[]{min, max};
         }
 
-        private static Set<Integer> parseIntegerSet(String value) {
-            Set<Integer> out = new LinkedHashSet<Integer>();
+        private static IntSet parseIntegerSet(String value) {
+            IntSet out = new IntLinkedOpenHashSet();
             if (value == null || value.trim().isEmpty()) {
                 return out;
             }
@@ -641,12 +648,13 @@ public final class ConfiguredMobSpawns {
             return out;
         }
 
-        private static BitSet compileMatchingBiomeIds(Set<BiomeDictionary.Type> biomeTypes, Set<Integer> biomeIds) {
+        private static BitSet compileMatchingBiomeIds(Set<BiomeDictionary.Type> biomeTypes, IntSet biomeIds) {
             BitSet out = new BitSet();
             if (biomeIds != null) {
-                for (Integer biomeId : biomeIds) {
-                    if (biomeId != null && biomeId.intValue() >= 0) {
-                        out.set(biomeId.intValue());
+                for (IntIterator iterator = biomeIds.iterator(); iterator.hasNext();) {
+                    int biomeId = iterator.nextInt();
+                    if (biomeId >= 0) {
+                        out.set(biomeId);
                     }
                 }
             }
@@ -675,13 +683,13 @@ public final class ConfiguredMobSpawns {
             return out;
         }
 
-        private static Set<Integer> parseBiomeIdSet(String value, String mobName) {
+        private static IntSet parseBiomeIdSet(String value, String mobName) {
             return parseBiomeSelectors(value, mobName).biomeIds;
         }
 
         private static BiomeSelectorParse parseBiomeSelectors(String value, String mobName) {
-            Set<Integer> out = new LinkedHashSet<Integer>();
-            Map<Integer, Integer> weights = new LinkedHashMap<Integer, Integer>();
+            IntSet out = new IntLinkedOpenHashSet();
+            Int2IntMap weights = new Int2IntLinkedOpenHashMap();
             if (value == null || value.trim().isEmpty()) {
                 return new BiomeSelectorParse(out, weights);
             }
@@ -780,10 +788,10 @@ public final class ConfiguredMobSpawns {
         }
 
         private static final class BiomeSelectorParse {
-            private final Set<Integer> biomeIds;
-            private final Map<Integer, Integer> biomeWeights;
+            private final IntSet biomeIds;
+            private final Int2IntMap biomeWeights;
 
-            private BiomeSelectorParse(Set<Integer> biomeIds, Map<Integer, Integer> biomeWeights) {
+            private BiomeSelectorParse(IntSet biomeIds, Int2IntMap biomeWeights) {
                 this.biomeIds = biomeIds;
                 this.biomeWeights = biomeWeights;
             }

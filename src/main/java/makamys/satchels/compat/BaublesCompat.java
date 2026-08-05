@@ -1,5 +1,6 @@
 package makamys.satchels.compat;
 
+import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 import baubles.api.BaublesApi;
 import baubles.api.expanded.BaubleExpandedSlots;
 import com.voidsrift.riftflux.ModConfig;
@@ -67,7 +68,7 @@ public final class BaublesCompat {
         if (player == null || stack == null || types == null || types.length == 0) return false;
         IInventory baubles = BaublesApi.getBaubles(player);
         if (baubles == null) return false;
-        Set<Integer> visited = new HashSet<Integer>();
+        IntOpenHashSet visited = new IntOpenHashSet();
         for (String type : types) {
             int[] slots = BaubleExpandedSlots.getIndexesOfAssignedSlotsOfType(type);
             if (slots == null) continue;

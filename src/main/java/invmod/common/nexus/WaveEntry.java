@@ -2,12 +2,12 @@ package invmod.common.nexus;
 
 import invmod.common.mod_Invasion;
 import invmod.common.util.ISelect;
+import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
+import it.unimi.dsi.fastutil.ints.IntIterator;
 import net.minecraft.util.EnumChatFormatting;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Random;
 
 public class WaveEntry
@@ -25,7 +25,7 @@ public class WaveEntry
   private int nextAlert;
   private ISelect<IEntityIMPattern> mobPool;
   private List<EntityConstruct> spawnList;
-  private Map<Integer, String> alerts;
+  private final Int2ObjectOpenHashMap<String> alerts;
 
   public WaveEntry(int timeBegin, int timeEnd, int amount, int granularity, ISelect<IEntityIMPattern> mobPool)
   {
@@ -44,7 +44,7 @@ public class WaveEntry
   public WaveEntry(int timeBegin, int timeEnd, int amount, int granularity, ISelect<IEntityIMPattern> mobPool, int minAngle, int maxAngle, int minPointsInRange)
   {
     this.spawnList = new ArrayList();
-    this.alerts = new HashMap();
+    this.alerts = new Int2ObjectOpenHashMap<String>();
     this.timeBegin = timeBegin;
     this.timeEnd = timeEnd;
     this.amount = amount;
@@ -162,7 +162,7 @@ public class WaveEntry
 
   public void addAlert(String message, int timeElapsed)
   {
-    this.alerts.put(Integer.valueOf(timeElapsed), message);
+    this.alerts.put(timeElapsed, message);
     if (timeElapsed < this.nextAlert)
       this.nextAlert = timeElapsed;
   }
@@ -175,17 +175,18 @@ public class WaveEntry
 
   private void sendNextAlert(ISpawnerAccess spawner)
   {
-    String message = (String)this.alerts.remove(Integer.valueOf(this.nextAlert));
+    String message = this.alerts.remove(this.nextAlert);
     if (message != null) {
       spawner.sendSpawnAlert(message, EnumChatFormatting.RED);
     }
     this.nextAlert = 2147483647;
     if (this.alerts.size() > 0)
     {
-      for (Integer key : this.alerts.keySet())
+      for (IntIterator iterator = this.alerts.keySet().iterator(); iterator.hasNext();)
       {
-        if (key.intValue() < this.nextAlert)
-          this.nextAlert = key.intValue();
+        int key = iterator.nextInt();
+        if (key < this.nextAlert)
+          this.nextAlert = key;
       }
     }
   }

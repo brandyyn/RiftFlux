@@ -11,6 +11,11 @@
   "credits": "",
   "logoFile": "",
   "screenshots": [],
-  "dependencies": []
+  "dependencies": [
+    "unimixins",
+    "CodeChickenCore",
+    "Baubles",
+    "gtnhlib"
+  ]
 }
 ]

@@ -27,6 +27,7 @@
  */
 package diversity.proxy;
 
+import com.gtnewhorizon.gtnhlib.datastructs.space.HashSet2D;
 import cpw.mods.fml.common.eventhandler.Event;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import diversity.MapGenCaveDiversity;
@@ -76,7 +77,7 @@ public class ServerHandler {
     private final WorldGenerator phosMushroom = new WorldGenPhosMushroom();
     private final WorldGenerator vineMushroom = new WorldGenBlueVine();
     private final WorldGenerator fungusGen = new WorldGenFungus(1, 1);
-    private static final Map<World, Set<Long>> pendingMushroomChunks = new WeakHashMap<World, Set<Long>>();
+    private static final Map<World, HashSet2D> pendingMushroomChunks = new WeakHashMap<World, HashSet2D>();
     private static final Map<Block, Item> buckets = new HashMap<Block, Item>();
 
     @SubscribeEvent
@@ -222,11 +223,11 @@ public class ServerHandler {
     @SubscribeEvent
     public void OnPostDecorate(DecorateBiomeEvent.Post event) {
         synchronized (pendingMushroomChunks) {
-            Set<Long> chunks = pendingMushroomChunks.get(event.world);
+            HashSet2D chunks = pendingMushroomChunks.get(event.world);
             if (chunks == null) {
                 return;
             }
-            chunks.remove(packChunkPosition(event.chunkX, event.chunkZ));
+            chunks.remove(event.chunkX, event.chunkZ);
             if (chunks.isEmpty()) {
                 pendingMushroomChunks.remove(event.world);
             }
@@ -238,27 +239,23 @@ public class ServerHandler {
             return;
         }
         synchronized (pendingMushroomChunks) {
-            Set<Long> chunks = pendingMushroomChunks.get(world);
+            HashSet2D chunks = pendingMushroomChunks.get(world);
             if (chunks == null) {
-                chunks = new HashSet<Long>();
+                chunks = new HashSet2D();
                 pendingMushroomChunks.put(world, chunks);
             }
             if (chunks.size() >= MAX_PENDING_MUSHROOM_CHUNKS_PER_WORLD) {
                 chunks.clear();
             }
-            chunks.add(packChunkPosition(chunkBlockX, chunkBlockZ));
+            chunks.add(chunkBlockX, chunkBlockZ);
         }
     }
 
     private static boolean isMushroomChunk(World world, int chunkBlockX, int chunkBlockZ) {
         synchronized (pendingMushroomChunks) {
-            Set<Long> chunks = pendingMushroomChunks.get(world);
-            return chunks != null && chunks.contains(packChunkPosition(chunkBlockX, chunkBlockZ));
+            HashSet2D chunks = pendingMushroomChunks.get(world);
+            return chunks != null && chunks.contains(chunkBlockX, chunkBlockZ);
         }
-    }
-
-    private static long packChunkPosition(int x, int z) {
-        return ((long)x << 32) ^ (z & 0xFFFFFFFFL);
     }
 
     @SubscribeEvent

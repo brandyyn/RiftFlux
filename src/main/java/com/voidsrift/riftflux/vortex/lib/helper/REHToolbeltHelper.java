@@ -3,10 +3,11 @@ package com.voidsrift.riftflux.vortex.lib.helper;
 import baubles.api.BaublesApi;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import it.unimi.dsi.fastutil.ints.Int2ObjectLinkedOpenHashMap;
+import it.unimi.dsi.fastutil.ints.IntIterator;
+import it.unimi.dsi.fastutil.objects.Reference2BooleanOpenHashMap;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.Iterator;
-import java.util.LinkedHashMap;
 import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.Tessellator;
@@ -25,9 +26,10 @@ import org.lwjgl.input.Mouse;
 import org.lwjgl.opengl.Display;
 
 public class REHToolbeltHelper {
-   private LinkedHashMap<Integer, ItemStack> itemMap = new LinkedHashMap();
+   private final Int2ObjectLinkedOpenHashMap<ItemStack> itemMap = new Int2ObjectLinkedOpenHashMap<ItemStack>();
    private List buttonList = new ArrayList();
-   private HashMap<ButtonToolbeltRadial, Boolean> buttonHover = new HashMap();
+   private Reference2BooleanOpenHashMap<ButtonToolbeltRadial> buttonHover =
+           new Reference2BooleanOpenHashMap<ButtonToolbeltRadial>();
    private boolean lastState = false;
    private final int iradius = 30;
    private final int oradius = 55;
@@ -167,9 +169,9 @@ public class REHToolbeltHelper {
       if (this.buttonList.isEmpty()) {
          mX = 0;
 
-         for(Iterator var14 = this.itemMap.keySet().iterator(); var14.hasNext(); ++mX) {
-            mouse = (Integer)var14.next();
-            ButtonToolbeltRadial button = new ButtonToolbeltRadial(mouse, event.resolution.getScaledWidth() / 2, event.resolution.getScaledHeight() / 2, 30, 55, 25, this.itemMap.size(), mX, (ItemStack)this.itemMap.get(mouse), 42);
+         for(IntIterator itemIds = this.itemMap.keySet().iterator(); itemIds.hasNext(); ++mX) {
+            mouse = itemIds.nextInt();
+            ButtonToolbeltRadial button = new ButtonToolbeltRadial(mouse, event.resolution.getScaledWidth() / 2, event.resolution.getScaledHeight() / 2, 30, 55, 25, this.itemMap.size(), mX, this.itemMap.get(mouse), 42);
             this.buttonList.add(button);
          }
       }

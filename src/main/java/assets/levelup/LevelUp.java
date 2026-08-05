@@ -50,9 +50,9 @@ import cpw.mods.fml.common.network.FMLEventChannel;
 import cpw.mods.fml.common.network.NetworkRegistry;
 import cpw.mods.fml.common.registry.GameRegistry;
 import java.util.Arrays;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import it.unimi.dsi.fastutil.objects.Reference2IntOpenHashMap;
 import net.minecraft.block.Block;
 import net.minecraft.creativetab.CreativeTabs;
 import net.minecraft.entity.player.EntityPlayer;
@@ -78,7 +78,7 @@ public final class LevelUp {
     private Property[] serverProperties;
     private static Item xpTalisman;
     private static Item respecBook;
-    private static Map<Item, Integer> towItems;
+    private static Reference2IntOpenHashMap<Item> towItems;
     private static List[] tiers;
     private static Configuration config;
     public static boolean allowHUD;
@@ -125,7 +125,7 @@ public final class LevelUp {
             config.save();
         }
         if (talismanEnabled) {
-            towItems = new HashMap<Item, Integer>();
+            towItems = new Reference2IntOpenHashMap<Item>();
             towItems.put(Item.getItemFromBlock((Block)Blocks.log), 2);
             towItems.put(Items.coal, 2);
             towItems.put(Items.brick, 4);
@@ -414,7 +414,7 @@ public final class LevelUp {
             for (int i = 0; i < iinventory.getSizeInventory(); ++i) {
                 ItemStack itemstack1 = iinventory.getStackInSlot(i);
                 if (itemstack1 == null || !towItems.containsKey(itemstack1.getItem())) continue;
-                player.addExperience((int)Math.floor((double)(itemstack1.stackSize * towItems.get(itemstack1.getItem())) / 4.0));
+                player.addExperience((int)Math.floor((double)(itemstack1.stackSize * towItems.getInt(itemstack1.getItem())) / 4.0));
                 iinventory.getStackInSlot((int)i).stackSize = 0;
             }
         } else {

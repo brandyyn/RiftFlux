@@ -4,8 +4,8 @@ package invmod.common.nexus;
 import invmod.common.entity.EntityIMLiving;
 import invmod.common.entity.ai.AttackerAI;
 
-import java.util.HashMap;
 import java.util.List;
+import it.unimi.dsi.fastutil.objects.Object2LongOpenHashMap;
 
 import net.minecraft.world.World;
 
@@ -101,7 +101,7 @@ public class DummyNexus
   }
 
 @Override
-public HashMap<String, Long> getBoundPlayers() {
+public Object2LongOpenHashMap<String> getBoundPlayers() {
 	return null;
 }
 }

@@ -1,12 +1,12 @@
 package invmod.common.util.spawneggs;
 import java.util.Collection;
 import java.util.Collections;
-import java.util.LinkedHashMap;
-import java.util.Map;
+import it.unimi.dsi.fastutil.shorts.Short2ObjectLinkedOpenHashMap;
 
 public class SpawnEggRegistry {
 	
-	private static final Map<Short, SpawnEggInfo> eggs = new LinkedHashMap<Short, SpawnEggInfo>();
+	private static final Short2ObjectLinkedOpenHashMap<SpawnEggInfo> eggs =
+			new Short2ObjectLinkedOpenHashMap<SpawnEggInfo>();
 	
 	public static void registerSpawnEgg(SpawnEggInfo info) throws IllegalArgumentException {
 		if (info == null)

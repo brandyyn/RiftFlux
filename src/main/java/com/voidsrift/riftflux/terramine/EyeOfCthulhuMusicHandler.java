@@ -15,12 +15,11 @@ import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.util.ResourceLocation;
 import net.minecraft.util.StatCollector;
 import net.minecraft.util.StringUtils;
+import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
+import it.unimi.dsi.fastutil.objects.ObjectIterator;
 
 import java.lang.reflect.Field;
-import java.util.HashMap;
-import java.util.Iterator;
 import java.util.Locale;
-import java.util.Map;
 
 @SideOnly(Side.CLIENT)
 public class EyeOfCthulhuMusicHandler {
@@ -30,7 +29,7 @@ public class EyeOfCthulhuMusicHandler {
     private static final String[] TICKER_CURRENT_SOUND_FIELD_NAMES = {"field_147678_c", "currentMusic"};
     private static final String[] TICKER_DELAY_FIELD_NAMES = {"field_147676_d", "timeUntilNextMusic"};
     private static final ResourceLocation EYE_GROWL = new ResourceLocation("mob.enderdragon.growl");
-    private static final Map<Integer, EyeGrowlSound> ACTIVE_GROWLS = new HashMap<Integer, EyeGrowlSound>();
+    private static final Int2ObjectOpenHashMap<EyeGrowlSound> ACTIVE_GROWLS = new Int2ObjectOpenHashMap<EyeGrowlSound>();
     private EyeThemeSound activeSound;
     private Field musicTickerField;
     private Field tickerCurrentSoundField;
@@ -92,7 +91,7 @@ public class EyeOfCthulhuMusicHandler {
             return;
         }
 
-        Integer id = Integer.valueOf(eye.getEntityId());
+        int id = eye.getEntityId();
         EyeGrowlSound current = ACTIVE_GROWLS.get(id);
         if (current != null) {
             current.setTarget(eye, volume, pitch);
@@ -126,9 +125,9 @@ public class EyeOfCthulhuMusicHandler {
         if (ACTIVE_GROWLS.isEmpty()) {
             return;
         }
-        Iterator<Map.Entry<Integer, EyeGrowlSound>> iterator = ACTIVE_GROWLS.entrySet().iterator();
+        ObjectIterator<EyeGrowlSound> iterator = ACTIVE_GROWLS.values().iterator();
         while (iterator.hasNext()) {
-            EyeGrowlSound sound = iterator.next().getValue();
+            EyeGrowlSound sound = iterator.next();
             if (sound == null || sound.isDonePlaying() || sound.target == null || sound.target.isDead || sound.target.getHealth() <= 0.0F) {
                 if (sound != null) {
                     sound.stop();

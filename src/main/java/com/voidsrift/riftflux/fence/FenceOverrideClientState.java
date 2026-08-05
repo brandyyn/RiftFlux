@@ -1,12 +1,11 @@
 package com.voidsrift.riftflux.fence;
 
-import java.util.HashMap;
+import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import java.util.HashSet;
-import java.util.Map;
 import java.util.Set;
 
 public final class FenceOverrideClientState {
-    private static final Map<Integer, Set<String>> OVERRIDES = new HashMap<Integer, Set<String>>();
+    private static final Int2ObjectOpenHashMap<Set<String>> OVERRIDES = new Int2ObjectOpenHashMap<Set<String>>();
 
     private FenceOverrideClientState() {
     }

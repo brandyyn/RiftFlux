@@ -11,6 +11,7 @@ import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.common.util.EnumHelper;
+import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
 
 import java.util.HashMap;
 import java.util.Locale;
@@ -60,13 +61,17 @@ public final class AsgardShieldContent {
     private static Item.ToolMaterial toolLivingmetal;
     private static Item.ToolMaterial toolBiomass;
 
-    private static final Map<String, Integer> SHIELD_COLORS = new HashMap<String, Integer>();
+    private static final Object2IntOpenHashMap<String> SHIELD_COLORS = new Object2IntOpenHashMap<String>();
     private static final Map<Item, Item> GILDED_VARIANTS = new HashMap<Item, Item>();
 
     private static boolean preInited;
     private static boolean initialized;
     private static boolean clientInited;
     private static boolean enabled;
+
+    static {
+        SHIELD_COLORS.defaultReturnValue(-1);
+    }
 
     private AsgardShieldContent() {
     }
@@ -116,8 +121,8 @@ public final class AsgardShieldContent {
         if (shieldType == null || shieldType.isEmpty()) {
             return ModConfig.asgardShieldColorWood;
         }
-        Integer value = SHIELD_COLORS.get(shieldType.toLowerCase(Locale.ROOT));
-        return value == null ? ModConfig.asgardShieldColorWood : value;
+        int value = SHIELD_COLORS.getInt(shieldType.toLowerCase(Locale.ROOT));
+        return value < 0 ? ModConfig.asgardShieldColorWood : value;
     }
 
     static Item getGildedVariant(Item baseShield) {

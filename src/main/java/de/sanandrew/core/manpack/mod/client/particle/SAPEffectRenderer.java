@@ -12,9 +12,7 @@
  */
 package de.sanandrew.core.manpack.mod.client.particle;
 
-import com.google.common.base.Predicate;
 import com.google.common.collect.ArrayListMultimap;
-import com.google.common.collect.Collections2;
 import com.google.common.collect.Multimap;
 import cpw.mods.fml.common.eventhandler.Event;
 import cpw.mods.fml.relauncher.Side;
@@ -23,11 +21,10 @@ import de.sanandrew.core.manpack.util.client.EntityParticle;
 import de.sanandrew.core.manpack.util.client.event.SAPFxLayerRenderEvent;
 import de.sanandrew.core.manpack.util.helpers.SAPUtils;
 import de.sanandrew.core.manpack.util.javatuples.Pair;
+import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
+import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import java.util.Collection;
-import java.util.HashMap;
 import java.util.Iterator;
-import java.util.Map;
-import javax.annotation.Nullable;
 import net.minecraft.client.particle.EntityFX;
 import net.minecraft.client.renderer.ActiveRenderInfo;
 import net.minecraft.client.renderer.OpenGlHelper;
@@ -41,7 +38,7 @@ import org.lwjgl.opengl.GL11;
 public class SAPEffectRenderer {
     private static final ResourceLocation PARTICLE_TEXTURES = new ResourceLocation("textures/particle/particles.png");
     private int defaultFxLayer = 0;
-    private Map<Integer, Pair<ResourceLocation, Boolean>> fxLayers = new HashMap<Integer, Pair<ResourceLocation, Boolean>>();
+    private final Int2ObjectOpenHashMap<Pair<ResourceLocation, Boolean>> fxLayers = new Int2ObjectOpenHashMap<Pair<ResourceLocation, Boolean>>();
     private Multimap<Integer, EntityParticle> particles = ArrayListMultimap.create();
     private TextureManager textureManager;
     private static boolean isInitialized = false;
@@ -88,10 +85,11 @@ public class SAPEffectRenderer {
         EntityFX.interpPosX = viewingEntity.lastTickPosX + (viewingEntity.posX - viewingEntity.lastTickPosX) * (double)partTicks;
         EntityFX.interpPosY = viewingEntity.lastTickPosY + (viewingEntity.posY - viewingEntity.lastTickPosY) * (double)partTicks;
         EntityFX.interpPosZ = viewingEntity.lastTickPosZ + (viewingEntity.posZ - viewingEntity.lastTickPosZ) * (double)partTicks;
-        Collection<Map.Entry<Integer, Pair<ResourceLocation, Boolean>>> currLayers = Collections2.filter(this.fxLayers.entrySet(), new SortingFilter(alpha));
-        for (Map.Entry<Integer, Pair<ResourceLocation, Boolean>> layer : currLayers) {
+        for (Int2ObjectMap.Entry<Pair<ResourceLocation, Boolean>> layer : this.fxLayers.int2ObjectEntrySet()) {
             Pair<ResourceLocation, Boolean> layerData = layer.getValue();
-            Collection<EntityParticle> particles = this.particles.get(layer.getKey());
+            if (layerData.getValue1() != alpha) continue;
+            int layerId = layer.getIntKey();
+            Collection<EntityParticle> particles = this.particles.get(layerId);
             if (particles.isEmpty()) continue;
             Tessellator tessellator = Tessellator.instance;
             tessellator.startDrawingQuads();
@@ -111,9 +109,9 @@ public class SAPEffectRenderer {
                 GL11.glEnable((int)3042);
                 OpenGlHelper.glBlendFunc(770, 771, 1, 0);
             }
-            SAPUtils.EVENT_BUS.post((Event)new SAPFxLayerRenderEvent.Pre(layer.getKey(), tessellator));
+            SAPUtils.EVENT_BUS.post((Event)new SAPFxLayerRenderEvent.Pre(layerId, tessellator));
             tessellator.draw();
-            SAPUtils.EVENT_BUS.post((Event)new SAPFxLayerRenderEvent.Post(layer.getKey()));
+            SAPUtils.EVENT_BUS.post((Event)new SAPFxLayerRenderEvent.Post(layerId));
             if (!layerData.getValue1()) continue;
             GL11.glDisable((int)3042);
         }
@@ -126,18 +124,5 @@ public class SAPEffectRenderer {
         isInitialized = true;
         SAPEffectRenderer.INSTANCE.textureManager = texManager;
         SAPEffectRenderer.INSTANCE.defaultFxLayer = INSTANCE.registerFxLayer(PARTICLE_TEXTURES, false);
-    }
-
-    private static class SortingFilter
-    implements Predicate<Map.Entry<Integer, Pair<ResourceLocation, Boolean>>> {
-        private final boolean hasAlpha;
-
-        public SortingFilter(boolean alpha) {
-            this.hasAlpha = alpha;
-        }
-
-        public boolean apply(@Nullable Map.Entry<Integer, Pair<ResourceLocation, Boolean>> input) {
-            return input != null && input.getValue().getValue1() == this.hasAlpha;
-        }
     }
 }

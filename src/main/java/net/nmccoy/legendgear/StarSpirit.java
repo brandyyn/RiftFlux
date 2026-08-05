@@ -23,9 +23,8 @@
 package net.nmccoy.legendgear;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
+import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
 import net.minecraft.block.Block;
 import net.minecraft.enchantment.Enchantment;
 import net.minecraft.enchantment.EnchantmentHelper;
@@ -50,7 +49,7 @@ import net.nmccoy.legendgear.ritual.BoonTable;
 import net.nmccoy.legendgear.ritual.EnchantBoon;
 
 public class StarSpirit {
-    public static Map<Object, Integer> phoenixOpinions;
+    public static Object2IntOpenHashMap<Object> phoenixOpinions;
     public static final int NONE = -1;
     public static final int PHOENIX = 0;
     public static final int ENDCHILD = 1;
@@ -86,7 +85,8 @@ public class StarSpirit {
     public int type;
 
     public static void populateOpinions() {
-        phoenixOpinions = new HashMap<Object, Integer>();
+        phoenixOpinions = new Object2IntOpenHashMap<Object>();
+        phoenixOpinions.defaultReturnValue(-1);
         phoenixOpinions.put(Items.bone, 3);
         phoenixOpinions.put(Items.rotten_flesh, 3);
         phoenixOpinions.put(Items.gold_nugget, 3);
@@ -209,7 +209,8 @@ public class StarSpirit {
     }
 
     public static int getOpinion(int spirit, Object offering) {
-        Map<Object, Integer> opinions = new HashMap<Object, Integer>();
+        Object2IntOpenHashMap<Object> opinions = new Object2IntOpenHashMap<Object>();
+        opinions.defaultReturnValue(-1);
         if (spirit == 0) {
             opinions = phoenixOpinions;
         }
@@ -232,14 +233,14 @@ public class StarSpirit {
         }
         double quantityScale = offerCount;
         if (offerBlock != null && opinions.containsKey(offerBlock)) {
-            value = (Integer)opinions.get(offerBlock);
+            value = opinions.getInt(offerBlock);
         } else if (offerItem != null && opinions.containsKey(offerItem)) {
-            value = (Integer)opinions.get(offerItem);
+            value = opinions.getInt(offerItem);
         } else if (offerStack != null) {
             for (Object key : opinions.keySet()) {
                 ItemStack keyStack;
                 if (!(key instanceof ItemStack) || (keyStack = (ItemStack)key).getItem() != offerStack.getItem() || keyStack.getItemDamage() != offerStack.getItemDamage()) continue;
-                value = (Integer)opinions.get(key);
+                value = opinions.getInt(key);
                 break;
             }
         }

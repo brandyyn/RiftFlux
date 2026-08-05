@@ -1,35 +1,36 @@
 package gravestone.structures;
 
+import com.gtnewhorizon.gtnhlib.datastructs.space.HashMap2D;
+import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 
 public final class StructurePositionIndex {
    private final int bucketSize;
-   private final Map<Integer, Map<Long, List<Position>>> dimensions = new HashMap<>();
+   private final Int2ObjectOpenHashMap<HashMap2D<List<Position>>> dimensions = new Int2ObjectOpenHashMap<>();
 
    public StructurePositionIndex(int bucketSize) {
       this.bucketSize = Math.max(1, bucketSize);
    }
 
    public void add(int dimensionId, int x, int z) {
-      Map<Long, List<Position>> buckets = this.dimensions.get(dimensionId);
+      HashMap2D<List<Position>> buckets = this.dimensions.get(dimensionId);
       if (buckets == null) {
-         buckets = new HashMap<>();
+         buckets = new HashMap2D<>();
          this.dimensions.put(dimensionId, buckets);
       }
-      long key = bucketKey(Math.floorDiv(x, this.bucketSize), Math.floorDiv(z, this.bucketSize));
-      List<Position> positions = buckets.get(key);
+      int bucketX = Math.floorDiv(x, this.bucketSize);
+      int bucketZ = Math.floorDiv(z, this.bucketSize);
+      List<Position> positions = buckets.get(bucketX, bucketZ);
       if (positions == null) {
          positions = new ArrayList<>();
-         buckets.put(key, positions);
+         buckets.put(bucketX, bucketZ, positions);
       }
       positions.add(new Position(x, z));
    }
 
    public boolean hasInRange(int dimensionId, int x, int z, int range) {
-      Map<Long, List<Position>> buckets = this.dimensions.get(dimensionId);
+      HashMap2D<List<Position>> buckets = this.dimensions.get(dimensionId);
       if (buckets == null || buckets.isEmpty()) {
          return false;
       }
@@ -39,7 +40,7 @@ public final class StructurePositionIndex {
       int maxBucketZ = Math.floorDiv(z + range, this.bucketSize);
       for (int bucketX = minBucketX; bucketX <= maxBucketX; bucketX++) {
          for (int bucketZ = minBucketZ; bucketZ <= maxBucketZ; bucketZ++) {
-            List<Position> positions = buckets.get(bucketKey(bucketX, bucketZ));
+            List<Position> positions = buckets.get(bucketX, bucketZ);
             if (positions == null) {
                continue;
             }
@@ -57,11 +58,6 @@ public final class StructurePositionIndex {
    public void clear() {
       this.dimensions.clear();
    }
-
-   private static long bucketKey(int x, int z) {
-      return ((long)x << 32) ^ (z & 0xFFFFFFFFL);
-   }
-
    private static final class Position {
       private final int x;
       private final int z;

@@ -10,21 +10,24 @@ package diversity.utils;
 import com.google.common.collect.HashBasedTable;
 import com.google.common.collect.Table;
 import diversity.utils.EnumCubeType;
+import it.unimi.dsi.fastutil.ints.Int2ObjectAVLTreeMap;
+import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
+import it.unimi.dsi.fastutil.ints.IntBidirectionalIterator;
+import it.unimi.dsi.fastutil.ints.IntIterable;
+import it.unimi.dsi.fastutil.ints.IntIterator;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
-import java.util.TreeMap;
 
 public class Table3d
-extends TreeMap<Integer, Table<Integer, Integer, EnumCubeType>> {
-    public Table<Integer, Integer, TreeMap<Integer, EnumCubeType>> mutation = HashBasedTable.create();
+extends Int2ObjectAVLTreeMap<Table<Integer, Integer, EnumCubeType>> {
+    public Table<Integer, Integer, Int2ObjectAVLTreeMap<EnumCubeType>> mutation = HashBasedTable.create();
 
     @Override
     public void clear() {
-        for (Integer y : this.keySet()) {
-            ((Table)this.get(y)).clear();
+        for (IntIterator iterator = this.keySet().iterator(); iterator.hasNext();) {
+            ((Table)this.get(iterator.nextInt())).clear();
         }
         super.clear();
         this.mutation.clear();
@@ -39,11 +42,40 @@ extends TreeMap<Integer, Table<Integer, Integer, EnumCubeType>> {
     }
 
     public Set<Integer> rowKeySet(int y) {
+        // Guava Table exposes boxed key-set views; storage on this class's Y axes is primitive.
         return this.containsKey(y) ? ((Table)this.get(y)).rowKeySet() : null;
     }
 
     public Set<Integer> columnKeySet(int y) {
+        // Guava Table exposes boxed key-set views; storage on this class's Y axes is primitive.
         return this.containsKey(y) ? ((Table)this.get(y)).columnKeySet() : null;
+    }
+
+    /** Preserves the old TreeMap traversal API without restoring boxed Y-key storage. */
+    public IntIterable descendingKeySet() {
+        return new IntIterable() {
+            @Override
+            public IntIterator iterator() {
+                final IntBidirectionalIterator ascending = Table3d.this.keySet().iterator();
+                ascending.skip(Table3d.this.size());
+                return new IntIterator() {
+                    @Override
+                    public boolean hasNext() {
+                        return ascending.hasPrevious();
+                    }
+
+                    @Override
+                    public int nextInt() {
+                        return ascending.previousInt();
+                    }
+
+                    @Override
+                    public void remove() {
+                        ascending.remove();
+                    }
+                };
+            }
+        };
     }
 
     public EnumCubeType put(int x, int y, int z, EnumCubeType cubeType) {
@@ -69,14 +101,14 @@ extends TreeMap<Integer, Table<Integer, Integer, EnumCubeType>> {
 
     public void mutateTable() {
         this.mutation.clear();
-        for (Map.Entry<Integer, Table<Integer, Integer, EnumCubeType>> planeEntry : this.entrySet()) {
-            Integer y = planeEntry.getKey();
+        for (Int2ObjectMap.Entry<Table<Integer, Integer, EnumCubeType>> planeEntry : this.int2ObjectEntrySet()) {
+            int y = planeEntry.getIntKey();
             for (Table.Cell<Integer, Integer, EnumCubeType> cell : planeEntry.getValue().cellSet()) {
                 Integer x = cell.getRowKey();
                 Integer z = cell.getColumnKey();
-                TreeMap<Integer, EnumCubeType> vertical = this.mutation.get(x, z);
+                Int2ObjectAVLTreeMap<EnumCubeType> vertical = this.mutation.get(x, z);
                 if (vertical == null) {
-                    vertical = new TreeMap<Integer, EnumCubeType>();
+                    vertical = new Int2ObjectAVLTreeMap<EnumCubeType>();
                     this.mutation.put(x, z, vertical);
                 }
                 vertical.put(y, cell.getValue());
@@ -90,15 +122,15 @@ extends TreeMap<Integer, Table<Integer, Integer, EnumCubeType>> {
      * explored Diversity cave to keep its full voxel model forever.
      */
     public void compactMutation() {
-        List<Table.Cell<Integer, Integer, TreeMap<Integer, EnumCubeType>>> cells =
-                new ArrayList<Table.Cell<Integer, Integer, TreeMap<Integer, EnumCubeType>>>(this.mutation.cellSet());
-        for (Table.Cell<Integer, Integer, TreeMap<Integer, EnumCubeType>> cell : cells) {
+        List<Table.Cell<Integer, Integer, Int2ObjectAVLTreeMap<EnumCubeType>>> cells =
+                new ArrayList<Table.Cell<Integer, Integer, Int2ObjectAVLTreeMap<EnumCubeType>>>(this.mutation.cellSet());
+        for (Table.Cell<Integer, Integer, Int2ObjectAVLTreeMap<EnumCubeType>> cell : cells) {
             Integer x = cell.getRowKey();
             Integer z = cell.getColumnKey();
-            TreeMap<Integer, EnumCubeType> vertical = cell.getValue();
-            Iterator<Map.Entry<Integer, EnumCubeType>> iterator = vertical.entrySet().iterator();
+            Int2ObjectAVLTreeMap<EnumCubeType> vertical = cell.getValue();
+            Iterator<Int2ObjectMap.Entry<EnumCubeType>> iterator = vertical.int2ObjectEntrySet().iterator();
             while (iterator.hasNext()) {
-                Integer y = iterator.next().getKey();
+                int y = iterator.next().getIntKey();
                 if (!this.containsKey(x, y, z)) {
                     iterator.remove();
                 }

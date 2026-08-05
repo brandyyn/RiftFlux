@@ -6,8 +6,8 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
-import java.util.HashMap;
-import java.util.Map.Entry;
+import it.unimi.dsi.fastutil.objects.Object2LongMap;
+import it.unimi.dsi.fastutil.objects.Object2LongOpenHashMap;
 import net.minecraft.entity.Entity;
 import net.minecraft.nbt.CompressedStreamTools;
 import net.minecraft.nbt.NBTTagCompound;
@@ -16,7 +16,7 @@ import net.minecraft.world.World;
 public class MobHandler {
    public static final String MOBS_SPAWN_TIME_FILE_NAME = "mobsSpawnTime.gs";
    public static final String MOBS_SPAWN_TIME_BACKUP_FILE_NAME = "mobsSpawnTimeBackup.gs";
-   private static HashMap<String, Long> mobsSpawnTime = new HashMap<>();
+   private static final Object2LongOpenHashMap<String> mobsSpawnTime = new Object2LongOpenHashMap<String>();
    private static boolean dirty;
 
    public static void clearCache() {
@@ -25,14 +25,16 @@ public class MobHandler {
    }
 
    public static void clearMobsSpawnTime(Entity entity) {
-      if (mobsSpawnTime.remove(entity.getUniqueID().toString()) != null) {
+      String key = entity.getUniqueID().toString();
+      if (mobsSpawnTime.containsKey(key)) {
+         mobsSpawnTime.removeLong(key);
          dirty = true;
       }
    }
 
    public static long getAndRemoveSpawnTime(Entity entity) {
       if (mobsSpawnTime.containsKey(entity.getUniqueID().toString())) {
-         long time = mobsSpawnTime.get(entity.getUniqueID().toString());
+         long time = mobsSpawnTime.getLong(entity.getUniqueID().toString());
          clearMobsSpawnTime(entity);
          return time;
       } else {
@@ -46,7 +48,7 @@ public class MobHandler {
          dirty = true;
       }
 
-      return mobsSpawnTime.get(entity.getUniqueID().toString());
+      return mobsSpawnTime.getLong(entity.getUniqueID().toString());
    }
 
    public static void setMobSpawnTime(Entity entity) {
@@ -110,9 +112,9 @@ public class MobHandler {
                if (file != null) {
                   NBTTagCompound data = new NBTTagCompound();
 
-                  for(Entry<String, Long> entry : mobsSpawnTime.entrySet()) {
+                  for(Object2LongMap.Entry<String> entry : mobsSpawnTime.object2LongEntrySet()) {
                      if (entry != null) {
-                        data.setLong(entry.getKey(), entry.getValue());
+                        data.setLong(entry.getKey(), entry.getLongValue());
                      }
                   }
 

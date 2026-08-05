@@ -6,13 +6,13 @@
  */
 package net.nmccoy.legendgear.ritual;
 
-import java.util.HashMap;
+import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
 import java.util.HashSet;
 import net.minecraft.init.Blocks;
 import net.nmccoy.legendgear.ritual.RecipeComponent;
 
 public class RitualRecipe {
-    public HashMap<RecipeComponent, Integer> ingredients = new HashMap();
+    public Object2IntOpenHashMap<RecipeComponent> ingredients = new Object2IntOpenHashMap<RecipeComponent>();
 
     public boolean accepts(RitualRecipe other) {
         HashSet<RecipeComponent> requirements = new HashSet<RecipeComponent>();
@@ -39,7 +39,7 @@ public class RitualRecipe {
 
     public RitualRecipe add(RecipeComponent toAdd) {
         if (this.ingredients.containsKey(toAdd)) {
-            this.ingredients.put(toAdd, this.ingredients.get(toAdd) + 1);
+            this.ingredients.addTo(toAdd, 1);
         } else {
             this.ingredients.put(toAdd, 1);
         }
@@ -50,7 +50,7 @@ public class RitualRecipe {
         if (!this.ingredients.containsKey(toCount)) {
             return 0;
         }
-        return this.ingredients.get(toCount);
+        return this.ingredients.getInt(toCount);
     }
 
     public int getCharacteristicColor() {
@@ -76,7 +76,7 @@ public class RitualRecipe {
         RitualRecipe flattened = new RitualRecipe();
         for (RecipeComponent ingredient : this.ingredients.keySet()) {
             RecipeComponent generic = ingredient.generic();
-            for (int i = 0; i < this.ingredients.get(ingredient); ++i) {
+            for (int i = 0; i < this.ingredients.getInt(ingredient); ++i) {
                 flattened.add(generic);
             }
         }
@@ -86,7 +86,7 @@ public class RitualRecipe {
     public String toString() {
         String output = "Recipe:\n";
         for (RecipeComponent comp : this.ingredients.keySet()) {
-            output = output + comp + " x" + this.ingredients.get(comp) + "\n";
+            output = output + comp + " x" + this.ingredients.getInt(comp) + "\n";
         }
         if (this.ingredients.size() == 0) {
             output = output + "(nothing)\n";

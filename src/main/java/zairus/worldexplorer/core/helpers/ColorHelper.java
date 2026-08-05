@@ -6,11 +6,14 @@
  */
 package zairus.worldexplorer.core.helpers;
 
+import it.unimi.dsi.fastutil.ints.Int2IntMap;
+import it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap;
 import java.util.HashMap;
+import java.util.Map;
 import org.lwjgl.opengl.GL11;
 
 public class ColorHelper {
-    private static HashMap<String, HashMap<Integer, Integer>> cachedStartEndBitMaps = new HashMap();
+    private static final Map<String, Int2IntMap> cachedStartEndBitMaps = new HashMap<String, Int2IntMap>();
 
     public static void glSetColor(int color) {
         ColorHelper.glSetColor(color, 1.0f);
@@ -39,23 +42,24 @@ public class ColorHelper {
         return ColorHelper.getInteger(source, ColorHelper.getBitMap(start, end));
     }
 
-    private static int getInteger(int source, HashMap<Integer, Integer> bitMap) {
+    private static int getInteger(int source, Int2IntMap bitMap) {
         int output = 0;
-        for (int bitLocation : bitMap.keySet()) {
+        for (Int2IntMap.Entry entry : bitMap.int2IntEntrySet()) {
+            int bitLocation = entry.getIntKey();
             boolean bit = (source & 1 << bitLocation) != 0;
             if (!bit) continue;
-            output += 1 << bitMap.get(bitLocation);
+            output += 1 << entry.getIntValue();
         }
         return output;
     }
 
-    private static HashMap<Integer, Integer> getBitMap(int start, int end) {
-        HashMap<Integer, Integer> bitMap = null;
+    private static Int2IntMap getBitMap(int start, int end) {
+        Int2IntMap bitMap;
         String cacheKey = start + "," + end;
         if (cachedStartEndBitMaps.containsKey(cacheKey)) {
             bitMap = cachedStartEndBitMaps.get(cacheKey);
         } else {
-            bitMap = new HashMap();
+            bitMap = new Int2IntOpenHashMap();
             for (int i = start; i <= end; ++i) {
                 bitMap.put(i, i - start);
             }
@@ -64,4 +68,3 @@ public class ColorHelper {
         return bitMap;
     }
 }
-

@@ -73,7 +73,9 @@ import java.io.File;
 import java.io.FileWriter;
 import java.io.IOException;
 import java.lang.reflect.Field;
-import java.util.HashMap;
+import it.unimi.dsi.fastutil.ints.Int2FloatOpenHashMap;
+import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
+import it.unimi.dsi.fastutil.objects.Object2LongOpenHashMap;
 import java.util.Map;
 
 import net.minecraft.block.Block;
@@ -147,7 +149,7 @@ public class mod_Invasion
 	private static boolean serverRunFlag;
 	private static int killTimer;
 	private static boolean loginFlag;
-	private static HashMap<String, Long> deathList = new HashMap();
+	private static Object2LongOpenHashMap<String> deathList = new Object2LongOpenHashMap<String>();
 	private static MobBuilder defaultMobBuilder = new MobBuilder();
 	private static BufferedWriter logOut;
 	private static ISelect<IEntityIMPattern> nightSpawnPool1;
@@ -202,8 +204,8 @@ public class mod_Invasion
 	private static boolean nightMobsBurnInDay;
 	
 	//mobhealth
-	public static HashMap<String, Integer> mobHealthNightspawn = new HashMap();
-	public static HashMap<String, Integer> mobHealthInvasion = new HashMap();
+	public static Object2IntOpenHashMap<String> mobHealthNightspawn = new Object2IntOpenHashMap<String>();
+	public static Object2IntOpenHashMap<String> mobHealthInvasion = new Object2IntOpenHashMap<String>();
 	//Creative tab declaration
 	public static CreativeTabInvmod tabInvmod;
 	
@@ -289,7 +291,7 @@ public class mod_Invasion
 		nightSpawnConfig();
 		loadHealthConfig();
 		//NOOB HAUS: Here a HashMap is done up for the block strength (what it takes for IM mob to dig through it)
-		HashMap strengthOverrides = new HashMap();
+		Int2FloatOpenHashMap strengthOverrides = new Int2FloatOpenHashMap();
 		for (int i = 1; i < 4096; i++) 
 		{
 			String property = configInvasion.getProperty("block" + i + "-strength", "null");
@@ -298,7 +300,7 @@ public class mod_Invasion
 				float strength = Float.parseFloat(property);
 				if (strength > 0.0F) 
 				{
-					strengthOverrides.put(Integer.valueOf(i), Float.valueOf(strength));
+					strengthOverrides.put(i, strength);
 					EntityIMLiving.putBlockStrength(Block.getBlockById(i), strength);
 					float pathCost = 1.0F + strength * 0.4F;
 					EntityIMLiving.putBlockCost(Block.getBlockById(i), pathCost);
@@ -989,7 +991,7 @@ public class mod_Invasion
 		FMLCommonHandler.instance().getMinecraftServerInstance().getConfigurationManager().sendChatMsg(new ChatComponentText(message).setChatStyle(new ChatStyle().setColor(color)));
 	}
 
-	public static void sendMessageToPlayers(HashMap<String, Long> hashMap, EnumChatFormatting color, String message, Object... formatArgs) {
+	public static void sendMessageToPlayers(Object2LongOpenHashMap<String> hashMap, EnumChatFormatting color, String message, Object... formatArgs) {
 		if (hashMap != null) {
 			for (Map.Entry entry : hashMap.entrySet())
 	        {
@@ -1043,16 +1045,16 @@ public class mod_Invasion
 		int health=0;
 		if(mob.isNexusBound())
 		{
-			if(mobHealthInvasion.get(mob.toString() + "-invasionSpawn-health")!=null)
+			if(mobHealthInvasion.containsKey(mob.toString() + "-invasionSpawn-health"))
 			{
-			health = mobHealthInvasion.get(mob.toString() + "-invasionSpawn-health");
+			health = mobHealthInvasion.getInt(mob.toString() + "-invasionSpawn-health");
 			}else{
 				return 20;
 			}
 		}else{
-			if(mobHealthNightspawn.get(mob.toString() + "-nightSpawn-health")!=null)
+			if(mobHealthNightspawn.containsKey(mob.toString() + "-nightSpawn-health"))
 			{
-			health = mobHealthNightspawn.get(mob.toString() + "-nightSpawn-health");
+			health = mobHealthNightspawn.getInt(mob.toString() + "-nightSpawn-health");
 			}else{
 				return 20;
 			}

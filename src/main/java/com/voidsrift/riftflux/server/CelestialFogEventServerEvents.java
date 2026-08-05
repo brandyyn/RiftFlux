@@ -6,8 +6,7 @@ import com.voidsrift.riftflux.net.RFNetwork;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.common.gameevent.PlayerEvent;
 import cpw.mods.fml.common.gameevent.TickEvent;
-import java.util.HashMap;
-import java.util.Map;
+import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.world.World;
@@ -24,7 +23,7 @@ public final class CelestialFogEventServerEvents {
     private static final long UPDATE_INTERVAL_TICKS = 20L;
     private static final long RESYNC_INTERVAL_TICKS = 200L;
 
-    private final Map<Integer, DimensionState> states = new HashMap<Integer, DimensionState>();
+    private final Int2ObjectOpenHashMap<DimensionState> states = new Int2ObjectOpenHashMap<DimensionState>();
 
     @SubscribeEvent
     public void onWorldTick(TickEvent.WorldTickEvent event) {

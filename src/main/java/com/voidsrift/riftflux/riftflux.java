@@ -77,7 +77,12 @@ import net.minecraftforge.common.MinecraftForge;
 import java.util.Map;
 import java.util.Locale;
 
-@Mod(modid = Constants.MODID, version = Constants.VERSION)
+@Mod(
+        modid = Constants.MODID,
+        version = Constants.VERSION,
+        dependencies = "required-after:unimixins;required-after:CodeChickenCore;required-after:Baubles;"
+                + "required-after:gtnhlib"
+)
 public class riftflux {
     private static boolean legacyRegistryAliasesRegistered;
 

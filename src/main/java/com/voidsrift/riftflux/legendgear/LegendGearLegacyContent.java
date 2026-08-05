@@ -88,9 +88,10 @@ import net.nmccoy.legendgear.legacy.items.WindMedallion;
 import net.nmccoy.legendgear.legacy.recipes.MedallionSwordRecipe;
 import net.nmccoy.legendgear.legacy.recipes.QuiverEmptyingRecipe;
 
-import java.util.LinkedHashSet;
+import it.unimi.dsi.fastutil.ints.IntIterator;
+import it.unimi.dsi.fastutil.ints.IntLinkedOpenHashSet;
+import it.unimi.dsi.fastutil.ints.IntSet;
 import java.util.Locale;
-import java.util.Set;
 
 public final class LegendGearLegacyContent {
     private static final String[] LEGENDGEAR_NAMESPACES = {"legendgear", "legendgear2", "legendgearreturns"};
@@ -781,7 +782,7 @@ public final class LegendGearLegacyContent {
     }
 
     private static int[] withAdditionalIds(int[] values, int... additionalIds) {
-        Set<Integer> merged = new LinkedHashSet<Integer>();
+        IntSet merged = new IntLinkedOpenHashSet();
         if (values != null) {
             for (int i = 0; i < values.length; i++) {
                 merged.add(values[i]);
@@ -794,14 +795,14 @@ public final class LegendGearLegacyContent {
         }
         int[] result = new int[merged.size()];
         int index = 0;
-        for (Integer value : merged) {
-            result[index++] = value.intValue();
+        for (IntIterator iterator = merged.iterator(); iterator.hasNext();) {
+            result[index++] = iterator.nextInt();
         }
         return result;
     }
 
     private static int[] resolveLegacyBombableBlockIds(String[] configuredEntries) {
-        Set<Integer> resolved = new LinkedHashSet<Integer>();
+        IntSet resolved = new IntLinkedOpenHashSet();
         if (configuredEntries == null) {
             return new int[0];
         }
@@ -822,14 +823,14 @@ public final class LegendGearLegacyContent {
 
         int[] ids = new int[resolved.size()];
         int index = 0;
-        for (Integer value : resolved) {
-            ids[index++] = value.intValue();
+        for (IntIterator iterator = resolved.iterator(); iterator.hasNext();) {
+            ids[index++] = iterator.nextInt();
         }
         return ids;
     }
 
     private static int[] resolveLegacyBombableBlockMetas(String[] configuredEntries) {
-        Set<Integer> resolved = new LinkedHashSet<Integer>();
+        IntSet resolved = new IntLinkedOpenHashSet();
         if (configuredEntries == null) {
             return new int[0];
         }
@@ -850,14 +851,14 @@ public final class LegendGearLegacyContent {
 
         int[] ids = new int[resolved.size()];
         int index = 0;
-        for (Integer value : resolved) {
-            ids[index++] = value.intValue();
+        for (IntIterator iterator = resolved.iterator(); iterator.hasNext();) {
+            ids[index++] = iterator.nextInt();
         }
         return ids;
     }
 
     private static int[] resolveLegacyBlockIds(String[] configuredEntries) {
-        Set<Integer> resolved = new LinkedHashSet<Integer>();
+        IntSet resolved = new IntLinkedOpenHashSet();
         if (configuredEntries == null) {
             return new int[0];
         }
@@ -883,14 +884,14 @@ public final class LegendGearLegacyContent {
 
         int[] ids = new int[resolved.size()];
         int index = 0;
-        for (Integer value : resolved) {
-            ids[index++] = value.intValue();
+        for (IntIterator iterator = resolved.iterator(); iterator.hasNext();) {
+            ids[index++] = iterator.nextInt();
         }
         return ids;
     }
 
     private static int[] resolveLegacyBombableOreIds(String[] configuredEntries) {
-        Set<Integer> resolved = new LinkedHashSet<Integer>();
+        IntSet resolved = new IntLinkedOpenHashSet();
         if (configuredEntries == null) {
             return new int[0];
         }
@@ -916,14 +917,14 @@ public final class LegendGearLegacyContent {
 
         int[] ids = new int[resolved.size()];
         int index = 0;
-        for (Integer value : resolved) {
-            ids[index++] = value.intValue();
+        for (IntIterator iterator = resolved.iterator(); iterator.hasNext();) {
+            ids[index++] = iterator.nextInt();
         }
         return ids;
     }
 
     private static int[] resolveLegacyShrubBiomeIds(String[] configuredEntries, String listName) {
-        Set<Integer> resolved = new LinkedHashSet<Integer>();
+        IntSet resolved = new IntLinkedOpenHashSet();
         if (configuredEntries == null) {
             return new int[0];
         }
@@ -948,13 +949,13 @@ public final class LegendGearLegacyContent {
 
         int[] ids = new int[resolved.size()];
         int index = 0;
-        for (Integer value : resolved) {
-            ids[index++] = value.intValue();
+        for (IntIterator iterator = resolved.iterator(); iterator.hasNext();) {
+            ids[index++] = iterator.nextInt();
         }
         return ids;
     }
 
-    private static boolean resolveLegacyShrubBiomeToken(String rawToken, Set<Integer> resolved) {
+    private static boolean resolveLegacyShrubBiomeToken(String rawToken, IntSet resolved) {
         if (rawToken == null) {
             return false;
         }
@@ -1036,7 +1037,7 @@ public final class LegendGearLegacyContent {
         return null;
     }
 
-    private static boolean addLegacyShrubBiomeTypeIds(String rawTypeName, Set<Integer> resolved) {
+    private static boolean addLegacyShrubBiomeTypeIds(String rawTypeName, IntSet resolved) {
         BiomeDictionary.Type type = findLegacyShrubBiomeType(rawTypeName);
         if (type == null) {
             return false;

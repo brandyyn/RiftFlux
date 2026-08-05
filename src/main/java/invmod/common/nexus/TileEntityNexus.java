@@ -14,9 +14,9 @@ import invmod.common.util.ComparatorEntityDistance;
 
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import it.unimi.dsi.fastutil.objects.Object2LongOpenHashMap;
 
 import cpw.mods.fml.common.FMLCommonHandler;
 import net.minecraft.entity.Entity;
@@ -43,7 +43,7 @@ public class TileEntityNexus extends TileEntity implements INexusAccess, IInvent
 	private IMWaveBuilder waveBuilder;
 	private ItemStack[] nexusItemStacks;
 	private AxisAlignedBB boundingBoxToRadius;
-	private HashMap<String, Long> boundPlayers;
+	private Object2LongOpenHashMap<String> boundPlayers;
 	private List<EntityIMLiving> mobList;
 	private AttackerAI attackerAI;
 	private int activationTimer;
@@ -92,7 +92,7 @@ public class TileEntityNexus extends TileEntity implements INexusAccess, IInvent
 		this.nexusItemStacks = new ItemStack[2];
 		this.boundingBoxToRadius = AxisAlignedBB.getBoundingBox(this.xCoord, this.yCoord, this.zCoord, this.xCoord, this.yCoord, this.zCoord);
 		this.boundingBoxToRadius.setBounds(this.xCoord - (this.spawnRadius + 10), this.yCoord - (this.spawnRadius + 40), this.zCoord - (this.spawnRadius + 10), this.xCoord + (this.spawnRadius + 10), this.yCoord + (this.spawnRadius + 40), this.zCoord + (this.spawnRadius + 10));
-		this.boundPlayers = new HashMap();
+		this.boundPlayers = new Object2LongOpenHashMap<String>();
 		this.mobList = new ArrayList();
 		this.attackerAI = new AttackerAI(this);
 		this.activationTimer = 0;
@@ -890,7 +890,7 @@ public class TileEntityNexus extends TileEntity implements INexusAccess, IInvent
 
 	private void playSoundForBoundPlayers(String sound)
 	{
-		HashMap<String,Long> boundPlayers=this.getBoundPlayers();
+		Object2LongOpenHashMap<String> boundPlayers=this.getBoundPlayers();
 		if (boundPlayers != null) {
 			for (Map.Entry entry : boundPlayers.entrySet())
 	        {
@@ -1134,7 +1134,7 @@ public class TileEntityNexus extends TileEntity implements INexusAccess, IInvent
 			
 			// Doenerstyle: Sending a message to all Nexus-bound players, announcing that a new player was bound to the Nexus (also sent if the Nexus was last ticked > 5 minutes ago).
 			if ((!this.boundPlayers.containsKey(entityPlayer.getDisplayName())) ||
-				(time - ((Long) this.boundPlayers.get(entityPlayer.getDisplayName())).longValue() > BIND_EXPIRE_TIME)) 
+				(time - this.boundPlayers.getLong(entityPlayer.getDisplayName()) > BIND_EXPIRE_TIME))
 			{
 				String playername = EnumChatFormatting.GREEN + entityPlayer.getDisplayName() + (entityPlayer.getDisplayName().toLowerCase().endsWith("s") ? "'" : "'s");
 				mod_Invasion.sendMessageToPlayers(this.getBoundPlayers(), EnumChatFormatting.DARK_GREEN, "invmod.message.nexus.lifenowbound", playername);
@@ -1348,7 +1348,7 @@ public class TileEntityNexus extends TileEntity implements INexusAccess, IInvent
 	}
 
 	@Override
-	public HashMap<String, Long> getBoundPlayers() {
+	public Object2LongOpenHashMap<String> getBoundPlayers() {
 		return this.boundPlayers;
 	}
 	

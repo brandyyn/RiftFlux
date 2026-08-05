@@ -18,6 +18,8 @@ import de.sanandrew.mods.claysoldiers.util.soldier.effect.EffectSlowMotion;
 import de.sanandrew.mods.claysoldiers.util.soldier.effect.EffectThunder;
 import java.util.Map;
 import java.util.Set;
+import it.unimi.dsi.fastutil.bytes.Byte2ObjectOpenHashMap;
+import it.unimi.dsi.fastutil.objects.Object2ByteOpenHashMap;
 import org.apache.logging.log4j.Level;
 
 public class SoldierEffects {
@@ -28,8 +30,10 @@ public class SoldierEffects {
     public static final String EFF_MAGMABOMB = "magmabomb";
     private static final Map<String, ASoldierEffect> NAME_TO_EFFECT_MAP_ = Maps.newHashMap();
     private static final Map<ASoldierEffect, String> EFFECT_TO_NAME_MAP_ = Maps.newHashMap();
-    private static final Map<ASoldierEffect, Byte> EFFECT_TO_RENDER_ID_MAP_ = Maps.newHashMap();
-    private static final Map<Byte, ASoldierEffect> RENDER_ID_TO_EFFECT_MAP_ = Maps.newHashMap();
+    private static final Object2ByteOpenHashMap<ASoldierEffect> EFFECT_TO_RENDER_ID_MAP_ =
+            new Object2ByteOpenHashMap<ASoldierEffect>();
+    private static final Byte2ObjectOpenHashMap<ASoldierEffect> RENDER_ID_TO_EFFECT_MAP_ =
+            new Byte2ObjectOpenHashMap<ASoldierEffect>();
     private static byte s_currRenderId = 0;
 
     public static void initialize() {
@@ -69,7 +73,7 @@ public class SoldierEffects {
 
     public static byte getRenderId(ASoldierEffect upgrade) {
         if (EFFECT_TO_RENDER_ID_MAP_.containsKey(upgrade)) {
-            return EFFECT_TO_RENDER_ID_MAP_.get(upgrade);
+            return EFFECT_TO_RENDER_ID_MAP_.getByte(upgrade);
         }
         return -1;
     }
@@ -98,4 +102,3 @@ public class SoldierEffects {
         }
     }
 }
-

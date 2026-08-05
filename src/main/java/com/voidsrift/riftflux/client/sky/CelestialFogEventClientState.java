@@ -3,14 +3,13 @@ package com.voidsrift.riftflux.client.sky;
 import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.common.network.FMLNetworkEvent;
-import java.util.HashMap;
-import java.util.Map;
+import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import net.minecraft.client.multiplayer.WorldClient;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.world.WorldEvent;
 
 public final class CelestialFogEventClientState {
-    private static final Map<Integer, State> STATES = new HashMap<Integer, State>();
+    private static final Int2ObjectOpenHashMap<State> STATES = new Int2ObjectOpenHashMap<State>();
     private static boolean registered;
 
     private CelestialFogEventClientState() {

@@ -23,6 +23,7 @@ public abstract class MixinGuiWaypoints_ImmediateDelete extends ScreenBase {
     private WaypointWorld displayedWorld;
 
     @Shadow
+    // Exact target field type; mixin shadows cannot substitute FastUtil collections.
     private ConcurrentSkipListSet<Integer> selectedListSet;
 
     @Shadow

@@ -61,11 +61,11 @@ import diversity.suppliers.EnumItem;
 import diversity.suppliers.EnumTribe;
 import diversity.suppliers.EnumVillager;
 import diversity.utils.ResourceTools;
+import it.unimi.dsi.fastutil.ints.Int2IntMap;
+import it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.io.InputStream;
-import java.util.Collection;
-import java.util.HashMap;
 import javax.imageio.ImageIO;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.entity.Render;
@@ -118,7 +118,7 @@ extends ServerProxy {
             return new Integer[]{principalColor, secondColor};
         }
         InputStream inputstream = null;
-        HashMap<Integer, Integer> map = new HashMap<Integer, Integer>();
+        Int2IntOpenHashMap map = new Int2IntOpenHashMap();
         try {
             IResource iresource = Minecraft.getMinecraft().getResourceManager().getResource(resource);
             inputstream = iresource.getInputStream();
@@ -127,11 +127,7 @@ extends ServerProxy {
                 for (int y = 0; y < bufferedimage.getHeight(); ++y) {
                     int color = bufferedimage.getRGB(x, y);
                     if ((color >> 24 & 0xFF) == 0) continue;
-                    if (map.containsKey(color)) {
-                        map.put(color, (Integer)map.get(color) + 1);
-                        continue;
-                    }
-                    map.put(color, 1);
+                    map.addTo(color, 1);
                 }
             }
         }
@@ -148,18 +144,19 @@ extends ServerProxy {
                 }
             }
         }
-        Collection values = map.values();
         int principalCount = 0;
         int secondCount = 0;
-        for (Integer color : map.keySet()) {
+        for (Int2IntMap.Entry colorEntry : map.int2IntEntrySet()) {
+            int color = colorEntry.getIntKey();
+            int colorCount = colorEntry.getIntValue();
             int thisone;
             int principal;
-            if ((Integer)map.get(color) > principalCount) {
-                principalCount = (Integer)map.get(color);
+            if (colorCount > principalCount) {
+                principalCount = colorCount;
                 principalColor = color;
             }
-            if ((Integer)map.get(color) < secondCount || (Integer)map.get(color) == principalCount || Math.abs((principal = principalColor >> 16 & 255 + (principalColor >> 8) & 255 + principalColor & 0xFF) - (thisone = color >> 16 & 255 + (color >> 8) & 255 + color & 0xFF)) <= 150) continue;
-            secondCount = (Integer)map.get(color);
+            if (colorCount < secondCount || colorCount == principalCount || Math.abs((principal = principalColor >> 16 & 255 + (principalColor >> 8) & 255 + principalColor & 0xFF) - (thisone = color >> 16 & 255 + (color >> 8) & 255 + color & 0xFF)) <= 150) continue;
+            secondCount = colorCount;
             secondColor = color;
         }
         return new Integer[]{principalColor, secondColor};
@@ -173,7 +170,7 @@ extends ServerProxy {
         int principalColor = 0;
         int secondColor = 0xFFFFFF;
         InputStream inputstream = null;
-        HashMap<Integer, Integer> map = new HashMap<Integer, Integer>();
+        Int2IntOpenHashMap map = new Int2IntOpenHashMap();
         for (EnumVillager villager : tribe.villagers) {
             ResourceLocation resource = VillagerRegistry.getVillagerSkin((int)villager.profession, null);
             if (resource == null) continue;
@@ -185,11 +182,7 @@ extends ServerProxy {
                     for (int y = 0; y < bufferedimage.getHeight(); ++y) {
                         int color = bufferedimage.getRGB(x, y);
                         if ((color >> 24 & 0xFF) == 0) continue;
-                        if (map.containsKey(color)) {
-                            map.put(color, (Integer)map.get(color) + 1);
-                            continue;
-                        }
-                        map.put(color, 1);
+                        map.addTo(color, 1);
                     }
                 }
             }
@@ -206,18 +199,19 @@ extends ServerProxy {
                 }
             }
         }
-        Collection values = map.values();
         int principalCount = 0;
         int secondCount = 0;
-        for (Integer color : map.keySet()) {
+        for (Int2IntMap.Entry colorEntry : map.int2IntEntrySet()) {
+            int color = colorEntry.getIntKey();
+            int colorCount = colorEntry.getIntValue();
             int thisone;
             int principal;
-            if ((Integer)map.get(color) > principalCount) {
-                principalCount = (Integer)map.get(color);
+            if (colorCount > principalCount) {
+                principalCount = colorCount;
                 principalColor = color;
             }
-            if ((Integer)map.get(color) < secondCount || (Integer)map.get(color) == principalCount || Math.abs((principal = principalColor >> 16 & 255 + (principalColor >> 8) & 255 + principalColor & 0xFF) - (thisone = color >> 16 & 255 + (color >> 8) & 255 + color & 0xFF)) <= 150) continue;
-            secondCount = (Integer)map.get(color);
+            if (colorCount < secondCount || colorCount == principalCount || Math.abs((principal = principalColor >> 16 & 255 + (principalColor >> 8) & 255 + principalColor & 0xFF) - (thisone = color >> 16 & 255 + (color >> 8) & 255 + color & 0xFF)) <= 150) continue;
+            secondCount = colorCount;
             secondColor = color;
         }
         return new Integer[]{principalColor, secondColor};

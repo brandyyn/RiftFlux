@@ -13,6 +13,7 @@ package assets.levelup;
 import assets.levelup.ClassBonus;
 import java.util.HashMap;
 import java.util.Map;
+import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.nbt.NBTTagCompound;
@@ -22,7 +23,7 @@ import net.minecraftforge.common.IExtendedEntityProperties;
 public final class PlayerExtendedProperties
 implements IExtendedEntityProperties {
     private byte playerClass;
-    private Map<String, Integer> skillMap = new HashMap<String, Integer>();
+    private Object2IntOpenHashMap<String> skillMap = new Object2IntOpenHashMap<String>();
     private Map<String, int[]> counterMap = new HashMap<String, int[]>();
     public static final String[] counters = new String[]{"ore", "craft", "bonus"};
 
@@ -38,7 +39,7 @@ implements IExtendedEntityProperties {
     public void saveNBTData(NBTTagCompound compound) {
         compound.setByte("Class", this.playerClass);
         for (String name : ClassBonus.skillNames) {
-            compound.setInteger(name, this.skillMap.get(name).intValue());
+            compound.setInteger(name, this.skillMap.getInt(name));
         }
         for (String cat : counters) {
             compound.setIntArray(cat, this.counterMap.get(cat));
@@ -63,11 +64,11 @@ implements IExtendedEntityProperties {
     }
 
     public void addToSkill(String name, int value) {
-        this.skillMap.put(name, this.skillMap.get(name) + value);
+        this.skillMap.addTo(name, value);
     }
 
     public int getSkillFromIndex(String name) {
-        return this.skillMap.get(name);
+        return this.skillMap.getInt(name);
     }
 
     public static int getSkillFromIndex(EntityPlayer player, int id) {
@@ -105,7 +106,7 @@ implements IExtendedEntityProperties {
     public void capSkills() {
         for (String name : ClassBonus.skillNames) {
             int j;
-            if (name.equals("XP") || (j = this.skillMap.get(name).intValue()) <= ClassBonus.getMaxSkillPoints()) continue;
+            if (name.equals("XP") || (j = this.skillMap.getInt(name)) <= ClassBonus.getMaxSkillPoints()) continue;
             this.skillMap.put(name, ClassBonus.getMaxSkillPoints());
         }
     }
@@ -117,7 +118,7 @@ implements IExtendedEntityProperties {
             this.playerClass = 0;
         }
         for (String name : ClassBonus.skillNames) {
-            int value = this.skillMap.get(name);
+            int value = this.skillMap.getInt(name);
             int remove = (int)((float)value * ratio);
             if (remove <= 0) continue;
             this.skillMap.put(name, value - remove);
@@ -156,4 +157,3 @@ implements IExtendedEntityProperties {
         return data;
     }
 }
-

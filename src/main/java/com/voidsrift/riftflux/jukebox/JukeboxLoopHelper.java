@@ -1,6 +1,7 @@
 package com.voidsrift.riftflux.jukebox;
 
 import com.voidsrift.riftflux.ModConfig;
+import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
 import net.minecraft.block.BlockJukebox;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.init.Blocks;
@@ -10,8 +11,8 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.world.World;
 
-import java.util.HashMap;
 import java.util.HashSet;
+import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
@@ -19,7 +20,7 @@ import java.util.Set;
 public final class JukeboxLoopHelper {
     public static final long NO_LOOP_TICK = -1L;
     public static final long NO_RECORD_KEY = -1L;
-    private static final Map<String, Integer> RECORD_LENGTH_SECONDS = buildRecordLengthSeconds();
+    private static final Object2IntOpenHashMap<String> RECORD_LENGTH_SECONDS = buildRecordLengthSeconds();
     private static String[] cachedTrackTimingEntries;
     private static Map<String, TrackTiming> cachedTrackTimings;
     private static String[] cachedAutoLoopBlacklistEntries;
@@ -213,9 +214,9 @@ public final class JukeboxLoopHelper {
                 return configuredTiming;
             }
 
-            Integer seconds = RECORD_LENGTH_SECONDS.get(normalize(((ItemRecord) item).recordName));
-            if (seconds != null && seconds.intValue() > 0) {
-                return new TrackTiming(seconds.intValue(), -1);
+            int seconds = RECORD_LENGTH_SECONDS.getInt(normalize(((ItemRecord) item).recordName));
+            if (seconds > 0) {
+                return new TrackTiming(seconds, -1);
             }
         }
         return null;
@@ -415,8 +416,8 @@ public final class JukeboxLoopHelper {
         return name == null ? null : name.toString();
     }
 
-    private static Map<String, Integer> buildRecordLengthSeconds() {
-        Map<String, Integer> lengths = new HashMap<String, Integer>();
+    private static Object2IntOpenHashMap<String> buildRecordLengthSeconds() {
+        Object2IntOpenHashMap<String> lengths = new Object2IntOpenHashMap<String>();
         lengths.put("13", 178);
         lengths.put("cat", 185);
         lengths.put("blocks", 345);

@@ -24,10 +24,9 @@ import net.minecraft.world.EnumDifficulty;
 import net.minecraft.world.Explosion;
 import net.minecraft.world.World;
 
-import java.util.HashSet;
-import java.util.Iterator;
+import it.unimi.dsi.fastutil.ints.IntIterator;
+import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 import java.util.List;
-import java.util.Set;
 import java.lang.reflect.Method;
 
 public class EntityEyeOfCthulhu extends EntityFlying implements IBossDisplayData, IEntityMultiPart, IMob {
@@ -63,7 +62,7 @@ public class EntityEyeOfCthulhu extends EntityFlying implements IBossDisplayData
     private static Method clientGrowlMethod;
     private static long clientGrowlMethodRetryTick;
     public EntityEnderCrystal healingEnderCrystal;
-    private final Set<Integer> summonedDemonEyeIds = new HashSet<Integer>();
+    private final IntOpenHashSet summonedDemonEyeIds = new IntOpenHashSet();
     private long nextDemonEyeWaveTick = -1L;
     private int attackState = ATTACK_HOVER;
     private int attackStateTicks = 30;
@@ -455,10 +454,10 @@ public class EntityEyeOfCthulhu extends EntityFlying implements IBossDisplayData
             return;
         }
 
-        Iterator<Integer> iterator = this.summonedDemonEyeIds.iterator();
+        IntIterator iterator = this.summonedDemonEyeIds.iterator();
         while (iterator.hasNext()) {
-            Integer id = iterator.next();
-            Entity entity = this.worldObj.getEntityByID(id.intValue());
+            int id = iterator.nextInt();
+            Entity entity = this.worldObj.getEntityByID(id);
             if (!(entity instanceof EntityDemonEye) || entity.isDead) {
                 iterator.remove();
             }
@@ -480,7 +479,7 @@ public class EntityEyeOfCthulhu extends EntityFlying implements IBossDisplayData
         }
 
         if (this.worldObj.spawnEntityInWorld(demonEye)) {
-            this.summonedDemonEyeIds.add(Integer.valueOf(demonEye.getEntityId()));
+            this.summonedDemonEyeIds.add(demonEye.getEntityId());
         }
     }
 
