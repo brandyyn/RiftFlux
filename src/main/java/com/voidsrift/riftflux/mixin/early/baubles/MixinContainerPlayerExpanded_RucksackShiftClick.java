@@ -10,7 +10,7 @@ import baubles.api.IBauble;
 import baubles.api.expanded.IBaubleExpanded;
 import baubles.common.container.ContainerPlayerExpanded;
 import com.voidsrift.riftflux.ModConfig;
-import com.voidsrift.riftflux.vortex.item.ItemRucksack;
+import com.voidsrift.riftflux.vortex.item.ModItems;
 import makamys.satchels.compat.BaublesCompat;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
@@ -31,7 +31,7 @@ public abstract class MixinContainerPlayerExpanded_RucksackShiftClick {
     )
     private Item rf$treatRucksackAsBauble(ItemStack stack) {
         Item item = stack.getItem();
-        return ModConfig.rucksackBaubleEnabled && item instanceof ItemRucksack ? rf$rucksackProxy : item;
+        return ModConfig.rucksackBaubleEnabled && item == ModItems.rucksack ? rf$rucksackProxy : item;
     }
 
     private static final class ItemRucksackBaubleProxy extends Item implements IBaubleExpanded {

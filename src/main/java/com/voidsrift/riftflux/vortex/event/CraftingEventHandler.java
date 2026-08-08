@@ -7,7 +7,6 @@ import net.minecraft.init.Blocks;
 import net.minecraftforge.event.AnvilUpdateEvent;
 import net.minecraftforge.event.entity.player.AnvilRepairEvent;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
-import com.voidsrift.riftflux.vortex.item.ItemRucksack;
 import com.voidsrift.riftflux.vortex.item.ModItems;
 import com.voidsrift.riftflux.vortex.lib.container.InventoryRucksack;
 import com.voidsrift.riftflux.vortex.lib.helper.ContainerHelper;
@@ -22,7 +21,7 @@ public class CraftingEventHandler {
          return;
       }
       ItemStack held = event.entityPlayer.getHeldItem();
-      if (held == null || !(held.getItem() instanceof ItemEquippable || held.getItem() instanceof ItemRucksack)
+      if (held == null || !(held.getItem() instanceof ItemEquippable || held.getItem() == ModItems.rucksack)
             || !CarrierColor.hasColor(held)) {
          return;
       }

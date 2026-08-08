@@ -243,7 +243,7 @@ public class ItemRucksack extends ItemArmor implements IBaubleExpanded, IBauble 
       return !ModConfig.rucksackBaubleEnabled && ModConfig.rucksackDurability;
    }
 
-   private static void ensureRucksackId(ItemStack stack, EntityPlayer player) {
+   static void ensureRucksackId(ItemStack stack, EntityPlayer player) {
       if (stack == null) return;
       NBTTagCompound tag = stack.getTagCompound();
       if (tag == null) {

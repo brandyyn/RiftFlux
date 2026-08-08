@@ -44,7 +44,8 @@ public class ModItems {
          durabilityMult = 0;
       }
       RUCKSACK = EnumHelper.addArmorMaterial("rucksack", durabilityMult, new int[]{0, armorPoints, 0, 0}, 15);
-      rucksack = (new ItemRucksack(RUCKSACK, 1)).setUnlocalizedName("rucksack");
+      rucksack = (armorMode ? new ItemRucksack(RUCKSACK, 1) : new ItemRucksackBauble())
+              .setUnlocalizedName("rucksack");
       GameRegistry.registerItem(rucksack, "rucksack");
       focusBand = (new ItemFocusBand()).setUnlocalizedName("focusband");
       GameRegistry.registerItem(focusBand, "focusband");

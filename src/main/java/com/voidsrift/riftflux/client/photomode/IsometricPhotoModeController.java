@@ -189,9 +189,8 @@ public final class IsometricPhotoModeController {
         this.playerControlled = false;
         this.centerOnPlayer();
 
-        if (AngelicaPhotoModeCompat.enablePhotoModeOverrides()) {
-            this.reloadRenderers();
-        }
+        AngelicaPhotoModeCompat.enablePhotoModeOverrides();
+        this.reloadRenderers();
         this.mc.renderViewEntity = this.cameraEntity;
         this.mc.gameSettings.thirdPersonView = 0;
         this.mc.gameSettings.hideGUI = true;
