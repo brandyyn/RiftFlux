@@ -298,6 +298,6 @@ public final class PickupStarClientTracker {
         }
         if (name == null) return false;
         return CaseInsensitiveString.contains(name, "satchel")
-                || CaseInsensitiveString.contains(name, "backpack");
+                || CaseInsensitiveString.contains(name, "rucksack");
     }
 }

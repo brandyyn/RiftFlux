@@ -1,5 +1,6 @@
 package com.voidsrift.riftflux.mixin.early;
 
+import com.voidsrift.riftflux.ModConfig;
 import com.voidsrift.riftflux.client.photomode.IsometricPhotoModeController;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.WorldClient;
@@ -54,6 +55,14 @@ public abstract class MixinMinecraft_IsometricPhotoMode {
     @Inject(method = "shutdown", at = @At("HEAD"))
     private void riftflux$disablePhotoModeBeforeShutdown(CallbackInfo ci) {
         IsometricPhotoModeController.instance().onShutdown();
+    }
+
+    @Inject(method = "displayInGameMenu", at = @At("HEAD"), cancellable = true)
+    private void riftflux$exitPhotoModeInsteadOfOpeningPauseMenu(CallbackInfo ci) {
+        if (ModConfig.isometricPhotoModeEscapeExits && this.riftflux$photoModeActive()) {
+            IsometricPhotoModeController.instance().disable(true);
+            ci.cancel();
+        }
     }
 
     @Redirect(

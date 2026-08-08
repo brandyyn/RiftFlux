@@ -8,7 +8,7 @@ import gravestone.config.GraveStoneConfig;
 import gravestone.core.GraveStoneDeathInventory;
 import java.util.List;
 import makamys.satchels.EntityPropertiesSatchels;
-import com.voidsrift.riftflux.vortex.lib.container.InventoryBackpack;
+import com.voidsrift.riftflux.vortex.lib.container.InventoryRucksack;
 import com.voidsrift.riftflux.vortex.lib.helper.ContainerHelper;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.inventory.IInventory;
@@ -108,9 +108,9 @@ public class GSCompatibilityBaubles {
          } else if ("riftflux:pouch".equalsIgnoreCase(registryName)
                && !GraveStoneConfig.keepPouchContentsOnDeath && satchels != null) {
             extracted = satchels.extractStoredContents(carrier);
-         } else if ("riftflux:backpack".equalsIgnoreCase(registryName)
-               && !GraveStoneConfig.keepBackpackContentsOnDeath) {
-            extracted = extractBackpackContents(carrier);
+         } else if ("riftflux:rucksack".equalsIgnoreCase(registryName)
+               && !GraveStoneConfig.keepRucksackContentsOnDeath) {
+            extracted = extractRucksackContents(carrier);
          }
          if (extracted != null) {
             for (ItemStack stack : extracted) {
@@ -120,9 +120,9 @@ public class GSCompatibilityBaubles {
       }
    }
 
-   private static List<ItemStack> extractBackpackContents(ItemStack backpack) {
+   private static List<ItemStack> extractRucksackContents(ItemStack rucksack) {
       List<ItemStack> extracted = new java.util.ArrayList<ItemStack>();
-      InventoryBackpack inventory = ContainerHelper.getBackpackInventory(backpack);
+      InventoryRucksack inventory = ContainerHelper.getRucksackInventory(rucksack);
       for (int slot = 0; slot < inventory.getSizeInventory(); ++slot) {
          ItemStack stack = inventory.getStackInSlot(slot);
          if (stack != null) {

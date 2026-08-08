@@ -40,6 +40,7 @@ import com.voidsrift.riftflux.spawning.ConfiguredMobSpawns;
 import com.voidsrift.riftflux.spawning.SpawnTypeMobCapHandler;
 import com.voidsrift.riftflux.terramine.TerrariaContent;
 import com.voidsrift.riftflux.vortex.vortexContent;
+import com.voidsrift.riftflux.vortex.item.ModItems;
 import com.voidsrift.riftflux.blessings.BlessingContent;
 import com.voidsrift.riftflux.furniture.FurnitureContent;
 import com.voidsrift.riftflux.glowstonedust.GlowstoneDustContent;
@@ -701,6 +702,7 @@ public class riftflux {
         registerSpecialArmorLegacyAliases();
         registerPlaceableGunpowderLegacyAliases();
         registerGlowstoneDustLegacyAliases();
+        registerItemAliasVariants(ModItems.rucksack, "riftflux:rucksack");
         InventoryPetsContent.registerLegacyItemAliases();
         DucklingContent.registerLegacyAliases();
     }

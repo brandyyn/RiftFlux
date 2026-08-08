@@ -9,7 +9,7 @@ import net.minecraftforge.common.util.EnumHelper;
 public class ModItems {
    public static Item butterflyKnife;
    public static Item highlandSpirit;
-   public static Item backpack;
+   public static Item rucksack;
    public static Item focusBand;
    public static Item toolbelt;
    public static Item runeThanatos;
@@ -18,7 +18,7 @@ public class ModItems {
    public static Item poptart;
    public static ToolMaterial BUTTERFLYKNIFE;
    public static ArmorMaterial EFFECTLESS = EnumHelper.addArmorMaterial("effectless", 0, new int[]{0, 0, 0, 0}, 0);
-   public static ArmorMaterial BACKPACK;
+   public static ArmorMaterial RUCKSACK;
 
    public static final void init() {
       int knifeDurability = com.voidsrift.riftflux.ModConfig.butterflyKnifeDurability;
@@ -32,17 +32,20 @@ public class ModItems {
       GameRegistry.registerItem(butterflyKnife, "butterflyknife");
       highlandSpirit = (new ItemHighlandSpirit(EFFECTLESS, 2)).setUnlocalizedName("highlandspirit");
       GameRegistry.registerItem(highlandSpirit, "highlandspirit");
-      int armorPoints = Math.max(0, Math.min(20, com.voidsrift.riftflux.ModConfig.backpackArmorPoints));
+      boolean armorMode = !com.voidsrift.riftflux.ModConfig.rucksackBaubleEnabled;
+      int armorPoints = armorMode
+              ? Math.max(0, Math.min(20, com.voidsrift.riftflux.ModConfig.rucksackArmorPoints))
+              : 0;
       int durabilityMult;
-      if (com.voidsrift.riftflux.ModConfig.backpackDurability) {
-         int target = Math.max(1, com.voidsrift.riftflux.ModConfig.backpackDurabilityAmount);
+      if (armorMode && com.voidsrift.riftflux.ModConfig.rucksackDurability) {
+         int target = Math.max(1, com.voidsrift.riftflux.ModConfig.rucksackDurabilityAmount);
          durabilityMult = Math.max(1, (int)Math.ceil(target / 16.0));
       } else {
          durabilityMult = 0;
       }
-      BACKPACK = EnumHelper.addArmorMaterial("backpack", durabilityMult, new int[]{0, armorPoints, 0, 0}, 15);
-      backpack = (new ItemBackpack(BACKPACK, 1)).setUnlocalizedName("backpack");
-      GameRegistry.registerItem(backpack, "backpack");
+      RUCKSACK = EnumHelper.addArmorMaterial("rucksack", durabilityMult, new int[]{0, armorPoints, 0, 0}, 15);
+      rucksack = (new ItemRucksack(RUCKSACK, 1)).setUnlocalizedName("rucksack");
+      GameRegistry.registerItem(rucksack, "rucksack");
       focusBand = (new ItemFocusBand()).setUnlocalizedName("focusband");
       GameRegistry.registerItem(focusBand, "focusband");
       glintRune = (new ItemGlintRune()).setUnlocalizedName("glintrune");

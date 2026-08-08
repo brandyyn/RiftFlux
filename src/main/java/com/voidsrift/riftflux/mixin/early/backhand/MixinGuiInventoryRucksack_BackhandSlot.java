@@ -8,17 +8,17 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import com.voidsrift.riftflux.ModConfig;
-import com.voidsrift.riftflux.vortex.client.gui.GuiInventoryBackpack;
+import com.voidsrift.riftflux.vortex.client.gui.GuiInventoryRucksack;
 
 import net.minecraft.client.gui.inventory.GuiContainer;
 import net.minecraft.inventory.Container;
 import net.minecraft.inventory.Slot;
 import xonin.backhand.client.utils.BackhandRenderHelper;
 
-@Mixin(GuiInventoryBackpack.class)
-public abstract class MixinGuiInventoryBackpack_BackhandSlot extends GuiContainer {
+@Mixin(GuiInventoryRucksack.class)
+public abstract class MixinGuiInventoryRucksack_BackhandSlot extends GuiContainer {
 
-    protected MixinGuiInventoryBackpack_BackhandSlot(Container container) {
+    protected MixinGuiInventoryRucksack_BackhandSlot(Container container) {
         super(container);
     }
 

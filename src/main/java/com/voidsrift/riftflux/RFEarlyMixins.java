@@ -622,7 +622,7 @@ public class RFEarlyMixins implements IFMLLoadingPlugin, IEarlyMixinLoader {
                     || hasBackhandClass();
             if (hasBackhand) {
                 mixins.add("early.backhand.MixinGuiInventory_BackhandSlot");
-                mixins.add("early.backhand.MixinGuiInventoryBackpack_BackhandSlot");
+                mixins.add("early.backhand.MixinGuiInventoryRucksack_BackhandSlot");
                 mixins.add("early.backhand.MixinGuiSatchelsInventory_BackhandSlot");
                 mixins.add("early.backhand.MixinContainerPlayer_BackhandSlot");
                 mixins.add("early.backhand.MixinBackhandUtils_BlockUtilityOffhand");
@@ -646,7 +646,7 @@ public class RFEarlyMixins implements IFMLLoadingPlugin, IEarlyMixinLoader {
         if (ModConfig.enableBetaLeavesLook) {
             mixins.add("early.MixinBlock_LeafLightOpacity");
         }
-        mixins.add("early.baubles.MixinContainerPlayerExpanded_BackpackShiftClick");
+        mixins.add("early.baubles.MixinContainerPlayerExpanded_RucksackShiftClick");
         mixins.add("early.baubles.MixinInventoryBaubles_UniversalSlotOnly");
         mixins.add("early.baubles.MixinSlotBauble_UniversalSlotOnly");
 
@@ -659,13 +659,13 @@ public class RFEarlyMixins implements IFMLLoadingPlugin, IEarlyMixinLoader {
         mixins.add("early.vortex.MixinChestGenHooksRandomGlint");
         mixins.add("early.vortex.MixinContainer");
         mixins.add("early.vortex.MixinEnchantmentHelper");
-        mixins.add("early.vortex.MixinEntityItemBackpackPickup");
+        mixins.add("early.vortex.MixinEntityItemRucksackPickup");
         mixins.add("early.vortex.MixinEntityPlayer");
         mixins.add("early.vortex.MixinItemEnchantedBookRandomGlint");
-        mixins.add("early.vortex.MixinInventoryPlayerBackpackPickup");
+        mixins.add("early.vortex.MixinInventoryPlayerRucksackPickup");
         mixins.add("early.vortex.MixinItemStackCustomGlint");
         mixins.add("early.vortex.MixinItemStackRandomGlint");
-        mixins.add("early.vortex.MixinItemStack_BackpackBreakDrop");
+        mixins.add("early.vortex.MixinItemStack_RucksackBreakDrop");
         mixins.add("early.vortex.MixinRenderItem");
         if (cpw.mods.fml.relauncher.FMLLaunchHandler.side() == cpw.mods.fml.relauncher.Side.CLIENT) {
             mixins.add("early.vortex.MixinGuiContainer");

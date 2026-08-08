@@ -36,7 +36,7 @@ public class EntityPropertiesSatchels implements IExtendedEntityProperties {
     private boolean chesterContentsDirty = true;
     
     public static final Predicate<ItemStack> satchelsSlotPredicate =
-            (stack) -> ConfigSatchels.backpackHelper == null || ConfigSatchels.backpackHelper.isAllowed(stack);
+            (stack) -> ConfigSatchels.rucksackHelper == null || ConfigSatchels.rucksackHelper.isAllowed(stack);
     
     public InventorySimpleNotifying equipment = new InventorySimpleNotifying(3, (stack) -> updateInventories(stack)) {
         public boolean isItemValidForSlot(int i, ItemStack itemstack) {

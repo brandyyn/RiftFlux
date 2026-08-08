@@ -3,46 +3,41 @@ package com.voidsrift.riftflux.mixin.early.baubles;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Constant;
-import org.spongepowered.asm.mixin.injection.ModifyConstant;
-import org.spongepowered.asm.mixin.injection.ModifyVariable;
+import org.spongepowered.asm.mixin.injection.Redirect;
 
 import baubles.api.BaubleType;
 import baubles.api.IBauble;
 import baubles.api.expanded.IBaubleExpanded;
 import baubles.common.container.ContainerPlayerExpanded;
-import com.voidsrift.riftflux.vortex.item.ItemBackpack;
+import com.voidsrift.riftflux.ModConfig;
+import com.voidsrift.riftflux.vortex.item.ItemRucksack;
 import makamys.satchels.compat.BaublesCompat;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 
 @Mixin(value = ContainerPlayerExpanded.class, remap = false)
-public abstract class MixinContainerPlayerExpanded_BackpackShiftClick {
+public abstract class MixinContainerPlayerExpanded_RucksackShiftClick {
 
     @Unique
-    private static final Item rf$backpackProxy = new ItemBackpackBaubleProxy();
+    private static final Item rf$rucksackProxy = new ItemRucksackBaubleProxy();
 
-    @ModifyVariable(
+    @Redirect(
             method = {"transferStackInSlot", "func_82846_b"},
-            at = @At(value = "STORE"),
-            ordinal = 0
+            at = @At(
+                    value = "INVOKE",
+                    target = "Lnet/minecraft/item/ItemStack;getItem()Lnet/minecraft/item/Item;",
+                    ordinal = 0
+            )
     )
-    private Item rf$swapBackpackItem(Item item) {
-        return item instanceof ItemBackpack ? rf$backpackProxy : item;
+    private Item rf$treatRucksackAsBauble(ItemStack stack) {
+        Item item = stack.getItem();
+        return ModConfig.rucksackBaubleEnabled && item instanceof ItemRucksack ? rf$rucksackProxy : item;
     }
 
-    @ModifyConstant(
-            method = {"transferStackInSlot", "func_82846_b"},
-            constant = @Constant(stringValue = "universal")
-    )
-    private String rf$makeUniversalTypeExact(String constant) {
-        return "riftflux:no_universal_wildcard";
-    }
-
-    private static final class ItemBackpackBaubleProxy extends Item implements IBaubleExpanded {
+    private static final class ItemRucksackBaubleProxy extends Item implements IBaubleExpanded {
         @Override
         public String[] getBaubleTypes(ItemStack stack) {
-            return BaublesCompat.getTypes(BaublesCompat.ITEM_BACKPACK, BaublesCompat.TYPE_BACKPACK);
+            return BaublesCompat.getTypes(BaublesCompat.ITEM_RUCKSACK, BaublesCompat.TYPE_RUCKSACK);
         }
 
         @Override
@@ -64,7 +59,7 @@ public abstract class MixinContainerPlayerExpanded_BackpackShiftClick {
 
         @Override
         public boolean canEquip(ItemStack stack, net.minecraft.entity.EntityLivingBase player) {
-            return true;
+            return ModConfig.rucksackBaubleEnabled;
         }
 
         @Override

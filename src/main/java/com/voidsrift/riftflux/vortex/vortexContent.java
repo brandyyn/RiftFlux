@@ -83,7 +83,7 @@ public final class vortexContent {
         } catch (Throwable ignored) {
         }
 
-        // Client-only GUI hooks (e.g. Backpack inventory button).
+        // Client-only GUI hooks (e.g. Rucksack inventory button).
         try {
             com.voidsrift.riftflux.vortex.event.GuiEventHandler guiEventHandler =
                     new com.voidsrift.riftflux.vortex.event.GuiEventHandler();

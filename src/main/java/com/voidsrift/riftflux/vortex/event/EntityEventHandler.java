@@ -27,9 +27,10 @@ import net.minecraftforge.event.entity.player.PlayerUseItemEvent.Finish;
 import net.minecraftforge.event.entity.player.PlayerUseItemEvent.Tick;
 
 import com.voidsrift.riftflux.vortex.entity.EntityDeathRune;
+import com.voidsrift.riftflux.vortex.item.ItemRucksack;
 import com.voidsrift.riftflux.vortex.item.ModItems;
 import com.voidsrift.riftflux.vortex.item.ItemButterflyKnife;
-import com.voidsrift.riftflux.vortex.lib.container.InventoryBackpack;
+import com.voidsrift.riftflux.vortex.lib.container.InventoryRucksack;
 import com.voidsrift.riftflux.vortex.lib.event.LivingDestroyArmorEvent;
 import com.voidsrift.riftflux.vortex.lib.helper.ContainerHelper;
 import com.voidsrift.riftflux.vortex.lib.helper.ItemHelper;
@@ -171,18 +172,18 @@ public class EntityEventHandler {
     public void onLivingDestroyArmor(LivingDestroyArmorEvent event) {
         EntityLivingBase wearer = event.entityLiving;
         ItemStack armor = event.armor;
-        if (armor != null && armor.getItem() == ModItems.backpack && ModConfig.backpackDurability) {
+        if (armor != null && armor.getItem() == ModItems.rucksack && ItemRucksack.isDurabilityEnabled()) {
             NBTTagCompound tag = armor.getTagCompound();
             if (tag != null && tag.getBoolean(TAG_DROPPED_ON_BREAK)) {
                 return;
             }
-            InventoryBackpack backpack = ContainerHelper.getBackpackInventory(armor);
+            InventoryRucksack rucksack = ContainerHelper.getRucksackInventory(armor);
 
-            for (int i = 0; i < backpack.getSizeInventory(); ++i) {
-                ItemStack itemStack = backpack.getStackInSlot(i);
+            for (int i = 0; i < rucksack.getSizeInventory(); ++i) {
+                ItemStack itemStack = rucksack.getStackInSlot(i);
                 if (itemStack != null) {
                     wearer.entityDropItem(itemStack.copy(), 0.0F);
-                    backpack.setInventorySlotContents(i, (ItemStack) null);
+                    rucksack.setInventorySlotContents(i, (ItemStack) null);
                 }
             }
             if (tag == null) {
@@ -197,17 +198,17 @@ public class EntityEventHandler {
     public void onPlayerDestroyItem(PlayerDestroyItemEvent event) {
         if (event == null || event.entityPlayer == null) return;
         ItemStack stack = event.original;
-        if (stack != null && stack.getItem() == ModItems.backpack && ModConfig.backpackDurability) {
+        if (stack != null && stack.getItem() == ModItems.rucksack && ItemRucksack.isDurabilityEnabled()) {
             NBTTagCompound tag = stack.getTagCompound();
             if (tag != null && tag.getBoolean(TAG_DROPPED_ON_BREAK)) {
                 return;
             }
-            InventoryBackpack backpack = ContainerHelper.getBackpackInventory(stack);
-            for (int i = 0; i < backpack.getSizeInventory(); ++i) {
-                ItemStack itemStack = backpack.getStackInSlot(i);
+            InventoryRucksack rucksack = ContainerHelper.getRucksackInventory(stack);
+            for (int i = 0; i < rucksack.getSizeInventory(); ++i) {
+                ItemStack itemStack = rucksack.getStackInSlot(i);
                 if (itemStack != null) {
                     event.entityPlayer.entityDropItem(itemStack.copy(), 0.0F);
-                    backpack.setInventorySlotContents(i, (ItemStack) null);
+                    rucksack.setInventorySlotContents(i, (ItemStack) null);
                 }
             }
             if (tag == null) {

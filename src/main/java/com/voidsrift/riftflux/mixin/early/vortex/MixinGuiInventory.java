@@ -32,7 +32,7 @@ public abstract class MixinGuiInventory {
       at = {@At("RETURN")}
    )
    private void onUpdateScreen(CallbackInfo ci) {
-      // No-op: backpack inventory is integrated into the satchels GUI.
+      // No-op: rucksack inventory is integrated into the satchels GUI.
    }
 
    @Redirect(

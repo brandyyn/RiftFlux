@@ -7,14 +7,14 @@ import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
 import com.voidsrift.riftflux.vortex.item.ModItems;
 
-public class InventoryBackpack implements IInventory {
-   public static final String invName = "Backpack";
+public class InventoryRucksack implements IInventory {
+   public static final String invName = "Rucksack";
    public static final int invSize = 27;
-   private final ItemStack backpack;
+   private final ItemStack rucksack;
    private ItemStack[] inventory = new ItemStack[27];
 
-   public InventoryBackpack(ItemStack stack) {
-      this.backpack = stack;
+   public InventoryRucksack(ItemStack stack) {
+      this.rucksack = stack;
       if (!stack.hasTagCompound()) {
          stack.setTagCompound(new NBTTagCompound());
       }
@@ -58,7 +58,7 @@ public class InventoryBackpack implements IInventory {
    }
 
    public String getInventoryName() {
-      return "Backpack";
+      return "Rucksack";
    }
 
    public boolean hasCustomInventoryName() {
@@ -76,7 +76,7 @@ public class InventoryBackpack implements IInventory {
          }
       }
 
-      this.writeToNBT(this.backpack.getTagCompound());
+      this.writeToNBT(this.rucksack.getTagCompound());
    }
 
    public boolean isUseableByPlayer(EntityPlayer p_70300_1_) {
@@ -90,7 +90,7 @@ public class InventoryBackpack implements IInventory {
    }
 
    public boolean isItemValidForSlot(int p_94041_1_, ItemStack itemStack) {
-      return itemStack.getItem() != ModItems.backpack;
+      return itemStack.getItem() != ModItems.rucksack;
    }
 
    public boolean isEmpty() {
@@ -104,7 +104,7 @@ public class InventoryBackpack implements IInventory {
    }
 
    public void readFromNBT(NBTTagCompound compound) {
-      NBTTagList items = compound.getTagList("Backpack", 10);
+      NBTTagList items = compound.getTagList("Rucksack", 10);
 
       for(int i = 0; i < items.tagCount(); ++i) {
          NBTTagCompound item = items.getCompoundTagAt(i);
@@ -128,6 +128,6 @@ public class InventoryBackpack implements IInventory {
          }
       }
 
-      tagcompound.setTag("Backpack", items);
+      tagcompound.setTag("Rucksack", items);
    }
 }

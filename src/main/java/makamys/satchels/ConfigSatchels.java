@@ -16,7 +16,7 @@ import java.util.regex.Pattern;
 import codechicken.lib.colour.Colour;
 import codechicken.lib.colour.ColourRGBA;
 import com.voidsrift.riftflux.ModConfig;
-import makamys.mclib.config.item.BackpackConfigHelper;
+import makamys.mclib.config.item.RucksackConfigHelper;
 
 public class ConfigSatchels {
     
@@ -27,6 +27,13 @@ public class ConfigSatchels {
 
     public static Colour pouchBgColor;
     public static Colour satchelBgColor;
+    public static int pouchBgColorRgb;
+    public static int satchelBgColorRgb;
+    public static SidebarTextureSource sidebarTextureSource;
+    public static int topLeftCornerColor;
+    public static int topRightCornerColor;
+    public static int bottomLeftCornerColor;
+    public static int bottomRightCornerColor;
     
     public static boolean hotSwap;
     
@@ -44,7 +51,7 @@ public class ConfigSatchels {
     public static String satchelIngredient1;
     public static String satchelIngredient2;
 
-    public static BackpackConfigHelper backpackHelper;
+    public static RucksackConfigHelper rucksackHelper;
     
     public static void init() {
         configFile = new File("config/riftflux.cfg");
@@ -90,8 +97,15 @@ public class ConfigSatchels {
                 && !ModConfig.enableConfigHotReload
                 && !ModConfig.postProcessConfigHotSwap;
 
-        pouchBgColor = getColor(ModConfig.satchelsPouchBgColor, "FFB266");
-        satchelBgColor = getColor(ModConfig.satchelsSatchelBgColor, "FFBF99");
+        pouchBgColor = getColor(ModConfig.satchelsPouchBgColor, "A06540");
+        satchelBgColor = getColor(ModConfig.satchelsSatchelBgColor, "A06540");
+        pouchBgColorRgb = getColorInt(ModConfig.satchelsPouchBgColor, "A06540");
+        satchelBgColorRgb = getColorInt(ModConfig.satchelsSatchelBgColor, "A06540");
+        sidebarTextureSource = SidebarTextureSource.parse(ModConfig.satchelsSidebarTextureSource);
+        topLeftCornerColor = getOptionalColor(ModConfig.satchelsTopLeftCornerColor);
+        topRightCornerColor = getOptionalColor(ModConfig.satchelsTopRightCornerColor);
+        bottomLeftCornerColor = getOptionalColor(ModConfig.satchelsBottomLeftCornerColor);
+        bottomRightCornerColor = getOptionalColor(ModConfig.satchelsBottomRightCornerColor);
         
         pouchUpgradeWeight = ModConfig.satchelsPouchUpgradeWeight;
         enablePouchUpgrades = ModConfig.satchelsEnablePouchUpgrades;
@@ -107,18 +121,45 @@ public class ConfigSatchels {
         
         compatTechguns = ModConfig.satchelsCompatTechguns;
         
-        backpackHelper = new BackpackConfigHelper(Arrays.asList(ModConfig.satchelsItemBlacklist));
+        rucksackHelper = new RucksackConfigHelper(Arrays.asList(ModConfig.satchelsItemBlacklist));
     }
     
     private static Colour getColor(String value, String defaultValue) {
+        int rgb = getColorInt(value, defaultValue);
+        return new ColourRGBA((rgb >> 16) & 0xFF, (rgb >> 8) & 0xFF, rgb & 0xFF, 0xFF);
+    }
+
+    private static int getColorInt(String value, String defaultValue) {
         Pattern colorPattern = Pattern.compile("(0x)?[0-9a-fA-F]{6}");
         String str = value == null ? defaultValue : value.trim();
         if(!colorPattern.matcher(str).matches()) {
             str = defaultValue;
         }
         str = str.replace("0x", "");
-        int rgb = Integer.valueOf(str, 16);
-        return new ColourRGBA((rgb >> 16) & 0xFF, (rgb >> 8) & 0xFF, rgb & 0xFF, 0xFF);
+        return Integer.valueOf(str, 16);
+    }
+
+    private static int getOptionalColor(String value) {
+        if (value == null || "inherit".equalsIgnoreCase(value.trim())) return -1;
+        String color = value.trim();
+        if (!Pattern.compile("(0x)?[0-9a-fA-F]{6}").matcher(color).matches()) return -1;
+        return Integer.parseInt(color.replace("0x", ""), 16);
+    }
+
+    public enum SidebarTextureSource {
+        INVENTORY,
+        CHEST,
+        CUSTOM;
+
+        private static SidebarTextureSource parse(String value) {
+            if ("inventory".equalsIgnoreCase(value)) {
+                return INVENTORY;
+            }
+            if ("chest".equalsIgnoreCase(value)) {
+                return CHEST;
+            }
+            return CUSTOM;
+        }
     }
     
     private static void registerWatchService() throws IOException {

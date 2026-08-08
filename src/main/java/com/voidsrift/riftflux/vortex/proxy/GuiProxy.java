@@ -36,7 +36,7 @@ import zairus.worldexplorer.core.tileentity.TileEntityDesk;
 
 public class GuiProxy implements IGuiHandler {
    public static final int toolbeltId = 0;
-   public static final int backpackId = 1;
+   public static final int rucksackId = 1;
    public static final int gluttonyCharmId = 2;
    private static final ChesterGuiHandler CHESTER_GUI_HANDLER = new ChesterGuiHandler();
    private static final GSGuiHandler GRAVESTONE_GUI_HANDLER = new GSGuiHandler();
@@ -45,7 +45,7 @@ public class GuiProxy implements IGuiHandler {
    static {
       Int2ObjectMap<String> claimedIds = new Int2ObjectOpenHashMap<String>();
       claimGuiId(claimedIds, toolbeltId, "Vortex toolbelt");
-      claimGuiId(claimedIds, backpackId, "Vortex backpack");
+      claimGuiId(claimedIds, rucksackId, "Vortex rucksack");
       claimGuiId(claimedIds, gluttonyCharmId, "Vortex gluttony charm");
       claimGuiId(claimedIds, GuiHandler.ID_EQUIPMENT, "Satchels equipment");
       claimGuiId(claimedIds, GuiHandler.ID_POUCH, "Satchels pouch");

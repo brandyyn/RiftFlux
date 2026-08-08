@@ -92,7 +92,7 @@ public abstract class MixinContainer {
       if ((Object)this == player.inventoryContainer) {
          InventoryPlayer inventoryPlayer = player.inventory;
          ItemStack itemStack = inventoryPlayer.getItemStack();
-         if (itemStack != null && itemStack.getItem() != null && com.voidsrift.riftflux.vortex.item.ItemBackpack.getEquippedBackpack(player) != null
+         if (itemStack != null && itemStack.getItem() != null && com.voidsrift.riftflux.vortex.item.ItemRucksack.getEquippedRucksack(player) != null
                  && itemStack.getItem().isValidArmor(itemStack, 1, player)) {
             ci.cancel();
          }

@@ -12,16 +12,17 @@ import net.minecraft.item.ItemDye;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import com.voidsrift.riftflux.vortex.item.ModItems;
+import com.voidsrift.riftflux.vortex.item.ItemRucksack;
 
 public class EnchantHelper {
    public static final String CUSTOM_GLINT_TAG = "customGlint";
    private static final int RANDOM_GLINT_COLOR_COUNT = 16;
 
    public static boolean canEnchantAtTable(ItemStack itemStack, Enchantment enchantment) {
-      if (itemStack.getItem() != ModItems.backpack) {
+      if (itemStack.getItem() != ModItems.rucksack) {
          return true;
       } else {
-         return ModConfig.backpackDurability || !(enchantment instanceof EnchantmentDurability);
+         return ItemRucksack.isDurabilityEnabled() || !(enchantment instanceof EnchantmentDurability);
       }
    }
 

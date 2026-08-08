@@ -17,28 +17,28 @@ import com.voidsrift.riftflux.ModConfig;
 import com.voidsrift.riftflux.vortex.item.ModItems;
 import com.voidsrift.riftflux.vortex.lib.helper.ContainerHelper;
 
-public class ContainerBackpack extends ContainerPlayer {
-   public final InventoryBackpack inventoryBackpack;
+public class ContainerRucksack extends ContainerPlayer {
+   public final InventoryRucksack inventoryRucksack;
    private final EntityPlayer player;
    private static final Random GUI_ID_RANDOM = new Random();
 
-   public ContainerBackpack(final EntityPlayer player) {
+   public ContainerRucksack(final EntityPlayer player) {
       super(player.inventory, !player.worldObj.isRemote, player);
       this.player = player;
-      ItemStack backpack = com.voidsrift.riftflux.vortex.item.ItemBackpack.getEquippedBackpack(player);
-      this.inventoryBackpack = ContainerHelper.getBackpackInventory(backpack);
+      ItemStack rucksack = com.voidsrift.riftflux.vortex.item.ItemRucksack.getEquippedRucksack(player);
+      this.inventoryRucksack = ContainerHelper.getRucksackInventory(rucksack);
       if (!player.worldObj.isRemote) {
-         this.ensureBackpackGuiId(backpack);
+         this.ensureRucksackGuiId(rucksack);
       }
 
-      // Backpack inventory at the bottom (extension; vanilla inventory unchanged)
+      // Rucksack inventory at the bottom (extension; vanilla inventory unchanged)
       for (int row = 0; row < 3; ++row) {
          for (int col = 0; col < 9; ++col) {
             final int slot = col + row * 9;
-            this.addSlotToContainer(new Slot(this.inventoryBackpack, slot, 8 + col * 18, 166 + row * 18) {
+            this.addSlotToContainer(new Slot(this.inventoryRucksack, slot, 8 + col * 18, 166 + row * 18) {
                @Override
                public boolean isItemValid(ItemStack itemStack) {
-                  return itemStack != null && itemStack.getItem() != ModItems.backpack;
+                  return itemStack != null && itemStack.getItem() != ModItems.rucksack;
                }
             });
          }
@@ -71,21 +71,21 @@ public class ContainerBackpack extends ContainerPlayer {
 
    }
 
-   private void ensureBackpackGuiId(ItemStack itemStack) {
+   private void ensureRucksackGuiId(ItemStack itemStack) {
       NBTTagCompound nbttagcompound = itemStack.getTagCompound();
       if (nbttagcompound == null) {
          nbttagcompound = new NBTTagCompound();
          itemStack.setTagCompound(nbttagcompound);
       }
 
-      if (!nbttagcompound.hasKey("backpackGuiId", 3)) {
+      if (!nbttagcompound.hasKey("rucksackGuiId", 3)) {
          int id = GUI_ID_RANDOM.nextInt();
-         nbttagcompound.setInteger("backpackGuiId", id);
+         nbttagcompound.setInteger("rucksackGuiId", id);
          if (this.player instanceof EntityPlayerMP) {
             try {
                EntityPlayerMP mp = (EntityPlayerMP)this.player;
                com.voidsrift.riftflux.vortex.network.ModPackets.instance
-                       .sendTo(new com.voidsrift.riftflux.vortex.network.PacketBackpackSync(this.player, id), mp);
+                       .sendTo(new com.voidsrift.riftflux.vortex.network.PacketRucksackSync(this.player, id), mp);
             } catch (Throwable ignored) {
             }
          }

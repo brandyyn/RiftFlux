@@ -16,11 +16,10 @@ import com.google.common.collect.Iterables;
 import com.google.common.collect.Sets;
 
 import com.voidsrift.riftflux.vortex.item.ModItems;
-import com.voidsrift.riftflux.vortex.lib.container.InventoryBackpack;
+import com.voidsrift.riftflux.vortex.lib.container.InventoryRucksack;
 import com.voidsrift.riftflux.vortex.lib.helper.ContainerHelper;
 import makamys.satchels.EntityPropertiesSatchels;
 import makamys.satchels.Satchels;
-import makamys.satchels.SatchelsUtils;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.inventory.IInventory;
 import net.minecraft.inventory.Slot;
@@ -28,14 +27,15 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 
 public class ContainerSatchels extends ContainerPlayerExtended {
+    public static final int GUI_SIDE_PADDING = 16;
     
     private static final int BACKHAND_SATCHEL_Y_OFFSET = 0;
 
     public List<Slot> leftPouchSlots = new ArrayList<>();
     public List<Slot> rightPouchSlots = new ArrayList<>();
     public List<Slot> satchelSlots = new ArrayList<>();
-    public List<Slot> backpackSlots = new ArrayList<>();
-    public InventoryBackpack inventoryBackpack;
+    public List<Slot> rucksackSlots = new ArrayList<>();
+    public InventoryRucksack inventoryRucksack;
     
     public boolean dirty;
     
@@ -43,13 +43,11 @@ public class ContainerSatchels extends ContainerPlayerExtended {
     
     Map<Slot, Pair<Integer, Integer>> originalSlotPositions;
     
-    private boolean shiftArmorSlots;
-    
     private boolean enableExtra;
 
-    private boolean lastBackpackPresent;
-    private int lastBackpackId = Integer.MIN_VALUE;
-    private ItemStack lastBackpackStack;
+    private boolean lastRucksackPresent;
+    private int lastRucksackId = Integer.MIN_VALUE;
+    private ItemStack lastRucksackStack;
     
     public ContainerSatchels(EntityPlayer player) {
         super(player.inventory, !player.worldObj.isRemote, player);
@@ -94,32 +92,30 @@ public class ContainerSatchels extends ContainerPlayerExtended {
                 setEnabled(satchelSlots, i, satchelProps.hasSatchel());
             }
 
-            ItemStack backpackStack = getEquippedBackpack();
-            if(backpackStack != null) {
-                inventoryBackpack = ContainerHelper.getBackpackInventory(backpackStack);
-                if(inventoryBackpack != null) {
+            ItemStack rucksackStack = getEquippedRucksack();
+            if(rucksackStack != null) {
+                inventoryRucksack = ContainerHelper.getRucksackInventory(rucksackStack);
+                if(inventoryRucksack != null) {
                     for(int row = 0; row < 3; ++row) {
                         for(int col = 0; col < 9; ++col) {
                             final int slotIdx = col + row * 9;
-                            Slot slot = new Slot(inventoryBackpack, slotIdx, 8 + col * 18, 166 + row * 18) {
+                            Slot slot = new Slot(inventoryRucksack, slotIdx, 8 + col * 18, 166 + row * 18) {
                                 @Override
                                 public boolean isItemValid(ItemStack itemStack) {
-                                    return itemStack != null && itemStack.getItem() != ModItems.backpack;
+                                    return itemStack != null && itemStack.getItem() != ModItems.rucksack;
                                 }
                             };
-                            backpackSlots.add(slot);
+                            rucksackSlots.add(slot);
                             addSlotToContainer(slot);
                         }
                     }
                 }
             } else {
-                inventoryBackpack = null;
+                inventoryRucksack = null;
             }
             
             inventorySlots.addAll(moddedSlots);
         }
-        
-        shiftArmorSlots = leftPouchSlots.stream().anyMatch(s -> SatchelsUtils.isPointInRange(s.yDisplayPosition, playerY, playerY + playerH));
         
         for(Object slotObj : this.inventorySlots) {
             Slot slot = (Slot)slotObj;
@@ -129,7 +125,7 @@ public class ContainerSatchels extends ContainerPlayerExtended {
                     originalPosition = Pair.of(slot.xDisplayPosition, slot.yDisplayPosition);
                     originalSlotPositions.put(slot, originalPosition);
                 }
-                slot.xDisplayPosition = originalPosition.getLeft() + 16;
+                slot.xDisplayPosition = originalPosition.getLeft() + GUI_SIDE_PADDING;
                 int y = originalPosition.getRight();
                 if(satchelProps.hasSatchel()) {
                     if(isBackhandSlot(slot)) {
@@ -178,7 +174,7 @@ public class ContainerSatchels extends ContainerPlayerExtended {
     
     /** MUST be followed by a call to fixSlotNumbers() */
     private void removeAllExtraSlots() {
-        Set<Slot> extraSlots = Sets.newHashSet(Iterables.concat(leftPouchSlots, rightPouchSlots, satchelSlots, backpackSlots));
+        Set<Slot> extraSlots = Sets.newHashSet(Iterables.concat(leftPouchSlots, rightPouchSlots, satchelSlots, rucksackSlots));
         for(int i = 0; i < inventorySlots.size(); i++) {
             Slot slot = (Slot)inventorySlots.get(i);
             if(extraSlots.contains(slot)) {
@@ -191,7 +187,7 @@ public class ContainerSatchels extends ContainerPlayerExtended {
         leftPouchSlots.clear();
         rightPouchSlots.clear();
         satchelSlots.clear();
-        backpackSlots.clear();
+        rucksackSlots.clear();
     }
     
     private void fixSlotNumbers() {
@@ -210,21 +206,21 @@ public class ContainerSatchels extends ContainerPlayerExtended {
     }
     
     public int getArmorXOffset() {
-        return shiftArmorSlots ? 2 : 0;
+        return 0;
     }
     
     public List<Slot> getExtraSlots(){
-        return StreamSupport.stream(Iterables.concat(satchelSlots, leftPouchSlots, rightPouchSlots, backpackSlots).spliterator(), false)
+        return StreamSupport.stream(Iterables.concat(satchelSlots, leftPouchSlots, rightPouchSlots, rucksackSlots).spliterator(), false)
                 .filter(s -> !(s instanceof SlotDisabled))
                 .collect(Collectors.toList());
     }
 
-    public List<Slot> getBackpackSlots() {
-        return backpackSlots;
+    public List<Slot> getRucksackSlots() {
+        return rucksackSlots;
     }
 
-    public boolean hasBackpack() {
-        return inventoryBackpack != null && !backpackSlots.isEmpty();
+    public boolean hasRucksack() {
+        return inventoryRucksack != null && !rucksackSlots.isEmpty();
     }
 
     @Override
@@ -233,33 +229,33 @@ public class ContainerSatchels extends ContainerPlayerExtended {
         if (player == null || player.worldObj == null) {
             return;
         }
-        ItemStack backpackStack = getEquippedBackpack();
-        boolean hasBackpack = backpackStack != null;
-        int id = getBackpackGuiId(backpackStack);
-        if (hasBackpack != lastBackpackPresent || id != lastBackpackId || backpackStack != lastBackpackStack) {
-            lastBackpackPresent = hasBackpack;
-            lastBackpackId = id;
-            lastBackpackStack = backpackStack;
+        ItemStack rucksackStack = getEquippedRucksack();
+        boolean hasRucksack = rucksackStack != null;
+        int id = getRucksackGuiId(rucksackStack);
+        if (hasRucksack != lastRucksackPresent || id != lastRucksackId || rucksackStack != lastRucksackStack) {
+            lastRucksackPresent = hasRucksack;
+            lastRucksackId = id;
+            lastRucksackStack = rucksackStack;
             redoSlots();
         }
     }
 
-    private ItemStack getEquippedBackpack() {
+    private ItemStack getEquippedRucksack() {
         if (player == null) {
             return null;
         }
-        ItemStack stack = com.voidsrift.riftflux.vortex.item.ItemBackpack.getEquippedBackpack(player);
-        if (stack == null || stack.getItem() != ModItems.backpack) {
+        ItemStack stack = com.voidsrift.riftflux.vortex.item.ItemRucksack.getEquippedRucksack(player);
+        if (stack == null || stack.getItem() != ModItems.rucksack) {
             return null;
         }
         return stack;
     }
 
-    private int getBackpackGuiId(ItemStack stack) {
+    private int getRucksackGuiId(ItemStack stack) {
         if (stack == null) return Integer.MIN_VALUE;
         NBTTagCompound tag = stack.getTagCompound();
-        if (tag == null || !tag.hasKey("backpackGuiId", 3)) return 0;
-        return tag.getInteger("backpackGuiId");
+        if (tag == null || !tag.hasKey("rucksackGuiId", 3)) return 0;
+        return tag.getInteger("rucksackGuiId");
     }
     
     public EntityPropertiesSatchels getSatchelProps() {

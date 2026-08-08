@@ -20,13 +20,14 @@ import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.util.IIcon;
 import net.minecraft.world.World;
 import java.util.Random;
-import com.voidsrift.riftflux.vortex.client.model.item.ModelBackpack;
+import com.voidsrift.riftflux.vortex.client.model.item.ModelRucksack;
 import com.voidsrift.riftflux.ModConfig;
-import com.voidsrift.riftflux.vortex.entity.EntityItemBackpack;
+import com.voidsrift.riftflux.vortex.entity.EntityItemRucksack;
 import com.voidsrift.riftflux.vortex.item.ModItems;
 import makamys.satchels.compat.BaublesCompat;
+import makamys.satchels.item.CarrierColor;
 
-public class ItemBackpack extends ItemArmor implements IBaubleExpanded, IBauble {
+public class ItemRucksack extends ItemArmor implements IBaubleExpanded, IBauble {
    private static final Random GUI_ID_RANDOM = new Random();
 
    @SideOnly(Side.CLIENT)
@@ -36,14 +37,14 @@ public class ItemBackpack extends ItemArmor implements IBaubleExpanded, IBauble 
    @SideOnly(Side.CLIENT)
    public IIcon overlay;
 
-   public ItemBackpack(ArmorMaterial material, int type) {
+   public ItemRucksack(ArmorMaterial material, int type) {
       super(material, 0, type);
    }
 
    @SideOnly(Side.CLIENT)
    public void registerIcons(IIconRegister p_94581_1_) {
-      this.icon = p_94581_1_.registerIcon("riftflux:backpack");
-      this.overlay = p_94581_1_.registerIcon("riftflux:backpack_overlay");
+      this.icon = p_94581_1_.registerIcon("riftflux:rucksack");
+      this.overlay = p_94581_1_.registerIcon("riftflux:rucksack_overlay");
    }
 
    @SideOnly(Side.CLIENT)
@@ -59,8 +60,10 @@ public class ItemBackpack extends ItemArmor implements IBaubleExpanded, IBauble 
    @SideOnly(Side.CLIENT)
    public ModelBiped getArmorModel(EntityLivingBase entityLiving, ItemStack itemStack, int armorSlot) {
       if (this.model == null) {
-         this.model = new ModelBackpack();
+         this.model = new ModelRucksack();
       }
+
+      ((ModelRucksack)this.model).setColor(this.getColor(itemStack));
 
       this.model.isSneak = entityLiving.isSneaking();
       this.model.isRiding = entityLiving.isRiding();
@@ -81,7 +84,7 @@ public class ItemBackpack extends ItemArmor implements IBaubleExpanded, IBauble 
    }
 
    public String getArmorTexture(ItemStack stack, Entity entity, int slot, String type) {
-      return type == null ? "riftflux:textures/armor/backpack.png" : "riftflux:textures/armor/backpack_overlay.png";
+      return type == null ? "riftflux:textures/armor/rucksack.png" : "riftflux:textures/armor/rucksack_overlay.png";
    }
 
    public boolean hasCustomEntity(ItemStack stack) {
@@ -89,31 +92,31 @@ public class ItemBackpack extends ItemArmor implements IBaubleExpanded, IBauble 
    }
 
    public Entity createEntity(World world, Entity location, ItemStack itemStack) {
-      EntityItemBackpack entityItemBackpack = new EntityItemBackpack(world, location.posX, location.posY, location.posZ, itemStack);
+      EntityItemRucksack entityItemRucksack = new EntityItemRucksack(world, location.posX, location.posY, location.posZ, itemStack);
       EntityItem entityItem = (EntityItem)location;
-      entityItemBackpack.motionX = entityItem.motionX;
-      entityItemBackpack.motionY = entityItem.motionY;
-      entityItemBackpack.motionZ = entityItem.motionZ;
-      entityItemBackpack.delayBeforeCanPickup = entityItem.delayBeforeCanPickup;
-      return entityItemBackpack;
+      entityItemRucksack.motionX = entityItem.motionX;
+      entityItemRucksack.motionY = entityItem.motionY;
+      entityItemRucksack.motionZ = entityItem.motionZ;
+      entityItemRucksack.delayBeforeCanPickup = entityItem.delayBeforeCanPickup;
+      return entityItemRucksack;
    }
 
    public void onCreated(ItemStack stack, World world, EntityPlayer player) {
       if (!world.isRemote) {
-         ensureBackpackId(stack, player);
+         ensureRucksackId(stack, player);
       }
    }
 
    public void onUpdate(ItemStack stack, World world, Entity entity, int slot, boolean held) {
       if (!world.isRemote) {
          EntityPlayer player = entity instanceof EntityPlayer ? (EntityPlayer) entity : null;
-         ensureBackpackId(stack, player);
+         ensureRucksackId(stack, player);
       }
    }
 
    @Override
    public ItemStack onItemRightClick(ItemStack stack, World world, EntityPlayer player) {
-      if (!world.isRemote && stack != null) {
+      if (ModConfig.rucksackBaubleEnabled && !world.isRemote && stack != null) {
          if (BaublesCompat.equipToFirstEmpty(player, stack, getBaubleTypes(stack))) {
             return stack;
          }
@@ -122,43 +125,41 @@ public class ItemBackpack extends ItemArmor implements IBaubleExpanded, IBauble 
    }
 
    public int getColor(ItemStack p_82814_1_) {
-      NBTTagCompound nbttagcompound = p_82814_1_.getTagCompound();
-      if (nbttagcompound == null) {
-         return 10511680;
-      } else {
-         NBTTagCompound display = nbttagcompound.getCompoundTag("display");
-         return display == null ? 10511680 : (display.hasKey("color", 3) ? display.getInteger("color") : 10511680);
-      }
+      return CarrierColor.getColor(p_82814_1_, CarrierColor.DEFAULT_COLOR);
    }
 
    public void func_82813_b(ItemStack itemStack, int color) {
-      NBTTagCompound nbttagcompound = itemStack.getTagCompound();
-      if (nbttagcompound == null) {
-         nbttagcompound = new NBTTagCompound();
-         itemStack.setTagCompound(nbttagcompound);
-      }
+      CarrierColor.setColor(itemStack, color);
+   }
 
-      NBTTagCompound display = nbttagcompound.getCompoundTag("display");
-      if (!nbttagcompound.hasKey("display", 10)) {
-         nbttagcompound.setTag("display", display);
-      }
+   @Override
+   public boolean hasColor(ItemStack stack) {
+      return CarrierColor.hasColor(stack);
+   }
 
-      display.setInteger("color", color);
+   @Override
+   public void removeColor(ItemStack stack) {
+      CarrierColor.removeColor(stack);
+   }
+
+   @Override
+   public int getColorFromItemStack(ItemStack stack, int renderPass) {
+      return renderPass == 0 ? getColor(stack) : 0xFFFFFF;
    }
 
    public boolean isDamaged(ItemStack stack) {
-      return ModConfig.backpackDurability ? super.isDamaged(stack) : false;
+      return isDurabilityEnabled() && super.isDamaged(stack);
    }
 
    public int getMaxDamage(ItemStack stack) {
-      if (!ModConfig.backpackDurability) {
+      if (!isDurabilityEnabled()) {
          return 0;
       }
-      return Math.max(1, ModConfig.backpackDurabilityAmount);
+      return Math.max(1, ModConfig.rucksackDurabilityAmount);
    }
 
    public void setDamage(ItemStack stack, int damage) {
-      if (ModConfig.backpackDurability) {
+      if (isDurabilityEnabled()) {
          super.setDamage(stack, damage);
       }
 
@@ -166,12 +167,15 @@ public class ItemBackpack extends ItemArmor implements IBaubleExpanded, IBauble 
 
    @Override
    public boolean isValidArmor(ItemStack stack, int armorType, Entity entity) {
-      return false;
+      return !ModConfig.rucksackBaubleEnabled && armorType == 1;
    }
 
    @Override
    public String[] getBaubleTypes(ItemStack stack) {
-      return BaublesCompat.getTypes(BaublesCompat.ITEM_BACKPACK, BaublesCompat.TYPE_BACKPACK);
+      if (!ModConfig.rucksackBaubleEnabled) {
+         return new String[0];
+      }
+      return BaublesCompat.getTypes(BaublesCompat.ITEM_RUCKSACK, BaublesCompat.TYPE_RUCKSACK);
    }
 
    @Override
@@ -182,14 +186,16 @@ public class ItemBackpack extends ItemArmor implements IBaubleExpanded, IBauble 
    @Override
    public void onWornTick(ItemStack stack, EntityLivingBase player) {
       if (stack != null && player instanceof EntityPlayer && !player.worldObj.isRemote) {
-         ensureBackpackId(stack, (EntityPlayer) player);
+         ensureRucksackId(stack, (EntityPlayer) player);
       }
    }
 
    @Override
    public void onEquipped(ItemStack stack, EntityLivingBase player) {
       if (stack != null && player instanceof EntityPlayer && !player.worldObj.isRemote) {
-         ensureBackpackId(stack, (EntityPlayer) player);
+         ensureRucksackId(stack, (EntityPlayer) player);
+         player.worldObj.playSoundEffect(player.posX, player.posY, player.posZ,
+               "satchels:item.armor.equip_leather", 1.0F, 1.0F);
       }
    }
 
@@ -199,13 +205,13 @@ public class ItemBackpack extends ItemArmor implements IBaubleExpanded, IBauble 
 
    @Override
    public boolean canEquip(ItemStack stack, EntityLivingBase player) {
-      return true;
+      return ModConfig.rucksackBaubleEnabled;
    }
 
    @Override
    public boolean canUnequip(ItemStack stack, EntityLivingBase player) {
-      if (!ModConfig.backpackStorage && stack != null) {
-         com.voidsrift.riftflux.vortex.lib.container.InventoryBackpack inv = com.voidsrift.riftflux.vortex.lib.helper.ContainerHelper.getBackpackInventory(stack);
+      if (!ModConfig.rucksackStorage && stack != null) {
+         com.voidsrift.riftflux.vortex.lib.container.InventoryRucksack inv = com.voidsrift.riftflux.vortex.lib.helper.ContainerHelper.getRucksackInventory(stack);
          if (inv != null && !inv.isEmpty()) {
             return false;
          }
@@ -217,16 +223,27 @@ public class ItemBackpack extends ItemArmor implements IBaubleExpanded, IBauble 
    public void onPlayerLoad(ItemStack stack, EntityLivingBase player) {
    }
 
-   public static ItemStack getEquippedBackpack(EntityPlayer player) {
+   public static ItemStack getEquippedRucksack(EntityPlayer player) {
+      if (player == null) {
+         return null;
+      }
+      if (!ModConfig.rucksackBaubleEnabled) {
+         ItemStack chest = player.getCurrentArmor(2);
+         return chest != null && chest.getItem() == ModItems.rucksack ? chest : null;
+      }
       return BaublesCompat.getBaubleStack(
               player,
-              ModItems.backpack,
+              ModItems.rucksack,
               0,
-              BaublesCompat.getTypes(BaublesCompat.ITEM_BACKPACK, BaublesCompat.TYPE_BACKPACK)
+              BaublesCompat.getTypes(BaublesCompat.ITEM_RUCKSACK, BaublesCompat.TYPE_RUCKSACK)
       );
    }
 
-   private static void ensureBackpackId(ItemStack stack, EntityPlayer player) {
+   public static boolean isDurabilityEnabled() {
+      return !ModConfig.rucksackBaubleEnabled && ModConfig.rucksackDurability;
+   }
+
+   private static void ensureRucksackId(ItemStack stack, EntityPlayer player) {
       if (stack == null) return;
       NBTTagCompound tag = stack.getTagCompound();
       if (tag == null) {
@@ -235,22 +252,22 @@ public class ItemBackpack extends ItemArmor implements IBaubleExpanded, IBauble 
       }
       boolean changed = false;
       int id;
-      if (!tag.hasKey("backpackGuiId", 3)) {
+      if (!tag.hasKey("rucksackGuiId", 3)) {
          id = GUI_ID_RANDOM.nextInt();
-         tag.setInteger("backpackGuiId", id);
+         tag.setInteger("rucksackGuiId", id);
          changed = true;
       } else {
-         id = tag.getInteger("backpackGuiId");
+         id = tag.getInteger("rucksackGuiId");
       }
 
-      ItemStack equipped = player != null ? getEquippedBackpack(player) : null;
+      ItemStack equipped = player != null ? getEquippedRucksack(player) : null;
       boolean isEquipped = equipped == stack;
 
-      // If the equipped backpack shares an ID with another backpack, reassign to keep IDs unique.
+      // If the equipped rucksack shares an ID with another rucksack, reassign to keep IDs unique.
       if (isEquipped) {
-         if (hasDuplicateBackpackId(player, stack, id)) {
+         if (hasDuplicateRucksackId(player, stack, id)) {
             id = GUI_ID_RANDOM.nextInt();
-            tag.setInteger("backpackGuiId", id);
+            tag.setInteger("rucksackGuiId", id);
             changed = true;
          }
       }
@@ -261,11 +278,11 @@ public class ItemBackpack extends ItemArmor implements IBaubleExpanded, IBauble 
             net.minecraft.entity.player.EntityPlayerMP mp = (net.minecraft.entity.player.EntityPlayerMP) player;
             mp.inventoryContainer.detectAndSendChanges();
             try {
-               // Only sync via PacketBackpackSync when this stack is actually equipped.
-               // Otherwise, rely on normal inventory syncing to avoid overwriting the equipped backpack's ID.
+               // Only sync via PacketRucksackSync when this stack is actually equipped.
+               // Otherwise, rely on normal inventory syncing to avoid overwriting the equipped rucksack's ID.
                if (isEquipped) {
                   com.voidsrift.riftflux.vortex.network.ModPackets.instance
-                          .sendTo(new com.voidsrift.riftflux.vortex.network.PacketBackpackSync(player, id), mp);
+                          .sendTo(new com.voidsrift.riftflux.vortex.network.PacketRucksackSync(player, id), mp);
                }
             } catch (Throwable ignored) {
             }
@@ -273,15 +290,15 @@ public class ItemBackpack extends ItemArmor implements IBaubleExpanded, IBauble 
       }
    }
 
-   private static boolean hasDuplicateBackpackId(EntityPlayer player, ItemStack self, int id) {
+   private static boolean hasDuplicateRucksackId(EntityPlayer player, ItemStack self, int id) {
       if (player == null || player.inventory == null) return false;
       ItemStack[] main = player.inventory.mainInventory;
       if (main != null) {
          for (ItemStack stack : main) {
             if (stack == null || stack == self) continue;
-            if (stack.getItem() != ModItems.backpack) continue;
+            if (stack.getItem() != ModItems.rucksack) continue;
             NBTTagCompound tag = stack.getTagCompound();
-            if (tag != null && tag.hasKey("backpackGuiId", 3) && tag.getInteger("backpackGuiId") == id) {
+            if (tag != null && tag.hasKey("rucksackGuiId", 3) && tag.getInteger("rucksackGuiId") == id) {
                return true;
             }
          }
@@ -290,9 +307,9 @@ public class ItemBackpack extends ItemArmor implements IBaubleExpanded, IBauble 
       if (armor != null) {
          for (ItemStack stack : armor) {
             if (stack == null || stack == self) continue;
-            if (stack.getItem() != ModItems.backpack) continue;
+            if (stack.getItem() != ModItems.rucksack) continue;
             NBTTagCompound tag = stack.getTagCompound();
-            if (tag != null && tag.hasKey("backpackGuiId", 3) && tag.getInteger("backpackGuiId") == id) {
+            if (tag != null && tag.hasKey("rucksackGuiId", 3) && tag.getInteger("rucksackGuiId") == id) {
                return true;
             }
          }
@@ -302,9 +319,9 @@ public class ItemBackpack extends ItemArmor implements IBaubleExpanded, IBauble 
          for (int i = 0; i < baubles.getSizeInventory(); i++) {
             ItemStack stack = baubles.getStackInSlot(i);
             if (stack == null || stack == self) continue;
-            if (stack.getItem() != ModItems.backpack) continue;
+            if (stack.getItem() != ModItems.rucksack) continue;
             NBTTagCompound tag = stack.getTagCompound();
-            if (tag != null && tag.hasKey("backpackGuiId", 3) && tag.getInteger("backpackGuiId") == id) {
+            if (tag != null && tag.hasKey("rucksackGuiId", 3) && tag.getInteger("rucksackGuiId") == id) {
                return true;
             }
          }

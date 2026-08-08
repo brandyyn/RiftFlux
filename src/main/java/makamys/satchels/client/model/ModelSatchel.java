@@ -7,6 +7,7 @@ import makamys.satchels.EntityPropertiesSatchels;
 import makamys.satchels.Satchels;
 import net.minecraft.client.model.ModelRenderer;
 import net.minecraft.client.renderer.entity.RenderPlayer;
+import net.minecraft.item.ItemStack;
 import net.minecraft.util.ResourceLocation;
 import net.minecraftforge.client.event.RenderPlayerEvent;
 
@@ -19,6 +20,7 @@ public class ModelSatchel extends ModelAccessory {
     AccessoryModelRenderer strapChestplate;
     
     private static final ResourceLocation TEXTURE = new ResourceLocation(Satchels.MODID, "textures/models/satchel.png");
+    private static final ResourceLocation OVERLAY_TEXTURE = new ResourceLocation(Satchels.MODID, "textures/models/satchel_overlay.png");
     
     public ModelSatchel(RenderPlayer rp){
         super(rp);
@@ -28,6 +30,7 @@ public class ModelSatchel extends ModelAccessory {
                 satchelChestplate = new AccessoryModelRenderer(rp.modelArmorChestplate)))
         {
             amr.setTexture(TEXTURE)
+                    .setOverlayTexture(OVERLAY_TEXTURE)
                     .setScaleMod(DEFAULT_SCALE_MOD * (amr == satchelChestplate ? 1.2f : 1f));
             amr.textureWidth = amr.textureHeight = 32;
             float x0 = -7.5f;
@@ -48,6 +51,7 @@ public class ModelSatchel extends ModelAccessory {
                 strapChestplate = new AccessoryModelRenderer(rp.modelArmorChestplate, 0, 9)))
         {
             amr.setTexture(TEXTURE)
+                    .setOverlayTexture(OVERLAY_TEXTURE)
                     .setScaleMod(DEFAULT_SCALE_MOD * (amr == strapChestplate ? 1.2f : 1f) * 1.001f);
             amr.textureWidth = amr.textureHeight = 32;
             float x0 = 7.5f;
@@ -68,9 +72,12 @@ public class ModelSatchel extends ModelAccessory {
     @Override
     public void preRender(RenderPlayerEvent.Specials.Pre event) {
         boolean hasChestplate = event.entityPlayer.getCurrentArmor(2) != null;
-        
-        boolean draw = EntityPropertiesSatchels.fromPlayer(event.entityPlayer).hasSatchel();
+        EntityPropertiesSatchels props = EntityPropertiesSatchels.fromPlayer(event.entityPlayer);
+        ItemStack stack = props.getSatchelStack();
+        boolean draw = stack != null;
+        int color = stack != null ? stack.getItem().getColorFromItemStack(stack, 0) : 0xFFFFFF;
         for(ModelRenderer amr : Arrays.asList(satchel, strap, satchelChestplate, strapChestplate)) {
+            ((AccessoryModelRenderer)amr).setColor(color);
             boolean sizeOk = (!hasChestplate && (amr == satchel || amr == strap)) || (hasChestplate && (amr == satchelChestplate || amr == strapChestplate));
             amr.showModel = draw && sizeOk && (amr == satchel ? ConfigSatchels.drawSatchel : (ConfigSatchels.drawSatchel && ConfigSatchels.drawSatchelStrap));
             amr.offsetY = hasChestplate ? -0.08f : 0f;

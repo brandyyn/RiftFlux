@@ -15,7 +15,7 @@ import java.util.List;
 import java.util.Locale;
 import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 import java.io.File;
-import makamys.mclib.config.item.BackpackConfigHelper;
+import makamys.mclib.config.item.RucksackConfigHelper;
 import com.voidsrift.riftflux.dualhotbar.DualHotbarConfig;
 import com.voidsrift.riftflux.diversity.DiversityConfig;
 
@@ -1367,6 +1367,11 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
     public static boolean satchelsHotSwap;
     public static String satchelsPouchBgColor;
     public static String satchelsSatchelBgColor;
+    public static String satchelsSidebarTextureSource;
+    public static String satchelsTopLeftCornerColor;
+    public static String satchelsTopRightCornerColor;
+    public static String satchelsBottomLeftCornerColor;
+    public static String satchelsBottomRightCornerColor;
     public static int satchelsPouchUpgradeWeight;
     public static boolean satchelsEnablePouchUpgrades;
     public static boolean satchelsEnablePouchUpgradeLoot;
@@ -1462,6 +1467,7 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
     public static int inventoryWaypointsTextX;
     public static int inventoryWaypointsTextY;
     public static boolean enableIsometricPhotoMode;
+    public static boolean isometricPhotoModeEscapeExits;
     public static boolean isometricPhotoModeAllowZoomThroughBlocks;
     public static double isometricPhotoModeMaxZoomOut;
     public static float isometricPhotoModeHoldRotateDegreesPerTick;
@@ -1626,10 +1632,11 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
     public static boolean butterflyKnifeFlickParry;
     public static int butterflyKnifeFlickParryWindowTicks;
     public static int butterflyKnifeFlickCooldownTicks;
-    public static boolean backpackStorage;
-    public static boolean backpackDurability;
-    public static int backpackDurabilityAmount;
-    public static int backpackArmorPoints;
+    public static boolean rucksackStorage;
+    public static boolean rucksackBaubleEnabled;
+    public static boolean rucksackDurability;
+    public static int rucksackDurabilityAmount;
+    public static int rucksackArmorPoints;
     public static int poptartFoodValue;
     public static float poptartSaturation;
     public static float poptartLegendGearManaRestore;
@@ -2891,6 +2898,13 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 ISOMETRIC_PHOTO_MODE_CATEGORY,
                 true,
                 "Master toggle for the isometric photo mode feature and its keybind/mixins."
+        );
+
+        isometricPhotoModeEscapeExits = config.getBoolean(
+                "IsometricPhotoModeEscapeExits",
+                ISOMETRIC_PHOTO_MODE_CATEGORY,
+                true,
+                "If true, pressing Escape while photo mode is active exits photo mode instead of opening the pause menu."
         );
 
         isometricPhotoModeAllowZoomThroughBlocks = config.getBoolean(
@@ -8124,13 +8138,13 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 "baubles",
                 new String[]{
                         "chester:eyebone=chester_staff",
-                        "riftflux:backpack=backpack",
+                        "riftflux:rucksack=rucksack",
                         "riftflux:satchel=satchel",
                         "riftflux:pouch=pouch"
                 },
                 "Bauble slot types accepted by supported Rift Flux items. Format: item_id=slot_type,slot_type.\n" +
                         "Known Baubles Expanded types include amulet, ring, belt, head, body, charm, cape, shield, quiver, gauntlet, earring, wings, and universal.\n" +
-                        "Example: riftflux:backpack=wings,body. Leave the right side empty to disable Bauble equipping for that item. Requires restart."
+                        "Example: riftflux:rucksack=wings,body. Leave the right side empty to disable Bauble equipping for that item. Requires restart."
         );
 
         customBaubleSlots = config.getStringList(
@@ -8138,7 +8152,7 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 "baubles",
                 new String[]{
                         "chester_staff=1",
-                        "backpack=1",
+                        "rucksack=1",
                         "satchel=1",
                         "pouch=2"
                 },
@@ -8651,15 +8665,31 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
 
 
         satchelsPouchBgColor = config.getString(
-                "SatchelsPouchBgColor", "satchels_gui", "FFB266",
-                ""
+                "SatchelsPouchBgColor", "satchels_gui", "A06540",
+                "Default RGB colour of undyed pouches and their GUI slots. Individually dyed pouches override this."
         );
 
 
         satchelsSatchelBgColor = config.getString(
-                "SatchelsSatchelBgColor", "satchels_gui", "FFBF99",
-                ""
+                "SatchelsSatchelBgColor", "satchels_gui", "A06540",
+                "Default RGB colour of undyed satchels and their GUI slots. Individually dyed satchels override this."
         );
+
+        satchelsSidebarTextureSource = config.getString(
+                "SatchelsSidebarTextureSource", "satchels_gui", "custom",
+                "Texture source used by Satchels' pouch sidebars and Satchel row. Valid values: inventory, chest, custom.\n" +
+                        "All sources retain the Satchel row's original position and dimensions. Custom uses " +
+                        "custom_sidebar.png and custom_satchel_row.png. Sidebar corners always use custom_sidebar_corners.png."
+        );
+
+        satchelsTopLeftCornerColor = config.getString("SatchelsTopLeftCornerColor", "satchels_gui", "inherit",
+                "Hex RGB colour for the top-left custom sidebar corner, or inherit to use that pouch's dye colour.");
+        satchelsTopRightCornerColor = config.getString("SatchelsTopRightCornerColor", "satchels_gui", "inherit",
+                "Hex RGB colour for the top-right custom sidebar corner, or inherit to use that pouch's dye colour.");
+        satchelsBottomLeftCornerColor = config.getString("SatchelsBottomLeftCornerColor", "satchels_gui", "inherit",
+                "Hex RGB colour for the bottom-left custom sidebar corner, or inherit to use that pouch's dye colour.");
+        satchelsBottomRightCornerColor = config.getString("SatchelsBottomRightCornerColor", "satchels_gui", "inherit",
+                "Hex RGB colour for the bottom-right custom sidebar corner, or inherit to use that pouch's dye colour.");
 
         satchelsPouchUpgradeWeight = config.getInt(
                 "SatchelsPouchUpgradeWeight", "satchels_worldgen", 7, 0, Integer.MAX_VALUE,
@@ -8719,8 +8749,8 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
 
         satchelsItemBlacklist = config.getStringList(
                 "SatchelsItemBlacklist", "satchels_inventory",
-                BackpackConfigHelper.NON_NESTABLE_BACKPACK_BLACKLIST,
-                "Items that aren't allowed in satchels or pouches" + BackpackConfigHelper.CONFIG_DESCRIPTION_SUFFIX
+                RucksackConfigHelper.NON_NESTABLE_RUCKSACK_BLACKLIST,
+                "Items that aren't allowed in satchels or pouches" + RucksackConfigHelper.CONFIG_DESCRIPTION_SUFFIX
         );
 
         enablePickupNotifier = config.getBoolean(
@@ -9911,18 +9941,22 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 "Cooldown between butterfly knife flicks, in ticks. 20 ticks equals 1 second; 0 disables the cooldown."
         );
 
-        backpackStorage = config.getBoolean("backpackStorage", "vortex", true,
-                "Allows the backpack to be unequipped while containing items.");
+        rucksackStorage = config.getBoolean("rucksackStorage", "vortex", true,
+                "Allows the rucksack to be unequipped while containing items.");
 
-        backpackDurability = config.getBoolean("backpackDurability", "vortex", false,
-                "If true, the backpack uses durability. The max durability is exactly backpackDurabilityAmount.\n" +
-                        "If false, the backpack has no durability.");
+        rucksackBaubleEnabled = config.getBoolean("rucksackBaubleEnabled", "vortex", true,
+                "If true, the rucksack equips as a Bauble and its armor points and durability settings are disabled.\n" +
+                        "If false, the rucksack cannot equip as a Bauble and instead equips in the chest armor slot.");
 
-        backpackDurabilityAmount = config.getInt("backpackDurabilityAmount", "vortex", 512, 1, 4096,
-                "Exact max durability for the backpack when backpackDurability is true (e.g., 1234). Default: 512.");
+        rucksackDurability = config.getBoolean("rucksackDurability", "vortex", false,
+                "If true, the rucksack uses durability. The max durability is exactly rucksackDurabilityAmount.\n" +
+                        "Only used when rucksackBaubleEnabled is false. If false, the rucksack has no durability.");
 
-        backpackArmorPoints = config.getInt("backpackArmorPoints", "vortex", 2, 0, 20,
-                "Armor points granted by the backpack (0 = no armor).");
+        rucksackDurabilityAmount = config.getInt("rucksackDurabilityAmount", "vortex", 512, 1, 4096,
+                "Exact max durability for the rucksack when rucksackDurability is true (e.g., 1234). Default: 512.");
+
+        rucksackArmorPoints = config.getInt("rucksackArmorPoints", "vortex", 0, 0, 20,
+                "Armor points granted by the rucksack when rucksackBaubleEnabled is false.");
 
         poptartFoodValue = config.getInt(
                 "poptartFoodValue",
@@ -10288,11 +10322,11 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
         config.get(category, "KeepArmorOnDeath", false, "Keep equipped vanilla armour on the player after death instead of storing it in the grave or dropping it. No copies are created.");
         config.get(category, "KeepHotbarOnDeath", false, "Keep all nine hotbar slots on the player after death instead of storing them in the grave or dropping them. No copies are created.");
         config.get(category, "KeepItemsOnDeathWhitelist", new String[0], "Registry names of items that stay with the player after death, regardless of whether they are in the main inventory, hotbar, armour, a Baubles slot, or a Traveller's Gear slot. Use modid:item or modid:item:metadata. Empty disables this rule. Compatibility blacklists still take precedence.");
-        config.get(category, "KeepBaublesOnDeath", true, "Keep allowed equipped Baubles items on the player after death instead of storing them in the grave or dropping them. This controls satchel, backpack, and pouch carrier items too; their stored contents are controlled separately by the three carrier-content settings. Blacklists take precedence over all keep rules.");
+        config.get(category, "KeepBaublesOnDeath", true, "Keep allowed equipped Baubles items on the player after death instead of storing them in the grave or dropping them. This controls satchel, rucksack, and pouch carrier items too; their stored contents are controlled separately by the three carrier-content settings. Blacklists take precedence over all keep rules.");
         config.get(category, "KeepBaubleSlotWhitelist", new String[0], "Baubles Expanded slot types or numeric slot indexes whose items may stay with the player after death. Examples: ring, amulet, head, or slot:4. Empty means all slots unless blacklisted.");
         config.get(category, "KeepBaubleSlotBlacklist", new String[]{"chester_staff"}, "Baubles Expanded slot types or numeric slot indexes whose items must not be kept by KeepBaublesOnDeath. Blacklist takes precedence over the Baubles slot whitelist. Chester's staff slot is blacklisted by default.");
         config.get(category, "KeepSatchelContentsOnDeath", false, "Keep items stored inside equipped RiftFlux satchels when the player dies. If false, contents leave the satchel and follow normal grave or drop handling; KeepBaublesOnDeath independently controls whether the satchel itself stays equipped. Works regardless of its configured Baubles slot type.");
-        config.get(category, "KeepBackpackContentsOnDeath", false, "Keep items stored inside equipped RiftFlux backpacks when the player dies. If false, contents leave the backpack and follow normal grave or drop handling; KeepBaublesOnDeath independently controls whether the backpack itself stays equipped. Works regardless of its configured Baubles slot type.");
+        config.get(category, "KeepRucksackContentsOnDeath", false, "Keep items stored inside equipped RiftFlux rucksacks when the player dies. If false, contents leave the rucksack and follow normal grave or drop handling; KeepBaublesOnDeath independently controls whether the rucksack itself stays equipped. Works regardless of its configured Baubles slot type.");
         config.get(category, "KeepPouchContentsOnDeath", false, "Keep items stored inside equipped RiftFlux pouches when the player dies. If false, contents leave every equipped pouch and follow normal grave or drop handling; KeepBaublesOnDeath independently controls whether the pouches themselves stay equipped. Works regardless of their configured Baubles slot type.");
         config.get(category, "KeepTravellersGearOnDeath", true, "Keep equipped Traveller's Gear items on the player after death instead of storing them in the grave or dropping them. When both Traveller's Gear item lists are empty, every equipped item is kept. The blacklist always takes precedence over all keep-item whitelists.");
         config.get(category, "KeepTravellersGearItemWhitelist", new String[0], "Registry names of equipped Traveller's Gear items that may stay with the player after death. Use modid:item or modid:item:metadata. Empty allows every equipped Traveller's Gear item unless blacklisted.");
@@ -10348,7 +10382,7 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
         config.get(category, "StoreTinkerConstructItems", true, "Store Tinkers' Construct mod items in graves.");
         config.get(category, "StoreRpgInventoryItems", true, "Store RPG Inventory mod items in graves.");
         config.get(category, "StoreGalacticraftItems", true, "Store Galacticraft mod items in graves.");
-        config.get(category, "StoreBackpacksItems", true, "Store Backpacks mod items in graves.");
+        config.get(category, "StoreRucksacksItems", true, "Store Rucksacks mod items in graves.");
         config.get(category, "EnableArsMagicaSoulbound", true, "Prevent items with Ars Magica Soulbound enchantments from being stored in graves.");
         config.get(category, "EnableEnderIOSoulbound", true, "Prevent items with Ender IO Soulbound enchantments from being stored in graves.");
         config.get(category, "EnableTwilightForestCharmsOfKeeping", true, "Prevent affected items from being stored in graves when Twilight Forest Charms of Keeping are used.");

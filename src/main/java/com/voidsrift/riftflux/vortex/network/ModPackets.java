@@ -13,10 +13,10 @@ public class ModPackets {
       instance.registerMessage(PacketToolbeltSwap.class, PacketToolbeltSwap.class, id, Side.SERVER);
       // Client-side NBT sync for the toolbelt bauble stack.
       instance.registerMessage(PacketToolbeltSync.class, PacketToolbeltSync.class, id1++, Side.CLIENT);
-      // Client-side sync for backpackGuiId on the equipped backpack stack.
-      instance.registerMessage(PacketBackpackSync.class, PacketBackpackSync.class, id1++, Side.CLIENT);
+      // Client-side sync for rucksackGuiId on the equipped rucksack stack.
+      instance.registerMessage(PacketRucksackSync.class, PacketRucksackSync.class, id1++, Side.CLIENT);
       instance.registerMessage(PacketHCPlayerRespawn.class, PacketHCPlayerRespawn.class, id1++, Side.SERVER);
-      instance.registerMessage(PacketBackpackGuiHandle.class, PacketBackpackGuiHandle.class, id1++, Side.SERVER);
+      instance.registerMessage(PacketRucksackGuiHandle.class, PacketRucksackGuiHandle.class, id1++, Side.SERVER);
       instance.registerMessage(PacketWorldDataSync.class, PacketWorldDataSync.class, id1++, Side.CLIENT);
       instance.registerMessage(PacketPlacedItem.class, PacketPlacedItem.class, id1++, Side.SERVER);
    }

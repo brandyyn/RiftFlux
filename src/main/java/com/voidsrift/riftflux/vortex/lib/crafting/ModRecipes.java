@@ -9,7 +9,7 @@ import net.minecraft.item.crafting.CraftingManager;
 
 public class ModRecipes {
    public static final void init() {
-      CraftingManager.getInstance().getRecipeList().add(new RecipeBackpackDyes());
+      CraftingManager.getInstance().getRecipeList().add(new RecipeCarrierDyes());
       if (ModBlocks.voidFlux != null && mod_Invasion.itemRiftFlux != null) {
          GameRegistry.addShapelessRecipe(
                  new ItemStack(ModBlocks.voidFlux),

@@ -28,9 +28,9 @@ public abstract class MixinGuiContainer {
       // Avoid @Shadow'ing GuiScreen#mc as it is remapped/obfuscated in 1.7.10.
       // Using the singleton is stable in both dev and production.
       EntityPlayer player = Minecraft.getMinecraft().thePlayer;
-      if (!player.capabilities.isCreativeMode && !ModConfig.backpackStorage) {
-         ItemStack backpack = com.voidsrift.riftflux.vortex.item.ItemBackpack.getEquippedBackpack(player);
-         if (backpack != null && !ContainerHelper.getBackpackInventory(backpack).isEmpty() && slot.getHasStack() && slot.getStack() == backpack) {
+      if (!player.capabilities.isCreativeMode && !ModConfig.rucksackStorage) {
+         ItemStack rucksack = com.voidsrift.riftflux.vortex.item.ItemRucksack.getEquippedRucksack(player);
+         if (rucksack != null && !ContainerHelper.getRucksackInventory(rucksack).isEmpty() && slot.getHasStack() && slot.getStack() == rucksack) {
             ci.cancel();
          }
       }

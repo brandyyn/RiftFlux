@@ -6,8 +6,8 @@ import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import com.voidsrift.riftflux.vortex.item.ModItems;
-import com.voidsrift.riftflux.vortex.lib.container.ContainerBackpack;
-import com.voidsrift.riftflux.vortex.lib.container.InventoryBackpack;
+import com.voidsrift.riftflux.vortex.lib.container.ContainerRucksack;
+import com.voidsrift.riftflux.vortex.lib.container.InventoryRucksack;
 import com.voidsrift.riftflux.vortex.lib.helper.ContainerHelper;
 import makamys.satchels.inventory.ContainerSatchels;
 import org.spongepowered.asm.mixin.Mixin;
@@ -16,37 +16,37 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(EntityItem.class)
-public abstract class MixinEntityItemBackpackPickup {
+public abstract class MixinEntityItemRucksackPickup {
 
     @Inject(
             method = "onCollideWithPlayer(Lnet/minecraft/entity/player/EntityPlayer;)V",
             at = @At("RETURN")
     )
-    private void rf$storeInBackpack(EntityPlayer player, CallbackInfo ci) {
+    private void rf$storeInRucksack(EntityPlayer player, CallbackInfo ci) {
         if (player == null || player.worldObj == null || player.worldObj.isRemote) return;
-        ItemStack equipped = com.voidsrift.riftflux.vortex.item.ItemBackpack.getEquippedBackpack(player);
-        if (equipped == null || equipped.getItem() != ModItems.backpack) return;
+        ItemStack equipped = com.voidsrift.riftflux.vortex.item.ItemRucksack.getEquippedRucksack(player);
+        if (equipped == null || equipped.getItem() != ModItems.rucksack) return;
 
         EntityItem self = (EntityItem) (Object) this;
         if (self.isDead || self.delayBeforeCanPickup > 0) return;
         ItemStack stack = self.getEntityItem();
         if (stack == null || stack.stackSize <= 0) return;
 
-        InventoryBackpack backpack;
-        if (player.openContainer instanceof ContainerBackpack) {
-            backpack = ((ContainerBackpack) player.openContainer).inventoryBackpack;
+        InventoryRucksack rucksack;
+        if (player.openContainer instanceof ContainerRucksack) {
+            rucksack = ((ContainerRucksack) player.openContainer).inventoryRucksack;
         } else if (player.openContainer instanceof ContainerSatchels) {
-            backpack = ((ContainerSatchels) player.openContainer).inventoryBackpack;
-            if (backpack == null) {
-                backpack = ContainerHelper.getBackpackInventory(equipped);
+            rucksack = ((ContainerSatchels) player.openContainer).inventoryRucksack;
+            if (rucksack == null) {
+                rucksack = ContainerHelper.getRucksackInventory(equipped);
             }
         } else {
-            backpack = ContainerHelper.getBackpackInventory(equipped);
+            rucksack = ContainerHelper.getRucksackInventory(equipped);
         }
-        if (backpack == null) return;
+        if (rucksack == null) return;
 
         int before = stack.stackSize;
-        boolean moved = mergeIntoBackpack(backpack, stack);
+        boolean moved = mergeIntoRucksack(rucksack, stack);
         if (moved) {
             player.inventory.markDirty();
             if (player instanceof EntityPlayerMP) {
@@ -64,15 +64,15 @@ public abstract class MixinEntityItemBackpackPickup {
         }
     }
 
-    private static boolean mergeIntoBackpack(InventoryBackpack backpack, ItemStack stack) {
+    private static boolean mergeIntoRucksack(InventoryRucksack rucksack, ItemStack stack) {
         if (stack == null || stack.stackSize <= 0) return false;
         boolean moved = false;
-        int size = backpack.getSizeInventory();
-        int invLimit = backpack.getInventoryStackLimit();
+        int size = rucksack.getSizeInventory();
+        int invLimit = rucksack.getInventoryStackLimit();
 
         if (stack.isStackable()) {
             for (int i = 0; i < size && stack.stackSize > 0; ++i) {
-                ItemStack slot = backpack.getStackInSlot(i);
+                ItemStack slot = rucksack.getStackInSlot(i);
                 if (slot == null) continue;
                 if (slot.getItem() != stack.getItem()) continue;
                 if (slot.getItemDamage() != stack.getItemDamage()) continue;
@@ -89,20 +89,20 @@ public abstract class MixinEntityItemBackpackPickup {
         }
 
         for (int i = 0; i < size && stack.stackSize > 0; ++i) {
-            if (backpack.getStackInSlot(i) != null) continue;
-            if (!backpack.isItemValidForSlot(i, stack)) continue;
+            if (rucksack.getStackInSlot(i) != null) continue;
+            if (!rucksack.isItemValidForSlot(i, stack)) continue;
 
             int max = Math.min(stack.getMaxStackSize(), invLimit);
             int count = Math.min(max, stack.stackSize);
             ItemStack copy = stack.copy();
             copy.stackSize = count;
-            backpack.setInventorySlotContents(i, copy);
+            rucksack.setInventorySlotContents(i, copy);
             stack.stackSize -= count;
             moved = true;
         }
 
         if (moved) {
-            backpack.markDirty();
+            rucksack.markDirty();
         }
         return moved;
     }

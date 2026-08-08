@@ -11,25 +11,25 @@ import net.minecraft.item.ItemStack;
 import net.minecraftforge.oredict.OreDictionary;
 
 /**
- * Minimal port of MCLib's backpack blacklist helper used by Satchels.
+ * Minimal port of MCLib's rucksack blacklist helper used by Satchels.
  */
-public class BackpackConfigHelper {
+public class RucksackConfigHelper {
 
     public static final String CONFIG_DESCRIPTION_SUFFIX =
             "\nEntries use registry names like 'minecraft:stone' or 'modid:item@meta'.\n" +
             "You can also use 'ore:Name' to match an ore dictionary entry.";
 
-    public static final String[] NON_NESTABLE_BACKPACK_BLACKLIST = new String[] {
+    public static final String[] NON_NESTABLE_RUCKSACK_BLACKLIST = new String[] {
             "riftflux:satchel",
             "riftflux:pouch",
             "riftflux:pouch_upgrade",
-            "riftflux:backpack"
+            "riftflux:rucksack"
     };
 
     private final List<Entry> entries;
     private final Set<String> rawEntries;
 
-    public BackpackConfigHelper(List<String> blacklist) {
+    public RucksackConfigHelper(List<String> blacklist) {
         if(blacklist == null) {
             blacklist = Collections.emptyList();
         }

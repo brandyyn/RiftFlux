@@ -39,6 +39,7 @@ public class ItemPouch extends ItemEquippable implements IBaubleExpanded, IBaubl
     public static final Predicate<ItemStack> acceptedContentsPredicate = (stack) -> stack != null && stack.getItem() instanceof ItemPouchUpgrade;
     
     public static IIcon emptyIcon;
+    private IIcon overlayIcon;
     
     public ItemPouch() {
         setMaxStackSize(1);
@@ -50,7 +51,23 @@ public class ItemPouch extends ItemEquippable implements IBaubleExpanded, IBaubl
    @SideOnly(Side.CLIENT)
    public void registerIcons(IIconRegister iconRegister) {
        super.itemIcon = iconRegister.registerIcon("satchels:pouch");
+       overlayIcon = iconRegister.registerIcon("satchels:pouch_overlay");
        emptyIcon = iconRegister.registerIcon("satchels:empty_equipment_slot_pouch");
+   }
+
+   @SideOnly(Side.CLIENT)
+   public boolean requiresMultipleRenderPasses() {
+       return true;
+   }
+
+   @SideOnly(Side.CLIENT)
+   public IIcon getIconFromDamageForRenderPass(int damage, int pass) {
+       return pass == 0 ? itemIcon : overlayIcon;
+   }
+
+   @Override
+   protected int getDefaultColor() {
+       return ConfigSatchels.pouchBgColorRgb;
    }
    
    public static IInventory getInventory(ItemStack stack, World world) {

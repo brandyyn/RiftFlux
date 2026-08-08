@@ -20,7 +20,7 @@ import org.lwjgl.opengl.GL11;
 @SideOnly(Side.CLIENT)
 public class GuiChestGeneric extends GuiContainer
 {
-    protected static final ResourceLocation chestGenericTexture = new ResourceLocation("satchels", "textures/gui/container/chest_generic.png");
+    protected static final ResourceLocation chestGenericTexture = new ResourceLocation("textures/gui/container/generic_54.png");
     
     private IInventory upperChestInventory;
     private IInventory lowerChestInventory;
@@ -67,10 +67,19 @@ public class GuiChestGeneric extends GuiContainer
         int slotStartX = this.inventorySlots.getSlot(0).xDisplayPosition;
         
         for(int row = 0; row < Math.ceil(lowerChestInventory.getSizeInventory() / (float)rowSize); row++) {
-            this.drawTexturedModalRect(k, l + 17 + row * 18, 0, 133, this.xSize, 18);
-            
-            this.drawTexturedModalRect(k + slotStartX - 1, l + 17 + row * 18, 7, 19, rowSize * 18, 18);
+            int rowY = l + 17 + row * 18;
+            int slotsX = k + slotStartX - 1;
+            this.drawTexturedModalRect(k, rowY, 0, 17, 7, 18);
+            for (int x = k + 7; x < slotsX; x++) {
+                this.drawTexturedModalRect(x, rowY, 6, 17, 1, 18);
+            }
+            this.drawTexturedModalRect(slotsX, rowY, 7, 17, rowSize * 18, 18);
+            int slotsEnd = slotsX + rowSize * 18;
+            for (int x = slotsEnd; x < k + 169; x++) {
+                this.drawTexturedModalRect(x, rowY, 169, 17, 1, 18);
+            }
+            this.drawTexturedModalRect(k + 169, rowY, 169, 17, 7, 18);
         }
-        this.drawTexturedModalRect(k, l + this.inventoryRows * 18 + 17, 0, 37, this.xSize, 96);
+        this.drawTexturedModalRect(k, l + this.inventoryRows * 18 + 17, 0, 126, this.xSize, 96);
     }
 }

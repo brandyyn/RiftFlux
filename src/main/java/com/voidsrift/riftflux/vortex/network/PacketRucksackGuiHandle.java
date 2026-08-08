@@ -12,19 +12,19 @@ import net.minecraft.world.World;
 import net.minecraftforge.common.DimensionManager;
 import com.voidsrift.riftflux.riftflux;
 import com.voidsrift.riftflux.vortex.item.ModItems;
-import com.voidsrift.riftflux.vortex.lib.container.ContainerBackpack;
+import com.voidsrift.riftflux.vortex.lib.container.ContainerRucksack;
 import com.voidsrift.riftflux.vortex.lib.helper.ItemHelper;
 import com.voidsrift.riftflux.vortex.proxy.GuiProxy;
 
-public class PacketBackpackGuiHandle implements IMessage, IMessageHandler<PacketBackpackGuiHandle, IMessage> {
+public class PacketRucksackGuiHandle implements IMessage, IMessageHandler<PacketRucksackGuiHandle, IMessage> {
    private int dim;
    private int playerID;
    private boolean open;
 
-   public PacketBackpackGuiHandle() {
+   public PacketRucksackGuiHandle() {
    }
 
-   public PacketBackpackGuiHandle(EntityPlayer player, boolean open) {
+   public PacketRucksackGuiHandle(EntityPlayer player, boolean open) {
       this.dim = player.worldObj.provider.dimensionId;
       this.playerID = player.getEntityId();
       this.open = open;
@@ -42,45 +42,45 @@ public class PacketBackpackGuiHandle implements IMessage, IMessageHandler<Packet
       buf.writeBoolean(this.open);
    }
 
-   public IMessage onMessage(PacketBackpackGuiHandle message, MessageContext ctx) {
+   public IMessage onMessage(PacketRucksackGuiHandle message, MessageContext ctx) {
       World world = DimensionManager.getWorld(message.dim);
       if (world != null && (ctx.getServerHandler().playerEntity == null || ctx.getServerHandler().playerEntity.getEntityId() == message.playerID)) {
          Entity entity = world.getEntityByID(message.playerID);
          if (entity != null && entity instanceof EntityPlayer) {
             EntityPlayer player = (EntityPlayer)entity;
             if (message.open) {
-               ItemStack armor = com.voidsrift.riftflux.vortex.item.ItemBackpack.getEquippedBackpack(player);
-               if (armor != null && armor.getItem() == ModItems.backpack) {
+               ItemStack armor = com.voidsrift.riftflux.vortex.item.ItemRucksack.getEquippedRucksack(player);
+               if (armor != null && armor.getItem() == ModItems.rucksack) {
                   try {
                      NBTTagCompound tag = armor.getTagCompound();
                         if (tag == null) {
                            tag = new NBTTagCompound();
                            armor.setTagCompound(tag);
                         }
-                        if (!tag.hasKey("backpackGuiId", 3)) {
+                        if (!tag.hasKey("rucksackGuiId", 3)) {
                            int id = new java.util.Random().nextInt();
-                           tag.setInteger("backpackGuiId", id);
+                           tag.setInteger("rucksackGuiId", id);
                            if (player instanceof net.minecraft.entity.player.EntityPlayerMP) {
                               net.minecraft.entity.player.EntityPlayerMP mp = (net.minecraft.entity.player.EntityPlayerMP) player;
-                              ModPackets.instance.sendTo(new PacketBackpackSync(player, id), mp);
+                              ModPackets.instance.sendTo(new PacketRucksackSync(player, id), mp);
                            }
                         }
                   } catch (Throwable ignored) {
                   }
-                  player.openGui(riftflux.instance, GuiProxy.backpackId, world, 0, 0, 0);
+                  player.openGui(riftflux.instance, GuiProxy.rucksackId, world, 0, 0, 0);
                }
             } else {
-               if (player.openContainer instanceof ContainerBackpack) {
-                  ContainerBackpack containerBackpack = (ContainerBackpack)player.openContainer;
+               if (player.openContainer instanceof ContainerRucksack) {
+                  ContainerRucksack containerRucksack = (ContainerRucksack)player.openContainer;
 
                   for(int i = 0; i < 4; ++i) {
-                     ItemStack itemStack = containerBackpack.craftMatrix.getStackInSlotOnClosing(i);
+                     ItemStack itemStack = containerRucksack.craftMatrix.getStackInSlotOnClosing(i);
                      if (itemStack != null) {
                         player.dropPlayerItemWithRandomChoice(itemStack, false);
                      }
                   }
 
-                  containerBackpack.craftResult.setInventorySlotContents(0, (ItemStack)null);
+                  containerRucksack.craftResult.setInventorySlotContents(0, (ItemStack)null);
                }
 
                player.openContainer = player.inventoryContainer;

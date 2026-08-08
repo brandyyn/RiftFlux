@@ -12,6 +12,31 @@ import net.minecraftforge.event.entity.player.ItemTooltipEvent;
 
 public class ItemEquippable extends Item implements TooltippedItem {
 
+    protected int getDefaultColor() {
+        return CarrierColor.DEFAULT_COLOR;
+    }
+
+    public boolean hasColor(ItemStack stack) {
+        return CarrierColor.hasColor(stack);
+    }
+
+    public int getColor(ItemStack stack) {
+        return CarrierColor.getColor(stack, getDefaultColor());
+    }
+
+    public void setColor(ItemStack stack, int color) {
+        CarrierColor.setColor(stack, color);
+    }
+
+    public void removeColor(ItemStack stack) {
+        CarrierColor.removeColor(stack);
+    }
+
+    @Override
+    public int getColorFromItemStack(ItemStack stack, int renderPass) {
+        return renderPass == 0 ? getColor(stack) : 0xFFFFFF;
+    }
+
     @Override
     public void getTooltips(List<String> linesNormal, List<String> linesDetails, ItemTooltipEvent event) {
         // No extra hints; equip via Baubles slots.

@@ -22,12 +22,13 @@ public final class BaublesCompat {
 
     public static final String TYPE_SATCHEL = "satchel";
     public static final String TYPE_POUCH = "pouch";
-    public static final String TYPE_BACKPACK = "backpack";
+    public static final String TYPE_RUCKSACK = "rucksack";
 
     public static final String ITEM_EYEBONE = "chester:eyebone";
-    public static final String ITEM_BACKPACK = "riftflux:backpack";
+    public static final String ITEM_RUCKSACK = "riftflux:rucksack";
     public static final String ITEM_SATCHEL = "riftflux:satchel";
     public static final String ITEM_POUCH = "riftflux:pouch";
+    private static final String[] RUCKSACK_COMPAT_TYPES = {TYPE_RUCKSACK, "backpack"};
 
     private static boolean slotsRegistered = false;
     private static Map<String, String[]> itemSlotMappings;
@@ -51,6 +52,9 @@ public final class BaublesCompat {
                     && (!ModConfig.enableChesterModule || !ModConfig.enableChesterBaubleSlot)) {
                 continue;
             }
+            if (TYPE_RUCKSACK.equals(definition.type) && !ModConfig.rucksackBaubleEnabled) {
+                continue;
+            }
             tryRegister(definition.type, definition.count);
         }
     }
@@ -59,9 +63,12 @@ public final class BaublesCompat {
         if (itemSlotMappings == null) {
             parseItemSlotMappings();
         }
-        String[] configured = itemSlotMappings.get(normalize(itemId));
-        String[] result = configured != null ? configured : defaults;
-        return result == null ? new String[0] : result;
+        String[] configured = itemSlotMappings.get(normalizeItemId(itemId));
+        if (configured != null) return configured;
+        if (defaults == null) return new String[0];
+        return ITEM_RUCKSACK.equals(normalizeItemId(itemId)) && contains(defaults, TYPE_RUCKSACK)
+                ? RUCKSACK_COMPAT_TYPES
+                : defaults;
     }
 
     public static boolean equipToFirstEmpty(EntityPlayer player, ItemStack stack, String[] types) {
@@ -152,15 +159,18 @@ public final class BaublesCompat {
                     Satchels.LOGGER.warn("Ignoring invalid Bauble item slot mapping: {}", entry);
                     continue;
                 }
-                String itemId = normalize(entry.substring(0, equals));
+                String itemId = normalizeItemId(entry.substring(0, equals));
                 String value = entry.substring(equals + 1);
                 List<String> types = new ArrayList<String>();
                 Set<String> unique = new HashSet<String>();
                 for (String rawType : value.split(",")) {
-                    String type = normalize(rawType);
+                    String type = normalizeType(rawType);
                     if (!type.isEmpty() && unique.add(type)) {
                         types.add(type);
                     }
+                }
+                if (ITEM_RUCKSACK.equals(itemId) && unique.contains(TYPE_RUCKSACK)) {
+                    types.add("backpack");
                 }
                 parsed.put(itemId, types.toArray(new String[types.size()]));
             }
@@ -175,7 +185,7 @@ public final class BaublesCompat {
             Satchels.LOGGER.warn("Ignoring invalid custom Bauble slot definition: {}", entry);
             return null;
         }
-        String type = normalize(entry.substring(0, equals));
+        String type = normalizeType(entry.substring(0, equals));
         try {
             int count = Integer.parseInt(entry.substring(equals + 1).trim());
             if (type.isEmpty() || count <= 0) throw new NumberFormatException();
@@ -188,6 +198,23 @@ public final class BaublesCompat {
 
     private static String normalize(String value) {
         return value == null ? "" : value.trim().toLowerCase(Locale.ROOT);
+    }
+
+    private static String normalizeItemId(String value) {
+        String normalized = normalize(value);
+        return "riftflux:backpack".equals(normalized) ? ITEM_RUCKSACK : normalized;
+    }
+
+    private static String normalizeType(String value) {
+        String normalized = normalize(value);
+        return "backpack".equals(normalized) ? TYPE_RUCKSACK : normalized;
+    }
+
+    private static boolean contains(String[] values, String expected) {
+        for (String value : values) {
+            if (expected.equals(value)) return true;
+        }
+        return false;
     }
 
     private static final class CustomSlotDefinition {

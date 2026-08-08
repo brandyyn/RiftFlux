@@ -4,7 +4,7 @@ import cpw.mods.fml.common.registry.GameRegistry;
 import java.util.HashMap;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
-import com.voidsrift.riftflux.vortex.lib.container.InventoryBackpack;
+import com.voidsrift.riftflux.vortex.lib.container.InventoryRucksack;
 import com.voidsrift.riftflux.vortex.lib.container.InventoryGluttonyCharm;
 import com.voidsrift.riftflux.vortex.lib.container.InventoryToolbelt;
 
@@ -13,15 +13,15 @@ public class ContainerHelper {
    public static final int toolbeltInsert = 1;
    public static final int toolbeltSwap = 2;
    private static Item toolbelt;
-   private static Item backpack;
+   private static Item rucksack;
    private static Item focusPouch;
    private static HashMap<Item, String> containers = new HashMap();
 
    public static final void init() {
       toolbelt = GameRegistry.findItem("riftflux", "toolbelt");
       containers.put(toolbelt, "Toolbelt");
-      backpack = GameRegistry.findItem("riftflux", "backpack");
-      containers.put(backpack, "Backpack");
+      rucksack = GameRegistry.findItem("riftflux", "rucksack");
+      containers.put(rucksack, "Rucksack");
       focusPouch = GameRegistry.findItem("Thaumcraft", "FocusPouch");
       containers.put(focusPouch, "Inventory");
    }
@@ -34,8 +34,8 @@ public class ContainerHelper {
       return new InventoryToolbelt(stack);
    }
 
-   public static InventoryBackpack getBackpackInventory(ItemStack stack) {
-      return new InventoryBackpack(stack);
+   public static InventoryRucksack getRucksackInventory(ItemStack stack) {
+      return new InventoryRucksack(stack);
    }
 
    public static InventoryGluttonyCharm getGluttonyCharmInventory(ItemStack stack) {

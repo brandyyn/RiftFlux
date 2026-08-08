@@ -3,13 +3,38 @@ package com.voidsrift.riftflux.vortex.event;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
+import net.minecraft.init.Blocks;
 import net.minecraftforge.event.AnvilUpdateEvent;
 import net.minecraftforge.event.entity.player.AnvilRepairEvent;
+import net.minecraftforge.event.entity.player.PlayerInteractEvent;
+import com.voidsrift.riftflux.vortex.item.ItemRucksack;
 import com.voidsrift.riftflux.vortex.item.ModItems;
-import com.voidsrift.riftflux.vortex.lib.container.InventoryBackpack;
+import com.voidsrift.riftflux.vortex.lib.container.InventoryRucksack;
 import com.voidsrift.riftflux.vortex.lib.helper.ContainerHelper;
+import makamys.satchels.item.CarrierColor;
+import makamys.satchels.item.ItemEquippable;
 
 public class CraftingEventHandler {
+   @SubscribeEvent
+   public void onCarrierWashed(PlayerInteractEvent event) {
+      if (event.action != PlayerInteractEvent.Action.RIGHT_CLICK_BLOCK
+            || event.world.getBlock(event.x, event.y, event.z) != Blocks.cauldron) {
+         return;
+      }
+      ItemStack held = event.entityPlayer.getHeldItem();
+      if (held == null || !(held.getItem() instanceof ItemEquippable || held.getItem() instanceof ItemRucksack)
+            || !CarrierColor.hasColor(held)) {
+         return;
+      }
+      int waterLevel = event.world.getBlockMetadata(event.x, event.y, event.z);
+      if (waterLevel <= 0) return;
+      if (!event.world.isRemote) {
+         CarrierColor.removeColor(held);
+         event.world.setBlockMetadataWithNotify(event.x, event.y, event.z, waterLevel - 1, 2);
+      }
+      event.setCanceled(true);
+   }
+
    @SubscribeEvent
    public void onAnvilUpdate(AnvilUpdateEvent event) {
       ItemStack leftInput = event.left;
@@ -34,14 +59,14 @@ public class CraftingEventHandler {
       EntityPlayer player = event.entityPlayer;
       ItemStack leftInput = event.left;
       ItemStack rightInput = event.right;
-      if (!player.worldObj.isRemote && leftInput != null && rightInput != null && leftInput.getItem() == ModItems.backpack) {
-         InventoryBackpack inventoryBackpack = ContainerHelper.getBackpackInventory(leftInput);
+      if (!player.worldObj.isRemote && leftInput != null && rightInput != null && leftInput.getItem() == ModItems.rucksack) {
+         InventoryRucksack inventoryRucksack = ContainerHelper.getRucksackInventory(leftInput);
 
-         for(int i = 0; i < inventoryBackpack.getSizeInventory(); ++i) {
-            ItemStack itemStack = inventoryBackpack.getStackInSlot(i);
+         for(int i = 0; i < inventoryRucksack.getSizeInventory(); ++i) {
+            ItemStack itemStack = inventoryRucksack.getStackInSlot(i);
             if (itemStack != null) {
                player.entityDropItem(itemStack.copy(), 0.0F);
-               inventoryBackpack.setInventorySlotContents(i, (ItemStack)null);
+               inventoryRucksack.setInventorySlotContents(i, (ItemStack)null);
             }
          }
       }
