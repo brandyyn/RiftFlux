@@ -5,10 +5,10 @@ import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.util.EnumChatFormatting;
+import net.minecraft.util.StringUtils;
 import net.minecraftforge.event.entity.player.ItemTooltipEvent;
 
 import java.util.List;
-import java.util.Locale;
 import java.util.regex.Pattern;
 
 public class RiftExplorerDurabilityTooltipHandler {
@@ -42,7 +42,7 @@ public class RiftExplorerDurabilityTooltipHandler {
                 if (!(lineObj instanceof String)) {
                     continue;
                 }
-                String line = stripFormatting((String) lineObj).trim().toLowerCase(Locale.ROOT);
+                String line = stripFormatting((String) lineObj).trim();
                 if (DURABILITY_PATTERN.matcher(line).matches()) {
                     return;
                 }
@@ -79,6 +79,6 @@ public class RiftExplorerDurabilityTooltipHandler {
         if (text == null) {
             return "";
         }
-        return text.replaceAll("\u00A7[0-9A-FK-ORa-fk-or]", "");
+        return StringUtils.stripControlCodes(text);
     }
 }

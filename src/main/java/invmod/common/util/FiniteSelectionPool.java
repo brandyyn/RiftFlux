@@ -3,17 +3,20 @@ package invmod.common.util;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
+import it.unimi.dsi.fastutil.ints.IntArrayList;
 
 public class FiniteSelectionPool<T> implements ISelect<T> {
-	private List<Pair<ISelect<T>, Integer>> currentPool;
-	private List<Integer> originalPool;
+	private List<ISelect<T>> selections;
+	private IntArrayList currentAmounts;
+	private IntArrayList originalAmounts;
 	private int totalAmount;
 	private int originalAmount;
 	private Random rand;
 
 	public FiniteSelectionPool() {
-		this.currentPool = new ArrayList();
-		this.originalPool = new ArrayList();
+		this.selections = new ArrayList<ISelect<T>>();
+		this.currentAmounts = new IntArrayList();
+		this.originalAmounts = new IntArrayList();
 		this.totalAmount = 0;
 		this.rand = new Random();
 	}
@@ -24,8 +27,9 @@ public class FiniteSelectionPool<T> implements ISelect<T> {
 	}
 
 	public void addEntry(ISelect<T> entry, int amount) {
-		this.currentPool.add(new Pair(entry, Integer.valueOf(amount)));
-		this.originalPool.add(Integer.valueOf(amount));
+		this.selections.add(entry);
+		this.currentAmounts.add(amount);
+		this.originalAmounts.add(amount);
 		this.originalAmount = (this.totalAmount += amount);
 	}
 
@@ -34,12 +38,12 @@ public class FiniteSelectionPool<T> implements ISelect<T> {
 			regeneratePool();
 		}
 		float r = this.rand.nextInt(this.totalAmount);
-		for (Pair entry : this.currentPool) {
-			int amountLeft = ((Integer) entry.getVal2()).intValue();
+		for (int i = 0; i < this.selections.size(); i++) {
+			int amountLeft = this.currentAmounts.getInt(i);
 			if (r < amountLeft) {
-				entry.setVal2(Integer.valueOf(amountLeft - 1));
+				this.currentAmounts.set(i, amountLeft - 1);
 				this.totalAmount -= 1;
-				return (T) ((ISelect) entry.getVal1()).selectNext();
+				return this.selections.get(i).selectNext();
 			}
 
 			r -= amountLeft;
@@ -50,8 +54,8 @@ public class FiniteSelectionPool<T> implements ISelect<T> {
 
 	public FiniteSelectionPool<T> clone() {
 		FiniteSelectionPool clone = new FiniteSelectionPool();
-		for (int i = 0; i < this.currentPool.size(); i++) {
-			clone.addEntry((ISelect) ((Pair) this.currentPool.get(i)).getVal1(), ((Integer) this.originalPool.get(i)).intValue());
+		for (int i = 0; i < this.selections.size(); i++) {
+			clone.addEntry(this.selections.get(i), this.originalAmounts.getInt(i));
 		}
 
 		return clone;
@@ -62,18 +66,18 @@ public class FiniteSelectionPool<T> implements ISelect<T> {
 	}
 
 	public String toString() {
-		String s = "FiniteSelectionPool@" + Integer.toHexString(hashCode()) + "#Size=" + this.currentPool.size();
-		for (int i = 0; i < this.currentPool.size(); i++) {
-			s = s + "\n\tEntry " + i + "   Amount: " + this.originalPool.get(i);
-			s = s + "\n\t" + ((ISelect) ((Pair) this.currentPool.get(i)).getVal1()).toString();
+		String s = "FiniteSelectionPool@" + Integer.toHexString(hashCode()) + "#Size=" + this.selections.size();
+		for (int i = 0; i < this.selections.size(); i++) {
+			s = s + "\n\tEntry " + i + "   Amount: " + this.originalAmounts.getInt(i);
+			s = s + "\n\t" + this.selections.get(i).toString();
 		}
 		return s;
 	}
 
 	private void regeneratePool() {
 		this.totalAmount = this.originalAmount;
-		for (int i = 0; i < this.currentPool.size(); i++) {
-			((Pair) this.currentPool.get(i)).setVal2(this.originalPool.get(i));
+		for (int i = 0; i < this.selections.size(); i++) {
+			this.currentAmounts.set(i, this.originalAmounts.getInt(i));
 		}
 	}
 }

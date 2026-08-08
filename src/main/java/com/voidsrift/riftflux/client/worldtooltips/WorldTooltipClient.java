@@ -6,7 +6,8 @@ import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import it.unimi.dsi.fastutil.objects.Reference2IntOpenHashMap;
-import java.util.HashMap;
+import it.unimi.dsi.fastutil.objects.Reference2ObjectOpenHashMap;
+import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
 import java.util.Locale;
 import java.util.Map;
 import net.minecraft.item.Item;
@@ -15,7 +16,9 @@ import net.minecraftforge.common.MinecraftForge;
 
 @SideOnly(Side.CLIENT)
 public final class WorldTooltipClient {
-    private static final Map<String, String> ITEM_ID_TO_MOD_NAME = new HashMap<String, String>();
+    private static final Map<String, String> ITEM_ID_TO_MOD_NAME = new Object2ObjectOpenHashMap<String, String>();
+    private static final Reference2ObjectOpenHashMap<Item, String> ITEM_TO_MOD_NAME =
+            new Reference2ObjectOpenHashMap<Item, String>();
     private static final Reference2IntOpenHashMap<EnumChatFormatting> RARITY_COLOR_CODES =
             new Reference2IntOpenHashMap<EnumChatFormatting>();
     private static final WorldTooltipRenderHandler RENDER_HANDLER = new WorldTooltipRenderHandler();
@@ -47,6 +50,10 @@ public final class WorldTooltipClient {
         if (item == null) {
             return "Unknown";
         }
+        String cached = ITEM_TO_MOD_NAME.get(item);
+        if (cached != null) {
+            return cached;
+        }
 
         String fullName = Item.itemRegistry.getNameForObject(item);
         if (fullName == null) {
@@ -55,6 +62,7 @@ public final class WorldTooltipClient {
 
         int separator = fullName.indexOf(':');
         if (separator <= 0) {
+            ITEM_TO_MOD_NAME.put(item, fullName);
             return fullName;
         }
 
@@ -65,6 +73,7 @@ public final class WorldTooltipClient {
             modName = prettifyModId(modId);
             ITEM_ID_TO_MOD_NAME.put(lowercaseModId, modName);
         }
+        ITEM_TO_MOD_NAME.put(item, modName);
         return modName;
     }
 
@@ -106,22 +115,22 @@ public final class WorldTooltipClient {
     }
 
     private static void populateRarityColors() {
-        RARITY_COLOR_CODES.put(EnumChatFormatting.BLACK, Integer.valueOf(0x000000));
-        RARITY_COLOR_CODES.put(EnumChatFormatting.DARK_BLUE, Integer.valueOf(0x0000AA));
-        RARITY_COLOR_CODES.put(EnumChatFormatting.DARK_GREEN, Integer.valueOf(0x00AA00));
-        RARITY_COLOR_CODES.put(EnumChatFormatting.DARK_AQUA, Integer.valueOf(0x00AAAA));
-        RARITY_COLOR_CODES.put(EnumChatFormatting.DARK_RED, Integer.valueOf(0xAA0000));
-        RARITY_COLOR_CODES.put(EnumChatFormatting.DARK_PURPLE, Integer.valueOf(0xAA00AA));
-        RARITY_COLOR_CODES.put(EnumChatFormatting.GOLD, Integer.valueOf(0xFFAA00));
-        RARITY_COLOR_CODES.put(EnumChatFormatting.GRAY, Integer.valueOf(0xAAAAAA));
-        RARITY_COLOR_CODES.put(EnumChatFormatting.DARK_GRAY, Integer.valueOf(0x555555));
-        RARITY_COLOR_CODES.put(EnumChatFormatting.BLUE, Integer.valueOf(0x5555FF));
-        RARITY_COLOR_CODES.put(EnumChatFormatting.GREEN, Integer.valueOf(0x55FF55));
-        RARITY_COLOR_CODES.put(EnumChatFormatting.AQUA, Integer.valueOf(0x55FFFF));
-        RARITY_COLOR_CODES.put(EnumChatFormatting.RED, Integer.valueOf(0xFF5555));
-        RARITY_COLOR_CODES.put(EnumChatFormatting.LIGHT_PURPLE, Integer.valueOf(0xFF55FF));
-        RARITY_COLOR_CODES.put(EnumChatFormatting.YELLOW, Integer.valueOf(0xFFFF55));
-        RARITY_COLOR_CODES.put(EnumChatFormatting.WHITE, Integer.valueOf(0xFFFFFF));
+        RARITY_COLOR_CODES.put(EnumChatFormatting.BLACK, 0x000000);
+        RARITY_COLOR_CODES.put(EnumChatFormatting.DARK_BLUE, 0x0000AA);
+        RARITY_COLOR_CODES.put(EnumChatFormatting.DARK_GREEN, 0x00AA00);
+        RARITY_COLOR_CODES.put(EnumChatFormatting.DARK_AQUA, 0x00AAAA);
+        RARITY_COLOR_CODES.put(EnumChatFormatting.DARK_RED, 0xAA0000);
+        RARITY_COLOR_CODES.put(EnumChatFormatting.DARK_PURPLE, 0xAA00AA);
+        RARITY_COLOR_CODES.put(EnumChatFormatting.GOLD, 0xFFAA00);
+        RARITY_COLOR_CODES.put(EnumChatFormatting.GRAY, 0xAAAAAA);
+        RARITY_COLOR_CODES.put(EnumChatFormatting.DARK_GRAY, 0x555555);
+        RARITY_COLOR_CODES.put(EnumChatFormatting.BLUE, 0x5555FF);
+        RARITY_COLOR_CODES.put(EnumChatFormatting.GREEN, 0x55FF55);
+        RARITY_COLOR_CODES.put(EnumChatFormatting.AQUA, 0x55FFFF);
+        RARITY_COLOR_CODES.put(EnumChatFormatting.RED, 0xFF5555);
+        RARITY_COLOR_CODES.put(EnumChatFormatting.LIGHT_PURPLE, 0xFF55FF);
+        RARITY_COLOR_CODES.put(EnumChatFormatting.YELLOW, 0xFFFF55);
+        RARITY_COLOR_CODES.put(EnumChatFormatting.WHITE, 0xFFFFFF);
     }
 
     private static String prettifyModId(String modId) {

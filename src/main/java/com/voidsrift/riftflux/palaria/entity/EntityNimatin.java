@@ -1,5 +1,7 @@
 package com.voidsrift.riftflux.palaria.entity;
 
+import com.voidsrift.riftflux.util.CaseInsensitiveString;
+
 import com.voidsrift.riftflux.ModConfig;
 import com.voidsrift.riftflux.net.sync.EntitySyncHelper;
 import com.voidsrift.riftflux.net.sync.IEntitySyncData;
@@ -858,19 +860,22 @@ public class EntityNimatin extends EntityTameable implements IEntitySyncData {
         if (food.isWolfsFavoriteMeat()) {
             return true;
         }
-        String name = (stack.getUnlocalizedName() + " " + stack.getDisplayName()).toLowerCase(java.util.Locale.ROOT);
-        return name.contains("meat")
-                || name.contains("beef")
-                || name.contains("steak")
-                || name.contains("pork")
-                || name.contains("bacon")
-                || name.contains("chicken")
-                || name.contains("mutton")
-                || name.contains("rabbit")
-                || name.contains("venison")
-                || name.contains("turkey")
-                || name.contains("duck")
-                || name.contains("fish");
+        return isMeatName(stack.getUnlocalizedName()) || isMeatName(stack.getDisplayName());
+    }
+
+    private static boolean isMeatName(String name) {
+        return CaseInsensitiveString.contains(name, "meat")
+                || CaseInsensitiveString.contains(name, "beef")
+                || CaseInsensitiveString.contains(name, "steak")
+                || CaseInsensitiveString.contains(name, "pork")
+                || CaseInsensitiveString.contains(name, "bacon")
+                || CaseInsensitiveString.contains(name, "chicken")
+                || CaseInsensitiveString.contains(name, "mutton")
+                || CaseInsensitiveString.contains(name, "rabbit")
+                || CaseInsensitiveString.contains(name, "venison")
+                || CaseInsensitiveString.contains(name, "turkey")
+                || CaseInsensitiveString.contains(name, "duck")
+                || CaseInsensitiveString.contains(name, "fish");
     }
 
     private boolean canHealWithItem(ItemStack stack) {

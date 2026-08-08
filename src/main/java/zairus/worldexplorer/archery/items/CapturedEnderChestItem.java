@@ -1,5 +1,7 @@
 package zairus.worldexplorer.archery.items;
 
+import com.voidsrift.riftflux.util.CaseInsensitiveString;
+
 import com.voidsrift.riftflux.ModConfig;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
@@ -143,12 +145,12 @@ public class CapturedEnderChestItem extends WEItem {
             return true;
         }
 
-        String fullClassName = entity.getClass().getName().toLowerCase(Locale.ROOT);
-        String simpleClassName = entity.getClass().getSimpleName().toLowerCase(Locale.ROOT);
-        return fullClassName.contains(".boss.")
-                || fullClassName.contains(".bosses.")
-                || simpleClassName.contains("boss")
-                || "entityslider".equals(simpleClassName);
+        String fullClassName = entity.getClass().getName();
+        String simpleClassName = entity.getClass().getSimpleName();
+        return CaseInsensitiveString.contains(fullClassName, ".boss.")
+                || CaseInsensitiveString.contains(fullClassName, ".bosses.")
+                || CaseInsensitiveString.contains(simpleClassName, "boss")
+                || "entityslider".equalsIgnoreCase(simpleClassName);
     }
 
     private static boolean isCaptureBlacklisted(EntityLivingBase entity) {

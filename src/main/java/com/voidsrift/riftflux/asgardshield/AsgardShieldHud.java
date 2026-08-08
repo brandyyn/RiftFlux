@@ -1,6 +1,7 @@
 package com.voidsrift.riftflux.asgardshield;
 
 import com.voidsrift.riftflux.ModConfig;
+import com.voidsrift.riftflux.client.ScaledResolutionCache;
 import com.voidsrift.riftflux.dualhotbar.DualHotbarConfig;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import net.minecraft.client.Minecraft;
@@ -64,7 +65,7 @@ public final class AsgardShieldHud extends Gui {
             return;
         }
 
-        ScaledResolution res = new ScaledResolution(mc, mc.displayWidth, mc.displayHeight);
+        ScaledResolution res = event.resolution;
         int width = res.getScaledWidth();
         int height = res.getScaledHeight();
         int hotbarShiftY = getDualHotbarShiftY();

@@ -1,6 +1,7 @@
 package com.voidsrift.riftflux.palaria.client;
 
 import com.voidsrift.riftflux.asgardshield.AsgardShieldHud;
+import com.voidsrift.riftflux.client.ScaledResolutionCache;
 import com.voidsrift.riftflux.dualhotbar.RenderHandler;
 import com.voidsrift.riftflux.net.MsgNimatinJump;
 import com.voidsrift.riftflux.net.RFNetwork;
@@ -135,7 +136,7 @@ public final class NimatinJumpHud extends Gui {
             return;
         }
 
-        ScaledResolution res = new ScaledResolution(mc, mc.displayWidth, mc.displayHeight);
+        ScaledResolution res = event.resolution;
         int width = res.getScaledWidth();
         int x = width / 2 - 91;
         int tooltipTopY = RenderHandler.getHeldItemTooltipTopY(mc, mc.thePlayer);

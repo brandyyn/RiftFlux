@@ -1,5 +1,7 @@
 package com.voidsrift.riftflux.server;
 
+import com.voidsrift.riftflux.util.CaseInsensitiveString;
+
 import com.voidsrift.riftflux.ModConfig;
 import com.voidsrift.riftflux.net.MsgPickup;
 import com.voidsrift.riftflux.net.RFNetwork;
@@ -468,7 +470,7 @@ public final class PickupStarServerEvents {
         } catch (Throwable ignored) {
         }
         if (name == null) return false;
-        String lower = name.toLowerCase(Locale.ROOT);
-        return lower.contains("satchel") || lower.contains("backpack");
+        return CaseInsensitiveString.contains(name, "satchel")
+                || CaseInsensitiveString.contains(name, "backpack");
     }
 }

@@ -1,8 +1,11 @@
 package zairus.worldexplorer.archery.items;
 
+import com.voidsrift.riftflux.util.CaseInsensitiveString;
+
 import com.voidsrift.riftflux.ModConfig;
 import cpw.mods.fml.common.registry.GameData;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
@@ -14,6 +17,7 @@ import net.minecraft.init.Blocks;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.EnumChatFormatting;
+import net.minecraft.util.StringUtils;
 import net.minecraftforge.oredict.OreDictionary;
 
 public final class SlingshotAmmoHelper {
@@ -23,6 +27,24 @@ public final class SlingshotAmmoHelper {
     private static final String ACTION_TELEPORT = "teleport";
     private static final String ACTION_ENDER_PEARL = "enderpearl";
     private static final String ACTION_SWAP = "swap";
+    private static final SpecialAmmoBehavior RELEASE_BEHAVIOR =
+            new SpecialAmmoBehavior(0.0D, 0.0f, 0.0f, ACTION_RELEASE);
+    private static volatile boolean exactAmmoCacheInitialized;
+    private static volatile String[] exactAmmoConfig;
+    private static volatile Item exactAmmoPebble;
+    private static volatile List<AmmoEntry> exactAmmoEntries = Collections.emptyList();
+    private static volatile boolean specialAmmoCacheInitialized;
+    private static volatile String[] specialAmmoConfig;
+    private static volatile List<SpecialAmmoEntry> specialAmmoEntries = Collections.emptyList();
+    private static volatile boolean mobAmmoCacheInitialized;
+    private static volatile String[] mobAmmoConfig;
+    private static volatile List<MobAmmoEntry> mobAmmoEntries = Collections.emptyList();
+    private static volatile boolean oreNameCacheInitialized;
+    private static volatile String[] oreNameConfig;
+    private static volatile Set<String> acceptedOreNames = Collections.emptySet();
+    private static volatile boolean disabledAmmoCacheInitialized;
+    private static volatile String[] disabledAmmoConfig;
+    private static volatile List<AmmoMatcher> disabledAmmoMatchers = Collections.emptyList();
 
     private SlingshotAmmoHelper() {
     }
@@ -42,19 +64,16 @@ public final class SlingshotAmmoHelper {
     public static boolean isValidAmmoStack(ItemStack stack) {
         return stack != null && stack.getItem() != null && stack.stackSize > 0
                 && !isDisabledAmmoStack(stack)
-                && (matchesExactAmmo(stack) || matchesOreDictionaryAmmo(stack) || getSpecialBehavior(stack) != null);
+                && (matchesExactAmmo(stack) || matchesOreDictionaryAmmo(stack) || getSpecialBehaviorUnchecked(stack) != null);
     }
 
     public static boolean isDisabledAmmoStack(ItemStack stack) {
         if (stack == null || stack.getItem() == null || stack.stackSize <= 0) {
             return false;
         }
-        String[] configured = ModConfig.riftExplorerSlingshotDisabledAmmoItems;
-        if (configured == null || configured.length == 0) {
-            return false;
-        }
-        for (int i = 0; i < configured.length; i++) {
-            if (matchesConfiguredAmmoMatcher(stack, configured[i])) {
+        List<AmmoMatcher> matchers = getDisabledAmmoMatchers();
+        for (int i = 0; i < matchers.size(); i++) {
+            if (matchers.get(i).matches(stack)) {
                 return true;
             }
         }
@@ -81,7 +100,7 @@ public final class SlingshotAmmoHelper {
         if (stack == null || stack.getItem() == null || stack.stackSize <= 0 || isDisabledAmmoStack(stack)) {
             return false;
         }
-        SpecialAmmoBehavior behavior = getSpecialBehavior(stack);
+        SpecialAmmoBehavior behavior = getSpecialBehaviorUnchecked(stack);
         if (behavior != null) {
             return !behavior.isCapture();
         }
@@ -124,8 +143,12 @@ public final class SlingshotAmmoHelper {
         if (isDisabledAmmoStack(stack)) {
             return null;
         }
+        return getSpecialBehaviorUnchecked(stack);
+    }
+
+    private static SpecialAmmoBehavior getSpecialBehaviorUnchecked(ItemStack stack) {
         if (stack.getItem() == WEArcheryItems.captured_ender_chest && CapturedEnderChestItem.hasCapturedEntity(stack)) {
-            return new SpecialAmmoBehavior(0.0D, 0.0f, 0.0f, ACTION_RELEASE);
+            return RELEASE_BEHAVIOR;
         }
         List<SpecialAmmoEntry> entries = getSpecialAmmoEntries();
         for (int i = 0; i < entries.size(); i++) {
@@ -143,7 +166,7 @@ public final class SlingshotAmmoHelper {
         }
 
         addTooltipLine(tooltip, EnumChatFormatting.GRAY + "Slingshot Ammo");
-        SpecialAmmoBehavior behavior = getSpecialBehavior(stack);
+        SpecialAmmoBehavior behavior = getSpecialBehaviorUnchecked(stack);
         if (behavior == null) {
             if (ModConfig.riftExplorerSlingshotBaseDamage > 0.0F) {
                 addTooltipLine(tooltip, EnumChatFormatting.GRAY + "Base damage: " + formatNumber(ModConfig.riftExplorerSlingshotBaseDamage));
@@ -179,37 +202,7 @@ public final class SlingshotAmmoHelper {
         if (player == null || player.inventory == null || player.inventory.mainInventory == null) {
             return null;
         }
-        int[] searchOrder = getAmmoSearchOrder(player);
-        for (int orderIndex = 0; orderIndex < searchOrder.length; orderIndex++) {
-            int i = searchOrder[orderIndex];
-            ItemStack stack = player.inventory.mainInventory[i];
-            if (!isValidAmmoStack(stack)) {
-                continue;
-            }
-            ItemStack selected = stack.copy();
-            selected.stackSize = 1;
-            if (consume) {
-                stack.stackSize--;
-                if (stack.stackSize <= 0) {
-                    player.inventory.mainInventory[i] = null;
-                }
-                player.inventory.markDirty();
-            }
-            return new AmmoSelection(selected, getSpecialBehavior(selected));
-        }
-        return null;
-    }
-
-    private static int[] getAmmoSearchOrder(EntityPlayer player) {
-        int inventorySize = player == null || player.inventory == null || player.inventory.mainInventory == null
-                ? 0
-                : player.inventory.mainInventory.length;
-        int[] order = new int[inventorySize];
-        if (inventorySize <= 0) {
-            return order;
-        }
-
-        int index = 0;
+        int inventorySize = player.inventory.mainInventory.length;
         int hotbarSize = Math.min(9, inventorySize);
         int heldSlot = player.inventory.currentItem;
         if (heldSlot < 0 || heldSlot >= hotbarSize) {
@@ -217,15 +210,33 @@ public final class SlingshotAmmoHelper {
         }
 
         for (int offset = 1; offset < hotbarSize; offset++) {
-            order[index++] = (heldSlot + offset) % hotbarSize;
+            AmmoSelection selection = selectAmmoFromSlot(player, (heldSlot + offset) % hotbarSize, consume);
+            if (selection != null) return selection;
         }
 
         for (int slot = hotbarSize; slot < inventorySize; slot++) {
-            order[index++] = slot;
+            AmmoSelection selection = selectAmmoFromSlot(player, slot, consume);
+            if (selection != null) return selection;
         }
 
-        order[index] = heldSlot;
-        return order;
+        return hotbarSize == 0 ? null : selectAmmoFromSlot(player, heldSlot, consume);
+    }
+
+    private static AmmoSelection selectAmmoFromSlot(EntityPlayer player, int slot, boolean consume) {
+        ItemStack stack = player.inventory.mainInventory[slot];
+        if (!isValidAmmoStack(stack)) {
+            return null;
+        }
+        ItemStack selected = stack.copy();
+        selected.stackSize = 1;
+        if (consume) {
+            stack.stackSize--;
+            if (stack.stackSize <= 0) {
+                player.inventory.mainInventory[slot] = null;
+            }
+            player.inventory.markDirty();
+        }
+        return new AmmoSelection(selected, getSpecialBehaviorUnchecked(selected));
     }
 
     private static boolean matchesExactAmmo(ItemStack stack) {
@@ -246,8 +257,12 @@ public final class SlingshotAmmoHelper {
         int[] oreIds = OreDictionary.getOreIDs(stack);
         for (int i = 0; i < oreIds.length; i++) {
             String oreName = OreDictionary.getOreName(oreIds[i]);
-            if (oreName != null && acceptedNames.contains(oreName.toLowerCase(Locale.ROOT))) {
-                return true;
+            if (oreName != null) {
+                for (String acceptedName : acceptedNames) {
+                    if (oreName.equalsIgnoreCase(acceptedName)) {
+                        return true;
+                    }
+                }
             }
         }
         return false;
@@ -314,18 +329,31 @@ public final class SlingshotAmmoHelper {
     }
 
     private static List<MobAmmoEntry> getConfiguredMobAmmoEntries() {
-        List<MobAmmoEntry> entries = new ArrayList<MobAmmoEntry>();
         String[] configured = ModConfig.riftExplorerSlingshotSkeletonAmmoEntries;
-        if (configured == null) {
-            return entries;
+        if (mobAmmoCacheInitialized && configured == mobAmmoConfig) {
+            return mobAmmoEntries;
         }
-        for (int i = 0; i < configured.length; i++) {
-            MobAmmoEntry entry = MobAmmoEntry.parse(configured[i]);
-            if (entry != null && entry.toStack() != null) {
-                entries.add(entry);
+        mobAmmoCacheInitialized = false;
+        return rebuildMobAmmoEntries(configured);
+    }
+
+    private static synchronized List<MobAmmoEntry> rebuildMobAmmoEntries(String[] configured) {
+        if (mobAmmoCacheInitialized && configured == mobAmmoConfig) {
+            return mobAmmoEntries;
+        }
+        List<MobAmmoEntry> entries = new ArrayList<MobAmmoEntry>();
+        if (configured != null) {
+            for (int i = 0; i < configured.length; i++) {
+                MobAmmoEntry entry = MobAmmoEntry.parse(configured[i]);
+                if (entry != null) {
+                    entries.add(entry);
+                }
             }
         }
-        return entries;
+        mobAmmoEntries = Collections.unmodifiableList(entries);
+        mobAmmoConfig = configured;
+        mobAmmoCacheInitialized = true;
+        return mobAmmoEntries;
     }
 
     private static void addMobAmmoCandidate(List<ItemStack> candidates, Set<String> keys, ItemStack stack) {
@@ -368,7 +396,7 @@ public final class SlingshotAmmoHelper {
         String[] available = OreDictionary.getOreNames();
         for (int i = 0; i < available.length; i++) {
             String candidate = available[i];
-            if (candidate != null && normalizeOreName(candidate).equals(normalized)) {
+            if (candidate != null && candidate.equalsIgnoreCase(normalized)) {
                 return candidate;
             }
         }
@@ -376,16 +404,27 @@ public final class SlingshotAmmoHelper {
     }
 
     private static List<AmmoEntry> getExactAmmoEntries() {
-        List<AmmoEntry> entries = new ArrayList<AmmoEntry>();
         String[] configured = ModConfig.riftExplorerSlingshotAmmoItems;
-        if (configured == null) {
-            configured = new String[0];
+        if (exactAmmoCacheInitialized && configured == exactAmmoConfig
+                && exactAmmoPebble == WEArcheryItems.pebble) {
+            return exactAmmoEntries;
         }
+        exactAmmoCacheInitialized = false;
+        return rebuildExactAmmoEntries(configured);
+    }
 
-        for (int i = 0; i < configured.length; i++) {
-            AmmoEntry entry = AmmoEntry.parse(configured[i]);
-            if (entry != null) {
-                entries.add(entry);
+    private static synchronized List<AmmoEntry> rebuildExactAmmoEntries(String[] configured) {
+        if (exactAmmoCacheInitialized && configured == exactAmmoConfig
+                && exactAmmoPebble == WEArcheryItems.pebble) {
+            return exactAmmoEntries;
+        }
+        List<AmmoEntry> entries = new ArrayList<AmmoEntry>();
+        if (configured != null) {
+            for (int i = 0; i < configured.length; i++) {
+                AmmoEntry entry = AmmoEntry.parse(configured[i]);
+                if (entry != null) {
+                    entries.add(entry);
+                }
             }
         }
 
@@ -395,27 +434,55 @@ public final class SlingshotAmmoHelper {
             }
             entries.add(new AmmoEntry(Item.getItemFromBlock(Blocks.cobblestone), 0));
         }
-        return entries;
+        exactAmmoEntries = Collections.unmodifiableList(entries);
+        exactAmmoConfig = configured;
+        exactAmmoPebble = WEArcheryItems.pebble;
+        exactAmmoCacheInitialized = true;
+        return exactAmmoEntries;
     }
 
     private static List<SpecialAmmoEntry> getSpecialAmmoEntries() {
-        List<SpecialAmmoEntry> entries = new ArrayList<SpecialAmmoEntry>();
         String[] configured = ModConfig.riftExplorerSlingshotSpecialAmmoEntries;
-        if (configured == null) {
-            return entries;
+        if (specialAmmoCacheInitialized && configured == specialAmmoConfig) {
+            return specialAmmoEntries;
         }
-        for (int i = 0; i < configured.length; i++) {
-            SpecialAmmoEntry entry = SpecialAmmoEntry.parse(configured[i]);
-            if (entry != null) {
-                entries.add(entry);
+        specialAmmoCacheInitialized = false;
+        return rebuildSpecialAmmoEntries(configured);
+    }
+
+    private static synchronized List<SpecialAmmoEntry> rebuildSpecialAmmoEntries(String[] configured) {
+        if (specialAmmoCacheInitialized && configured == specialAmmoConfig) {
+            return specialAmmoEntries;
+        }
+        List<SpecialAmmoEntry> entries = new ArrayList<SpecialAmmoEntry>();
+        if (configured != null) {
+            for (int i = 0; i < configured.length; i++) {
+                SpecialAmmoEntry entry = SpecialAmmoEntry.parse(configured[i]);
+                if (entry != null) {
+                    entries.add(entry);
+                }
             }
         }
-        return entries;
+        specialAmmoEntries = Collections.unmodifiableList(entries);
+        specialAmmoConfig = configured;
+        specialAmmoCacheInitialized = true;
+        return specialAmmoEntries;
     }
 
     private static Set<String> getAcceptedOreNames() {
-        Set<String> names = new HashSet<String>();
         String[] configured = ModConfig.riftExplorerSlingshotAmmoOreDictionary;
+        if (oreNameCacheInitialized && configured == oreNameConfig) {
+            return acceptedOreNames;
+        }
+        oreNameCacheInitialized = false;
+        return rebuildAcceptedOreNames(configured);
+    }
+
+    private static synchronized Set<String> rebuildAcceptedOreNames(String[] configured) {
+        if (oreNameCacheInitialized && configured == oreNameConfig) {
+            return acceptedOreNames;
+        }
+        Set<String> names = new HashSet<String>();
         if (configured == null || configured.length == 0) {
             configured = new String[]{"cobblestone", "stone"};
         }
@@ -425,39 +492,38 @@ public final class SlingshotAmmoHelper {
                 names.add(normalized);
             }
         }
-        return names;
+        acceptedOreNames = Collections.unmodifiableSet(names);
+        oreNameConfig = ModConfig.riftExplorerSlingshotAmmoOreDictionary;
+        oreNameCacheInitialized = true;
+        return acceptedOreNames;
     }
 
-    private static boolean matchesConfiguredAmmoMatcher(ItemStack stack, String raw) {
-        if (stack == null || stack.getItem() == null || raw == null) {
-            return false;
+    private static List<AmmoMatcher> getDisabledAmmoMatchers() {
+        String[] configured = ModConfig.riftExplorerSlingshotDisabledAmmoItems;
+        if (disabledAmmoCacheInitialized && configured == disabledAmmoConfig) {
+            return disabledAmmoMatchers;
         }
-        String match = extractMatchPart(raw);
-        if (match.isEmpty()) {
-            return false;
-        }
+        disabledAmmoCacheInitialized = false;
+        return rebuildDisabledAmmoMatchers(configured);
+    }
 
-        String lower = match.toLowerCase(Locale.ROOT);
-        if (lower.startsWith("ore:")
-                || lower.startsWith("oredict:")
-                || lower.startsWith("dictionary:")
-                || lower.startsWith("dict:")) {
-            String oreName = normalizeOreName(match);
-            if (oreName.isEmpty()) {
-                return false;
-            }
-            int[] oreIds = OreDictionary.getOreIDs(stack);
-            for (int i = 0; i < oreIds.length; i++) {
-                String candidate = OreDictionary.getOreName(oreIds[i]);
-                if (candidate != null && normalizeOreName(candidate).equals(oreName)) {
-                    return true;
+    private static synchronized List<AmmoMatcher> rebuildDisabledAmmoMatchers(String[] configured) {
+        if (disabledAmmoCacheInitialized && configured == disabledAmmoConfig) {
+            return disabledAmmoMatchers;
+        }
+        List<AmmoMatcher> matchers = new ArrayList<AmmoMatcher>();
+        if (configured != null) {
+            for (int i = 0; i < configured.length; i++) {
+                AmmoMatcher matcher = AmmoMatcher.parse(configured[i]);
+                if (matcher != null) {
+                    matchers.add(matcher);
                 }
             }
-            return false;
         }
-
-        AmmoEntry entry = AmmoEntry.parse(match);
-        return entry != null && entry.matches(stack);
+        disabledAmmoMatchers = Collections.unmodifiableList(matchers);
+        disabledAmmoConfig = configured;
+        disabledAmmoCacheInitialized = true;
+        return disabledAmmoMatchers;
     }
 
     private static ItemStack resolveConfiguredAmmoMatcher(String raw) {
@@ -465,11 +531,7 @@ public final class SlingshotAmmoHelper {
         if (match.isEmpty()) {
             return null;
         }
-        String lower = match.toLowerCase(Locale.ROOT);
-        if (lower.startsWith("ore:")
-                || lower.startsWith("oredict:")
-                || lower.startsWith("dictionary:")
-                || lower.startsWith("dict:")) {
+        if (isOreMatcher(match)) {
             return firstOreDictionaryStack(match);
         }
         AmmoEntry entry = AmmoEntry.parse(match);
@@ -506,7 +568,7 @@ public final class SlingshotAmmoHelper {
     }
 
     private static String stripFormatting(String value) {
-        return value == null ? "" : value.replaceAll("\u00A7[0-9A-FK-ORa-fk-or]", "");
+        return value == null ? "" : StringUtils.stripControlCodes(value);
     }
 
     private static String formatNumber(double value) {
@@ -514,7 +576,18 @@ public final class SlingshotAmmoHelper {
         if (Math.abs(rounded - Math.rint(rounded)) < 0.000001D) {
             return Integer.toString((int)Math.rint(rounded));
         }
-        return String.format(Locale.ROOT, "%.2f", rounded).replaceAll("0+$", "").replaceAll("\\.$", "");
+        return stripTrailingZeroes(String.format(Locale.ROOT, "%.2f", rounded));
+    }
+
+    private static String stripTrailingZeroes(String value) {
+        int end = value.length();
+        while (end > 0 && value.charAt(end - 1) == '0') {
+            end--;
+        }
+        if (end > 0 && value.charAt(end - 1) == '.') {
+            end--;
+        }
+        return end == value.length() ? value : value.substring(0, end);
     }
 
     private static double parseChancePercent(String raw, double fallbackPercent) {
@@ -552,6 +625,13 @@ public final class SlingshotAmmoHelper {
             normalized = normalized.substring(5).trim();
         }
         return normalized;
+    }
+
+    private static boolean isOreMatcher(String value) {
+        return CaseInsensitiveString.startsWith(value, "ore:")
+                || CaseInsensitiveString.startsWith(value, "oredict:")
+                || CaseInsensitiveString.startsWith(value, "dictionary:")
+                || CaseInsensitiveString.startsWith(value, "dict:");
     }
 
     public static final class AmmoSelection {
@@ -646,7 +726,7 @@ public final class SlingshotAmmoHelper {
             int[] oreIds = OreDictionary.getOreIDs(stack);
             for (int i = 0; i < oreIds.length; i++) {
                 String candidate = OreDictionary.getOreName(oreIds[i]);
-                if (candidate != null && normalizeOreName(candidate).equals(this.oreName)) {
+                if (candidate != null && candidate.equalsIgnoreCase(this.oreName)) {
                     return true;
                 }
             }
@@ -693,10 +773,10 @@ public final class SlingshotAmmoHelper {
             SpecialAmmoBehavior behavior = new SpecialAmmoBehavior(Math.max(0.0D, damage), Math.max(0.0f, knockback), Math.max(0.0f, explosion), action);
 
             String normalizedOre = normalizeOreName(match);
-            if (match.toLowerCase(Locale.ROOT).startsWith("ore:")
-                    || match.toLowerCase(Locale.ROOT).startsWith("oredict:")
-                    || match.toLowerCase(Locale.ROOT).startsWith("dictionary:")
-                    || match.toLowerCase(Locale.ROOT).startsWith("dict:")) {
+            if (CaseInsensitiveString.startsWith(match, "ore:")
+                    || CaseInsensitiveString.startsWith(match, "oredict:")
+                    || CaseInsensitiveString.startsWith(match, "dictionary:")
+                    || CaseInsensitiveString.startsWith(match, "dict:")) {
                 return normalizedOre.isEmpty() ? null : new SpecialAmmoEntry(null, normalizedOre, behavior);
             }
 
@@ -713,21 +793,57 @@ public final class SlingshotAmmoHelper {
         }
     }
 
+    private static final class AmmoMatcher {
+        private final AmmoEntry exactEntry;
+        private final String oreName;
+
+        private AmmoMatcher(AmmoEntry exactEntry, String oreName) {
+            this.exactEntry = exactEntry;
+            this.oreName = oreName;
+        }
+
+        private static AmmoMatcher parse(String raw) {
+            if (raw == null) {
+                return null;
+            }
+            String match = extractMatchPart(raw);
+            if (match.isEmpty()) {
+                return null;
+            }
+            if (isOreMatcher(match)) {
+                String oreName = normalizeOreName(match);
+                return oreName.isEmpty() ? null : new AmmoMatcher(null, oreName);
+            }
+            AmmoEntry exactEntry = AmmoEntry.parse(match);
+            return exactEntry == null ? null : new AmmoMatcher(exactEntry, null);
+        }
+
+        private boolean matches(ItemStack stack) {
+            if (this.exactEntry != null) {
+                return this.exactEntry.matches(stack);
+            }
+            int[] oreIds = OreDictionary.getOreIDs(stack);
+            for (int i = 0; i < oreIds.length; i++) {
+                String candidate = OreDictionary.getOreName(oreIds[i]);
+                if (candidate != null && candidate.equalsIgnoreCase(this.oreName)) {
+                    return true;
+                }
+            }
+            return false;
+        }
+    }
+
     private static final class MobAmmoEntry {
-        private final String rawMatch;
+        private final ItemStack template;
         private final double chancePercent;
 
-        private MobAmmoEntry(String rawMatch, double chancePercent) {
-            this.rawMatch = rawMatch;
+        private MobAmmoEntry(ItemStack template, double chancePercent) {
+            this.template = template;
             this.chancePercent = chancePercent;
         }
 
         private ItemStack toStack() {
-            ItemStack stack = resolveConfiguredAmmoMatcher(this.rawMatch);
-            if (!isMobUsableAmmo(stack)) {
-                return null;
-            }
-            ItemStack copy = stack.copy();
+            ItemStack copy = this.template.copy();
             copy.stackSize = 1;
             return copy;
         }
@@ -753,7 +869,13 @@ public final class SlingshotAmmoHelper {
                 return null;
             }
             double chancePercent = parts.length > 1 ? parseChancePercent(parts[1], 100.0D) : 100.0D;
-            return new MobAmmoEntry(match, chancePercent);
+            ItemStack template = resolveConfiguredAmmoMatcher(match);
+            if (!isMobUsableAmmo(template)) {
+                return null;
+            }
+            ItemStack copy = template.copy();
+            copy.stackSize = 1;
+            return new MobAmmoEntry(copy, chancePercent);
         }
     }
 

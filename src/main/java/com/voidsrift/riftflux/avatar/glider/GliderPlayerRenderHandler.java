@@ -12,8 +12,8 @@ import java.util.Map;
 import java.util.WeakHashMap;
 
 public class GliderPlayerRenderHandler {
-    private final Map<EntityPlayer, float[]> limbSwingBackup =
-            Collections.synchronizedMap(new WeakHashMap<EntityPlayer, float[]>());
+    private final Map<EntityPlayer, LimbSwingState> limbSwingBackup =
+            Collections.synchronizedMap(new WeakHashMap<EntityPlayer, LimbSwingState>());
 
     @SubscribeEvent
     public void onRenderPlayerPre(RenderPlayerEvent.Pre event) {
@@ -28,14 +28,18 @@ public class GliderPlayerRenderHandler {
         if (!shouldGlide) {
             return;
         }
-        if (limbSwingBackup.containsKey(player)) {
+        LimbSwingState backup = limbSwingBackup.get(player);
+        if (backup != null && backup.active) {
             return;
         }
-        limbSwingBackup.put(player, new float[]{
-                player.limbSwing,
-                player.prevLimbSwingAmount,
-                player.limbSwingAmount
-        });
+        if (backup == null) {
+            backup = new LimbSwingState();
+            limbSwingBackup.put(player, backup);
+        }
+        backup.limbSwing = player.limbSwing;
+        backup.prevLimbSwingAmount = player.prevLimbSwingAmount;
+        backup.limbSwingAmount = player.limbSwingAmount;
+        backup.active = true;
         player.limbSwing = 0.0f;
         player.prevLimbSwingAmount = 0.0f;
         player.limbSwingAmount = 0.0f;
@@ -51,13 +55,14 @@ public class GliderPlayerRenderHandler {
 
     @SubscribeEvent
     public void onRenderPlayerPost(RenderPlayerEvent.Post event) {
-        float[] backup = limbSwingBackup.remove(event.entityPlayer);
-        if (backup == null) {
+        LimbSwingState backup = limbSwingBackup.get(event.entityPlayer);
+        if (backup == null || !backup.active) {
             return;
         }
-        event.entityPlayer.limbSwing = backup[0];
-        event.entityPlayer.prevLimbSwingAmount = backup[1];
-        event.entityPlayer.limbSwingAmount = backup[2];
+        event.entityPlayer.limbSwing = backup.limbSwing;
+        event.entityPlayer.prevLimbSwingAmount = backup.prevLimbSwingAmount;
+        event.entityPlayer.limbSwingAmount = backup.limbSwingAmount;
+        backup.active = false;
         GL11.glPopMatrix();
     }
 
@@ -72,5 +77,12 @@ public class GliderPlayerRenderHandler {
     @SubscribeEvent
     public void onClientDisconnect(FMLNetworkEvent.ClientDisconnectionFromServerEvent event) {
         limbSwingBackup.clear();
+    }
+
+    private static final class LimbSwingState {
+        private float limbSwing;
+        private float prevLimbSwingAmount;
+        private float limbSwingAmount;
+        private boolean active;
     }
 }

@@ -1,11 +1,11 @@
 package com.voidsrift.riftflux.fence;
 
+import com.gtnewhorizon.gtnhlib.util.CoordinatePacker;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
-import java.util.HashSet;
-import java.util.Set;
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 
 public final class FenceOverrideClientState {
-    private static final Int2ObjectOpenHashMap<Set<String>> OVERRIDES = new Int2ObjectOpenHashMap<Set<String>>();
+    private static final Int2ObjectOpenHashMap<LongOpenHashSet> OVERRIDES = new Int2ObjectOpenHashMap<LongOpenHashSet>();
 
     private FenceOverrideClientState() {
     }
@@ -16,12 +16,12 @@ public final class FenceOverrideClientState {
 
     public static synchronized void applySync(boolean fullSync, int dim, boolean enabled, int[] coordinates) {
         if (fullSync) {
-            Set<String> entries = new HashSet<String>();
+            LongOpenHashSet entries = new LongOpenHashSet();
             addCoordinates(entries, coordinates);
             if (entries.isEmpty()) {
-                OVERRIDES.remove(Integer.valueOf(dim));
+                OVERRIDES.remove(dim);
             } else {
-                OVERRIDES.put(Integer.valueOf(dim), entries);
+                OVERRIDES.put(dim, entries);
             }
             return;
         }
@@ -30,28 +30,27 @@ public final class FenceOverrideClientState {
             return;
         }
 
-        Integer key = Integer.valueOf(dim);
-        Set<String> entries = OVERRIDES.get(key);
+        LongOpenHashSet entries = OVERRIDES.get(dim);
         if (enabled) {
             if (entries == null) {
-                entries = new HashSet<String>();
-                OVERRIDES.put(key, entries);
+                entries = new LongOpenHashSet();
+                OVERRIDES.put(dim, entries);
             }
             entries.add(key(coordinates[0], coordinates[1], coordinates[2]));
         } else if (entries != null) {
             entries.remove(key(coordinates[0], coordinates[1], coordinates[2]));
             if (entries.isEmpty()) {
-                OVERRIDES.remove(key);
+                OVERRIDES.remove(dim);
             }
         }
     }
 
     public static synchronized boolean isOriginalFence(int dim, int x, int y, int z) {
-        Set<String> entries = OVERRIDES.get(Integer.valueOf(dim));
+        LongOpenHashSet entries = OVERRIDES.get(dim);
         return entries != null && entries.contains(key(x, y, z));
     }
 
-    private static void addCoordinates(Set<String> entries, int[] coordinates) {
+    private static void addCoordinates(LongOpenHashSet entries, int[] coordinates) {
         if (entries == null || coordinates == null) {
             return;
         }
@@ -60,7 +59,7 @@ public final class FenceOverrideClientState {
         }
     }
 
-    private static String key(int x, int y, int z) {
-        return x + ":" + y + ":" + z;
+    private static long key(int x, int y, int z) {
+        return CoordinatePacker.pack(x, y, z);
     }
 }

@@ -81,22 +81,36 @@ public class PetKnockdownTimeoutRenderer {
         }
 
         renderLabel(
-                "Revive: " + formatRemainingTime(remainingTicks),
+                formatReviveLabel(remainingTicks),
                 x,
                 y + (double) entity.height + (double) ModConfig.petKnockdownReviveTextHeightOffset,
                 z
         );
     }
 
-    private static String formatRemainingTime(int remainingTicks) {
+    private static String formatReviveLabel(int remainingTicks) {
         int totalSeconds = Math.max(0, (remainingTicks + 19) / 20);
         int hours = totalSeconds / 3600;
         int minutes = totalSeconds % 3600 / 60;
         int seconds = totalSeconds % 60;
+        StringBuilder text = new StringBuilder(16);
+        text.append("Revive: ");
         if (hours > 0) {
-            return String.format("%d:%02d:%02d", hours, minutes, seconds);
+            text.append(hours).append(':');
+            appendTwoDigits(text, minutes);
+            text.append(':');
+        } else {
+            text.append(minutes).append(':');
         }
-        return String.format("%d:%02d", minutes, seconds);
+        appendTwoDigits(text, seconds);
+        return text.toString();
+    }
+
+    private static void appendTwoDigits(StringBuilder text, int value) {
+        if (value < 10) {
+            text.append('0');
+        }
+        text.append(value);
     }
 
     private static void renderLabel(String text, double x, double y, double z) {

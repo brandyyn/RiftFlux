@@ -1,5 +1,7 @@
 package com.voidsrift.riftflux.terramine;
 
+import com.voidsrift.riftflux.util.CaseInsensitiveString;
+
 import com.voidsrift.riftflux.ModConfig;
 import cpw.mods.fml.common.IWorldGenerator;
 import net.minecraft.block.Block;
@@ -128,8 +130,7 @@ public class TerraPlantWorldGenerator implements IWorldGenerator {
         if (BiomeDictionary.isBiomeOfType(biome, BiomeDictionary.Type.JUNGLE)) {
             return true;
         }
-        String name = biome.biomeName == null ? "" : biome.biomeName.toLowerCase();
-        return name.contains("jungle");
+        return CaseInsensitiveString.contains(biome.biomeName, "jungle");
     }
 
     private static boolean shouldAttemptChunk(Random random, int oneInN, int multiplier) {

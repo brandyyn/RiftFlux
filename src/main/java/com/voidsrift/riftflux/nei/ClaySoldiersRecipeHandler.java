@@ -2,7 +2,6 @@ package com.voidsrift.riftflux.nei;
 
 import codechicken.nei.PositionedStack;
 import codechicken.nei.recipe.TemplateRecipeHandler;
-import cpw.mods.fml.common.FMLLog;
 import net.minecraft.init.Blocks;
 import net.minecraft.init.Items;
 import net.minecraft.item.Item;
@@ -51,8 +50,6 @@ public class ClaySoldiersRecipeHandler extends TemplateRecipeHandler {
 
     @Override
     public void loadCraftingRecipes(String outputId, Object... results) {
-    FMLLog.info("[RiftFlux] ClaySoldiersRecipeHandler.loadCraftingRecipes(outputId=%s)", outputId);
-
     if (outputId == null) {
         return;
     }
@@ -69,7 +66,6 @@ public class ClaySoldiersRecipeHandler extends TemplateRecipeHandler {
     }
 
     List<CachedRecipe> all = buildAllRecipes();
-    FMLLog.info("[RiftFlux] Built %d Clay Soldiers NEI recipes.", all.size());
     this.arecipes.addAll(all);
 }
 
@@ -234,7 +230,6 @@ public void loadUsageRecipes(String inputId, Object... ingredients) {
         addTurtleRecipes(out);
 
         this.cachedAll = out;
-        FMLLog.info("[RiftFlux] Built %d Clay Soldiers NEI recipes.", out.size());
         return this.cachedAll;
     }
 

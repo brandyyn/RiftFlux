@@ -3,6 +3,7 @@ package invmod.common.nexus;
 import invmod.common.mod_Invasion;
 import invmod.common.util.ISelect;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
+import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.ints.IntIterator;
 import net.minecraft.util.EnumChatFormatting;
 
@@ -12,6 +13,7 @@ import java.util.Random;
 
 public class WaveEntry
 {
+  private static final Random RNG = new Random();
   private int timeBegin;
   private int timeEnd;
   private int amount;
@@ -35,7 +37,7 @@ public class WaveEntry
   public WaveEntry(int timeBegin, int timeEnd, int amount, int granularity, ISelect<IEntityIMPattern> mobPool, int angleRange, int minPointsInRange)
   {
     this(timeBegin, timeEnd, amount, granularity, mobPool, 0, 0, minPointsInRange);
-    this.minAngle = (new Random().nextInt(360) - 180);
+    this.minAngle = (RNG.nextInt(360) - 180);
     this.maxAngle = (this.minAngle + angleRange);
     while (this.maxAngle > 180)
       this.maxAngle -= 360;
@@ -199,7 +201,7 @@ public class WaveEntry
     if (angleRange == 0) {
       angleRange = 360;
     }
-    List validAngles = new ArrayList();
+    IntArrayList validAngles = new IntArrayList();
 
     for (int angle = -180; angle < 180; angle += angleRange)
     {
@@ -207,12 +209,12 @@ public class WaveEntry
       if (nextAngle >= 180)
         nextAngle -= 360;
       if (spawner.getNumberOfPointsInRange(angle, nextAngle, SpawnType.HUMANOID) >= this.minPointsInRange) {
-        validAngles.add(Integer.valueOf(angle));
+        validAngles.add(angle);
       }
     }
     if (validAngles.size() > 0)
     {
-      this.minAngle = ((Integer)validAngles.get(new Random().nextInt(validAngles.size()))).intValue();
+      this.minAngle = validAngles.getInt(RNG.nextInt(validAngles.size()));
       this.maxAngle = (this.minAngle + angleRange);
       while (this.maxAngle >= 180) {
         this.maxAngle -= 360;

@@ -4,6 +4,7 @@ import com.voidsrift.riftflux.ModConfig;
 import com.voidsrift.riftflux.entity.RiftFluxEntityRegistry;
 import com.voidsrift.riftflux.riftflux;
 import com.voidsrift.riftflux.util.LegacyRegistryAliasHelper;
+import com.voidsrift.riftflux.util.CaseInsensitiveString;
 import cpw.mods.fml.common.event.FMLInitializationEvent;
 import cpw.mods.fml.common.event.FMLPreInitializationEvent;
 import cpw.mods.fml.common.registry.GameRegistry;
@@ -243,13 +244,11 @@ public final class InventoryPetsContent {
         if (fullName == null) {
             return null;
         }
-        String lower = fullName.toLowerCase(Locale.ROOT);
-        if (!lower.startsWith("inventorypets:")) {
+        if (!CaseInsensitiveString.startsWith(fullName, "inventorypets:")) {
             return null;
         }
-        String path = lower.substring("inventorypets:".length());
         for (PetDefinition definition : PETS) {
-            if (definition.registryName.toLowerCase(Locale.ROOT).equals(path)) {
+            if (fullName.equalsIgnoreCase(definition.legacyAlias)) {
                 return definition.item;
             }
         }
@@ -273,11 +272,10 @@ public final class InventoryPetsContent {
             if (definition.item == null) {
                 continue;
             }
-            String alias = "inventorypets:" + definition.registryName;
             LegacyRegistryAliasHelper.registerItemAliases(
                     definition.item,
-                    alias,
-                    alias.toLowerCase(Locale.ROOT)
+                    definition.legacyAlias,
+                    definition.lowercaseLegacyAlias
             );
         }
     }
@@ -314,7 +312,7 @@ public final class InventoryPetsContent {
             return false;
         }
         return enabled.contains(definition.key)
-                || enabled.contains(normalizeKey(definition.registryName));
+                || enabled.contains(definition.normalizedRegistryName);
     }
 
     private static PetDefinition pet(String key, String registryName, String displayName, String textureName) {
@@ -342,6 +340,9 @@ public final class InventoryPetsContent {
     private static final class PetDefinition {
         private final String key;
         private final String registryName;
+        private final String normalizedRegistryName;
+        private final String legacyAlias;
+        private final String lowercaseLegacyAlias;
         private final String displayName;
         private final String textureName;
         private final boolean banana;
@@ -350,6 +351,9 @@ public final class InventoryPetsContent {
         private PetDefinition(String key, String registryName, String displayName, String textureName, boolean banana) {
             this.key = key;
             this.registryName = registryName;
+            this.normalizedRegistryName = normalizeKey(registryName);
+            this.legacyAlias = "inventorypets:" + registryName;
+            this.lowercaseLegacyAlias = this.legacyAlias.toLowerCase(Locale.ROOT);
             this.displayName = displayName;
             this.textureName = textureName;
             this.banana = banana;

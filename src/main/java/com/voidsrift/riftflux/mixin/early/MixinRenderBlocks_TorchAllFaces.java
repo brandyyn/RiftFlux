@@ -21,6 +21,11 @@ import java.util.Locale;
 
 @Mixin(RenderBlocks.class)
 public abstract class MixinRenderBlocks_TorchAllFaces {
+    @Unique
+    private double riftflux$billboardSideX;
+    @Unique
+    private double riftflux$billboardSideZ;
+
     @Shadow
     public IIcon overrideBlockTexture;
 
@@ -169,9 +174,9 @@ public abstract class MixinRenderBlocks_TorchAllFaces {
         double topZ = z;
         double centerX = (bottomX + topX) * 0.5D;
         double centerZ = (bottomZ + topZ) * 0.5D;
-        double[] billboardSide = this.riftflux$getBillboardSideVector(centerX, centerZ, 0.5D);
-        double sideX = billboardSide[0];
-        double sideZ = billboardSide[1];
+        this.riftflux$setBillboardSideVector(centerX, centerZ, 0.5D);
+        double sideX = this.riftflux$billboardSideX;
+        double sideZ = this.riftflux$billboardSideZ;
 
         this.riftflux$addDoubleSidedQuad(
                 tessellator,
@@ -183,27 +188,29 @@ public abstract class MixinRenderBlocks_TorchAllFaces {
     }
 
     @Unique
-    private double[] riftflux$getBillboardSideVector(double centerX, double centerZ, double halfWidth) {
+    private void riftflux$setBillboardSideVector(double centerX, double centerZ, double halfWidth) {
         Minecraft minecraft = Minecraft.getMinecraft();
         Entity camera = minecraft == null ? null : minecraft.renderViewEntity;
         if (camera == null && minecraft != null) {
             camera = minecraft.thePlayer;
         }
         if (camera == null) {
-            return new double[]{halfWidth, 0.0D};
+            this.riftflux$billboardSideX = halfWidth;
+            this.riftflux$billboardSideZ = 0.0D;
+            return;
         }
 
         double toCameraX = camera.posX - centerX;
         double toCameraZ = camera.posZ - centerZ;
         double length = Math.sqrt(toCameraX * toCameraX + toCameraZ * toCameraZ);
         if (length < 1.0E-6D) {
-            return new double[]{halfWidth, 0.0D};
+            this.riftflux$billboardSideX = halfWidth;
+            this.riftflux$billboardSideZ = 0.0D;
+            return;
         }
 
-        return new double[]{
-                -toCameraZ / length * halfWidth,
-                toCameraX / length * halfWidth
-        };
+        this.riftflux$billboardSideX = -toCameraZ / length * halfWidth;
+        this.riftflux$billboardSideZ = toCameraX / length * halfWidth;
     }
 
     @Unique

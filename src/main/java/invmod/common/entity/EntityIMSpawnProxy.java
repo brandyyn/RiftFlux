@@ -75,6 +75,9 @@ public class EntityIMSpawnProxy extends EntityLiving
     int i = MathHelper.floor_double(this.posX);
     int j = MathHelper.floor_double(this.boundingBox.minY);
     int k = MathHelper.floor_double(this.posZ);
-    return (darkEnoughToSpawn()) && (super.getCanSpawnHere()) && (getBlockPathWeight(i, j, k) >= 0.0F);
+    return mod_Invasion.isNightSpawnMoonPhaseAllowed(this.worldObj)
+        && darkEnoughToSpawn()
+        && super.getCanSpawnHere()
+        && getBlockPathWeight(i, j, k) >= 0.0F;
   }
 }

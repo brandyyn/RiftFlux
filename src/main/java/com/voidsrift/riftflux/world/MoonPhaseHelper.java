@@ -1,7 +1,6 @@
 package com.voidsrift.riftflux.world;
 
 import java.util.LinkedHashSet;
-import java.util.Locale;
 import java.util.Set;
 
 public final class MoonPhaseHelper {
@@ -34,7 +33,7 @@ public final class MoonPhaseHelper {
         } catch (NumberFormatException ignored) {
         }
 
-        String token = trimmed.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]", "");
+        String token = normalizeToken(trimmed);
         if (token.isEmpty()) {
             return normalizePhase(fallback);
         }
@@ -124,7 +123,7 @@ public final class MoonPhaseHelper {
         } catch (NumberFormatException ignored) {
         }
 
-        String token = trimmed.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]", "");
+        String token = normalizeToken(trimmed);
         if (token.isEmpty()) {
             return false;
         }
@@ -139,5 +138,17 @@ public final class MoonPhaseHelper {
                 || "waxingcrescent".equals(token)
                 || "firstquarter".equals(token)
                 || "waxinggibbous".equals(token);
+    }
+
+    private static String normalizeToken(String value) {
+        int length = value.length();
+        StringBuilder normalized = new StringBuilder(length);
+        for (int i = 0; i < length; i++) {
+            char c = Character.toLowerCase(value.charAt(i));
+            if ((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9')) {
+                normalized.append(c);
+            }
+        }
+        return normalized.toString();
     }
 }

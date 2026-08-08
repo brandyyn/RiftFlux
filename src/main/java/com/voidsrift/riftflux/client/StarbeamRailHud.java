@@ -72,7 +72,7 @@ public final class StarbeamRailHud extends Gui {
             return;
         }
 
-        ScaledResolution res = new ScaledResolution(mc, mc.displayWidth, mc.displayHeight);
+        ScaledResolution res = event.resolution;
         int topY = RenderHandler.getCenteredOverlayTextTopY(mc, player);
         if (topY == Integer.MIN_VALUE) {
             topY = res.getScaledHeight() - 72;

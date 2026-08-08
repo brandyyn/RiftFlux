@@ -54,4 +54,10 @@ public class Config {
     properties.setProperty(keyName, value);
     return value;
   }
+
+  public String[] getPropertyValueStringList(String keyName, String[] defaultValue) {
+    String[] value = ModConfig.config.get(CATEGORY, keyName, defaultValue).getStringList();
+    properties.setProperty(keyName, java.util.Arrays.toString(value));
+    return value;
+  }
 }

@@ -1,5 +1,10 @@
 package com.voidsrift.riftflux.fence;
 
+import com.gtnewhorizon.gtnhlib.util.CoordinatePacker;
+import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
+import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
+import it.unimi.dsi.fastutil.longs.LongIterator;
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
 import net.minecraft.nbt.NBTTagString;
@@ -7,16 +12,12 @@ import net.minecraft.world.World;
 import net.minecraft.world.WorldSavedData;
 import net.minecraft.world.storage.MapStorage;
 
-import java.util.ArrayList;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Set;
-
 public class FenceOverrideData extends WorldSavedData {
     private static final String NAME = "riftflux_fence_overrides";
     private static final String TAG_OVERRIDES = "OriginalTextureFences";
 
-    private final Set<String> originalTextureFences = new HashSet<String>();
+    private final Int2ObjectOpenHashMap<LongOpenHashSet> originalTextureFences =
+            new Int2ObjectOpenHashMap<LongOpenHashSet>();
 
     public FenceOverrideData(String name) {
         super(name);
@@ -44,7 +45,12 @@ public class FenceOverrideData extends WorldSavedData {
         if (data == null) {
             return false;
         }
-        boolean changed = data.originalTextureFences.add(key(dim, x, y, z));
+        LongOpenHashSet coordinates = data.originalTextureFences.get(dim);
+        if (coordinates == null) {
+            coordinates = new LongOpenHashSet();
+            data.originalTextureFences.put(dim, coordinates);
+        }
+        boolean changed = coordinates.add(CoordinatePacker.pack(x, y, z));
         if (changed) {
             data.markDirty();
         }
@@ -59,8 +65,12 @@ public class FenceOverrideData extends WorldSavedData {
         if (data == null) {
             return false;
         }
-        boolean changed = data.originalTextureFences.remove(key(dim, x, y, z));
+        LongOpenHashSet coordinates = data.originalTextureFences.get(dim);
+        boolean changed = coordinates != null && coordinates.remove(CoordinatePacker.pack(x, y, z));
         if (changed) {
+            if (coordinates.isEmpty()) {
+                data.originalTextureFences.remove(dim);
+            }
             data.markDirty();
         }
         return changed;
@@ -68,29 +78,20 @@ public class FenceOverrideData extends WorldSavedData {
 
     public static int[] getDimensionCoordinates(World world, int dim) {
         FenceOverrideData data = get(world);
-        if (data == null || data.originalTextureFences.isEmpty()) {
+        if (data == null) {
             return new int[0];
         }
-
-        List<Integer> values = new ArrayList<Integer>();
-        String prefix = dim + ":";
-
-        for (String entry : data.originalTextureFences) {
-            if (entry == null || !entry.startsWith(prefix)) {
-                continue;
-            }
-            String[] parts = entry.split(":");
-            if (parts.length != 4) {
-                continue;
-            }
-            values.add(Integer.valueOf(parseInt(parts[1])));
-            values.add(Integer.valueOf(parseInt(parts[2])));
-            values.add(Integer.valueOf(parseInt(parts[3])));
+        LongOpenHashSet coordinates = data.originalTextureFences.get(dim);
+        if (coordinates == null || coordinates.isEmpty()) {
+            return new int[0];
         }
-
-        int[] packed = new int[values.size()];
-        for (int i = 0; i < values.size(); i++) {
-            packed[i] = values.get(i).intValue();
+        int[] packed = new int[coordinates.size() * 3];
+        int index = 0;
+        for (LongIterator iterator = coordinates.iterator(); iterator.hasNext();) {
+            long coordinate = iterator.nextLong();
+            packed[index++] = CoordinatePacker.unpackX(coordinate);
+            packed[index++] = CoordinatePacker.unpackY(coordinate);
+            packed[index++] = CoordinatePacker.unpackZ(coordinate);
         }
         return packed;
     }
@@ -102,7 +103,17 @@ public class FenceOverrideData extends WorldSavedData {
         for (int i = 0; i < list.tagCount(); i++) {
             String entry = list.getStringTagAt(i);
             if (entry != null && !entry.isEmpty()) {
-                originalTextureFences.add(entry);
+                String[] parts = entry.split(":", 4);
+                if (parts.length == 4) {
+                    int dim = parseInt(parts[0]);
+                    LongOpenHashSet coordinates = originalTextureFences.get(dim);
+                    if (coordinates == null) {
+                        coordinates = new LongOpenHashSet();
+                        originalTextureFences.put(dim, coordinates);
+                    }
+                    coordinates.add(CoordinatePacker.pack(
+                            parseInt(parts[1]), parseInt(parts[2]), parseInt(parts[3])));
+                }
             }
         }
     }
@@ -110,14 +121,18 @@ public class FenceOverrideData extends WorldSavedData {
     @Override
     public void writeToNBT(NBTTagCompound tag) {
         NBTTagList list = new NBTTagList();
-        for (String entry : originalTextureFences) {
-            list.appendTag(new NBTTagString(entry));
+        for (Int2ObjectMap.Entry<LongOpenHashSet> dimension : originalTextureFences.int2ObjectEntrySet()) {
+            int dim = dimension.getIntKey();
+            for (LongIterator iterator = dimension.getValue().iterator(); iterator.hasNext();) {
+                long coordinate = iterator.nextLong();
+                String entry = dim + ":"
+                        + CoordinatePacker.unpackX(coordinate) + ":"
+                        + CoordinatePacker.unpackY(coordinate) + ":"
+                        + CoordinatePacker.unpackZ(coordinate);
+                list.appendTag(new NBTTagString(entry));
+            }
         }
         tag.setTag(TAG_OVERRIDES, list);
-    }
-
-    private static String key(int dim, int x, int y, int z) {
-        return dim + ":" + x + ":" + y + ":" + z;
     }
 
     private static int parseInt(String value) {

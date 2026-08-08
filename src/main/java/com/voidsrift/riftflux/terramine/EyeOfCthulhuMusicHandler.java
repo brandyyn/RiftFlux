@@ -453,7 +453,7 @@ public class EyeOfCthulhuMusicHandler {
             if (this.target == null || this.target.isDead || this.target.getHealth() <= 0.0F || ageTicks > maxTicks) {
                 this.donePlaying = true;
                 if (this.target != null) {
-                    ACTIVE_GROWLS.remove(Integer.valueOf(this.target.getEntityId()));
+                    ACTIVE_GROWLS.remove(this.target.getEntityId());
                 }
                 return;
             }

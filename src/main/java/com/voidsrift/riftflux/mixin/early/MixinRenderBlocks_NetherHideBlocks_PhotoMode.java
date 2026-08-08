@@ -24,6 +24,7 @@ import net.minecraft.world.chunk.EmptyChunk;
 import net.minecraft.world.gen.structure.StructureBoundingBox;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Redirect;
@@ -32,6 +33,12 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(value = RenderBlocks.class, priority = 1100)
 public abstract class MixinRenderBlocks_NetherHideBlocks_PhotoMode {
+    @Unique
+    private static final int[] riftflux$NEIGHBOR_X = {1, -1, 0, 0, 0, 0};
+    @Unique
+    private static final int[] riftflux$NEIGHBOR_Y = {0, 0, 1, -1, 0, 0};
+    @Unique
+    private static final int[] riftflux$NEIGHBOR_Z = {0, 0, 0, 0, 1, -1};
 
     private static final String RIFTFLUX_NETHERLICIOUS_BRITTLE_BEDROCK_CLASS =
             "DelirusCrux.Netherlicious.Common.Blocks.BrittleBedrock";
@@ -496,19 +503,10 @@ public abstract class MixinRenderBlocks_NetherHideBlocks_PhotoMode {
             int airZ
     ) {
         boolean unknownNeighbor = false;
-        int[][] neighbors = new int[][]{
-                new int[]{airX + 1, airY, airZ},
-                new int[]{airX - 1, airY, airZ},
-                new int[]{airX, airY + 1, airZ},
-                new int[]{airX, airY - 1, airZ},
-                new int[]{airX, airY, airZ + 1},
-                new int[]{airX, airY, airZ - 1}
-        };
-
-        for (int[] neighbor : neighbors) {
-            int x = neighbor[0];
-            int y = neighbor[1];
-            int z = neighbor[2];
+        for (int i = 0; i < riftflux$NEIGHBOR_X.length; i++) {
+            int x = airX + riftflux$NEIGHBOR_X[i];
+            int y = airY + riftflux$NEIGHBOR_Y[i];
+            int z = airZ + riftflux$NEIGHBOR_Z[i];
             if (x == sourceX && y == sourceY && z == sourceZ) {
                 continue;
             }

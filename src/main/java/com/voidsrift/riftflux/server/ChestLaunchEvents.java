@@ -1,12 +1,14 @@
 package com.voidsrift.riftflux.server;
 
 import com.voidsrift.riftflux.ModConfig;
+import com.voidsrift.riftflux.util.CaseInsensitiveString;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.common.gameevent.PlayerEvent;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockChest;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.inventory.Container;
+import net.minecraft.inventory.ContainerChest;
 import net.minecraft.inventory.IInventory;
 import net.minecraft.inventory.InventoryLargeChest;
 import net.minecraft.tileentity.TileEntity;
@@ -21,6 +23,32 @@ import java.lang.reflect.Method;
 import java.util.*;
 
 public final class ChestLaunchEvents {
+
+    private static final int UNKNOWN_FACING = -1;
+    private static final String[] FACING_FIELDS = {"facing", "facingDirection", "direction", "orientation", "rotation"};
+    private static final String[] FACING_GETTERS = {"getFacing", "getFacingDirection", "getDirection", "getOrientation", "getRotation"};
+    private static final ClassValue<FacingAccessors> FACING_ACCESSORS = new ClassValue<FacingAccessors>() {
+        @Override
+        protected FacingAccessors computeValue(Class<?> type) {
+            return FacingAccessors.create(type);
+        }
+    };
+    private static final ClassValue<Field[]> INVENTORY_FIELDS = new ClassValue<Field[]>() {
+        @Override
+        protected Field[] computeValue(Class<?> type) {
+            List<Field> fields = new ArrayList<Field>();
+            for (Field field : type.getDeclaredFields()) {
+                Class<?> fieldType = field.getType();
+                if (TileEntity.class.isAssignableFrom(fieldType) || IInventory.class.isAssignableFrom(fieldType)) {
+                    field.setAccessible(true);
+                    fields.add(field);
+                }
+            }
+            return fields.toArray(new Field[fields.size()]);
+        }
+    };
+    private static final Field LARGE_CHEST_LEFT = findField(InventoryLargeChest.class, "field_70477_b");
+    private static final Field LARGE_CHEST_RIGHT = findField(InventoryLargeChest.class, "field_70478_c");
 
     // Fire once per open (player, windowId) to avoid double impulses
     private final Object2IntOpenHashMap<UUID> lastWinId = new Object2IntOpenHashMap<UUID>();
@@ -65,98 +93,78 @@ public final class ChestLaunchEvents {
         if (b == null || !looksLikeChest(b, te)) return;
 
         // Figure facing the same way for all chests
-        Integer facing = resolveFacingModded(w, x, y, z, b, te);
-        if (facing == null) facing = resolveFacingGeneric(w, x, y, z, b, te);
-        if (facing == null) return;
+        int facing = resolveFacingModded(b, te);
+        if (facing == UNKNOWN_FACING) facing = resolveFacingGeneric(w, x, y, z, b, te);
+        if (facing == UNKNOWN_FACING) return;
 
         // EXACT same impulse formula you use in the mixin:
         final double H = ModConfig.chestLaunchHorizontal;
         final double U = ModConfig.chestLaunchUpward;
 
-        final double[] dir = awayFrom(facing);
-
         // Only launch the opener, and only when actually standing on the chest block
         if (isStandingOn(x, y, z, p)) {
-            p.addVelocity(dir[0] * H, U, dir[1] * H);
+            applyLaunchVelocity(p, facing, H, U);
             p.velocityChanged = true;
         }
     }
 
     // ---------- facing resolution (modded first, then generic) ----------
 
-    private static Integer resolveFacingModded(World w, int x, int y, int z, Block b, TileEntity te) {
-        final String bc = b.getClass().getName().toLowerCase(Locale.ROOT);
-        final String tc = te.getClass().getName().toLowerCase(Locale.ROOT);
+    private static int resolveFacingModded(Block b, TileEntity te) {
+        final String bc = b.getClass().getName();
+        final String tc = te.getClass().getName();
 
         // IronChests
-        if (bc.contains("ironchest") || tc.contains("ironchest")) {
-            Integer f = readFacingFromNames(te,
-                    new String[]{"facing","facingDirection","direction","orientation","rotation"},
-                    new String[]{"getFacing","getFacingDirection","getDirection","getOrientation","getRotation"});
-            if (f != null) return f;
-            return readFacingFromNames(b,
-                    new String[]{"facing","facingDirection","direction","orientation","rotation"},
-                    new String[]{"getFacing","getFacingDirection","getDirection","getOrientation","getRotation"});
+        if (CaseInsensitiveString.contains(bc, "ironchest") || CaseInsensitiveString.contains(tc, "ironchest")) {
+            int facing = readFacing(te);
+            return facing != UNKNOWN_FACING ? facing : readFacing(b);
         }
 
         // BetterStorage
-        if (bc.contains("betterstorage") || tc.contains("betterstorage")) {
-            Integer f = readFacingFromNames(te,
-                    new String[]{"orientation","facing","direction"},
-                    new String[]{"getOrientation","getFacing","getDirection"});
-            if (f != null) return f;
-            return readFacingFromNames(b,
-                    new String[]{"orientation","facing","direction"},
-                    new String[]{"getOrientation","getFacing","getDirection"});
+        if (CaseInsensitiveString.contains(bc, "betterstorage") || CaseInsensitiveString.contains(tc, "betterstorage")) {
+            int facing = readFacing(te);
+            return facing != UNKNOWN_FACING ? facing : readFacing(b);
         }
 
-        return null;
+        return UNKNOWN_FACING;
     }
 
-    private static Integer resolveFacingGeneric(World w, int x, int y, int z, Block b, TileEntity te) {
+    private static int resolveFacingGeneric(World w, int x, int y, int z, Block b, TileEntity te) {
         // Try block metadata in vanilla 2..5 (N,S,W,E)
         int meta = w.getBlockMetadata(x, y, z);
         if (meta >= 2 && meta <= 5) return meta;
 
         // Try reflection on TE then Block
-        Integer f = readFacingFromNames(te,
-                new String[]{"facing","facingDirection","direction","orientation","rotation"},
-                new String[]{"getFacing","getFacingDirection","getDirection","getOrientation","getRotation"});
-        if (f != null) return f;
+        int facing = readFacing(te);
+        if (facing != UNKNOWN_FACING) return facing;
 
-        f = readFacingFromNames(b,
-                new String[]{"facing","facingDirection","direction","orientation","rotation"},
-                new String[]{"getFacing","getFacingDirection","getDirection","getOrientation","getRotation"});
-        if (f != null) return f;
+        facing = readFacing(b);
+        if (facing != UNKNOWN_FACING) return facing;
 
         // Fallback: some mods encode NESW as 0..3
         return mapNESW(meta & 3);
     }
 
-    private static Integer readFacingFromNames(Object obj, String[] fields, String[] getters) {
-        if (obj == null) return null;
-
-        for (String n : fields) {
+    private static int readFacing(Object obj) {
+        if (obj == null) return UNKNOWN_FACING;
+        FacingAccessors accessors = FACING_ACCESSORS.get(obj.getClass());
+        for (Field field : accessors.fields) {
             try {
-                Field f = obj.getClass().getDeclaredField(n);
-                f.setAccessible(true);
-                Integer v = normalizeFacingValue(f.get(obj));
-                if (v != null) return v;
+                int facing = normalizeFacingValue(field.get(obj));
+                if (facing != UNKNOWN_FACING) return facing;
             } catch (Throwable ignored) {}
         }
-        for (String n : getters) {
+        for (Method method : accessors.methods) {
             try {
-                Method m = obj.getClass().getMethod(n);
-                m.setAccessible(true);
-                Integer v = normalizeFacingValue(m.invoke(obj));
-                if (v != null) return v;
+                int facing = normalizeFacingValue(method.invoke(obj));
+                if (facing != UNKNOWN_FACING) return facing;
             } catch (Throwable ignored) {}
         }
-        return null;
+        return UNKNOWN_FACING;
     }
 
-    private static Integer normalizeFacingValue(Object v) {
-        if (v == null) return null;
+    private static int normalizeFacingValue(Object v) {
+        if (v == null) return UNKNOWN_FACING;
 
         if (v instanceof Number) {
             int n = ((Number) v).intValue();
@@ -164,55 +172,56 @@ public final class ChestLaunchEvents {
             return mapNESW(n & 3);              // NESW→2..5 mapping
         }
 
-        String type = v.getClass().getName();
-        String name = v.toString().toUpperCase(Locale.ROOT);
-
-        if ("net.minecraftforge.common.util.ForgeDirection".equals(type)) {
-            try {
-                Method m = v.getClass().getMethod("ordinal");
-                int ord = ((Number)m.invoke(v)).intValue();
+        if (v instanceof Enum) {
+            Enum<?> enumValue = (Enum<?>) v;
+            if ("net.minecraftforge.common.util.ForgeDirection".equals(v.getClass().getName())) {
+                int ord = enumValue.ordinal();
                 if (ord >= 2 && ord <= 5) return ord;
                 return mapNESW(ord & 3);
-            } catch (Throwable ignored) {}
+            }
+            String name = enumValue.name();
+            if (CaseInsensitiveString.contains(name, "north")) return 2;
+            if (CaseInsensitiveString.contains(name, "south")) return 3;
+            if (CaseInsensitiveString.contains(name, "west"))  return 4;
+            if (CaseInsensitiveString.contains(name, "east"))  return 5;
         }
-
-        if (v instanceof Enum) {
-            if (name.contains("NORTH")) return 2;
-            if (name.contains("SOUTH")) return 3;
-            if (name.contains("WEST"))  return 4;
-            if (name.contains("EAST"))  return 5;
-        }
-        return null;
+        return UNKNOWN_FACING;
     }
 
-    private static Integer mapNESW(int n) {
+    private static int mapNESW(int n) {
         switch (n) {
             case 0: return 2; // NORTH
             case 1: return 5; // EAST
             case 2: return 3; // SOUTH
             case 3: return 4; // WEST
-            default: return null;
+            default: return UNKNOWN_FACING;
         }
     }
 
     // Direction vector away from the chest’s front (same as before)
-    private static double[] awayFrom(int f) {
-        switch (f) {
-            case 2: return new double[]{ 0D, +1D}; // facing NORTH(−Z) → push +Z
-            case 3: return new double[]{ 0D, -1D}; // facing SOUTH(+Z) → push −Z
-            case 4: return new double[]{+1D,  0D}; // facing WEST (−X) → push +X
-            case 5: return new double[]{-1D,  0D}; // facing EAST (+X) → push −X
-            default:return new double[]{ 0D, +1D};
+    private static void applyLaunchVelocity(EntityPlayer player, int facing, double horizontal, double upward) {
+        double x = 0.0D;
+        double z = 0.0D;
+        switch (facing) {
+            case 2: z = horizontal; break;
+            case 3: z = -horizontal; break;
+            case 4: x = horizontal; break;
+            case 5: x = -horizontal; break;
+            default: z = horizontal;
         }
+        player.addVelocity(x, upward, z);
     }
 
     private static boolean looksLikeChest(Block b, TileEntity te) {
-        final String bu = String.valueOf(b.getUnlocalizedName()).toLowerCase(Locale.ROOT);
-        final String bc = b.getClass().getName().toLowerCase(Locale.ROOT);
-        final String tc = te.getClass().getName().toLowerCase(Locale.ROOT);
+        final String bu = b.getUnlocalizedName();
+        final String bc = b.getClass().getName();
+        final String tc = te.getClass().getName();
         return (b instanceof BlockChest)
-                || bu.contains("chest") || bc.contains("chest") || tc.contains("chest")
-                || bu.contains("storage") || bc.contains("storage");
+                || CaseInsensitiveString.contains(bu, "chest")
+                || CaseInsensitiveString.contains(bc, "chest")
+                || CaseInsensitiveString.contains(tc, "chest")
+                || CaseInsensitiveString.contains(bu, "storage")
+                || CaseInsensitiveString.contains(bc, "storage");
     }
 
     private static boolean isStandingOn(int x, int y, int z, EntityPlayer e) {
@@ -226,21 +235,14 @@ public final class ChestLaunchEvents {
     // ---- TE resolve helpers ----
 
     private static TileEntity resolveTileFromContainer(Container c) {
-        // Vanilla ContainerChest fast path
-        try {
-            if ("ContainerChest".equals(c.getClass().getSimpleName())) {
-                Field fLower = c.getClass().getDeclaredField("lowerChestInventory");
-                fLower.setAccessible(true);
-                Object inv = fLower.get(c);
-                TileEntity te = unwrapInventoryToTile(inv);
-                if (te != null) return te;
-            }
-        } catch (Throwable ignored) {}
+        if (c instanceof ContainerChest) {
+            TileEntity tile = unwrapInventoryToTile(((ContainerChest) c).getLowerChestInventory());
+            if (tile != null) return tile;
+        }
 
         // Generic: scan fields for a TE or IInventory that wraps a TE
         try {
-            for (Field f : c.getClass().getDeclaredFields()) {
-                f.setAccessible(true);
+            for (Field f : INVENTORY_FIELDS.get(c.getClass())) {
                 Object v = f.get(c);
                 if (v instanceof TileEntity) return (TileEntity) v;
                 if (v instanceof IInventory) {
@@ -258,10 +260,8 @@ public final class ChestLaunchEvents {
 
         if (invObj instanceof InventoryLargeChest) {
             try {
-                Field fLeft  = InventoryLargeChest.class.getDeclaredField("field_70477_b");
-                Field fRight = InventoryLargeChest.class.getDeclaredField("field_70478_c");
-                fLeft.setAccessible(true); fRight.setAccessible(true);
-                Object left = fLeft.get(invObj), right = fRight.get(invObj);
+                Object left = LARGE_CHEST_LEFT == null ? null : LARGE_CHEST_LEFT.get(invObj);
+                Object right = LARGE_CHEST_RIGHT == null ? null : LARGE_CHEST_RIGHT.get(invObj);
                 TileEntity te = unwrapInventoryToTile(left);
                 if (te != null) return te;
                 return unwrapInventoryToTile(right);
@@ -269,8 +269,7 @@ public final class ChestLaunchEvents {
         }
 
         try {
-            for (Field f : invObj.getClass().getDeclaredFields()) {
-                f.setAccessible(true);
+            for (Field f : INVENTORY_FIELDS.get(invObj.getClass())) {
                 Object v = f.get(invObj);
                 if (v instanceof TileEntity) return (TileEntity) v;
                 if (v instanceof IInventory) {
@@ -280,5 +279,47 @@ public final class ChestLaunchEvents {
             }
         } catch (Throwable ignored) {}
         return null;
+    }
+
+    private static Field findField(Class<?> owner, String name) {
+        try {
+            Field field = owner.getDeclaredField(name);
+            field.setAccessible(true);
+            return field;
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
+    private static final class FacingAccessors {
+        private final Field[] fields;
+        private final Method[] methods;
+
+        private FacingAccessors(Field[] fields, Method[] methods) {
+            this.fields = fields;
+            this.methods = methods;
+        }
+
+        private static FacingAccessors create(Class<?> type) {
+            List<Field> fields = new ArrayList<Field>();
+            for (String name : FACING_FIELDS) {
+                try {
+                    Field field = type.getDeclaredField(name);
+                    field.setAccessible(true);
+                    fields.add(field);
+                } catch (Throwable ignored) {}
+            }
+            List<Method> methods = new ArrayList<Method>();
+            for (String name : FACING_GETTERS) {
+                try {
+                    Method method = type.getMethod(name);
+                    method.setAccessible(true);
+                    methods.add(method);
+                } catch (Throwable ignored) {}
+            }
+            return new FacingAccessors(
+                    fields.toArray(new Field[fields.size()]),
+                    methods.toArray(new Method[methods.size()]));
+        }
     }
 }

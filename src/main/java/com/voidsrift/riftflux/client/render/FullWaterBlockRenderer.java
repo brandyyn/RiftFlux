@@ -54,6 +54,9 @@ public final class FullWaterBlockRenderer {
         protected int renderX;
         protected int renderY;
         protected int renderZ;
+        protected int fluidSourceX;
+        protected int fluidSourceY;
+        protected int fluidSourceZ;
         protected boolean hasRenderTarget;
 
         protected WaterloggedBlockAccess(IBlockAccess delegate) {
@@ -83,9 +86,9 @@ public final class FullWaterBlockRenderer {
 
         public int getLightBrightnessForSkyBlocks(int x, int y, int z, int defaultLight) {
             if (this.getFluidloggedBlock(x, y, z) != null) {
-                int[] source = this.findNearestRealFluid(x, y, z);
-                if (source != null) {
-                    return this.delegate.getLightBrightnessForSkyBlocks(source[0], source[1], source[2], defaultLight);
+                if (this.findNearestRealFluid(x, y, z)) {
+                    return this.delegate.getLightBrightnessForSkyBlocks(
+                            this.fluidSourceX, this.fluidSourceY, this.fluidSourceZ, defaultLight);
                 }
             }
             return this.delegate.getLightBrightnessForSkyBlocks(x, y, z, defaultLight);
@@ -97,9 +100,8 @@ public final class FullWaterBlockRenderer {
 
         public BiomeGenBase getBiomeGenForCoords(int x, int z) {
             if (this.hasRenderTarget) {
-                int[] source = this.findNearestRealFluid(this.renderX, this.renderY, this.renderZ);
-                if (source != null) {
-                    return this.delegate.getBiomeGenForCoords(source[0], source[2]);
+                if (this.findNearestRealFluid(this.renderX, this.renderY, this.renderZ)) {
+                    return this.delegate.getBiomeGenForCoords(this.fluidSourceX, this.fluidSourceZ);
                 }
             }
             return this.delegate.getBiomeGenForCoords(x, z);
@@ -128,33 +130,40 @@ public final class FullWaterBlockRenderer {
             this.hasRenderTarget = false;
         }
 
-        protected int[] findNearestRealFluid(int x, int y, int z) {
+        protected boolean findNearestRealFluid(int x, int y, int z) {
             Block fluid = this.getFluidloggedBlock(x, y, z);
             if (fluid == null) {
-                return null;
+                return false;
             }
             if (this.isSameRealFluidAt(fluid, x, y, z)) {
-                return new int[]{x, y, z};
+                return this.setFluidSource(x, y, z);
             }
             if (this.isSameRealFluidAt(fluid, x, y + 1, z)) {
-                return new int[]{x, y + 1, z};
+                return this.setFluidSource(x, y + 1, z);
             }
             if (this.isSameRealFluidAt(fluid, x - 1, y, z)) {
-                return new int[]{x - 1, y, z};
+                return this.setFluidSource(x - 1, y, z);
             }
             if (this.isSameRealFluidAt(fluid, x + 1, y, z)) {
-                return new int[]{x + 1, y, z};
+                return this.setFluidSource(x + 1, y, z);
             }
             if (this.isSameRealFluidAt(fluid, x, y, z - 1)) {
-                return new int[]{x, y, z - 1};
+                return this.setFluidSource(x, y, z - 1);
             }
             if (this.isSameRealFluidAt(fluid, x, y, z + 1)) {
-                return new int[]{x, y, z + 1};
+                return this.setFluidSource(x, y, z + 1);
             }
             if (this.isSameRealFluidAt(fluid, x, y - 1, z)) {
-                return new int[]{x, y - 1, z};
+                return this.setFluidSource(x, y - 1, z);
             }
-            return null;
+            return false;
+        }
+
+        private boolean setFluidSource(int x, int y, int z) {
+            this.fluidSourceX = x;
+            this.fluidSourceY = y;
+            this.fluidSourceZ = z;
+            return true;
         }
 
         protected boolean isSameRealFluidAt(Block fluid, int x, int y, int z) {

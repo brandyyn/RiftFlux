@@ -81,7 +81,7 @@ import java.util.Locale;
         modid = Constants.MODID,
         version = Constants.VERSION,
         dependencies = "required-after:unimixins;required-after:CodeChickenCore;required-after:Baubles;"
-                + "required-after:gtnhlib"
+                + "required-after:gtnhlib@[0.11.35,)"
 )
 public class riftflux {
     private static boolean legacyRegistryAliasesRegistered;

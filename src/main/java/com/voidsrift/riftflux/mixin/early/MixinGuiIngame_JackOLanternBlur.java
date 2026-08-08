@@ -1,6 +1,7 @@
 package com.voidsrift.riftflux.mixin.early;
 
 import com.voidsrift.riftflux.ModConfig;
+import com.voidsrift.riftflux.client.ScaledResolutionCache;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiIngame;
 import net.minecraft.client.gui.ScaledResolution;
@@ -40,7 +41,7 @@ public abstract class MixinGuiIngame_JackOLanternBlur {
             return;
         }
 
-        ScaledResolution scaledResolution = new ScaledResolution(this.mc, this.mc.displayWidth, this.mc.displayHeight);
+        ScaledResolution scaledResolution = ScaledResolutionCache.get(this.mc);
         this.renderPumpkinBlur(scaledResolution.getScaledWidth(), scaledResolution.getScaledHeight());
     }
 }

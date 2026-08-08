@@ -1,6 +1,7 @@
 package com.voidsrift.riftflux.client.photomode;
 
 import com.voidsrift.riftflux.ModConfig;
+import com.voidsrift.riftflux.client.ScaledResolutionCache;
 import java.nio.FloatBuffer;
 import java.nio.IntBuffer;
 import net.minecraft.block.Block;
@@ -545,7 +546,7 @@ public final class IsometricPhotoModeController {
             return;
         }
 
-        ScaledResolution resolution = new ScaledResolution(this.mc, this.mc.displayWidth, this.mc.displayHeight);
+        ScaledResolution resolution = ScaledResolutionCache.get(this.mc);
         int width = resolution.getScaledWidth();
         int height = resolution.getScaledHeight();
         float remaining = (float) this.controlStatusMessageTicks - this.clampProgress(partialTicks);

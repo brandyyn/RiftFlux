@@ -1,6 +1,7 @@
 package com.voidsrift.riftflux.axolotl;
 
-import java.util.Locale;
+import com.voidsrift.riftflux.util.CaseInsensitiveString;
+
 import net.minecraft.init.Items;
 import net.minecraft.item.ItemStack;
 import net.minecraftforge.oredict.OreDictionary;
@@ -20,7 +21,7 @@ public final class AxolotlFishUtil {
         int[] oreIds = OreDictionary.getOreIDs(stack);
         for (int oreId : oreIds) {
             String oreName = OreDictionary.getOreName(oreId);
-            if (oreName != null && oreName.toLowerCase(Locale.ROOT).contains("fish")) {
+            if (CaseInsensitiveString.contains(oreName, "fish")) {
                 return true;
             }
         }

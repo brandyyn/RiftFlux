@@ -562,6 +562,9 @@ public class RFEarlyMixins implements IFMLLoadingPlugin, IEarlyMixinLoader {
             if (ModConfig.enableHotbarSelectorTexture) {
                 mixins.add("early.MixinGuiIngame_HotbarSelectorTexture");
             }
+            if (ModConfig.enableHeldItemTooltipRarityColor) {
+                mixins.add("early.MixinGuiIngameForge_HeldItemTooltipColor");
+            }
             if (ModConfig.disablePumpkinOverlay) {
                 mixins.add("early.MixinGuiIngame_NoPumpkinOverlay");
             }

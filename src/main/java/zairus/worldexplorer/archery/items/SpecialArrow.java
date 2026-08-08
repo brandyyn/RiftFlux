@@ -140,6 +140,7 @@ extends WEItem {
         if (Math.abs(rounded - Math.round(rounded)) < 0.0001F) {
             return Integer.toString(Math.round(rounded));
         }
-        return String.format(Locale.ROOT, "%.1f", rounded).replaceAll("0+$", "").replaceAll("\\.$", "");
+        String formatted = String.format(Locale.ROOT, "%.1f", rounded);
+        return formatted.endsWith(".0") ? formatted.substring(0, formatted.length() - 2) : formatted;
     }
 }

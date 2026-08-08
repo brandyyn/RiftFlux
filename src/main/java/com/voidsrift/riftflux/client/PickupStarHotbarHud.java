@@ -46,7 +46,7 @@ public final class PickupStarHotbarHud {
             return;
         }
 
-        ScaledResolution sr = new ScaledResolution(mc, mc.displayWidth, mc.displayHeight);
+        ScaledResolution sr = ScaledResolutionCache.get(mc);
         final int sw = sr.getScaledWidth();
         final int sh = sr.getScaledHeight();
 

@@ -1,5 +1,7 @@
 package com.voidsrift.riftflux.mixin.early;
 
+import com.voidsrift.riftflux.util.CaseInsensitiveString;
+
 import com.google.common.collect.Multimap;
 import com.voidsrift.riftflux.ModConfig;
 import net.minecraft.enchantment.Enchantment;
@@ -42,7 +44,7 @@ public abstract class MixinTooltip {
         for (Iterator<String> it = tip.iterator(); it.hasNext();) {
             String s = it.next();
             String plain = stripFmt(s);
-            if (plain.contains(vanillaAttr) || plain.toLowerCase(Locale.ROOT).contains("melee damage")) {
+            if (plain.contains(vanillaAttr) || CaseInsensitiveString.contains(plain, "melee damage")) {
                 it.remove();
             }
         }

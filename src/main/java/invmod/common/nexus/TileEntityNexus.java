@@ -1,6 +1,7 @@
 package invmod.common.nexus;
 
 import com.voidsrift.riftflux.ModConfig;
+import com.voidsrift.riftflux.util.CaseInsensitiveString;
 import com.voidsrift.riftflux.terramine.EntityDestroyerBase;
 import com.voidsrift.riftflux.terramine.EntityDestroyerHead;
 import com.voidsrift.riftflux.terramine.EntityDestroyerLaser;
@@ -1136,7 +1137,8 @@ public class TileEntityNexus extends TileEntity implements INexusAccess, IInvent
 			if ((!this.boundPlayers.containsKey(entityPlayer.getDisplayName())) ||
 				(time - this.boundPlayers.getLong(entityPlayer.getDisplayName()) > BIND_EXPIRE_TIME))
 			{
-				String playername = EnumChatFormatting.GREEN + entityPlayer.getDisplayName() + (entityPlayer.getDisplayName().toLowerCase().endsWith("s") ? "'" : "'s");
+				String displayName = entityPlayer.getDisplayName();
+				String playername = EnumChatFormatting.GREEN + displayName + (CaseInsensitiveString.endsWith(displayName, "s") ? "'" : "'s");
 				mod_Invasion.sendMessageToPlayers(this.getBoundPlayers(), EnumChatFormatting.DARK_GREEN, "invmod.message.nexus.lifenowbound", playername);
 				mod_Invasion.sendMessageToPlayer((EntityPlayerMP) entityPlayer, EnumChatFormatting.DARK_GREEN, "invmod.message.nexus.lifenowbound", playername);
 			}

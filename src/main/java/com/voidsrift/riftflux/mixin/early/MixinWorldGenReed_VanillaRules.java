@@ -1,6 +1,7 @@
 package com.voidsrift.riftflux.mixin.early;
 
 import com.voidsrift.riftflux.ModConfig;
+import com.voidsrift.riftflux.util.CaseInsensitiveString;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockDirt;
 import net.minecraft.block.BlockGrass;
@@ -17,7 +18,6 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-import java.util.Locale;
 import java.util.Random;
 
 @Mixin(WorldGenReed.class)
@@ -168,25 +168,29 @@ public abstract class MixinWorldGenReed_VanillaRules {
         }
 
         Material material = block.getMaterial();
-        String blockId = this.riftflux$getBlockId(block);
         if (material == Material.sand) {
-            return blockId.contains("sand");
+            return this.riftflux$blockIdContains(block, "sand");
         }
         if (material == Material.grass) {
-            return blockId.contains("grass");
+            return this.riftflux$blockIdContains(block, "grass");
         }
         if (material == Material.ground) {
-            return blockId.contains("dirt") || blockId.contains("grass") || blockId.contains("podzol") || blockId.contains("soil");
+            return this.riftflux$blockIdContains(block, "dirt")
+                    || this.riftflux$blockIdContains(block, "grass")
+                    || this.riftflux$blockIdContains(block, "podzol")
+                    || this.riftflux$blockIdContains(block, "soil");
         }
         return false;
     }
 
     @Unique
-    private String riftflux$getBlockId(Block block) {
+    private boolean riftflux$blockIdContains(Block block, String token) {
         String registryName = String.valueOf(Block.blockRegistry.getNameForObject(block));
         String unlocalizedName = String.valueOf(block.getUnlocalizedName());
         String className = block.getClass().getName();
-        return (registryName + " " + unlocalizedName + " " + className).toLowerCase(Locale.ROOT);
+        return CaseInsensitiveString.contains(registryName, token)
+                || CaseInsensitiveString.contains(unlocalizedName, token)
+                || CaseInsensitiveString.contains(className, token);
     }
 
     @Unique

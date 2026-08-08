@@ -1,5 +1,7 @@
 package gravestone.block;
 
+import com.voidsrift.riftflux.util.CaseInsensitiveString;
+
 import gravestone.block.enums.EnumGraves;
 import gravestone.config.GraveStoneConfig;
 import gravestone.core.GSBlock;
@@ -29,7 +31,6 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedList;
 import java.util.List;
-import java.util.Locale;
 import java.util.Random;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockFlower;
@@ -561,7 +562,7 @@ public class GraveStoneHelper {
          }
 
          for (String oreName : OreDictionary.getOreNames()) {
-            if (oreName.toLowerCase(Locale.ROOT).startsWith("flower")) {
+            if (CaseInsensitiveString.startsWith(oreName, "flower")) {
                for (ItemStack flower : OreDictionary.getOres(oreName)) {
                   if (flower != null) {
                      ItemStack candidate = flower.copy();
@@ -806,23 +807,23 @@ public class GraveStoneHelper {
    }
 
    public static boolean isFireDamage(DamageSource damageSource, String damageType) {
-      return DamageSource.inFire.equals(damageSource) || DamageSource.onFire.equals(damageSource) || damageType.toLowerCase().contains("nFire");
+      return DamageSource.inFire.equals(damageSource) || DamageSource.onFire.equals(damageSource) || CaseInsensitiveString.contains(damageType, "nFire");
    }
 
    public static boolean isLavaDamage(DamageSource damageSource, String damageType) {
-      return DamageSource.lava.equals(damageSource) || damageType.toLowerCase().contains("lava");
+      return DamageSource.lava.equals(damageSource) || CaseInsensitiveString.contains(damageType, "lava");
    }
 
    public static boolean isBlastDamage(String damageType) {
-      return damageType.toLowerCase().contains("explosion");
+      return CaseInsensitiveString.contains(damageType, "explosion");
    }
 
    public static boolean isFireballDamage(String damageType) {
-      return damageType.toLowerCase().contains("fireball");
+      return CaseInsensitiveString.contains(damageType, "fireball");
    }
 
    public static boolean isMagicDamage(DamageSource damageSource, String damageType) {
-      return DamageSource.magic.equals(damageSource) || damageType.toLowerCase().contains("magic");
+      return DamageSource.magic.equals(damageSource) || CaseInsensitiveString.contains(damageType, "magic");
    }
 
    private static boolean isInRestrictedArea(World world, Vec3 position) {

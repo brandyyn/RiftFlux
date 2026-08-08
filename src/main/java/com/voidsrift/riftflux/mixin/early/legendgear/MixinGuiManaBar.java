@@ -1,6 +1,7 @@
 package com.voidsrift.riftflux.mixin.early.legendgear;
 
 import com.voidsrift.riftflux.client.hud.HudHealthRowHelper;
+import com.voidsrift.riftflux.client.ScaledResolutionCache;
 import com.voidsrift.riftflux.legendgear.LegendGearClientState;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Gui;
@@ -62,7 +63,7 @@ public abstract class MixinGuiManaBar extends Gui {
 
         ScaledResolution res = event.resolution != null
                 ? event.resolution
-                : new ScaledResolution(mc, mc.displayWidth, mc.displayHeight);
+                : ScaledResolutionCache.get(mc);
         int width = res.getScaledWidth();
 
         mc.getTextureManager().bindTexture(mod_icons);

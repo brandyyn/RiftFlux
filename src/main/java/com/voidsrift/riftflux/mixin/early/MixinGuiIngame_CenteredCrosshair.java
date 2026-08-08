@@ -1,5 +1,6 @@
 package com.voidsrift.riftflux.mixin.early;
 
+import com.voidsrift.riftflux.client.ScaledResolutionCache;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.ScaledResolution;
 import net.minecraft.client.renderer.Tessellator;
@@ -30,9 +31,7 @@ public abstract class MixinGuiIngame_CenteredCrosshair {
         }
 
         Minecraft minecraft = Minecraft.getMinecraft();
-        ScaledResolution resolution = new ScaledResolution(
-                minecraft, minecraft.displayWidth, minecraft.displayHeight
-        );
+        ScaledResolution resolution = ScaledResolutionCache.get(minecraft);
         double centeredX = resolution.getScaledWidth_double() / 2.0D - CROSSHAIR_CENTER_OFFSET;
         double centeredY = resolution.getScaledHeight_double() / 2.0D - CROSSHAIR_CENTER_OFFSET;
 

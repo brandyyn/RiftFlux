@@ -1,7 +1,8 @@
 package com.voidsrift.riftflux.duckling;
 
+import com.voidsrift.riftflux.util.CaseInsensitiveString;
+
 import java.nio.ByteBuffer;
-import java.util.Locale;
 import net.geckominecraft.client.renderer.GlStateManager;
 import net.minecraft.client.renderer.OpenGlHelper;
 import net.minecraft.client.renderer.RenderHelper;
@@ -312,7 +313,7 @@ final class DucklingRenderState {
             if (className.startsWith(WDMLA_ROOT) || className.startsWith(WAILA_ROOT)) {
                 return true;
             }
-            if (className.toLowerCase(Locale.ROOT).contains(DAMAGE_INDICATOR_STACK_TOKEN)) {
+            if (CaseInsensitiveString.contains(className, DAMAGE_INDICATOR_STACK_TOKEN)) {
                 return true;
             }
         }

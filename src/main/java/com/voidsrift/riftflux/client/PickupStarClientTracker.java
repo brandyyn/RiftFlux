@@ -1,5 +1,7 @@
 package com.voidsrift.riftflux.client;
 
+import com.voidsrift.riftflux.util.CaseInsensitiveString;
+
 import com.voidsrift.riftflux.ModConfig;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.common.gameevent.TickEvent;
@@ -15,7 +17,6 @@ import net.minecraft.nbt.NBTTagCompound;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.List;
-import java.util.Locale;
 
 public final class PickupStarClientTracker {
 
@@ -296,7 +297,7 @@ public final class PickupStarClientTracker {
         } catch (Throwable ignored) {
         }
         if (name == null) return false;
-        String lower = name.toLowerCase(Locale.ROOT);
-        return lower.contains("satchel") || lower.contains("backpack");
+        return CaseInsensitiveString.contains(name, "satchel")
+                || CaseInsensitiveString.contains(name, "backpack");
     }
 }

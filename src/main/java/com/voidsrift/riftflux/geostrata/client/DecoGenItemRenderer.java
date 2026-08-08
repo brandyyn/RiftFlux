@@ -1,5 +1,7 @@
 package com.voidsrift.riftflux.geostrata.client;
 
+import com.voidsrift.riftflux.util.CaseInsensitiveString;
+
 import com.voidsrift.riftflux.waterlogging.RiftFluxCrystalSpikeAccess;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import net.minecraft.client.Minecraft;
@@ -225,7 +227,7 @@ public class DecoGenItemRenderer implements IItemRenderer {
             return true;
         }
         String iconName = icon.getIconName();
-        return iconName == null || iconName.toLowerCase().contains("missing");
+        return iconName == null || CaseInsensitiveString.contains(iconName, "missing");
     }
 
     private ResourceLocation riftflux$getItemTexture(ItemStack stack) {

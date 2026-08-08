@@ -5,16 +5,19 @@ import invmod.common.mod_Invasion;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
+import it.unimi.dsi.fastutil.floats.FloatArrayList;
 
 public class RandomSelectionPool<EntityIMLiving> implements ISelect<EntityIMLiving> 
 {
-	private List<Pair<ISelect<EntityIMLiving>, Float>> pool;
+	private List<ISelect<EntityIMLiving>> selections;
+	private FloatArrayList weights;
 	private float totalWeight;
 	private Random rand;
 
 	public RandomSelectionPool() 
 	{
-		this.pool = new ArrayList();
+		this.selections = new ArrayList<ISelect<EntityIMLiving>>();
+		this.weights = new FloatArrayList();
 		this.totalWeight = 0.0F;
 		this.rand = new Random();
 	}
@@ -27,27 +30,29 @@ public class RandomSelectionPool<EntityIMLiving> implements ISelect<EntityIMLivi
 
 	public void addEntry(ISelect<EntityIMLiving> entry, float weight) 
 	{
-		this.pool.add(new Pair(entry, Float.valueOf(weight)));
+		this.selections.add(entry);
+		this.weights.add(weight);
 		this.totalWeight += weight;
 	}
 
 	public EntityIMLiving selectNext() 
 	{
 		float r = this.rand.nextFloat() * this.totalWeight;
-		for (Pair entry : this.pool) 
+		for (int i = 0; i < this.selections.size(); i++)
 		{
-			if (r < ((Float) entry.getVal2()).floatValue()) 
+			float weight = this.weights.getFloat(i);
+			if (r < weight)
 			{
-				return (EntityIMLiving) ((ISelect) entry.getVal1()).selectNext();
+				return this.selections.get(i).selectNext();
 			}
 
-			r -= ((Float) entry.getVal2()).floatValue();
+			r -= weight;
 		}
 
-		if (this.pool.size() > 0)
+		if (this.selections.size() > 0)
 		{
 			mod_Invasion.log("RandomSelectionPool invalid setup or rounding error. Failing safe.");
-			return (EntityIMLiving) ((ISelect) ((Pair) this.pool.get(0)).getVal1()).selectNext();
+			return this.selections.get(0).selectNext();
 		}
 		return null;
 	}
@@ -55,9 +60,9 @@ public class RandomSelectionPool<EntityIMLiving> implements ISelect<EntityIMLivi
 	public RandomSelectionPool<EntityIMLiving> clone() 
 	{
 		RandomSelectionPool clone = new RandomSelectionPool();
-		for (Pair entry : this.pool) 
+		for (int i = 0; i < this.selections.size(); i++)
 		{
-			clone.addEntry((ISelect) entry.getVal1(), ((Float) entry.getVal2()).floatValue());
+			clone.addEntry(this.selections.get(i), this.weights.getFloat(i));
 		}
 
 		return clone;
@@ -68,11 +73,11 @@ public class RandomSelectionPool<EntityIMLiving> implements ISelect<EntityIMLivi
 
 	public String toString() 
 	{
-		String s = "RandomSelectionPool@" + Integer.toHexString(hashCode()) + "#Size=" + this.pool.size();
-		for (int i = 0; i < this.pool.size(); i++) 
+		String s = "RandomSelectionPool@" + Integer.toHexString(hashCode()) + "#Size=" + this.selections.size();
+		for (int i = 0; i < this.selections.size(); i++)
 		{
-			s = s + "\n\tEntry " + i + "   Weight: " + ((Pair) this.pool.get(i)).getVal2();
-			s = s + "\n\t" + ((ISelect) ((Pair) this.pool.get(i)).getVal1()).toString();
+			s = s + "\n\tEntry " + i + "   Weight: " + this.weights.getFloat(i);
+			s = s + "\n\t" + this.selections.get(i).toString();
 		}
 		return s;
 	}

@@ -1,16 +1,15 @@
 package com.voidsrift.riftflux.dualhotbar;
 
-import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.ScaledResolution;
+import net.minecraft.client.settings.GameSettings;
 import net.minecraft.client.renderer.RenderHelper;
 import net.minecraft.client.renderer.Tessellator;
 import net.minecraft.client.renderer.entity.RenderItem;
 import net.minecraft.client.resources.I18n;
-import net.minecraft.client.settings.GameSettings;
 import net.minecraft.block.material.Material;
 import net.minecraft.entity.SharedMonsterAttributes;
 import net.minecraft.entity.player.EntityPlayer;
@@ -30,6 +29,7 @@ import cpw.mods.fml.common.Loader;
 import com.voidsrift.riftflux.ModConfig;
 import com.voidsrift.riftflux.asgardshield.AsgardShieldHud;
 import com.voidsrift.riftflux.client.hud.HudHealthRowHelper;
+import com.voidsrift.riftflux.client.ScaledResolutionCache;
 import com.voidsrift.riftflux.legendgear.LegendGearClientState;
 import net.nmccoy.legendgear.PlayerStarstatsExtension;
 
@@ -42,7 +42,6 @@ public class RenderHandler {
 
     private boolean recievedPost = true;
 
-    private static Constructor<ScaledResolution> scaledResolution172Constructor = null;
     private static boolean battlegearOverlayErrorLogged;
     private static boolean toolHighlightTicksFieldChecked;
     private static Field toolHighlightTicksField;
@@ -69,17 +68,6 @@ public class RenderHandler {
     private static Method botaniaIsCreativeMethod;
     private static Class<?> botaniaTwigWandClass;
 
-    static {
-        try {
-            scaledResolution172Constructor = ScaledResolution.class.getConstructor(
-                    GameSettings.class,
-                    int.class,
-                    int.class
-            );
-        } catch (Exception ignored) {
-        }
-    }
-
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public void renderHotbar(RenderGameOverlayEvent.Pre event) {
         if (!DualHotbarConfig.enable) {
@@ -89,20 +77,7 @@ public class RenderHandler {
         if (event.type == ElementType.HOTBAR) {
             Minecraft mc = Minecraft.getMinecraft();
 
-            ScaledResolution res;
-            if (scaledResolution172Constructor != null) {
-                try {
-                    res = scaledResolution172Constructor.newInstance(
-                            mc.gameSettings,
-                            mc.displayWidth,
-                            mc.displayHeight
-                    );
-                } catch (Exception ignored) {
-                    return;
-                }
-            } else {
-                res = new ScaledResolution(mc, mc.displayWidth, mc.displayHeight);
-            }
+            ScaledResolution res = event.resolution;
 
             int width = res.getScaledWidth();
             int height = res.getScaledHeight();
@@ -618,7 +593,7 @@ public class RenderHandler {
             return 0;
         }
 
-        ScaledResolution res = new ScaledResolution(mc, mc.displayWidth, mc.displayHeight);
+        ScaledResolution res = ScaledResolutionCache.get(mc);
         int screenHeight = res.getScaledHeight();
         int hotbarShiftY = AsgardShieldHud.getDualHotbarShiftY();
         int asgardTopY = AsgardShieldHud.getHudTopY(player, screenHeight);
@@ -685,7 +660,7 @@ public class RenderHandler {
         if (mc == null || player == null) {
             return Integer.MIN_VALUE;
         }
-        ScaledResolution res = new ScaledResolution(mc, mc.displayWidth, mc.displayHeight);
+        ScaledResolution res = ScaledResolutionCache.get(mc);
         int screenHeight = res.getScaledHeight();
         return screenHeight - 59 + getDualHotbarTooltipShiftY() + getOverlayAwareTooltipShiftY();
     }
@@ -695,7 +670,7 @@ public class RenderHandler {
             return Integer.MIN_VALUE;
         }
 
-        ScaledResolution res = new ScaledResolution(mc, mc.displayWidth, mc.displayHeight);
+        ScaledResolution res = ScaledResolutionCache.get(mc);
         int topY = res.getScaledHeight() - 72;
         if (isHeldItemTooltipVisible(mc)) {
             int tooltipTopY = getHeldItemTooltipTopY(mc, player);

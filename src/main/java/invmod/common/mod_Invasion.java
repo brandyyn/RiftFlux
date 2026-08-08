@@ -167,7 +167,7 @@ public class mod_Invasion
 	private static final boolean DEBUG_CONFIG=false;
 	private static final int DEFAULT_GUI_ID_NEXUS = 76;
 	private static final boolean DEFAULT_CRAFT_ITEMS_ENABLED = true;
-	private static final boolean DEFAULT_NIGHT_SPAWNS_ENABLED = false;
+	private static final boolean DEFAULT_NIGHT_SPAWNS_ENABLED = true;
 	private static final int DEFAULT_MIN_CONT_MODE_DAYS = 2;
 	private static final int DEFAULT_MAX_CONT_MODE_DAYS = 3;
 	private static final int DEFAULT_NIGHT_MOB_SIGHT_RANGE = 20;
@@ -195,6 +195,7 @@ public class mod_Invasion
 	private static int minContinuousModeDays;
 	private static int maxContinuousModeDays;
 	private static boolean nightSpawnsEnabled;
+	private static final boolean[] nightSpawnMoonPhases = new boolean[8];
 	private static int nightMobSightRange;
 	private static int nightMobSenseRange;
 	private static int nightMobSpawnChance;
@@ -713,7 +714,11 @@ public class mod_Invasion
 
 	protected void nightSpawnConfig() 
 	{
-		nightSpawnsEnabled = configInvasion.getPropertyValueBoolean("night-spawns-enabled", false);
+		nightSpawnsEnabled = configInvasion.getPropertyValueBoolean("night-spawns-enabled", DEFAULT_NIGHT_SPAWNS_ENABLED);
+		loadNightSpawnMoonPhases(configInvasion.getPropertyValueStringList(
+				"night-mob-moon-phases",
+				new String[]{"all"}
+		));
 		nightMobSightRange = configInvasion.getPropertyValueInt("night-mob-sight-range", 20);
 		nightMobSenseRange = configInvasion.getPropertyValueInt("night-mob-sense-range", 12);
 		nightMobSpawnChance = configInvasion.getPropertyValueInt("night-mob-spawn-chance", DEFAULT_NIGHT_MOB_SPAWN_CHANCE);
@@ -902,6 +907,64 @@ public class mod_Invasion
 		{
 			focusNexus = null;
 		}
+	}
+
+	private static void loadNightSpawnMoonPhases(String[] configuredPhases)
+	{
+		java.util.Arrays.fill(nightSpawnMoonPhases, false);
+		if (configuredPhases == null) {
+			return;
+		}
+
+		for (String configuredPhase : configuredPhases) {
+			if (configuredPhase == null) {
+				continue;
+			}
+			String phase = configuredPhase.trim().toLowerCase(java.util.Locale.ROOT)
+					.replace('-', '_')
+					.replace(' ', '_');
+			if (phase.length() == 0) {
+				continue;
+			}
+			if ("all".equals(phase)) {
+				java.util.Arrays.fill(nightSpawnMoonPhases, true);
+				return;
+			}
+
+			int phaseIndex = parseMoonPhase(phase);
+			if (phaseIndex >= 0) {
+				nightSpawnMoonPhases[phaseIndex] = true;
+			} else {
+				log("Ignored unknown night-mob-moon-phases entry: " + configuredPhase);
+			}
+		}
+	}
+
+	private static int parseMoonPhase(String phase)
+	{
+		if ("full".equals(phase) || "full_moon".equals(phase)) return 0;
+		if ("waning_gibbous".equals(phase)) return 1;
+		if ("third_quarter".equals(phase) || "last_quarter".equals(phase)) return 2;
+		if ("waning_crescent".equals(phase)) return 3;
+		if ("new".equals(phase) || "new_moon".equals(phase)) return 4;
+		if ("waxing_crescent".equals(phase)) return 5;
+		if ("first_quarter".equals(phase)) return 6;
+		if ("waxing_gibbous".equals(phase)) return 7;
+		try {
+			int index = Integer.parseInt(phase);
+			return index >= 0 && index < nightSpawnMoonPhases.length ? index : -1;
+		} catch (NumberFormatException ignored) {
+			return -1;
+		}
+	}
+
+	public static boolean isNightSpawnMoonPhaseAllowed(World world)
+	{
+		if (world == null || world.provider == null) {
+			return true;
+		}
+		int phase = world.provider.getMoonPhase(world.getWorldTime());
+		return phase >= 0 && phase < nightSpawnMoonPhases.length && nightSpawnMoonPhases[phase];
 	}
 
 	public static void setNexusClicked(TileEntityNexus nexus) 

@@ -193,7 +193,10 @@ public final class PhotoModeLiquidBoundaryRenderer {
             return null;
         }
 
-        double[] heights = getHeights(world, renderBlocks, block, x, y, z);
+        int firstCorner = side == 2 ? 0 : side == 3 ? 2 : side == 4 ? 1 : 3;
+        int secondCorner = side == 2 ? 3 : side == 3 ? 1 : side == 4 ? 0 : 2;
+        double firstHeight = getHeight(world, renderBlocks, block, x, y, z, firstCorner);
+        double secondHeight = getHeight(world, renderBlocks, block, x, y, z, secondCorner);
         int color = block.colorMultiplier(world, x, y, z);
         float sideShade = side < 4 ? 0.8F : 0.6F;
         return new BoundaryFace(
@@ -201,7 +204,8 @@ public final class PhotoModeLiquidBoundaryRenderer {
                 y,
                 z,
                 side,
-                heights,
+                firstHeight,
+                secondHeight,
                 icon,
                 (color >> 16 & 255) / 255.0F * sideShade,
                 (color >> 8 & 255) / 255.0F * sideShade,
@@ -216,49 +220,60 @@ public final class PhotoModeLiquidBoundaryRenderer {
         }
     }
 
-    private static double[] getHeights(World world, RenderBlocks renderBlocks, Block block, int x, int y, int z) {
+    private static double getHeight(
+            World world, RenderBlocks renderBlocks, Block block, int x, int y, int z, int corner) {
         if (block instanceof BlockFluidBase) {
             BlockFluidBase fluid = (BlockFluidBase) block;
             RenderBlockFluid renderer = RenderBlockFluid.instance;
             float center = renderer.getFluidHeightForRender(world, x, y, z, fluid);
-            if (center != 1.0F) {
-                float northWest = renderer.getFluidHeightAverage(new float[]{
+            if (center == 1.0F) {
+                return center;
+            }
+            if (corner == 0) {
+                return averageFluidHeight(
                         renderer.getFluidHeightForRender(world, x - 1, y, z - 1, fluid),
                         renderer.getFluidHeightForRender(world, x - 1, y, z, fluid),
-                        renderer.getFluidHeightForRender(world, x, y, z - 1, fluid),
-                        center
-                });
-                float southWest = renderer.getFluidHeightAverage(new float[]{
+                        renderer.getFluidHeightForRender(world, x, y, z - 1, fluid), center);
+            }
+            if (corner == 1) {
+                return averageFluidHeight(
                         renderer.getFluidHeightForRender(world, x - 1, y, z, fluid),
                         renderer.getFluidHeightForRender(world, x - 1, y, z + 1, fluid),
-                        renderer.getFluidHeightForRender(world, x, y, z + 1, fluid),
-                        center
-                });
-                float southEast = renderer.getFluidHeightAverage(new float[]{
-                        renderer.getFluidHeightForRender(world, x, y, z + 1, fluid),
-                        renderer.getFluidHeightForRender(world, x + 1, y, z, fluid),
-                        renderer.getFluidHeightForRender(world, x + 1, y, z + 1, fluid),
-                        center
-                });
-                float northEast = renderer.getFluidHeightAverage(new float[]{
-                        renderer.getFluidHeightForRender(world, x, y, z - 1, fluid),
-                        renderer.getFluidHeightForRender(world, x + 1, y, z - 1, fluid),
-                        renderer.getFluidHeightForRender(world, x + 1, y, z, fluid),
-                        center
-                });
-                return new double[]{northWest, southWest, southEast, northEast};
+                        renderer.getFluidHeightForRender(world, x, y, z + 1, fluid), center);
             }
-            return new double[]{center, center, center, center};
+            if (corner == 2) {
+                return averageFluidHeight(
+                        renderer.getFluidHeightForRender(world, x, y, z + 1, fluid),
+                        renderer.getFluidHeightForRender(world, x + 1, y, z, fluid),
+                        renderer.getFluidHeightForRender(world, x + 1, y, z + 1, fluid), center);
+            }
+            return averageFluidHeight(
+                    renderer.getFluidHeightForRender(world, x, y, z - 1, fluid),
+                    renderer.getFluidHeightForRender(world, x + 1, y, z - 1, fluid),
+                    renderer.getFluidHeightForRender(world, x + 1, y, z, fluid), center);
         }
         if (block instanceof BlockLiquid) {
-            return new double[]{
-                    renderBlocks.getLiquidHeight(x, y, z, block.getMaterial()),
-                    renderBlocks.getLiquidHeight(x, y, z + 1, block.getMaterial()),
-                    renderBlocks.getLiquidHeight(x + 1, y, z + 1, block.getMaterial()),
-                    renderBlocks.getLiquidHeight(x + 1, y, z, block.getMaterial())
-            };
+            if (corner == 0) return renderBlocks.getLiquidHeight(x, y, z, block.getMaterial());
+            if (corner == 1) return renderBlocks.getLiquidHeight(x, y, z + 1, block.getMaterial());
+            if (corner == 2) return renderBlocks.getLiquidHeight(x + 1, y, z + 1, block.getMaterial());
+            return renderBlocks.getLiquidHeight(x + 1, y, z, block.getMaterial());
         }
-        return new double[]{1.0D, 1.0D, 1.0D, 1.0D};
+        return 1.0D;
+    }
+
+    private static float averageFluidHeight(float first, float second, float third, float fourth) {
+        float total = 0.0F;
+        int count = 0;
+        float end = 0.0F;
+        if (first >= 0.875F) end = first;
+        if (first >= 0.0F) { total += first; count++; }
+        if (second >= 0.875F && end != 1.0F) end = second;
+        if (second >= 0.0F) { total += second; count++; }
+        if (third >= 0.875F && end != 1.0F) end = third;
+        if (third >= 0.0F) { total += third; count++; }
+        if (fourth >= 0.875F && end != 1.0F) end = fourth;
+        if (fourth >= 0.0F) { total += fourth; count++; }
+        return end == 0.0F ? total / count : end;
     }
 
     public static void clearCache() {
@@ -296,7 +311,8 @@ public final class PhotoModeLiquidBoundaryRenderer {
                 int y,
                 int z,
                 int side,
-                double[] heights,
+                double firstHeight,
+                double secondHeight,
                 IIcon icon,
                 float red,
                 float green,
@@ -312,19 +328,8 @@ public final class PhotoModeLiquidBoundaryRenderer {
             this.green = green;
             this.blue = blue;
             this.brightness = brightness;
-            if (side == 2) {
-                this.firstHeight = heights[0];
-                this.secondHeight = heights[3];
-            } else if (side == 3) {
-                this.firstHeight = heights[2];
-                this.secondHeight = heights[1];
-            } else if (side == 4) {
-                this.firstHeight = heights[1];
-                this.secondHeight = heights[0];
-            } else {
-                this.firstHeight = heights[3];
-                this.secondHeight = heights[2];
-            }
+            this.firstHeight = firstHeight;
+            this.secondHeight = secondHeight;
         }
 
         private void render(Tessellator tessellator) {

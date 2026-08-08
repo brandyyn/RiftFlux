@@ -2,6 +2,7 @@ package com.voidsrift.riftflux.painting;
 
 import com.voidsrift.riftflux.net.MsgSetPaintingSelection;
 import com.voidsrift.riftflux.net.RFNetwork;
+import com.voidsrift.riftflux.util.CaseInsensitiveString;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiButton;
 import net.minecraft.client.gui.GuiScreen;
@@ -19,7 +20,6 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Locale;
 
 public class GuiPaintingSelector extends GuiScreen {
 
@@ -479,8 +479,8 @@ public class GuiPaintingSelector extends GuiScreen {
         if (this.searchField != null) {
             query = this.searchField.getText();
         }
-        String normalized = query == null ? "" : query.trim().toLowerCase(Locale.ROOT);
-        if (normalized.equals(this.searchQuery) && !this.arts.isEmpty()) {
+        String normalized = query == null ? "" : query.trim();
+        if (normalized.equalsIgnoreCase(this.searchQuery) && !this.arts.isEmpty()) {
             return;
         }
         this.searchQuery = normalized;
@@ -489,8 +489,7 @@ public class GuiPaintingSelector extends GuiScreen {
             this.arts.addAll(this.allArts);
         } else {
             for (EntityPainting.EnumArt art : this.allArts) {
-                String title = art.title == null ? "" : art.title.toLowerCase(Locale.ROOT);
-                if (title.contains(normalized)) {
+                if (CaseInsensitiveString.contains(art.title, normalized)) {
                     this.arts.add(art);
                 }
             }

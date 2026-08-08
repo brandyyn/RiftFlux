@@ -150,7 +150,7 @@ public class GliderEvents {
             this.rememberSavedGlideState(player, restoreGliding);
         }
         GliderState.removeGlidingPlayerName(playerName, !serverSide);
-        ItemGlider.clearLastToggle(playerName);
+        ItemGlider.clearLastToggle(player);
         this.forgetGliderSaveFile(player);
     }
 

@@ -170,6 +170,7 @@ public final class ClassBonus {
         bonusSources = new int[count];
         configuredBonuses = new int[count][skillNames.length];
         classNames[0] = "None";
+        classTooltipNames[0] = "";
         for (int classIndex = 1; classIndex < count; ++classIndex) {
             classNames[classIndex] = names[classIndex] == null || names[classIndex].trim().length() == 0 ? "Class " + classIndex : names[classIndex];
             classTooltipNames[classIndex] = tooltipNames != null && classIndex < tooltipNames.length && tooltipNames[classIndex] != null
@@ -240,7 +241,10 @@ public final class ClassBonus {
     }
 
     public static String getRawClassTooltipName(int classIndex) {
-        return classIndex >= 0 && classIndex < classTooltipNames.length ? classTooltipNames[classIndex] : "";
+        if (classIndex < 0 || classIndex >= classTooltipNames.length || classTooltipNames[classIndex] == null) {
+            return "";
+        }
+        return classTooltipNames[classIndex];
     }
 
     private static boolean isBuiltInClass(int classIndex) {

@@ -4,6 +4,8 @@ import com.voidsrift.riftflux.ModConfig;
 import com.voidsrift.riftflux.pets.PetKnockdown;
 import com.voidsrift.riftflux.pets.PetKnockdownCarry;
 import com.voidsrift.riftflux.pets.PetKnockdownRotationAccess;
+import it.unimi.dsi.fastutil.booleans.BooleanArrayList;
+import it.unimi.dsi.fastutil.ints.IntArrayList;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import net.minecraft.client.renderer.entity.RendererLivingEntity;
@@ -30,11 +32,11 @@ public abstract class MixinRendererLivingEntity_PetKnockdown {
     protected abstract float getDeathMaxRotation(EntityLivingBase entity);
 
     @Unique
-    private final Deque<Integer> riftflux$petDeathTimes = new ArrayDeque<Integer>();
+    private final IntArrayList riftflux$petDeathTimes = new IntArrayList();
     @Unique
     private final Deque<Object> riftflux$petRenderMounts = new ArrayDeque<Object>();
     @Unique
-    private final Deque<Boolean> riftflux$knockdownRenderStates = new ArrayDeque<Boolean>();
+    private final BooleanArrayList riftflux$knockdownRenderStates = new BooleanArrayList();
 
     @Inject(
             method = "doRender(Lnet/minecraft/entity/EntityLivingBase;DDDFF)V",
@@ -49,18 +51,19 @@ public abstract class MixinRendererLivingEntity_PetKnockdown {
             float partialTicks,
             CallbackInfo ci
     ) {
-        this.riftflux$knockdownRenderStates.push(Boolean.valueOf(PetKnockdown.isKnockedDown(entity)));
+        boolean knockedDown = PetKnockdown.isKnockedDown(entity);
+        this.riftflux$knockdownRenderStates.add(knockedDown);
         Entity mount = entity.ridingEntity;
         this.riftflux$petRenderMounts.push(mount == null ? riftflux$NO_MOUNT : mount);
-        if (PetKnockdown.isKnockedDown(entity)) {
+        if (knockedDown) {
             entity.ridingEntity = null;
         }
 
-        if (!PetKnockdown.isKnockedDown(entity) || !ModConfig.showPetKnockdownRedTint) {
-            this.riftflux$petDeathTimes.push(Integer.valueOf(riftflux$NOT_KNOCKED_DOWN));
+        if (!knockedDown || !ModConfig.showPetKnockdownRedTint) {
+            this.riftflux$petDeathTimes.add(riftflux$NOT_KNOCKED_DOWN);
             return;
         }
-        this.riftflux$petDeathTimes.push(Integer.valueOf(entity.deathTime));
+        this.riftflux$petDeathTimes.add(entity.deathTime);
         entity.deathTime = 1;
     }
 
@@ -78,7 +81,7 @@ public abstract class MixinRendererLivingEntity_PetKnockdown {
             CallbackInfo ci
     ) {
         if (!this.riftflux$knockdownRenderStates.isEmpty()) {
-            this.riftflux$knockdownRenderStates.pop();
+            this.riftflux$knockdownRenderStates.removeBoolean(this.riftflux$knockdownRenderStates.size() - 1);
         }
         if (!this.riftflux$petRenderMounts.isEmpty()) {
             Object previousMount = this.riftflux$petRenderMounts.pop();
@@ -88,7 +91,7 @@ public abstract class MixinRendererLivingEntity_PetKnockdown {
         if (this.riftflux$petDeathTimes.isEmpty()) {
             return;
         }
-        int previousDeathTime = this.riftflux$petDeathTimes.pop().intValue();
+        int previousDeathTime = this.riftflux$petDeathTimes.removeInt(this.riftflux$petDeathTimes.size() - 1);
         if (previousDeathTime != riftflux$NOT_KNOCKED_DOWN) {
             entity.deathTime = previousDeathTime;
         }
@@ -125,7 +128,7 @@ public abstract class MixinRendererLivingEntity_PetKnockdown {
     @Unique
     private boolean riftflux$isRenderingKnockedDownPet() {
         return !this.riftflux$knockdownRenderStates.isEmpty()
-                && this.riftflux$knockdownRenderStates.peek().booleanValue();
+                && this.riftflux$knockdownRenderStates.getBoolean(this.riftflux$knockdownRenderStates.size() - 1);
     }
 
     @Inject(

@@ -25,6 +25,7 @@ public final class PickupNotifierHud {
 
     private static final PickupNotifierHud INSTANCE = new PickupNotifierHud();
     private static final List<Entry> entries = new ArrayList<Entry>();
+    private static final RenderItem ITEM_RENDERER = new RenderItem();
     private static boolean bootstrapped;
 
     private static final int ICON = 16, PAD = 2, TEXT_Y = 5, ROW = ICON + 2;
@@ -250,7 +251,7 @@ public final class PickupNotifierHud {
     private static void renderHud(Minecraft mc) {
         if (mc == null || mc.thePlayer == null) return;
 
-        ScaledResolution sr = new ScaledResolution(mc, mc.displayWidth, mc.displayHeight);
+        ScaledResolution sr = ScaledResolutionCache.get(mc);
         final int sw = sr.getScaledWidth(), sh = sr.getScaledHeight();
         final int right = sw - 4;
         final long now = overlayNowMs(mc);
@@ -268,7 +269,7 @@ public final class PickupNotifierHud {
         visT = first.visT;
         float rowShift = visT * ROW;
 
-        RenderItem ri = new RenderItem();
+        RenderItem ri = ITEM_RENDERER;
 
         GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
         try {

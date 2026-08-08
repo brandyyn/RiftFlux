@@ -1,5 +1,7 @@
 package zairus.worldexplorer.archery.client.renderer.item;
 
+import com.voidsrift.riftflux.util.CaseInsensitiveString;
+
 import com.voidsrift.riftflux.ModConfig;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
@@ -18,6 +20,9 @@ import zairus.worldexplorer.core.helpers.ColorHelper;
 public class ItemSlingshotRenderer implements IItemRenderer {
     private static final RenderItem RENDER_ITEM = new RenderItem();
     private static boolean suppressAmmoOverlay;
+    private static String cachedCornerConfig;
+    private static int cachedCornerX = 8;
+    private static int cachedCornerY;
 
     public static void setSuppressAmmoOverlay(boolean suppress) {
         suppressAmmoOverlay = suppress;
@@ -60,37 +65,42 @@ public class ItemSlingshotRenderer implements IItemRenderer {
             return;
         }
 
-        int[] corner = getOverlayCorner();
+        updateOverlayCorner();
         GL11.glPushMatrix();
-        GL11.glTranslatef((float)corner[0], (float)corner[1], 0.0f);
+        GL11.glTranslatef((float) cachedCornerX, (float) cachedCornerY, 0.0f);
         GL11.glScalef(0.5f, 0.5f, 1.0f);
         renderStack(ammoStack, 0, 0);
         GL11.glPopMatrix();
     }
 
-    private static int[] getOverlayCorner() {
+    private static void updateOverlayCorner() {
         String corner = ModConfig.riftExplorerSlingshotAmmoIconCorner;
-        if (corner == null) {
-            corner = "top_right";
+        if (corner == cachedCornerConfig) {
+            return;
         }
+        cachedCornerConfig = corner;
+        corner = corner == null ? "top_right" : corner;
         String normalized = corner.trim().toLowerCase(Locale.ROOT).replace(' ', '_').replace('-', '_');
         if ("top_left".equals(normalized) || "left_top".equals(normalized)) {
-            return new int[]{0, 0};
+            cachedCornerX = 0;
+            cachedCornerY = 0;
+        } else if ("bottom_left".equals(normalized) || "left_bottom".equals(normalized)) {
+            cachedCornerX = 0;
+            cachedCornerY = 8;
+        } else if ("bottom_right".equals(normalized) || "right_bottom".equals(normalized)) {
+            cachedCornerX = 8;
+            cachedCornerY = 8;
+        } else {
+            cachedCornerX = 8;
+            cachedCornerY = 0;
         }
-        if ("bottom_left".equals(normalized) || "left_bottom".equals(normalized)) {
-            return new int[]{0, 8};
-        }
-        if ("bottom_right".equals(normalized) || "right_bottom".equals(normalized)) {
-            return new int[]{8, 8};
-        }
-        return new int[]{8, 0};
     }
 
     private static boolean isNeiRenderCall() {
         StackTraceElement[] stackTrace = Thread.currentThread().getStackTrace();
         for (int i = 0; i < stackTrace.length; i++) {
             String className = stackTrace[i].getClassName();
-            if (className != null && className.toLowerCase(Locale.ROOT).contains("codechicken.nei")) {
+            if (CaseInsensitiveString.contains(className, "codechicken.nei")) {
                 return true;
             }
         }

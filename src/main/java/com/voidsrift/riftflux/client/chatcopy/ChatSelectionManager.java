@@ -1,6 +1,7 @@
 package com.voidsrift.riftflux.client.chatcopy;
 
 import com.voidsrift.riftflux.ModConfig;
+import com.voidsrift.riftflux.client.ScaledResolutionCache;
 import com.voidsrift.riftflux.mixin.accessor.GuiNewChatAccessor;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import java.util.List;
@@ -161,7 +162,7 @@ public final class ChatSelectionManager {
         int lineCount = chatGui.func_146232_i();
 
         GL11.glPushMatrix();
-        GL11.glTranslatef(CHAT_LEFT, new ScaledResolution(mc, mc.displayWidth, mc.displayHeight).getScaledHeight() - CHAT_BOTTOM, 0.0f);
+        GL11.glTranslatef(CHAT_LEFT, ScaledResolutionCache.get(mc).getScaledHeight() - CHAT_BOTTOM, 0.0f);
         float chatScale = chatGui.func_146244_h();
         GL11.glScalef(chatScale, chatScale, 1.0f);
 
@@ -370,7 +371,7 @@ public final class ChatSelectionManager {
             return -1;
         }
 
-        ScaledResolution scaledResolution = new ScaledResolution(mc, mc.displayWidth, mc.displayHeight);
+        ScaledResolution scaledResolution = ScaledResolutionCache.get(mc);
         int scaleFactor = scaledResolution.getScaleFactor();
         float chatScale = chatGui.func_146244_h();
         int chatY = MathHelper.floor_float((float) (Mouse.getY() / scaleFactor - CHAT_BOTTOM) / chatScale);
@@ -407,12 +408,12 @@ public final class ChatSelectionManager {
     }
 
     private int getScaledMouseX() {
-        ScaledResolution scaledResolution = new ScaledResolution(mc, mc.displayWidth, mc.displayHeight);
+        ScaledResolution scaledResolution = ScaledResolutionCache.get(mc);
         return Mouse.getX() / scaledResolution.getScaleFactor();
     }
 
     private int getScaledMouseYFromBottom() {
-        ScaledResolution scaledResolution = new ScaledResolution(mc, mc.displayWidth, mc.displayHeight);
+        ScaledResolution scaledResolution = ScaledResolutionCache.get(mc);
         return Mouse.getY() / scaledResolution.getScaleFactor();
     }
 

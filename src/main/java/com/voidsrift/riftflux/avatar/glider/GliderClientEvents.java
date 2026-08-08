@@ -111,7 +111,6 @@ public class GliderClientEvents {
         lastHovering = false;
         lastGliding = false;
         GliderState.clearAll();
-        ItemGlider.clearAllToggles();
     }
 
     @SubscribeEvent
@@ -123,7 +122,6 @@ public class GliderClientEvents {
         lastHovering = false;
         lastGliding = false;
         GliderState.clearAll();
-        ItemGlider.clearAllToggles();
     }
 
     private void ensureGlider(EntityPlayer player, ItemStack held) {

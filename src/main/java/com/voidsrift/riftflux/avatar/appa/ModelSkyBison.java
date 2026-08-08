@@ -37,12 +37,8 @@ public class ModelSkyBison extends ModelBase {
     private final ModelRenderer leg6;
     private final ModelRenderer tail;
     private final ModelRenderer tail2;
-    private static final Map<Entity, Float> PREV_HEAD_YAW =
-            Collections.synchronizedMap(new WeakHashMap<Entity, Float>());
-    private static final Map<Entity, Float> PREV_SPEED =
-            Collections.synchronizedMap(new WeakHashMap<Entity, Float>());
-    private static final Map<Entity, Float> PREV_PHASE =
-            Collections.synchronizedMap(new WeakHashMap<Entity, Float>());
+    private static final Map<Entity, AnimationState> ANIMATION_STATES =
+            Collections.synchronizedMap(new WeakHashMap<Entity, AnimationState>());
 
     public ModelSkyBison() {
         CemBuildResult result = loadCem();
@@ -79,24 +75,30 @@ public class ModelSkyBison extends ModelBase {
         float dx = (float) (entity.posX - entity.prevPosX);
         float dz = (float) (entity.posZ - entity.prevPosZ);
         float moveMag = (float) Math.sqrt(dx * dx + dz * dz);
+        AnimationState state = ANIMATION_STATES.get(entity);
+        if (state == null) {
+            state = new AnimationState();
+            ANIMATION_STATES.put(entity, state);
+        }
         boolean riding = entity.riddenByEntity != null;
         float smoothSpeed;
         if (riding) {
             // Keep a steady stride while mounted to avoid stop-start leg jitter.
             smoothSpeed = 1.0f;
-            PREV_SPEED.put(entity, smoothSpeed);
+            state.speed = smoothSpeed;
+            state.hasSpeed = true;
         } else {
             float limbSpeed = limbSwingAmount;
             boolean useMotion = limbSpeed < 0.001f;
             float speedScale = useMotion ? Math.min(moveMag * 20.0f, 1.0f) : limbSpeed;
-            float prevSpeed = PREV_SPEED.containsKey(entity) ? PREV_SPEED.get(entity) : speedScale;
+            float prevSpeed = state.hasSpeed ? state.speed : speedScale;
             smoothSpeed = prevSpeed + (speedScale - prevSpeed) * 0.2f;
-            PREV_SPEED.put(entity, smoothSpeed);
+            state.speed = smoothSpeed;
+            state.hasSpeed = true;
         }
 
         float offset = getRandomOffset(entity);
         float baseTime = (ageInTicks / 6.0f) + offset;
-        PREV_PHASE.put(entity, baseTime);
 
         float speedClamp = smoothSpeed > 0.001f ? clamp(0.05f * smoothSpeed, 0.02f, 0.1f) : 0.0f;
         float legBase = smoothSpeed > 0.001f ? (float) Math.toRadians(15.0f * smoothSpeed) : 0.0f;
@@ -132,12 +134,14 @@ public class ModelSkyBison extends ModelBase {
             }
             float lerpAmount = Math.min(1.0f, 3.0f * frameTime);
             if (Math.abs(turning) <= 8.0f) {
-                PREV_HEAD_YAW.put(entity, 0.0f);
+                state.headYaw = 0.0f;
+                state.hasHeadYaw = true;
                 head.rotateAngleY = 0.0f;
             } else {
-                float lastHead = PREV_HEAD_YAW.containsKey(entity) ? PREV_HEAD_YAW.get(entity) : targetYaw;
+                float lastHead = state.hasHeadYaw ? state.headYaw : targetYaw;
                 float headYaw = lastHead + (targetYaw - lastHead) * lerpAmount;
-                PREV_HEAD_YAW.put(entity, headYaw);
+                state.headYaw = headYaw;
+                state.hasHeadYaw = true;
                 head.rotateAngleY = headYaw;
             }
         }
@@ -152,6 +156,13 @@ public class ModelSkyBison extends ModelBase {
         if (tail != null && entity instanceof EntityBison) {
             tail.rotateAngleZ += (float) Math.toRadians(((EntityBison) entity).tailAngle);
         }
+    }
+
+    private static final class AnimationState {
+        private float speed;
+        private float headYaw;
+        private boolean hasSpeed;
+        private boolean hasHeadYaw;
     }
 
     private static float clamp(float value, float min, float max) {

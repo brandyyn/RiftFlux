@@ -10,11 +10,8 @@ import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.world.World;
 
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
-
 public class ItemGlider extends Item {
-    private static final Map<String, Long> LAST_TOGGLE_TICK = new ConcurrentHashMap<String, Long>();
+    private static final String LAST_TOGGLE_TICK_TAG = "riftfluxGliderLastToggleTick";
     private final int color;
 
     public ItemGlider(int color) {
@@ -37,11 +34,11 @@ public class ItemGlider extends Item {
             return stack;
         }
         long tick = player.worldObj != null ? player.worldObj.getTotalWorldTime() : 0L;
-        Long last = LAST_TOGGLE_TICK.get(playerName);
-        if (last != null && last.longValue() == tick) {
+        if (player.getEntityData().hasKey(LAST_TOGGLE_TICK_TAG)
+                && player.getEntityData().getLong(LAST_TOGGLE_TICK_TAG) == tick) {
             return stack;
         }
-        LAST_TOGGLE_TICK.put(playerName, tick);
+        player.getEntityData().setLong(LAST_TOGGLE_TICK_TAG, tick);
         boolean enablingGlider = !GliderState.isPlayerGliding(playerName);
         if (enablingGlider
                 && ModConfig.blockEtFuturumElytraWhileAvatarGliding
@@ -99,14 +96,10 @@ public class ItemGlider extends Item {
         return this.color;
     }
 
-    public static void clearLastToggle(String playerName) {
-        if (playerName != null) {
-            LAST_TOGGLE_TICK.remove(playerName);
+    public static void clearLastToggle(EntityPlayer player) {
+        if (player != null) {
+            player.getEntityData().removeTag(LAST_TOGGLE_TICK_TAG);
         }
-    }
-
-    public static void clearAllToggles() {
-        LAST_TOGGLE_TICK.clear();
     }
 
     private static boolean shouldIgnoreOffhandActivation(ItemStack stack, EntityPlayer player) {

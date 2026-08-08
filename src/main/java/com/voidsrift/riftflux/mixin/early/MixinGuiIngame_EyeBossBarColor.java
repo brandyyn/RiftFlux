@@ -1,5 +1,6 @@
 package com.voidsrift.riftflux.mixin.early;
 
+import com.voidsrift.riftflux.client.ScaledResolutionCache;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.FontRenderer;
 import net.minecraft.client.gui.Gui;
@@ -36,7 +37,7 @@ public abstract class MixinGuiIngame_EyeBossBarColor extends Gui {
 
         --BossStatus.statusBarTime;
         FontRenderer fontRenderer = this.mc.fontRenderer;
-        ScaledResolution scaled = new ScaledResolution(this.mc, this.mc.displayWidth, this.mc.displayHeight);
+        ScaledResolution scaled = ScaledResolutionCache.get(this.mc);
         int width = scaled.getScaledWidth();
         int barWidth = 182;
         int x = width / 2 - barWidth / 2;

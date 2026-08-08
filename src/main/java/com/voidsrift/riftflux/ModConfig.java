@@ -219,6 +219,7 @@ public class ModConfig {
     public static boolean itemPickupStarShowHotbarHud;
     public static boolean enableHotbarSelectorTexture;
     public static boolean hotbarSelectorAboveItemText;
+    public static boolean enableHeldItemTooltipRarityColor;
     public static boolean enableFenceTextureModule;
     public static boolean disableFencePumpkinConnections;
     public static boolean dualHotbarShowMountedHealth;
@@ -2234,6 +2235,13 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
         hotbarSelectorAboveItemText = config.getBoolean(
                 "HotbarSelectorAboveItemText", "general", true,
                 "If true, render the hotbar selector above item count text. If false, render beneath text like vanilla."
+        );
+
+        enableHeldItemTooltipRarityColor = config.getBoolean(
+                "EnableHeldItemTooltipRarityColor",
+                "client",
+                true,
+                "If true, color the held-item name above the hotbar using the item's tooltip rarity color. Requires restart."
         );
 
         enableFenceTextureModule = config.getBoolean(
@@ -10123,7 +10131,11 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
         config.get(category, "guiID-Nexus", 76, "GUI ID used by the Nexus container.");
         config.get(category, "min-days-to-attack", 2, "Minimum delay in days between continuous-mode attacks.");
         config.get(category, "max-days-to-attack", 3, "Maximum delay in days between continuous-mode attacks.");
-        config.get(category, "night-spawns-enabled", false, "Allow Invasion mobs to spawn naturally at night.");
+        config.get(category, "night-spawns-enabled", true, "Allow Invasion mobs to spawn naturally at night.");
+        config.get(category, "night-mob-moon-phases", new String[]{"all"},
+                "Moon phases on which natural Invasion mobs may spawn. Use all, phase numbers 0-7, or names: "
+                        + "full_moon, waning_gibbous, third_quarter, waning_crescent, new_moon, "
+                        + "waxing_crescent, first_quarter, waxing_gibbous.");
         config.get(category, "night-mob-sight-range", 20, "Natural Invasion mob sight range.");
         config.get(category, "night-mob-sense-range", 12, "Natural Invasion mob through-wall sense range.");
         config.get(category, "night-mob-spawn-chance", 240, "Natural Invasion mob spawn weight.");
