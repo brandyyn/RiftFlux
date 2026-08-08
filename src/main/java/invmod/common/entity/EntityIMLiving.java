@@ -6,6 +6,7 @@ import invmod.common.IPathfindable;
 import invmod.common.SparrowAPI;
 import invmod.common.mod_Invasion;
 import com.voidsrift.riftflux.ModConfig;
+import com.voidsrift.riftflux.util.ConfiguredNameMatcher;
 import invmod.common.entity.night.INightInvasionMob;
 import invmod.common.nexus.INexusAccess;
 import invmod.common.util.CoordsInt;
@@ -44,6 +45,8 @@ import net.minecraft.world.World;
 
 public abstract class EntityIMLiving extends EntityCreature implements IMob, IPathfindable, IPosition, IHasNexus, SparrowAPI 
 {
+	private static final ConfiguredNameMatcher SMALL_REMNANT_BLACKLIST_MATCHER = new ConfiguredNameMatcher(true);
+	private static final ConfiguredNameMatcher SMALL_REMNANT_WHITELIST_MATCHER = new ConfiguredNameMatcher(true);
 	private final NavigatorIM bo;
 	private final PathNavigateAdapter oldNavAdapter;
 	private PathCreator pathSource;
@@ -1230,55 +1233,34 @@ public abstract class EntityIMLiving extends EntityCreature implements IMob, IPa
 			return ModConfig.invasionNightMobsDropSmallRemnants;
 		}
 		if (!mod_Invasion.getMobsDropSmallRemnants()
-				|| matchesSmallRemnantList(ModConfig.invasionSmallRemnantDropBlacklist)) {
+				|| matchesSmallRemnantList(
+						ModConfig.invasionSmallRemnantDropBlacklist,
+						SMALL_REMNANT_BLACKLIST_MATCHER)) {
 			return false;
 		}
-		return !hasSmallRemnantListEntries(ModConfig.invasionSmallRemnantDropWhitelist)
-				|| matchesSmallRemnantList(ModConfig.invasionSmallRemnantDropWhitelist);
+		return SMALL_REMNANT_WHITELIST_MATCHER.isEmpty(ModConfig.invasionSmallRemnantDropWhitelist)
+				|| matchesSmallRemnantList(
+						ModConfig.invasionSmallRemnantDropWhitelist,
+						SMALL_REMNANT_WHITELIST_MATCHER);
 	}
 
-	private boolean matchesSmallRemnantList(String[] entries) {
-		if (entries == null) {
+	private boolean matchesSmallRemnantList(String[] entries, ConfiguredNameMatcher matcher) {
+		if (matcher.isEmpty(entries)) {
 			return false;
 		}
 		String registryName = EntityList.getEntityString(this);
 		String classSimpleName = getClass().getSimpleName();
 		String className = getClass().getName();
-		String internalName = toString();
 		String species = getSpecies();
-		String tieredSpecies = species + "-T" + getTier();
-		for (String raw : entries) {
-			if (raw == null) {
-				continue;
-			}
-			String entry = raw.trim();
-			if ("*".equals(entry)
-					|| equalsIgnoreCase(entry, registryName)
-					|| equalsIgnoreCase(entry, classSimpleName)
-					|| equalsIgnoreCase(entry, className)
-					|| equalsIgnoreCase(entry, internalName)
-					|| equalsIgnoreCase(entry, species)
-					|| equalsIgnoreCase(entry, tieredSpecies)) {
-				return true;
-			}
+		if (matcher.matches("*", entries)
+				|| matcher.matches(registryName, entries)
+				|| matcher.matches(classSimpleName, entries)
+				|| matcher.matches(className, entries)
+				|| matcher.matches(species, entries)) {
+			return true;
 		}
-		return false;
-	}
-
-	private static boolean hasSmallRemnantListEntries(String[] entries) {
-		if (entries == null) {
-			return false;
-		}
-		for (String entry : entries) {
-			if (entry != null && !entry.trim().isEmpty() && !entry.trim().startsWith("#")) {
-				return true;
-			}
-		}
-		return false;
-	}
-
-	private static boolean equalsIgnoreCase(String left, String right) {
-		return right != null && left.equalsIgnoreCase(right);
+		return matcher.matches(toString(), entries)
+				|| matcher.matches(species + "-T" + getTier(), entries);
 	}
 
 	protected float calcBlockPathCost(PathNode prevNode, PathNode node, IBlockAccess terrainMap) {

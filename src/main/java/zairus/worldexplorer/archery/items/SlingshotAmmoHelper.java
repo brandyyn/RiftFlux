@@ -257,12 +257,8 @@ public final class SlingshotAmmoHelper {
         int[] oreIds = OreDictionary.getOreIDs(stack);
         for (int i = 0; i < oreIds.length; i++) {
             String oreName = OreDictionary.getOreName(oreIds[i]);
-            if (oreName != null) {
-                for (String acceptedName : acceptedNames) {
-                    if (oreName.equalsIgnoreCase(acceptedName)) {
-                        return true;
-                    }
-                }
+            if (oreName != null && acceptedNames.contains(oreName)) {
+                return true;
             }
         }
         return false;
@@ -487,9 +483,9 @@ public final class SlingshotAmmoHelper {
             configured = new String[]{"cobblestone", "stone"};
         }
         for (int i = 0; i < configured.length; i++) {
-            String normalized = normalizeOreName(configured[i]);
-            if (!normalized.isEmpty()) {
-                names.add(normalized);
+            String canonicalName = findOreDictionaryName(configured[i]);
+            if (canonicalName != null && !canonicalName.isEmpty()) {
+                names.add(canonicalName);
             }
         }
         acceptedOreNames = Collections.unmodifiableSet(names);

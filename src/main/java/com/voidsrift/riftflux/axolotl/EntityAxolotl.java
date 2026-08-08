@@ -41,6 +41,7 @@ import net.minecraft.util.Vec3;
 import net.minecraft.world.World;
 
 public class EntityAxolotl extends EntityTameable implements IEntitySyncData, IEntityAdditionalSpawnData {
+    private static final ConfiguredNameMatcher PERRY_NAME_MATCHER = new ConfiguredNameMatcher();
     private static final int TOTAL_AIR_SUPPLY = 6000;
     private static final float AXOLOTL_WIDTH = 0.75F;
     private static final float AXOLOTL_HEIGHT = 0.42F + 0.0625F;
@@ -469,7 +470,7 @@ public class EntityAxolotl extends EntityTameable implements IEntitySyncData, IE
 
     public boolean hasPerrySkin() {
         return this.hasStoredPerrySkin()
-                || ConfiguredNameMatcher.matches(this.getCommandSenderName(), ModConfig.axolotlPerryNames);
+                || PERRY_NAME_MATCHER.matches(this.getCommandSenderName(), ModConfig.axolotlPerryNames);
     }
 
     public boolean hasStoredPerrySkin() {

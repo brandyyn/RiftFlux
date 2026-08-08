@@ -33,6 +33,7 @@ import software.bernie.geckolib3.core.manager.AnimationData;
 import software.bernie.geckolib3.core.manager.AnimationFactory;
 
 public class EntityDuck extends EntityAnimal implements IAnimatable, IEntitySyncData, IEntityAdditionalSpawnData {
+    private static final ConfiguredNameMatcher AGENT_D_NAME_MATCHER = new ConfiguredNameMatcher();
     private final AnimationFactory animationFactory = new AnimationFactory(this);
     private int variantId = DuckVariant.PEKIN.getId();
 
@@ -236,7 +237,7 @@ public class EntityDuck extends EntityAnimal implements IAnimatable, IEntitySync
     }
 
     private boolean hasAgentDName() {
-        return ConfiguredNameMatcher.matches(this.getCommandSenderName(), ModConfig.ducklingAgentDNames);
+        return AGENT_D_NAME_MATCHER.matches(this.getCommandSenderName(), ModConfig.ducklingAgentDNames);
     }
 
     public float getHeadRotationOffset(float partialTicks) {
