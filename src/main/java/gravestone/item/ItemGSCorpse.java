@@ -52,6 +52,16 @@ public class ItemGSCorpse extends Item {
    }
 
    public String getItemStackDisplayName(ItemStack itemStack) {
-      return EnumCorpse.getById((byte)itemStack.getItemDamage()).getName();
+      String corpseName = EnumCorpse.getById((byte)itemStack.getItemDamage()).getName();
+      NBTTagCompound nbt = itemStack.getTagCompound();
+      if (nbt == null) {
+         return corpseName;
+      }
+
+      String petName = nbt.getString("Name");
+      if (petName.length() == 0 && nbt.hasKey("EntityData")) {
+         petName = nbt.getCompoundTag("EntityData").getString("CustomName");
+      }
+      return petName.length() == 0 ? corpseName : petName + " - " + corpseName;
    }
 }

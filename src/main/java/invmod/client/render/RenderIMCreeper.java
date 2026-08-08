@@ -12,11 +12,16 @@ import net.minecraft.util.ResourceLocation;
 import org.lwjgl.opengl.GL11;
 
 public class RenderIMCreeper extends RenderLiving {
-	private static final ResourceLocation texture = new ResourceLocation("textures/entity/creeper/creeper.png");
+	private final ResourceLocation texture;
 	private ModelBase field_27008_a;
 
 	public RenderIMCreeper() {
+		this(false);
+	}
+
+	public RenderIMCreeper(boolean nightResources) {
 		super(new ModelCreeper(), 0.5F);
+		this.texture = new ResourceLocation(nightResources ? "invmod:textures/nightCreeperT1.png" : "invmod:textures/creeperT1.png");
 		this.field_27008_a = new ModelCreeper(2.0F);
 	}
 

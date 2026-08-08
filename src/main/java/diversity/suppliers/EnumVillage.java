@@ -66,6 +66,10 @@ public enum EnumVillage {
         return false;
     }
 
+    public List<BiomeGenBase> getViableBiomes() {
+        return this.config.getViableBiomes();
+    }
+
     public static VillageTools getRandomVillage(BiomeGenBase biome, Random rand) {
         int totalWeight = 0;
         for (EnumVillage village : values()) {

@@ -16,22 +16,38 @@ import net.minecraft.util.ResourceLocation;
 import org.lwjgl.opengl.GL11;
 
 public class RenderIMZombie extends RenderLiving {
-	private static final ResourceLocation t_old = new ResourceLocation("invmod:textures/zombie_old.png");
-	private static final ResourceLocation t_T1a = new ResourceLocation("invmod:textures/zombieT1a.png");
-	private static final ResourceLocation t_pig = new ResourceLocation("invmod:textures/pigzombie64x32.png");
-	private static final ResourceLocation t_T2 = new ResourceLocation("invmod:textures/zombieT2.png");
-	private static final ResourceLocation t_T2a = new ResourceLocation("invmod:textures/zombieT2a.png");
-	private static final ResourceLocation t_T3 = new ResourceLocation("invmod:textures/zombieT3.png");
-	private static final ResourceLocation t_tar = new ResourceLocation("invmod:textures/zombietar.png");
+	private final ResourceLocation t_old;
+	private final ResourceLocation t_T1a;
+	private final ResourceLocation t_pig;
+	private final ResourceLocation t_T2;
+	private final ResourceLocation t_T2a;
+	private final ResourceLocation t_T3;
+	private final ResourceLocation t_tar;
 	protected ModelBiped modelBiped;
 	protected ModelBigBiped modelBigBiped;
 
 	public RenderIMZombie(ModelBiped model, float par2) {
-		this(model, par2, 1.0F);
+		this(model, par2, false);
+	}
+
+	public RenderIMZombie(ModelBiped model, float par2, boolean nightResources) {
+		this(model, par2, 1.0F, nightResources);
 	}
 
 	public RenderIMZombie(ModelBiped model, float par2, float par3) {
+		this(model, par2, par3, false);
+	}
+
+	public RenderIMZombie(ModelBiped model, float par2, float par3, boolean nightResources) {
 		super(model, par2);
+		String prefix = nightResources ? "night" : "";
+		this.t_old = new ResourceLocation("invmod:textures/" + prefix + "zombie_old.png");
+		this.t_T1a = new ResourceLocation("invmod:textures/" + prefix + "zombieT1a.png");
+		this.t_pig = new ResourceLocation("invmod:textures/" + prefix + "pigzombie64x32.png");
+		this.t_T2 = new ResourceLocation("invmod:textures/" + prefix + "zombieT2.png");
+		this.t_T2a = new ResourceLocation("invmod:textures/" + prefix + "zombieT2a.png");
+		this.t_T3 = new ResourceLocation("invmod:textures/" + prefix + "zombieT3.png");
+		this.t_tar = new ResourceLocation("invmod:textures/" + prefix + "zombietar.png");
 		this.modelBiped = model;
 		this.modelBigBiped = new ModelBigBiped();
 	}

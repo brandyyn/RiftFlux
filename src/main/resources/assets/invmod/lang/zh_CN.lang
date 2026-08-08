@@ -34,6 +34,7 @@ entity.riftflux.IMThrower.name=肉山投掷者
 entity.riftflux.IMWolf.name=狼
 entity.riftflux.IMCreeper.name=苦力怕
 entity.riftflux.IMDemonEye.name=恶魔眼
+entity.riftflux.IMVoidEye.name=虚空眼
 entity.riftflux.IMGiantBird.name=秃鹫
 entity.riftflux.IMBoulder.name=石巨人
 entity.riftflux.IMEgg.name=蜘蛛卵
@@ -48,6 +49,16 @@ entity.riftflux.NightIMThrower.name=肉山投掷者
 entity.riftflux.NightIMCreeper.name=苦力怕
 entity.riftflux.NightIMImp.name=小鬼
 entity.riftflux.NightIMBurrower.name=掘地者
+
+invmod.entity.tier.1=%s T1
+invmod.entity.tier.2=%s T2
+invmod.entity.tier.3=%s T3
+invmod.entity.variant.tar=焦油%s
+invmod.entity.variant.brute=%s蛮兵
+invmod.entity.variant.baby=幼年%s
+invmod.entity.variant.jumping=跳跃%s
+invmod.entity.variant.mother=母%s
+invmod.entity.variant.pigman=%s猪人
 
 invmod.waila.status=状态: 
 invmod.waila.status.active=已激活

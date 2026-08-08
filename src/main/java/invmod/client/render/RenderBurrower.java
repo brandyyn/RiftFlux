@@ -10,10 +10,15 @@ import net.minecraft.util.ResourceLocation;
 import org.lwjgl.opengl.GL11;
 
 public class RenderBurrower extends Render {
-	private static final ResourceLocation texture = new ResourceLocation("invmod:textures/burrower.png");
+	private final ResourceLocation texture;
 	private ModelBurrower2 modelBurrower;
 
 	public RenderBurrower() {
+		this(false);
+	}
+
+	public RenderBurrower(boolean nightResources) {
+		this.texture = new ResourceLocation(nightResources ? "invmod:textures/nightBurrower.png" : "invmod:textures/burrower.png");
 		this.modelBurrower = new ModelBurrower2(16);
 	}
 

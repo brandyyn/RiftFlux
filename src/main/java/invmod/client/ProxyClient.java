@@ -115,17 +115,17 @@ public class ProxyClient extends ProxyCommon {
 		RenderingRegistry.registerEntityRenderingHandler(EntityIMDemonEye.class, new RenderDemonEye(new ModelDemonEye(), 0.5F));
 		RenderingRegistry.registerEntityRenderingHandler(EntityIMVoidEye.class, new RenderVoidEye());
 		RenderingRegistry.registerEntityRenderingHandler(EntityFluxFissionArrow.class, new RenderArrow());
-		RenderingRegistry.registerEntityRenderingHandler(EntityNightIMZombie.class, new RenderIMZombie(new ModelZombie(0.0F, true), 0.5F));
-		RenderingRegistry.registerEntityRenderingHandler(EntityNightIMZombiePigman.class, new RenderIMZombiePigman(new ModelZombie(0.0F, true), 0.5F));
-		RenderingRegistry.registerEntityRenderingHandler(EntityNightIMSkeleton.class, new RenderIMSkeleton(new ModelIMSkeleton(), 0.5F));
-		RenderingRegistry.registerEntityRenderingHandler(EntityNightIMSpider.class, new RenderSpiderIM());
-		RenderingRegistry.registerEntityRenderingHandler(EntityNightIMPigEngy.class, new RenderPigEngy(new ModelBiped(), 0.5F));
-		RenderingRegistry.registerEntityRenderingHandler(EntityNightIMImp.class, new RenderImp(new ModelImp(), 0.3F));
-		RenderingRegistry.registerEntityRenderingHandler(EntityNightIMThrower.class, new RenderThrower(new ModelThrower(), 1.5F));
-		RenderingRegistry.registerEntityRenderingHandler(EntityNightIMCreeper.class, new RenderIMCreeper());
+		RenderingRegistry.registerEntityRenderingHandler(EntityNightIMZombie.class, new RenderIMZombie(new ModelZombie(0.0F, true), 0.5F, true));
+		RenderingRegistry.registerEntityRenderingHandler(EntityNightIMZombiePigman.class, new RenderIMZombiePigman(new ModelZombie(0.0F, true), 0.5F, true));
+		RenderingRegistry.registerEntityRenderingHandler(EntityNightIMSkeleton.class, new RenderIMSkeleton(new ModelIMSkeleton(), 0.5F, true));
+		RenderingRegistry.registerEntityRenderingHandler(EntityNightIMSpider.class, new RenderSpiderIM(true));
+		RenderingRegistry.registerEntityRenderingHandler(EntityNightIMPigEngy.class, new RenderPigEngy(new ModelBiped(), 0.5F, true));
+		RenderingRegistry.registerEntityRenderingHandler(EntityNightIMImp.class, new RenderImp(new ModelImp(), 0.3F, true));
+		RenderingRegistry.registerEntityRenderingHandler(EntityNightIMThrower.class, new RenderThrower(new ModelThrower(), 1.5F, true));
+		RenderingRegistry.registerEntityRenderingHandler(EntityNightIMCreeper.class, new RenderIMCreeper(true));
 		if (mod_Invasion.isDebug()) {
 			RenderingRegistry.registerEntityRenderingHandler(EntityIMBurrower.class, new RenderBurrower());
-			RenderingRegistry.registerEntityRenderingHandler(EntityNightIMBurrower.class, new RenderBurrower());
+			RenderingRegistry.registerEntityRenderingHandler(EntityNightIMBurrower.class, new RenderBurrower(true));
 			RenderingRegistry.registerEntityRenderingHandler(EntityIMBird.class, new RenderB());
 			RenderingRegistry.registerEntityRenderingHandler(EntityIMGiantBird.class, new RenderGiantBird());
 		}

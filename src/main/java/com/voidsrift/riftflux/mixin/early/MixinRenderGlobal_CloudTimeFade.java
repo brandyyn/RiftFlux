@@ -18,7 +18,7 @@ import org.spongepowered.asm.mixin.injection.Redirect;
 import java.nio.ByteOrder;
 import java.nio.FloatBuffer;
 
-@Mixin(value = RenderGlobal.class, priority = 900)
+@Mixin(value = RenderGlobal.class, priority = 1100)
 public abstract class MixinRenderGlobal_CloudTimeFade {
 
     @Shadow

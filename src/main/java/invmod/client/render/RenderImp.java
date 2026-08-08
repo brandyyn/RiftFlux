@@ -10,10 +10,15 @@ import net.minecraft.util.ResourceLocation;
 import org.lwjgl.opengl.GL11;
 
 public class RenderImp extends RenderLiving {
-	private static final ResourceLocation texture = new ResourceLocation("invmod:textures/imp.png");
+	private final ResourceLocation texture;
 
 	public RenderImp(ModelBase modelbase, float f) {
+		this(modelbase, f, false);
+	}
+
+	public RenderImp(ModelBase modelbase, float f, boolean nightResources) {
 		super(modelbase, f);
+		this.texture = new ResourceLocation(nightResources ? "invmod:textures/nightImp.png" : "invmod:textures/imp.png");
 	}
 
 	protected void preRenderScale(EntityIMImp entity, float f) {

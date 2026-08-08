@@ -101,6 +101,9 @@ public abstract class CorpseHelper {
       if (entityId != null) {
          entityData.setString("id", entityId);
          entity.writeToNBT(entityData);
+         // Keep an untouched client preview. Resurrection data below may need
+         // inventory-bearing tags removed to prevent duplicated equipment.
+         nbtTag.setTag("RenderEntityData", entityData.copy());
          // Horse equipment and cargo are already moved into the grave separately. Keeping
          // those inventory tags in the corpse would duplicate them during resurrection.
          if (entity instanceof EntityHorse) {

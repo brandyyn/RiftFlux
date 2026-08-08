@@ -10,17 +10,23 @@ import gravestone.item.corpse.HorseCorpseHelper;
 import gravestone.item.corpse.VillagerCorpseHelper;
 import gravestone.item.enums.EnumCorpse;
 import java.util.Map;
+import java.util.WeakHashMap;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.ModelHorse;
 import net.minecraft.client.model.ModelOcelot;
 import net.minecraft.client.model.ModelVillager;
 import net.minecraft.client.model.ModelWolf;
+import net.minecraft.client.renderer.entity.RenderManager;
 import net.minecraft.client.renderer.texture.LayeredTexture;
 import net.minecraft.entity.passive.EntityHorse;
 import net.minecraft.entity.passive.EntityOcelot;
 import net.minecraft.entity.passive.EntityVillager;
 import net.minecraft.entity.passive.EntityWolf;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.EntityList;
+import net.minecraft.entity.EntityLiving;
 import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.util.ResourceLocation;
 import net.minecraftforge.client.IItemRenderer;
 import net.minecraftforge.client.IItemRenderer.ItemRenderType;
@@ -33,6 +39,7 @@ public class ItemGSCorpseRenderer implements IItemRenderer {
    private static final ModelWolf dogModel = new ModelWolf();
    private static final ModelOcelot catModel = new ModelOcelot();
    private static final ModelHorse horseModel = new ModelHorse();
+   private static final Map<NBTTagCompound, CorpsePreview> corpsePreviews = new WeakHashMap<NBTTagCompound, CorpsePreview>();
    private static EntityVillager villager;
    private static EntityWolf dog;
    private static EntityOcelot cat;
@@ -44,6 +51,7 @@ public class ItemGSCorpseRenderer implements IItemRenderer {
       dog = null;
       cat = null;
       horse = null;
+      corpsePreviews.clear();
    }
 
    public boolean handleRenderType(ItemStack item, ItemRenderType type) {
@@ -55,6 +63,10 @@ public class ItemGSCorpseRenderer implements IItemRenderer {
    }
 
    public void renderItem(ItemRenderType type, ItemStack item, Object... data) {
+      if (this.renderSavedEntity(item)) {
+         return;
+      }
+
       GL11.glPushMatrix();
       GL11.glRotatef(180.0F, 1.0F, 0.0F, 0.0F);
       byte corpseType = (byte)item.getItemDamage();
@@ -165,5 +177,68 @@ public class ItemGSCorpseRenderer implements IItemRenderer {
       }
 
       GL11.glPopMatrix();
+   }
+
+   private boolean renderSavedEntity(ItemStack item) {
+      NBTTagCompound corpseNbt = item.getTagCompound();
+      Minecraft minecraft = Minecraft.getMinecraft();
+      if (corpseNbt == null
+            || (!corpseNbt.hasKey("RenderEntityData") && !corpseNbt.hasKey("EntityData"))
+            || minecraft.theWorld == null) {
+         return false;
+      }
+
+      CorpsePreview preview = corpsePreviews.get(corpseNbt);
+      if (preview == null || preview.world != minecraft.theWorld) {
+         preview = this.createPreview(corpseNbt, minecraft);
+         corpsePreviews.put(corpseNbt, preview);
+      }
+      if (preview.entity == null || RenderManager.instance.getEntityRenderObject(preview.entity) == null) {
+         return false;
+      }
+
+      EntityLiving entity = preview.entity;
+      if (minecraft.thePlayer != null) {
+         entity.setPosition(minecraft.thePlayer.posX, minecraft.thePlayer.posY, minecraft.thePlayer.posZ);
+      }
+
+      float largestDimension = Math.max(entity.width, entity.height);
+      float scale = largestDimension > 1.0F ? 1.0F / largestDimension : 1.0F;
+      GL11.glPushMatrix();
+      GL11.glScalef(scale, scale, scale);
+      RenderManager.instance.renderEntityWithPosYaw(entity, 0.0D, 0.0D, 0.0D, 0.0F, 0.0F);
+      GL11.glPopMatrix();
+      return true;
+   }
+
+   private CorpsePreview createPreview(NBTTagCompound corpseNbt, Minecraft minecraft) {
+      NBTTagCompound entityNbt = corpseNbt.hasKey("RenderEntityData")
+            ? corpseNbt.getCompoundTag("RenderEntityData")
+            : corpseNbt.getCompoundTag("EntityData");
+      Entity entity = EntityList.createEntityFromNBT(
+            (NBTTagCompound)entityNbt.copy(),
+            minecraft.theWorld
+      );
+      if (!(entity instanceof EntityLiving)) {
+         return new CorpsePreview(minecraft.theWorld, null);
+      }
+
+      EntityLiving living = (EntityLiving)entity;
+      living.isDead = false;
+      living.deathTime = 0;
+      living.hurtTime = 0;
+      living.fallDistance = 0.0F;
+      living.setHealth(living.getMaxHealth());
+      return new CorpsePreview(minecraft.theWorld, living);
+   }
+
+   private static final class CorpsePreview {
+      private final net.minecraft.world.World world;
+      private final EntityLiving entity;
+
+      private CorpsePreview(net.minecraft.world.World world, EntityLiving entity) {
+         this.world = world;
+         this.entity = entity;
+      }
    }
 }

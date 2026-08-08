@@ -38,7 +38,6 @@ import net.minecraft.init.Blocks;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.world.World;
 import net.minecraft.world.biome.WorldChunkManager;
-import net.minecraft.world.gen.structure.MapGenVillage;
 import net.minecraft.world.gen.structure.StructureBoundingBox;
 import net.minecraft.world.gen.structure.StructureComponent;
 import net.minecraft.world.gen.structure.StructureVillagePieces;
@@ -85,7 +84,7 @@ public abstract class VillageTools {
                 int l1 = path.getBoundingBox().maxX - path.getBoundingBox().minX;
                 int i2 = path.getBoundingBox().maxZ - path.getBoundingBox().minZ;
                 int n = j2 = l1 > i2 ? l1 : i2;
-                if (startPiece.getWorldChunkManager().areBiomesViable(j1, k1, j2 / 2 + 4, MapGenVillage.villageSpawnBiomes)) {
+                if (startPiece.getWorldChunkManager().areBiomesViable(j1, k1, j2 / 2 + 4, villageInstance.village.getViableBiomes())) {
                     componentList.add(path);
                     startPiece.field_74930_j.add(path);
                     return path;

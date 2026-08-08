@@ -11,6 +11,7 @@ import invmod.common.nexus.INexusAccess;
 import invmod.common.util.CoordsInt;
 import invmod.common.util.Distance;
 import invmod.common.util.IPosition;
+import invmod.common.util.InvasionNameFormatter;
 import invmod.common.util.MathUtil;
 
 import java.util.ArrayList;
@@ -981,46 +982,17 @@ public abstract class EntityIMLiving extends EntityCreature implements IMob, IPa
 			return getCustomNameTag();
 		}
 
-		String displayName = this.name;
-		if (displayName == null || displayName.length() == 0) {
-			displayName = super.getCommandSenderName();
+		String displayName = super.getCommandSenderName();
+		String variantKey = InvasionNameFormatter.getVariantKey(this.name);
+		if (variantKey == null && this instanceof EntityIMZombie && "Zombie Pigman".equals(this.name)) {
+			variantKey = InvasionNameFormatter.VARIANT_PIGMAN;
 		}
-		if (displayName.startsWith("IM ")) {
-			displayName = displayName.substring(3);
-		} else if (displayName.startsWith("IM")) {
-			displayName = displayName.substring(2);
-		}
-		displayName = displayName.replace('-', ' ');
+		displayName = InvasionNameFormatter.formatVariant(displayName, variantKey);
 
 		if (!(this instanceof INightInvasionMob)) {
-			int tier = getVisibleTier();
-			if (tier > 0) {
-				displayName += " T" + tier;
-			}
+			displayName = InvasionNameFormatter.formatTier(displayName, getTier());
 		}
 		return displayName;
-	}
-
-	private int getVisibleTier() {
-		String internalName = toString();
-		int marker = internalName.lastIndexOf("-T");
-		if (marker < 0) {
-			marker = internalName.lastIndexOf(" T");
-		}
-		if (marker >= 0) {
-			int start = marker + 2;
-			int end = start;
-			while (end < internalName.length() && Character.isDigit(internalName.charAt(end))) {
-				end++;
-			}
-			if (end > start) {
-				try {
-					return Integer.parseInt(internalName.substring(start, end));
-				} catch (NumberFormatException ignored) {
-				}
-			}
-		}
-		return getTier();
 	}
 
 	@Override

@@ -60,6 +60,9 @@ public class RFEarlyMixins implements IFMLLoadingPlugin, IEarlyMixinLoader {
         if (ModConfig.enableGravestoneModule) {
             mixins.add("early.MixinSlotCrafting_GravestoneChisel");
         }
+        if (hasClass("Reika.ChromatiCraft.Block.BlockDecoPlant")) {
+            mixins.add("early.chromaticraft.MixinBlockDecoPlant_SafePlantCheck");
+        }
         if (ModConfig.allowSugarcaneInWater
                 || ModConfig.fixGeoStrataCrystalSpikeWaterlogging
                 || ModConfig.enableGravestoneModule && ModConfig.waterlogGravestones) {

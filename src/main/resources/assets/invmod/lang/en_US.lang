@@ -38,7 +38,7 @@ entity.riftflux.IMThrower.name=Thrower
 entity.riftflux.IMWolf.name=Wolf
 entity.riftflux.IMCreeper.name=Creeper
 entity.riftflux.IMDemonEye.name=Demon Eye
-entity.riftflux.IMVoidEye.name=Void Eye T2
+entity.riftflux.IMVoidEye.name=Void Eye
 entity.riftflux.IMGiantBird.name=Vulture
 entity.riftflux.IMBoulder.name=Boulder
 entity.riftflux.IMEgg.name=Spider Egg
@@ -53,6 +53,16 @@ entity.riftflux.NightIMThrower.name=Thrower
 entity.riftflux.NightIMCreeper.name=Creeper
 entity.riftflux.NightIMImp.name=Imp
 entity.riftflux.NightIMBurrower.name=Burrower
+
+invmod.entity.tier.1=%s T1
+invmod.entity.tier.2=%s T2
+invmod.entity.tier.3=%s T3
+invmod.entity.variant.tar=Tar %s
+invmod.entity.variant.brute=%s Brute
+invmod.entity.variant.baby=Baby %s
+invmod.entity.variant.jumping=Jumping %s
+invmod.entity.variant.mother=Mother %s
+invmod.entity.variant.pigman=%s Pigman
 
 invmod.waila.status=Status: 
 invmod.waila.status.active=Activated

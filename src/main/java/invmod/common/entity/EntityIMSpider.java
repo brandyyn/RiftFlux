@@ -256,6 +256,10 @@ public class EntityIMSpider extends EntityIMMob implements ISpawnsOffspring {
 		return getDataWatcher().getWatchableObjectInt(31);
 	}
 
+	public int getFlavour() {
+		return this.flavour;
+	}
+
 	@Override
 	public String toString() {
 		return "IMSpider-T" + this.tier+"-"+this.getName();
@@ -359,17 +363,26 @@ public class EntityIMSpider extends EntityIMMob implements ISpawnsOffspring {
 
 	@Override
 	protected String getLivingSound() {
-		return "mob.spider.say";
+		if (this.tier == 1 && this.flavour == 1) return "invmod:spider_t1_baby.say";
+		if (this.tier == 2 && this.flavour == 0) return "invmod:spider_t2_jumping.say";
+		if (this.tier == 2 && this.flavour == 1) return "invmod:spider_t2_mother.say";
+		return "invmod:spider_t1.say";
 	}
 
 	@Override
 	protected String getHurtSound() {
-		return "mob.spider.say";
+		if (this.tier == 1 && this.flavour == 1) return "invmod:spider_t1_baby.hurt";
+		if (this.tier == 2 && this.flavour == 0) return "invmod:spider_t2_jumping.hurt";
+		if (this.tier == 2 && this.flavour == 1) return "invmod:spider_t2_mother.hurt";
+		return "invmod:spider_t1.hurt";
 	}
 
 	@Override
 	protected String getDeathSound() {
-		return "mob.spider.death";
+		if (this.tier == 1 && this.flavour == 1) return "invmod:spider_t1_baby.death";
+		if (this.tier == 2 && this.flavour == 0) return "invmod:spider_t2_jumping.death";
+		if (this.tier == 2 && this.flavour == 1) return "invmod:spider_t2_mother.death";
+		return "invmod:spider_t1.death";
 	}
 
 	@Override

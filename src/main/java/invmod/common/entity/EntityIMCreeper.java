@@ -161,7 +161,7 @@ public class EntityIMCreeper extends EntityIMMob
           getMoveHelper().setMoveTo(this.posX + invmod.common.util.CoordsInt.offsetAdjX[this.explodeDirection], this.posY, this.posZ + invmod.common.util.CoordsInt.offsetAdjZ[this.explodeDirection], 0.0D);
         }
         if (this.timeSinceIgnited == 0) {
-          this.worldObj.playSoundAtEntity(this, "creeper.primed", 1.0F, 0.5F);
+          this.worldObj.playSoundAtEntity(this, getPrimedSound(), 1.0F, 0.5F);
         }
       }
       this.timeSinceIgnited += state;
@@ -187,13 +187,18 @@ public class EntityIMCreeper extends EntityIMMob
   @Override
   protected String getHurtSound()
   {
-    return "mob.creeper.say";
+    return "invmod:creeper_t1.hurt";
   }
 
   @Override
   protected String getDeathSound()
   {
-    return "mob.creeper.death";
+    return "invmod:creeper_t1.death";
+  }
+
+  protected String getPrimedSound()
+  {
+    return "invmod:creeper_t1.primed";
   }
 
   @Override

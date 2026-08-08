@@ -66,19 +66,19 @@ private int tier;
   @Override
   protected String getLivingSound()
   {
-    return "mob.skeleton.say";
+    return "invmod:skeleton_t1.say";
   }
 
   @Override
   protected String getHurtSound()
   {
-    return "mob.skeleton.hurt";
+    return "invmod:skeleton_t1.hurt";
   }
 
   @Override
   protected String getDeathSound()
   {
-    return "mob.skeleton.death";
+    return "invmod:skeleton_t1.death";
   }
 
   @Override

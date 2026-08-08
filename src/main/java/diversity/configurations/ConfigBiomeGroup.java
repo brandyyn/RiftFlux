@@ -10,7 +10,9 @@ package diversity.configurations;
 
 import com.voidsrift.riftflux.diversity.DiversityConfig;
 import diversity.configurations.AConfigTool;
+import it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import net.minecraft.world.biome.BiomeGenBase;
 
@@ -38,6 +40,8 @@ public enum ConfigBiomeGroup {
     private BiomeGenBase[] blacklistedBiomes = new BiomeGenBase[0];
     private int defaultWeight = 10;
     private List<WeightRule> weightRules = new ArrayList<WeightRule>();
+    private final Int2IntOpenHashMap biomeWeights = new Int2IntOpenHashMap();
+    private List<BiomeGenBase> viableBiomes = Collections.emptyList();
 
     private ConfigBiomeGroup(BiomeGenBase ... biomes) {
         this.biomes = biomes;
@@ -59,6 +63,7 @@ public enum ConfigBiomeGroup {
                     : blacklistedBiomes;
             config.defaultWeight = DiversityConfig.getBiomeDefaultWeight(config.name());
             config.weightRules = parseWeightRules(DiversityConfig.getBiomeWeightRules(config.name()));
+            config.rebuildBiomeCache();
         }
     }
 
@@ -67,6 +72,29 @@ public enum ConfigBiomeGroup {
     }
 
     public int getWeight(BiomeGenBase biome) {
+        return biome == null ? 0 : this.biomeWeights.get(biome.biomeID);
+    }
+
+    public List<BiomeGenBase> getViableBiomes() {
+        return this.viableBiomes;
+    }
+
+    private void rebuildBiomeCache() {
+        this.biomeWeights.clear();
+        this.biomeWeights.defaultReturnValue(0);
+        List<BiomeGenBase> viable = new ArrayList<BiomeGenBase>();
+        for (BiomeGenBase biome : BiomeGenBase.getBiomeGenArray()) {
+            int weight = this.calculateWeight(biome);
+            if (weight <= 0) {
+                continue;
+            }
+            this.biomeWeights.put(biome.biomeID, weight);
+            viable.add(biome);
+        }
+        this.viableBiomes = Collections.unmodifiableList(viable);
+    }
+
+    private int calculateWeight(BiomeGenBase biome) {
         if (!contains(this.biomes, biome) || contains(this.blacklistedBiomes, biome)) {
             return 0;
         }

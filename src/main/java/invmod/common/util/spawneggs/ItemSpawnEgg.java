@@ -1,6 +1,7 @@
 package invmod.common.util.spawneggs;
 
 import invmod.common.mod_Invasion;
+import invmod.common.util.InvasionNameFormatter;
 
 import java.util.List;
 import java.util.Set;
@@ -43,19 +44,33 @@ public class ItemSpawnEgg extends Item {
 
 		String mobID = info.mobID;
 		String displayName = info.displayName;
+		boolean customDisplayName = false;
 
 		if (stack.hasTagCompound()) {
 			NBTTagCompound compound = stack.getTagCompound();
 			if (compound.hasKey("mobID"))
 				mobID = compound.getString("mobID");
-			if (compound.hasKey("displayName"))
+			if (compound.hasKey("displayName")) {
 				displayName = compound.getString("displayName");
+				customDisplayName = true;
+			}
 		}
 
-		if (displayName == null)
-			name += ' ' + attemptToTranslate("entity." + mobID + ".name", mobID);
-		else 
+		String localizedEntityName = attemptToTranslate("entity." + mobID + ".name", mobID);
+		if (displayName == null) {
+			name += ' ' + localizedEntityName;
+		} else if (customDisplayName) {
 			name += ' ' + attemptToTranslate("eggdisplay." + displayName, displayName);
+		} else {
+			localizedEntityName = InvasionNameFormatter.formatVariant(
+					localizedEntityName,
+					InvasionNameFormatter.getSpawnEggVariantKey(displayName)
+			);
+			name += ' ' + InvasionNameFormatter.formatTier(
+					localizedEntityName,
+					InvasionNameFormatter.getSpawnEggTier(displayName)
+			);
+		}
 
 		return name;
 	}

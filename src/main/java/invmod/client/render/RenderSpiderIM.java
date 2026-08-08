@@ -11,13 +11,30 @@ import net.minecraft.util.ResourceLocation;
 import org.lwjgl.opengl.GL11;
 
 public class RenderSpiderIM extends RenderLiving {
-	private static final ResourceLocation t_eyes = new ResourceLocation("textures/entity/spider_eyes.png");
-	private static final ResourceLocation t_spider = new ResourceLocation("textures/entity/spider/spider.png");
-	private static final ResourceLocation t_jumping = new ResourceLocation("invmod:textures/spiderT2.png");
-	private static final ResourceLocation t_mother = new ResourceLocation("invmod:textures/spiderT2b.png");
+	private final ResourceLocation t_spider_t1_eyes;
+	private final ResourceLocation t_baby_t1_eyes;
+	private final ResourceLocation t_jumping_eyes;
+	private final ResourceLocation t_mother_eyes;
+	private final ResourceLocation t_spider;
+	private final ResourceLocation t_baby;
+	private final ResourceLocation t_jumping;
+	private final ResourceLocation t_mother;
 
 	public RenderSpiderIM() {
+		this(false);
+	}
+
+	public RenderSpiderIM(boolean nightResources) {
 		super(new ModelSpider(), 1.0F);
+		String prefix = nightResources ? "night" : "";
+		this.t_spider_t1_eyes = new ResourceLocation("invmod:textures/" + prefix + "spiderT1Eyes.png");
+		this.t_baby_t1_eyes = new ResourceLocation("invmod:textures/" + prefix + "spiderT1bEyes.png");
+		this.t_jumping_eyes = new ResourceLocation("invmod:textures/" + prefix + "spiderT2Eyes.png");
+		this.t_mother_eyes = new ResourceLocation("invmod:textures/" + prefix + "spiderT2bEyes.png");
+		this.t_spider = new ResourceLocation("invmod:textures/" + prefix + "spiderT1.png");
+		this.t_baby = new ResourceLocation("invmod:textures/" + prefix + "spiderT1b.png");
+		this.t_jumping = new ResourceLocation("invmod:textures/" + prefix + "spiderT2.png");
+		this.t_mother = new ResourceLocation("invmod:textures/" + prefix + "spiderT2b.png");
 		setRenderPassModel(new ModelSpider());
 	}
 
@@ -30,7 +47,7 @@ public class RenderSpiderIM extends RenderLiving {
 			return -1;
 		}
 
-		bindTexture(t_eyes);
+		bindTexture(getEyeTexture(entityspider));
 		float f1 = 1.0F;
 		GL11.glEnable(3042);
 		GL11.glDisable(3008);
@@ -70,6 +87,9 @@ public class RenderSpiderIM extends RenderLiving {
 	}
 
 	protected ResourceLocation getTexture(EntityIMSpider entity) {
+		if (entity.getTier() == 1 && entity.getFlavour() == 1) {
+			return t_baby;
+		}
 		switch (entity.getTextureId()) {
 		case 0:
 			return t_spider;
@@ -79,6 +99,20 @@ public class RenderSpiderIM extends RenderLiving {
 			return t_mother;
 		}
 		return t_spider;
+	}
+
+	private ResourceLocation getEyeTexture(EntityIMSpider entity) {
+		if (entity.getTier() == 1 && entity.getFlavour() == 1) {
+			return t_baby_t1_eyes;
+		}
+		switch (entity.getTextureId()) {
+		case 1:
+			return t_jumping_eyes;
+		case 2:
+			return t_mother_eyes;
+		default:
+			return t_spider_t1_eyes;
+		}
 	}
 
 	protected ResourceLocation getEntityTexture(Entity entity) {

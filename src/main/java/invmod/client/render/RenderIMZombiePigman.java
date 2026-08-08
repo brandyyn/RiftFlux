@@ -19,17 +19,27 @@ import net.minecraft.util.ResourceLocation;
 import org.lwjgl.opengl.GL11;
 
 public class RenderIMZombiePigman extends RenderBiped {
-	private static final ResourceLocation t_T1 = new ResourceLocation("invmod:textures/pigzombie64x32.png");
-	private static final ResourceLocation t_T3 = new ResourceLocation("invmod:textures/zombiePigmanT3.png");
+	private final ResourceLocation t_T1;
+	private final ResourceLocation t_T3;
 	protected ModelBiped modelBiped;
 	protected ModelBigBiped modelBigBiped;
 
 	public RenderIMZombiePigman(ModelBiped model, float par2) {
-		this(model, par2, 1.0F);
+		this(model, par2, false);
+	}
+
+	public RenderIMZombiePigman(ModelBiped model, float par2, boolean nightResources) {
+		this(model, par2, 1.0F, nightResources);
 	}
 
 	public RenderIMZombiePigman(ModelBiped model, float par2, float par3) {
+		this(model, par2, par3, false);
+	}
+
+	public RenderIMZombiePigman(ModelBiped model, float par2, float par3, boolean nightResources) {
 		super(model, par2);
+		this.t_T1 = new ResourceLocation(nightResources ? "invmod:textures/nightpigzombie64x32.png" : "invmod:textures/pigzombie64x32.png");
+		this.t_T3 = new ResourceLocation(nightResources ? "invmod:textures/nightZombiePigmanT3.png" : "invmod:textures/zombiePigmanT3.png");
 		this.modelBiped = model;
 		this.modelBigBiped = new ModelBigBiped();
 	}
