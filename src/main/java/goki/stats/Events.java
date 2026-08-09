@@ -21,6 +21,7 @@
  */
 package goki.stats;
 
+import com.voidsrift.riftflux.combat.RangedAttackHelper;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import goki.stats.GokiStats;
 import goki.stats.handlers.PacketStatAlter;
@@ -175,8 +176,10 @@ public class Events {
             Entity target = event.entity;
             float damage = event.ammount;
             float bonus = 0.0f;
-            if (player.getHeldItem() != null) {
-                bonus = Math.round(damage * (Stat.STAT_SWORDSMANSHIP.getAppliedBonus(player, heldItem) + Stat.STAT_BOWMANSHIP.getAppliedBonus(player, heldItem)));
+            if (RangedAttackHelper.isRangedDamage(source, player)) {
+                bonus = damage * Stat.STAT_BOWMANSHIP.getBonus(player);
+            } else if (heldItem != null) {
+                bonus = Math.round(damage * Stat.STAT_SWORDSMANSHIP.getAppliedBonus(player, heldItem));
             }
             event.ammount = bonus + damage;
             if (Stat.STAT_REAPER.isAffectedByStat(target) != 0) {
@@ -192,4 +195,3 @@ public class Events {
         }
     }
 }
-

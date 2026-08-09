@@ -2,6 +2,7 @@ package gravestone.core.compatibility;
 
 import cpw.mods.fml.common.Loader;
 import gravestone.core.compatibility.forestry.GSCompatibilityForestry;
+import com.voidsrift.riftflux.ModConfig;
 
 public class GSCompatibility {
    private static GSCompatibility instance;
@@ -54,7 +55,7 @@ public class GSCompatibility {
          GSCompatibilityMariculture.isInstalled = true;
       }
 
-      if (Loader.isModLoaded("rpginventorymod")) {
+      if (ModConfig.enableRpgInventoryModule) {
          GSCompatibilityRpgInventory.isInstalled = true;
       }
 

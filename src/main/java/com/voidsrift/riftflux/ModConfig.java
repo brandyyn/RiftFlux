@@ -24,6 +24,13 @@ public class ModConfig {
     private static final String MOB_SPAWNING_CATEGORY = "mobspawning";
     private static final String POST_PROCESSING_CATEGORY = "post processing";
     private static final String CLAY_SOLDIERS_CATEGORY = "claysoldiers";
+    private static final String BETTER_STORAGE_CATEGORY = "BetterStorage";
+    private static final String BETTER_STORAGE_TILE_CATEGORY = "BetterStorage.tile";
+    private static final String BETTER_STORAGE_ITEM_CATEGORY = "BetterStorage.item";
+    private static final String BETTER_STORAGE_ENCHANTMENT_CATEGORY = "BetterStorage.enchantment";
+    private static final String BETTER_STORAGE_GENERAL_CATEGORY = "BetterStorage.general";
+    private static final String RPG_INVENTORY_CATEGORY = "RPGInventory";
+    private static final String WOLF_ARMOUR_STORAGE_CATEGORY = "WolfArmourStorage";
     private static final String ISOMETRIC_PHOTO_MODE_CATEGORY = "Isometric Photo Mode";
     private static final String[] DEFAULT_MOB_SPAWN_WHITELIST = new String[]{
             "riftflux.DemonEye|300|1-3|0",
@@ -73,6 +80,7 @@ public class ModConfig {
 
     public static Configuration config;
     public static boolean enableConfigHotReload;
+    public static boolean keepMountWhenTeleporting;
     private static final int VANILLA_POTION_ID_SLOWNESS = 2;
     private static final int VANILLA_POTION_ID_CONFUSION = 9;
     private static final int VANILLA_POTION_ID_REGENERATION = 10;
@@ -1646,6 +1654,78 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
     public static boolean GluttonyCharm;
     public static int highlanderPotionEffectId;
     public static boolean enableClaySoldiersModule;
+    public static boolean enableBetterStorageModule;
+    public static boolean betterStorageRenderCapeWithBackpack;
+    public static boolean betterStorageMatchBackpackGuiColor;
+    public static boolean betterStorageCrateEnabled;
+    public static boolean betterStorageReinforcedChestEnabled;
+    public static boolean betterStorageLockerEnabled;
+    public static boolean betterStorageArmorStandEnabled;
+    public static boolean betterStorageBackpackEnabled;
+    public static boolean betterStorageEnderBackpackEnabled;
+    public static boolean betterStorageCardboardBoxEnabled;
+    public static boolean betterStorageReinforcedLockerEnabled;
+    public static boolean betterStorageCraftingStationEnabled;
+    public static boolean betterStorageFlintBlockEnabled;
+    public static boolean betterStorageLockableDoorEnabled;
+    public static boolean betterStoragePresentEnabled;
+    public static boolean betterStorageThaumcraftBackpackEnabled;
+    public static boolean betterStorageThaumiumChestEnabled;
+    public static boolean betterStorageKeyEnabled;
+    public static boolean betterStorageLockEnabled;
+    public static boolean betterStorageKeyringEnabled;
+    public static boolean betterStorageCardboardSheetEnabled;
+    public static boolean betterStorageMasterKeyEnabled;
+    public static boolean betterStorageDrinkingHelmetEnabled;
+    public static boolean betterStorageSlimeBucketEnabled;
+    public static boolean betterStorageCardboardHelmetEnabled;
+    public static boolean betterStorageCardboardChestplateEnabled;
+    public static boolean betterStorageCardboardLeggingsEnabled;
+    public static boolean betterStorageCardboardBootsEnabled;
+    public static boolean betterStorageCardboardSwordEnabled;
+    public static boolean betterStorageCardboardPickaxeEnabled;
+    public static boolean betterStorageCardboardShovelEnabled;
+    public static boolean betterStorageCardboardAxeEnabled;
+    public static boolean betterStorageCardboardHoeEnabled;
+    public static int betterStorageUnlockingEnchantmentId;
+    public static int betterStorageLockpickingEnchantmentId;
+    public static int betterStorageMorphingEnchantmentId;
+    public static int betterStoragePersistanceEnchantmentId;
+    public static int betterStorageSecurityEnchantmentId;
+    public static int betterStorageShockEnchantmentId;
+    public static int betterStorageTriggerEnchantmentId;
+    public static int betterStorageReinforcedColumns;
+    public static boolean betterStorageEnableCrateInventoryInterface;
+    public static boolean betterStorageEnableCrateStorageInterface;
+    public static boolean betterStorageCrateDebugMessages;
+    public static boolean betterStorageBackpackChestplate;
+    public static int betterStorageBackpackRows;
+    public static boolean betterStorageEnableBackpackOpen;
+    public static boolean betterStorageEnableBackpackInteraction;
+    public static boolean betterStorageDropBackpackOnDeath;
+    public static int betterStorageCardboardBoxRows;
+    public static int betterStorageCardboardBoxUses;
+    public static boolean betterStorageCardboardBoxShowContents;
+    public static boolean betterStorageEnableStationAutoCrafting;
+    public static boolean betterStorageEnableStationVanillaCrafting;
+    public static int betterStorageStationAutocraftDelay;
+    public static boolean betterStorageLockBreakable;
+    public static boolean betterStorageEnableHelpTooltips;
+    public static boolean betterStorageEnableWarningMessages;
+    public static boolean betterStorageEnableChristmasEvent;
+    public static boolean enableRpgInventoryModule;
+    public static boolean rpgInventoryRender3DItems;
+    public static boolean rpgInventoryDefaultRotation;
+    public static boolean rpgInventoryLapisJewelryRepairsWeapons;
+    public static boolean rpgInventoryExperimentalGloveRendering;
+    public static String[] rpgInventoryAccessoryForgeRecipes;
+    public static String[] rpgInventoryAccessoryEffects;
+    public static boolean enableWolfArmourStorageModule;
+    public static String[] wolfArmourStoragePouchSlotItems;
+    public static boolean wolfArmourStorageRenderArmor;
+    public static boolean wolfArmourStorageRenderChest;
+    public static boolean wolfArmourStorageDisplayArmor;
+    public static boolean wolfArmourStorageDisplayHealth;
     public static boolean claySoldiersUseOldHurtSound;
     public static boolean xaeroMinimapImmediateWaypointDelete;
     public static float claySoldiersBaseHealth;
@@ -1673,13 +1753,271 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
         }
     }
 
+    private static void syncBetterStorageConfig() {
+        betterStorageCrateEnabled = getBetterStorageRestartBoolean(BETTER_STORAGE_TILE_CATEGORY, "crate", true,
+                "Enable storage crates and their connected multi-block inventories.");
+        betterStorageReinforcedChestEnabled = getBetterStorageRestartBoolean(BETTER_STORAGE_TILE_CATEGORY, "reinforcedChest", true,
+                "Enable reinforced chests.");
+        betterStorageLockerEnabled = getBetterStorageRestartBoolean(BETTER_STORAGE_TILE_CATEGORY, "locker", true,
+                "Enable lockers.");
+        betterStorageArmorStandEnabled = getBetterStorageRestartBoolean(BETTER_STORAGE_TILE_CATEGORY, "armorStand", true,
+                "Enable BetterStorage armor stands.");
+        betterStorageBackpackEnabled = getBetterStorageRestartBoolean(BETTER_STORAGE_TILE_CATEGORY, "backpack", true,
+                "Enable placeable and wearable backpacks.");
+        betterStorageEnderBackpackEnabled = getBetterStorageRestartBoolean(BETTER_STORAGE_TILE_CATEGORY, "enderBackpack", true,
+                "Enable Ender Backpacks linked to player Ender Chest inventories.");
+        betterStorageCardboardBoxEnabled = getBetterStorageRestartBoolean(BETTER_STORAGE_TILE_CATEGORY, "cardboardBox", true,
+                "Enable cardboard boxes used to transport blocks and inventories.");
+        betterStorageReinforcedLockerEnabled = getBetterStorageRestartBoolean(BETTER_STORAGE_TILE_CATEGORY, "reinforcedLocker", true,
+                "Enable reinforced lockers.");
+        betterStorageCraftingStationEnabled = getBetterStorageRestartBoolean(BETTER_STORAGE_TILE_CATEGORY, "craftingStation", true,
+                "Enable BetterStorage crafting stations.");
+        betterStorageFlintBlockEnabled = getBetterStorageRestartBoolean(BETTER_STORAGE_TILE_CATEGORY, "flintBlock", true,
+                "Enable flint blocks.");
+        betterStorageLockableDoorEnabled = getBetterStorageRestartBoolean(BETTER_STORAGE_TILE_CATEGORY, "lockableDoor", true,
+                "Enable locks on iron doors.");
+        betterStoragePresentEnabled = getBetterStorageRestartBoolean(BETTER_STORAGE_TILE_CATEGORY, "present", true,
+                "Enable presents and present wrapping.");
+        betterStorageThaumcraftBackpackEnabled = getBetterStorageRestartBoolean(BETTER_STORAGE_TILE_CATEGORY, "thaumcraftBackpack", true,
+                "Enable Thaumcraft backpacks when Thaumcraft is installed.");
+        betterStorageThaumiumChestEnabled = getBetterStorageRestartBoolean(BETTER_STORAGE_TILE_CATEGORY, "thaumiumChest", true,
+                "Enable Thaumium chests when Thaumcraft is installed.");
+
+        betterStorageKeyEnabled = getBetterStorageRestartBoolean(BETTER_STORAGE_ITEM_CATEGORY, "key", true, "Enable keys.");
+        betterStorageLockEnabled = getBetterStorageRestartBoolean(BETTER_STORAGE_ITEM_CATEGORY, "lock", true, "Enable attachable locks.");
+        betterStorageKeyringEnabled = getBetterStorageRestartBoolean(BETTER_STORAGE_ITEM_CATEGORY, "keyring", true, "Enable keyrings.");
+        betterStorageCardboardSheetEnabled = getBetterStorageRestartBoolean(BETTER_STORAGE_ITEM_CATEGORY, "cardboardSheet", true,
+                "Enable cardboard sheets and cardboard crafting.");
+        betterStorageMasterKeyEnabled = getBetterStorageRestartBoolean(BETTER_STORAGE_ITEM_CATEGORY, "masterKey", true, "Enable master keys.");
+        betterStorageDrinkingHelmetEnabled = getBetterStorageRestartBoolean(BETTER_STORAGE_ITEM_CATEGORY, "drinkingHelmet", true,
+                "Enable drinking helmets.");
+        betterStorageSlimeBucketEnabled = getBetterStorageRestartBoolean(BETTER_STORAGE_ITEM_CATEGORY, "slimeBucket", true,
+                "Enable buckets containing captured slimes.");
+        betterStorageCardboardHelmetEnabled = getBetterStorageRestartBoolean(BETTER_STORAGE_ITEM_CATEGORY, "cardboardHelmet", true,
+                "Enable cardboard helmets.");
+        betterStorageCardboardChestplateEnabled = getBetterStorageRestartBoolean(BETTER_STORAGE_ITEM_CATEGORY, "cardboardChestplate", true,
+                "Enable cardboard chestplates.");
+        betterStorageCardboardLeggingsEnabled = getBetterStorageRestartBoolean(BETTER_STORAGE_ITEM_CATEGORY, "cardboardLeggings", true,
+                "Enable cardboard leggings.");
+        betterStorageCardboardBootsEnabled = getBetterStorageRestartBoolean(BETTER_STORAGE_ITEM_CATEGORY, "cardboardBoots", true,
+                "Enable cardboard boots.");
+        betterStorageCardboardSwordEnabled = getBetterStorageRestartBoolean(BETTER_STORAGE_ITEM_CATEGORY, "cardboardSword", true,
+                "Enable cardboard swords.");
+        betterStorageCardboardPickaxeEnabled = getBetterStorageRestartBoolean(BETTER_STORAGE_ITEM_CATEGORY, "cardboardPickaxe", true,
+                "Enable cardboard pickaxes.");
+        betterStorageCardboardShovelEnabled = getBetterStorageRestartBoolean(BETTER_STORAGE_ITEM_CATEGORY, "cardboardShovel", true,
+                "Enable cardboard shovels.");
+        betterStorageCardboardAxeEnabled = getBetterStorageRestartBoolean(BETTER_STORAGE_ITEM_CATEGORY, "cardboardAxe", true,
+                "Enable cardboard axes.");
+        betterStorageCardboardHoeEnabled = getBetterStorageRestartBoolean(BETTER_STORAGE_ITEM_CATEGORY, "cardboardHoe", true,
+                "Enable cardboard hoes.");
+
+        betterStorageUnlockingEnchantmentId = getBetterStorageEnchantmentId("unlocking", 170, "Unlocking");
+        betterStorageLockpickingEnchantmentId = getBetterStorageEnchantmentId("lockpicking", 171, "Lockpicking");
+        betterStorageMorphingEnchantmentId = getBetterStorageEnchantmentId("morphing", 172, "Morphing");
+        betterStoragePersistanceEnchantmentId = getBetterStorageEnchantmentId("persistance", 173, "Persistance");
+        betterStorageSecurityEnchantmentId = getBetterStorageEnchantmentId("security", 174, "Security");
+        betterStorageShockEnchantmentId = getBetterStorageEnchantmentId("shock", 175, "Shock");
+        betterStorageTriggerEnchantmentId = getBetterStorageEnchantmentId("trigger", 176, "Trigger");
+
+        betterStorageReinforcedColumns = config.getInt("reinforcedColumns", BETTER_STORAGE_GENERAL_CATEGORY, 13, 9, 13,
+                "Number of columns in reinforced chests and lockers. Valid BetterStorage layouts are 9, 11, or 13.");
+        if (betterStorageReinforcedColumns != 9 && betterStorageReinforcedColumns != 11 && betterStorageReinforcedColumns != 13) {
+            betterStorageReinforcedColumns = 13;
+        }
+        betterStorageEnableCrateInventoryInterface = config.getBoolean("enableCrateInventoryInterface", BETTER_STORAGE_GENERAL_CATEGORY, true,
+                "Expose the normal crate inventory interface to automated item transport.");
+        betterStorageEnableCrateStorageInterface = config.getBoolean("enableCrateStorageInterface", BETTER_STORAGE_GENERAL_CATEGORY, true,
+                "Expose the special crate storage interface used by mods such as Applied Energistics.");
+        betterStorageCrateDebugMessages = config.getBoolean("crateDebugMessages", BETTER_STORAGE_GENERAL_CATEGORY, false,
+                "Log crate loading, saving, and connection diagnostics.");
+        betterStorageBackpackChestplate = config.getBoolean("backpackChestplate", BETTER_STORAGE_GENERAL_CATEGORY, false,
+                "Make backpacks occupy the player's chest armor slot. This value is synchronized by the server.");
+        betterStorageBackpackRows = config.getInt("backpackRows", BETTER_STORAGE_GENERAL_CATEGORY, 4, 1, 6,
+                "Number of inventory rows in normal backpacks.");
+        betterStorageEnableBackpackOpen = config.getBoolean("enableBackpackOpen", BETTER_STORAGE_GENERAL_CATEGORY, false,
+                "Allow equipped backpacks to open using the BetterStorage keybind. This value is synchronized by the server.");
+        betterStorageEnableBackpackInteraction = config.getBoolean("enableBackpackInteraction", BETTER_STORAGE_GENERAL_CATEGORY, false,
+                "Allow another player to open an equipped backpack by right-clicking its wearer.");
+        betterStorageDropBackpackOnDeath = config.getBoolean("dropBackpackOnDeath", BETTER_STORAGE_GENERAL_CATEGORY, true,
+                "Place backpacks as blocks on death instead of spilling their stored items.");
+        betterStorageCardboardBoxRows = config.getInt("cardboardBoxRows", BETTER_STORAGE_GENERAL_CATEGORY, 1, 1, 3,
+                "Number of inventory rows in cardboard boxes.");
+        betterStorageCardboardBoxUses = config.getInt("cardboardBoxUses", BETTER_STORAGE_GENERAL_CATEGORY, 4, 0, Integer.MAX_VALUE,
+                "Number of times a cardboard box can be picked up while holding contents. Set to 0 for unlimited uses. This value is synchronized by the server.");
+        betterStorageCardboardBoxShowContents = config.getBoolean("cardboardBoxShowContents", BETTER_STORAGE_GENERAL_CATEGORY, true,
+                "Show cardboard box contents in item tooltips.");
+        betterStorageEnableStationAutoCrafting = config.getBoolean("enableStationAutoCrafting", BETTER_STORAGE_GENERAL_CATEGORY, false,
+                "Allow automated systems to extract crafting-station output and auto-craft. This value is synchronized by the server.");
+        betterStorageEnableStationVanillaCrafting = config.getBoolean("enableStationVanillaCrafting", BETTER_STORAGE_GENERAL_CATEGORY, true,
+                "Allow vanilla crafting recipes in BetterStorage crafting stations. This value is synchronized by the server.");
+        betterStorageStationAutocraftDelay = config.getInt("stationAutocraftDelay", BETTER_STORAGE_GENERAL_CATEGORY, 10, 0, Integer.MAX_VALUE,
+                "Delay in ticks between automatic crafting-station operations.");
+        betterStorageLockBreakable = config.getBoolean("lockBreakable", BETTER_STORAGE_GENERAL_CATEGORY, true,
+                "Allow tools to break locks from locked containers. This value is synchronized by the server.");
+        betterStorageEnableHelpTooltips = config.getBoolean("enableHelpTooltips", BETTER_STORAGE_GENERAL_CATEGORY, true,
+                "Show BetterStorage usage hints in item tooltips.");
+        betterStorageEnableWarningMessages = config.getBoolean("enableWarningMessages", BETTER_STORAGE_GENERAL_CATEGORY, true,
+                "Log BetterStorage warnings for invalid connections and related problems.");
+        betterStorageEnableChristmasEvent = config.getBoolean("enableChristmasEvent", BETTER_STORAGE_GENERAL_CATEGORY, true,
+                "Enable BetterStorage's seasonal Christmas present event.");
+    }
+
+    private static boolean getBetterStorageRestartBoolean(String category, String key, boolean defaultValue, String comment) {
+        Property property = config.get(category, key, defaultValue, comment);
+        property.setRequiresMcRestart(true);
+        return property.getBoolean(defaultValue);
+    }
+
+    private static int getBetterStorageEnchantmentId(String key, int defaultValue, String displayName) {
+        Property property = config.get(BETTER_STORAGE_ENCHANTMENT_CATEGORY, key, defaultValue,
+                "Numeric ID used by BetterStorage's " + displayName + " enchantment. Range: 0-255. Requires restart.");
+        property.setMinValue(0);
+        property.setMaxValue(255);
+        property.setRequiresMcRestart(true);
+        return property.getInt(defaultValue);
+    }
+
     public static void syncConfig(){
         DiversityConfig.sync(config);
+        syncBetterStorageConfig();
         enableConfigHotReload = config.getBoolean(
                 "EnableConfigHotReload",
                 Configuration.CATEGORY_GENERAL,
                 false,
                 "If true, RiftFlux watches riftflux.cfg and reloads changed values during play. Off by default to avoid filesystem polling and config parsing overhead. Feature-specific hot-swap settings can still enable their own watcher."
+        );
+        keepMountWhenTeleporting = config.getBoolean(
+                "KeepMountWhenTeleporting",
+                Configuration.CATEGORY_GENERAL,
+                true,
+                "If true, same-dimension teleports such as ender pearls and /tp move your mount with you and keep you mounted."
+        );
+        enableBetterStorageModule = config.getBoolean(
+                "EnableModule",
+                BETTER_STORAGE_CATEGORY,
+                true,
+                "Enables RiftFlux's native BetterStorage module. Requires restart."
+        );
+        betterStorageRenderCapeWithBackpack = config.getBoolean(
+                "RenderCapeWithBackpack",
+                BETTER_STORAGE_CATEGORY,
+                true,
+                "If true, player capes remain visible while a BetterStorage backpack is equipped."
+        );
+        betterStorageMatchBackpackGuiColor = config.getBoolean(
+                "MatchBackpackGuiColor",
+                BETTER_STORAGE_CATEGORY,
+                true,
+                "If true, backpack GUIs are tinted to the backpack's dyed or original color."
+        );
+        enableRpgInventoryModule = config.getBoolean(
+                "EnableModule",
+                RPG_INVENTORY_CATEGORY,
+                true,
+                "Enables RiftFlux's native RPGInventory module and bundled class addons. Requires restart."
+        );
+        rpgInventoryRender3DItems = config.getBoolean(
+                "Render3DItems",
+                RPG_INVENTORY_CATEGORY,
+                true,
+                "Render RPGInventory equipment as fancy 3D items."
+        );
+        rpgInventoryDefaultRotation = config.getBoolean(
+                "DefaultPetGuiRotation",
+                RPG_INVENTORY_CATEGORY,
+                true,
+                "Use default pet GUI rotation. Disable if another renderer requires alternative rotation."
+        );
+        rpgInventoryLapisJewelryRepairsWeapons = config.getBoolean(
+                "LapisJewelryRepairsWeapons",
+                RPG_INVENTORY_CATEGORY,
+                false,
+                "Allow lapis jewelry to repair held weapons."
+        );
+        rpgInventoryExperimentalGloveRendering = config.getBoolean(
+                "ExperimentalFirstPersonGloveRendering",
+                RPG_INVENTORY_CATEGORY,
+                false,
+                "Render equipped gloves in first person. Experimental and unfinished."
+        );
+        rpgInventoryAccessoryForgeRecipes = config.getStringList(
+                "AccessoryForgeRecipes",
+                RPG_INVENTORY_CATEGORY,
+                new String[]{
+                        "ring|minecraft:gold_ingot|minecraft:gold_block|speed_ring",
+                        "ring|minecraft:diamond|minecraft:gold_block|healing_ring",
+                        "ring|minecraft:dye:4|minecraft:gold_block|strength_ring",
+                        "ring|worldexplorer:raregem|minecraft:gold_block|emerald_ring",
+                        "ring|minecraft:fire_charge|minecraft:gold_block|ranged_ring",
+                        "necklace|minecraft:gold_ingot|minecraft:gold_block|speed_necklace",
+                        "necklace|minecraft:diamond|minecraft:gold_block|healing_necklace",
+                        "necklace|minecraft:dye:4|minecraft:gold_block|strength_necklace",
+                        "necklace|worldexplorer:raregem|minecraft:gold_block|emerald_necklace",
+                        "necklace|minecraft:fire_charge|minecraft:gold_block|ranged_necklace",
+                        "gloves|minecraft:gold_ingot|minecraft:gold_block|speed_gloves",
+                        "gloves|minecraft:diamond|minecraft:gold_block|healing_gloves",
+                        "gloves|minecraft:dye:4|minecraft:gold_block|strength_gloves",
+                        "gloves|worldexplorer:raregem|minecraft:gold_block|emerald_gloves",
+                        "gloves|minecraft:fire_charge|minecraft:gold_block|ranged_gloves",
+                        "speed_ring|minecraft:coal_block|minecraft:iron_block|ring",
+                        "speed_necklace|minecraft:coal_block|minecraft:iron_block|necklace",
+                        "speed_gloves|minecraft:coal_block|minecraft:iron_block|gloves"
+                },
+                "Hellforge accessory recipes. Format: mold-or-item|ingredient|catalyst|output. "
+                        + "Use ring, necklace, gloves and the accessory aliases shown by the defaults, or modid:item[:metadata]. Requires restart."
+        );
+        rpgInventoryAccessoryEffects = config.getStringList(
+                "AccessoryEffects",
+                RPG_INVENTORY_CATEGORY,
+                new String[]{
+                        "speed_ring|speed|12.5", "speed_necklace|speed|12.5", "speed_gloves|speed|12.5",
+                        "healing_ring|healing|15", "healing_necklace|healing|15", "healing_gloves|healing|15",
+                        "strength_ring|melee_damage|0.5", "strength_necklace|melee_damage|1.5", "strength_gloves|melee_damage|1",
+                        "ranged_ring|ranged_damage|0.5", "ranged_necklace|ranged_damage|1.5", "ranged_gloves|ranged_damage|1",
+                        "emerald_ring|mining_speed|50", "emerald_ring|cleanse|1",
+                        "emerald_necklace|water_breathing|1", "emerald_gloves|damage_reduction|20"
+                },
+                "Accessory buffs. Format: item|effect|amount. An item may have multiple lines. Effects: speed (percent), "
+                        + "melee_damage, ranged_damage, healing (percent), mining_speed (percent), damage_reduction (percent), "
+                        + "water_breathing (air per tick), and cleanse. Requires restart."
+        );
+        enableWolfArmourStorageModule = config.getBoolean(
+                "EnableModule",
+                WOLF_ARMOUR_STORAGE_CATEGORY,
+                true,
+                "Enables RiftFlux's native Wolf Armor and Storage module. Requires restart."
+        );
+        wolfArmourStoragePouchSlotItems = config.getStringList(
+                "PouchSlotItems",
+                WOLF_ARMOUR_STORAGE_CATEGORY,
+                new String[]{"satchels:pouch"},
+                "Items accepted by each wolf pouch slot. Use modid:item registry names. "
+                        + "Each installed item unlocks one row of three storage slots. Requires restart."
+        );
+        wolfArmourStorageRenderArmor = config.getBoolean(
+                "RenderWolfArmor",
+                WOLF_ARMOUR_STORAGE_CATEGORY,
+                true,
+                "Render equipped wolf armor."
+        );
+        wolfArmourStorageRenderChest = config.getBoolean(
+                "RenderWolfChest",
+                WOLF_ARMOUR_STORAGE_CATEGORY,
+                true,
+                "Render equipped wolf storage pouches."
+        );
+        wolfArmourStorageDisplayArmor = config.getBoolean(
+                "DisplayArmorInGui",
+                WOLF_ARMOUR_STORAGE_CATEGORY,
+                true,
+                "Display wolf armor value in the wolf inventory GUI."
+        );
+        wolfArmourStorageDisplayHealth = config.getBoolean(
+                "DisplayHealthInGui",
+                WOLF_ARMOUR_STORAGE_CATEGORY,
+                true,
+                "Display wolf health in the wolf inventory GUI."
         );
         enableClaySoldiersModule = config.getBoolean(
                 "enableClaySoldiersModule",
@@ -10194,7 +10532,8 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 "night-mob-thrown-explosions-can-destroy-blocks", category, false,
                 "Allow explosive projectiles thrown by natural night-spawn mobs, including Boulders and TNT, to destroy blocks.");
         invasionBlockDestructionBlacklist = config.getStringList(
-                "block-destruction-blacklist", category, new String[]{"betterstorage:backpack"},
+                "block-destruction-blacklist", category,
+                new String[]{"riftflux:backpack", "betterstorage:backpack"},
                 "Blocks no Invasion mob may mine, replace, or destroy with explosions. Use modid:block.");
 
         String[] mobNames = new String[]{

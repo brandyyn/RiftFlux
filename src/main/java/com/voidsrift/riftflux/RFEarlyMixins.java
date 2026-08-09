@@ -176,9 +176,16 @@ public class RFEarlyMixins implements IFMLLoadingPlugin, IEarlyMixinLoader {
         mixins.add("early.MixinEntityTNTPrimed_TntCarryInteraction");
         mixins.add("early.MixinEntityLivingBase_PetKnockdown");
         mixins.add("early.MixinEntityLiving_PetKnockdownAI");
+        mixins.add("early.MixinEntityAITarget_PetKnockdown");
+        mixins.add("early.MixinEntityCreature_PetKnockdownTarget");
         mixins.add("early.MixinEntityLivingBase_PetOwnerMeleeProtection");
         mixins.add("early.MixinEntityTameable_PetKnockdown");
         mixins.add("early.MixinEntityWolf_PetKnockdownAnimation");
+        if (ModConfig.enableWolfArmourStorageModule) {
+            mixins.add("accessor.wolfarmor.EntityTameableAccessor");
+            mixins.add("early.wolfarmor.MixinEntityWolf_WolfArmourStorage");
+            mixins.add("early.wolfarmor.MixinEntityLivingBase_WolfArmourStorage");
+        }
         if (ModConfig.preventLeadsBreaking) {
             mixins.add("early.MixinEntityLiving_NoLeadBreaking");
         }
@@ -204,6 +211,10 @@ public class RFEarlyMixins implements IFMLLoadingPlugin, IEarlyMixinLoader {
             mixins.add("early.MixinItemInWorldManager_LegacyBreakProgress");
         }
         if (cpw.mods.fml.relauncher.FMLLaunchHandler.side() == cpw.mods.fml.relauncher.Side.CLIENT) {
+            if (ModConfig.enableWolfArmourStorageModule) {
+                mixins.add("accessor.wolfarmor.ModelWolfAccessor");
+                mixins.add("early.wolfarmor.MixinRendererLivingEntity_WolfArmourStorage");
+            }
             mixins.add("early.MixinRenderArrow_HideCenteredSpawn");
             mixins.add("early.MixinRender_NameTagBackground");
             mixins.add("early.MixinRendererLivingEntity_NameTagBloomExclusion");
@@ -369,6 +380,9 @@ public class RFEarlyMixins implements IFMLLoadingPlugin, IEarlyMixinLoader {
             mixins.add("early.MixinEntityBoat_WaterClimb");
         }
         mixins.add("early.MixinEntity_NoUnderwaterLivingDismount");
+        mixins.add("early.MixinEntityEnderPearl_KeepMount");
+        mixins.add("early.MixinCommandTeleport_KeepMount");
+        mixins.add("early.MixinNetHandlerPlayServer_TeleportMount");
         if (ModConfig.playerOnlyHurtSound) {
             mixins.add("early.MixinEntityLivingBase_CustomPlayerHurtSoundServer");
             if (cpw.mods.fml.relauncher.FMLLaunchHandler.side() == cpw.mods.fml.relauncher.Side.CLIENT) {

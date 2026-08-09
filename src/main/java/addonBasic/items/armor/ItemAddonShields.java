@@ -1,0 +1,94 @@
+/*
+ * Decompiled with CFR 0.152.
+ * 
+ * Could not load the following classes:
+ *  net.minecraft.util.ResourceLocation
+ */
+package addonBasic.items.armor;
+
+import addonBasic.RpgBaseAddon;
+import addonBasic.models.item.ModelIronThorn;
+import addonBasic.models.item.ModelMageBook;
+import addonBasic.models.item.ModelShield;
+import net.minecraft.util.ResourceLocation;
+import rpgInventory.item.armor.ItemRpgInvArmor;
+import rpgInventory.models.MainShield;
+
+public class ItemAddonShields
+extends ItemRpgInvArmor {
+    private ModelIronThorn it = new ModelIronThorn();
+    private ModelShield ms = new ModelShield();
+    private ModelMageBook bm = new ModelMageBook();
+    public static final ResourceLocation mantle = new ResourceLocation("subaraki:jewels/talisman.png");
+
+    public ItemAddonShields(int par4, int maxDamage, String name, String resourcelocation) {
+        super(par4, maxDamage, -1, resourcelocation);
+    }
+
+    @Override
+    public ResourceLocation getMantleTexture() {
+        return mantle;
+    }
+
+    @Override
+    public String bindShieldToArmorClass() {
+        if (((Object)((Object)this)).equals(RpgBaseAddon.berserkerShield)) {
+            return RpgBaseAddon.CLASSBERSERKER;
+        }
+        if (((Object)((Object)this)).equals(RpgBaseAddon.archerShield)) {
+            return RpgBaseAddon.CLASSARCHER;
+        }
+        if (((Object)((Object)this)).equals(RpgBaseAddon.talisman)) {
+            return RpgBaseAddon.CLASSALCHEMIST;
+        }
+        return super.bindShieldToArmorClass();
+    }
+
+    @Override
+    public MainShield getShieldModel() {
+        if (((Object)((Object)this)).equals(RpgBaseAddon.berserkerShield)) {
+            return this.it;
+        }
+        if (((Object)((Object)this)).equals(RpgBaseAddon.archerShield)) {
+            return this.ms;
+        }
+        if (((Object)((Object)this)).equals(RpgBaseAddon.talisman)) {
+            return this.bm;
+        }
+        return super.getShieldModel();
+    }
+
+    @Override
+    public boolean isMantle() {
+        return ((Object)((Object)this)).equals(RpgBaseAddon.talisman);
+    }
+
+    @Override
+    public String shieldClass() {
+        if (((Object)((Object)this)).equals(RpgBaseAddon.berserkerShield)) {
+            return RpgBaseAddon.CLASSBERSERKERSHIELD;
+        }
+        if (((Object)((Object)this)).equals(RpgBaseAddon.archerShield)) {
+            return RpgBaseAddon.CLASSARCHERSHIELD;
+        }
+        if (((Object)((Object)this)).equals(RpgBaseAddon.talisman)) {
+            return RpgBaseAddon.CLASSALCHEMISTSHIELD;
+        }
+        return super.shieldClass();
+    }
+
+    @Override
+    public int getBlockChance() {
+        if (((Object)((Object)this)).equals(RpgBaseAddon.berserkerShield)) {
+            return 43;
+        }
+        if (((Object)((Object)this)).equals(RpgBaseAddon.archerShield)) {
+            return 75;
+        }
+        if (((Object)((Object)this)).equals(RpgBaseAddon.talisman)) {
+            return 50;
+        }
+        return super.getBlockChance();
+    }
+}
+

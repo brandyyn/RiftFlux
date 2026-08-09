@@ -53,6 +53,21 @@ public class ClientProxy extends CommonProxy {
     private static boolean clientFeaturesInitialized;
 
     @Override
+    public void configureRpgInventoryProxies() {
+        rpgInventory.RpgInventoryMod.proxy = new rpgInventory.handlers.proxy.ClientProxy();
+        addonBasic.RpgBaseAddon.proxy = new addonBasic.ClientProxy();
+        addonArchmage.RpgArchmageAddon.proxy = new addonArchmage.MSClientProxy();
+        addonMasters.RpgMastersAddon.proxy = new addonMasters.RBClientProxy();
+        addonDread.RpgDreadAddon.proxy = new addonDread.ClientProxy();
+        rpgVanillaShields.RpgVanillaShields.proxy = new rpgVanillaShields.ClientProxy();
+    }
+
+    @Override
+    public net.mcft.copy.betterstorage.proxy.CommonProxy createBetterStorageProxy() {
+        return new net.mcft.copy.betterstorage.proxy.ClientProxy();
+    }
+
+    @Override
     public boolean isJumpKeyDown() {
         // Client-side: read the jump keybinding directly (no reflection).
         return Minecraft.getMinecraft().gameSettings.keyBindJump.getIsKeyPressed();

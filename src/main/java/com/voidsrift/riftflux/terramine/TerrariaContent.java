@@ -64,6 +64,11 @@ public final class TerrariaContent {
         preInited = true;
 
         if (!ModConfig.enableTerraModule) {
+            if (ModConfig.enableRpgInventoryModule) {
+                hellForgeBlock = new BlockHellForge();
+                GameRegistry.registerBlock(hellForgeBlock, "hellforge");
+                GameRegistry.registerTileEntity(TileEntityHellForge.class, Constants.MODID + ":hellforge");
+            }
             if (isDestroyerRequiredByInvasion()) {
                 registerDestroyerEntities();
             }
@@ -146,7 +151,8 @@ public final class TerrariaContent {
         }
         clientInited = true;
 
-        if (!ModConfig.enableTerraModule && !isDestroyerRequiredByInvasion()) {
+        if (!ModConfig.enableTerraModule && !isDestroyerRequiredByInvasion()
+                && !ModConfig.enableRpgInventoryModule) {
             return;
         }
 
@@ -154,9 +160,12 @@ public final class TerrariaContent {
             RenderingRegistry.registerEntityRenderingHandler(EntityDemonEye.class, new RenderDemonEye(new ModelDemonEye(), 0.5F));
             RenderingRegistry.registerEntityRenderingHandler(EntityEyeOfCthulhu.class, new RenderEyeOfCthulhu(new ModelEyeOfCthulhu(), 0.5F));
         }
-        registerDestroyerRenderers();
+        if (ModConfig.enableTerraModule || isDestroyerRequiredByInvasion()) {
+            registerDestroyerRenderers();
+        }
 
         if (!ModConfig.enableTerraModule) {
+            registerHellForgeRenderer();
             return;
         }
 
@@ -184,6 +193,21 @@ public final class TerrariaContent {
                     new RenderTerraModelItem(hellForgeTexture, new ModelHellForge(), 225.0F)
             );
         }
+    }
+
+    private static void registerHellForgeRenderer() {
+        if (hellForgeBlock == null) {
+            return;
+        }
+        ResourceLocation texture = new ResourceLocation(Constants.MODID, "textures/models/hellforge.png");
+        ClientRegistry.bindTileEntitySpecialRenderer(
+                TileEntityHellForge.class,
+                new RenderTerraModelTileEntity(texture, new ModelHellForge(), 90.0F, 270.0F, 180.0F, 0.0F)
+        );
+        MinecraftForgeClient.registerItemRenderer(
+                Item.getItemFromBlock(hellForgeBlock),
+                new RenderTerraModelItem(texture, new ModelHellForge(), 225.0F)
+        );
     }
 
     private static void registerEntities() {

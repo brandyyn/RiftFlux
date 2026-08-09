@@ -396,9 +396,9 @@ public class ForgeEventHooksHandler {
             this.addTooltip(event, "Confuses targets on hit.");
         } else if (item == LegendGear.itemHeadband) {
             if (LegendGear.headbandOfValorDamageBonusWithArmor || LegendGear.headbandOfValorHeadBaubleDamageBonus) {
-                this.addTooltip(event, "Boosts melee damage at the cost of durability.");
+                this.addTooltip(event, "Boosts melee damage.");
             } else {
-                this.addTooltip(event, "While unarmored, boosts melee damage at the cost of durability.");
+                this.addTooltip(event, "While unarmored, boosts melee damage/");
             }
         } else if (item == LegendGear.itemWindBoots) {
             this.addTooltip(event, "Air-skimming with the power of a whirlwind.");

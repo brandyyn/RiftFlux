@@ -1,0 +1,1322 @@
+{
+  "mappings": {
+    "com/voidsrift/riftflux/mixin/MixinItemRenderer": {
+      "net/minecraft/client/renderer/ItemRenderer.renderItemIn2D(Lnet/minecraft/client/renderer/Tessellator;FFFFIIF)V": "Lnet/minecraft/client/renderer/ItemRenderer;func_78439_a(Lnet/minecraft/client/renderer/Tessellator;FFFFIIF)V"
+    },
+    "com/voidsrift/riftflux/mixin/MixinRenderItem": {
+      "net/minecraft/client/renderer/ItemRenderer.renderItemIn2D(Lnet/minecraft/client/renderer/Tessellator;FFFFIIF)V": "Lnet/minecraft/client/renderer/ItemRenderer;func_78439_a(Lnet/minecraft/client/renderer/Tessellator;FFFFIIF)V",
+      "net/minecraft/client/renderer/Tessellator.draw()I": "Lnet/minecraft/client/renderer/Tessellator;func_78381_a()I",
+      "renderGlint": "Lnet/minecraft/client/renderer/entity/RenderItem;func_77018_a(IIIII)V"
+    },
+    "com/voidsrift/riftflux/mixin/accessor/ChunkCacheAccessor": {
+      "chunkArray": "field_72817_c:[[Lnet/minecraft/world/chunk/Chunk;",
+      "chunkX": "field_72818_a:I",
+      "chunkZ": "field_72816_b:I",
+      "worldObj": "field_72815_e:Lnet/minecraft/world/World;"
+    },
+    "com/voidsrift/riftflux/mixin/accessor/GuiChatAccessor": {
+      "mouseClicked": "func_73864_a(III)V"
+    },
+    "com/voidsrift/riftflux/mixin/accessor/GuiContainerAccessor": {
+      "guiLeft": "field_147003_i:I",
+      "guiTop": "field_147009_r:I",
+      "xSize": "field_146999_f:I",
+      "ySize": "field_147000_g:I"
+    },
+    "com/voidsrift/riftflux/mixin/accessor/GuiNewChatAccessor": {
+      "field_146250_j": "field_146250_j:I",
+      "field_146253_i": "field_146253_i:Ljava/util/List;"
+    },
+    "com/voidsrift/riftflux/mixin/accessor/GuiScreenAccessor": {
+      "buttonList": "field_146292_n:Ljava/util/List;",
+      "func_146283_a": "func_146283_a(Ljava/util/List;II)V"
+    },
+    "com/voidsrift/riftflux/mixin/accessor/GuiYesNoAccessor": {
+      "parentScreen": "field_146355_a:Lnet/minecraft/client/gui/GuiYesNoCallback;"
+    },
+    "com/voidsrift/riftflux/mixin/accessor/ModelBoxAccessor": {
+      "quadList": "field_78254_i:[Lnet/minecraft/client/model/TexturedQuad;",
+      "vertexPositions": "field_78253_h:[Lnet/minecraft/client/model/PositionTextureVertex;"
+    },
+    "com/voidsrift/riftflux/mixin/accessor/PlayerControllerMPAccessor": {
+      "syncCurrentPlayItem": "func_78750_j()V"
+    },
+    "com/voidsrift/riftflux/mixin/early/DisableSleepRainClear": {
+      "resetRainAndThunder()V": "Lnet/minecraft/world/WorldServer;func_73051_P()V"
+    },
+    "com/voidsrift/riftflux/mixin/early/MixinBedChill$AnyTimeSleep": {
+      "Lnet/minecraft/world/World;getEntitiesWithinAABB(Ljava/lang/Class;Lnet/minecraft/util/AxisAlignedBB;)Ljava/util/List;": "Lnet/minecraft/world/World;func_72872_a(Ljava/lang/Class;Lnet/minecraft/util/AxisAlignedBB;)Ljava/util/List;",
+      "Lnet/minecraft/world/World;isDaytime()Z": "Lnet/minecraft/world/World;func_72935_r()Z",
+      "onUpdate()V": "Lnet/minecraft/entity/player/EntityPlayer;func_70071_h_()V",
+      "sleepInBedAt(III)Lnet/minecraft/entity/player/EntityPlayer$EnumStatus;": "Lnet/minecraft/entity/player/EntityPlayer;func_71018_a(III)Lnet/minecraft/entity/player/EntityPlayer$EnumStatus;"
+    },
+    "com/voidsrift/riftflux/mixin/early/MixinBedChill$NoSleepFade": {
+      "getSleepTimer()I": "Lnet/minecraft/entity/player/EntityPlayer;func_71060_bI()I"
+    },
+    "com/voidsrift/riftflux/mixin/early/MixinBedChill$NoSleepSkip": {
+      "areAllPlayersAsleep()Z": "Lnet/minecraft/world/WorldServer;func_73056_e()Z"
+    },
+    "com/voidsrift/riftflux/mixin/early/MixinBiomeGenBase_WorldGenContext": {
+      "decorate": "Lnet/minecraft/world/biome/BiomeGenBase;func_76728_a(Lnet/minecraft/world/World;Ljava/util/Random;II)V"
+    },
+    "com/voidsrift/riftflux/mixin/early/MixinBlockBush_AnySupport": {
+      "canBlockStay": "Lnet/minecraft/block/BlockBush;func_149718_j(Lnet/minecraft/world/World;III)Z",
+      "canPlaceBlockAt": "Lnet/minecraft/block/BlockBush;func_149742_c(Lnet/minecraft/world/World;III)Z"
+    },
+    "com/voidsrift/riftflux/mixin/early/MixinBlockChestLaunch": {
+      "onBlockActivated(Lnet/minecraft/world/World;IIILnet/minecraft/entity/player/EntityPlayer;IFFF)Z": "Lnet/minecraft/block/BlockChest;func_149727_a(Lnet/minecraft/world/World;IIILnet/minecraft/entity/player/EntityPlayer;IFFF)Z"
+    },
+    "com/voidsrift/riftflux/mixin/early/MixinBlockDirt_PodzolTextures": {
+      "getIcon(II)Lnet/minecraft/util/IIcon;": "Lnet/minecraft/block/BlockDirt;func_149691_a(II)Lnet/minecraft/util/IIcon;",
+      "getIcon(Lnet/minecraft/world/IBlockAccess;IIII)Lnet/minecraft/util/IIcon;": "Lnet/minecraft/block/BlockDirt;func_149673_e(Lnet/minecraft/world/IBlockAccess;IIII)Lnet/minecraft/util/IIcon;",
+      "registerBlockIcons(Lnet/minecraft/client/renderer/texture/IIconRegister;)V": "Lnet/minecraft/block/BlockDirt;func_149651_a(Lnet/minecraft/client/renderer/texture/IIconRegister;)V"
+    },
+    "com/voidsrift/riftflux/mixin/early/MixinBlockDoor_AirPlacement": {
+      "Lnet/minecraft/world/World;doesBlockHaveSolidTopSurface(Lnet/minecraft/world/IBlockAccess;III)Z": "Lnet/minecraft/world/World;func_147466_a(Lnet/minecraft/world/IBlockAccess;III)Z",
+      "canPlaceBlockAt(Lnet/minecraft/world/World;III)Z": "Lnet/minecraft/block/BlockDoor;func_149742_c(Lnet/minecraft/world/World;III)Z",
+      "onNeighborBlockChange(Lnet/minecraft/world/World;IIILnet/minecraft/block/Block;)V": "Lnet/minecraft/block/BlockDoor;func_149695_a(Lnet/minecraft/world/World;IIILnet/minecraft/block/Block;)V"
+    },
+    "com/voidsrift/riftflux/mixin/early/MixinBlockDoublePlant_AnySupport": {
+      "canBlockStay": "Lnet/minecraft/block/BlockDoublePlant;func_149718_j(Lnet/minecraft/world/World;III)Z",
+      "canPlaceBlockAt": "Lnet/minecraft/block/BlockDoublePlant;func_149742_c(Lnet/minecraft/world/World;III)Z",
+      "onBlockPlacedBy": "Lnet/minecraft/block/BlockDoublePlant;func_149689_a(Lnet/minecraft/world/World;IIILnet/minecraft/entity/EntityLivingBase;Lnet/minecraft/item/ItemStack;)V"
+    },
+    "com/voidsrift/riftflux/mixin/early/MixinBlockDynamicLiquid_ProtectCircuitryFromWater": {
+      "func_149807_p": "Lnet/minecraft/block/BlockDynamicLiquid;func_149807_p(Lnet/minecraft/world/World;III)Z"
+    },
+    "com/voidsrift/riftflux/mixin/early/MixinBlockFence_InfdevPlusConnection": {
+      "canConnectFenceTo": "Lnet/minecraft/block/BlockFence;func_149826_e(Lnet/minecraft/world/IBlockAccess;III)Z"
+    },
+    "com/voidsrift/riftflux/mixin/early/MixinBlockFence_InfdevPlusTexture": {
+      "renderBlockAsItem": "Lnet/minecraft/client/renderer/RenderBlocks;func_147800_a(Lnet/minecraft/block/Block;IF)V",
+      "renderBlockFence": "Lnet/minecraft/client/renderer/RenderBlocks;func_147735_a(Lnet/minecraft/block/BlockFence;III)Z"
+    },
+    "com/voidsrift/riftflux/mixin/early/MixinBlockFence_NoPumpkinConnections": {
+      "canConnectFenceTo": "Lnet/minecraft/block/BlockFence;func_149826_e(Lnet/minecraft/world/IBlockAccess;III)Z"
+    },
+    "com/voidsrift/riftflux/mixin/early/MixinBlockHighlight": {
+      "Lnet/minecraft/client/renderer/RenderBlocks;renderBlockUsingTexture(Lnet/minecraft/block/Block;IIILnet/minecraft/util/IIcon;)V": "Lnet/minecraft/client/renderer/RenderBlocks;func_147792_a(Lnet/minecraft/block/Block;IIILnet/minecraft/util/IIcon;)V",
+      "Lnet/minecraft/client/renderer/RenderGlobal;drawOutlinedBoundingBox(Lnet/minecraft/util/AxisAlignedBB;I)V": "Lnet/minecraft/client/renderer/RenderGlobal;func_147590_a(Lnet/minecraft/util/AxisAlignedBB;I)V",
+      "drawSelectionBox": "Lnet/minecraft/client/renderer/RenderGlobal;func_72731_b(Lnet/minecraft/entity/player/EntityPlayer;Lnet/minecraft/util/MovingObjectPosition;IF)V"
+    },
+    "com/voidsrift/riftflux/mixin/early/MixinBlockHopper_PulseLocked": {
+      "onNeighborBlockChange(Lnet/minecraft/world/World;IIILnet/minecraft/block/Block;)V": "Lnet/minecraft/block/BlockHopper;func_149695_a(Lnet/minecraft/world/World;IIILnet/minecraft/block/Block;)V"
+    },
+    "com/voidsrift/riftflux/mixin/early/MixinBlockJukebox_LoopTick": {
+      "updateTick": "Lnet/minecraft/block/Block;func_149674_a(Lnet/minecraft/world/World;IIILjava/util/Random;)V"
+    },
+    "com/voidsrift/riftflux/mixin/early/MixinBlockMycelium_BottomDirtTexture": {
+      "getIcon(II)Lnet/minecraft/util/IIcon;": "Lnet/minecraft/block/BlockMycelium;func_149691_a(II)Lnet/minecraft/util/IIcon;",
+      "getIcon(Lnet/minecraft/world/IBlockAccess;IIII)Lnet/minecraft/util/IIcon;": "Lnet/minecraft/block/BlockMycelium;func_149673_e(Lnet/minecraft/world/IBlockAccess;IIII)Lnet/minecraft/util/IIcon;",
+      "registerBlockIcons(Lnet/minecraft/client/renderer/texture/IIconRegister;)V": "Lnet/minecraft/block/BlockMycelium;func_149651_a(Lnet/minecraft/client/renderer/texture/IIconRegister;)V"
+    },
+    "com/voidsrift/riftflux/mixin/early/MixinBlockReed": {
+      "canBlockStay": "Lnet/minecraft/block/BlockReed;func_149718_j(Lnet/minecraft/world/World;III)Z",
+      "canPlaceBlockAt": "Lnet/minecraft/block/BlockReed;func_149742_c(Lnet/minecraft/world/World;III)Z",
+      "colorMultiplier": "Lnet/minecraft/block/BlockReed;func_149720_d(Lnet/minecraft/world/IBlockAccess;III)I",
+      "updateTick": "Lnet/minecraft/block/BlockReed;func_149674_a(Lnet/minecraft/world/World;IIILjava/util/Random;)V"
+    },
+    "com/voidsrift/riftflux/mixin/early/MixinBlock_DoorShiftOnReplaceable": {
+      "onBlockAdded(Lnet/minecraft/world/World;III)V": "Lnet/minecraft/block/Block;func_149726_b(Lnet/minecraft/world/World;III)V"
+    },
+    "com/voidsrift/riftflux/mixin/early/MixinBlock_LeafLightOpacity": {
+      "getAmbientOcclusionLightValue()F": "Lnet/minecraft/block/Block;func_149685_I()F"
+    },
+    "com/voidsrift/riftflux/mixin/early/MixinBlock_NetherBedrockHardness": {
+      "getBlockHardness": "Lnet/minecraft/block/Block;func_149712_f(Lnet/minecraft/world/World;III)F",
+      "getItemDropped": "Lnet/minecraft/block/Block;func_149650_a(ILjava/util/Random;I)Lnet/minecraft/item/Item;"
+    },
+    "com/voidsrift/riftflux/mixin/early/MixinBlock_NoNetherrackDropsOutsideNether": {
+      "dropBlockAsItemWithChance": "Lnet/minecraft/block/Block;func_149690_a(Lnet/minecraft/world/World;IIIIFI)V"
+    },
+    "com/voidsrift/riftflux/mixin/early/MixinBlock_PhotoMode": {
+      "shouldSideBeRendered": "Lnet/minecraft/block/Block;func_149646_a(Lnet/minecraft/world/IBlockAccess;IIII)Z"
+    },
+    "com/voidsrift/riftflux/mixin/early/MixinBlock_PlayerPlacedBushMarker": {
+      "breakBlock": "Lnet/minecraft/block/Block;func_149749_a(Lnet/minecraft/world/World;IIILnet/minecraft/block/Block;I)V",
+      "onBlockPlacedBy": "Lnet/minecraft/block/Block;func_149689_a(Lnet/minecraft/world/World;IIILnet/minecraft/entity/EntityLivingBase;Lnet/minecraft/item/ItemStack;)V"
+    },
+    "com/voidsrift/riftflux/mixin/early/MixinBlock_SugarcaneWaterRenderPass": {
+      "getRenderBlockPass": "Lnet/minecraft/block/Block;func_149701_w()I"
+    },
+    "com/voidsrift/riftflux/mixin/early/MixinBlock_TorchTextureOverride": {
+      "getIcon(II)Lnet/minecraft/util/IIcon;": "Lnet/minecraft/block/Block;func_149691_a(II)Lnet/minecraft/util/IIcon;",
+      "registerBlockIcons(Lnet/minecraft/client/renderer/texture/IIconRegister;)V": "Lnet/minecraft/block/Block;func_149651_a(Lnet/minecraft/client/renderer/texture/IIconRegister;)V"
+    },
+    "com/voidsrift/riftflux/mixin/early/MixinBlock_WoolShearsOnly": {
+      "harvestBlock": "Lnet/minecraft/block/Block;func_149636_a(Lnet/minecraft/world/World;Lnet/minecraft/entity/player/EntityPlayer;IIII)V"
+    },
+    "com/voidsrift/riftflux/mixin/early/MixinChunkProviderGenerate_ConfigurableWaterLakeY": {
+      "Lnet/minecraft/world/gen/feature/WorldGenLakes;generate(Lnet/minecraft/world/World;Ljava/util/Random;III)Z": "Lnet/minecraft/world/gen/feature/WorldGenLakes;func_76484_a(Lnet/minecraft/world/World;Ljava/util/Random;III)Z",
+      "populate": "Lnet/minecraft/world/gen/ChunkProviderGenerate;func_73153_a(Lnet/minecraft/world/chunk/IChunkProvider;II)V"
+    },
+    "com/voidsrift/riftflux/mixin/early/MixinChunk_TeleportOwnedPetsOnUnload": {
+      "onChunkUnload": "Lnet/minecraft/world/chunk/Chunk;func_76623_d()V"
+    },
+    "com/voidsrift/riftflux/mixin/early/MixinCrashReportCategory_NoRecurse": {
+      "func_85074_a(DDD)Ljava/lang/String;": "Lnet/minecraft/crash/CrashReportCategory;func_85074_a(DDD)Ljava/lang/String;"
+    },
+    "com/voidsrift/riftflux/mixin/early/MixinCrashReport_NoFalseCrashImprover": {
+      "saveToFile(Ljava/io/File;)Z": "Lnet/minecraft/crash/CrashReport;func_147149_a(Ljava/io/File;)Z"
+    },
+    "com/voidsrift/riftflux/mixin/early/MixinCreativeTabs_DisabledModuleItems": {
+      "Lnet/minecraft/item/Item;getSubItems(Lnet/minecraft/item/Item;Lnet/minecraft/creativetab/CreativeTabs;Ljava/util/List;)V": "Lnet/minecraft/item/Item;func_150895_a(Lnet/minecraft/item/Item;Lnet/minecraft/creativetab/CreativeTabs;Ljava/util/List;)V",
+      "displayAllReleventItems(Ljava/util/List;)V": "Lnet/minecraft/creativetab/CreativeTabs;func_78018_a(Ljava/util/List;)V"
+    },
+    "com/voidsrift/riftflux/mixin/early/MixinEffectRenderer_GeoStrataDecoGenParticles": {
+      "addBlockDestroyEffects": "Lnet/minecraft/client/particle/EffectRenderer;func_147215_a(IIILnet/minecraft/block/Block;I)V",
+      "addBlockHitEffects(IIII)V": "Lnet/minecraft/client/particle/EffectRenderer;func_78867_a(IIII)V"
+    },
+    "com/voidsrift/riftflux/mixin/early/MixinEffectRenderer_IsometricPhotoMode": {
+      "renderLitParticles": "Lnet/minecraft/client/particle/EffectRenderer;func_78872_b(Lnet/minecraft/entity/Entity;F)V",
+      "renderParticles": "Lnet/minecraft/client/particle/EffectRenderer;func_78874_a(Lnet/minecraft/entity/Entity;F)V"
+    },
+    "com/voidsrift/riftflux/mixin/early/MixinEffectRenderer_PlacedItemDestroyParticles": {
+      "addBlockDestroyEffects": "Lnet/minecraft/client/particle/EffectRenderer;func_147215_a(IIILnet/minecraft/block/Block;I)V"
+    },
+    "com/voidsrift/riftflux/mixin/early/MixinEnchantmentThorns_NoExtraDurability": {
+      "Lnet/minecraft/item/ItemStack;damageItem(ILnet/minecraft/entity/EntityLivingBase;)V": "Lnet/minecraft/item/ItemStack;func_77972_a(ILnet/minecraft/entity/EntityLivingBase;)V",
+      "canApply(Lnet/minecraft/item/ItemStack;)Z": "Lnet/minecraft/enchantment/EnchantmentThorns;func_92089_a(Lnet/minecraft/item/ItemStack;)Z",
+      "func_151367_b(Lnet/minecraft/entity/EntityLivingBase;Lnet/minecraft/entity/Entity;I)V": "Lnet/minecraft/enchantment/EnchantmentThorns;func_151367_b(Lnet/minecraft/entity/EntityLivingBase;Lnet/minecraft/entity/Entity;I)V"
+    },
+    "com/voidsrift/riftflux/mixin/early/MixinEntityArrow_NoRandomSpread": {
+      "setThrowableHeading(DDDFF)V": "Lnet/minecraft/entity/projectile/EntityArrow;func_70186_c(DDDFF)V"
+    },
+    "com/voidsrift/riftflux/mixin/early/MixinEntityBoat_WaterClimb": {
+      "onUpdate": "Lnet/minecraft/entity/item/EntityBoat;func_70071_h_()V"
+    },
+    "com/voidsrift/riftflux/mixin/early/MixinEntityDiggingFX_GeoStrataDecoGenParticles": {
+      "<init>(Lnet/minecraft/world/World;DDDDDDLnet/minecraft/block/Block;I)V": "Lnet/minecraft/client/particle/EntityDiggingFX;<init>(Lnet/minecraft/world/World;DDDDDDLnet/minecraft/block/Block;I)V",
+      "<init>(Lnet/minecraft/world/World;DDDDDDLnet/minecraft/block/Block;II)V": "Lnet/minecraft/client/particle/EntityDiggingFX;<init>(Lnet/minecraft/world/World;DDDDDDLnet/minecraft/block/Block;II)V"
+    },
+    "com/voidsrift/riftflux/mixin/early/MixinEntityEnderman_JackOLanternNoAggro": {
+      "shouldAttackPlayer": "Lnet/minecraft/entity/monster/EntityEnderman;func_70821_d(Lnet/minecraft/entity/player/EntityPlayer;)Z"
+    },
+    "com/voidsrift/riftflux/mixin/early/MixinEntityHanging_PaintingAirPlacement": {
+      "onValidSurface": "Lnet/minecraft/entity/EntityHanging;func_70518_d()Z"
+    },
+    "com/voidsrift/riftflux/mixin/early/MixinEntityLivingBase_CustomPlayerHurtSound": {
+      "Lnet/minecraft/entity/EntityLivingBase;playSound(Ljava/lang/String;FF)V": "Lnet/minecraft/entity/EntityLivingBase;func_85030_a(Ljava/lang/String;FF)V",
+      "handleHealthUpdate": "Lnet/minecraft/entity/EntityLivingBase;func_70103_a(B)V"
+    },
+    "com/voidsrift/riftflux/mixin/early/MixinEntityLivingBase_DisablePotions": {
+      "addPotionEffect(Lnet/minecraft/potion/PotionEffect;)V": "Lnet/minecraft/entity/EntityLivingBase;func_70690_d(Lnet/minecraft/potion/PotionEffect;)V"
+    },
+    "com/voidsrift/riftflux/mixin/early/MixinEntityLivingBase_DrownPlayerHurtSoundFix": {
+      "Lnet/minecraft/entity/EntityLivingBase;getHurtSound()Ljava/lang/String;": "Lnet/minecraft/entity/EntityLivingBase;func_70621_aR()Ljava/lang/String;",
+      "attackEntityFrom": "Lnet/minecraft/entity/EntityLivingBase;func_70097_a(Lnet/minecraft/util/DamageSource;F)Z"
+    },
+    "com/voidsrift/riftflux/mixin/early/MixinEntityLivingBase_LeashedFallDamage": {
+      "attackEntityFrom(Lnet/minecraft/util/DamageSource;F)Z": "Lnet/minecraft/entity/EntityLivingBase;func_70097_a(Lnet/minecraft/util/DamageSource;F)Z"
+    },
+    "com/voidsrift/riftflux/mixin/early/MixinEntityLivingBase_PetInvincibility": {
+      "attackEntityFrom(Lnet/minecraft/util/DamageSource;F)Z": "Lnet/minecraft/entity/EntityLivingBase;func_70097_a(Lnet/minecraft/util/DamageSource;F)Z"
+    },
+    "com/voidsrift/riftflux/mixin/early/MixinEntityLiving_JackOLanternArmorPosition": {
+      "getArmorPosition": "Lnet/minecraft/entity/EntityLiving;func_82159_b(Lnet/minecraft/item/ItemStack;)I"
+    },
+    "com/voidsrift/riftflux/mixin/early/MixinEntityLiving_NoLeadBreaking": {
+      "Lnet/minecraft/entity/EntityLiving;clearLeashed(ZZ)V": "Lnet/minecraft/entity/EntityLiving;func_110160_i(ZZ)V",
+      "clearLeashed(ZZ)V": "Lnet/minecraft/entity/EntityLiving;func_110160_i(ZZ)V",
+      "updateLeashedState": "Lnet/minecraft/entity/EntityLiving;func_110159_bB()V"
+    },
+    "com/voidsrift/riftflux/mixin/early/MixinEntityLiving_NoRiftChestPickup": {
+      "getArmorPosition": "Lnet/minecraft/entity/EntityLiving;func_82159_b(Lnet/minecraft/item/ItemStack;)I"
+    },
+    "com/voidsrift/riftflux/mixin/early/MixinEntityMob_ZeroBlockLightSpawn": {
+      "isValidLightLevel": "Lnet/minecraft/entity/monster/EntityMob;func_70814_o()Z"
+    },
+    "com/voidsrift/riftflux/mixin/early/MixinEntityPlayerSP_IsometricPhotoMode": {
+      "Lnet/minecraft/util/MovementInput;updatePlayerMoveState()V": "Lnet/minecraft/util/MovementInput;func_78898_a()V",
+      "onLivingUpdate": "Lnet/minecraft/client/entity/EntityPlayerSP;func_70636_d()V"
+    },
+    "com/voidsrift/riftflux/mixin/early/MixinEntityPlayer_ClearPickupStarOnDrop": {
+      "dropPlayerItemWithRandomChoice(Lnet/minecraft/item/ItemStack;Z)Lnet/minecraft/entity/item/EntityItem;": "Lnet/minecraft/entity/player/EntityPlayer;func_71019_a(Lnet/minecraft/item/ItemStack;Z)Lnet/minecraft/entity/item/EntityItem;"
+    },
+    "com/voidsrift/riftflux/mixin/early/MixinEntityPlayer_CustomHurtSound": {
+      "getHurtSound()Ljava/lang/String;": "Lnet/minecraft/entity/player/EntityPlayer;func_70621_aR()Ljava/lang/String;"
+    },
+    "com/voidsrift/riftflux/mixin/early/MixinEntityPlayer_FistStickDamage": {
+      "attackTargetEntityWithCurrentItem(Lnet/minecraft/entity/Entity;)V": "Lnet/minecraft/entity/player/EntityPlayer;func_71059_n(Lnet/minecraft/entity/Entity;)V"
+    },
+    "com/voidsrift/riftflux/mixin/early/MixinEntityRenderer_BetaStyleFogDistance": {
+      "setupFog(IF)V": "Lnet/minecraft/client/renderer/EntityRenderer;func_78468_a(IF)V"
+    },
+    "com/voidsrift/riftflux/mixin/early/MixinEntityRenderer_BlackNightFog": {
+      "updateFogColor(F)V": "Lnet/minecraft/client/renderer/EntityRenderer;func_78466_h(F)V"
+    },
+    "com/voidsrift/riftflux/mixin/early/MixinEntityRenderer_BtaPostProcessBeforeHud": {
+      "Lnet/minecraft/client/gui/GuiIngame;renderGameOverlay(FZII)V": "Lnet/minecraft/client/gui/GuiIngame;func_73830_a(FZII)V",
+      "Lnet/minecraft/client/renderer/EntityRenderer;renderHand(FI)V": "Lnet/minecraft/client/renderer/EntityRenderer;func_78476_b(FI)V",
+      "Lnet/minecraft/client/renderer/RenderGlobal;renderSky(F)V": "Lnet/minecraft/client/renderer/RenderGlobal;func_72714_a(F)V",
+      "renderWorld(FJ)V": "Lnet/minecraft/client/renderer/EntityRenderer;func_78471_a(FJ)V",
+      "updateCameraAndRender(F)V": "Lnet/minecraft/client/renderer/EntityRenderer;func_78480_b(F)V"
+    },
+    "com/voidsrift/riftflux/mixin/early/MixinEntityRenderer_IsometricPhotoMode": {
+      "Lnet/minecraft/client/entity/EntityClientPlayerMP;setAngles(FF)V": "Lnet/minecraft/client/entity/EntityClientPlayerMP;func_70082_c(FF)V",
+      "Lnet/minecraft/client/particle/EffectRenderer;renderLitParticles(Lnet/minecraft/entity/Entity;F)V": "Lnet/minecraft/client/particle/EffectRenderer;func_78872_b(Lnet/minecraft/entity/Entity;F)V",
+      "Lnet/minecraft/client/particle/EffectRenderer;renderParticles(Lnet/minecraft/entity/Entity;F)V": "Lnet/minecraft/client/particle/EffectRenderer;func_78874_a(Lnet/minecraft/entity/Entity;F)V",
+      "Lnet/minecraft/client/renderer/ActiveRenderInfo;updateRenderInfo(Lnet/minecraft/entity/player/EntityPlayer;Z)V": "Lnet/minecraft/client/renderer/ActiveRenderInfo;func_74583_a(Lnet/minecraft/entity/player/EntityPlayer;Z)V",
+      "Lnet/minecraft/client/renderer/EntityRenderer;renderCloudsCheck(Lnet/minecraft/client/renderer/RenderGlobal;F)V": "Lnet/minecraft/client/renderer/EntityRenderer;func_82829_a(Lnet/minecraft/client/renderer/RenderGlobal;F)V",
+      "Lnet/minecraft/client/renderer/RenderGlobal;renderSky(F)V": "Lnet/minecraft/client/renderer/RenderGlobal;func_72714_a(F)V",
+      "addRainParticles": "Lnet/minecraft/client/renderer/EntityRenderer;func_78484_h()V",
+      "renderHand(FI)V": "Lnet/minecraft/client/renderer/EntityRenderer;func_78476_b(FI)V",
+      "renderRainSnow(F)V": "Lnet/minecraft/client/renderer/EntityRenderer;func_78474_d(F)V",
+      "renderWorld(FJ)V": "Lnet/minecraft/client/renderer/EntityRenderer;func_78471_a(FJ)V",
+      "setupCameraTransform(FI)V": "Lnet/minecraft/client/renderer/EntityRenderer;func_78479_a(FI)V",
+      "setupFog(IF)V": "Lnet/minecraft/client/renderer/EntityRenderer;func_78468_a(IF)V",
+      "updateCameraAndRender": "Lnet/minecraft/client/renderer/EntityRenderer;func_78480_b(F)V"
+    },
+    "com/voidsrift/riftflux/mixin/early/MixinEntityRenderer_SunriseTint": {
+      "Lnet/minecraft/util/Vec3;dotProduct(Lnet/minecraft/util/Vec3;)D": "Lnet/minecraft/util/Vec3;func_72430_b(Lnet/minecraft/util/Vec3;)D",
+      "updateFogColor(F)V": "Lnet/minecraft/client/renderer/EntityRenderer;func_78466_h(F)V"
+    },
+    "com/voidsrift/riftflux/mixin/early/MixinEntityRenderer_VoidFogHeight": {
+      "setupFog(IF)V": "Lnet/minecraft/client/renderer/EntityRenderer;func_78468_a(IF)V"
+    },
+    "com/voidsrift/riftflux/mixin/early/MixinEntity_NoUnderwaterLivingDismount": {
+      "mountEntity": "Lnet/minecraft/entity/Entity;func_70078_a(Lnet/minecraft/entity/Entity;)V"
+    },
+    "com/voidsrift/riftflux/mixin/early/MixinEntity_RiftChestRandomMobState": {
+      "onUpdate()V": "Lnet/minecraft/entity/Entity;func_70071_h_()V",
+      "readFromNBT(Lnet/minecraft/nbt/NBTTagCompound;)V": "Lnet/minecraft/entity/Entity;func_70020_e(Lnet/minecraft/nbt/NBTTagCompound;)V",
+      "setPositionAndRotation2(DDDFFI)V": "Lnet/minecraft/entity/Entity;func_70056_a(DDDFFI)V"
+    },
+    "com/voidsrift/riftflux/mixin/early/MixinEntity_RiftFluxUnderwaterBrightness": {
+      "getBrightness": "Lnet/minecraft/entity/Entity;func_70013_c(F)F",
+      "getBrightnessForRender": "Lnet/minecraft/entity/Entity;func_70070_b(F)I"
+    },
+    "com/voidsrift/riftflux/mixin/early/MixinExplosionKeepItems": {
+      "Lnet/minecraft/entity/Entity;attackEntityFrom(Lnet/minecraft/util/DamageSource;F)Z": "Lnet/minecraft/entity/Entity;func_70097_a(Lnet/minecraft/util/DamageSource;F)Z",
+      "doExplosionA": "Lnet/minecraft/world/Explosion;func_77278_a()V"
+    },
+    "com/voidsrift/riftflux/mixin/early/MixinGuiChat_ChatSelection": {
+      "keyTyped": "Lnet/minecraft/client/gui/GuiChat;func_73869_a(CI)V",
+      "mouseClicked": "Lnet/minecraft/client/gui/GuiChat;func_73864_a(III)V",
+      "onGuiClosed": "Lnet/minecraft/client/gui/GuiChat;func_146281_b()V"
+    },
+    "com/voidsrift/riftflux/mixin/early/MixinGuiGameOver_AllowChat": {
+      "keyTyped": "Lnet/minecraft/client/gui/GuiGameOver;func_73869_a(CI)V"
+    },
+    "com/voidsrift/riftflux/mixin/early/MixinGuiIngame_EyeBossBarColor": {
+      "renderBossHealth": "Lnet/minecraft/client/gui/GuiIngame;func_73828_d()V"
+    },
+    "com/voidsrift/riftflux/mixin/early/MixinGuiIngame_JackOLanternBlur": {
+      "Lnet/minecraft/entity/player/EntityPlayer;isPotionActive(Lnet/minecraft/potion/Potion;)Z": "Lnet/minecraft/entity/player/EntityPlayer;func_70644_a(Lnet/minecraft/potion/Potion;)Z",
+      "renderGameOverlay": "Lnet/minecraft/client/gui/GuiIngame;func_73830_a(FZII)V"
+    },
+    "com/voidsrift/riftflux/mixin/early/MixinGuiIngame_NoPumpkinOverlay": {
+      "renderPumpkinBlur": "Lnet/minecraft/client/gui/GuiIngame;func_73836_a(II)V"
+    },
+    "com/voidsrift/riftflux/mixin/early/MixinGuiScreen_AllowPauseMenuChat": {
+      "keyTyped": "Lnet/minecraft/client/gui/GuiScreen;func_73869_a(CI)V"
+    },
+    "com/voidsrift/riftflux/mixin/early/MixinGuiSelectWorld_AsyncLoad": {
+      "Lnet/minecraft/world/storage/ISaveFormat;getSaveList()Ljava/util/List;": "Lnet/minecraft/world/storage/ISaveFormat;func_75799_b()Ljava/util/List;",
+      "confirmClicked": "Lnet/minecraft/client/gui/GuiSelectWorld;func_73878_a(ZI)V",
+      "drawScreen": "Lnet/minecraft/client/gui/GuiSelectWorld;func_73863_a(IIF)V",
+      "func_146615_e": "Lnet/minecraft/client/gui/GuiSelectWorld;func_146615_e(I)V",
+      "func_146627_h": "Lnet/minecraft/client/gui/GuiSelectWorld;func_146627_h()V"
+    },
+    "com/voidsrift/riftflux/mixin/early/MixinInventoryPlayerMergeIgnoreStarTags": {
+      "storePartialItemStack(Lnet/minecraft/item/ItemStack;)I": "Lnet/minecraft/entity/player/InventoryPlayer;func_70452_e(Lnet/minecraft/item/ItemStack;)I"
+    },
+    "com/voidsrift/riftflux/mixin/early/MixinInventoryPlayerPickupTag": {
+      "addItemStackToInventory(Lnet/minecraft/item/ItemStack;)Z": "Lnet/minecraft/entity/player/InventoryPlayer;func_70441_a(Lnet/minecraft/item/ItemStack;)Z"
+    },
+    "com/voidsrift/riftflux/mixin/early/MixinInventoryPlayerPickupTagStorePartial": {
+      "storePartialItemStack(Lnet/minecraft/item/ItemStack;)I": "Lnet/minecraft/entity/player/InventoryPlayer;func_70452_e(Lnet/minecraft/item/ItemStack;)I"
+    },
+    "com/voidsrift/riftflux/mixin/early/MixinItemBlock_PlayerPlacedBushMarker": {
+      "onItemUse": "Lnet/minecraft/item/ItemBlock;func_77648_a(Lnet/minecraft/item/ItemStack;Lnet/minecraft/entity/player/EntityPlayer;Lnet/minecraft/world/World;IIIIFFF)Z"
+    },
+    "com/voidsrift/riftflux/mixin/early/MixinItemBucket_ProtectCircuitryFromWater": {
+      "tryPlaceContainedLiquid": "Lnet/minecraft/item/ItemBucket;func_77875_a(Lnet/minecraft/world/World;III)Z"
+    },
+    "com/voidsrift/riftflux/mixin/early/MixinItemDoor_ReplaceTallGrass": {
+      "tryPlaceItemIntoWorld(Lnet/minecraft/entity/player/EntityPlayer;Lnet/minecraft/world/World;IIIIFFF)Z": "Lnet/minecraft/item/ItemStack;func_77943_a(Lnet/minecraft/entity/player/EntityPlayer;Lnet/minecraft/world/World;IIIIFFF)Z"
+    },
+    "com/voidsrift/riftflux/mixin/early/MixinItemDye_DisableBonemeal": {
+      "onItemUse": "Lnet/minecraft/item/ItemDye;func_77648_a(Lnet/minecraft/item/ItemStack;Lnet/minecraft/entity/player/EntityPlayer;Lnet/minecraft/world/World;IIIIFFF)Z"
+    },
+    "com/voidsrift/riftflux/mixin/early/MixinItemHangingEntity_PaintingSelection": {
+      "onItemUse": "Lnet/minecraft/item/ItemHangingEntity;func_77648_a(Lnet/minecraft/item/ItemStack;Lnet/minecraft/entity/player/EntityPlayer;Lnet/minecraft/world/World;IIIIFFF)Z"
+    },
+    "com/voidsrift/riftflux/mixin/early/MixinItemInWorldManager_LegacyBreakProgress": {
+      "Lnet/minecraft/block/Block;getPlayerRelativeBlockHardness(Lnet/minecraft/entity/player/EntityPlayer;Lnet/minecraft/world/World;III)F": "Lnet/minecraft/block/Block;func_149737_a(Lnet/minecraft/entity/player/EntityPlayer;Lnet/minecraft/world/World;III)F",
+      "cancelDestroyingBlock": "Lnet/minecraft/server/management/ItemInWorldManager;func_73073_c(III)V",
+      "onBlockClicked": "Lnet/minecraft/server/management/ItemInWorldManager;func_73074_a(IIII)V",
+      "tryHarvestBlock": "Lnet/minecraft/server/management/ItemInWorldManager;func_73084_b(III)Z",
+      "uncheckedTryHarvestBlock": "Lnet/minecraft/server/management/ItemInWorldManager;func_73082_a(III)V",
+      "updateBlockRemoving": "Lnet/minecraft/server/management/ItemInWorldManager;func_73075_a()V"
+    },
+    "com/voidsrift/riftflux/mixin/early/MixinItemPickupStar": {
+      "drawScreen(IIF)V": "Lnet/minecraft/client/gui/inventory/GuiContainer;func_73863_a(IIF)V",
+      "onGuiClosed()V": "Lnet/minecraft/client/gui/inventory/GuiContainer;func_146281_b()V"
+    },
+    "com/voidsrift/riftflux/mixin/early/MixinItemRenderer_NoUnderwaterOverlay": {
+      "renderWarpedTextureOverlay": "Lnet/minecraft/client/renderer/ItemRenderer;func_78448_c(F)V"
+    },
+    "com/voidsrift/riftflux/mixin/early/MixinItemShears_DamageAnyBlock": {
+      "harvestBlock": "Lnet/minecraft/block/Block;func_149636_a(Lnet/minecraft/world/World;Lnet/minecraft/entity/player/EntityPlayer;IIII)V"
+    },
+    "com/voidsrift/riftflux/mixin/early/MixinItemStackTagEqual": {
+      "areItemStackTagsEqual(Lnet/minecraft/item/ItemStack;Lnet/minecraft/item/ItemStack;)Z": "Lnet/minecraft/item/ItemStack;func_77970_a(Lnet/minecraft/item/ItemStack;Lnet/minecraft/item/ItemStack;)Z"
+    },
+    "com/voidsrift/riftflux/mixin/early/MixinItemStack_WrongUseDurability": {
+      "damageItem(ILnet/minecraft/entity/EntityLivingBase;)V": "Lnet/minecraft/item/ItemStack;func_77972_a(ILnet/minecraft/entity/EntityLivingBase;)V"
+    },
+    "com/voidsrift/riftflux/mixin/early/MixinMapGenStructure_NoWheatfieldStructures": {
+      "Lnet/minecraft/world/gen/structure/MapGenStructure;canSpawnStructureAtCoords(II)Z": "Lnet/minecraft/world/gen/structure/MapGenStructure;func_75047_a(II)Z",
+      "func_151538_a": "Lnet/minecraft/world/gen/structure/MapGenStructure;func_151538_a(Lnet/minecraft/world/World;IIII[Lnet/minecraft/block/Block;)V",
+      "generateStructuresInChunk": "Lnet/minecraft/world/gen/structure/MapGenStructure;func_75051_a(Lnet/minecraft/world/World;Ljava/util/Random;II)Z"
+    },
+    "com/voidsrift/riftflux/mixin/early/MixinMinecraft_IsometricPhotoMode": {
+      "Lnet/minecraft/client/settings/GameSettings;thirdPersonView:I": "Lnet/minecraft/client/settings/GameSettings;field_74320_O:I",
+      "func_147112_ai": "Lnet/minecraft/client/Minecraft;func_147112_ai()V",
+      "func_147115_a": "Lnet/minecraft/client/Minecraft;func_147115_a(Z)V",
+      "func_147116_af": "Lnet/minecraft/client/Minecraft;func_147116_af()V",
+      "func_147121_ag": "Lnet/minecraft/client/Minecraft;func_147121_ag()V",
+      "loadWorld(Lnet/minecraft/client/multiplayer/WorldClient;Ljava/lang/String;)V": "Lnet/minecraft/client/Minecraft;func_71353_a(Lnet/minecraft/client/multiplayer/WorldClient;Ljava/lang/String;)V",
+      "runTick": "Lnet/minecraft/client/Minecraft;func_71407_l()V"
+    },
+    "com/voidsrift/riftflux/mixin/early/MixinMinecraft_SaveBeforeWindowClose": {
+      "Lnet/minecraft/client/Minecraft;shutdown()V": "Lnet/minecraft/client/Minecraft;func_71400_g()V",
+      "runGameLoop": "Lnet/minecraft/client/Minecraft;func_71411_J()V"
+    },
+    "com/voidsrift/riftflux/mixin/early/MixinMovementInputFromOptions_IsometricPhotoMode": {
+      "updatePlayerMoveState": "Lnet/minecraft/util/MovementInputFromOptions;func_78898_a()V"
+    },
+    "com/voidsrift/riftflux/mixin/early/MixinNetHandlerPlayClient_WindowItemsClamp": {
+      "handleSetSlot": "Lnet/minecraft/client/network/NetHandlerPlayClient;func_147266_a(Lnet/minecraft/network/play/server/S2FPacketSetSlot;)V"
+    },
+    "com/voidsrift/riftflux/mixin/early/MixinNetHandlerPlayServer_RespawnDelay": {
+      "processClientStatus(Lnet/minecraft/network/play/client/C16PacketClientStatus;)V": "Lnet/minecraft/network/NetHandlerPlayServer;func_147342_a(Lnet/minecraft/network/play/client/C16PacketClientStatus;)V"
+    },
+    "com/voidsrift/riftflux/mixin/early/MixinPlayerControllerMP_NoBreakResetOnHeldItemChange": {
+      "sameToolAndBlock": "Lnet/minecraft/client/multiplayer/PlayerControllerMP;func_85182_a(III)Z"
+    },
+    "com/voidsrift/riftflux/mixin/early/MixinPlayerControllerMP_PaintingSelectorOpen": {
+      "onPlayerRightClick": "Lnet/minecraft/client/multiplayer/PlayerControllerMP;func_78760_a(Lnet/minecraft/entity/player/EntityPlayer;Lnet/minecraft/world/World;Lnet/minecraft/item/ItemStack;IIIILnet/minecraft/util/Vec3;)Z",
+      "sendUseItem": "Lnet/minecraft/client/multiplayer/PlayerControllerMP;func_78769_a(Lnet/minecraft/entity/player/EntityPlayer;Lnet/minecraft/world/World;Lnet/minecraft/item/ItemStack;)Z"
+    },
+    "com/voidsrift/riftflux/mixin/early/MixinRenderBlocks_DirectionalCrossedPlants": {
+      "drawCrossedSquares": "Lnet/minecraft/client/renderer/RenderBlocks;func_147765_a(Lnet/minecraft/util/IIcon;DDDF)V",
+      "renderBlockDoublePlant": "Lnet/minecraft/client/renderer/RenderBlocks;func_147774_a(Lnet/minecraft/block/BlockDoublePlant;III)Z"
+    },
+    "com/voidsrift/riftflux/mixin/early/MixinRenderBlocks_NetherHideBlocks_PhotoMode": {
+      "Lnet/minecraft/block/Block;getMixedBrightnessForBlock(Lnet/minecraft/world/IBlockAccess;III)I": "Lnet/minecraft/block/Block;func_149677_c(Lnet/minecraft/world/IBlockAccess;III)I",
+      "Lnet/minecraft/block/Block;shouldSideBeRendered(Lnet/minecraft/world/IBlockAccess;IIII)Z": "Lnet/minecraft/block/Block;func_149646_a(Lnet/minecraft/world/IBlockAccess;IIII)Z",
+      "getLiquidHeight": "Lnet/minecraft/client/renderer/RenderBlocks;func_147729_a(IIILnet/minecraft/block/material/Material;)F",
+      "renderBlockByRenderType": "Lnet/minecraft/client/renderer/RenderBlocks;func_147805_b(Lnet/minecraft/block/Block;III)Z",
+      "renderBlockLiquid": "Lnet/minecraft/client/renderer/RenderBlocks;func_147721_p(Lnet/minecraft/block/Block;III)Z",
+      "renderFaceXNeg": "Lnet/minecraft/client/renderer/RenderBlocks;func_147798_e(Lnet/minecraft/block/Block;DDDLnet/minecraft/util/IIcon;)V",
+      "renderFaceXPos": "Lnet/minecraft/client/renderer/RenderBlocks;func_147764_f(Lnet/minecraft/block/Block;DDDLnet/minecraft/util/IIcon;)V",
+      "renderFaceYNeg": "Lnet/minecraft/client/renderer/RenderBlocks;func_147768_a(Lnet/minecraft/block/Block;DDDLnet/minecraft/util/IIcon;)V",
+      "renderFaceYPos": "Lnet/minecraft/client/renderer/RenderBlocks;func_147806_b(Lnet/minecraft/block/Block;DDDLnet/minecraft/util/IIcon;)V",
+      "renderFaceZNeg": "Lnet/minecraft/client/renderer/RenderBlocks;func_147761_c(Lnet/minecraft/block/Block;DDDLnet/minecraft/util/IIcon;)V",
+      "renderFaceZPos": "Lnet/minecraft/client/renderer/RenderBlocks;func_147734_d(Lnet/minecraft/block/Block;DDDLnet/minecraft/util/IIcon;)V"
+    },
+    "com/voidsrift/riftflux/mixin/early/MixinRenderBlocks_PhotoModeAllFacesBrightness": {
+      "Lnet/minecraft/block/Block;getMixedBrightnessForBlock(Lnet/minecraft/world/IBlockAccess;III)I": "Lnet/minecraft/block/Block;func_149677_c(Lnet/minecraft/world/IBlockAccess;III)I",
+      "Lnet/minecraft/block/Block;shouldSideBeRendered(Lnet/minecraft/world/IBlockAccess;IIII)Z": "Lnet/minecraft/block/Block;func_149646_a(Lnet/minecraft/world/IBlockAccess;IIII)Z",
+      "Lnet/minecraft/client/Minecraft;isAmbientOcclusionEnabled()Z": "Lnet/minecraft/client/Minecraft;func_71379_u()Z",
+      "renderStandardBlock": "Lnet/minecraft/client/renderer/RenderBlocks;func_147784_q(Lnet/minecraft/block/Block;III)Z",
+      "renderStandardBlockWithAmbientOcclusion": "Lnet/minecraft/client/renderer/RenderBlocks;func_147751_a(Lnet/minecraft/block/Block;IIIFFF)Z",
+      "renderStandardBlockWithColorMultiplier": "Lnet/minecraft/client/renderer/RenderBlocks;func_147736_d(Lnet/minecraft/block/Block;IIIFFF)Z"
+    },
+    "com/voidsrift/riftflux/mixin/early/MixinRenderBlocks_SugarcaneWaterlogging": {
+      "renderBlockByRenderType": "Lnet/minecraft/client/renderer/RenderBlocks;func_147805_b(Lnet/minecraft/block/Block;III)Z",
+      "renderBlockLiquid": "Lnet/minecraft/client/renderer/RenderBlocks;func_147721_p(Lnet/minecraft/block/Block;III)Z"
+    },
+    "com/voidsrift/riftflux/mixin/early/MixinRenderBlocks_TorchAllFaces": {
+      "renderTorchAtAngle": "Lnet/minecraft/client/renderer/RenderBlocks;func_147747_a(Lnet/minecraft/block/Block;DDDDDI)V"
+    },
+    "com/voidsrift/riftflux/mixin/early/MixinRenderGlobal_BetaStars": {
+      "renderStars": "Lnet/minecraft/client/renderer/RenderGlobal;func_72730_g()V"
+    },
+    "com/voidsrift/riftflux/mixin/early/MixinRenderGlobal_CelestialEventTextures": {
+      "Lnet/minecraft/client/renderer/RenderGlobal;locationMoonPhasesPng:Lnet/minecraft/util/ResourceLocation;": "Lnet/minecraft/client/renderer/RenderGlobal;field_110927_h:Lnet/minecraft/util/ResourceLocation;",
+      "Lnet/minecraft/client/renderer/RenderGlobal;locationSunPng:Lnet/minecraft/util/ResourceLocation;": "Lnet/minecraft/client/renderer/RenderGlobal;field_110928_i:Lnet/minecraft/util/ResourceLocation;",
+      "renderSky(F)V": "Lnet/minecraft/client/renderer/RenderGlobal;func_72714_a(F)V"
+    },
+    "com/voidsrift/riftflux/mixin/early/MixinRenderGlobal_IsometricPhotoMode": {
+      "Lnet/minecraft/entity/Entity;isInRangeToRender3d(DDD)Z": "Lnet/minecraft/entity/Entity;func_145770_h(DDD)Z",
+      "hasCloudFog": "Lnet/minecraft/client/renderer/RenderGlobal;func_72721_a(DDDF)Z",
+      "renderEntities": "Lnet/minecraft/client/renderer/RenderGlobal;func_147589_a(Lnet/minecraft/entity/EntityLivingBase;Lnet/minecraft/client/renderer/culling/ICamera;F)V",
+      "renderSky(F)V": "Lnet/minecraft/client/renderer/RenderGlobal;func_72714_a(F)V"
+    },
+    "com/voidsrift/riftflux/mixin/early/MixinRenderGlobal_ItemRenderDist": {
+      "renderEntities": "Lnet/minecraft/client/renderer/RenderGlobal;func_147589_a(Lnet/minecraft/entity/EntityLivingBase;Lnet/minecraft/client/renderer/culling/ICamera;F)V"
+    },
+    "com/voidsrift/riftflux/mixin/early/MixinRenderGlobal_SunriseTint": {
+      "renderSky(F)V": "Lnet/minecraft/client/renderer/RenderGlobal;func_72714_a(F)V"
+    },
+    "com/voidsrift/riftflux/mixin/early/MixinRenderGlobal_VanillaPhotoModeFallback": {
+      "Lnet/minecraft/client/Minecraft;renderViewEntity:Lnet/minecraft/entity/EntityLivingBase;": "Lnet/minecraft/client/Minecraft;field_71451_h:Lnet/minecraft/entity/EntityLivingBase;",
+      "Lnet/minecraft/client/renderer/RenderGlobal;occlusionEnabled:Z": "Lnet/minecraft/client/renderer/RenderGlobal;field_72774_t:Z",
+      "Lnet/minecraft/client/renderer/culling/ICamera;isBoundingBoxInFrustum(Lnet/minecraft/util/AxisAlignedBB;)Z": "Lnet/minecraft/client/renderer/culling/ICamera;func_78546_a(Lnet/minecraft/util/AxisAlignedBB;)Z",
+      "clipRenderersByFrustum": "Lnet/minecraft/client/renderer/RenderGlobal;func_72729_a(Lnet/minecraft/client/renderer/culling/ICamera;F)V",
+      "loadRenderers": "Lnet/minecraft/client/renderer/RenderGlobal;func_72712_a()V",
+      "renderEntities": "Lnet/minecraft/client/renderer/RenderGlobal;func_147589_a(Lnet/minecraft/entity/EntityLivingBase;Lnet/minecraft/client/renderer/culling/ICamera;F)V",
+      "renderSortedRenderers": "Lnet/minecraft/client/renderer/RenderGlobal;func_72724_a(IIID)I",
+      "sortAndRender": "Lnet/minecraft/client/renderer/RenderGlobal;func_72719_a(Lnet/minecraft/entity/EntityLivingBase;ID)I",
+      "updateRenderers": "Lnet/minecraft/client/renderer/RenderGlobal;func_72716_a(Lnet/minecraft/entity/EntityLivingBase;Z)Z"
+    },
+    "com/voidsrift/riftflux/mixin/early/MixinRenderPainting_CustomTexture": {
+      "func_77010_a(Lnet/minecraft/entity/item/EntityPainting;IIII)V": "Lnet/minecraft/client/renderer/entity/RenderPainting;func_77010_a(Lnet/minecraft/entity/item/EntityPainting;IIII)V",
+      "getEntityTexture(Lnet/minecraft/entity/item/EntityPainting;)Lnet/minecraft/util/ResourceLocation;": "Lnet/minecraft/client/renderer/entity/RenderPainting;func_110775_a(Lnet/minecraft/entity/item/EntityPainting;)Lnet/minecraft/util/ResourceLocation;"
+    },
+    "com/voidsrift/riftflux/mixin/early/MixinS10PacketSpawnPainting_TitleLength": {
+      "Lnet/minecraft/network/PacketBuffer;readStringFromBuffer(I)Ljava/lang/String;": "Lnet/minecraft/network/PacketBuffer;func_150789_c(I)Ljava/lang/String;",
+      "readPacketData": "Lnet/minecraft/network/play/server/S10PacketSpawnPainting;func_148837_a(Lnet/minecraft/network/PacketBuffer;)V"
+    },
+    "com/voidsrift/riftflux/mixin/early/MixinStructureStartVillageSpawn": {
+      "generateStructure(Lnet/minecraft/world/World;Ljava/util/Random;Lnet/minecraft/world/gen/structure/StructureBoundingBox;)V": "Lnet/minecraft/world/gen/structure/StructureStart;func_75068_a(Lnet/minecraft/world/World;Ljava/util/Random;Lnet/minecraft/world/gen/structure/StructureBoundingBox;)V"
+    },
+    "com/voidsrift/riftflux/mixin/early/MixinTNT": {
+      "Lnet/minecraft/block/Block;canDropFromExplosion(Lnet/minecraft/world/Explosion;)Z": "Lnet/minecraft/block/Block;func_149659_a(Lnet/minecraft/world/Explosion;)Z",
+      "Lnet/minecraft/block/Block;dropBlockAsItemWithChance(Lnet/minecraft/world/World;IIIIFI)V": "Lnet/minecraft/block/Block;func_149690_a(Lnet/minecraft/world/World;IIIIFI)V",
+      "doExplosionB": "Lnet/minecraft/world/Explosion;func_77279_a(Z)V"
+    },
+    "com/voidsrift/riftflux/mixin/early/MixinTileEntityHopper_PulseLocked": {
+      "func_145883_k": "func_145883_k()Z",
+      "func_145887_i": "Lnet/minecraft/tileentity/TileEntityHopper;func_145887_i()Z",
+      "updateEntity": "Lnet/minecraft/tileentity/TileEntityHopper;func_145845_h()V"
+    },
+    "com/voidsrift/riftflux/mixin/early/MixinTileEntityJukebox_LoopState": {
+      "func_145857_a": "Lnet/minecraft/block/BlockJukebox$TileEntityJukebox;func_145857_a(Lnet/minecraft/item/ItemStack;)V",
+      "readFromNBT": "Lnet/minecraft/block/BlockJukebox$TileEntityJukebox;func_145839_a(Lnet/minecraft/nbt/NBTTagCompound;)V",
+      "writeToNBT": "Lnet/minecraft/block/BlockJukebox$TileEntityJukebox;func_145841_b(Lnet/minecraft/nbt/NBTTagCompound;)V"
+    },
+    "com/voidsrift/riftflux/mixin/early/MixinTileEntityNote_UncoveredSound": {
+      "Lnet/minecraft/world/World;getBlock(III)Lnet/minecraft/block/Block;": "Lnet/minecraft/world/World;func_147439_a(III)Lnet/minecraft/block/Block;",
+      "triggerNote": "Lnet/minecraft/tileentity/TileEntityNote;func_145878_a(Lnet/minecraft/world/World;III)V"
+    },
+    "com/voidsrift/riftflux/mixin/early/MixinTooltip": {
+      "getTooltip": "Lnet/minecraft/item/ItemStack;func_82840_a(Lnet/minecraft/entity/player/EntityPlayer;Z)Ljava/util/List;"
+    },
+    "com/voidsrift/riftflux/mixin/early/MixinVillageGolemBlock": {
+      "Lnet/minecraft/world/World;spawnEntityInWorld(Lnet/minecraft/entity/Entity;)Z": "Lnet/minecraft/world/World;func_72838_d(Lnet/minecraft/entity/Entity;)Z",
+      "tick(I)V": "Lnet/minecraft/village/Village;func_75560_a(I)V"
+    },
+    "com/voidsrift/riftflux/mixin/early/MixinWorldClient_NoPlacedItemParticles": {
+      "spawnParticle(Ljava/lang/String;DDDDDD)V": "Lnet/minecraft/client/multiplayer/WorldClient;func_72869_a(Ljava/lang/String;DDDDDD)V"
+    },
+    "com/voidsrift/riftflux/mixin/early/MixinWorldClient_VoidParticleHeight": {
+      "doVoidFogParticles(III)V": "Lnet/minecraft/client/multiplayer/WorldClient;func_73029_E(III)V"
+    },
+    "com/voidsrift/riftflux/mixin/early/MixinWorldGenLakes_SkipWheatfield": {
+      "generate": "Lnet/minecraft/world/gen/feature/WorldGenLakes;func_76484_a(Lnet/minecraft/world/World;Ljava/util/Random;III)Z"
+    },
+    "com/voidsrift/riftflux/mixin/early/MixinWorldGenReed_VanillaRules": {
+      "generate": "Lnet/minecraft/world/gen/feature/WorldGenReed;func_76484_a(Lnet/minecraft/world/World;Ljava/util/Random;III)Z"
+    },
+    "com/voidsrift/riftflux/mixin/early/MixinWorldRenderer_PhotoModeBlockFaceCulling": {
+      "Lnet/minecraft/client/renderer/RenderBlocks;renderBlockByRenderType(Lnet/minecraft/block/Block;III)Z": "Lnet/minecraft/client/renderer/RenderBlocks;func_147805_b(Lnet/minecraft/block/Block;III)Z",
+      "updateRenderer": "Lnet/minecraft/client/renderer/WorldRenderer;func_147892_a(Lnet/minecraft/entity/EntityLivingBase;)V"
+    },
+    "com/voidsrift/riftflux/mixin/early/MixinWorldRenderer_SugarcaneWaterRenderPass": {
+      "Lnet/minecraft/block/Block;getRenderBlockPass()I": "Lnet/minecraft/block/Block;func_149701_w()I",
+      "updateRenderer": "Lnet/minecraft/client/renderer/WorldRenderer;func_147892_a(Lnet/minecraft/entity/EntityLivingBase;)V"
+    },
+    "com/voidsrift/riftflux/mixin/early/MixinWorldSafeEntityTick": {
+      "Lnet/minecraft/entity/Entity;onUpdate()V": "Lnet/minecraft/entity/Entity;func_70071_h_()V",
+      "updateEntityWithOptionalForce(Lnet/minecraft/entity/Entity;Z)V": "Lnet/minecraft/world/World;func_72866_a(Lnet/minecraft/entity/Entity;Z)V"
+    },
+    "com/voidsrift/riftflux/mixin/early/MixinWorld_BetaStyleCloudColor": {
+      "getCloudColour(F)Lnet/minecraft/util/Vec3;": "Lnet/minecraft/world/World;func_72824_f(F)Lnet/minecraft/util/Vec3;"
+    },
+    "com/voidsrift/riftflux/mixin/early/MixinWorld_ExplosionDensityIgnoresPlants": {
+      "Lnet/minecraft/world/World;rayTraceBlocks(Lnet/minecraft/util/Vec3;Lnet/minecraft/util/Vec3;)Lnet/minecraft/util/MovingObjectPosition;": "Lnet/minecraft/world/World;func_72933_a(Lnet/minecraft/util/Vec3;Lnet/minecraft/util/Vec3;)Lnet/minecraft/util/MovingObjectPosition;",
+      "getBlockDensity": "Lnet/minecraft/world/World;func_72842_a(Lnet/minecraft/util/Vec3;Lnet/minecraft/util/AxisAlignedBB;)F"
+    },
+    "com/voidsrift/riftflux/mixin/early/MixinWorld_GetBlockDepthLimit": {
+      "getBlock(III)Lnet/minecraft/block/Block;": "Lnet/minecraft/world/World;func_147439_a(III)Lnet/minecraft/block/Block;"
+    },
+    "com/voidsrift/riftflux/mixin/early/MixinWorld_JukeboxRedstoneRestart": {
+      "Lnet/minecraft/block/Block;onNeighborBlockChange(Lnet/minecraft/world/World;IIILnet/minecraft/block/Block;)V": "Lnet/minecraft/block/Block;func_149695_a(Lnet/minecraft/world/World;IIILnet/minecraft/block/Block;)V",
+      "notifyBlockOfNeighborChange(IIILnet/minecraft/block/Block;)V": "Lnet/minecraft/world/World;func_147460_e(IIILnet/minecraft/block/Block;)V"
+    },
+    "com/voidsrift/riftflux/mixin/early/MixinWorld_NoPlacedItemParticles": {
+      "spawnParticle(Ljava/lang/String;DDDDDD)V": "Lnet/minecraft/world/World;func_72869_a(Ljava/lang/String;DDDDDD)V"
+    },
+    "com/voidsrift/riftflux/mixin/early/MixinWorld_SugarcaneWaterPhysics": {
+      "handleMaterialAcceleration": "Lnet/minecraft/world/World;func_72918_a(Lnet/minecraft/util/AxisAlignedBB;Lnet/minecraft/block/material/Material;Lnet/minecraft/entity/Entity;)Z",
+      "isAABBInMaterial": "Lnet/minecraft/world/World;func_72830_b(Lnet/minecraft/util/AxisAlignedBB;Lnet/minecraft/block/material/Material;)Z",
+      "isMaterialInBB": "Lnet/minecraft/world/World;func_72875_a(Lnet/minecraft/util/AxisAlignedBB;Lnet/minecraft/block/material/Material;)Z"
+    },
+    "com/voidsrift/riftflux/mixin/early/backhand/MixinContainerPlayer_BackhandSlot": {
+      "<init>": "Lnet/minecraft/inventory/ContainerPlayer;<init>(Lnet/minecraft/entity/player/InventoryPlayer;ZLnet/minecraft/entity/player/EntityPlayer;)V"
+    },
+    "com/voidsrift/riftflux/mixin/early/backhand/MixinGuiInventoryBackpack_BackhandSlot": {
+      "drawGuiContainerBackgroundLayer": "Lcom/voidsrift/riftflux/vortex/client/gui/GuiInventoryBackpack;func_146976_a(FII)V"
+    },
+    "com/voidsrift/riftflux/mixin/early/backhand/MixinGuiSatchelsInventory_BackhandSlot": {
+      "drawGuiContainerBackgroundLayer": "Lmakamys/satchels/gui/GuiSatchelsInventory;func_146976_a(FII)V"
+    },
+    "com/voidsrift/riftflux/mixin/early/chromaticraft/MixinBlock_ChromatiCraftShieldBreakSpeed": {
+      "getPlayerRelativeBlockHardness": "Lnet/minecraft/block/Block;func_149737_a(Lnet/minecraft/entity/player/EntityPlayer;Lnet/minecraft/world/World;III)F"
+    },
+    "com/voidsrift/riftflux/mixin/early/dualhotbar/MixinMinecraft_PickBlock": {
+      "func_147112_ai": "Lnet/minecraft/client/Minecraft;func_147112_ai()V"
+    },
+    "com/voidsrift/riftflux/mixin/early/dualhotbar/MixinNetHandlerPlayServer_HeldItemChange": {
+      "Lnet/minecraft/entity/player/InventoryPlayer;getHotbarSize()I": "Lnet/minecraft/entity/player/InventoryPlayer;func_70451_h()I",
+      "processHeldItemChange(Lnet/minecraft/network/play/client/C09PacketHeldItemChange;)V": "Lnet/minecraft/network/NetHandlerPlayServer;func_147355_a(Lnet/minecraft/network/play/client/C09PacketHeldItemChange;)V"
+    },
+    "com/voidsrift/riftflux/mixin/early/heartcrystal/MixinEntityPlayer_HeartCrystalEatParticles": {
+      "updateItemUse": "Lnet/minecraft/entity/player/EntityPlayer;func_71010_c(Lnet/minecraft/item/ItemStack;I)V"
+    },
+    "com/voidsrift/riftflux/mixin/early/legendgear/MixinBlockRedstoneComparator_LegacyPedestal": {
+      "getInputStrength(Lnet/minecraft/world/World;IIII)I": "Lnet/minecraft/block/BlockRedstoneComparator;func_149903_h(Lnet/minecraft/world/World;IIII)I"
+    },
+    "com/voidsrift/riftflux/mixin/early/legendgear/MixinEntityLivingBase_StarbeamJumpAccessor": {
+      "isJumping": "field_70703_bu:Z"
+    },
+    "com/voidsrift/riftflux/mixin/early/mcpatcherforge/MixinRenderGlobal_BetaStarsSkyPass": {
+      "renderSky(F)V": "Lnet/minecraft/client/renderer/RenderGlobal;func_72714_a(F)V"
+    },
+    "com/voidsrift/riftflux/mixin/early/satchels/MixinEntityPlayer": {
+      "<init>*": "Lnet/minecraft/entity/player/EntityPlayer;<init>(Lnet/minecraft/world/World;Lcom/mojang/authlib/GameProfile;)V"
+    },
+    "com/voidsrift/riftflux/mixin/early/satchels/MixinInventoryPlayer": {
+      "addItemStackToInventory": "Lnet/minecraft/entity/player/InventoryPlayer;func_70441_a(Lnet/minecraft/item/ItemStack;)Z"
+    },
+    "com/voidsrift/riftflux/mixin/early/satchels/MixinItemInWorldManager": {
+      "setGameType": "Lnet/minecraft/server/management/ItemInWorldManager;func_73076_a(Lnet/minecraft/world/WorldSettings$GameType;)V",
+      "tryUseItem(Lnet/minecraft/entity/player/EntityPlayer;Lnet/minecraft/world/World;Lnet/minecraft/item/ItemStack;)Z": "Lnet/minecraft/server/management/ItemInWorldManager;func_73085_a(Lnet/minecraft/entity/player/EntityPlayer;Lnet/minecraft/world/World;Lnet/minecraft/item/ItemStack;)Z"
+    },
+    "com/voidsrift/riftflux/mixin/early/satchels/MixinPlayerControllerMP": {
+      "setGameType": "Lnet/minecraft/client/multiplayer/PlayerControllerMP;func_78746_a(Lnet/minecraft/world/WorldSettings$GameType;)V"
+    },
+    "com/voidsrift/riftflux/mixin/early/torohealth/MixinEntityLivingBase_ToroHealth": {
+      "<init>": "Lnet/minecraft/entity/EntityLivingBase;<init>(Lnet/minecraft/world/World;)V",
+      "Lnet/minecraft/entity/EntityLivingBase;setHealth(F)V": "Lnet/minecraft/entity/EntityLivingBase;func_70606_j(F)V"
+    },
+    "com/voidsrift/riftflux/mixin/early/vortex/MixinContainer": {
+      "getSlot": "Lnet/minecraft/inventory/Container;func_75139_a(I)Lnet/minecraft/inventory/Slot;",
+      "net/minecraft/entity/player/EntityPlayer.dropPlayerItemWithRandomChoice(Lnet/minecraft/item/ItemStack;Z)Lnet/minecraft/entity/item/EntityItem;": "Lnet/minecraft/entity/player/EntityPlayer;func_71019_a(Lnet/minecraft/item/ItemStack;Z)Lnet/minecraft/entity/item/EntityItem;",
+      "onContainerClosed": "Lnet/minecraft/inventory/Container;func_75134_a(Lnet/minecraft/entity/player/EntityPlayer;)V",
+      "putStackInSlot": "Lnet/minecraft/inventory/Container;func_75141_a(ILnet/minecraft/item/ItemStack;)V",
+      "putStacksInSlots": "Lnet/minecraft/inventory/Container;func_75131_a([Lnet/minecraft/item/ItemStack;)V"
+    },
+    "com/voidsrift/riftflux/mixin/early/vortex/MixinEnchantmentHelper": {
+      "mapEnchantmentData": "Lnet/minecraft/enchantment/EnchantmentHelper;func_77505_b(ILnet/minecraft/item/ItemStack;)Ljava/util/Map;",
+      "setEnchantments": "Lnet/minecraft/enchantment/EnchantmentHelper;func_82782_a(Ljava/util/Map;Lnet/minecraft/item/ItemStack;)V"
+    },
+    "com/voidsrift/riftflux/mixin/early/vortex/MixinEntityItemBackpackPickup": {
+      "onCollideWithPlayer(Lnet/minecraft/entity/player/EntityPlayer;)V": "Lnet/minecraft/entity/item/EntityItem;func_70100_b_(Lnet/minecraft/entity/player/EntityPlayer;)V"
+    },
+    "com/voidsrift/riftflux/mixin/early/vortex/MixinEntityPlayer": {
+      "canEat": "Lnet/minecraft/entity/player/EntityPlayer;func_71043_e(Z)Z"
+    },
+    "com/voidsrift/riftflux/mixin/early/vortex/MixinGuiContainer": {
+      "handleMouseClick": "Lnet/minecraft/client/gui/inventory/GuiContainer;func_146984_a(Lnet/minecraft/inventory/Slot;III)V",
+      "net/minecraft/inventory.Slot.slotNumber:I": "Lnet/minecraft/inventory/Slot;field_75222_d:I"
+    },
+    "com/voidsrift/riftflux/mixin/early/vortex/MixinGuiInventory": {
+      "drawGuiContainerBackgroundLayer": "Lnet/minecraft/client/gui/inventory/GuiInventory;func_146976_a(FII)V",
+      "drawScreen(IIF)V": "Lnet/minecraft/client/gui/inventory/GuiInventory;func_73863_a(IIF)V",
+      "updateScreen()V": "Lnet/minecraft/client/gui/inventory/GuiInventory;func_73876_c()V"
+    },
+    "com/voidsrift/riftflux/mixin/early/vortex/MixinGuiScreen": {
+      "handleKeyboardInput": "Lnet/minecraft/client/gui/GuiScreen;func_146282_l()V",
+      "handleMouseInput": "Lnet/minecraft/client/gui/GuiScreen;func_146274_d()V"
+    },
+    "com/voidsrift/riftflux/mixin/early/vortex/MixinInventoryPlayerBackpackPickup": {
+      "addItemStackToInventory(Lnet/minecraft/item/ItemStack;)Z": "Lnet/minecraft/entity/player/InventoryPlayer;func_70441_a(Lnet/minecraft/item/ItemStack;)Z"
+    },
+    "com/voidsrift/riftflux/mixin/early/vortex/MixinItemEnchantedBookRandomGlint": {
+      "addEnchantment": "Lnet/minecraft/item/ItemEnchantedBook;func_92115_a(Lnet/minecraft/item/ItemStack;Lnet/minecraft/enchantment/EnchantmentData;)V"
+    },
+    "com/voidsrift/riftflux/mixin/early/vortex/MixinItemRenderer": {
+      "net/minecraft/client/renderer/ItemRenderer.renderItemIn2D(Lnet/minecraft/client/renderer/Tessellator;FFFFIIF)V": "Lnet/minecraft/client/renderer/ItemRenderer;func_78439_a(Lnet/minecraft/client/renderer/Tessellator;FFFFIIF)V"
+    },
+    "com/voidsrift/riftflux/mixin/early/vortex/MixinItemStackRandomGlint": {
+      "addEnchantment": "Lnet/minecraft/item/ItemStack;func_77966_a(Lnet/minecraft/enchantment/Enchantment;I)V"
+    },
+    "com/voidsrift/riftflux/mixin/early/vortex/MixinItemStack_BackpackBreakDrop": {
+      "damageItem": "Lnet/minecraft/item/ItemStack;func_77972_a(ILnet/minecraft/entity/EntityLivingBase;)V"
+    },
+    "com/voidsrift/riftflux/mixin/early/vortex/MixinMinecraft_ToolbeltFocus": {
+      "func_147116_af": "Lnet/minecraft/client/Minecraft;func_147116_af()V",
+      "func_147121_ag": "Lnet/minecraft/client/Minecraft;func_147121_ag()V",
+      "setIngameFocus": "Lnet/minecraft/client/Minecraft;func_71381_h()V"
+    },
+    "com/voidsrift/riftflux/mixin/early/vortex/MixinModelRendererArmoredArmsGlint": {
+      "render(F)V": "Lnet/minecraft/client/model/ModelRenderer;func_78785_a(F)V"
+    },
+    "com/voidsrift/riftflux/mixin/early/vortex/MixinRenderItem": {
+      "net/minecraft/client/renderer/ItemRenderer.renderItemIn2D(Lnet/minecraft/client/renderer/Tessellator;FFFFIIF)V": "Lnet/minecraft/client/renderer/ItemRenderer;func_78439_a(Lnet/minecraft/client/renderer/Tessellator;FFFFIIF)V",
+      "net/minecraft/client/renderer/Tessellator.draw()I": "Lnet/minecraft/client/renderer/Tessellator;func_78381_a()I",
+      "renderGlint": "Lnet/minecraft/client/renderer/entity/RenderItem;func_77018_a(IIIII)V"
+    },
+    "com/voidsrift/riftflux/mixin/early/vortex/MixinRendererLivingEntity": {
+      "doRender(Lnet/minecraft/entity/EntityLivingBase;DDDFF)V": "Lnet/minecraft/client/renderer/entity/RendererLivingEntity;func_76986_a(Lnet/minecraft/entity/EntityLivingBase;DDDFF)V",
+      "net/minecraft/client/model/ModelBase.render(Lnet/minecraft/entity/Entity;FFFFFF)V": "Lnet/minecraft/client/model/ModelBase;func_78088_a(Lnet/minecraft/entity/Entity;FFFFFF)V",
+      "net/minecraft/client/renderer/entity/RendererLivingEntity.bindTexture(Lnet/minecraft/util/ResourceLocation;)V": "Lnet/minecraft/client/renderer/entity/RendererLivingEntity;func_110776_a(Lnet/minecraft/util/ResourceLocation;)V"
+    }
+  },
+  "data": {
+    "searge": {
+      "com/voidsrift/riftflux/mixin/MixinItemRenderer": {
+        "net/minecraft/client/renderer/ItemRenderer.renderItemIn2D(Lnet/minecraft/client/renderer/Tessellator;FFFFIIF)V": "Lnet/minecraft/client/renderer/ItemRenderer;func_78439_a(Lnet/minecraft/client/renderer/Tessellator;FFFFIIF)V"
+      },
+      "com/voidsrift/riftflux/mixin/MixinRenderItem": {
+        "net/minecraft/client/renderer/ItemRenderer.renderItemIn2D(Lnet/minecraft/client/renderer/Tessellator;FFFFIIF)V": "Lnet/minecraft/client/renderer/ItemRenderer;func_78439_a(Lnet/minecraft/client/renderer/Tessellator;FFFFIIF)V",
+        "net/minecraft/client/renderer/Tessellator.draw()I": "Lnet/minecraft/client/renderer/Tessellator;func_78381_a()I",
+        "renderGlint": "Lnet/minecraft/client/renderer/entity/RenderItem;func_77018_a(IIIII)V"
+      },
+      "com/voidsrift/riftflux/mixin/accessor/ChunkCacheAccessor": {
+        "chunkArray": "field_72817_c:[[Lnet/minecraft/world/chunk/Chunk;",
+        "chunkX": "field_72818_a:I",
+        "chunkZ": "field_72816_b:I",
+        "worldObj": "field_72815_e:Lnet/minecraft/world/World;"
+      },
+      "com/voidsrift/riftflux/mixin/accessor/GuiChatAccessor": {
+        "mouseClicked": "func_73864_a(III)V"
+      },
+      "com/voidsrift/riftflux/mixin/accessor/GuiContainerAccessor": {
+        "guiLeft": "field_147003_i:I",
+        "guiTop": "field_147009_r:I",
+        "xSize": "field_146999_f:I",
+        "ySize": "field_147000_g:I"
+      },
+      "com/voidsrift/riftflux/mixin/accessor/GuiNewChatAccessor": {
+        "field_146250_j": "field_146250_j:I",
+        "field_146253_i": "field_146253_i:Ljava/util/List;"
+      },
+      "com/voidsrift/riftflux/mixin/accessor/GuiScreenAccessor": {
+        "buttonList": "field_146292_n:Ljava/util/List;",
+        "func_146283_a": "func_146283_a(Ljava/util/List;II)V"
+      },
+      "com/voidsrift/riftflux/mixin/accessor/GuiYesNoAccessor": {
+        "parentScreen": "field_146355_a:Lnet/minecraft/client/gui/GuiYesNoCallback;"
+      },
+      "com/voidsrift/riftflux/mixin/accessor/ModelBoxAccessor": {
+        "quadList": "field_78254_i:[Lnet/minecraft/client/model/TexturedQuad;",
+        "vertexPositions": "field_78253_h:[Lnet/minecraft/client/model/PositionTextureVertex;"
+      },
+      "com/voidsrift/riftflux/mixin/accessor/PlayerControllerMPAccessor": {
+        "syncCurrentPlayItem": "func_78750_j()V"
+      },
+      "com/voidsrift/riftflux/mixin/early/DisableSleepRainClear": {
+        "resetRainAndThunder()V": "Lnet/minecraft/world/WorldServer;func_73051_P()V"
+      },
+      "com/voidsrift/riftflux/mixin/early/MixinBedChill$AnyTimeSleep": {
+        "Lnet/minecraft/world/World;getEntitiesWithinAABB(Ljava/lang/Class;Lnet/minecraft/util/AxisAlignedBB;)Ljava/util/List;": "Lnet/minecraft/world/World;func_72872_a(Ljava/lang/Class;Lnet/minecraft/util/AxisAlignedBB;)Ljava/util/List;",
+        "Lnet/minecraft/world/World;isDaytime()Z": "Lnet/minecraft/world/World;func_72935_r()Z",
+        "onUpdate()V": "Lnet/minecraft/entity/player/EntityPlayer;func_70071_h_()V",
+        "sleepInBedAt(III)Lnet/minecraft/entity/player/EntityPlayer$EnumStatus;": "Lnet/minecraft/entity/player/EntityPlayer;func_71018_a(III)Lnet/minecraft/entity/player/EntityPlayer$EnumStatus;"
+      },
+      "com/voidsrift/riftflux/mixin/early/MixinBedChill$NoSleepFade": {
+        "getSleepTimer()I": "Lnet/minecraft/entity/player/EntityPlayer;func_71060_bI()I"
+      },
+      "com/voidsrift/riftflux/mixin/early/MixinBedChill$NoSleepSkip": {
+        "areAllPlayersAsleep()Z": "Lnet/minecraft/world/WorldServer;func_73056_e()Z"
+      },
+      "com/voidsrift/riftflux/mixin/early/MixinBiomeGenBase_WorldGenContext": {
+        "decorate": "Lnet/minecraft/world/biome/BiomeGenBase;func_76728_a(Lnet/minecraft/world/World;Ljava/util/Random;II)V"
+      },
+      "com/voidsrift/riftflux/mixin/early/MixinBlockBush_AnySupport": {
+        "canBlockStay": "Lnet/minecraft/block/BlockBush;func_149718_j(Lnet/minecraft/world/World;III)Z",
+        "canPlaceBlockAt": "Lnet/minecraft/block/BlockBush;func_149742_c(Lnet/minecraft/world/World;III)Z"
+      },
+      "com/voidsrift/riftflux/mixin/early/MixinBlockChestLaunch": {
+        "onBlockActivated(Lnet/minecraft/world/World;IIILnet/minecraft/entity/player/EntityPlayer;IFFF)Z": "Lnet/minecraft/block/BlockChest;func_149727_a(Lnet/minecraft/world/World;IIILnet/minecraft/entity/player/EntityPlayer;IFFF)Z"
+      },
+      "com/voidsrift/riftflux/mixin/early/MixinBlockDirt_PodzolTextures": {
+        "getIcon(II)Lnet/minecraft/util/IIcon;": "Lnet/minecraft/block/BlockDirt;func_149691_a(II)Lnet/minecraft/util/IIcon;",
+        "getIcon(Lnet/minecraft/world/IBlockAccess;IIII)Lnet/minecraft/util/IIcon;": "Lnet/minecraft/block/BlockDirt;func_149673_e(Lnet/minecraft/world/IBlockAccess;IIII)Lnet/minecraft/util/IIcon;",
+        "registerBlockIcons(Lnet/minecraft/client/renderer/texture/IIconRegister;)V": "Lnet/minecraft/block/BlockDirt;func_149651_a(Lnet/minecraft/client/renderer/texture/IIconRegister;)V"
+      },
+      "com/voidsrift/riftflux/mixin/early/MixinBlockDoor_AirPlacement": {
+        "Lnet/minecraft/world/World;doesBlockHaveSolidTopSurface(Lnet/minecraft/world/IBlockAccess;III)Z": "Lnet/minecraft/world/World;func_147466_a(Lnet/minecraft/world/IBlockAccess;III)Z",
+        "canPlaceBlockAt(Lnet/minecraft/world/World;III)Z": "Lnet/minecraft/block/BlockDoor;func_149742_c(Lnet/minecraft/world/World;III)Z",
+        "onNeighborBlockChange(Lnet/minecraft/world/World;IIILnet/minecraft/block/Block;)V": "Lnet/minecraft/block/BlockDoor;func_149695_a(Lnet/minecraft/world/World;IIILnet/minecraft/block/Block;)V"
+      },
+      "com/voidsrift/riftflux/mixin/early/MixinBlockDoublePlant_AnySupport": {
+        "canBlockStay": "Lnet/minecraft/block/BlockDoublePlant;func_149718_j(Lnet/minecraft/world/World;III)Z",
+        "canPlaceBlockAt": "Lnet/minecraft/block/BlockDoublePlant;func_149742_c(Lnet/minecraft/world/World;III)Z",
+        "onBlockPlacedBy": "Lnet/minecraft/block/BlockDoublePlant;func_149689_a(Lnet/minecraft/world/World;IIILnet/minecraft/entity/EntityLivingBase;Lnet/minecraft/item/ItemStack;)V"
+      },
+      "com/voidsrift/riftflux/mixin/early/MixinBlockDynamicLiquid_ProtectCircuitryFromWater": {
+        "func_149807_p": "Lnet/minecraft/block/BlockDynamicLiquid;func_149807_p(Lnet/minecraft/world/World;III)Z"
+      },
+      "com/voidsrift/riftflux/mixin/early/MixinBlockFence_InfdevPlusConnection": {
+        "canConnectFenceTo": "Lnet/minecraft/block/BlockFence;func_149826_e(Lnet/minecraft/world/IBlockAccess;III)Z"
+      },
+      "com/voidsrift/riftflux/mixin/early/MixinBlockFence_InfdevPlusTexture": {
+        "renderBlockAsItem": "Lnet/minecraft/client/renderer/RenderBlocks;func_147800_a(Lnet/minecraft/block/Block;IF)V",
+        "renderBlockFence": "Lnet/minecraft/client/renderer/RenderBlocks;func_147735_a(Lnet/minecraft/block/BlockFence;III)Z"
+      },
+      "com/voidsrift/riftflux/mixin/early/MixinBlockFence_NoPumpkinConnections": {
+        "canConnectFenceTo": "Lnet/minecraft/block/BlockFence;func_149826_e(Lnet/minecraft/world/IBlockAccess;III)Z"
+      },
+      "com/voidsrift/riftflux/mixin/early/MixinBlockHighlight": {
+        "Lnet/minecraft/client/renderer/RenderBlocks;renderBlockUsingTexture(Lnet/minecraft/block/Block;IIILnet/minecraft/util/IIcon;)V": "Lnet/minecraft/client/renderer/RenderBlocks;func_147792_a(Lnet/minecraft/block/Block;IIILnet/minecraft/util/IIcon;)V",
+        "Lnet/minecraft/client/renderer/RenderGlobal;drawOutlinedBoundingBox(Lnet/minecraft/util/AxisAlignedBB;I)V": "Lnet/minecraft/client/renderer/RenderGlobal;func_147590_a(Lnet/minecraft/util/AxisAlignedBB;I)V",
+        "drawSelectionBox": "Lnet/minecraft/client/renderer/RenderGlobal;func_72731_b(Lnet/minecraft/entity/player/EntityPlayer;Lnet/minecraft/util/MovingObjectPosition;IF)V"
+      },
+      "com/voidsrift/riftflux/mixin/early/MixinBlockHopper_PulseLocked": {
+        "onNeighborBlockChange(Lnet/minecraft/world/World;IIILnet/minecraft/block/Block;)V": "Lnet/minecraft/block/BlockHopper;func_149695_a(Lnet/minecraft/world/World;IIILnet/minecraft/block/Block;)V"
+      },
+      "com/voidsrift/riftflux/mixin/early/MixinBlockJukebox_LoopTick": {
+        "updateTick": "Lnet/minecraft/block/Block;func_149674_a(Lnet/minecraft/world/World;IIILjava/util/Random;)V"
+      },
+      "com/voidsrift/riftflux/mixin/early/MixinBlockMycelium_BottomDirtTexture": {
+        "getIcon(II)Lnet/minecraft/util/IIcon;": "Lnet/minecraft/block/BlockMycelium;func_149691_a(II)Lnet/minecraft/util/IIcon;",
+        "getIcon(Lnet/minecraft/world/IBlockAccess;IIII)Lnet/minecraft/util/IIcon;": "Lnet/minecraft/block/BlockMycelium;func_149673_e(Lnet/minecraft/world/IBlockAccess;IIII)Lnet/minecraft/util/IIcon;",
+        "registerBlockIcons(Lnet/minecraft/client/renderer/texture/IIconRegister;)V": "Lnet/minecraft/block/BlockMycelium;func_149651_a(Lnet/minecraft/client/renderer/texture/IIconRegister;)V"
+      },
+      "com/voidsrift/riftflux/mixin/early/MixinBlockReed": {
+        "canBlockStay": "Lnet/minecraft/block/BlockReed;func_149718_j(Lnet/minecraft/world/World;III)Z",
+        "canPlaceBlockAt": "Lnet/minecraft/block/BlockReed;func_149742_c(Lnet/minecraft/world/World;III)Z",
+        "colorMultiplier": "Lnet/minecraft/block/BlockReed;func_149720_d(Lnet/minecraft/world/IBlockAccess;III)I",
+        "updateTick": "Lnet/minecraft/block/BlockReed;func_149674_a(Lnet/minecraft/world/World;IIILjava/util/Random;)V"
+      },
+      "com/voidsrift/riftflux/mixin/early/MixinBlock_DoorShiftOnReplaceable": {
+        "onBlockAdded(Lnet/minecraft/world/World;III)V": "Lnet/minecraft/block/Block;func_149726_b(Lnet/minecraft/world/World;III)V"
+      },
+      "com/voidsrift/riftflux/mixin/early/MixinBlock_LeafLightOpacity": {
+        "getAmbientOcclusionLightValue()F": "Lnet/minecraft/block/Block;func_149685_I()F"
+      },
+      "com/voidsrift/riftflux/mixin/early/MixinBlock_NetherBedrockHardness": {
+        "getBlockHardness": "Lnet/minecraft/block/Block;func_149712_f(Lnet/minecraft/world/World;III)F",
+        "getItemDropped": "Lnet/minecraft/block/Block;func_149650_a(ILjava/util/Random;I)Lnet/minecraft/item/Item;"
+      },
+      "com/voidsrift/riftflux/mixin/early/MixinBlock_NoNetherrackDropsOutsideNether": {
+        "dropBlockAsItemWithChance": "Lnet/minecraft/block/Block;func_149690_a(Lnet/minecraft/world/World;IIIIFI)V"
+      },
+      "com/voidsrift/riftflux/mixin/early/MixinBlock_PhotoMode": {
+        "shouldSideBeRendered": "Lnet/minecraft/block/Block;func_149646_a(Lnet/minecraft/world/IBlockAccess;IIII)Z"
+      },
+      "com/voidsrift/riftflux/mixin/early/MixinBlock_PlayerPlacedBushMarker": {
+        "breakBlock": "Lnet/minecraft/block/Block;func_149749_a(Lnet/minecraft/world/World;IIILnet/minecraft/block/Block;I)V",
+        "onBlockPlacedBy": "Lnet/minecraft/block/Block;func_149689_a(Lnet/minecraft/world/World;IIILnet/minecraft/entity/EntityLivingBase;Lnet/minecraft/item/ItemStack;)V"
+      },
+      "com/voidsrift/riftflux/mixin/early/MixinBlock_SugarcaneWaterRenderPass": {
+        "getRenderBlockPass": "Lnet/minecraft/block/Block;func_149701_w()I"
+      },
+      "com/voidsrift/riftflux/mixin/early/MixinBlock_TorchTextureOverride": {
+        "getIcon(II)Lnet/minecraft/util/IIcon;": "Lnet/minecraft/block/Block;func_149691_a(II)Lnet/minecraft/util/IIcon;",
+        "registerBlockIcons(Lnet/minecraft/client/renderer/texture/IIconRegister;)V": "Lnet/minecraft/block/Block;func_149651_a(Lnet/minecraft/client/renderer/texture/IIconRegister;)V"
+      },
+      "com/voidsrift/riftflux/mixin/early/MixinBlock_WoolShearsOnly": {
+        "harvestBlock": "Lnet/minecraft/block/Block;func_149636_a(Lnet/minecraft/world/World;Lnet/minecraft/entity/player/EntityPlayer;IIII)V"
+      },
+      "com/voidsrift/riftflux/mixin/early/MixinChunkProviderGenerate_ConfigurableWaterLakeY": {
+        "Lnet/minecraft/world/gen/feature/WorldGenLakes;generate(Lnet/minecraft/world/World;Ljava/util/Random;III)Z": "Lnet/minecraft/world/gen/feature/WorldGenLakes;func_76484_a(Lnet/minecraft/world/World;Ljava/util/Random;III)Z",
+        "populate": "Lnet/minecraft/world/gen/ChunkProviderGenerate;func_73153_a(Lnet/minecraft/world/chunk/IChunkProvider;II)V"
+      },
+      "com/voidsrift/riftflux/mixin/early/MixinChunk_TeleportOwnedPetsOnUnload": {
+        "onChunkUnload": "Lnet/minecraft/world/chunk/Chunk;func_76623_d()V"
+      },
+      "com/voidsrift/riftflux/mixin/early/MixinCrashReportCategory_NoRecurse": {
+        "func_85074_a(DDD)Ljava/lang/String;": "Lnet/minecraft/crash/CrashReportCategory;func_85074_a(DDD)Ljava/lang/String;"
+      },
+      "com/voidsrift/riftflux/mixin/early/MixinCrashReport_NoFalseCrashImprover": {
+        "saveToFile(Ljava/io/File;)Z": "Lnet/minecraft/crash/CrashReport;func_147149_a(Ljava/io/File;)Z"
+      },
+      "com/voidsrift/riftflux/mixin/early/MixinCreativeTabs_DisabledModuleItems": {
+        "Lnet/minecraft/item/Item;getSubItems(Lnet/minecraft/item/Item;Lnet/minecraft/creativetab/CreativeTabs;Ljava/util/List;)V": "Lnet/minecraft/item/Item;func_150895_a(Lnet/minecraft/item/Item;Lnet/minecraft/creativetab/CreativeTabs;Ljava/util/List;)V",
+        "displayAllReleventItems(Ljava/util/List;)V": "Lnet/minecraft/creativetab/CreativeTabs;func_78018_a(Ljava/util/List;)V"
+      },
+      "com/voidsrift/riftflux/mixin/early/MixinEffectRenderer_GeoStrataDecoGenParticles": {
+        "addBlockDestroyEffects": "Lnet/minecraft/client/particle/EffectRenderer;func_147215_a(IIILnet/minecraft/block/Block;I)V",
+        "addBlockHitEffects(IIII)V": "Lnet/minecraft/client/particle/EffectRenderer;func_78867_a(IIII)V"
+      },
+      "com/voidsrift/riftflux/mixin/early/MixinEffectRenderer_IsometricPhotoMode": {
+        "renderLitParticles": "Lnet/minecraft/client/particle/EffectRenderer;func_78872_b(Lnet/minecraft/entity/Entity;F)V",
+        "renderParticles": "Lnet/minecraft/client/particle/EffectRenderer;func_78874_a(Lnet/minecraft/entity/Entity;F)V"
+      },
+      "com/voidsrift/riftflux/mixin/early/MixinEffectRenderer_PlacedItemDestroyParticles": {
+        "addBlockDestroyEffects": "Lnet/minecraft/client/particle/EffectRenderer;func_147215_a(IIILnet/minecraft/block/Block;I)V"
+      },
+      "com/voidsrift/riftflux/mixin/early/MixinEnchantmentThorns_NoExtraDurability": {
+        "Lnet/minecraft/item/ItemStack;damageItem(ILnet/minecraft/entity/EntityLivingBase;)V": "Lnet/minecraft/item/ItemStack;func_77972_a(ILnet/minecraft/entity/EntityLivingBase;)V",
+        "canApply(Lnet/minecraft/item/ItemStack;)Z": "Lnet/minecraft/enchantment/EnchantmentThorns;func_92089_a(Lnet/minecraft/item/ItemStack;)Z",
+        "func_151367_b(Lnet/minecraft/entity/EntityLivingBase;Lnet/minecraft/entity/Entity;I)V": "Lnet/minecraft/enchantment/EnchantmentThorns;func_151367_b(Lnet/minecraft/entity/EntityLivingBase;Lnet/minecraft/entity/Entity;I)V"
+      },
+      "com/voidsrift/riftflux/mixin/early/MixinEntityArrow_NoRandomSpread": {
+        "setThrowableHeading(DDDFF)V": "Lnet/minecraft/entity/projectile/EntityArrow;func_70186_c(DDDFF)V"
+      },
+      "com/voidsrift/riftflux/mixin/early/MixinEntityBoat_WaterClimb": {
+        "onUpdate": "Lnet/minecraft/entity/item/EntityBoat;func_70071_h_()V"
+      },
+      "com/voidsrift/riftflux/mixin/early/MixinEntityDiggingFX_GeoStrataDecoGenParticles": {
+        "<init>(Lnet/minecraft/world/World;DDDDDDLnet/minecraft/block/Block;I)V": "Lnet/minecraft/client/particle/EntityDiggingFX;<init>(Lnet/minecraft/world/World;DDDDDDLnet/minecraft/block/Block;I)V",
+        "<init>(Lnet/minecraft/world/World;DDDDDDLnet/minecraft/block/Block;II)V": "Lnet/minecraft/client/particle/EntityDiggingFX;<init>(Lnet/minecraft/world/World;DDDDDDLnet/minecraft/block/Block;II)V"
+      },
+      "com/voidsrift/riftflux/mixin/early/MixinEntityEnderman_JackOLanternNoAggro": {
+        "shouldAttackPlayer": "Lnet/minecraft/entity/monster/EntityEnderman;func_70821_d(Lnet/minecraft/entity/player/EntityPlayer;)Z"
+      },
+      "com/voidsrift/riftflux/mixin/early/MixinEntityHanging_PaintingAirPlacement": {
+        "onValidSurface": "Lnet/minecraft/entity/EntityHanging;func_70518_d()Z"
+      },
+      "com/voidsrift/riftflux/mixin/early/MixinEntityLivingBase_CustomPlayerHurtSound": {
+        "Lnet/minecraft/entity/EntityLivingBase;playSound(Ljava/lang/String;FF)V": "Lnet/minecraft/entity/EntityLivingBase;func_85030_a(Ljava/lang/String;FF)V",
+        "handleHealthUpdate": "Lnet/minecraft/entity/EntityLivingBase;func_70103_a(B)V"
+      },
+      "com/voidsrift/riftflux/mixin/early/MixinEntityLivingBase_DisablePotions": {
+        "addPotionEffect(Lnet/minecraft/potion/PotionEffect;)V": "Lnet/minecraft/entity/EntityLivingBase;func_70690_d(Lnet/minecraft/potion/PotionEffect;)V"
+      },
+      "com/voidsrift/riftflux/mixin/early/MixinEntityLivingBase_DrownPlayerHurtSoundFix": {
+        "Lnet/minecraft/entity/EntityLivingBase;getHurtSound()Ljava/lang/String;": "Lnet/minecraft/entity/EntityLivingBase;func_70621_aR()Ljava/lang/String;",
+        "attackEntityFrom": "Lnet/minecraft/entity/EntityLivingBase;func_70097_a(Lnet/minecraft/util/DamageSource;F)Z"
+      },
+      "com/voidsrift/riftflux/mixin/early/MixinEntityLivingBase_LeashedFallDamage": {
+        "attackEntityFrom(Lnet/minecraft/util/DamageSource;F)Z": "Lnet/minecraft/entity/EntityLivingBase;func_70097_a(Lnet/minecraft/util/DamageSource;F)Z"
+      },
+      "com/voidsrift/riftflux/mixin/early/MixinEntityLivingBase_PetInvincibility": {
+        "attackEntityFrom(Lnet/minecraft/util/DamageSource;F)Z": "Lnet/minecraft/entity/EntityLivingBase;func_70097_a(Lnet/minecraft/util/DamageSource;F)Z"
+      },
+      "com/voidsrift/riftflux/mixin/early/MixinEntityLiving_JackOLanternArmorPosition": {
+        "getArmorPosition": "Lnet/minecraft/entity/EntityLiving;func_82159_b(Lnet/minecraft/item/ItemStack;)I"
+      },
+      "com/voidsrift/riftflux/mixin/early/MixinEntityLiving_NoLeadBreaking": {
+        "Lnet/minecraft/entity/EntityLiving;clearLeashed(ZZ)V": "Lnet/minecraft/entity/EntityLiving;func_110160_i(ZZ)V",
+        "clearLeashed(ZZ)V": "Lnet/minecraft/entity/EntityLiving;func_110160_i(ZZ)V",
+        "updateLeashedState": "Lnet/minecraft/entity/EntityLiving;func_110159_bB()V"
+      },
+      "com/voidsrift/riftflux/mixin/early/MixinEntityLiving_NoRiftChestPickup": {
+        "getArmorPosition": "Lnet/minecraft/entity/EntityLiving;func_82159_b(Lnet/minecraft/item/ItemStack;)I"
+      },
+      "com/voidsrift/riftflux/mixin/early/MixinEntityMob_ZeroBlockLightSpawn": {
+        "isValidLightLevel": "Lnet/minecraft/entity/monster/EntityMob;func_70814_o()Z"
+      },
+      "com/voidsrift/riftflux/mixin/early/MixinEntityPlayerSP_IsometricPhotoMode": {
+        "Lnet/minecraft/util/MovementInput;updatePlayerMoveState()V": "Lnet/minecraft/util/MovementInput;func_78898_a()V",
+        "onLivingUpdate": "Lnet/minecraft/client/entity/EntityPlayerSP;func_70636_d()V"
+      },
+      "com/voidsrift/riftflux/mixin/early/MixinEntityPlayer_ClearPickupStarOnDrop": {
+        "dropPlayerItemWithRandomChoice(Lnet/minecraft/item/ItemStack;Z)Lnet/minecraft/entity/item/EntityItem;": "Lnet/minecraft/entity/player/EntityPlayer;func_71019_a(Lnet/minecraft/item/ItemStack;Z)Lnet/minecraft/entity/item/EntityItem;"
+      },
+      "com/voidsrift/riftflux/mixin/early/MixinEntityPlayer_CustomHurtSound": {
+        "getHurtSound()Ljava/lang/String;": "Lnet/minecraft/entity/player/EntityPlayer;func_70621_aR()Ljava/lang/String;"
+      },
+      "com/voidsrift/riftflux/mixin/early/MixinEntityPlayer_FistStickDamage": {
+        "attackTargetEntityWithCurrentItem(Lnet/minecraft/entity/Entity;)V": "Lnet/minecraft/entity/player/EntityPlayer;func_71059_n(Lnet/minecraft/entity/Entity;)V"
+      },
+      "com/voidsrift/riftflux/mixin/early/MixinEntityRenderer_BetaStyleFogDistance": {
+        "setupFog(IF)V": "Lnet/minecraft/client/renderer/EntityRenderer;func_78468_a(IF)V"
+      },
+      "com/voidsrift/riftflux/mixin/early/MixinEntityRenderer_BlackNightFog": {
+        "updateFogColor(F)V": "Lnet/minecraft/client/renderer/EntityRenderer;func_78466_h(F)V"
+      },
+      "com/voidsrift/riftflux/mixin/early/MixinEntityRenderer_BtaPostProcessBeforeHud": {
+        "Lnet/minecraft/client/gui/GuiIngame;renderGameOverlay(FZII)V": "Lnet/minecraft/client/gui/GuiIngame;func_73830_a(FZII)V",
+        "Lnet/minecraft/client/renderer/EntityRenderer;renderHand(FI)V": "Lnet/minecraft/client/renderer/EntityRenderer;func_78476_b(FI)V",
+        "Lnet/minecraft/client/renderer/RenderGlobal;renderSky(F)V": "Lnet/minecraft/client/renderer/RenderGlobal;func_72714_a(F)V",
+        "renderWorld(FJ)V": "Lnet/minecraft/client/renderer/EntityRenderer;func_78471_a(FJ)V",
+        "updateCameraAndRender(F)V": "Lnet/minecraft/client/renderer/EntityRenderer;func_78480_b(F)V"
+      },
+      "com/voidsrift/riftflux/mixin/early/MixinEntityRenderer_IsometricPhotoMode": {
+        "Lnet/minecraft/client/entity/EntityClientPlayerMP;setAngles(FF)V": "Lnet/minecraft/client/entity/EntityClientPlayerMP;func_70082_c(FF)V",
+        "Lnet/minecraft/client/particle/EffectRenderer;renderLitParticles(Lnet/minecraft/entity/Entity;F)V": "Lnet/minecraft/client/particle/EffectRenderer;func_78872_b(Lnet/minecraft/entity/Entity;F)V",
+        "Lnet/minecraft/client/particle/EffectRenderer;renderParticles(Lnet/minecraft/entity/Entity;F)V": "Lnet/minecraft/client/particle/EffectRenderer;func_78874_a(Lnet/minecraft/entity/Entity;F)V",
+        "Lnet/minecraft/client/renderer/ActiveRenderInfo;updateRenderInfo(Lnet/minecraft/entity/player/EntityPlayer;Z)V": "Lnet/minecraft/client/renderer/ActiveRenderInfo;func_74583_a(Lnet/minecraft/entity/player/EntityPlayer;Z)V",
+        "Lnet/minecraft/client/renderer/EntityRenderer;renderCloudsCheck(Lnet/minecraft/client/renderer/RenderGlobal;F)V": "Lnet/minecraft/client/renderer/EntityRenderer;func_82829_a(Lnet/minecraft/client/renderer/RenderGlobal;F)V",
+        "Lnet/minecraft/client/renderer/RenderGlobal;renderSky(F)V": "Lnet/minecraft/client/renderer/RenderGlobal;func_72714_a(F)V",
+        "addRainParticles": "Lnet/minecraft/client/renderer/EntityRenderer;func_78484_h()V",
+        "renderHand(FI)V": "Lnet/minecraft/client/renderer/EntityRenderer;func_78476_b(FI)V",
+        "renderRainSnow(F)V": "Lnet/minecraft/client/renderer/EntityRenderer;func_78474_d(F)V",
+        "renderWorld(FJ)V": "Lnet/minecraft/client/renderer/EntityRenderer;func_78471_a(FJ)V",
+        "setupCameraTransform(FI)V": "Lnet/minecraft/client/renderer/EntityRenderer;func_78479_a(FI)V",
+        "setupFog(IF)V": "Lnet/minecraft/client/renderer/EntityRenderer;func_78468_a(IF)V",
+        "updateCameraAndRender": "Lnet/minecraft/client/renderer/EntityRenderer;func_78480_b(F)V"
+      },
+      "com/voidsrift/riftflux/mixin/early/MixinEntityRenderer_SunriseTint": {
+        "Lnet/minecraft/util/Vec3;dotProduct(Lnet/minecraft/util/Vec3;)D": "Lnet/minecraft/util/Vec3;func_72430_b(Lnet/minecraft/util/Vec3;)D",
+        "updateFogColor(F)V": "Lnet/minecraft/client/renderer/EntityRenderer;func_78466_h(F)V"
+      },
+      "com/voidsrift/riftflux/mixin/early/MixinEntityRenderer_VoidFogHeight": {
+        "setupFog(IF)V": "Lnet/minecraft/client/renderer/EntityRenderer;func_78468_a(IF)V"
+      },
+      "com/voidsrift/riftflux/mixin/early/MixinEntity_NoUnderwaterLivingDismount": {
+        "mountEntity": "Lnet/minecraft/entity/Entity;func_70078_a(Lnet/minecraft/entity/Entity;)V"
+      },
+      "com/voidsrift/riftflux/mixin/early/MixinEntity_RiftChestRandomMobState": {
+        "onUpdate()V": "Lnet/minecraft/entity/Entity;func_70071_h_()V",
+        "readFromNBT(Lnet/minecraft/nbt/NBTTagCompound;)V": "Lnet/minecraft/entity/Entity;func_70020_e(Lnet/minecraft/nbt/NBTTagCompound;)V",
+        "setPositionAndRotation2(DDDFFI)V": "Lnet/minecraft/entity/Entity;func_70056_a(DDDFFI)V"
+      },
+      "com/voidsrift/riftflux/mixin/early/MixinEntity_RiftFluxUnderwaterBrightness": {
+        "getBrightness": "Lnet/minecraft/entity/Entity;func_70013_c(F)F",
+        "getBrightnessForRender": "Lnet/minecraft/entity/Entity;func_70070_b(F)I"
+      },
+      "com/voidsrift/riftflux/mixin/early/MixinExplosionKeepItems": {
+        "Lnet/minecraft/entity/Entity;attackEntityFrom(Lnet/minecraft/util/DamageSource;F)Z": "Lnet/minecraft/entity/Entity;func_70097_a(Lnet/minecraft/util/DamageSource;F)Z",
+        "doExplosionA": "Lnet/minecraft/world/Explosion;func_77278_a()V"
+      },
+      "com/voidsrift/riftflux/mixin/early/MixinGuiChat_ChatSelection": {
+        "keyTyped": "Lnet/minecraft/client/gui/GuiChat;func_73869_a(CI)V",
+        "mouseClicked": "Lnet/minecraft/client/gui/GuiChat;func_73864_a(III)V",
+        "onGuiClosed": "Lnet/minecraft/client/gui/GuiChat;func_146281_b()V"
+      },
+      "com/voidsrift/riftflux/mixin/early/MixinGuiGameOver_AllowChat": {
+        "keyTyped": "Lnet/minecraft/client/gui/GuiGameOver;func_73869_a(CI)V"
+      },
+      "com/voidsrift/riftflux/mixin/early/MixinGuiIngame_EyeBossBarColor": {
+        "renderBossHealth": "Lnet/minecraft/client/gui/GuiIngame;func_73828_d()V"
+      },
+      "com/voidsrift/riftflux/mixin/early/MixinGuiIngame_JackOLanternBlur": {
+        "Lnet/minecraft/entity/player/EntityPlayer;isPotionActive(Lnet/minecraft/potion/Potion;)Z": "Lnet/minecraft/entity/player/EntityPlayer;func_70644_a(Lnet/minecraft/potion/Potion;)Z",
+        "renderGameOverlay": "Lnet/minecraft/client/gui/GuiIngame;func_73830_a(FZII)V"
+      },
+      "com/voidsrift/riftflux/mixin/early/MixinGuiIngame_NoPumpkinOverlay": {
+        "renderPumpkinBlur": "Lnet/minecraft/client/gui/GuiIngame;func_73836_a(II)V"
+      },
+      "com/voidsrift/riftflux/mixin/early/MixinGuiScreen_AllowPauseMenuChat": {
+        "keyTyped": "Lnet/minecraft/client/gui/GuiScreen;func_73869_a(CI)V"
+      },
+      "com/voidsrift/riftflux/mixin/early/MixinGuiSelectWorld_AsyncLoad": {
+        "Lnet/minecraft/world/storage/ISaveFormat;getSaveList()Ljava/util/List;": "Lnet/minecraft/world/storage/ISaveFormat;func_75799_b()Ljava/util/List;",
+        "confirmClicked": "Lnet/minecraft/client/gui/GuiSelectWorld;func_73878_a(ZI)V",
+        "drawScreen": "Lnet/minecraft/client/gui/GuiSelectWorld;func_73863_a(IIF)V",
+        "func_146615_e": "Lnet/minecraft/client/gui/GuiSelectWorld;func_146615_e(I)V",
+        "func_146627_h": "Lnet/minecraft/client/gui/GuiSelectWorld;func_146627_h()V"
+      },
+      "com/voidsrift/riftflux/mixin/early/MixinInventoryPlayerMergeIgnoreStarTags": {
+        "storePartialItemStack(Lnet/minecraft/item/ItemStack;)I": "Lnet/minecraft/entity/player/InventoryPlayer;func_70452_e(Lnet/minecraft/item/ItemStack;)I"
+      },
+      "com/voidsrift/riftflux/mixin/early/MixinInventoryPlayerPickupTag": {
+        "addItemStackToInventory(Lnet/minecraft/item/ItemStack;)Z": "Lnet/minecraft/entity/player/InventoryPlayer;func_70441_a(Lnet/minecraft/item/ItemStack;)Z"
+      },
+      "com/voidsrift/riftflux/mixin/early/MixinInventoryPlayerPickupTagStorePartial": {
+        "storePartialItemStack(Lnet/minecraft/item/ItemStack;)I": "Lnet/minecraft/entity/player/InventoryPlayer;func_70452_e(Lnet/minecraft/item/ItemStack;)I"
+      },
+      "com/voidsrift/riftflux/mixin/early/MixinItemBlock_PlayerPlacedBushMarker": {
+        "onItemUse": "Lnet/minecraft/item/ItemBlock;func_77648_a(Lnet/minecraft/item/ItemStack;Lnet/minecraft/entity/player/EntityPlayer;Lnet/minecraft/world/World;IIIIFFF)Z"
+      },
+      "com/voidsrift/riftflux/mixin/early/MixinItemBucket_ProtectCircuitryFromWater": {
+        "tryPlaceContainedLiquid": "Lnet/minecraft/item/ItemBucket;func_77875_a(Lnet/minecraft/world/World;III)Z"
+      },
+      "com/voidsrift/riftflux/mixin/early/MixinItemDoor_ReplaceTallGrass": {
+        "tryPlaceItemIntoWorld(Lnet/minecraft/entity/player/EntityPlayer;Lnet/minecraft/world/World;IIIIFFF)Z": "Lnet/minecraft/item/ItemStack;func_77943_a(Lnet/minecraft/entity/player/EntityPlayer;Lnet/minecraft/world/World;IIIIFFF)Z"
+      },
+      "com/voidsrift/riftflux/mixin/early/MixinItemDye_DisableBonemeal": {
+        "onItemUse": "Lnet/minecraft/item/ItemDye;func_77648_a(Lnet/minecraft/item/ItemStack;Lnet/minecraft/entity/player/EntityPlayer;Lnet/minecraft/world/World;IIIIFFF)Z"
+      },
+      "com/voidsrift/riftflux/mixin/early/MixinItemHangingEntity_PaintingSelection": {
+        "onItemUse": "Lnet/minecraft/item/ItemHangingEntity;func_77648_a(Lnet/minecraft/item/ItemStack;Lnet/minecraft/entity/player/EntityPlayer;Lnet/minecraft/world/World;IIIIFFF)Z"
+      },
+      "com/voidsrift/riftflux/mixin/early/MixinItemInWorldManager_LegacyBreakProgress": {
+        "Lnet/minecraft/block/Block;getPlayerRelativeBlockHardness(Lnet/minecraft/entity/player/EntityPlayer;Lnet/minecraft/world/World;III)F": "Lnet/minecraft/block/Block;func_149737_a(Lnet/minecraft/entity/player/EntityPlayer;Lnet/minecraft/world/World;III)F",
+        "cancelDestroyingBlock": "Lnet/minecraft/server/management/ItemInWorldManager;func_73073_c(III)V",
+        "onBlockClicked": "Lnet/minecraft/server/management/ItemInWorldManager;func_73074_a(IIII)V",
+        "tryHarvestBlock": "Lnet/minecraft/server/management/ItemInWorldManager;func_73084_b(III)Z",
+        "uncheckedTryHarvestBlock": "Lnet/minecraft/server/management/ItemInWorldManager;func_73082_a(III)V",
+        "updateBlockRemoving": "Lnet/minecraft/server/management/ItemInWorldManager;func_73075_a()V"
+      },
+      "com/voidsrift/riftflux/mixin/early/MixinItemPickupStar": {
+        "drawScreen(IIF)V": "Lnet/minecraft/client/gui/inventory/GuiContainer;func_73863_a(IIF)V",
+        "onGuiClosed()V": "Lnet/minecraft/client/gui/inventory/GuiContainer;func_146281_b()V"
+      },
+      "com/voidsrift/riftflux/mixin/early/MixinItemRenderer_NoUnderwaterOverlay": {
+        "renderWarpedTextureOverlay": "Lnet/minecraft/client/renderer/ItemRenderer;func_78448_c(F)V"
+      },
+      "com/voidsrift/riftflux/mixin/early/MixinItemShears_DamageAnyBlock": {
+        "harvestBlock": "Lnet/minecraft/block/Block;func_149636_a(Lnet/minecraft/world/World;Lnet/minecraft/entity/player/EntityPlayer;IIII)V"
+      },
+      "com/voidsrift/riftflux/mixin/early/MixinItemStackTagEqual": {
+        "areItemStackTagsEqual(Lnet/minecraft/item/ItemStack;Lnet/minecraft/item/ItemStack;)Z": "Lnet/minecraft/item/ItemStack;func_77970_a(Lnet/minecraft/item/ItemStack;Lnet/minecraft/item/ItemStack;)Z"
+      },
+      "com/voidsrift/riftflux/mixin/early/MixinItemStack_WrongUseDurability": {
+        "damageItem(ILnet/minecraft/entity/EntityLivingBase;)V": "Lnet/minecraft/item/ItemStack;func_77972_a(ILnet/minecraft/entity/EntityLivingBase;)V"
+      },
+      "com/voidsrift/riftflux/mixin/early/MixinMapGenStructure_NoWheatfieldStructures": {
+        "Lnet/minecraft/world/gen/structure/MapGenStructure;canSpawnStructureAtCoords(II)Z": "Lnet/minecraft/world/gen/structure/MapGenStructure;func_75047_a(II)Z",
+        "func_151538_a": "Lnet/minecraft/world/gen/structure/MapGenStructure;func_151538_a(Lnet/minecraft/world/World;IIII[Lnet/minecraft/block/Block;)V",
+        "generateStructuresInChunk": "Lnet/minecraft/world/gen/structure/MapGenStructure;func_75051_a(Lnet/minecraft/world/World;Ljava/util/Random;II)Z"
+      },
+      "com/voidsrift/riftflux/mixin/early/MixinMinecraft_IsometricPhotoMode": {
+        "Lnet/minecraft/client/settings/GameSettings;thirdPersonView:I": "Lnet/minecraft/client/settings/GameSettings;field_74320_O:I",
+        "func_147112_ai": "Lnet/minecraft/client/Minecraft;func_147112_ai()V",
+        "func_147115_a": "Lnet/minecraft/client/Minecraft;func_147115_a(Z)V",
+        "func_147116_af": "Lnet/minecraft/client/Minecraft;func_147116_af()V",
+        "func_147121_ag": "Lnet/minecraft/client/Minecraft;func_147121_ag()V",
+        "loadWorld(Lnet/minecraft/client/multiplayer/WorldClient;Ljava/lang/String;)V": "Lnet/minecraft/client/Minecraft;func_71353_a(Lnet/minecraft/client/multiplayer/WorldClient;Ljava/lang/String;)V",
+        "runTick": "Lnet/minecraft/client/Minecraft;func_71407_l()V"
+      },
+      "com/voidsrift/riftflux/mixin/early/MixinMinecraft_SaveBeforeWindowClose": {
+        "Lnet/minecraft/client/Minecraft;shutdown()V": "Lnet/minecraft/client/Minecraft;func_71400_g()V",
+        "runGameLoop": "Lnet/minecraft/client/Minecraft;func_71411_J()V"
+      },
+      "com/voidsrift/riftflux/mixin/early/MixinMovementInputFromOptions_IsometricPhotoMode": {
+        "updatePlayerMoveState": "Lnet/minecraft/util/MovementInputFromOptions;func_78898_a()V"
+      },
+      "com/voidsrift/riftflux/mixin/early/MixinNetHandlerPlayClient_WindowItemsClamp": {
+        "handleSetSlot": "Lnet/minecraft/client/network/NetHandlerPlayClient;func_147266_a(Lnet/minecraft/network/play/server/S2FPacketSetSlot;)V"
+      },
+      "com/voidsrift/riftflux/mixin/early/MixinNetHandlerPlayServer_RespawnDelay": {
+        "processClientStatus(Lnet/minecraft/network/play/client/C16PacketClientStatus;)V": "Lnet/minecraft/network/NetHandlerPlayServer;func_147342_a(Lnet/minecraft/network/play/client/C16PacketClientStatus;)V"
+      },
+      "com/voidsrift/riftflux/mixin/early/MixinPlayerControllerMP_NoBreakResetOnHeldItemChange": {
+        "sameToolAndBlock": "Lnet/minecraft/client/multiplayer/PlayerControllerMP;func_85182_a(III)Z"
+      },
+      "com/voidsrift/riftflux/mixin/early/MixinPlayerControllerMP_PaintingSelectorOpen": {
+        "onPlayerRightClick": "Lnet/minecraft/client/multiplayer/PlayerControllerMP;func_78760_a(Lnet/minecraft/entity/player/EntityPlayer;Lnet/minecraft/world/World;Lnet/minecraft/item/ItemStack;IIIILnet/minecraft/util/Vec3;)Z",
+        "sendUseItem": "Lnet/minecraft/client/multiplayer/PlayerControllerMP;func_78769_a(Lnet/minecraft/entity/player/EntityPlayer;Lnet/minecraft/world/World;Lnet/minecraft/item/ItemStack;)Z"
+      },
+      "com/voidsrift/riftflux/mixin/early/MixinRenderBlocks_DirectionalCrossedPlants": {
+        "drawCrossedSquares": "Lnet/minecraft/client/renderer/RenderBlocks;func_147765_a(Lnet/minecraft/util/IIcon;DDDF)V",
+        "renderBlockDoublePlant": "Lnet/minecraft/client/renderer/RenderBlocks;func_147774_a(Lnet/minecraft/block/BlockDoublePlant;III)Z"
+      },
+      "com/voidsrift/riftflux/mixin/early/MixinRenderBlocks_NetherHideBlocks_PhotoMode": {
+        "Lnet/minecraft/block/Block;getMixedBrightnessForBlock(Lnet/minecraft/world/IBlockAccess;III)I": "Lnet/minecraft/block/Block;func_149677_c(Lnet/minecraft/world/IBlockAccess;III)I",
+        "Lnet/minecraft/block/Block;shouldSideBeRendered(Lnet/minecraft/world/IBlockAccess;IIII)Z": "Lnet/minecraft/block/Block;func_149646_a(Lnet/minecraft/world/IBlockAccess;IIII)Z",
+        "getLiquidHeight": "Lnet/minecraft/client/renderer/RenderBlocks;func_147729_a(IIILnet/minecraft/block/material/Material;)F",
+        "renderBlockByRenderType": "Lnet/minecraft/client/renderer/RenderBlocks;func_147805_b(Lnet/minecraft/block/Block;III)Z",
+        "renderBlockLiquid": "Lnet/minecraft/client/renderer/RenderBlocks;func_147721_p(Lnet/minecraft/block/Block;III)Z",
+        "renderFaceXNeg": "Lnet/minecraft/client/renderer/RenderBlocks;func_147798_e(Lnet/minecraft/block/Block;DDDLnet/minecraft/util/IIcon;)V",
+        "renderFaceXPos": "Lnet/minecraft/client/renderer/RenderBlocks;func_147764_f(Lnet/minecraft/block/Block;DDDLnet/minecraft/util/IIcon;)V",
+        "renderFaceYNeg": "Lnet/minecraft/client/renderer/RenderBlocks;func_147768_a(Lnet/minecraft/block/Block;DDDLnet/minecraft/util/IIcon;)V",
+        "renderFaceYPos": "Lnet/minecraft/client/renderer/RenderBlocks;func_147806_b(Lnet/minecraft/block/Block;DDDLnet/minecraft/util/IIcon;)V",
+        "renderFaceZNeg": "Lnet/minecraft/client/renderer/RenderBlocks;func_147761_c(Lnet/minecraft/block/Block;DDDLnet/minecraft/util/IIcon;)V",
+        "renderFaceZPos": "Lnet/minecraft/client/renderer/RenderBlocks;func_147734_d(Lnet/minecraft/block/Block;DDDLnet/minecraft/util/IIcon;)V"
+      },
+      "com/voidsrift/riftflux/mixin/early/MixinRenderBlocks_PhotoModeAllFacesBrightness": {
+        "Lnet/minecraft/block/Block;getMixedBrightnessForBlock(Lnet/minecraft/world/IBlockAccess;III)I": "Lnet/minecraft/block/Block;func_149677_c(Lnet/minecraft/world/IBlockAccess;III)I",
+        "Lnet/minecraft/block/Block;shouldSideBeRendered(Lnet/minecraft/world/IBlockAccess;IIII)Z": "Lnet/minecraft/block/Block;func_149646_a(Lnet/minecraft/world/IBlockAccess;IIII)Z",
+        "Lnet/minecraft/client/Minecraft;isAmbientOcclusionEnabled()Z": "Lnet/minecraft/client/Minecraft;func_71379_u()Z",
+        "renderStandardBlock": "Lnet/minecraft/client/renderer/RenderBlocks;func_147784_q(Lnet/minecraft/block/Block;III)Z",
+        "renderStandardBlockWithAmbientOcclusion": "Lnet/minecraft/client/renderer/RenderBlocks;func_147751_a(Lnet/minecraft/block/Block;IIIFFF)Z",
+        "renderStandardBlockWithColorMultiplier": "Lnet/minecraft/client/renderer/RenderBlocks;func_147736_d(Lnet/minecraft/block/Block;IIIFFF)Z"
+      },
+      "com/voidsrift/riftflux/mixin/early/MixinRenderBlocks_SugarcaneWaterlogging": {
+        "renderBlockByRenderType": "Lnet/minecraft/client/renderer/RenderBlocks;func_147805_b(Lnet/minecraft/block/Block;III)Z",
+        "renderBlockLiquid": "Lnet/minecraft/client/renderer/RenderBlocks;func_147721_p(Lnet/minecraft/block/Block;III)Z"
+      },
+      "com/voidsrift/riftflux/mixin/early/MixinRenderBlocks_TorchAllFaces": {
+        "renderTorchAtAngle": "Lnet/minecraft/client/renderer/RenderBlocks;func_147747_a(Lnet/minecraft/block/Block;DDDDDI)V"
+      },
+      "com/voidsrift/riftflux/mixin/early/MixinRenderGlobal_BetaStars": {
+        "renderStars": "Lnet/minecraft/client/renderer/RenderGlobal;func_72730_g()V"
+      },
+      "com/voidsrift/riftflux/mixin/early/MixinRenderGlobal_CelestialEventTextures": {
+        "Lnet/minecraft/client/renderer/RenderGlobal;locationMoonPhasesPng:Lnet/minecraft/util/ResourceLocation;": "Lnet/minecraft/client/renderer/RenderGlobal;field_110927_h:Lnet/minecraft/util/ResourceLocation;",
+        "Lnet/minecraft/client/renderer/RenderGlobal;locationSunPng:Lnet/minecraft/util/ResourceLocation;": "Lnet/minecraft/client/renderer/RenderGlobal;field_110928_i:Lnet/minecraft/util/ResourceLocation;",
+        "renderSky(F)V": "Lnet/minecraft/client/renderer/RenderGlobal;func_72714_a(F)V"
+      },
+      "com/voidsrift/riftflux/mixin/early/MixinRenderGlobal_IsometricPhotoMode": {
+        "Lnet/minecraft/entity/Entity;isInRangeToRender3d(DDD)Z": "Lnet/minecraft/entity/Entity;func_145770_h(DDD)Z",
+        "hasCloudFog": "Lnet/minecraft/client/renderer/RenderGlobal;func_72721_a(DDDF)Z",
+        "renderEntities": "Lnet/minecraft/client/renderer/RenderGlobal;func_147589_a(Lnet/minecraft/entity/EntityLivingBase;Lnet/minecraft/client/renderer/culling/ICamera;F)V",
+        "renderSky(F)V": "Lnet/minecraft/client/renderer/RenderGlobal;func_72714_a(F)V"
+      },
+      "com/voidsrift/riftflux/mixin/early/MixinRenderGlobal_ItemRenderDist": {
+        "renderEntities": "Lnet/minecraft/client/renderer/RenderGlobal;func_147589_a(Lnet/minecraft/entity/EntityLivingBase;Lnet/minecraft/client/renderer/culling/ICamera;F)V"
+      },
+      "com/voidsrift/riftflux/mixin/early/MixinRenderGlobal_SunriseTint": {
+        "renderSky(F)V": "Lnet/minecraft/client/renderer/RenderGlobal;func_72714_a(F)V"
+      },
+      "com/voidsrift/riftflux/mixin/early/MixinRenderGlobal_VanillaPhotoModeFallback": {
+        "Lnet/minecraft/client/Minecraft;renderViewEntity:Lnet/minecraft/entity/EntityLivingBase;": "Lnet/minecraft/client/Minecraft;field_71451_h:Lnet/minecraft/entity/EntityLivingBase;",
+        "Lnet/minecraft/client/renderer/RenderGlobal;occlusionEnabled:Z": "Lnet/minecraft/client/renderer/RenderGlobal;field_72774_t:Z",
+        "Lnet/minecraft/client/renderer/culling/ICamera;isBoundingBoxInFrustum(Lnet/minecraft/util/AxisAlignedBB;)Z": "Lnet/minecraft/client/renderer/culling/ICamera;func_78546_a(Lnet/minecraft/util/AxisAlignedBB;)Z",
+        "clipRenderersByFrustum": "Lnet/minecraft/client/renderer/RenderGlobal;func_72729_a(Lnet/minecraft/client/renderer/culling/ICamera;F)V",
+        "loadRenderers": "Lnet/minecraft/client/renderer/RenderGlobal;func_72712_a()V",
+        "renderEntities": "Lnet/minecraft/client/renderer/RenderGlobal;func_147589_a(Lnet/minecraft/entity/EntityLivingBase;Lnet/minecraft/client/renderer/culling/ICamera;F)V",
+        "renderSortedRenderers": "Lnet/minecraft/client/renderer/RenderGlobal;func_72724_a(IIID)I",
+        "sortAndRender": "Lnet/minecraft/client/renderer/RenderGlobal;func_72719_a(Lnet/minecraft/entity/EntityLivingBase;ID)I",
+        "updateRenderers": "Lnet/minecraft/client/renderer/RenderGlobal;func_72716_a(Lnet/minecraft/entity/EntityLivingBase;Z)Z"
+      },
+      "com/voidsrift/riftflux/mixin/early/MixinRenderPainting_CustomTexture": {
+        "func_77010_a(Lnet/minecraft/entity/item/EntityPainting;IIII)V": "Lnet/minecraft/client/renderer/entity/RenderPainting;func_77010_a(Lnet/minecraft/entity/item/EntityPainting;IIII)V",
+        "getEntityTexture(Lnet/minecraft/entity/item/EntityPainting;)Lnet/minecraft/util/ResourceLocation;": "Lnet/minecraft/client/renderer/entity/RenderPainting;func_110775_a(Lnet/minecraft/entity/item/EntityPainting;)Lnet/minecraft/util/ResourceLocation;"
+      },
+      "com/voidsrift/riftflux/mixin/early/MixinS10PacketSpawnPainting_TitleLength": {
+        "Lnet/minecraft/network/PacketBuffer;readStringFromBuffer(I)Ljava/lang/String;": "Lnet/minecraft/network/PacketBuffer;func_150789_c(I)Ljava/lang/String;",
+        "readPacketData": "Lnet/minecraft/network/play/server/S10PacketSpawnPainting;func_148837_a(Lnet/minecraft/network/PacketBuffer;)V"
+      },
+      "com/voidsrift/riftflux/mixin/early/MixinStructureStartVillageSpawn": {
+        "generateStructure(Lnet/minecraft/world/World;Ljava/util/Random;Lnet/minecraft/world/gen/structure/StructureBoundingBox;)V": "Lnet/minecraft/world/gen/structure/StructureStart;func_75068_a(Lnet/minecraft/world/World;Ljava/util/Random;Lnet/minecraft/world/gen/structure/StructureBoundingBox;)V"
+      },
+      "com/voidsrift/riftflux/mixin/early/MixinTNT": {
+        "Lnet/minecraft/block/Block;canDropFromExplosion(Lnet/minecraft/world/Explosion;)Z": "Lnet/minecraft/block/Block;func_149659_a(Lnet/minecraft/world/Explosion;)Z",
+        "Lnet/minecraft/block/Block;dropBlockAsItemWithChance(Lnet/minecraft/world/World;IIIIFI)V": "Lnet/minecraft/block/Block;func_149690_a(Lnet/minecraft/world/World;IIIIFI)V",
+        "doExplosionB": "Lnet/minecraft/world/Explosion;func_77279_a(Z)V"
+      },
+      "com/voidsrift/riftflux/mixin/early/MixinTileEntityHopper_PulseLocked": {
+        "func_145883_k": "func_145883_k()Z",
+        "func_145887_i": "Lnet/minecraft/tileentity/TileEntityHopper;func_145887_i()Z",
+        "updateEntity": "Lnet/minecraft/tileentity/TileEntityHopper;func_145845_h()V"
+      },
+      "com/voidsrift/riftflux/mixin/early/MixinTileEntityJukebox_LoopState": {
+        "func_145857_a": "Lnet/minecraft/block/BlockJukebox$TileEntityJukebox;func_145857_a(Lnet/minecraft/item/ItemStack;)V",
+        "readFromNBT": "Lnet/minecraft/block/BlockJukebox$TileEntityJukebox;func_145839_a(Lnet/minecraft/nbt/NBTTagCompound;)V",
+        "writeToNBT": "Lnet/minecraft/block/BlockJukebox$TileEntityJukebox;func_145841_b(Lnet/minecraft/nbt/NBTTagCompound;)V"
+      },
+      "com/voidsrift/riftflux/mixin/early/MixinTileEntityNote_UncoveredSound": {
+        "Lnet/minecraft/world/World;getBlock(III)Lnet/minecraft/block/Block;": "Lnet/minecraft/world/World;func_147439_a(III)Lnet/minecraft/block/Block;",
+        "triggerNote": "Lnet/minecraft/tileentity/TileEntityNote;func_145878_a(Lnet/minecraft/world/World;III)V"
+      },
+      "com/voidsrift/riftflux/mixin/early/MixinTooltip": {
+        "getTooltip": "Lnet/minecraft/item/ItemStack;func_82840_a(Lnet/minecraft/entity/player/EntityPlayer;Z)Ljava/util/List;"
+      },
+      "com/voidsrift/riftflux/mixin/early/MixinVillageGolemBlock": {
+        "Lnet/minecraft/world/World;spawnEntityInWorld(Lnet/minecraft/entity/Entity;)Z": "Lnet/minecraft/world/World;func_72838_d(Lnet/minecraft/entity/Entity;)Z",
+        "tick(I)V": "Lnet/minecraft/village/Village;func_75560_a(I)V"
+      },
+      "com/voidsrift/riftflux/mixin/early/MixinWorldClient_NoPlacedItemParticles": {
+        "spawnParticle(Ljava/lang/String;DDDDDD)V": "Lnet/minecraft/client/multiplayer/WorldClient;func_72869_a(Ljava/lang/String;DDDDDD)V"
+      },
+      "com/voidsrift/riftflux/mixin/early/MixinWorldClient_VoidParticleHeight": {
+        "doVoidFogParticles(III)V": "Lnet/minecraft/client/multiplayer/WorldClient;func_73029_E(III)V"
+      },
+      "com/voidsrift/riftflux/mixin/early/MixinWorldGenLakes_SkipWheatfield": {
+        "generate": "Lnet/minecraft/world/gen/feature/WorldGenLakes;func_76484_a(Lnet/minecraft/world/World;Ljava/util/Random;III)Z"
+      },
+      "com/voidsrift/riftflux/mixin/early/MixinWorldGenReed_VanillaRules": {
+        "generate": "Lnet/minecraft/world/gen/feature/WorldGenReed;func_76484_a(Lnet/minecraft/world/World;Ljava/util/Random;III)Z"
+      },
+      "com/voidsrift/riftflux/mixin/early/MixinWorldRenderer_PhotoModeBlockFaceCulling": {
+        "Lnet/minecraft/client/renderer/RenderBlocks;renderBlockByRenderType(Lnet/minecraft/block/Block;III)Z": "Lnet/minecraft/client/renderer/RenderBlocks;func_147805_b(Lnet/minecraft/block/Block;III)Z",
+        "updateRenderer": "Lnet/minecraft/client/renderer/WorldRenderer;func_147892_a(Lnet/minecraft/entity/EntityLivingBase;)V"
+      },
+      "com/voidsrift/riftflux/mixin/early/MixinWorldRenderer_SugarcaneWaterRenderPass": {
+        "Lnet/minecraft/block/Block;getRenderBlockPass()I": "Lnet/minecraft/block/Block;func_149701_w()I",
+        "updateRenderer": "Lnet/minecraft/client/renderer/WorldRenderer;func_147892_a(Lnet/minecraft/entity/EntityLivingBase;)V"
+      },
+      "com/voidsrift/riftflux/mixin/early/MixinWorldSafeEntityTick": {
+        "Lnet/minecraft/entity/Entity;onUpdate()V": "Lnet/minecraft/entity/Entity;func_70071_h_()V",
+        "updateEntityWithOptionalForce(Lnet/minecraft/entity/Entity;Z)V": "Lnet/minecraft/world/World;func_72866_a(Lnet/minecraft/entity/Entity;Z)V"
+      },
+      "com/voidsrift/riftflux/mixin/early/MixinWorld_BetaStyleCloudColor": {
+        "getCloudColour(F)Lnet/minecraft/util/Vec3;": "Lnet/minecraft/world/World;func_72824_f(F)Lnet/minecraft/util/Vec3;"
+      },
+      "com/voidsrift/riftflux/mixin/early/MixinWorld_ExplosionDensityIgnoresPlants": {
+        "Lnet/minecraft/world/World;rayTraceBlocks(Lnet/minecraft/util/Vec3;Lnet/minecraft/util/Vec3;)Lnet/minecraft/util/MovingObjectPosition;": "Lnet/minecraft/world/World;func_72933_a(Lnet/minecraft/util/Vec3;Lnet/minecraft/util/Vec3;)Lnet/minecraft/util/MovingObjectPosition;",
+        "getBlockDensity": "Lnet/minecraft/world/World;func_72842_a(Lnet/minecraft/util/Vec3;Lnet/minecraft/util/AxisAlignedBB;)F"
+      },
+      "com/voidsrift/riftflux/mixin/early/MixinWorld_GetBlockDepthLimit": {
+        "getBlock(III)Lnet/minecraft/block/Block;": "Lnet/minecraft/world/World;func_147439_a(III)Lnet/minecraft/block/Block;"
+      },
+      "com/voidsrift/riftflux/mixin/early/MixinWorld_JukeboxRedstoneRestart": {
+        "Lnet/minecraft/block/Block;onNeighborBlockChange(Lnet/minecraft/world/World;IIILnet/minecraft/block/Block;)V": "Lnet/minecraft/block/Block;func_149695_a(Lnet/minecraft/world/World;IIILnet/minecraft/block/Block;)V",
+        "notifyBlockOfNeighborChange(IIILnet/minecraft/block/Block;)V": "Lnet/minecraft/world/World;func_147460_e(IIILnet/minecraft/block/Block;)V"
+      },
+      "com/voidsrift/riftflux/mixin/early/MixinWorld_NoPlacedItemParticles": {
+        "spawnParticle(Ljava/lang/String;DDDDDD)V": "Lnet/minecraft/world/World;func_72869_a(Ljava/lang/String;DDDDDD)V"
+      },
+      "com/voidsrift/riftflux/mixin/early/MixinWorld_SugarcaneWaterPhysics": {
+        "handleMaterialAcceleration": "Lnet/minecraft/world/World;func_72918_a(Lnet/minecraft/util/AxisAlignedBB;Lnet/minecraft/block/material/Material;Lnet/minecraft/entity/Entity;)Z",
+        "isAABBInMaterial": "Lnet/minecraft/world/World;func_72830_b(Lnet/minecraft/util/AxisAlignedBB;Lnet/minecraft/block/material/Material;)Z",
+        "isMaterialInBB": "Lnet/minecraft/world/World;func_72875_a(Lnet/minecraft/util/AxisAlignedBB;Lnet/minecraft/block/material/Material;)Z"
+      },
+      "com/voidsrift/riftflux/mixin/early/backhand/MixinContainerPlayer_BackhandSlot": {
+        "<init>": "Lnet/minecraft/inventory/ContainerPlayer;<init>(Lnet/minecraft/entity/player/InventoryPlayer;ZLnet/minecraft/entity/player/EntityPlayer;)V"
+      },
+      "com/voidsrift/riftflux/mixin/early/backhand/MixinGuiInventoryBackpack_BackhandSlot": {
+        "drawGuiContainerBackgroundLayer": "Lcom/voidsrift/riftflux/vortex/client/gui/GuiInventoryBackpack;func_146976_a(FII)V"
+      },
+      "com/voidsrift/riftflux/mixin/early/backhand/MixinGuiSatchelsInventory_BackhandSlot": {
+        "drawGuiContainerBackgroundLayer": "Lmakamys/satchels/gui/GuiSatchelsInventory;func_146976_a(FII)V"
+      },
+      "com/voidsrift/riftflux/mixin/early/chromaticraft/MixinBlock_ChromatiCraftShieldBreakSpeed": {
+        "getPlayerRelativeBlockHardness": "Lnet/minecraft/block/Block;func_149737_a(Lnet/minecraft/entity/player/EntityPlayer;Lnet/minecraft/world/World;III)F"
+      },
+      "com/voidsrift/riftflux/mixin/early/dualhotbar/MixinMinecraft_PickBlock": {
+        "func_147112_ai": "Lnet/minecraft/client/Minecraft;func_147112_ai()V"
+      },
+      "com/voidsrift/riftflux/mixin/early/dualhotbar/MixinNetHandlerPlayServer_HeldItemChange": {
+        "Lnet/minecraft/entity/player/InventoryPlayer;getHotbarSize()I": "Lnet/minecraft/entity/player/InventoryPlayer;func_70451_h()I",
+        "processHeldItemChange(Lnet/minecraft/network/play/client/C09PacketHeldItemChange;)V": "Lnet/minecraft/network/NetHandlerPlayServer;func_147355_a(Lnet/minecraft/network/play/client/C09PacketHeldItemChange;)V"
+      },
+      "com/voidsrift/riftflux/mixin/early/heartcrystal/MixinEntityPlayer_HeartCrystalEatParticles": {
+        "updateItemUse": "Lnet/minecraft/entity/player/EntityPlayer;func_71010_c(Lnet/minecraft/item/ItemStack;I)V"
+      },
+      "com/voidsrift/riftflux/mixin/early/legendgear/MixinBlockRedstoneComparator_LegacyPedestal": {
+        "getInputStrength(Lnet/minecraft/world/World;IIII)I": "Lnet/minecraft/block/BlockRedstoneComparator;func_149903_h(Lnet/minecraft/world/World;IIII)I"
+      },
+      "com/voidsrift/riftflux/mixin/early/legendgear/MixinEntityLivingBase_StarbeamJumpAccessor": {
+        "isJumping": "field_70703_bu:Z"
+      },
+      "com/voidsrift/riftflux/mixin/early/mcpatcherforge/MixinRenderGlobal_BetaStarsSkyPass": {
+        "renderSky(F)V": "Lnet/minecraft/client/renderer/RenderGlobal;func_72714_a(F)V"
+      },
+      "com/voidsrift/riftflux/mixin/early/satchels/MixinEntityPlayer": {
+        "<init>*": "Lnet/minecraft/entity/player/EntityPlayer;<init>(Lnet/minecraft/world/World;Lcom/mojang/authlib/GameProfile;)V"
+      },
+      "com/voidsrift/riftflux/mixin/early/satchels/MixinInventoryPlayer": {
+        "addItemStackToInventory": "Lnet/minecraft/entity/player/InventoryPlayer;func_70441_a(Lnet/minecraft/item/ItemStack;)Z"
+      },
+      "com/voidsrift/riftflux/mixin/early/satchels/MixinItemInWorldManager": {
+        "setGameType": "Lnet/minecraft/server/management/ItemInWorldManager;func_73076_a(Lnet/minecraft/world/WorldSettings$GameType;)V",
+        "tryUseItem(Lnet/minecraft/entity/player/EntityPlayer;Lnet/minecraft/world/World;Lnet/minecraft/item/ItemStack;)Z": "Lnet/minecraft/server/management/ItemInWorldManager;func_73085_a(Lnet/minecraft/entity/player/EntityPlayer;Lnet/minecraft/world/World;Lnet/minecraft/item/ItemStack;)Z"
+      },
+      "com/voidsrift/riftflux/mixin/early/satchels/MixinPlayerControllerMP": {
+        "setGameType": "Lnet/minecraft/client/multiplayer/PlayerControllerMP;func_78746_a(Lnet/minecraft/world/WorldSettings$GameType;)V"
+      },
+      "com/voidsrift/riftflux/mixin/early/torohealth/MixinEntityLivingBase_ToroHealth": {
+        "<init>": "Lnet/minecraft/entity/EntityLivingBase;<init>(Lnet/minecraft/world/World;)V",
+        "Lnet/minecraft/entity/EntityLivingBase;setHealth(F)V": "Lnet/minecraft/entity/EntityLivingBase;func_70606_j(F)V"
+      },
+      "com/voidsrift/riftflux/mixin/early/vortex/MixinContainer": {
+        "getSlot": "Lnet/minecraft/inventory/Container;func_75139_a(I)Lnet/minecraft/inventory/Slot;",
+        "net/minecraft/entity/player/EntityPlayer.dropPlayerItemWithRandomChoice(Lnet/minecraft/item/ItemStack;Z)Lnet/minecraft/entity/item/EntityItem;": "Lnet/minecraft/entity/player/EntityPlayer;func_71019_a(Lnet/minecraft/item/ItemStack;Z)Lnet/minecraft/entity/item/EntityItem;",
+        "onContainerClosed": "Lnet/minecraft/inventory/Container;func_75134_a(Lnet/minecraft/entity/player/EntityPlayer;)V",
+        "putStackInSlot": "Lnet/minecraft/inventory/Container;func_75141_a(ILnet/minecraft/item/ItemStack;)V",
+        "putStacksInSlots": "Lnet/minecraft/inventory/Container;func_75131_a([Lnet/minecraft/item/ItemStack;)V"
+      },
+      "com/voidsrift/riftflux/mixin/early/vortex/MixinEnchantmentHelper": {
+        "mapEnchantmentData": "Lnet/minecraft/enchantment/EnchantmentHelper;func_77505_b(ILnet/minecraft/item/ItemStack;)Ljava/util/Map;",
+        "setEnchantments": "Lnet/minecraft/enchantment/EnchantmentHelper;func_82782_a(Ljava/util/Map;Lnet/minecraft/item/ItemStack;)V"
+      },
+      "com/voidsrift/riftflux/mixin/early/vortex/MixinEntityItemBackpackPickup": {
+        "onCollideWithPlayer(Lnet/minecraft/entity/player/EntityPlayer;)V": "Lnet/minecraft/entity/item/EntityItem;func_70100_b_(Lnet/minecraft/entity/player/EntityPlayer;)V"
+      },
+      "com/voidsrift/riftflux/mixin/early/vortex/MixinEntityPlayer": {
+        "canEat": "Lnet/minecraft/entity/player/EntityPlayer;func_71043_e(Z)Z"
+      },
+      "com/voidsrift/riftflux/mixin/early/vortex/MixinGuiContainer": {
+        "handleMouseClick": "Lnet/minecraft/client/gui/inventory/GuiContainer;func_146984_a(Lnet/minecraft/inventory/Slot;III)V",
+        "net/minecraft/inventory.Slot.slotNumber:I": "Lnet/minecraft/inventory/Slot;field_75222_d:I"
+      },
+      "com/voidsrift/riftflux/mixin/early/vortex/MixinGuiInventory": {
+        "drawGuiContainerBackgroundLayer": "Lnet/minecraft/client/gui/inventory/GuiInventory;func_146976_a(FII)V",
+        "drawScreen(IIF)V": "Lnet/minecraft/client/gui/inventory/GuiInventory;func_73863_a(IIF)V",
+        "updateScreen()V": "Lnet/minecraft/client/gui/inventory/GuiInventory;func_73876_c()V"
+      },
+      "com/voidsrift/riftflux/mixin/early/vortex/MixinGuiScreen": {
+        "handleKeyboardInput": "Lnet/minecraft/client/gui/GuiScreen;func_146282_l()V",
+        "handleMouseInput": "Lnet/minecraft/client/gui/GuiScreen;func_146274_d()V"
+      },
+      "com/voidsrift/riftflux/mixin/early/vortex/MixinInventoryPlayerBackpackPickup": {
+        "addItemStackToInventory(Lnet/minecraft/item/ItemStack;)Z": "Lnet/minecraft/entity/player/InventoryPlayer;func_70441_a(Lnet/minecraft/item/ItemStack;)Z"
+      },
+      "com/voidsrift/riftflux/mixin/early/vortex/MixinItemEnchantedBookRandomGlint": {
+        "addEnchantment": "Lnet/minecraft/item/ItemEnchantedBook;func_92115_a(Lnet/minecraft/item/ItemStack;Lnet/minecraft/enchantment/EnchantmentData;)V"
+      },
+      "com/voidsrift/riftflux/mixin/early/vortex/MixinItemRenderer": {
+        "net/minecraft/client/renderer/ItemRenderer.renderItemIn2D(Lnet/minecraft/client/renderer/Tessellator;FFFFIIF)V": "Lnet/minecraft/client/renderer/ItemRenderer;func_78439_a(Lnet/minecraft/client/renderer/Tessellator;FFFFIIF)V"
+      },
+      "com/voidsrift/riftflux/mixin/early/vortex/MixinItemStackRandomGlint": {
+        "addEnchantment": "Lnet/minecraft/item/ItemStack;func_77966_a(Lnet/minecraft/enchantment/Enchantment;I)V"
+      },
+      "com/voidsrift/riftflux/mixin/early/vortex/MixinItemStack_BackpackBreakDrop": {
+        "damageItem": "Lnet/minecraft/item/ItemStack;func_77972_a(ILnet/minecraft/entity/EntityLivingBase;)V"
+      },
+      "com/voidsrift/riftflux/mixin/early/vortex/MixinMinecraft_ToolbeltFocus": {
+        "func_147116_af": "Lnet/minecraft/client/Minecraft;func_147116_af()V",
+        "func_147121_ag": "Lnet/minecraft/client/Minecraft;func_147121_ag()V",
+        "setIngameFocus": "Lnet/minecraft/client/Minecraft;func_71381_h()V"
+      },
+      "com/voidsrift/riftflux/mixin/early/vortex/MixinModelRendererArmoredArmsGlint": {
+        "render(F)V": "Lnet/minecraft/client/model/ModelRenderer;func_78785_a(F)V"
+      },
+      "com/voidsrift/riftflux/mixin/early/vortex/MixinRenderItem": {
+        "net/minecraft/client/renderer/ItemRenderer.renderItemIn2D(Lnet/minecraft/client/renderer/Tessellator;FFFFIIF)V": "Lnet/minecraft/client/renderer/ItemRenderer;func_78439_a(Lnet/minecraft/client/renderer/Tessellator;FFFFIIF)V",
+        "net/minecraft/client/renderer/Tessellator.draw()I": "Lnet/minecraft/client/renderer/Tessellator;func_78381_a()I",
+        "renderGlint": "Lnet/minecraft/client/renderer/entity/RenderItem;func_77018_a(IIIII)V"
+      },
+      "com/voidsrift/riftflux/mixin/early/vortex/MixinRendererLivingEntity": {
+        "doRender(Lnet/minecraft/entity/EntityLivingBase;DDDFF)V": "Lnet/minecraft/client/renderer/entity/RendererLivingEntity;func_76986_a(Lnet/minecraft/entity/EntityLivingBase;DDDFF)V",
+        "net/minecraft/client/model/ModelBase.render(Lnet/minecraft/entity/Entity;FFFFFF)V": "Lnet/minecraft/client/model/ModelBase;func_78088_a(Lnet/minecraft/entity/Entity;FFFFFF)V",
+        "net/minecraft/client/renderer/entity/RendererLivingEntity.bindTexture(Lnet/minecraft/util/ResourceLocation;)V": "Lnet/minecraft/client/renderer/entity/RendererLivingEntity;func_110776_a(Lnet/minecraft/util/ResourceLocation;)V"
+      }
+    }
+  }
+}

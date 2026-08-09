@@ -32,7 +32,7 @@ extends ToolSpecificStat {
 
     @Override
     public String getAppliedDescriptionString(EntityPlayer player) {
-        return "Deal " + Helper.trimDecimals(this.getBonus(this.getPlayerStatLevel(player)) * 100.0f, 1) + "% more damage with a bow.";
+        return "Deal " + Helper.trimDecimals(this.getBonus(this.getPlayerStatLevel(player)) * 100.0f, 1) + "% more ranged damage.";
     }
 
     @Override
@@ -40,4 +40,3 @@ extends ToolSpecificStat {
         return new String[]{Item.getIdFromItem((Item)Items.bow) + ":0"};
     }
 }
-

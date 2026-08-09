@@ -1,6 +1,6 @@
 package com.voidsrift.riftflux.terramine;
 
-import net.minecraft.tileentity.TileEntity;
+import rpgInventory.block.te.TEMold;
 
-public class TileEntityHellForge extends TileEntity {
+public class TileEntityHellForge extends TEMold {
 }

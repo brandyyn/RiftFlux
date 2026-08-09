@@ -1,6 +1,19 @@
 package com.voidsrift.riftflux;
 
 public class CommonProxy {
+    public void configureRpgInventoryProxies() {
+        rpgInventory.RpgInventoryMod.proxy = new rpgInventory.handlers.proxy.CommonProxy();
+        addonBasic.RpgBaseAddon.proxy = new addonBasic.ServerProxy();
+        addonArchmage.RpgArchmageAddon.proxy = new addonArchmage.MSCommonProxy();
+        addonMasters.RpgMastersAddon.proxy = new addonMasters.RBCommonProxy();
+        addonDread.RpgDreadAddon.proxy = new addonDread.ServerProxy();
+        rpgVanillaShields.RpgVanillaShields.proxy = new rpgVanillaShields.CommonProxy();
+    }
+
+    public net.mcft.copy.betterstorage.proxy.CommonProxy createBetterStorageProxy() {
+        return new net.mcft.copy.betterstorage.proxy.CommonProxy();
+    }
+
     public void preInitClientFeatures() { /* no-op on server */ }
 
     public void initClientFeatures() { /* no-op on server */ }

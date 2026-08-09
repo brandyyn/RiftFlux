@@ -18,6 +18,7 @@
 package assets.levelup;
 
 import com.voidsrift.riftflux.ModConfig;
+import com.voidsrift.riftflux.combat.RangedAttackHelper;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLivingBase;
@@ -25,7 +26,6 @@ import net.minecraft.entity.monster.EntityMob;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.util.ChatComponentTranslation;
 import net.minecraft.util.DamageSource;
-import net.minecraft.util.EntityDamageSourceIndirect;
 import net.minecraft.util.IChatComponent;
 import net.minecraft.util.MathHelper;
 import net.minecraftforge.event.entity.living.LivingHurtEvent;
@@ -50,8 +50,11 @@ public final class FightEventHandler {
             boolean meleeSneakAttackBonusEnabled = ModConfig.levelUpEnableMeleeSneakAttackBonusDamage;
             float rangedSneakAttackDamageMultiplier = Math.max(0.0f, ModConfig.levelUpRangedSneakAttackDamageMultiplier);
             float meleeSneakAttackDamageMultiplier = Math.max(0.0f, ModConfig.levelUpMeleeSneakAttackDamageMultiplier);
-            if (damagesource instanceof EntityDamageSourceIndirect) {
-                if (!damagesource.damageType.equals("arrow")) {
+            if (RangedAttackHelper.isRangedDamage(damagesource, entityplayer)) {
+                // Arrow-family projectiles already gain damage from the Archery
+                // velocity bonus. The separate damage setting remains for other
+                // ranged sources such as darts, pebbles, and thrown projectiles.
+                if (!"arrow".equals(damagesource.damageType)) {
                     i *= 1.0F
                             + (float)BowEventHandler.getArcherSkill(entityplayer)
                             * ModConfig.levelUpArcheryProjectileDamagePercentPerPoint

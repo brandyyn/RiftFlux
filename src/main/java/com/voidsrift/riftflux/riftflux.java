@@ -35,6 +35,7 @@ import com.voidsrift.riftflux.placeablegunpowder.PlaceableGunpowderContent;
 import com.voidsrift.riftflux.pumpkinpastures.PumpkinPasturesContent;
 import com.voidsrift.riftflux.offlawn.OffLawnContent;
 import com.voidsrift.riftflux.riftexplorer.RiftExplorerContent;
+import com.voidsrift.riftflux.rpginventory.RPGInventoryContent;
 import com.voidsrift.riftflux.server.CelestialFogEventServerEvents;
 import com.voidsrift.riftflux.spawning.ConfiguredMobSpawns;
 import com.voidsrift.riftflux.spawning.SpawnTypeMobCapHandler;
@@ -48,6 +49,7 @@ import com.voidsrift.riftflux.gokistats.GokiStatsContent;
 import com.voidsrift.riftflux.gravestone.GravestoneContent;
 import com.voidsrift.riftflux.wam.WAMContent;
 import com.voidsrift.riftflux.wheatfield.WheatfieldContent;
+import com.voidsrift.riftflux.wolfarmor.WolfArmourStorageContent;
 import com.voidsrift.riftflux.sparklestone.SparklestoneContent;
 import com.voidsrift.riftflux.util.LegacyRegistryAliasHelper;
 import de.rinonline.korinrpg.Springmain;
@@ -66,6 +68,7 @@ import cpw.mods.fml.common.event.FMLLoadCompleteEvent;
 import cpw.mods.fml.common.event.FMLPostInitializationEvent;
 import cpw.mods.fml.common.event.FMLPreInitializationEvent;
 import cpw.mods.fml.common.event.FMLServerStartingEvent;
+import cpw.mods.fml.common.event.FMLServerStoppingEvent;
 import cpw.mods.fml.common.network.NetworkCheckHandler;
 import cpw.mods.fml.common.registry.GameRegistry;
 import cpw.mods.fml.relauncher.Side;
@@ -97,6 +100,13 @@ public class riftflux {
     @EventHandler
     public void preInit(FMLPreInitializationEvent event) {
         ModConfig.init(event.getSuggestedConfigurationFile());
+        if (ModConfig.enableBetterStorageModule) {
+            net.mcft.copy.betterstorage.BetterStorage.preInit(
+                    event,
+                    proxy.createBetterStorageProxy(),
+                    ModConfig.config
+            );
+        }
         DiversityContent.preInit(event);
         SparklestoneContent.preInit();
         ClaySoldiersMod.preInit(event);
@@ -139,10 +149,15 @@ public class riftflux {
         HeartCrystalContent.preInit(event);
         ArmorOverlayContent.preInit(event);
         LevelUpContent.preInit(event);
+        RPGInventoryContent.preInit(event);
+        WolfArmourStorageContent.preInit(event);
     }
 
     @EventHandler
     public void init(FMLInitializationEvent event) {
+        if (ModConfig.enableBetterStorageModule) {
+            net.mcft.copy.betterstorage.BetterStorage.load(event);
+        }
         ClaySoldiersMod.init(event);
         com.voidsrift.riftflux.net.RFNetwork.init();
         if (Loader.isModLoaded("Waila")) {
@@ -234,12 +249,17 @@ public class riftflux {
         HeartCrystalContent.init(event);
         ArmorOverlayContent.init(event);
         LevelUpContent.init(event);
+        RPGInventoryContent.init(event);
+        WolfArmourStorageContent.init(event);
         ConfiguredMobSpawns.init();
         registerLegacyRegistryAliases();
     }
 
     @EventHandler
     public void postInit(FMLPostInitializationEvent event) {
+        if (ModConfig.enableBetterStorageModule) {
+            net.mcft.copy.betterstorage.BetterStorage.postInit(event);
+        }
         ClaySoldiersMod.postInit(event);
         vortexContent.postInit(event);
         makamys.satchels.Satchels.postInit(event);
@@ -259,6 +279,12 @@ public class riftflux {
         GokiStatsContent.postInit(event);
         RiftExplorerContent.postInit(event);
         DiversityContent.postInit(event);
+        RPGInventoryContent.postInit(event);
+    }
+
+    @EventHandler
+    public void serverStopping(FMLServerStoppingEvent event) {
+        RPGInventoryContent.serverStopping(event);
     }
 
     @EventHandler

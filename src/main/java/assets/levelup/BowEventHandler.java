@@ -14,10 +14,10 @@ package assets.levelup;
 
 import assets.levelup.PlayerExtendedProperties;
 import com.voidsrift.riftflux.ModConfig;
+import com.voidsrift.riftflux.combat.RangedAttackHelper;
 import cpw.mods.fml.common.eventhandler.EventPriority;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import net.minecraft.entity.player.EntityPlayer;
-import net.minecraft.entity.projectile.EntityArrow;
 import net.minecraft.item.EnumAction;
 import net.minecraftforge.event.entity.EntityJoinWorldEvent;
 import net.minecraftforge.event.entity.player.PlayerUseItemEvent;
@@ -30,17 +30,17 @@ public final class BowEventHandler {
 
     @SubscribeEvent(priority=EventPriority.LOW)
     public void onSpawn(EntityJoinWorldEvent event) {
-        if (event.entity instanceof EntityArrow) {
-            int archer;
-            EntityArrow arrow = (EntityArrow)event.entity;
-            if (arrow.shootingEntity instanceof EntityPlayer && (archer = BowEventHandler.getArcherSkill((EntityPlayer)arrow.shootingEntity)) != 0) {
+        EntityPlayer shooter = RangedAttackHelper.getPlayerShooter(event.entity);
+        if (shooter != null) {
+            int archer = BowEventHandler.getArcherSkill(shooter);
+            if (archer != 0) {
                 double multiplier = 1.0D
                         + (double)archer
                         * (double)ModConfig.levelUpArcheryProjectileSpeedPercentPerPoint
                         / 100.0D;
-                arrow.motionX *= multiplier;
-                arrow.motionY *= multiplier;
-                arrow.motionZ *= multiplier;
+                event.entity.motionX *= multiplier;
+                event.entity.motionY *= multiplier;
+                event.entity.motionZ *= multiplier;
             }
         }
     }

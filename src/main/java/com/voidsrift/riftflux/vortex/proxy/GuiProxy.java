@@ -11,10 +11,16 @@ import com.voidsrift.riftflux.furniture.container.ContainerCabinet;
 import com.voidsrift.riftflux.furniture.tileentity.TileEntityBedsideCabinet;
 import com.voidsrift.riftflux.furniture.tileentity.TileEntityCabinet;
 import com.voidsrift.riftflux.riftexplorer.RiftExplorerGuiIds;
+import com.voidsrift.riftflux.wolfarmor.WolfArmourStorageContent;
+import com.attributestudios.wolfarmor.client.gui.GuiWolfInventory;
+import com.attributestudios.wolfarmor.common.inventory.ContainerWolfInventory;
+import com.attributestudios.wolfarmor.entity.passive.WolfArmorCarrier;
 import cpw.mods.fml.common.network.IGuiHandler;
 import gravestone.core.GSGuiHandler;
 import invmod.common.mod_Invasion;
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.passive.EntityWolf;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.world.World;
 import com.voidsrift.riftflux.vortex.client.gui.GuiInventoryGluttonyCharm;
@@ -41,6 +47,8 @@ public class GuiProxy implements IGuiHandler {
    private static final ChesterGuiHandler CHESTER_GUI_HANDLER = new ChesterGuiHandler();
    private static final GSGuiHandler GRAVESTONE_GUI_HANDLER = new GSGuiHandler();
    private static final invmod.common.GuiHandler INVASION_GUI_HANDLER = new invmod.common.GuiHandler();
+   private static final rpgInventory.handlers.GuiHandler RPG_INVENTORY_GUI_HANDLER =
+           new rpgInventory.handlers.GuiHandler();
 
    static {
       Int2ObjectMap<String> claimedIds = new Int2ObjectOpenHashMap<String>();
@@ -53,6 +61,13 @@ public class GuiProxy implements IGuiHandler {
       claimGuiId(claimedIds, FurnitureGuiIds.BEDSIDE_CABINET, "Furniture bedside cabinet");
       claimGuiId(claimedIds, RiftExplorerGuiIds.STUDY_DESK, "Rift Explorer study desk");
       claimGuiId(claimedIds, ChesterContent.GUI_ID, "Chester");
+      if (com.voidsrift.riftflux.ModConfig.enableWolfArmourStorageModule) {
+         claimGuiId(claimedIds, WolfArmourStorageContent.GUI_ID, "Wolf Armour Storage");
+      }
+      if (com.voidsrift.riftflux.ModConfig.enableRpgInventoryModule) {
+         claimGuiId(claimedIds, rpgInventory.handlers.GuiHandler.RPG_INVENTORY_ID, "RPGInventory");
+         claimGuiId(claimedIds, rpgInventory.handlers.GuiHandler.MOLD_FORGE_ID, "RPGInventory mold forge");
+      }
       claimGuiId(claimedIds, GSGuiHandler.GRAVE_INVENTORY_GUI_ID, "Gravestone inventory");
       claimGuiId(claimedIds, GSGuiHandler.ALTAR_GUI_ID, "Gravestone altar");
       if (InvasionContent.isEnabled()) {
@@ -68,6 +83,11 @@ public class GuiProxy implements IGuiHandler {
    }
 
    public Object getServerGuiElement(int id, EntityPlayer player, World world, int x, int y, int z) {
+      if (com.voidsrift.riftflux.ModConfig.enableRpgInventoryModule
+              && (id == rpgInventory.handlers.GuiHandler.RPG_INVENTORY_ID
+              || id == rpgInventory.handlers.GuiHandler.MOLD_FORGE_ID)) {
+         return RPG_INVENTORY_GUI_HANDLER.getServerGuiElement(id, player, world, x, y, z);
+      }
       Object gravestoneGui = GRAVESTONE_GUI_HANDLER.getServerGuiElement(id, player, world, x, y, z);
       if (gravestoneGui != null) {
          return gravestoneGui;
@@ -111,12 +131,27 @@ public class GuiProxy implements IGuiHandler {
       }
       case ChesterContent.GUI_ID:
          return CHESTER_GUI_HANDLER.getServerGuiElement(id, player, world, x, y, z);
+      case WolfArmourStorageContent.GUI_ID: {
+         Entity entity = world.getEntityByID(x);
+         if (!com.voidsrift.riftflux.ModConfig.enableWolfArmourStorageModule
+                 || !(entity instanceof EntityWolf)
+                 || !(entity instanceof WolfArmorCarrier)) {
+            return null;
+         }
+         WolfArmorCarrier carrier = (WolfArmorCarrier) entity;
+         return new ContainerWolfInventory(player.inventory, carrier.wolfarmor$getInventory(), (EntityWolf) entity);
+      }
       default:
          return null;
       }
    }
 
    public Object getClientGuiElement(int id, EntityPlayer player, World world, int x, int y, int z) {
+      if (com.voidsrift.riftflux.ModConfig.enableRpgInventoryModule
+              && (id == rpgInventory.handlers.GuiHandler.RPG_INVENTORY_ID
+              || id == rpgInventory.handlers.GuiHandler.MOLD_FORGE_ID)) {
+         return RPG_INVENTORY_GUI_HANDLER.getClientGuiElement(id, player, world, x, y, z);
+      }
       Object gravestoneGui = GRAVESTONE_GUI_HANDLER.getClientGuiElement(id, player, world, x, y, z);
       if (gravestoneGui != null) {
          return gravestoneGui;
@@ -160,6 +195,16 @@ public class GuiProxy implements IGuiHandler {
       }
       case ChesterContent.GUI_ID:
          return CHESTER_GUI_HANDLER.getClientGuiElement(id, player, world, x, y, z);
+      case WolfArmourStorageContent.GUI_ID: {
+         Entity entity = world.getEntityByID(x);
+         if (!com.voidsrift.riftflux.ModConfig.enableWolfArmourStorageModule
+                 || !(entity instanceof EntityWolf)
+                 || !(entity instanceof WolfArmorCarrier)) {
+            return null;
+         }
+         WolfArmorCarrier carrier = (WolfArmorCarrier) entity;
+         return new GuiWolfInventory(player.inventory, carrier.wolfarmor$getInventory(), (EntityWolf) entity);
+      }
       default:
          return null;
       }

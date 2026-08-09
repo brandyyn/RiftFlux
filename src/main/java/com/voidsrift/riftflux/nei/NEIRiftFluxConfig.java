@@ -104,6 +104,19 @@ public class NEIRiftFluxConfig implements IConfigureNEI {
     @Override
     @Optional.Method(modid = "NotEnoughItems")
     public void loadConfig() {
+        if (com.voidsrift.riftflux.ModConfig.enableRpgInventoryModule) {
+            try {
+                RpgInventoryForgeRecipeHandler handler = new RpgInventoryForgeRecipeHandler();
+                API.registerRecipeHandler(handler);
+                API.registerUsageHandler(handler);
+                if (TerrariaContent.hellForgeBlock != null) {
+                    API.addRecipeCatalyst(new ItemStack(TerrariaContent.hellForgeBlock), handler);
+                }
+                FMLLog.info("[RiftFlux] NEI plugin loaded: RPGInventory Hellforge handler registered.");
+            } catch (Throwable t) {
+                FMLLog.severe("[RiftFlux] Failed to register RPGInventory Hellforge NEI handler: %s", t);
+            }
+        }
         if (com.voidsrift.riftflux.ModConfig.enableClaySoldiersModule) {
             try {
                 ClaySoldiersRecipeHandler handler = new ClaySoldiersRecipeHandler();

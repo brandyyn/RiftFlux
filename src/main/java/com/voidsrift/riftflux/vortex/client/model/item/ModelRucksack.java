@@ -6,6 +6,8 @@ import net.minecraft.entity.Entity;
 import org.lwjgl.opengl.GL11;
 
 public class ModelRucksack extends ModelBiped {
+   private static final float WIDTH_SCALE = 1.01F;
+
    private float red = 1.0F;
    private float green = 1.0F;
    private float blue = 1.0F;
@@ -88,7 +90,10 @@ public class ModelRucksack extends ModelBiped {
    public void render(Entity entity, float limbSwing, float limbSwingAmount, float ageInTicks,
                       float netHeadYaw, float headPitch, float scale) {
       GL11.glColor4f(this.red, this.green, this.blue, 1.0F);
+      GL11.glPushMatrix();
+      GL11.glScalef(WIDTH_SCALE, 1.0F, 1.0F);
       super.render(entity, limbSwing, limbSwingAmount, ageInTicks, netHeadYaw, headPitch, scale);
+      GL11.glPopMatrix();
       GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
    }
 }
