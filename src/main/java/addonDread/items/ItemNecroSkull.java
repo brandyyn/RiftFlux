@@ -95,11 +95,11 @@ extends ItemRpgSword {
         PlayerRpgInventory.get(p);
         ItemStack weapon = p.getCurrentEquippedItem();
         if (RpgInventoryMod.playerHasClass(p, RpgDreadAddon.CLASSNECRO) && entity instanceof IMinion) {
-            if (weapon.getItemDamage() + 2 >= weapon.getMaxDamage()) {
+            if (weapon.getMaxDamage() > 0 && weapon.getItemDamage() + 2 >= weapon.getMaxDamage()) {
                 weapon.damageItem(weapon.getMaxDamage() - weapon.getItemDamage() + 1, (EntityLivingBase)p);
                 p.renderBrokenItemStack(weapon);
                 p.setCurrentItemOrArmor(0, (ItemStack)null);
-            } else {
+            } else if (weapon.getMaxDamage() > 0) {
                 weapon.damageItem(2, (EntityLivingBase)p);
             }
             ((EntityLiving)entity).heal(3.0f);
@@ -108,4 +108,3 @@ extends ItemRpgSword {
         return false;
     }
 }
-

@@ -19,6 +19,8 @@
  */
 package diversity.block;
 
+import com.voidsrift.riftflux.ModConfig;
+import com.voidsrift.riftflux.util.RFPlantContext;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import diversity.suppliers.EnumBlock;
@@ -117,6 +119,12 @@ implements IGrowable {
     }
 
     public boolean canPlaceBlockAt(World world, int x, int y, int z) {
+        if (ModConfig.allowPlantsOnAnyBlock
+                && RFPlantContext.isItemBlockPlacementCall()
+                && RFPlantContext.hasSolidSupportBelow(world, x, y, z)
+                && world.getBlock(x, y, z).isReplaceable(world, x, y, z)) {
+            return true;
+        }
         if (world.getBlock(x, y + 1, z) == Blocks.air && world.getBlock(x, y - 1, z) == EnumBlock.fungal.block) {
             return super.canPlaceBlockAt(world, x, y, z) && this.canBlockStay(world, x, y, z);
         }
@@ -124,11 +132,18 @@ implements IGrowable {
     }
 
     public boolean canBlockStay(World world, int x, int y, int z) {
+        if (ModConfig.allowPlantsOnAnyBlock
+                && RFPlantContext.isPlayerPlaced(world, x, y, z)
+                && RFPlantContext.hasSolidSupportBelow(world, x, y, z)) {
+            return true;
+        }
         if (y < 0 || y >= 256) {
             return false;
         }
         Block block = world.getBlock(x, y - 1, z);
-        return !world.canBlockSeeTheSky(x, y, z) && world.getBlock(x, y - 1, z) == EnumBlock.fungal.block && block.canSustainPlant((IBlockAccess)world, x, y, z, ForgeDirection.UP, (IPlantable)this);
+        return !world.canBlockSeeTheSky(x, y, z)
+                && block == EnumBlock.fungal.block
+                && block.canSustainPlant((IBlockAccess)world, x, y - 1, z, ForgeDirection.UP, (IPlantable)this);
     }
 
     public int idDropped(int par1, Random par2Random, int par3) {
@@ -161,4 +176,3 @@ implements IGrowable {
         return EnumPlantType.Cave;
     }
 }
-

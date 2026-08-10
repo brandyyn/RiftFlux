@@ -2,6 +2,7 @@ package com.voidsrift.riftflux.mixin.early;
 
 import com.voidsrift.riftflux.client.sky.FogDistanceGradientState;
 import com.voidsrift.riftflux.client.sky.SunriseSkyTintHelper;
+import com.voidsrift.riftflux.client.thaumcraft.ThaumcraftBiomeAtmosphere;
 import net.minecraft.block.Block;
 import net.minecraft.block.material.Material;
 import net.minecraft.client.Minecraft;
@@ -47,6 +48,31 @@ public abstract class MixinEntityRenderer_BlackNightFog {
     )
     private void riftflux$applyFinalFogOverride(float partialTicks, CallbackInfo ci) {
         WorldClient world = this.mc == null ? null : this.mc.theWorld;
+        if (this.mc != null
+                && this.mc.renderViewEntity instanceof EntityLivingBase
+                && !this.cloudFog) {
+            EntityLivingBase view = (EntityLivingBase) this.mc.renderViewEntity;
+            Block block = ActiveRenderInfo.getBlockAtEntityViewpoint(world, view, partialTicks);
+            Material material = block == null ? Material.air : block.getMaterial();
+            if (material != Material.water && material != Material.lava) {
+                float[] fogTint = ThaumcraftBiomeAtmosphere.resolveFogColor(
+                        world,
+                        view,
+                        partialTicks,
+                        this.fogColorRed,
+                        this.fogColorGreen,
+                        this.fogColorBlue
+                );
+                if (fogTint != null && fogTint.length >= 3) {
+                    this.fogColorRed = fogTint[0];
+                    this.fogColorGreen = fogTint[1];
+                    this.fogColorBlue = fogTint[2];
+                    riftflux$storeDistanceGradientFogColor(world, partialTicks);
+                    return;
+                }
+            }
+        }
+
         if (SunriseSkyTintHelper.shouldUseBetaStyleBiomeFog(world)
                 && this.mc != null
                 && this.mc.renderViewEntity instanceof EntityLivingBase
@@ -121,6 +147,20 @@ public abstract class MixinEntityRenderer_BlackNightFog {
         float finalGreen = green;
         float finalBlue = blue;
         WorldClient world = this.mc == null ? null : this.mc.theWorld;
+        if (this.mc != null
+                && this.mc.renderViewEntity instanceof EntityLivingBase
+                && !this.cloudFog) {
+            EntityLivingBase view = (EntityLivingBase) this.mc.renderViewEntity;
+            Block block = ActiveRenderInfo.getBlockAtEntityViewpoint(world, view, partialTicks);
+            Material material = block == null ? Material.air : block.getMaterial();
+            if (material != Material.water
+                    && material != Material.lava
+                    && ThaumcraftBiomeAtmosphere.isActive(world, view)) {
+                GL11.glClearColor(this.fogColorRed, this.fogColorGreen, this.fogColorBlue, alpha);
+                return;
+            }
+        }
+
         if (SunriseSkyTintHelper.shouldUseBetaStyleBiomeFog(world)
                 && this.mc != null
                 && this.mc.renderViewEntity instanceof EntityLivingBase

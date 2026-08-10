@@ -23,30 +23,33 @@ import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.world.World;
-import rpgInventory.RpgInventoryMod;
 import rpgInventory.gui.rpginv.PlayerRpgInventory;
 
 public class ItemPetWhistle
 extends Item {
     public ItemStack onItemRightClick(ItemStack whistle, World world, EntityPlayer player) {
-        block21: {
-            PlayerRpgInventory inv = PlayerRpgInventory.get(player);
-            ItemStack stack = inv.getCrystal();
-            if (!world.isRemote && player.ridingEntity == null && RpgInventoryMod.playerHasClass(player, RpgMastersAddon.CLASSBEASTMASTER)) {
-                try {
-                    if (stack == null) break block21;
-                    if (IPet.playersWithActivePets.containsKey(player.getDisplayName())) {
-                        EntityLiving e = (EntityLiving)IPet.playersWithActivePets.get(player.getDisplayName()).getPet();
-                        IPet.playersWithActivePets.remove(player.getDisplayName());
-                        if (e != null && !e.isDead) {
-                            stack = ((IPet)e).writePetToItemStack();
-                            inv.setInventorySlotContents(6, stack);
-                            e.setDead();
-                            return whistle;
-                        }
-                        break block21;
-                    }
-                    switch (stack.getItemDamage()) {
+        if (world.isRemote || player.ridingEntity != null) {
+            return whistle;
+        }
+        PlayerRpgInventory inv = PlayerRpgInventory.get(player);
+        ItemStack stack = inv == null ? null : inv.getCrystal();
+        if (stack == null || stack.getItem() != RpgMastersAddon.crystal) {
+            return whistle;
+        }
+        String ownerName = player.getDisplayName();
+        IPet.PetID activeId = IPet.playersWithActivePets.get(ownerName);
+        if (activeId != null) {
+            IPet activePet = activeId.getPet();
+            IPet.playersWithActivePets.remove(ownerName);
+            if (activePet instanceof EntityLiving && !((EntityLiving)activePet).isDead) {
+                inv.setInventorySlotContents(6, activePet.writePetToItemStack());
+                ((EntityLiving)activePet).setDead();
+                return whistle;
+            }
+        }
+        EntityLiving spawned = null;
+        try {
+            switch (stack.getItemDamage()) {
                         case 1: {
                             BoarPet Boar = new BoarPet(world, player, stack);
                             Boar.setPosition(player.posX, player.posY + 0.5, player.posZ);
@@ -62,8 +65,7 @@ extends Item {
                             catch (Throwable ex) {
                                 // empty catch block
                             }
-                            if (world.isRemote) break;
-                            world.spawnEntityInWorld((Entity)Boar);
+                            spawned = Boar;
                             break;
                         }
                         case 2: {
@@ -71,7 +73,6 @@ extends Item {
                             spider.setPosition(player.posX, player.posY + 0.5, player.posZ);
                             spider.func_152115_b(player.getDisplayName());
                             spider.setTamed(true);
-                            IPet.playersWithActivePets.put(player.getDisplayName(), new IPet.PetID(spider.dimension, spider.getEntityId()));
                             if (stack.stackTagCompound != null) {
                                 spider.setName(stack.stackTagCompound.getString("PetName"));
                                 spider.setLevel(stack.stackTagCompound.getInteger("PetLevel"));
@@ -80,8 +81,7 @@ extends Item {
                                     spider.setHealth(1.0f);
                                 }
                             }
-                            if (world.isRemote) break;
-                            world.spawnEntityInWorld((Entity)spider);
+                            spawned = spider;
                             break;
                         }
                         case 3: {
@@ -99,8 +99,7 @@ extends Item {
                             catch (Throwable ex) {
                                 // empty catch block
                             }
-                            if (world.isRemote) break;
-                            world.spawnEntityInWorld((Entity)bull);
+                            spawned = bull;
                             break;
                         }
                         case 4: {
@@ -108,7 +107,6 @@ extends Item {
                             rooster.setPosition(player.posX, player.posY + 0.5, player.posZ);
                             rooster.func_152115_b(player.getDisplayName());
                             rooster.setTamed(true);
-                            IPet.playersWithActivePets.put(player.getDisplayName(), new IPet.PetID(rooster.dimension, rooster.getEntityId()));
                             if (stack.stackTagCompound != null) {
                                 rooster.setName(stack.stackTagCompound.getString("PetName"));
                                 rooster.setLevel(stack.stackTagCompound.getInteger("PetLevel"));
@@ -117,16 +115,16 @@ extends Item {
                                     rooster.setHealth(1.0f);
                                 }
                             }
-                            if (world.isRemote) break;
-                            world.spawnEntityInWorld((Entity)rooster);
+                            spawned = rooster;
+                            break;
                         }
-                    }
-                    inv.setInventorySlotContents(6, stack);
-                }
-                catch (Throwable ex) {
-                    ex.printStackTrace();
-                }
+                        default: return whistle;
             }
+            if (spawned != null && world.spawnEntityInWorld((Entity)spawned)) {
+                IPet.playersWithActivePets.put(ownerName, new IPet.PetID(spawned.dimension, spawned.getEntityId()));
+            }
+        } catch (Throwable ex) {
+            ex.printStackTrace();
         }
         return whistle;
     }

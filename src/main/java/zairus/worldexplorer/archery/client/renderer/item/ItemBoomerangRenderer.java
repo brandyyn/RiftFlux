@@ -57,6 +57,13 @@ implements IItemRenderer {
         }
         Item item = stack.getItem();
         if (type.equals((Object)IItemRenderer.ItemRenderType.INVENTORY)) {
+            boolean lightingEnabled = GL11.glIsEnabled(GL11.GL_LIGHTING);
+            boolean alphaTestEnabled = GL11.glIsEnabled(GL11.GL_ALPHA_TEST);
+            boolean blendEnabled = GL11.glIsEnabled(GL11.GL_BLEND);
+            boolean depthMask = GL11.glGetBoolean(GL11.GL_DEPTH_WRITEMASK);
+            int depthFunc = GL11.glGetInteger(GL11.GL_DEPTH_FUNC);
+            int blendSource = GL11.glGetInteger(GL11.GL_BLEND_SRC);
+            int blendDestination = GL11.glGetInteger(GL11.GL_BLEND_DST);
             GL11.glDisable((int)2896);
             int color = item.getColorFromItemStack(stack, 0);
             IIcon icon = stack.getItem().getIcon(stack, 0);
@@ -114,7 +121,13 @@ implements IItemRenderer {
                 GL11.glDepthFunc((int)515);
                 GL11.glPopMatrix();
             }
-            GL11.glEnable((int)2896);
+            setEnabled(GL11.GL_LIGHTING, lightingEnabled);
+            setEnabled(GL11.GL_ALPHA_TEST, alphaTestEnabled);
+            setEnabled(GL11.GL_BLEND, blendEnabled);
+            GL11.glDepthMask(depthMask);
+            GL11.glDepthFunc(depthFunc);
+            GL11.glBlendFunc(blendSource, blendDestination);
+            GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
         } else if (type.equals((Object)IItemRenderer.ItemRenderType.ENTITY)) {
             GL11.glTranslatef((float)-0.5f, (float)-0.25f, (float)0.04f);
             GL11.glPushMatrix();
@@ -225,5 +238,12 @@ implements IItemRenderer {
             tessellator.draw();
         }
     }
-}
 
+    private static void setEnabled(int capability, boolean enabled) {
+        if (enabled) {
+            GL11.glEnable(capability);
+        } else {
+            GL11.glDisable(capability);
+        }
+    }
+}

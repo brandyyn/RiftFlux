@@ -6,6 +6,8 @@ import codechicken.nei.recipe.TemplateRecipeHandler;
 import java.awt.Rectangle;
 import java.util.ArrayList;
 import java.util.List;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.ScaledResolution;
 import net.minecraft.client.gui.inventory.GuiContainer;
 import net.minecraft.init.Items;
 import net.minecraft.item.ItemStack;
@@ -13,12 +15,18 @@ import net.minecraftforge.oredict.OreDictionary;
 import org.lwjgl.opengl.GL11;
 import rpgInventory.block.te.MoldRecipes;
 import rpgInventory.block.te.GuiMF;
+import com.voidsrift.riftflux.ModConfig;
 
 public class RpgInventoryForgeRecipeHandler extends TemplateRecipeHandler {
     private static final String ID = "rpginventory.hellforge";
 
     @Override
     public String getRecipeName() {
+        return "Hellforge";
+    }
+
+    @Override
+    public String getRecipeTabName() {
         return "Hellforge";
     }
 
@@ -49,9 +57,17 @@ public class RpgInventoryForgeRecipeHandler extends TemplateRecipeHandler {
 
     @Override
     public void drawBackground(int recipe) {
+        int color = 0xFF000000 | ModConfig.rpgInventoryHellforgeGuiColor;
+        Minecraft minecraft = Minecraft.getMinecraft();
+        int pageHeight = new ScaledResolution(
+                minecraft, minecraft.displayWidth, minecraft.displayHeight).getScaledHeight();
+        GuiDraw.drawRect(0, 0, 166, pageHeight, color);
         GuiDraw.changeTexture(getGuiTexture());
-        GL11.glColor4f(0.72F, 0.28F, 0.28F, 1.0F);
-        GuiDraw.drawTexturedModalRect(-5, 0, 0, 0, 176, 84);
+        int tint = ModConfig.rpgInventoryHellforgeGuiColor;
+        GL11.glColor4f((float)(tint >> 16 & 255) / 255.0F,
+                (float)(tint >> 8 & 255) / 255.0F,
+                (float)(tint & 255) / 255.0F, 1.0F);
+        GuiDraw.drawTexturedModalRect(0, 0, 5, 0, 166, 84);
         GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
     }
 

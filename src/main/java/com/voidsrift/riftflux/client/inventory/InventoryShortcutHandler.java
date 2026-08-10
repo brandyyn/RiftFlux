@@ -8,6 +8,8 @@ import com.voidsrift.riftflux.ModConfig;
 import com.voidsrift.riftflux.client.photomode.IsometricPhotoModeController;
 import com.voidsrift.riftflux.gokistats.GokiStatsContent;
 import com.voidsrift.riftflux.levelup.LevelUpContent;
+import com.voidsrift.riftflux.client.pets.GuiPetRoster;
+import com.voidsrift.riftflux.mixin.accessor.GuiContainerAccessor;
 import com.voidsrift.riftflux.mixin.accessor.GuiScreenAccessor;
 import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.common.Loader;
@@ -32,6 +34,7 @@ public final class InventoryShortcutHandler {
     private static final int GOKI_STATS_BUTTON_ID = 0x524601;
     private static final int LEVEL_UP_BUTTON_ID = 0x524602;
     private static final int WAYPOINTS_BUTTON_ID = 0x524603;
+    private static final int PET_ROSTER_BUTTON_ID = 0x524604;
     private static boolean bootstrapped;
     private long lastConfigCheckMillis;
     private long lastConfigModified = CONFIG_FILE.lastModified();
@@ -129,6 +132,9 @@ public final class InventoryShortcutHandler {
             case WAYPOINTS:
                 XaeroWaypointsShortcut.open(event.gui);
                 break;
+            case PET_ROSTER:
+                Minecraft.getMinecraft().displayGuiScreen(new GuiPetRoster(event.gui));
+                break;
             default:
                 break;
         }
@@ -180,6 +186,7 @@ public final class InventoryShortcutHandler {
     }
 
     private static void syncButtons(GuiScreen gui, List buttonList) {
+        GuiContainerAccessor inventory = (GuiContainerAccessor) gui;
         syncButton(
                 buttonList,
                 PHOTO_MODE_BUTTON_ID,
@@ -211,6 +218,14 @@ public final class InventoryShortcutHandler {
                 gui.height / 2 + ModConfig.inventoryWaypointsIconY,
                 ModConfig.inventoryWaypointsIconEnabled && Loader.isModLoaded("XaeroMinimap"),
                 InventoryShortcutButton.Shortcut.WAYPOINTS
+        );
+        syncButton(
+                buttonList,
+                PET_ROSTER_BUTTON_ID,
+                inventory.getGuiLeft() + inventory.getXSize() - InventoryShortcutButton.PET_ROSTER_SIZE - 21,
+                inventory.getGuiTop() + 5,
+                ModConfig.inventoryPetRosterIconEnabled && ModConfig.enablePetRosterSystem,
+                InventoryShortcutButton.Shortcut.PET_ROSTER
         );
     }
 

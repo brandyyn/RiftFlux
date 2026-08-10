@@ -18,6 +18,8 @@
  */
 package diversity.block;
 
+import com.voidsrift.riftflux.ModConfig;
+import com.voidsrift.riftflux.util.RFPlantContext;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import diversity.suppliers.EnumBlock;
@@ -123,10 +125,21 @@ implements IGrowable {
     }
 
     public boolean canPlaceBlockAt(World world, int x, int y, int z) {
+        if (ModConfig.allowPlantsOnAnyBlock
+                && RFPlantContext.isItemBlockPlacementCall()
+                && RFPlantContext.hasSolidSupportBelow(world, x, y, z)
+                && world.getBlock(x, y, z).isReplaceable(world, x, y, z)) {
+            return true;
+        }
         return super.canPlaceBlockAt(world, x, y, z) && this.canBlockStay(world, x, y, z);
     }
 
     public boolean canBlockStay(World world, int x, int y, int z) {
+        if (ModConfig.allowPlantsOnAnyBlock
+                && RFPlantContext.isPlayerPlaced(world, x, y, z)
+                && RFPlantContext.hasSolidSupportBelow(world, x, y, z)) {
+            return true;
+        }
         if (y >= 0 && y < 256) {
             Block block = world.getBlock(x, y - 1, z);
             return !world.canBlockSeeTheSky(x, y, z) && block.equals(EnumBlock.fungal.block) && block.canSustainPlant((IBlockAccess)world, x, y - 1, z, ForgeDirection.UP, (IPlantable)this);
@@ -156,4 +169,3 @@ implements IGrowable {
         return EnumPlantType.Cave;
     }
 }
-

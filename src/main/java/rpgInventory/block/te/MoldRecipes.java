@@ -27,12 +27,20 @@ public final class MoldRecipes {
     }
 
     private static final List<Recipe> RECIPES = new ArrayList<Recipe>();
+    private static final List<ItemStack> CATALYST_ITEMS = new ArrayList<ItemStack>();
 
     private MoldRecipes() {
     }
 
     public static void clear() {
         RECIPES.clear();
+        CATALYST_ITEMS.clear();
+    }
+
+    public static void addCatalystItem(ItemStack stack) {
+        if (stack != null) {
+            CATALYST_ITEMS.add(stack.copy());
+        }
     }
 
     public static void addRecipe(ItemStack mold, ItemStack ingredient, ItemStack catalyst, ItemStack output) {
@@ -64,6 +72,14 @@ public final class MoldRecipes {
     }
 
     public static boolean isCatalyst(ItemStack stack) {
+        if (!CATALYST_ITEMS.isEmpty()) {
+            for (ItemStack expected : CATALYST_ITEMS) {
+                if (matches(expected, stack)) {
+                    return true;
+                }
+            }
+            return false;
+        }
         return matchesAny(stack, 2);
     }
 

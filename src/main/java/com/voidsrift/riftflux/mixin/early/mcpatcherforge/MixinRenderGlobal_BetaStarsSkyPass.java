@@ -2,6 +2,7 @@ package com.voidsrift.riftflux.mixin.early.mcpatcherforge;
 
 import com.voidsrift.riftflux.ModConfig;
 import com.voidsrift.riftflux.client.sky.BetaStarsRenderHelper;
+import com.voidsrift.riftflux.client.sky.StarColorEventHelper;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.RenderGlobal;
 import org.lwjgl.opengl.GL11;
@@ -33,7 +34,12 @@ public abstract class MixinRenderGlobal_BetaStarsSkyPass {
             at = @At(value = "INVOKE", target = "Lorg/lwjgl/opengl/GL11;glCallList(I)V", remap = false)
     )
     private void riftflux$renderDynamicBetaStars(int listId) {
-        if (!ModConfig.betaStarsEnabled || listId != starGLCallList) {
+        if (listId != starGLCallList) {
+            GL11.glCallList(listId);
+            return;
+        }
+        if (!ModConfig.betaStarsEnabled) {
+            riftflux$applyVanillaStarColor();
             GL11.glCallList(listId);
             return;
         }
@@ -41,6 +47,23 @@ public abstract class MixinRenderGlobal_BetaStarsSkyPass {
             return;
         }
         riftflux$renderBetaStarsInCurrentSkyMatrix(riftflux$currentSkyPartialTicks);
+    }
+
+    private void riftflux$applyVanillaStarColor() {
+        if (!ModConfig.celestialStarColorEvents) {
+            return;
+        }
+        Minecraft mc = Minecraft.getMinecraft();
+        if (mc == null || mc.theWorld == null) {
+            return;
+        }
+        float brightness = mc.theWorld.getStarBrightness(riftflux$currentSkyPartialTicks)
+                * (1.0F - mc.theWorld.getRainStrength(riftflux$currentSkyPartialTicks));
+        int color = StarColorEventHelper.resolveCurrentColor(mc);
+        float red = brightness * (float) (color >> 16 & 255) / 255.0F;
+        float green = brightness * (float) (color >> 8 & 255) / 255.0F;
+        float blue = brightness * (float) (color & 255) / 255.0F;
+        GL11.glColor4f(red, green, blue, brightness);
     }
 
     private void riftflux$renderBetaStarsInCurrentSkyMatrix(float partialTicks) {

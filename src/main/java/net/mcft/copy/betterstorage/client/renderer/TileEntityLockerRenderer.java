@@ -30,6 +30,7 @@ public class TileEntityLockerRenderer extends TileEntitySpecialRenderer {
 		int index = (locker.mirror ? 1 : 0);
 		ModelLocker model = (large ? largeLockerModel : lockerModel);
 		bindTexture(locker.getResource());
+		boolean rescaleNormalEnabled = GL11.glIsEnabled(GL12.GL_RESCALE_NORMAL);
 		
 		GL11.glPushMatrix();
 		GL11.glEnable(GL12.GL_RESCALE_NORMAL);
@@ -62,7 +63,8 @@ public class TileEntityLockerRenderer extends TileEntitySpecialRenderer {
 			a.getRenderer().render(a, partialTicks);
 		}
 		
-		GL11.glDisable(GL12.GL_RESCALE_NORMAL);
+		if (rescaleNormalEnabled) GL11.glEnable(GL12.GL_RESCALE_NORMAL);
+		else GL11.glDisable(GL12.GL_RESCALE_NORMAL);
 		GL11.glPopMatrix();
 		
 	}

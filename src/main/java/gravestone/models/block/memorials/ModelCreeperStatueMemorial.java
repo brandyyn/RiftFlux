@@ -10,6 +10,7 @@ import net.minecraft.client.model.ModelRenderer;
 import net.minecraft.util.MathHelper;
 import net.minecraft.util.ResourceLocation;
 import org.lwjgl.opengl.GL11;
+import org.lwjgl.opengl.GL14;
 
 @SideOnly(Side.CLIENT)
 public class ModelCreeperStatueMemorial extends ModelMemorial {
@@ -90,6 +91,13 @@ public class ModelCreeperStatueMemorial extends ModelMemorial {
 
    private void renderCreeperCharging() {
       double elapsedSeconds = GSGlintAnimation.getElapsedSeconds();
+      boolean lightingEnabled = GL11.glIsEnabled(GL11.GL_LIGHTING);
+      boolean blendEnabled = GL11.glIsEnabled(GL11.GL_BLEND);
+      boolean depthMask = GL11.glGetBoolean(GL11.GL_DEPTH_WRITEMASK);
+      int depthFunc = GL11.glGetInteger(GL11.GL_DEPTH_FUNC);
+      int blendSource = GL11.glGetInteger(GL11.GL_BLEND_SRC);
+      int blendDestination = GL11.glGetInteger(GL11.GL_BLEND_DST);
+      int blendEquation = GL11.glGetInteger(GL14.GL_BLEND_EQUATION);
       float scale = 1.2F;
       float f4 = 0.5F;
       GL11.glTranslated(0.0D, -0.5D, 0.0D);
@@ -98,7 +106,8 @@ public class ModelCreeperStatueMemorial extends ModelMemorial {
       GL11.glEnable(3042);
       GL11.glDepthMask(true);
       GL11.glBlendFunc(768, 1);
-      GL11.glMatrixMode(5890);
+      GL11.glMatrixMode(GL11.GL_TEXTURE);
+      GL11.glPushMatrix();
 
       for(int var21 = 0; var21 < 3; ++var21) {
          GL11.glLoadIdentity();
@@ -107,14 +116,25 @@ public class ModelCreeperStatueMemorial extends ModelMemorial {
          this.renderCreeper();
       }
 
-      GL11.glMatrixMode(5890);
-      GL11.glLoadIdentity();
-      GL11.glMatrixMode(5888);
-      GL11.glEnable(2896);
-      GL11.glDisable(3042);
-      GL11.glDepthFunc(515);
-      GL11.glBlendFunc(1, 1);
+      GL11.glMatrixMode(GL11.GL_TEXTURE);
+      GL11.glPopMatrix();
+      GL11.glMatrixMode(GL11.GL_MODELVIEW);
+      setEnabled(GL11.GL_LIGHTING, lightingEnabled);
+      setEnabled(GL11.GL_BLEND, blendEnabled);
+      GL11.glDepthMask(depthMask);
+      GL11.glDepthFunc(depthFunc);
+      GL11.glBlendFunc(blendSource, blendDestination);
+      GL14.glBlendEquation(blendEquation);
+      GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
       GL11.glTranslated(0.0D, -0.19D, 0.0D);
+   }
+
+   private static void setEnabled(int capability, boolean enabled) {
+      if (enabled) {
+         GL11.glEnable(capability);
+      } else {
+         GL11.glDisable(capability);
+      }
    }
 
    public void setPedestalTexture(ResourceLocation texture) {

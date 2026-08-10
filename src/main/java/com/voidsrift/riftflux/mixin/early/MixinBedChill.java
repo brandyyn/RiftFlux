@@ -1,6 +1,7 @@
 package com.voidsrift.riftflux.mixin.early;
 
 import com.voidsrift.riftflux.ModConfig;
+import com.voidsrift.riftflux.chronos.ChronosClock;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.world.World;
@@ -30,7 +31,8 @@ public final class MixinBedChill {
     public static abstract class NoSleepSkip {
         @Inject(method = "areAllPlayersAsleep()Z", at = @At("HEAD"), cancellable = true)
         private void riftflux$neverSkip(CallbackInfoReturnable<Boolean> cir) {
-            if (ModConfig.enableBedChill) {
+            WorldServer world = (WorldServer) (Object) this;
+            if (ModConfig.enableBedChill || ChronosClock.isDimensionControlled(world.provider.dimensionId)) {
                 cir.setReturnValue(false);
             }
         }

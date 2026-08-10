@@ -82,13 +82,13 @@ public class BlockHellForge extends BlockTerraModel {
         }
         int facing = world.getBlockMetadata(x, y, z);
         double px = x + 0.5D;
-        double py = y + random.nextFloat() * 0.375D;
+        double py = y + 0.48D + random.nextFloat() * 0.22D;
         double pz = z + 0.5D;
         double sideOffset = random.nextFloat() * 0.6D - 0.3D;
-        if (facing == 4) px -= 0.52D;
-        else if (facing == 5) px += 0.52D;
-        else if (facing == 2) pz -= 0.52D;
-        else pz += 0.52D;
+        if (facing == 4) px -= 0.34D;
+        else if (facing == 5) px += 0.34D;
+        else if (facing == 2) pz -= 0.34D;
+        else pz += 0.34D;
         if (facing == 4 || facing == 5) pz += sideOffset;
         else px += sideOffset;
         world.spawnParticle("smoke", px, py, pz, 0.0D, 0.0D, 0.0D);

@@ -42,7 +42,7 @@ item.moldNeck.name=Necklace Mold
 item.moldGlove.name=Glove Mold
 
 #block
-tile.MoldForge.name=Jewel Forge
+tile.MoldForge.name=Hellforge
 
 #armor materials
 item.n.leather.name=Necromancer Leather

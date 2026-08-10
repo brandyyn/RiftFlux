@@ -1,0 +1,420 @@
+package com.voidsrift.riftflux.pets;
+
+import com.voidsrift.riftflux.ModConfig;
+import com.voidsrift.riftflux.Constants;
+import com.voidsrift.riftflux.avatar.appa.EntityBison;
+import cpw.mods.fml.relauncher.Side;
+import cpw.mods.fml.relauncher.SideOnly;
+import java.util.List;
+import java.util.UUID;
+import net.minecraft.client.renderer.texture.IIconRegister;
+import net.minecraft.creativetab.CreativeTabs;
+import net.minecraft.entity.EntityLivingBase;
+import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.entity.player.EntityPlayerMP;
+import net.minecraft.item.EnumAction;
+import net.minecraft.item.Item;
+import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.util.ChatComponentText;
+import net.minecraft.util.EnumChatFormatting;
+import net.minecraft.util.IIcon;
+import net.minecraft.util.StatCollector;
+import net.minecraft.world.World;
+
+public class ItemPetOcarina extends Item {
+    public static final String TAG_OCARINA_ID_MOST = "RiftFluxOcarinaIdMost";
+    public static final String TAG_OCARINA_ID_LEAST = "RiftFluxOcarinaIdLeast";
+    public static final String TAG_PET_MOST = "RiftFluxLinkedPetMost";
+    public static final String TAG_PET_LEAST = "RiftFluxLinkedPetLeast";
+    public static final String TAG_PET_NAME = "RiftFluxLinkedPetName";
+    private static final String TAG_USE_ACTION = "RiftFluxOcarinaUseAction";
+    private static final String ACTION_SUMMON = "summon";
+    private static final String ACTION_HOME = "home";
+    private static final int USE_TICKS = 30;
+    private static final int MAX_USE_DURATION = 72000;
+    private static final String[] VARIANT_NAMES = {
+            "ocarina", "white_ocarina", "orange_ocarina", "magenta_ocarina", "light_blue_ocarina",
+            "yellow_ocarina", "lime_ocarina", "pink_ocarina", "gray_ocarina", "light_gray_ocarina",
+            "cyan_ocarina", "purple_ocarina", "blue_ocarina", "brown_ocarina", "green_ocarina",
+            "red_ocarina", "black_ocarina"
+    };
+    private static final EnumChatFormatting[] VARIANT_COLORS = {
+            EnumChatFormatting.WHITE,
+            EnumChatFormatting.WHITE,
+            EnumChatFormatting.GOLD,
+            EnumChatFormatting.LIGHT_PURPLE,
+            EnumChatFormatting.AQUA,
+            EnumChatFormatting.YELLOW,
+            EnumChatFormatting.GREEN,
+            EnumChatFormatting.LIGHT_PURPLE,
+            EnumChatFormatting.DARK_GRAY,
+            EnumChatFormatting.GRAY,
+            EnumChatFormatting.DARK_AQUA,
+            EnumChatFormatting.DARK_PURPLE,
+            EnumChatFormatting.BLUE,
+            EnumChatFormatting.GOLD,
+            EnumChatFormatting.DARK_GREEN,
+            EnumChatFormatting.RED,
+            EnumChatFormatting.DARK_RED
+    };
+    private final IIcon[] icons = new IIcon[VARIANT_NAMES.length];
+
+    public ItemPetOcarina() {
+        this.setUnlocalizedName("riftflux.ocarina");
+        this.setMaxStackSize(1);
+        this.setHasSubtypes(true);
+        this.setMaxDamage(0);
+        this.setCreativeTab(CreativeTabs.tabTools);
+    }
+
+    @Override
+    @SideOnly(Side.CLIENT)
+    public void registerIcons(IIconRegister register) {
+        for (int i = 0; i < VARIANT_NAMES.length; ++i) {
+            this.icons[i] = register.registerIcon(Constants.MODID + ":pets/" + VARIANT_NAMES[i]);
+        }
+        this.itemIcon = this.icons[0];
+    }
+
+    @Override
+    @SideOnly(Side.CLIENT)
+    public IIcon getIconFromDamage(int damage) {
+        return this.icons[clampVariant(damage)];
+    }
+
+    @Override
+    public String getUnlocalizedName(ItemStack stack) {
+        return "item.riftflux." + VARIANT_NAMES[clampVariant(stack == null ? 0 : stack.getItemDamage())];
+    }
+
+    @Override
+    public String getItemStackDisplayName(ItemStack stack) {
+        String base = StatCollector.translateToLocal(this.getUnlocalizedName(stack) + ".name");
+        String petName = getLinkedPetName(stack);
+        String displayName = petName.isEmpty() ? base : base + " - " + petName;
+        int variant = clampVariant(stack == null ? 0 : stack.getItemDamage());
+        return VARIANT_COLORS[variant] + displayName + EnumChatFormatting.RESET;
+    }
+
+    @Override
+    @SideOnly(Side.CLIENT)
+    public void getSubItems(Item item, CreativeTabs tab, List list) {
+        for (int i = 0; i < VARIANT_NAMES.length; ++i) {
+            list.add(new ItemStack(item, 1, i));
+        }
+    }
+
+    @Override
+    public void onCreated(ItemStack stack, World world, EntityPlayer player) {
+        ensureIdentity(stack);
+    }
+
+    @Override
+    public ItemStack onItemRightClick(ItemStack stack, World world, EntityPlayer player) {
+        if (getLinkedPetUuid(stack) == null) {
+            if (!world.isRemote) {
+                player.addChatMessage(new ChatComponentText("This " + getBondItemName() + " is not linked to a pet."));
+            }
+            return stack;
+        }
+        beginUse(stack, world, player, ACTION_SUMMON);
+        return stack;
+    }
+
+    @Override
+    public boolean itemInteractionForEntity(ItemStack stack, EntityPlayer player, EntityLivingBase target) {
+        return handlePetInteraction(stack, player, target);
+    }
+
+    public boolean handlePetInteraction(ItemStack stack, EntityPlayer player, EntityLivingBase target) {
+        if (player == null || target == null || player.worldObj == null) {
+            return false;
+        }
+        UUID linkedPet = getLinkedPetUuid(stack);
+        if (player.isSneaking()) {
+            if (linkedPet != null
+                    && linkedPet.equals(target.getUniqueID())
+                    && PetRosterService.isOwnedBy(target, player)) {
+                beginUse(stack, player.worldObj, player, ACTION_HOME);
+                return true;
+            }
+            if (!player.worldObj.isRemote) {
+                bind(stack, player, target);
+            }
+            return true;
+        }
+        return false;
+    }
+
+    @Override
+    public boolean onItemUse(
+            ItemStack stack,
+            EntityPlayer player,
+            World world,
+            int x,
+            int y,
+            int z,
+            int side,
+            float hitX,
+            float hitY,
+            float hitZ
+    ) {
+        if (!player.isSneaking()) {
+            return false;
+        }
+        if (!world.isRemote) {
+            handleHomeConfirmation(stack, player, world, x, y, z);
+        }
+        return true;
+    }
+
+    @Override
+    public int getMaxItemUseDuration(ItemStack stack) {
+        return MAX_USE_DURATION;
+    }
+
+    @Override
+    public EnumAction getItemUseAction(ItemStack stack) {
+        return EnumAction.bow;
+    }
+
+    @Override
+    public void onUsingTick(ItemStack stack, EntityPlayer player, int count) {
+        if (player.worldObj.isRemote) {
+            return;
+        }
+        if (count != MAX_USE_DURATION - USE_TICKS) {
+            return;
+        }
+        NBTTagCompound tag = stack.getTagCompound();
+        String action = tag == null ? "" : tag.getString(TAG_USE_ACTION);
+        UUID petUuid = getLinkedPetUuid(stack);
+        if (!(player instanceof EntityPlayerMP) || petUuid == null) {
+            clearUseAction(stack);
+            return;
+        }
+        PetRosterData data = PetRosterData.get(player.worldObj);
+        PetRosterEntry entry = data == null ? null : data.get(petUuid);
+        boolean success = false;
+        if (ACTION_SUMMON.equals(action)) {
+            success = PetRosterService.summon((EntityPlayerMP) player, entry);
+        } else if (ACTION_HOME.equals(action)) {
+            success = PetRosterService.sendHome((EntityPlayerMP) player, entry);
+        }
+        if (!success) {
+            player.addChatMessage(new ChatComponentText("Unable to teleport " + getLinkedPetName(stack) + "."));
+        }
+        clearUseAction(stack);
+    }
+
+    @Override
+    public void onPlayerStoppedUsing(ItemStack stack, World world, EntityPlayer player, int timeLeft) {
+        if (!world.isRemote) {
+            clearUseAction(stack);
+        }
+    }
+
+    @Override
+    @SideOnly(Side.CLIENT)
+    public boolean hasEffect(ItemStack stack, int pass) {
+        return false;
+    }
+
+    @Override
+    @SideOnly(Side.CLIENT)
+    public void addInformation(ItemStack stack, EntityPlayer player, List tooltip, boolean advanced) {
+        UUID linked = getLinkedPetUuid(stack);
+        if (linked != null) {
+            tooltip.add(EnumChatFormatting.AQUA + getLinkedPetName(stack));
+        }
+        tooltip.add(EnumChatFormatting.GRAY + "Crouch right-click pet to bond");
+        if (linked != null) {
+            tooltip.add(EnumChatFormatting.GRAY + "Hold right-click: call pet");
+            tooltip.add(EnumChatFormatting.GRAY + "Crouch and hold right-click pet: send home");
+            tooltip.add(EnumChatFormatting.GRAY + "Sneak-right-click block twice: set home");
+        }
+    }
+
+    public static UUID getLinkedPetUuid(ItemStack stack) {
+        if (stack == null || !(stack.getItem() instanceof ItemPetOcarina) || !stack.hasTagCompound()) {
+            return null;
+        }
+        NBTTagCompound tag = stack.getTagCompound();
+        return tag.hasKey(TAG_PET_MOST) && tag.hasKey(TAG_PET_LEAST)
+                ? new UUID(tag.getLong(TAG_PET_MOST), tag.getLong(TAG_PET_LEAST))
+                : null;
+    }
+
+    public static boolean playerHasOcarinaFor(EntityPlayer player, UUID petUuid) {
+        if (player == null || petUuid == null || player.inventory == null) {
+            return false;
+        }
+        for (ItemStack stack : player.inventory.mainInventory) {
+            if (petUuid.equals(getLinkedPetUuid(stack))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public static boolean playerHasTeleportItemFor(EntityPlayer player, PetRosterEntry entry) {
+        if (player == null || entry == null || entry.petUuid == null || player.inventory == null) {
+            return false;
+        }
+        boolean appa = PetRosterService.isAppa(entry);
+        for (ItemStack stack : player.inventory.mainInventory) {
+            if (stack == null || !entry.petUuid.equals(getLinkedPetUuid(stack))) {
+                continue;
+            }
+            if (appa == (stack.getItem() instanceof com.voidsrift.riftflux.avatar.appa.ItemAppaWhistle)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public static void updateLinkedPetName(EntityPlayer player, UUID petUuid, String name) {
+        if (player == null || player.inventory == null || petUuid == null || name == null) {
+            return;
+        }
+        for (ItemStack stack : player.inventory.mainInventory) {
+            if (petUuid.equals(getLinkedPetUuid(stack))) {
+                getOrCreateTag(stack).setString(TAG_PET_NAME, name);
+            }
+        }
+    }
+
+    protected boolean canBondTo(EntityLivingBase target) {
+        return !(target instanceof EntityBison);
+    }
+
+    protected String getBondItemName() {
+        return "ocarina";
+    }
+
+    private void bind(ItemStack stack, EntityPlayer player, EntityLivingBase target) {
+        if (!PetRosterService.isOwnedBy(target, player) || !PetRosterService.isOwnedPet(target)) {
+            player.addChatMessage(new ChatComponentText("You can only link your own tamed pet."));
+            return;
+        }
+        if (!canBondTo(target)) {
+            player.addChatMessage(new ChatComponentText("Appa can only bond with an Appa Whistle."));
+            return;
+        }
+        PetRosterEntry entry = PetRosterService.track(target);
+        if (entry == null) {
+            return;
+        }
+        ensureIdentity(stack);
+        NBTTagCompound tag = getOrCreateTag(stack);
+        tag.setLong(TAG_PET_MOST, entry.petUuid.getMostSignificantBits());
+        tag.setLong(TAG_PET_LEAST, entry.petUuid.getLeastSignificantBits());
+        tag.setString(TAG_PET_NAME, entry.name);
+        player.addChatMessage(new ChatComponentText(capitalize(getBondItemName()) + " linked to " + entry.name + "."));
+        player.swingItem();
+    }
+
+    private static void beginUse(ItemStack stack, World world, EntityPlayer player, String action) {
+        if (player.isUsingItem()) {
+            return;
+        }
+        if (!world.isRemote) {
+            getOrCreateTag(stack).setString(TAG_USE_ACTION, action);
+            world.playSoundAtEntity(player, Constants.MODID + ":ocarina", 0.7F, 1.0F);
+        }
+        player.setItemInUse(stack, MAX_USE_DURATION);
+    }
+
+    public static void playTeleportSound(EntityPlayer player) {
+        if (player != null && player.worldObj != null && !player.worldObj.isRemote) {
+            player.worldObj.playSoundAtEntity(player, Constants.MODID + ":ocarina", 0.7F, 1.0F);
+        }
+    }
+
+    private void handleHomeConfirmation(ItemStack stack, EntityPlayer player, World world, int x, int y, int z) {
+        UUID petUuid = getLinkedPetUuid(stack);
+        if (petUuid == null) {
+            player.addChatMessage(new ChatComponentText("This " + getBondItemName() + " is not linked to a pet."));
+            return;
+        }
+        PetRosterData data = PetRosterData.get(world);
+        PetRosterEntry entry = data == null ? null : data.get(petUuid);
+        if (entry == null || !PetRosterService.owns(player, entry)) {
+            player.addChatMessage(new ChatComponentText("Linked pet is not in your roster."));
+            return;
+        }
+        NBTTagCompound pending = player.getEntityData();
+        long now = world.getTotalWorldTime();
+        boolean same = pending.getLong("RiftFluxHomePetMost") == petUuid.getMostSignificantBits()
+                && pending.getLong("RiftFluxHomePetLeast") == petUuid.getLeastSignificantBits()
+                && pending.getInteger("RiftFluxHomeDimension") == player.dimension
+                && pending.getInteger("RiftFluxHomeX") == x
+                && pending.getInteger("RiftFluxHomeY") == y
+                && pending.getInteger("RiftFluxHomeZ") == z
+                && pending.getLong("RiftFluxHomeExpires") >= now;
+        if (same) {
+            PetRosterService.setHome(player, entry, player.dimension, x, y, z);
+            clearPendingHome(pending);
+            player.addChatMessage(new ChatComponentText(entry.name + "'s home has been set."));
+            player.swingItem();
+            return;
+        }
+        pending.setLong("RiftFluxHomePetMost", petUuid.getMostSignificantBits());
+        pending.setLong("RiftFluxHomePetLeast", petUuid.getLeastSignificantBits());
+        pending.setInteger("RiftFluxHomeDimension", player.dimension);
+        pending.setInteger("RiftFluxHomeX", x);
+        pending.setInteger("RiftFluxHomeY", y);
+        pending.setInteger("RiftFluxHomeZ", z);
+        pending.setLong("RiftFluxHomeExpires", now + Math.max(1, ModConfig.petHomeConfirmationSeconds) * 20L);
+        player.addChatMessage(new ChatComponentText(
+                "Are you sure you want to set this as " + entry.name + "'s home? Sneak-right-click this block again to confirm."
+        ));
+    }
+
+    private static void clearPendingHome(NBTTagCompound tag) {
+        tag.removeTag("RiftFluxHomePetMost");
+        tag.removeTag("RiftFluxHomePetLeast");
+        tag.removeTag("RiftFluxHomeDimension");
+        tag.removeTag("RiftFluxHomeX");
+        tag.removeTag("RiftFluxHomeY");
+        tag.removeTag("RiftFluxHomeZ");
+        tag.removeTag("RiftFluxHomeExpires");
+    }
+
+    private static void ensureIdentity(ItemStack stack) {
+        NBTTagCompound tag = getOrCreateTag(stack);
+        if (!tag.hasKey(TAG_OCARINA_ID_MOST) || !tag.hasKey(TAG_OCARINA_ID_LEAST)) {
+            UUID uuid = UUID.randomUUID();
+            tag.setLong(TAG_OCARINA_ID_MOST, uuid.getMostSignificantBits());
+            tag.setLong(TAG_OCARINA_ID_LEAST, uuid.getLeastSignificantBits());
+        }
+    }
+
+    private static NBTTagCompound getOrCreateTag(ItemStack stack) {
+        if (!stack.hasTagCompound()) {
+            stack.setTagCompound(new NBTTagCompound());
+        }
+        return stack.getTagCompound();
+    }
+
+    protected static String getLinkedPetName(ItemStack stack) {
+        return stack != null && stack.hasTagCompound() ? stack.getTagCompound().getString(TAG_PET_NAME) : "";
+    }
+
+    private static void clearUseAction(ItemStack stack) {
+        if (stack != null && stack.hasTagCompound()) {
+            stack.getTagCompound().removeTag(TAG_USE_ACTION);
+        }
+    }
+
+    private static int clampVariant(int damage) {
+        return Math.max(0, Math.min(VARIANT_NAMES.length - 1, damage));
+    }
+
+    private static String capitalize(String value) {
+        return value == null || value.isEmpty()
+                ? "Item"
+                : Character.toUpperCase(value.charAt(0)) + value.substring(1);
+    }
+}

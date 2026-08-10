@@ -103,6 +103,8 @@ public class DecoGenItemRenderer implements IItemRenderer {
         Minecraft.getMinecraft().getTextureManager().bindTexture(TextureMap.locationBlocksTexture);
         boolean wasBlendEnabled = GL11.glIsEnabled(GL11.GL_BLEND);
         boolean wasCullEnabled = GL11.glIsEnabled(GL11.GL_CULL_FACE);
+        int oldBlendSource = GL11.glGetInteger(GL11.GL_BLEND_SRC);
+        int oldBlendDestination = GL11.glGetInteger(GL11.GL_BLEND_DST);
         GL11.glPushMatrix();
         try {
             GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
@@ -125,6 +127,8 @@ public class DecoGenItemRenderer implements IItemRenderer {
             } else {
                 GL11.glDisable(GL11.GL_CULL_FACE);
             }
+            GL11.glBlendFunc(oldBlendSource, oldBlendDestination);
+            GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
             GL11.glPopMatrix();
         }
     }
@@ -137,6 +141,8 @@ public class DecoGenItemRenderer implements IItemRenderer {
         int oldMagFilter = GL11.glGetTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER);
         boolean wasBlendEnabled = GL11.glIsEnabled(GL11.GL_BLEND);
         boolean wasCullEnabled = GL11.glIsEnabled(GL11.GL_CULL_FACE);
+        int oldBlendSource = GL11.glGetInteger(GL11.GL_BLEND_SRC);
+        int oldBlendDestination = GL11.glGetInteger(GL11.GL_BLEND_DST);
         GL11.glPushMatrix();
         try {
             GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S, GL12.GL_CLAMP_TO_EDGE);
@@ -163,10 +169,12 @@ public class DecoGenItemRenderer implements IItemRenderer {
             } else {
                 GL11.glDisable(GL11.GL_CULL_FACE);
             }
+            GL11.glBlendFunc(oldBlendSource, oldBlendDestination);
             GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S, oldWrapS);
             GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, oldWrapT);
             GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, oldMinFilter);
             GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, oldMagFilter);
+            GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
             GL11.glPopMatrix();
         }
     }

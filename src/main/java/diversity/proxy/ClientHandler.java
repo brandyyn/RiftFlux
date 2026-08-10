@@ -16,6 +16,7 @@
 package diversity.proxy;
 
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
+import cpw.mods.fml.common.gameevent.TickEvent;
 import diversity.proxy.ServerHandler;
 import diversity.suppliers.EnumBlock;
 import net.minecraft.block.Block;
@@ -23,6 +24,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.ActiveRenderInfo;
 import net.minecraft.enchantment.EnchantmentHelper;
 import net.minecraft.entity.EntityLivingBase;
+import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.potion.Potion;
 import net.minecraft.util.MathHelper;
 import net.minecraft.world.World;
@@ -90,5 +92,36 @@ extends ServerHandler {
         event.green = green;
         event.blue = blue;
     }
-}
 
+    @SubscribeEvent
+    public void onPlayerTick(TickEvent.PlayerTickEvent event) {
+        if (event.phase != TickEvent.Phase.END) {
+            return;
+        }
+        Minecraft minecraft = Minecraft.getMinecraft();
+        EntityPlayer player = event.player;
+        if (player != minecraft.thePlayer
+                || !minecraft.gameSettings.keyBindJump.getIsKeyPressed()
+                || !isInsideBlueVine(player)) {
+            return;
+        }
+        if (player.motionY < 0.2D) {
+            player.motionY = 0.2D;
+        }
+        player.fallDistance = 0.0F;
+    }
+
+    private static boolean isInsideBlueVine(EntityPlayer player) {
+        World world = player.worldObj;
+        int x = MathHelper.floor_double(player.posX);
+        int z = MathHelper.floor_double(player.posZ);
+        int minY = MathHelper.floor_double(player.boundingBox.minY + 0.01D);
+        int maxY = MathHelper.floor_double(player.boundingBox.maxY - 0.01D);
+        for (int y = minY; y <= maxY; y++) {
+            if (world.getBlock(x, y, z) == EnumBlock.blue_vine.block) {
+                return true;
+            }
+        }
+        return false;
+    }
+}

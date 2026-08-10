@@ -155,7 +155,6 @@ implements IPet {
                 // empty catch block
             }
             this.func_152115_b(owner.getDisplayName());
-            IPet.playersWithActivePets.put(owner.getDisplayName(), new IPet.PetID(this.dimension, this.getEntityId()));
         }
         if (!sizeSet) {
             this.setSize(this.getBaseWidth(), this.getBaseHeight());

@@ -34,6 +34,7 @@ import com.voidsrift.riftflux.ModConfig;
 import com.voidsrift.riftflux.net.sync.EntitySyncHelper;
 import com.voidsrift.riftflux.net.sync.IEntitySyncData;
 import cpw.mods.fml.common.network.ByteBufUtils;
+import cpw.mods.fml.common.registry.IThrowableEntity;
 import cpw.mods.fml.common.registry.IEntityAdditionalSpawnData;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
@@ -67,7 +68,7 @@ import zairus.worldexplorer.archery.items.SlingshotAmmoHelper;
 
 public class EntityPebble
 extends Entity
-implements IProjectile, IEntitySyncData, IEntityAdditionalSpawnData {
+implements IProjectile, IThrowableEntity, IEntitySyncData, IEntityAdditionalSpawnData {
     private int positionX = -1;
     private int positionY = -1;
     private int positionZ = -1;
@@ -77,6 +78,16 @@ implements IProjectile, IEntitySyncData, IEntityAdditionalSpawnData {
     public int canBePickedUp;
     public int arrowShake;
     public Entity shootingEntity;
+
+    @Override
+    public Entity getThrower() {
+        return this.shootingEntity;
+    }
+
+    @Override
+    public void setThrower(Entity entity) {
+        this.shootingEntity = entity;
+    }
     private int ticksInGround;
     private int ticksInAir;
     private double damage = 1.0;

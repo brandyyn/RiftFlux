@@ -66,6 +66,9 @@ import invmod.common.entity.night.EntityNightIMZombiePigman;
 import invmod.common.mod_Invasion;
 import com.voidsrift.riftflux.terramine.ModelDemonEye;
 import com.voidsrift.riftflux.terramine.RenderDemonEye;
+import com.voidsrift.riftflux.invasion.wyrm.VoidWyrmClient;
+import com.voidsrift.riftflux.invasion.wyrm.WormClientParticles;
+import net.minecraft.world.World;
 
 import java.io.File;
 import java.util.ArrayList;
@@ -129,6 +132,16 @@ public class ProxyClient extends ProxyCommon {
 			RenderingRegistry.registerEntityRenderingHandler(EntityIMBird.class, new RenderB());
 			RenderingRegistry.registerEntityRenderingHandler(EntityIMGiantBird.class, new RenderGiantBird());
 		}
+	}
+
+	@Override
+	public void registerVoidWyrmClient() {
+		VoidWyrmClient.register();
+	}
+
+	@Override
+	public void spawnVoidWyrmDust(World world, double x, double y, double z, float red, float green, float blue) {
+		WormClientParticles.spawnEmissiveDust(world, x, y, z, red, green, blue);
 	}
 
 	public void loadAnimations() {

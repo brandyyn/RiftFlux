@@ -40,10 +40,7 @@ public class GSCompatibilityThaumcraft {
          ThaumcraftApi.registerObjectTag(new ItemStack(GSBlock.skullCandle), new int[]{1}, (new AspectList()).add(Aspect.SOUL, 4).add(Aspect.DEATH, 4).add(Aspect.UNDEAD, 4).add(Aspect.LIGHT, 4).add(Aspect.POISON, 4));
          ThaumcraftApi.registerObjectTag(new ItemStack(GSBlock.skullCandle), new int[]{2}, (new AspectList()).add(Aspect.SOUL, 4).add(Aspect.DEATH, 4).add(Aspect.FLESH, 4).add(Aspect.LIGHT, 4));
          ThaumcraftApi.registerObjectTag(new ItemStack(GSItem.chisel), (new AspectList()).add(Aspect.TOOL, 2));
-         ThaumcraftApi.registerObjectTag(new ItemStack(GSItem.corpse), new int[]{0}, (new AspectList()).add(Aspect.DEATH, 2).add(Aspect.MAN, 3).add(Aspect.AIR, 2));
-         ThaumcraftApi.registerObjectTag(new ItemStack(GSItem.corpse), new int[]{1}, (new AspectList()).add(Aspect.DEATH, 2).add(Aspect.BEAST, 3).add(Aspect.EARTH, 3));
-         ThaumcraftApi.registerObjectTag(new ItemStack(GSItem.corpse), new int[]{2}, (new AspectList()).add(Aspect.DEATH, 2).add(Aspect.BEAST, 3).add(Aspect.ENTROPY, 3));
-         ThaumcraftApi.registerObjectTag(new ItemStack(GSItem.corpse), new int[]{3}, (new AspectList()).add(Aspect.DEATH, 2).add(Aspect.BEAST, 4).add(Aspect.AIR, 1).add(Aspect.EARTH, 1));
+         ThaumcraftApi.registerObjectTag(new ItemStack(GSItem.corpse), new int[]{0}, (new AspectList()).add(Aspect.DEATH, 2).add(Aspect.BEAST, 4).add(Aspect.AIR, 1).add(Aspect.EARTH, 1));
          ThaumcraftApi.registerEntityTag("GSZombieDog", (new AspectList()).add(Aspect.BEAST, 3).add(Aspect.UNDEAD, 3).add(Aspect.EARTH, 3));
          ThaumcraftApi.registerEntityTag("GSZombieCat", (new AspectList()).add(Aspect.BEAST, 3).add(Aspect.UNDEAD, 3).add(Aspect.ENTROPY, 3));
          ThaumcraftApi.registerEntityTag("GSSkeletonDog", (new AspectList()).add(Aspect.BEAST, 2).add(Aspect.UNDEAD, 4).add(Aspect.EARTH, 3));

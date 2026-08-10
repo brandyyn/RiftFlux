@@ -66,13 +66,13 @@ public class AltarMessageToServer implements IMessage, IMessageHandler<AltarMess
             TileEntityGSAltar tileEntity = (TileEntityGSAltar)te;
             if (tileEntity.hasCorpse()) {
                ItemStack corpse = tileEntity.getCorpse();
-               if (corpse != null && corpse.getItem() instanceof ItemGSCorpse && CorpseHelper.tryTakeExperience(player, corpse.getItemDamage())) {
-                  boolean spawned = CorpseHelper.spawnMob(corpse.getItemDamage(), tileEntity.getWorldObj(), tileEntity.xCoord, tileEntity.yCoord, tileEntity.zCoord, corpse.stackTagCompound, player);
+               if (corpse != null && corpse.getItem() instanceof ItemGSCorpse && CorpseHelper.tryTakeExperience(player, corpse)) {
+                  boolean spawned = CorpseHelper.revive(corpse, tileEntity.getWorldObj(), tileEntity.xCoord, tileEntity.yCoord, tileEntity.zCoord);
                   if (spawned) {
                      GSMessageHandler.networkWrapper.sendTo(new AltarMessageToClient(), (EntityPlayerMP)player);
                      tileEntity.setCorpse((ItemStack)null);
                   } else {
-                     CorpseHelper.refundExperience(player, corpse.getItemDamage());
+                     CorpseHelper.refundExperience(player, corpse);
                   }
                }
             }

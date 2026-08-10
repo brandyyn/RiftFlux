@@ -38,6 +38,10 @@ public class TEMold extends TileEntity implements IInventory {
         }
     }
 
+    public static void clearFuels() {
+        FUEL_TIMES.clear();
+    }
+
     public static int getItemTime(ItemStack stack) {
         return stack == null || stack.getItem() == null ? 0 : FUEL_TIMES.getInt(stack.getItem());
     }

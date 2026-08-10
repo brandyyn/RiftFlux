@@ -73,8 +73,42 @@ extends Container {
     }
 
     public ItemStack transferStackInSlot(EntityPlayer player, int slotnumber) {
-        super.transferStackInSlot(player, slotnumber);
-        return null;
+        ItemStack original = null;
+        Slot slot = (Slot)this.inventorySlots.get(slotnumber);
+        if (slot == null || !slot.getHasStack()) {
+            return null;
+        }
+        ItemStack stack = slot.getStack();
+        original = stack.copy();
+        if (slotnumber < 5) {
+            if (!this.mergeItemStack(stack, 5, 41, true)) {
+                return null;
+            }
+            slot.onSlotChange(stack, original);
+        } else {
+            int target = getHellforgeTarget(stack);
+            if (target < 0 || !this.mergeItemStack(stack, target, target + 1, false)) {
+                return null;
+            }
+        }
+        if (stack.stackSize == 0) {
+            slot.putStack(null);
+        } else {
+            slot.onSlotChanged();
+        }
+        if (stack.stackSize == original.stackSize) {
+            return null;
+        }
+        slot.onPickupFromSlot(player, stack);
+        return original;
+    }
+
+    private static int getHellforgeTarget(ItemStack stack) {
+        if (TEMold.isMold(stack)) return 2;
+        if (TEMold.isMineral(stack)) return 3;
+        if (TEMold.isCatalyst(stack)) return 1;
+        if (TEMold.isItemFuel(stack)) return 0;
+        return -1;
     }
 
     public void updateProgressBar(int par1, int par2) {

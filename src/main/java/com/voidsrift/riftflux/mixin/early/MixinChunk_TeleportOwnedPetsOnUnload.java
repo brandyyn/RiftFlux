@@ -2,10 +2,15 @@ package com.voidsrift.riftflux.mixin.early;
 
 import com.voidsrift.riftflux.ModConfig;
 import com.voidsrift.riftflux.pets.PetKnockdown;
+import com.voidsrift.riftflux.pets.PetBehaviorMode;
+import com.voidsrift.riftflux.pets.PetRosterData;
+import com.voidsrift.riftflux.pets.PetRosterEntry;
+import com.voidsrift.riftflux.pets.PetRosterService;
 import java.util.List;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.passive.EntityTameable;
 import net.minecraft.util.MathHelper;
+import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.world.World;
 import net.minecraft.world.chunk.Chunk;
 import org.spongepowered.asm.mixin.Mixin;
@@ -23,13 +28,12 @@ public abstract class MixinChunk_TeleportOwnedPetsOnUnload {
 
     @Inject(method = "onChunkUnload", at = @At("HEAD"))
     private void riftflux$teleportOwnedPetsBeforeUnload(CallbackInfo ci) {
-        if (!ModConfig.teleportOwnedPetsFromUnloadedChunks) {
-            return;
-        }
-
         Chunk self = (Chunk) (Object) this;
         World world = self.worldObj;
         if (world == null || world.isRemote) {
+            return;
+        }
+        if (!ModConfig.enablePetRosterSystem && !ModConfig.teleportOwnedPetsFromUnloadedChunks) {
             return;
         }
 
@@ -39,6 +43,13 @@ public abstract class MixinChunk_TeleportOwnedPetsOnUnload {
             List entityList = self.entityLists[listIndex];
             for (int entityIndex = entityList.size() - 1; entityIndex >= 0; --entityIndex) {
                 Object entry = entityList.get(entityIndex);
+                if (ModConfig.enablePetRosterSystem && entry instanceof EntityLivingBase) {
+                    PetRosterService.captureForChunkUnload((EntityLivingBase) entry);
+                    PetRosterService.releaseLoadedPet((EntityLivingBase) entry);
+                }
+                if (!ModConfig.teleportOwnedPetsFromUnloadedChunks) {
+                    continue;
+                }
                 if (!(entry instanceof EntityTameable)) {
                     continue;
                 }
@@ -67,6 +78,11 @@ public abstract class MixinChunk_TeleportOwnedPetsOnUnload {
         if (!pet.isTamed() || pet.isSitting() || pet.getLeashed()) {
             return false;
         }
+        PetRosterData roster = PetRosterData.get(pet.worldObj);
+        PetRosterEntry entry = roster == null ? null : roster.get(pet.getUniqueID());
+        if (entry != null && entry.mode != PetBehaviorMode.FOLLOWING) {
+            return false;
+        }
         if (pet.worldObj != owner.worldObj) {
             return false;
         }
@@ -90,7 +106,7 @@ public abstract class MixinChunk_TeleportOwnedPetsOnUnload {
                 int x = baseX + offsetX;
                 int y = baseY;
                 int z = baseZ + offsetZ;
-                if (!this.riftflux$isSafeTeleportSpot(world, x, y, z)) {
+                if (!this.riftflux$isSafeTeleportSpot(world, pet, x, y, z)) {
                     continue;
                 }
 
@@ -107,9 +123,16 @@ public abstract class MixinChunk_TeleportOwnedPetsOnUnload {
     }
 
     @Unique
-    private boolean riftflux$isSafeTeleportSpot(World world, int x, int y, int z) {
+    private boolean riftflux$isSafeTeleportSpot(World world, EntityTameable pet, int x, int y, int z) {
+        double targetX = x + 0.5D;
+        double targetZ = z + 0.5D;
+        AxisAlignedBB targetBox = pet.boundingBox.copy().offset(
+                targetX - pet.posX,
+                y - pet.posY,
+                targetZ - pet.posZ
+        );
         return World.doesBlockHaveSolidTopSurface(world, x, y - 1, z)
-                && !world.getBlock(x, y, z).isNormalCube()
-                && !world.getBlock(x, y + 1, z).isNormalCube();
+                && world.getCollidingBoundingBoxes(pet, targetBox).isEmpty()
+                && world.checkNoEntityCollision(targetBox, pet);
     }
 }

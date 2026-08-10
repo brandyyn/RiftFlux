@@ -3,10 +3,7 @@ package gravestone.gui.container;
 import gravestone.item.ItemGSCorpse;
 import net.minecraft.inventory.IInventory;
 import net.minecraft.inventory.Slot;
-import net.minecraft.item.ItemArmor;
 import net.minecraft.item.ItemStack;
-import net.minecraft.item.ItemSword;
-import net.minecraft.item.ItemTool;
 
 public class AltarSlot extends Slot {
    public AltarSlot(IInventory inventory, int slotNum, int xPos, int yPos) {
@@ -14,7 +11,7 @@ public class AltarSlot extends Slot {
    }
 
    public boolean isItemValid(ItemStack stack) {
-      return stack.getItem() instanceof ItemGSCorpse || stack.getItem() instanceof ItemTool || stack.getItem() instanceof ItemArmor || stack.getItem() instanceof ItemSword;
+      return stack != null && stack.getItem() instanceof ItemGSCorpse && gravestone.item.corpse.CorpseHelper.hasSavedEntity(stack);
    }
 
    public int getSlotStackLimit() {

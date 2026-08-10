@@ -1,6 +1,7 @@
 package com.voidsrift.riftflux.mixin.early;
 
 import com.voidsrift.riftflux.client.ScaledResolutionCache;
+import com.voidsrift.riftflux.invasion.wyrm.EntityWormSegment;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.FontRenderer;
 import net.minecraft.client.gui.Gui;
@@ -25,8 +26,10 @@ public abstract class MixinGuiIngame_EyeBossBarColor extends Gui {
     protected Minecraft mc;
 
     @Inject(method = "renderBossHealth", at = @At("HEAD"), cancellable = true)
-    private void riftflux$renderEyeBossBarRed(CallbackInfo ci) {
-        if (!riftflux$isEyeOfCthulhuBossBar()) {
+    private void riftflux$renderCustomBossBar(CallbackInfo ci) {
+        boolean eyeOfCthulhu = riftflux$isEyeOfCthulhuBossBar();
+        boolean voidGod = riftflux$isVoidGodBossBar();
+        if (!eyeOfCthulhu && !voidGod) {
             return;
         }
 
@@ -47,13 +50,21 @@ public abstract class MixinGuiIngame_EyeBossBarColor extends Gui {
         this.drawTexturedModalRect(x, y, 0, 74, barWidth, 5);
         this.drawTexturedModalRect(x, y, 0, 74, barWidth, 5);
         if (fill > 0) {
-            GL11.glColor4f(0.9F, 0.15F, 0.15F, 1.0F);
+            if (voidGod) {
+                GL11.glColor4f(0.32F, 0.04F, 0.42F, 1.0F);
+            } else {
+                GL11.glColor4f(0.9F, 0.15F, 0.15F, 1.0F);
+            }
             this.drawTexturedModalRect(x, y, 0, 79, fill, 5);
             GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
         }
 
         String name = BossStatus.bossName;
-        fontRenderer.drawStringWithShadow(name, width / 2 - fontRenderer.getStringWidth(name) / 2, y - 10, 0xFFFFFF);
+        fontRenderer.drawStringWithShadow(
+                name,
+                width / 2 - fontRenderer.getStringWidth(name) / 2,
+                y - 10,
+                voidGod ? 0xFFAA00 : 0xFFFFFF);
         this.mc.getTextureManager().bindTexture(icons);
         ci.cancel();
     }
@@ -76,6 +87,11 @@ public abstract class MixinGuiIngame_EyeBossBarColor extends Gui {
 
         String moddedName = riftflux$normalize(StatCollector.translateToLocal("entity.riftflux.EyeOfCthulhu.name"));
         return !moddedName.isEmpty() && current.equals(moddedName);
+    }
+
+    @Unique
+    private static boolean riftflux$isVoidGodBossBar() {
+        return EntityWormSegment.isVoidGodBossBarName(BossStatus.bossName);
     }
 
     @Unique

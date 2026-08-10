@@ -1,5 +1,6 @@
 package gravestone.core.event;
 
+import com.voidsrift.riftflux.pets.PetRosterService;
 import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.common.eventhandler.EventPriority;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
@@ -15,23 +16,20 @@ import gravestone.entity.monster.EntitySkullCrawler;
 import gravestone.entity.monster.EntityWitherSkullCrawler;
 import gravestone.entity.monster.EntityZombieSkullCrawler;
 import gravestone.item.corpse.CorpseHelper;
-import gravestone.item.enums.EnumCorpse;
 import gravestone.structures.catacombs.CatacombsGenerator;
 import gravestone.structures.graves.SingleGraveGenerator;
 import gravestone.structures.memorials.MemorialGenerator;
 import net.minecraft.entity.Entity;
+import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.item.EntityItem;
 import net.minecraft.entity.monster.EntitySkeleton;
 import net.minecraft.entity.monster.EntityZombie;
-import net.minecraft.entity.passive.EntityHorse;
-import net.minecraft.entity.passive.EntityOcelot;
-import net.minecraft.entity.passive.EntityTameable;
 import net.minecraft.entity.passive.EntityVillager;
-import net.minecraft.entity.passive.EntityWolf;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
 import net.minecraftforge.event.entity.EntityJoinWorldEvent;
 import net.minecraftforge.event.entity.living.LivingDeathEvent;
+import net.minecraftforge.event.entity.living.LivingDropsEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.event.entity.player.PlayerDropsEvent;
 import net.minecraftforge.event.world.WorldEvent.Load;
@@ -57,17 +55,12 @@ public class GSEventsHandler {
             GraveStoneHelper.createPlayerGrave((EntityPlayer)event.entity, event, MobHandler.getAndRemoveSpawnTime(event.entity));
          } else {
             if (GraveStoneConfig.generateVillagerGraves && event.entity instanceof EntityVillager) {
-               GraveStoneHelper.createGrave(event.entity, event, CorpseHelper.getCorpse(event.entity, EnumCorpse.VILLAGER), BlockGSGraveStone.EnumGraveType.PLAYER_GRAVES, true, MobHandler.getAndRemoveSpawnTime(event.entity));
+               GraveStoneHelper.createGrave(event.entity, event, CorpseHelper.createCorpse(event.entityLiving), BlockGSGraveStone.EnumGraveType.PLAYER_GRAVES, true, MobHandler.getAndRemoveSpawnTime(event.entity));
                return;
             }
 
-            if (GraveStoneConfig.generatePetGraves && event.entity instanceof EntityTameable) {
-               GraveStoneHelper.createPetGrave(event.entity, event, MobHandler.getAndRemoveSpawnTime(event.entity));
-               return;
-            }
-
-            if (GraveStoneConfig.generatePetGraves && event.entity instanceof EntityHorse) {
-               GraveStoneHelper.createHorseGrave((EntityHorse)event.entity, event, MobHandler.getAndRemoveSpawnTime(event.entity));
+            if (GraveStoneConfig.generatePetGraves && PetRosterService.isOwnedPetAtDeath(event.entityLiving)) {
+               GraveStoneHelper.createPetGrave(event.entityLiving, event, MobHandler.getAndRemoveSpawnTime(event.entity));
                return;
             }
          }
@@ -91,6 +84,14 @@ public class GSEventsHandler {
 
    }
 
+   @SubscribeEvent(priority = EventPriority.HIGHEST)
+   public void onCapturedPetDrops(LivingDropsEvent event) {
+      if (FMLCommonHandler.instance().getEffectiveSide().isServer()
+            && CorpseHelper.wasCaptured(event.entityLiving)) {
+         event.drops.clear();
+      }
+   }
+
    @SubscribeEvent(priority = EventPriority.LOWEST)
    public void onPlayerClone(PlayerEvent.Clone event) {
       if (event.wasDeath && FMLCommonHandler.instance().getEffectiveSide().isServer()) {
@@ -112,7 +113,8 @@ public class GSEventsHandler {
    public void entityJoinWorldEvent(EntityJoinWorldEvent event) {
       if (FMLCommonHandler.instance().getEffectiveSide().isServer()) {
          Entity entity = event.entity;
-         if (entity instanceof EntityVillager || entity instanceof EntityWolf || entity instanceof EntityOcelot || entity instanceof EntityHorse) {
+         if (entity instanceof EntityVillager
+               || entity instanceof EntityLivingBase && PetRosterService.isOwnedPet((EntityLivingBase)entity)) {
             MobHandler.setMobSpawnTime(event.entity);
          }
 

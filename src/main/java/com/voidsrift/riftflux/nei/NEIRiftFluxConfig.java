@@ -12,6 +12,7 @@ import cpw.mods.fml.common.FMLLog;
 import net.minecraft.init.Items;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
+import com.voidsrift.riftflux.bubblewand.BubbleWandContent;
 import com.voidsrift.riftflux.placeablegunpowder.PlaceableGunpowderContent;
 import com.voidsrift.riftflux.glowstonedust.GlowstoneDustContent;
 import com.voidsrift.riftflux.gravestone.GravestoneTypeGrouping;
@@ -104,8 +105,15 @@ public class NEIRiftFluxConfig implements IConfigureNEI {
     @Override
     @Optional.Method(modid = "NotEnoughItems")
     public void loadConfig() {
+        try {
+            API.addSearchProvider(new ModuleSearchProvider());
+            FMLLog.info("[RiftFlux] NEI module-name search provider registered.");
+        } catch (Throwable t) {
+            FMLLog.severe("[RiftFlux] Failed to register NEI module-name search provider: %s", t);
+        }
         if (com.voidsrift.riftflux.ModConfig.enableRpgInventoryModule) {
             try {
+                HellforgeNeiTheme.registerHandlerInfoListener();
                 RpgInventoryForgeRecipeHandler handler = new RpgInventoryForgeRecipeHandler();
                 API.registerRecipeHandler(handler);
                 API.registerUsageHandler(handler);
@@ -135,6 +143,18 @@ public class NEIRiftFluxConfig implements IConfigureNEI {
                 API.hideItem(new ItemStack(PlacedItemContent.placedItemBlock));
             } catch (Throwable t) {
                 FMLLog.severe("[RiftFlux] Failed to hide placed item block in NEI: %s", t);
+            }
+        }
+        if (BubbleWandContent.bubbleBlower != null && BubbleWandContent.stasis != null) {
+            try {
+                List<ItemStack> variants = new ArrayList<ItemStack>();
+                variants.add(new ItemStack(BubbleWandContent.bubbleBlower));
+                ItemStack stasisBlower = new ItemStack(BubbleWandContent.bubbleBlower);
+                stasisBlower.addEnchantment(BubbleWandContent.stasis, 1);
+                variants.add(stasisBlower);
+                API.setItemListEntries(BubbleWandContent.bubbleBlower, variants);
+            } catch (Throwable t) {
+                FMLLog.severe("[RiftFlux] Failed to register Bubble Blower NEI variants: %s", t);
             }
         }
         if (PlaceableGunpowderContent.gunpowderBlock != null) {

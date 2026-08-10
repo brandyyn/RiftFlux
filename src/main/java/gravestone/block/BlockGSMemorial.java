@@ -10,8 +10,7 @@ import gravestone.config.GraveStoneConfig;
 import gravestone.core.GSBlock;
 import gravestone.core.GSTabs;
 import gravestone.item.ItemGSCorpse;
-import gravestone.item.corpse.VillagerCorpseHelper;
-import gravestone.item.enums.EnumCorpse;
+import gravestone.item.corpse.CorpseHelper;
 import gravestone.particle.EntityBigFlameFX;
 import gravestone.tileentity.TileEntityGSMemorial;
 import java.util.ArrayList;
@@ -811,9 +810,9 @@ public class BlockGSMemorial extends BlockContainer {
       TileEntityGSMemorial te = (TileEntityGSMemorial)world.getTileEntity(x, y, z);
       if (te != null) {
          ItemStack item = player.inventory.getCurrentItem();
-         if (item != null && item.getItem() instanceof ItemGSCorpse && EnumCorpse.getById((byte)item.getItemDamage()).equals(EnumCorpse.VILLAGER) && te.getHangedMob() == EnumHangedMobs.NONE && (te.getMemorialType().equals(EnumMemorials.GIBBET) || te.getMemorialType().equals(EnumMemorials.STOCKS) || te.getMemorialType().equals(EnumMemorials.BURNING_STAKE))) {
+         if (item != null && item.getItem() instanceof ItemGSCorpse && CorpseHelper.isVillagerCorpse(item) && te.getHangedMob() == EnumHangedMobs.NONE && (te.getMemorialType().equals(EnumMemorials.GIBBET) || te.getMemorialType().equals(EnumMemorials.STOCKS) || te.getMemorialType().equals(EnumMemorials.BURNING_STAKE))) {
             te.setHangedMob(EnumHangedMobs.VILLAGER);
-            te.setHangedVillagerProfession(VillagerCorpseHelper.getVillagerType(item.getTagCompound()));
+            te.setHangedVillagerProfession(CorpseHelper.getVillagerProfession(item));
             --item.stackSize;
          }
 

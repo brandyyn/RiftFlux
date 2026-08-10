@@ -12,13 +12,10 @@
  */
 package rpgInventory.block.te.slot;
 
-import net.minecraft.block.Block;
-import net.minecraft.init.Blocks;
-import net.minecraft.init.Items;
 import net.minecraft.inventory.IInventory;
 import net.minecraft.inventory.Slot;
-import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
+import rpgInventory.block.te.TEMold;
 
 public class SlotFuel
 extends Slot {
@@ -30,11 +27,10 @@ extends Slot {
     }
 
     public boolean isItemValid(ItemStack par1ItemStack) {
-        return par1ItemStack.getItem() == Items.coal || par1ItemStack.getItem().equals(Items.lava_bucket) || par1ItemStack.getItem().equals(Items.blaze_rod) || Item.getItemFromBlock((Block)Blocks.coal_block) == par1ItemStack.getItem();
+        return TEMold.isItemFuel(par1ItemStack);
     }
 
     public void onSlotChange(ItemStack par1ItemStack, ItemStack par2ItemStack) {
         this.inventory.setInventorySlotContents(this.slotID, par2ItemStack);
     }
 }
-

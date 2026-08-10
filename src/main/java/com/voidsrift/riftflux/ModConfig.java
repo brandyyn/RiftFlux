@@ -13,15 +13,18 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
+import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 import java.io.File;
 import makamys.mclib.config.item.RucksackConfigHelper;
 import com.voidsrift.riftflux.dualhotbar.DualHotbarConfig;
 import com.voidsrift.riftflux.diversity.DiversityConfig;
+import com.voidsrift.riftflux.dimensiontransition.DimensionTransitionConfig;
 
 public class ModConfig {
     private static final String PALARIA_CATEGORY = "palaria";
     private static final String MOB_SPAWNING_CATEGORY = "mobspawning";
+    private static final String MOB_SPAWNER_CATEGORY = "mob spawners";
     private static final String POST_PROCESSING_CATEGORY = "post processing";
     private static final String CLAY_SOLDIERS_CATEGORY = "claysoldiers";
     private static final String BETTER_STORAGE_CATEGORY = "BetterStorage";
@@ -32,6 +35,7 @@ public class ModConfig {
     private static final String RPG_INVENTORY_CATEGORY = "RPGInventory";
     private static final String WOLF_ARMOUR_STORAGE_CATEGORY = "WolfArmourStorage";
     private static final String ISOMETRIC_PHOTO_MODE_CATEGORY = "Isometric Photo Mode";
+    private static final String CHRONOS_CATEGORY = "chronos";
     private static final String[] DEFAULT_MOB_SPAWN_WHITELIST = new String[]{
             "riftflux.DemonEye|300|1-3|0",
             "riftflux.Cyclops|77|1|0",
@@ -81,6 +85,7 @@ public class ModConfig {
     public static Configuration config;
     public static boolean enableConfigHotReload;
     public static boolean keepMountWhenTeleporting;
+    public static boolean alwaysEatWhenFull;
     private static final int VANILLA_POTION_ID_SLOWNESS = 2;
     private static final int VANILLA_POTION_ID_CONFUSION = 9;
     private static final int VANILLA_POTION_ID_REGENERATION = 10;
@@ -141,6 +146,12 @@ public class ModConfig {
     public static boolean fixChocolateQuestDivideByZero;
     public static boolean hideChocolateQuestGeneratingStructureOverlay;
     public static boolean thaumcraftOnlyWarpResearchRequiresMinigame;
+    public static boolean thaumcraftEerieBiomeHeavyDarkFog;
+    public static boolean thaumcraftTaintedLandHeavyDarkFog;
+    public static float thaumcraftEerieBiomeFogThicknessPercent;
+    public static float thaumcraftTaintedLandFogThicknessPercent;
+    public static float thaumcraftEerieBiomeFogFadeSeconds;
+    public static float thaumcraftTaintedLandFogFadeSeconds;
 
     public static boolean enableArmorMixin;
 
@@ -208,6 +219,16 @@ public class ModConfig {
     public static boolean disableWitchingGadgetsVillageHouseGeneration;
 
     public static boolean disableSleepRainClear;
+    public static boolean enableChronosModule;
+    public static double chronosBaseTimescale;
+    public static double chronosDayDurationMinutes;
+    public static double chronosNightDurationMinutes;
+    public static double chronosFirstDayDurationMinutes;
+    public static int chronosNightStartTick;
+    public static double chronosSleepMaximumMultiplier;
+    public static double chronosSleepRampUpSeconds;
+    public static double chronosSleepRampDownSeconds;
+    public static int[] chronosDimensionWhitelist;
     public static boolean jukeboxAutoLoopEnabled;
     public static int jukeboxLoopDelaySeconds;
     public static int jukeboxUnknownTrackLoopAfterSeconds;
@@ -309,6 +330,11 @@ public class ModConfig {
     public static float celestialFogDistanceGradientEndPercent;
     public static int celestialVoidFogStartHeight;
     public static int celestialVoidParticleStartHeight;
+    public static boolean celestialStarColorEvents;
+    public static String[] celestialStarColorWeights;
+    public static int[] celestialStarEventColors;
+    public static int[] celestialStarEventCumulativeWeights;
+    public static int celestialStarEventTotalWeight;
     public static boolean betaStarsEnabled;
     public static int betaStarsCount;
     public static float betaStarsSizeMultiplier;
@@ -320,6 +346,7 @@ public class ModConfig {
     public static boolean betaStarsSpinWithSunMoon;
     public static boolean betaStarsDisableBetterSkiesStars;
     public static boolean suppressTwilightForestStars;
+    public static boolean disableTwilightForestEnforcedProgression;
 
     // Zelda
     public static boolean zeldaHeartsEnabled;
@@ -472,10 +499,17 @@ public class ModConfig {
     public static String[] hostileMobSpawnDisabledMoonPhases;
     public static boolean[] hostileMobSpawnDisabledMoonPhaseFlags;
     public static int hostileMobSpawnGracePeriodDays;
+    public static boolean limitSurfaceHostileMobSpawningToTimeWindow;
+    public static int surfaceHostileMobSpawnStartTime;
+    public static int surfaceHostileMobSpawnEndTime;
     public static String[] mobSpawnWhitelist;
     public static String[] mobSpawnBlacklist;
     public static String[] mobSpawnWhitelistOnlyBiomes;
     public static boolean useSpawnTypeForMobCap;
+    public static int mobSpawnerGlobalSpawnCap;
+    public static String[] mobSpawnerSpawnCapWhitelist;
+    public static boolean showMobSpawnerCapTextBackground;
+    public static float mobSpawnerCapTextHeightOffset;
 
     // Avatar
     public static boolean enableAvatarModule;
@@ -604,6 +638,28 @@ public class ModConfig {
     public static int waterLakeMinY;
     public static int waterLakeMaxY;
 
+    // Lush tree caves
+    public static boolean enableLushTreeCaves;
+    public static int lushTreeCaveChance;
+    public static int lushTreeCaveMinY;
+    public static int lushTreeCaveMaxY;
+    public static int lushTreeCaveMinSurfaceClearance;
+    public static int lushTreeCaveMinSpheres;
+    public static int lushTreeCaveMaxSpheres;
+    public static int lushTreeCaveMinSphereRadius;
+    public static int lushTreeCaveMaxSphereRadius;
+    public static int lushTreeCaveDecorationAttempts;
+    public static int lushTreeCaveFoliageAttempts;
+    public static boolean lushTreeCaveGenerateTrees;
+    public static boolean lushTreeCaveGenerateVegetation;
+    public static String[] lushTreeCaveWallBlocks;
+    public static int lushTreeCaveWallBlocksPerCave;
+    public static boolean lushTreeCaveGenerateInFlatWorlds;
+    public static String[] lushTreeCaveBiomeWhitelist;
+    public static String[] lushTreeCaveBiomeBlacklist;
+    public static int[] lushTreeCaveDimensionWhitelist;
+    public static int[] lushTreeCaveDimensionBlacklist;
+
     // Witches and More ports
     public static boolean enableWitchesAndMoreModule;
     public static boolean enableCyclopsMob;
@@ -612,6 +668,8 @@ public class ModConfig {
     public static int flowerManMaxHealth;
     public static boolean enableEnderTrollMob;
     public static int enderTrollMaxHealth;
+    public static float enderTrollMovementSpeed;
+    public static float enderTrollAttackDamage;
     public static boolean enableJaxxMob;
     public static int jaxxMaxHealth;
     public static boolean enableBlackWidowMob;
@@ -684,6 +742,9 @@ public class ModConfig {
     public static boolean invasionIncrementalSpawnPointPreparation;
     public static boolean invasionFinalWaveEnabled;
     public static int invasionFinalWaveNumber;
+    public static int invasionVoidWyrmWaveNumber;
+    public static String invasionVoidWyrmActivationItem;
+    public static String[] invasionVoidWyrmDrops;
     public static boolean invasionEndsWhenNoPlayersAlive;
     public static int[] invasionActivationDimensionWhitelist;
     public static int[] invasionActivationDimensionBlacklist;
@@ -1122,6 +1183,13 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
     public static String chesterInventoryColor;
     public static String shadowChesterInventoryColor;
 
+    // Supplementaries bubble wand backport
+    public static boolean enableBubbleWand;
+    public static boolean bubbleWandSlowMovementWhileUsing;
+    public static boolean bubbleWandBlowMobsBack;
+    public static boolean bubbleWandInfiniteUses;
+    public static int bubbleWandStasisEnchantmentId;
+
     // Axolotl module
     public static boolean enableAxolotlModule;
     public static float axolotlMaxHealth;
@@ -1474,6 +1542,11 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
     public static int inventoryWaypointsIconY;
     public static int inventoryWaypointsTextX;
     public static int inventoryWaypointsTextY;
+    public static boolean inventoryPetRosterIconEnabled;
+    public static int inventoryPetRosterIconX;
+    public static int inventoryPetRosterIconY;
+    public static int inventoryPetRosterTextX;
+    public static int inventoryPetRosterTextY;
     public static boolean enableIsometricPhotoMode;
     public static boolean isometricPhotoModeEscapeExits;
     public static boolean isometricPhotoModeAllowZoomThroughBlocks;
@@ -1559,6 +1632,13 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
     public static boolean showPetKnockdownTimeoutAboveHead;
     public static boolean showPetKnockdownTimeoutTextBackground;
     public static float petKnockdownReviveTextHeightOffset;
+    public static boolean enablePetRosterSystem;
+    public static int petHomeConfirmationSeconds;
+    public static int petDefaultWanderRadius;
+    public static boolean petTeleportRequiresLinkedOcarina;
+    public static boolean allowPetRosterRenaming;
+    public static String[] petRosterWhitelist;
+    public static String[] petRosterBlacklist;
     public static boolean showEntityNameTagBackground;
     public static boolean enablePetOwnerMeleeProtection;
     public static boolean petOwnerMeleeProtectionAllOwnedMobs;
@@ -1625,6 +1705,7 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
     public static int sparklestoneMinGlowLayers;
     public static int sparklestoneMaxGlowLayers;
     public static int voidFluxLightLevel;
+    public static int[] hexbiscusDimensionBlacklist;
     public static boolean placeableGunpowderSetsFireBelow;
     public static boolean placeableGunpowderEmitsRedstone;
     public static boolean placeableGunpowderIgnitesHbmBarrels;
@@ -1713,13 +1794,21 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
     public static boolean betterStorageEnableHelpTooltips;
     public static boolean betterStorageEnableWarningMessages;
     public static boolean betterStorageEnableChristmasEvent;
+    public static float betterStorageEndermanEnderBackpackChancePercent;
+    public static float betterStorageFriendermanEnderBackpackDropChancePercent;
     public static boolean enableRpgInventoryModule;
     public static boolean rpgInventoryRender3DItems;
     public static boolean rpgInventoryDefaultRotation;
     public static boolean rpgInventoryLapisJewelryRepairsWeapons;
     public static boolean rpgInventoryExperimentalGloveRendering;
+    public static boolean rpgInventoryEnableInvisibilityCloak;
+    public static int rpgInventoryHellforgeGuiColor;
+    public static String[] rpgInventoryHellforgeCatalystItems;
+    public static String[] rpgInventoryHellforgeFuels;
     public static String[] rpgInventoryAccessoryForgeRecipes;
     public static String[] rpgInventoryAccessoryEffects;
+    public static String[] rpgInventoryEquipmentDurabilities;
+    public static String[] rpgInventoryItemDamageAmounts;
     public static boolean enableWolfArmourStorageModule;
     public static String[] wolfArmourStoragePouchSlotItems;
     public static boolean wolfArmourStorageRenderArmor;
@@ -1861,6 +1950,24 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 "Log BetterStorage warnings for invalid connections and related problems.");
         betterStorageEnableChristmasEvent = config.getBoolean("enableChristmasEvent", BETTER_STORAGE_GENERAL_CATEGORY, true,
                 "Enable BetterStorage's seasonal Christmas present event.");
+        betterStorageEndermanEnderBackpackChancePercent = config.getFloat(
+                "endermanEnderBackpackChancePercent",
+                BETTER_STORAGE_GENERAL_CATEGORY,
+                1.25F,
+                0.0F,
+                100.0F,
+                "Chance, in percent, for a naturally spawning vanilla or Hardcore Ender Expansion Enderman to carry an Ender Backpack. "
+                        + "The original BetterStorage chance was 1 in 80 (1.25%). Baby Endermen are excluded. "
+                        + "Vanilla Endermen remain excluded from The End and Sky biome; HEE Endermen are allowed there."
+        );
+        betterStorageFriendermanEnderBackpackDropChancePercent = config.getFloat(
+                "friendermanEnderBackpackDropChancePercent",
+                BETTER_STORAGE_GENERAL_CATEGORY,
+                10.0F,
+                0.0F,
+                100.0F,
+                "Chance, in percent, for a Frienderman to drop its equipped Ender Backpack when killed."
+        );
     }
 
     private static boolean getBetterStorageRestartBoolean(String category, String key, boolean defaultValue, String comment) {
@@ -1880,6 +1987,7 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
 
     public static void syncConfig(){
         DiversityConfig.sync(config);
+        DimensionTransitionConfig.sync(config);
         syncBetterStorageConfig();
         enableConfigHotReload = config.getBoolean(
                 "EnableConfigHotReload",
@@ -1892,6 +2000,12 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 Configuration.CATEGORY_GENERAL,
                 true,
                 "If true, same-dimension teleports such as ender pearls and /tp move your mount with you and keep you mounted."
+        );
+        alwaysEatWhenFull = config.getBoolean(
+                "AlwaysEatWhenFull",
+                Configuration.CATEGORY_GENERAL,
+                true,
+                "If true, players can eat food even when their hunger bar is full. Creative-mode restrictions still apply."
         );
         enableBetterStorageModule = config.getBoolean(
                 "EnableModule",
@@ -1941,6 +2055,36 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 false,
                 "Render equipped gloves in first person. Experimental and unfinished."
         );
+        rpgInventoryEnableInvisibilityCloak = config.getBoolean(
+                "EnableInvisibilityCloak",
+                RPG_INVENTORY_CATEGORY,
+                true,
+                "If false, the invisibility cloak remains wearable but no longer makes its wearer invisible."
+        );
+        rpgInventoryHellforgeGuiColor = parseRgbColor(config.getString(
+                "HellforgeGuiColor",
+                RPG_INVENTORY_CATEGORY,
+                "4A1010",
+                "Hellforge GUI and NEI page tint as #RRGGBB, 0xRRGGBB, or RRGGBB."
+        ), 0x4A1010);
+        rpgInventoryHellforgeCatalystItems = config.getStringList(
+                "HellforgeCatalystItems",
+                RPG_INVENTORY_CATEGORY,
+                new String[]{"minecraft:gold_block"},
+                "Items accepted by the Hellforge block/catalyst slot. Use modid:item[:metadata]. "
+                        + "AccessoryForgeRecipes still defines which catalyst each recipe consumes. Requires restart."
+        );
+        rpgInventoryHellforgeFuels = config.getStringList(
+                "HellforgeFuels",
+                RPG_INVENTORY_CATEGORY,
+                new String[]{
+                        "minecraft:coal|100",
+                        "minecraft:lava_bucket|3200",
+                        "minecraft:blaze_rod|1600",
+                        "minecraft:coal_block|800"
+                },
+                "Hellforge fuels. Format: modid:item|burn-ticks. Requires restart."
+        );
         rpgInventoryAccessoryForgeRecipes = config.getStringList(
                 "AccessoryForgeRecipes",
                 RPG_INVENTORY_CATEGORY,
@@ -1981,6 +2125,37 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 "Accessory buffs. Format: item|effect|amount. An item may have multiple lines. Effects: speed (percent), "
                         + "melee_damage, ranged_damage, healing (percent), mining_speed (percent), damage_reduction (percent), "
                         + "water_breathing (air per tick), and cleanse. Requires restart."
+        );
+        rpgInventoryEquipmentDurabilities = config.getStringList(
+                "EquipmentDurabilities",
+                RPG_INVENTORY_CATEGORY,
+                new String[]{
+                        "elmBow|350", "rageBreaker|1024", "soulsphere|750", "lunarStaff|1500",
+                        "staffFire|150", "staffIce|150", "staffEarth|150", "staffWind|150", "staffElemental|150",
+                        "paladinPride|1024", "Skull|1024", "forestAxe|1280",
+                        "shieldArcher|200", "shieldBerserker|450", "shieldalchemist|500", "archTome|300",
+                        "shieldNecro|250", "shieldPaladin|450", "dagger|800", "shieldBeastMaster|250",
+                        "shieldWood|75", "shieldIron|200", "shieldGold|250", "shieldDiamond|500",
+                        "mage1|440", "mage2|640", "mage3|600", "mage4|520",
+                        "archer1|440", "archer2|640", "archer3|600", "archer4|520",
+                        "berserk1|440", "berserk2|640", "berserk3|600", "berserk4|520",
+                        "archMage1|220", "archMage2|320", "archMage3|300", "archMage4|260",
+                        "necro1|220", "necro2|320", "necro3|300", "necro4|260",
+                        "paladin1|220", "paladin2|320", "paladin3|300", "paladin4|260",
+                        "rogue1|440", "rogue2|640", "rogue3|600", "rogue4|520",
+                        "beast1|440", "beast2|640", "beast3|600", "beast4|520"
+                },
+                "RPGInventory equipment durability. Format: unlocalized-item-name|durability. 0 gives infinite durability. Requires restart."
+        );
+        rpgInventoryItemDamageAmounts = config.getStringList(
+                "ItemDamageAmounts",
+                RPG_INVENTORY_CATEGORY,
+                new String[]{
+                        "elmBow|3", "rageBreaker|6", "soulsphere|1", "lunarStaff|4",
+                        "staffFire|4", "staffIce|4", "staffEarth|4", "staffWind|4", "staffElemental|4",
+                        "paladinPride|4", "Skull|5", "forestAxe|7"
+                },
+                "Base damage for RPGInventory weapons. Format: unlocalized-item-name|damage. Existing class, enchantment, and accessory bonuses are added afterward. Requires restart."
         );
         enableWolfArmourStorageModule = config.getBoolean(
                 "EnableModule",
@@ -2307,6 +2482,50 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 true,
                 "If true, direct-learn warp research creates a Thaumcraft research note instead of completing immediately. This lets Thaumcraft's own research_difficulty setting stay in control while keeping warp research dangerous. Requires restart."
         );
+        thaumcraftEerieBiomeHeavyDarkFog = config.getBoolean(
+                "EerieBiomeHeavyDarkFog",
+                "thaumcraft",
+                true,
+                "If true, entering Thaumcraft's Eerie biome slowly darkens the sky to grey and fades in heavy, close dark fog."
+        );
+        thaumcraftTaintedLandHeavyDarkFog = config.getBoolean(
+                "TaintedLandHeavyDarkFog",
+                "thaumcraft",
+                true,
+                "If true, entering Thaumcraft's Tainted Land slowly darkens the sky and fades in very thick, close dark fog."
+        );
+        thaumcraftEerieBiomeFogThicknessPercent = config.getFloat(
+                "EerieBiomeFogThicknessPercent",
+                "thaumcraft",
+                100.0F,
+                0.0F,
+                100.0F,
+                "Controls Eerie biome fog thickness. 0 keeps normal view distance; 100 uses the full close-fog effect."
+        );
+        thaumcraftTaintedLandFogThicknessPercent = config.getFloat(
+                "TaintedLandFogThicknessPercent",
+                "thaumcraft",
+                55.0F,
+                0.0F,
+                100.0F,
+                "Controls Tainted Land fog thickness. 0 keeps normal view distance; 100 uses the full close-fog effect."
+        );
+        thaumcraftEerieBiomeFogFadeSeconds = config.getFloat(
+                "EerieBiomeFogFadeSeconds",
+                "thaumcraft",
+                3.0F,
+                0.1F,
+                60.0F,
+                "Seconds used to fade the Eerie biome dark sky and fog in or out."
+        );
+        thaumcraftTaintedLandFogFadeSeconds = config.getFloat(
+                "TaintedLandFogFadeSeconds",
+                "thaumcraft",
+                3.0F,
+                0.1F,
+                60.0F,
+                "Seconds used to fade the Tainted Land dark sky and fog in or out."
+        );
 
         fixChocolateQuestDivideByZero = config.getBoolean(
                 "FixChocolateQuestDivideByZero",
@@ -2494,6 +2713,90 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 "DisableSleepRainClear", "general", true,
                 "If true, sleeping no longer clears rain or thunder."
         );
+
+        Property chronosEnabledProperty = config.get(
+                CHRONOS_CATEGORY,
+                "EnableChronosModule",
+                true,
+                "Enable RiftFlux's integrated Chronos world-time scaling. Requires restart."
+        );
+        chronosEnabledProperty.setRequiresMcRestart(true);
+        enableChronosModule = chronosEnabledProperty.getBoolean(true);
+
+        chronosBaseTimescale = config.getFloat(
+                "BaseTimescale",
+                CHRONOS_CATEGORY,
+                0.4166F,
+                0.0F,
+                1000.0F,
+                "Fallback calendar timescale. 1 is vanilla, 0.5 is half speed, 2 is double speed. "
+                        + "DayDurationMinutes and NightDurationMinutes override this for their phases."
+        );
+        chronosDayDurationMinutes = config.getFloat(
+                "DayDurationMinutes",
+                CHRONOS_CATEGORY,
+                40.0F,
+                0.0F,
+                100000.0F,
+                "Real-time minutes from tick 0 through NightStartTick. 0 uses BaseTimescale."
+        );
+        chronosNightDurationMinutes = config.getFloat(
+                "NightDurationMinutes",
+                CHRONOS_CATEGORY,
+                20.0F,
+                0.0F,
+                100000.0F,
+                "Real-time minutes from NightStartTick through tick 24000. 0 uses BaseTimescale."
+        );
+        chronosFirstDayDurationMinutes = config.getFloat(
+                "FirstDayDurationMinutes",
+                CHRONOS_CATEGORY,
+                120.0F,
+                0.0F,
+                100000.0F,
+                "Real-time minutes for only the first world's daytime, ending at NightStartTick. "
+                        + "0 disables the first-day override. Completion is saved with the world."
+        );
+        chronosNightStartTick = config.getInt(
+                "NightStartTick",
+                CHRONOS_CATEGORY,
+                13000,
+                1,
+                23999,
+                "Calendar tick where daytime ends and night scaling begins. 13000 is after vanilla sunset."
+        );
+        chronosSleepMaximumMultiplier = config.getFloat(
+                "SleepMaximumMultiplier",
+                CHRONOS_CATEGORY,
+                2.0F,
+                1.0F,
+                100.0F,
+                "Maximum multiplier applied on top of the active day/night timescale when every player "
+                        + "in that dimension is in bed. Partial participation scales linearly."
+        );
+        chronosSleepRampUpSeconds = config.getFloat(
+                "SleepRampUpSeconds",
+                CHRONOS_CATEGORY,
+                10.0F,
+                0.0F,
+                3600.0F,
+                "Real-time seconds to ramp from no sleep boost to the maximum boost. 0 is instant."
+        );
+        chronosSleepRampDownSeconds = config.getFloat(
+                "SleepRampDownSeconds",
+                CHRONOS_CATEGORY,
+                5.0F,
+                0.0F,
+                3600.0F,
+                "Real-time seconds to return from the maximum sleep boost to normal. 0 is instant."
+        );
+        chronosDimensionWhitelist = config.get(
+                CHRONOS_CATEGORY,
+                "DimensionWhitelist",
+                new int[]{0},
+                "Dimensions whose calendar time Chronos controls. Empty controls all dimensions. "
+                        + "Default is only the Overworld for broad mod compatibility."
+        ).getIntList();
 
         jukeboxAutoLoopEnabled = config.getBoolean(
                 "JukeboxAutoLoopEnabled", "general", true,
@@ -3230,6 +3533,44 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 Integer.MAX_VALUE,
                 "Waypoints hover text Y offset from the icon's top-left corner."
         );
+        inventoryPetRosterIconEnabled = config.getBoolean(
+                "PetRosterIconEnabled",
+                "Inventory Shortcuts",
+                true,
+                "Show the Pet Roster book icon in the player inventory."
+        );
+        inventoryPetRosterIconX = config.getInt(
+                "PetRosterIconX",
+                "Inventory Shortcuts",
+                46,
+                Integer.MIN_VALUE,
+                Integer.MAX_VALUE,
+                "Pet Roster icon X offset from the middle of the screen."
+        );
+        inventoryPetRosterIconY = config.getInt(
+                "PetRosterIconY",
+                "Inventory Shortcuts",
+                -8,
+                Integer.MIN_VALUE,
+                Integer.MAX_VALUE,
+                "Pet Roster icon Y offset from the middle of the screen."
+        );
+        inventoryPetRosterTextX = config.getInt(
+                "PetRosterTextX",
+                "Inventory Shortcuts",
+                4,
+                Integer.MIN_VALUE,
+                Integer.MAX_VALUE,
+                "Pet Roster hover text X offset from the icon's top-left corner."
+        );
+        inventoryPetRosterTextY = config.getInt(
+                "PetRosterTextY",
+                "Inventory Shortcuts",
+                -56,
+                Integer.MIN_VALUE,
+                Integer.MAX_VALUE,
+                "Pet Roster hover text Y offset from the icon's top-left corner."
+        );
 
         enableIsometricPhotoMode = config.getBoolean(
                 "EnableIsometricPhotoMode",
@@ -3639,6 +3980,20 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                     .set(celestialMoonEventTextures);
         }
 
+        celestialStarColorEvents = config.getBoolean(
+                "EnableCelestialStarColorEvents",
+                "celestial",
+                true,
+                "If true, all sky stars receive one deterministic weighted colour per Minecraft night."
+        );
+        celestialStarColorWeights = config.getStringList(
+                "CelestialStarColorWeights",
+                "celestial",
+                new String[]{"WHITE=85", "RED=9", "8B0000=1", "E0FFFF=5"},
+                "Weighted nightly star colours. Format: colour=weight. Colours may be names, RRGGBB, or 0xRRGGBB; weights are positive integers and need not total 100."
+        );
+        parseCelestialStarColorWeights(celestialStarColorWeights);
+
         betaStarsEnabled = config.getBoolean(
                 "EnableBetaStars",
                 "celestial",
@@ -3723,6 +4078,14 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 true,
                 "If true, suppresses the Twilight Forest sky renderer's built-in stars without affecting its sky color, fog, or sky planes."
         );
+        Property disableTwilightForestProgressionProperty = config.get(
+                "twilightforest",
+                "DisableEnforcedProgression",
+                true,
+                "Permanently keeps tfEnforcedProgression false and skips Twilight Forest's progression enforcement work."
+        );
+        disableTwilightForestProgressionProperty.setRequiresMcRestart(true);
+        disableTwilightForestEnforcedProgression = disableTwilightForestProgressionProperty.getBoolean(true);
 
         zeldaHeartsEnabled = config.getBoolean(
                 "EnableHeartsModule",
@@ -4643,6 +5006,32 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                         + "Applies to vanilla, modded, and RiftFlux-configured mobs. Spawn eggs, mob spawners, structures, commands, and scripted boss/minion spawns are not affected."
         );
 
+        limitSurfaceHostileMobSpawningToTimeWindow = config.getBoolean(
+                "LimitSurfaceHostileMobSpawningToTimeWindow",
+                MOB_SPAWNING_CATEGORY,
+                false,
+                "If true, natural hostile mobs at positions with a direct view of the sky may only spawn during the configured time window.\n"
+                        + "Cave and covered spawns are not time-limited. Spawn eggs, mob spawners, structures, commands, and scripted boss/minion spawns are not affected."
+        );
+        surfaceHostileMobSpawnStartTime = config.getInt(
+                "SurfaceHostileMobSpawnStartTime",
+                MOB_SPAWNING_CATEGORY,
+                13000,
+                0,
+                23999,
+                "First Minecraft day tick when natural surface hostile spawning is allowed (inclusive). 0 = sunrise, 6000 = noon, 12000 = sunset, 18000 = midnight.\n"
+                        + "A start later than the end wraps across tick 0. If start and end are equal, the window is empty."
+        );
+        surfaceHostileMobSpawnEndTime = config.getInt(
+                "SurfaceHostileMobSpawnEndTime",
+                MOB_SPAWNING_CATEGORY,
+                23000,
+                0,
+                23999,
+                "Minecraft day tick when natural surface hostile spawning stops (exclusive). 0 = sunrise, 6000 = noon, 12000 = sunset, 18000 = midnight.\n"
+                        + "A start later than the end wraps across tick 0. If start and end are equal, the window is empty."
+        );
+
         mobSpawnWhitelist = config.getStringList(
                 "Whitelist",
                 MOB_SPAWNING_CATEGORY,
@@ -4689,6 +5078,41 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                         + "This fixes mobs such as aquatic creatures counting toward the wrong cap. "
                         + "RiftFlux prewarms the lookup once at load-complete from the final spawn registry, then uses a cached class lookup during play. "
                         + "Requires restart."
+        );
+
+        mobSpawnerGlobalSpawnCap = config.getInt(
+                "GlobalSpawnCap",
+                MOB_SPAWNER_CATEGORY,
+                100,
+                0,
+                Integer.MAX_VALUE,
+                "Maximum successful mob spawns allowed over each mob spawner block's lifetime. "
+                        + "0 makes spawners unlimited unless Whitelist contains an override for their mob."
+        );
+        mobSpawnerSpawnCapWhitelist = config.getStringList(
+                "Whitelist",
+                MOB_SPAWNER_CATEGORY,
+                new String[0],
+                "Per-mob spawner cap overrides. These entries always override GlobalSpawnCap, including 0 for unlimited spawning.\n"
+                        + "Format: registered entity id=cap. Examples: Blaze=70, Slime=50, riftflux.BlackWidow=25."
+        );
+        showMobSpawnerCapTextBackground = config.getBoolean(
+                "ShowTextBackground",
+                MOB_SPAWNER_CATEGORY,
+                false,
+                "If true, highlighted mob spawner count text has a translucent black background. Disabled by default."
+        );
+        mobSpawnerCapTextHeightOffset = config.getFloat(
+                "TextHeightOffset",
+                MOB_SPAWNER_CATEGORY,
+                0.35F,
+                -2.0F,
+                10.0F,
+                "Vertical offset in blocks above the mob spawner's top face for highlighted count text."
+        );
+        com.voidsrift.riftflux.spawner.MobSpawnerCapConfig.configure(
+                mobSpawnerGlobalSpawnCap,
+                mobSpawnerSpawnCapWhitelist
         );
 
         enableAvatarModule = config.getBoolean(
@@ -7101,6 +7525,169 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 "Maximum Y level passed to vanilla overworld water lake generation when ConfigurableWaterLakeYLevels is enabled. If this is below WaterLakeMinY, the mixin swaps them at runtime. Requires restart."
         );
 
+        enableLushTreeCaves = config.getBoolean(
+                "Enabled",
+                "lush tree caves",
+                true,
+                "Generate underground caves with grass floors, normal and large oak trees, and vegetation, based on Actually Additions' lush caves. Requires restart."
+        );
+
+        lushTreeCaveChance = config.getInt(
+                "ChunkChance",
+                "lush tree caves",
+                20,
+                1,
+                1000000,
+                "Chance per eligible chunk, expressed as 1 in N. Actually Additions used 20. Requires restart."
+        );
+
+        lushTreeCaveMinY = config.getInt(
+                "MinCenterY",
+                "lush tree caves",
+                15,
+                1,
+                254,
+                "Minimum cave center Y. Final center also respects sphere radius and surface clearance. Requires restart."
+        );
+
+        lushTreeCaveMaxY = config.getInt(
+                "MaxCenterY",
+                "lush tree caves",
+                64,
+                1,
+                254,
+                "Maximum cave center Y. Final center also respects sphere radius and surface clearance. Requires restart."
+        );
+
+        lushTreeCaveMinSurfaceClearance = config.getInt(
+                "MinSurfaceClearance",
+                "lush tree caves",
+                15,
+                0,
+                128,
+                "Minimum blocks between terrain surface and cave center. Actually Additions used 15. Requires restart."
+        );
+
+        lushTreeCaveMinSpheres = config.getInt(
+                "MinSpheres",
+                "lush tree caves",
+                4,
+                1,
+                32,
+                "Minimum overlapping spheres carved for each cave. Actually Additions produced 4 to 8. Requires restart."
+        );
+
+        lushTreeCaveMaxSpheres = config.getInt(
+                "MaxSpheres",
+                "lush tree caves",
+                8,
+                1,
+                32,
+                "Maximum overlapping spheres carved for each cave. Values below MinSpheres are swapped. Requires restart."
+        );
+
+        lushTreeCaveMinSphereRadius = config.getInt(
+                "MinSphereRadius",
+                "lush tree caves",
+                5,
+                2,
+                16,
+                "Minimum radius of each cave sphere. Actually Additions used 5 to 7. Requires restart."
+        );
+
+        lushTreeCaveMaxSphereRadius = config.getInt(
+                "MaxSphereRadius",
+                "lush tree caves",
+                7,
+                2,
+                16,
+                "Maximum radius of each cave sphere. Values below MinSphereRadius are swapped. Sphere centers stay inside the safe population region so cave walls are never cut flat. Requires restart."
+        );
+
+        lushTreeCaveDecorationAttempts = config.getInt(
+                "DecorationAttempts",
+                "lush tree caves",
+                8,
+                0,
+                128,
+                "Normal or large oak tree placement attempts after carving each cave. Requires restart."
+        );
+
+        lushTreeCaveFoliageAttempts = config.getInt(
+                "FoliageAttempts",
+                "lush tree caves",
+                48,
+                0,
+                512,
+                "Vanilla grass-growth attempts spread across the full cave floor. Higher values produce more tall grass and flowers. Requires restart."
+        );
+
+        lushTreeCaveGenerateTrees = config.getBoolean(
+                "GenerateTrees",
+                "lush tree caves",
+                true,
+                "Generate normal and large vanilla oak trees on cave grass floors. Requires restart."
+        );
+
+        lushTreeCaveGenerateVegetation = config.getBoolean(
+                "GenerateVegetation",
+                "lush tree caves",
+                true,
+                "Use vanilla grass growth to add tall grass and occasional flowers on cave floors. Requires restart."
+        );
+
+        lushTreeCaveWallBlocks = config.getStringList(
+                "WallBlocks",
+                "lush tree caves",
+                new String[]{"riftflux:volcanic_sparklestone"},
+                "Blocks placed in cave air against exposed ceilings and walls as replacements for Actually Additions crystal clusters. Floor-only positions are excluded.\n"
+                        + "Format: modid:block[:metadata]. One entry is chosen randomly for each placement; duplicate entries add weight. Leave empty to disable. Requires restart."
+        );
+
+        lushTreeCaveWallBlocksPerCave = config.getInt(
+                "WallBlocksPerCave",
+                "lush tree caves",
+                8,
+                0,
+                128,
+                "Maximum configured WallBlocks placed as ceiling and wall decorations in each cave. Requires restart."
+        );
+
+        lushTreeCaveGenerateInFlatWorlds = config.getBoolean(
+                "GenerateInFlatWorlds",
+                "lush tree caves",
+                false,
+                "Allow lush tree caves in flat world types. Actually Additions disabled them in flat worlds. Requires restart."
+        );
+
+        lushTreeCaveBiomeWhitelist = config.getStringList(
+                "BiomeWhitelist",
+                "lush tree caves",
+                new String[0],
+                "Biomes where lush tree caves may generate. Leave empty to allow every biome in allowed dimensions. Entries may be biome IDs, exact names, name:<name>, or dictionary types such as type:FOREST. Requires restart."
+        );
+
+        lushTreeCaveBiomeBlacklist = config.getStringList(
+                "BiomeBlacklist",
+                "lush tree caves",
+                new String[0],
+                "Biomes where lush tree caves must never generate. Same format as BiomeWhitelist; blacklist takes precedence. Requires restart."
+        );
+
+        lushTreeCaveDimensionWhitelist = ConfigResolver.parseIntegerList(config.getStringList(
+                "DimensionWhitelist",
+                "lush tree caves",
+                new String[]{"0"},
+                "Dimension IDs where lush tree caves may generate. Leave empty to allow every dimension. Default: 0 (Overworld). Requires restart."
+        ));
+
+        lushTreeCaveDimensionBlacklist = ConfigResolver.parseIntegerList(config.getStringList(
+                "DimensionBlacklist",
+                "lush tree caves",
+                new String[0],
+                "Dimension IDs where lush tree caves must never generate. Takes precedence over DimensionWhitelist. Requires restart."
+        ));
+
         enableWitchesAndMoreModule = config.getBoolean(
                 "EnableWitchesAndMoreModule",
                 "witchesandmore",
@@ -7154,6 +7741,24 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 1,
                 2048,
                 "Base max health for Ender Trolls."
+        );
+
+        enderTrollMovementSpeed = config.getFloat(
+                "EnderTrollMovementSpeed",
+                "witchesandmore",
+                0.33F,
+                0.0F,
+                10.0F,
+                "Base movement speed for Ender Trolls."
+        );
+
+        enderTrollAttackDamage = config.getFloat(
+                "EnderTrollAttackDamage",
+                "witchesandmore",
+                12.0F,
+                0.0F,
+                2048.0F,
+                "Base attack damage for Ender Trolls."
         );
 
         enableJaxxMob = config.getBoolean(
@@ -8523,6 +9128,43 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                         "Leave empty to use the default Minecraft inventory color."
         );
 
+        enableBubbleWand = config.getBoolean(
+                "EnableBubbleWand",
+                "supplementaries",
+                true,
+                "Master switch for the Bubble Blower, soap, Stasis enchantment, and temporary bubble blocks. Requires restart."
+        );
+
+        bubbleWandSlowMovementWhileUsing = config.getBoolean(
+                "BubbleWandSlowMovementWhileUsing",
+                "supplementaries",
+                false,
+                "Slow players to vanilla item-use speed while they are blowing bubbles."
+        );
+
+        bubbleWandBlowMobsBack = config.getBoolean(
+                "BubbleWandBlowMobsBack",
+                "supplementaries",
+                true,
+                "Let a Bubble Blower push back the mob directly under the player's crosshair."
+        );
+
+        bubbleWandInfiniteUses = config.getBoolean(
+                "BubbleWandInfiniteUses",
+                "supplementaries",
+                false,
+                "Give Bubble Blowers infinite uses so they consume no soap charges."
+        );
+
+        bubbleWandStasisEnchantmentId = config.getInt(
+                "StasisEnchantmentId",
+                "supplementaries",
+                177,
+                0,
+                255,
+                "Numeric ID for the Bubble Blower's Stasis enchantment. Requires restart."
+        );
+
         enableAxolotlModule = config.getBoolean(
                 "EnableAxolotlModule",
                 "axolotl",
@@ -9390,8 +10032,9 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 "StrictMobSpawnsZeroBlockLight",
                 "general",
                 false,
-                "If true, hostile mobs (EntityMob) may only spawn when BLOCK light level is 0.\n" +
-                        "Sky light is only used for the vanilla daytime check. Torches etc. fully prevent spawns."
+                "If true, natural hostile mobs (EntityMob and IMob) may only spawn when raw BLOCK light level is 0.\n"
+                        + "Sky light is not part of this extra darkness threshold; normal mob-specific sky/day checks still run, so unlit surface spawning remains possible at night.\n"
+                        + "Torches and other block light fully prevent natural spawns. Spawn eggs, mob spawners, structures, commands, and scripted boss/minion spawns are not affected."
         );
 
         wrongUseSingleDurability = config.getBoolean(
@@ -9432,6 +10075,45 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 "If true, tamed player-owned pets can never die. At 1 health they become knocked down:\n" +
                         "immune to damage, unable to move or attack, unable to follow-owner teleport, and rendered lying down.\n" +
                         "Any healing that raises health above 1 immediately revives the pet."
+        );
+
+        enablePetRosterSystem = config.getBoolean(
+                "enablePetRosterSystem",
+                "pets",
+                true,
+                "Track every living player-owned tamed pet, add colored ocarinas, pet homes, behavior modes, and the inventory Pet Roster."
+        );
+
+        petHomeConfirmationSeconds = config.getInt(
+                "petHomeConfirmationSeconds",
+                "pets",
+                5,
+                1,
+                60,
+                "Seconds allowed to confirm a pet home by sneak-right-clicking the same block again with its linked ocarina."
+        );
+
+        petDefaultWanderRadius = config.getInt(
+                "petDefaultWanderRadius",
+                "pets",
+                16,
+                1,
+                64,
+                "Default home/following radius for newly registered pets. Each pet can override this in the Pet Roster."
+        );
+
+        petTeleportRequiresLinkedOcarina = config.getBoolean(
+                "petTeleportRequiresLinkedOcarina",
+                "pets",
+                true,
+                "Require the pet's linked ocarina in the player's inventory for Pet Roster summon and send-home buttons. Disable to always allow roster teleports."
+        );
+
+        allowPetRosterRenaming = config.getBoolean(
+                "allowPetRosterRenaming",
+                "pets",
+                true,
+                "Allow owners to rename pets for free from the Pet Roster name field."
         );
 
         petKnockdownAllOwnedMobs = config.getBoolean(
@@ -10157,6 +10839,29 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 "Light level emitted by Void Flux. Vanilla torch is 14 and glowstone block is 15."
         );
 
+        petRosterWhitelist = config.getStringList(
+                "petRosterWhitelist",
+                "pets",
+                new String[0],
+                "Optional Pet Roster entity whitelist. When this list contains entries, only matching pets appear in the Pet Roster. Empty keeps the normal owned-pet roster behavior.\n" +
+                        "Use registered entity ids such as Wolf or riftflux.Bison. Matching is case-insensitive."
+        );
+
+        petRosterBlacklist = config.getStringList(
+                "petRosterBlacklist",
+                "pets",
+                new String[0],
+                "Pet Roster entity blacklist. Matching pets remain tracked but never appear in the Pet Roster. Blacklist takes priority over the whitelist.\n" +
+                        "Use registered entity ids such as Wolf or riftflux.Bison. Matching is case-insensitive."
+        );
+
+        hexbiscusDimensionBlacklist = config.get(
+                "vortex",
+                "hexbiscusDimensionBlacklist",
+                new int[0],
+                "Dimension IDs where Hexbiscus flowers must not generate. Empty by default."
+        ).getIntList();
+
         placeableGunpowderSetsFireBelow = config.getBoolean(
                 "SetsFireBelow",
                 "placeable_gunpowder",
@@ -10378,7 +11083,16 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 "End Nexus invasions by spawning the Destroyer on the configured final wave. False preserves endless original Invasion behavior.");
         invasionFinalWaveNumber = config.getInt(
                 "final-wave-number", category, 20, 1, Integer.MAX_VALUE,
-                "Wave that becomes the repeating final wave and spawns the Destroyer.");
+                "Wave that becomes the repeating Destroyer wave. Normal invasions end when it dies; wish-item invasions continue past it.");
+        invasionVoidWyrmWaveNumber = config.getInt(
+                "void-god-final-wave-number", category, 100, 1, Integer.MAX_VALUE,
+                "Final wave for wish-item invasions. The Void God of the Cosmic Wish spawns on this wave and its death ends the invasion.");
+        invasionVoidWyrmActivationItem = config.getString(
+                "void-god-activation-item", category, "legendgear:magicRing@10",
+                "Item consumed by the Rift Nexus to start a wave-1 invasion that may continue past the Destroyer to the Void God. Syntax: modid:item or modid:item@metadata. Default is LegendGear's Wish Ring.");
+        invasionVoidWyrmDrops = config.getStringList(
+                "void-god-drops", category, new String[]{"riftflux:wish_upon_the_void|100"},
+                "Void God drop table. Syntax: modid:item[@metadata][*count]|chance. Chance accepts 1.0 or 100 for guaranteed, 0.25 or 25 for 25 percent.");
         invasionEndsWhenNoPlayersAlive = config.getBoolean(
                 "end-when-no-players-alive", category, true,
                 "End the invasion and despawn its mobs when no living players remain in the Nexus combat area. False preserves the invasion through player death or leaving the area.");
@@ -10673,6 +11387,7 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
         config.get(category, "GeneratePlayerGraves", true, "Enable or disable grave generation when players die.");
         config.get(category, "GenerateVillagerGraves", false, "Enable or disable grave generation when villagers die.");
         config.get(category, "GeneratePetGraves", true, "Enable or disable grave generation when pets such as dogs, cats, and horses die.");
+        config.get(category, "GhostPetRevivalChance", 5.0D, "Chance in percent that a pet revived at a Necromancy or Demon Altar returns as a translucent light-blue ghost with a cyan model-shaped glow. Set to 0 to disable new ghost pets.", 0.0D, 100.0D);
         config.get(category, "GenerateGravesInLava", true, "Enable or disable grave generation when an entity dies in lava.");
         config.get(category, "GenerateSwordGraves", true, "Allows one sword from the player's inventory to be used as their gravestone when they die.");
         config.get(category, "ConvertGrassToDirtBelowGraves", false, "Convert grass and mycelium directly beneath a newly placed or generated gravestone into dirt. Disable to preserve the original ground block.");
@@ -11033,6 +11748,48 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
             unique.add(entry);
         }
         return unique.toArray(new String[unique.size()]);
+    }
+
+    private static void parseCelestialStarColorWeights(String[] entries) {
+        IntArrayList colors = new IntArrayList();
+        IntArrayList cumulativeWeights = new IntArrayList();
+        int totalWeight = 0;
+
+        if (entries != null) {
+            for (String raw : entries) {
+                if (raw == null) {
+                    continue;
+                }
+                int separator = raw.lastIndexOf('=');
+                if (separator <= 0 || separator >= raw.length() - 1) {
+                    continue;
+                }
+                Integer color = parseRgbColorOrNull(raw.substring(0, separator));
+                int weight;
+                try {
+                    weight = Integer.parseInt(raw.substring(separator + 1).trim());
+                } catch (NumberFormatException ignored) {
+                    continue;
+                }
+                if (color == null || weight <= 0 || totalWeight > Integer.MAX_VALUE - weight) {
+                    continue;
+                }
+                totalWeight += weight;
+                colors.add(color);
+                cumulativeWeights.add(totalWeight);
+            }
+        }
+
+        if (totalWeight <= 0) {
+            celestialStarEventColors = new int[]{0xFFFFFF};
+            celestialStarEventCumulativeWeights = new int[]{1};
+            celestialStarEventTotalWeight = 1;
+            return;
+        }
+
+        celestialStarEventColors = colors.toIntArray();
+        celestialStarEventCumulativeWeights = cumulativeWeights.toIntArray();
+        celestialStarEventTotalWeight = totalWeight;
     }
 
     private static int parseToroHealthColor(String color, int fallback) {

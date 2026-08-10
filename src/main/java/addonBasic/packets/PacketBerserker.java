@@ -66,13 +66,13 @@ implements IMessage {
             }
             if (ServerTickHandler.globalCooldownMap.get(p.getDisplayName()) <= 0) {
                 ServerTickHandler.globalCooldownMap.put(p.getDisplayName(), 140);
-                if (item1.getItemDamage() + 3 >= item1.getMaxDamage()) {
+                if (item1.getMaxDamage() > 0 && item1.getItemDamage() + 3 >= item1.getMaxDamage()) {
                     if (!RpgInventoryMod.isDeveloper(p.getDisplayName())) {
                         item1.damageItem(item1.getMaxDamage() - item1.getItemDamage(), (EntityLivingBase)p);
                     }
                     p.renderBrokenItemStack(item1);
                     p.setCurrentItemOrArmor(0, (ItemStack)null);
-                } else if (!RpgInventoryMod.isDeveloper(p.getDisplayName())) {
+                } else if (item1.getMaxDamage() > 0 && !RpgInventoryMod.isDeveloper(p.getDisplayName())) {
                     item1.damageItem(3, (EntityLivingBase)p);
                 }
                 float range = 4.0f;

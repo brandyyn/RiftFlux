@@ -70,11 +70,11 @@ implements IMessage {
                 }
                 if (ServerTickHandler.globalCooldownMap.get(p.getDisplayName()) <= 0) {
                     ServerTickHandler.globalCooldownMap.put(p.getDisplayName(), 140);
-                    if (wand.getItemDamage() + 3 >= wand.getMaxDamage()) {
+                    if (wand.getMaxDamage() > 0 && wand.getItemDamage() + 3 >= wand.getMaxDamage()) {
                         wand.damageItem(wand.getMaxDamage() - wand.getItemDamage(), (EntityLivingBase)p);
                         p.renderBrokenItemStack(wand);
                         p.setCurrentItemOrArmor(0, (ItemStack)null);
-                    } else if (!RpgInventoryMod.isDeveloper(p.getDisplayName())) {
+                    } else if (wand.getMaxDamage() > 0 && !RpgInventoryMod.isDeveloper(p.getDisplayName())) {
                         wand.damageItem(3, (EntityLivingBase)p);
                     }
                     float f = 10.0f;

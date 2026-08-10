@@ -97,6 +97,10 @@ invmod.message.nexus.severelydamaged=Nexus severely damaged!
 invmod.message.nexus.destroyed=The Nexus has been destroyed.
 invmod.message.nexus.dimensionblocked=The Rift Nexus cannot be activated in this dimension.
 invmod.message.nexus.invasionstopped=You've stopped the invasion.
+invmod.message.voidgod.wishedforthis=You wished for this.
+invmod.message.voidgod.awoken=The Void God of the Cosmic Wish has awoken
+invmod.message.voidgod.victory1=You have wished upon a star
+invmod.message.voidgod.victory2=and that wish came true...
 invmod.message.nexus.noplayersalive=No players were alive to stop the invasion.
 
 invmod.message.wave.complete=Wave %s almost complete!

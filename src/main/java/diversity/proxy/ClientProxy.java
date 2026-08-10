@@ -17,6 +17,7 @@
 package diversity.proxy;
 
 import cpw.mods.fml.client.registry.RenderingRegistry;
+import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.common.registry.VillagerRegistry;
 import diversity.client.render.entity.RenderApache;
 import diversity.client.render.entity.RenderAztec;
@@ -84,6 +85,7 @@ extends ServerProxy {
         this.handler = new ClientHandler();
         MinecraftForge.TERRAIN_GEN_BUS.register((Object)this.handler);
         MinecraftForge.EVENT_BUS.register((Object)this.handler);
+        FMLCommonHandler.instance().bus().register((Object)this.handler);
     }
 
     @Override

@@ -231,6 +231,10 @@ public final class AccessoryRegistry {
         }
     }
 
+    public static ItemStack resolveConfigStack(String raw) {
+        return resolveStack(raw);
+    }
+
     private static ItemStack resolveStack(String raw) {
         if (raw == null) {
             return null;

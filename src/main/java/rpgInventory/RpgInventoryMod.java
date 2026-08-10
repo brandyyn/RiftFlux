@@ -181,11 +181,12 @@ public class RpgInventoryMod {
             return false;
         }
         String baseClass = getBasePlayerClass(player);
-        if (containsIgnoreCase(baseClass, className)) {
+        if (containsIgnoreCase(baseClass, className) || isInheritedMageClass(baseClass, className)) {
             return true;
         }
         ItemRpgInvArmor shield = getActiveShield(player, baseClass);
-        return shield != null && containsIgnoreCase(shield.shieldClass(), className);
+        return shield != null && (containsIgnoreCase(shield.shieldClass(), className)
+                || isInheritedMageClass(shield.shieldClass(), className));
     }
 
     public static String getPlayerClass(EntityPlayer player) {
@@ -250,6 +251,11 @@ public class RpgInventoryMod {
         return false;
     }
 
+    private static boolean isInheritedMageClass(String actualClass, String requestedClass) {
+        return "archMage".equals(actualClass) && "basicalchemist".equals(requestedClass)
+                || "shieldedArchMage".equals(actualClass) && "shieldedBasicalchemist".equals(requestedClass);
+    }
+
     @Mod.EventHandler
     public void load(FMLInitializationEvent event) {
         AccessoryRegistry.bootstrap();
@@ -304,22 +310,22 @@ public class RpgInventoryMod {
         gloveslap = new ItemRpgInvArmor(3, -1, 17, "subaraki:jewels/GloveLap.png").setUnlocalizedName("gloveLap").setCreativeTab(tab);
         glovespurple = new ItemRpgInvArmor(3, -1, 17, "subaraki:jewels/GlovePurple.png").setUnlocalizedName("glovePurple").setCreativeTab(tab);
         cloakI = new ItemRpgCape(-1, 17, "subaraki:capes/GreyCape.png", "item.cloakInvisibility").setFull3D().setUnlocalizedName("i.capeGrey").setCreativeTab(tab);
-        cloakBlack = new ItemRpgCape(-1, 0, "textures/blocks/wool_colored_black.png", "item.cloakBlack").setFull3D().setUnlocalizedName("bla.capeGrey").setCreativeTab(tab);
-        cloakRed = new ItemRpgCape(-1, 1, "textures/blocks/wool_colored_red.png", "item.cloakRed").setFull3D().setUnlocalizedName("red.capeGrey").setCreativeTab(tab);
-        cloakGreen = new ItemRpgCape(-1, 2, "textures/blocks/wool_colored_green.png", "item.cloakGreen").setFull3D().setUnlocalizedName("gre.capeGrey").setCreativeTab(tab);
-        cloakBrown = new ItemRpgCape(-1, 3, "textures/blocks/wool_colored_brown.png", "item.cloakBrown").setFull3D().setUnlocalizedName("bro.capeGrey").setCreativeTab(tab);
-        cloakBlue = new ItemRpgCape(-1, 4, "textures/blocks/wool_colored_blue.png", "item.cloakBlue").setFull3D().setUnlocalizedName("ble.capeGrey").setCreativeTab(tab);
-        cloakPurple = new ItemRpgCape(-1, 5, "textures/blocks/wool_colored_purple.png", "item.cloakPurple").setFull3D().setUnlocalizedName("pur.capeGrey").setCreativeTab(tab);
-        cloakCyan = new ItemRpgCape(-1, 6, "textures/blocks/wool_colored_cyan.png", "item.cloakCyan").setFull3D().setUnlocalizedName("cya.capeGrey").setCreativeTab(tab);
-        cloakSilver = new ItemRpgCape(-1, 7, "textures/blocks/wool_colored_silver.png", "item.cloakSilver").setFull3D().setUnlocalizedName("sil.capeGrey").setCreativeTab(tab);
-        cloakGray = new ItemRpgCape(-1, 8, "textures/blocks/wool_colored_gray.png", "item.cloakGray").setFull3D().setUnlocalizedName("gra.capeGrey").setCreativeTab(tab);
-        cloakPink = new ItemRpgCape(-1, 9, "textures/blocks/wool_colored_pink.png", "item.cloakPink").setFull3D().setUnlocalizedName("pin.capeGrey").setCreativeTab(tab);
-        cloakLime = new ItemRpgCape(-1, 10, "textures/blocks/wool_colored_lime.png", "item.cloakLime").setFull3D().setUnlocalizedName("lim.capeGrey").setCreativeTab(tab);
-        cloakYellow = new ItemRpgCape(-1, 11, "textures/blocks/wool_colored_yellow.png", "item.cloakYellow").setFull3D().setUnlocalizedName("yel.capeGrey").setCreativeTab(tab);
-        cloakLightblue = new ItemRpgCape(-1, 12, "textures/blocks/wool_colored_light_blue.png", "item.cloakLightBlue").setFull3D().setUnlocalizedName("lig.capeGrey").setCreativeTab(tab);
-        cloakMagenta = new ItemRpgCape(-1, 13, "textures/blocks/wool_colored_magenta.png", "item.cloakMagenta").setFull3D().setUnlocalizedName("mag.capeGrey").setCreativeTab(tab);
-        cloakOrange = new ItemRpgCape(-1, 14, "textures/blocks/wool_colored_orange.png", "item.cloakOrange").setFull3D().setUnlocalizedName("ora.capeGrey").setCreativeTab(tab);
-        cloakWhite = new ItemRpgCape(-1, 15, "textures/blocks/wool_colored_white.png", "item.cloakWhite").setFull3D().setUnlocalizedName("whi.capeGrey").setCreativeTab(tab);
+        cloakBlack = new ItemRpgCape(-1, 0, "subaraki:capes/GreyCape.png", "item.cloakBlack").setFull3D().setUnlocalizedName("bla.capeGrey").setCreativeTab(tab);
+        cloakRed = new ItemRpgCape(-1, 1, "subaraki:capes/GreyCape.png", "item.cloakRed").setFull3D().setUnlocalizedName("red.capeGrey").setCreativeTab(tab);
+        cloakGreen = new ItemRpgCape(-1, 2, "subaraki:capes/GreyCape.png", "item.cloakGreen").setFull3D().setUnlocalizedName("gre.capeGrey").setCreativeTab(tab);
+        cloakBrown = new ItemRpgCape(-1, 3, "subaraki:capes/GreyCape.png", "item.cloakBrown").setFull3D().setUnlocalizedName("bro.capeGrey").setCreativeTab(tab);
+        cloakBlue = new ItemRpgCape(-1, 4, "subaraki:capes/GreyCape.png", "item.cloakBlue").setFull3D().setUnlocalizedName("ble.capeGrey").setCreativeTab(tab);
+        cloakPurple = new ItemRpgCape(-1, 5, "subaraki:capes/GreyCape.png", "item.cloakPurple").setFull3D().setUnlocalizedName("pur.capeGrey").setCreativeTab(tab);
+        cloakCyan = new ItemRpgCape(-1, 6, "subaraki:capes/GreyCape.png", "item.cloakCyan").setFull3D().setUnlocalizedName("cya.capeGrey").setCreativeTab(tab);
+        cloakSilver = new ItemRpgCape(-1, 7, "subaraki:capes/GreyCape.png", "item.cloakSilver").setFull3D().setUnlocalizedName("sil.capeGrey").setCreativeTab(tab);
+        cloakGray = new ItemRpgCape(-1, 8, "subaraki:capes/GreyCape.png", "item.cloakGray").setFull3D().setUnlocalizedName("gra.capeGrey").setCreativeTab(tab);
+        cloakPink = new ItemRpgCape(-1, 9, "subaraki:capes/GreyCape.png", "item.cloakPink").setFull3D().setUnlocalizedName("pin.capeGrey").setCreativeTab(tab);
+        cloakLime = new ItemRpgCape(-1, 10, "subaraki:capes/GreyCape.png", "item.cloakLime").setFull3D().setUnlocalizedName("lim.capeGrey").setCreativeTab(tab);
+        cloakYellow = new ItemRpgCape(-1, 11, "subaraki:capes/GreyCape.png", "item.cloakYellow").setFull3D().setUnlocalizedName("yel.capeGrey").setCreativeTab(tab);
+        cloakLightblue = new ItemRpgCape(-1, 12, "subaraki:capes/GreyCape.png", "item.cloakLightBlue").setFull3D().setUnlocalizedName("lig.capeGrey").setCreativeTab(tab);
+        cloakMagenta = new ItemRpgCape(-1, 13, "subaraki:capes/GreyCape.png", "item.cloakMagenta").setFull3D().setUnlocalizedName("mag.capeGrey").setCreativeTab(tab);
+        cloakOrange = new ItemRpgCape(-1, 14, "subaraki:capes/GreyCape.png", "item.cloakOrange").setFull3D().setUnlocalizedName("ora.capeGrey").setCreativeTab(tab);
+        cloakWhite = new ItemRpgCape(-1, 15, "subaraki:capes/GreyCape.png", "item.cloakWhite").setFull3D().setUnlocalizedName("whi.capeGrey").setCreativeTab(tab);
         colmold = new ItemMold().setUnlocalizedName("moldNeck").setCreativeTab(tab);
         ringmold = new ItemMold().setUnlocalizedName("moldRing").setCreativeTab(tab);
         wantmold = new ItemMold().setUnlocalizedName("moldGlove").setCreativeTab(tab);

@@ -105,6 +105,21 @@ public final class PetKnockdownTimeout {
         return remaining <= 0L ? 0 : clampRemainingTicks(remaining);
     }
 
+    public static void refresh(EntityLivingBase entity) {
+        if (entity == null || entity.worldObj == null || entity.worldObj.isRemote || !PetKnockdown.isKnockedDown(entity)) {
+            return;
+        }
+        int durationSeconds = resolveDurationSeconds(entity);
+        if (!appliesTo(entity) || durationSeconds <= 0) {
+            return;
+        }
+        NBTTagCompound data = entity.getEntityData();
+        data.setBoolean(NBT_ACTIVE, true);
+        data.setLong(NBT_DEADLINE, entity.worldObj.getTotalWorldTime() + (long) durationSeconds * 20L);
+        data.setLong(NBT_LAST_SYNC_TICK, Long.MIN_VALUE);
+        syncAround(entity, durationSeconds * 20);
+    }
+
     private static boolean appliesTo(EntityLivingBase entity) {
         if (!ModConfig.enablePetKnockdownTimeout) {
             return false;

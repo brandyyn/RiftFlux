@@ -1,5 +1,6 @@
 package com.voidsrift.riftflux.vortex.network;
 
+import com.voidsrift.riftflux.vortex.hexxitgear.network.PacketActivateHexxitArmor;
 import cpw.mods.fml.common.network.NetworkRegistry;
 import cpw.mods.fml.common.network.simpleimpl.SimpleNetworkWrapper;
 import cpw.mods.fml.relauncher.Side;
@@ -19,6 +20,7 @@ public class ModPackets {
       instance.registerMessage(PacketRucksackGuiHandle.class, PacketRucksackGuiHandle.class, id1++, Side.SERVER);
       instance.registerMessage(PacketWorldDataSync.class, PacketWorldDataSync.class, id1++, Side.CLIENT);
       instance.registerMessage(PacketPlacedItem.class, PacketPlacedItem.class, id1++, Side.SERVER);
+      instance.registerMessage(PacketActivateHexxitArmor.class, PacketActivateHexxitArmor.class, id1++, Side.SERVER);
    }
 
    static {

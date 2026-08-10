@@ -62,7 +62,7 @@ item.moldNeck.name=Necklace Mold
 item.moldGlove.name=Glove Mold
 
 #block
-tile.MoldForge.name=Jewel Forge
+tile.MoldForge.name=Hellforge
 container.rpginventory.moldForge=Hellforge
 
 #armor materials
@@ -176,7 +176,7 @@ itemGroup.rpginventory.dread=RPGInventory Necromancer & Paladin
 
 # containers
 container.rpginventory=RPG Inventory
-container.rpginventory.moldForge=Jewel Forge
+container.rpginventory.moldForge=Hellforge
 
 # pet crystal subtypes
 item.petCrystal.0.name=Empty Crystal
@@ -207,6 +207,7 @@ tooltip.rpginventory.set.archer.2=Ultrabow fires critical, flaming, knockback ar
 tooltip.rpginventory.set.mage.1=Full set: unlocks Lunar Staff and Soul Sphere abilities
 tooltip.rpginventory.set.mage.2=Soul Sphere gains random magic attacks and ore transmutation
 tooltip.rpginventory.set.archmage.1=Full set: unlocks elemental staff attacks
+tooltip.rpginventory.set.archmage.2=Also inherits all Mage set bonuses
 tooltip.rpginventory.set.necromancer.1=Full set: +3 damage at night and unlocks Necromancer Skull
 tooltip.rpginventory.set.necromancer.2=Regeneration becomes Decompose; Poison becomes Masochism
 tooltip.rpginventory.set.paladin.1=Full set: +2 daytime damage, +3 vs undead, and Smite II
@@ -229,6 +230,7 @@ tooltip.rpginventory.shield.mage.1=Mage set: reduces normal 20%, magic 50%, unde
 tooltip.rpginventory.shield.mage.2=Prevents fall damage
 tooltip.rpginventory.shield.archmage.1=Archmage set: held elemental staffs grant matching protection
 tooltip.rpginventory.shield.archmage.2=Fire extinguishes; wind stops falls; frost gives air; earth cures effects
+tooltip.rpginventory.shield.archmage.3=Also inherits Mage shield damage reduction and fall protection
 tooltip.rpginventory.shield.necromancer.1=Necromancer set: summoned minions have 1 in 7 skeleton chance
 tooltip.rpginventory.shield.paladin.1=Paladin set: Greatsword gains Smite III and heals 1 vs undead
 tooltip.rpginventory.shield.beastmaster.1=Beastmaster set: activates matching class-shield damage reduction

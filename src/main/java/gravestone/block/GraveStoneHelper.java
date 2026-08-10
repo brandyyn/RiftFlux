@@ -24,7 +24,6 @@ import gravestone.core.logger.GSLogger;
 import gravestone.inventory.GraveInventory;
 import cpw.mods.fml.common.registry.GameRegistry;
 import gravestone.item.corpse.CorpseHelper;
-import gravestone.item.enums.EnumCorpse;
 import gravestone.tileentity.DeathMessageInfo;
 import gravestone.tileentity.TileEntityGSGraveStone;
 import java.util.ArrayList;
@@ -39,7 +38,6 @@ import net.minecraft.entity.EntityList;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.passive.EntityHorse;
 import net.minecraft.entity.passive.EntityOcelot;
-import net.minecraft.entity.passive.EntityTameable;
 import net.minecraft.entity.passive.EntityWolf;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.init.Blocks;
@@ -398,55 +396,16 @@ public class GraveStoneHelper {
 
    }
 
-   public static void createPetGrave(Entity entity, LivingDeathEvent event, long spawnTime) {
-      EntityTameable pet = (EntityTameable)entity;
-      if (pet.isTamed()) {
-         if (pet instanceof EntityWolf) {
-            createGrave(entity, event, CorpseHelper.getCorpse(entity, EnumCorpse.DOG), BlockGSGraveStone.EnumGraveType.DOGS_GRAVES, false, spawnTime);
-         } else if (pet instanceof EntityOcelot) {
-            createGrave(entity, event, CorpseHelper.getCorpse(entity, EnumCorpse.CAT), BlockGSGraveStone.EnumGraveType.CATS_GRAVES, false, spawnTime);
-         }
+   public static void createPetGrave(EntityLivingBase pet, LivingDeathEvent event, long spawnTime) {
+      BlockGSGraveStone.EnumGraveType graveType = BlockGSGraveStone.EnumGraveType.PLAYER_GRAVES;
+      if (pet instanceof EntityWolf) {
+         graveType = BlockGSGraveStone.EnumGraveType.DOGS_GRAVES;
+      } else if (pet instanceof EntityOcelot) {
+         graveType = BlockGSGraveStone.EnumGraveType.CATS_GRAVES;
+      } else if (pet instanceof EntityHorse) {
+         graveType = BlockGSGraveStone.EnumGraveType.HORSE_GRAVES;
       }
-
-   }
-
-   public static void createHorseGrave(EntityHorse horse, LivingDeathEvent event, long spawnTime) {
-      if (horse.isTame()) {
-         List<ItemStack> items = new ArrayList<>();
-         items.addAll(CorpseHelper.getCorpse(horse, EnumCorpse.HORSE));
-         items.addAll(getHorseItems(horse));
-         createGrave(horse, event, items, BlockGSGraveStone.EnumGraveType.HORSE_GRAVES, false, spawnTime);
-      }
-
-   }
-
-   private static List<ItemStack> getHorseItems(EntityHorse horse) {
-      List<ItemStack> items = new ArrayList<>();
-      NBTTagCompound nbt = new NBTTagCompound();
-      horse.writeEntityToNBT(nbt);
-      NBTTagList nbtItemsList = nbt.getTagList("Items", 10);
-      if (horse.isChested()) {
-         for(int i = 0; i < nbtItemsList.tagCount(); ++i) {
-            items.add(ItemStack.loadItemStackFromNBT(nbtItemsList.getCompoundTagAt(i)));
-         }
-
-         items.add(new ItemStack(Blocks.chest));
-      }
-
-      nbtItemsList = new NBTTagList();
-
-      for(int slot = 2; slot < 17; ++slot) {
-         NBTTagCompound nbtTagCompound = new NBTTagCompound();
-         nbtTagCompound.setByte("Slot", (byte)slot);
-         (new ItemStack(Blocks.air)).writeToNBT(nbtTagCompound);
-         nbtItemsList.appendTag(nbtTagCompound);
-      }
-
-      nbt.removeTag("Items");
-      nbt.setTag("Items", nbtItemsList);
-      horse.readEntityFromNBT(nbt);
-      horse.setChested(false);
-      return items;
+      createGrave(pet, event, CorpseHelper.createCorpse(pet), graveType, false, spawnTime);
    }
 
    private static DeathMessageInfo getDeathMessage(EntityLivingBase entity, String damageType, boolean isVillager) {

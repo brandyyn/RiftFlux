@@ -95,7 +95,7 @@ public class GSBlock {
       skullCandle = new BlockGSSkullCandle();
       advancedMetaBlockRegistration(skullCandle, ItemBlockGSSkullCandle.class, "GSSkullCandle", EnumSkullCandle.values());
       altar = new BlockGSAltar();
-      simpleBlockRegistration(altar, "GSAltar", "Altar");
+      simpleBlockRegistration(altar, "GSAltar", "Necromancy Altar");
    }
 
    private static void simpleBlockRegistration(Block block, String name, Class itemClass, String registerName) {

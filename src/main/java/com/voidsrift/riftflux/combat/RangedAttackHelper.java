@@ -15,13 +15,24 @@ public final class RangedAttackHelper {
     }
 
     public static boolean isRangedDamage(DamageSource source, EntityPlayer attacker) {
-        if (source == null || attacker == null || source.getEntity() != attacker) {
+        if (source == null || attacker == null || getPlayerAttacker(source) != attacker) {
             return false;
         }
         Entity directSource = source.getSourceOfDamage();
         return source.isProjectile()
                 || directSource instanceof IProjectile
                 || source instanceof EntityDamageSourceIndirect && directSource != null && directSource != attacker;
+    }
+
+    public static EntityPlayer getPlayerAttacker(DamageSource source) {
+        if (source == null) {
+            return null;
+        }
+        Entity attributed = source.getEntity();
+        if (attributed instanceof EntityPlayer) {
+            return (EntityPlayer)attributed;
+        }
+        return getPlayerShooter(source.getSourceOfDamage());
     }
 
     public static EntityPlayer getPlayerShooter(Entity projectile) {

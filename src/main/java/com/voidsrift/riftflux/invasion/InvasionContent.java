@@ -7,6 +7,7 @@ import cpw.mods.fml.common.event.FMLPreInitializationEvent;
 import cpw.mods.fml.common.event.FMLServerStartingEvent;
 import invmod.common.ProxyCommon;
 import invmod.common.mod_Invasion;
+import com.voidsrift.riftflux.invasion.wyrm.VoidWyrmContent;
 
 /** RiftFlux lifecycle bridge for the integrated Invasion module. */
 public final class InvasionContent {
@@ -31,6 +32,8 @@ public final class InvasionContent {
         mod_Invasion.proxy = createProxy(event.getSide().isClient());
         module = new mod_Invasion();
         module.preInit(event);
+        VoidWyrmContent.preInit();
+        mod_Invasion.proxy.registerVoidWyrmClient();
     }
 
     public static void init(FMLInitializationEvent event) {

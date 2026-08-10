@@ -64,11 +64,11 @@ implements IMessage {
                 }
                 if (ServerTickHandler.globalCooldownMap.get(p.getDisplayName()) <= 0) {
                     ServerTickHandler.globalCooldownMap.put(p.getDisplayName(), 100);
-                    if (item.getItemDamage() + 3 >= item.getMaxDamage()) {
+                    if (item.getMaxDamage() > 0 && item.getItemDamage() + 3 >= item.getMaxDamage()) {
                         item.damageItem(item.getMaxDamage() - item.getItemDamage() + 1, (EntityLivingBase)p);
                         p.renderBrokenItemStack(item);
                         p.setCurrentItemOrArmor(0, (ItemStack)null);
-                    } else if (!RpgInventoryMod.isDeveloper(p.getDisplayName())) {
+                    } else if (item.getMaxDamage() > 0 && !RpgInventoryMod.isDeveloper(p.getDisplayName())) {
                         item.damageItem(3, (EntityLivingBase)p);
                     }
                     AxisAlignedBB pool = AxisAlignedBB.getBoundingBox((double)(p.posX - 4.0), (double)(p.posY - 4.0), (double)(p.posZ - 4.0), (double)(p.posX + 4.0), (double)(p.posY + 4.0), (double)(p.posZ + 4.0));

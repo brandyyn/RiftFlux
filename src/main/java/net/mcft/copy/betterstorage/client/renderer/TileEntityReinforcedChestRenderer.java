@@ -26,6 +26,7 @@ public class TileEntityReinforcedChestRenderer extends TileEntitySpecialRenderer
 		
 		ModelChest model = (large ? largeChestModel : chestModel);
 		bindTexture(chest.getResource());
+		boolean rescaleNormalEnabled = GL11.glIsEnabled(GL12.GL_RESCALE_NORMAL);
 		
 		GL11.glPushMatrix();
 		GL11.glEnable(GL12.GL_RESCALE_NORMAL);
@@ -54,7 +55,8 @@ public class TileEntityReinforcedChestRenderer extends TileEntitySpecialRenderer
 		
 		chest.getAttachments().render(partialTicks);
 		
-		GL11.glDisable(GL12.GL_RESCALE_NORMAL);
+		if (rescaleNormalEnabled) GL11.glEnable(GL12.GL_RESCALE_NORMAL);
+		else GL11.glDisable(GL12.GL_RESCALE_NORMAL);
 		GL11.glPopMatrix();
 		GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
 		

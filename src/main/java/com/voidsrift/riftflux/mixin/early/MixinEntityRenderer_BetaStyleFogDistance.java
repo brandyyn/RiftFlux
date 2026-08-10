@@ -3,6 +3,7 @@ package com.voidsrift.riftflux.mixin.early;
 import com.voidsrift.riftflux.client.sky.FogStateCompat;
 import com.voidsrift.riftflux.client.sky.FogDistanceGradientState;
 import com.voidsrift.riftflux.client.sky.SunriseSkyTintHelper;
+import com.voidsrift.riftflux.client.thaumcraft.ThaumcraftBiomeAtmosphere;
 import net.minecraft.block.Block;
 import net.minecraft.block.material.Material;
 import net.minecraft.client.Minecraft;
@@ -61,24 +62,31 @@ public abstract class MixinEntityRenderer_BetaStyleFogDistance {
 
         FogStateCompat.fogi(GL_FOG_DISTANCE_MODE_NV, GL_EYE_RADIAL_NV);
 
-        float[] fogDistance;
-        if (SunriseSkyTintHelper.shouldUseDenseFogDistance(world, partialTicks)) {
-            fogDistance = SunriseSkyTintHelper.resolveDenseFogDistance(
-                    world,
-                    view,
-                    this.farPlaneDistance,
-                    fogMode < 0,
-                    partialTicks
-            );
-        } else {
-            // Restore vanilla explicitly after a fog event. Optimized renderers can cache the
-            // dense override and otherwise fail to restore vanilla when the event fades out.
-            fogDistance = SunriseSkyTintHelper.resolveVanillaFogDistance(
-                    world,
-                    view,
-                    this.farPlaneDistance,
-                    fogMode < 0
-            );
+        float[] fogDistance = ThaumcraftBiomeAtmosphere.resolveFogDistance(
+                world,
+                view,
+                this.farPlaneDistance,
+                fogMode < 0
+        );
+        if (fogDistance == null) {
+            if (SunriseSkyTintHelper.shouldUseDenseFogDistance(world, partialTicks)) {
+                fogDistance = SunriseSkyTintHelper.resolveDenseFogDistance(
+                        world,
+                        view,
+                        this.farPlaneDistance,
+                        fogMode < 0,
+                        partialTicks
+                );
+            } else {
+                // Restore vanilla explicitly after a fog event. Optimized renderers can cache the
+                // dense override and otherwise fail to restore vanilla when the event fades out.
+                fogDistance = SunriseSkyTintHelper.resolveVanillaFogDistance(
+                        world,
+                        view,
+                        this.farPlaneDistance,
+                        fogMode < 0
+                );
+            }
         }
         if (fogDistance == null || fogDistance.length < 2) {
             FogDistanceGradientState.invalidate(world);

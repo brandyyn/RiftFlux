@@ -19,6 +19,7 @@ import net.minecraft.util.StatCollector;
 import org.lwjgl.opengl.GL11;
 import rpgInventory.block.te.MoldContainer;
 import rpgInventory.block.te.TEMold;
+import com.voidsrift.riftflux.ModConfig;
 
 public class GuiMF
 extends GuiContainer {
@@ -34,8 +35,7 @@ extends GuiContainer {
     }
 
     protected void drawGuiContainerBackgroundLayer(float par1, int par2, int par3) {
-        // Tint the original grey forge panel red, matching RiftFlux's tinted container GUIs.
-        GL11.glColor4f(0.72F, 0.28F, 0.28F, 1.0F);
+        setHellforgeColor();
         int j = (this.width - this.xSize) / 2;
         int k = (this.height - this.ySize) / 2;
         this.mc.renderEngine.bindTexture(gui);
@@ -66,17 +66,8 @@ extends GuiContainer {
         GL11.glTexCoord2f((float)(x + ratio), (float)y);
         GL11.glVertex3f((float)(j + 16), (float)k, (float)0.0f);
         GL11.glEnd();
-        x = 2.0f * ratio;
-        GL11.glBegin((int)7);
-        GL11.glTexCoord2f((float)x, (float)y);
-        GL11.glVertex3f((float)(j -= 48), (float)(k -= 19), (float)0.0f);
-        GL11.glTexCoord2f((float)x, (float)(y + ratio));
-        GL11.glVertex3f((float)j, (float)(k + 16), (float)0.0f);
-        GL11.glTexCoord2f((float)(x + ratio), (float)(y + ratio));
-        GL11.glVertex3f((float)(j + 16), (float)(k + 16), (float)0.0f);
-        GL11.glTexCoord2f((float)(x + ratio), (float)y);
-        GL11.glVertex3f((float)(j + 16), (float)k, (float)0.0f);
-        GL11.glEnd();
+        j -= 48;
+        k -= 19;
         x = 0.0f * ratio;
         GL11.glBegin((int)7);
         GL11.glTexCoord2f((float)x, (float)y);
@@ -89,10 +80,28 @@ extends GuiContainer {
         GL11.glVertex3f((float)(j + 16), (float)k, (float)0.0f);
         GL11.glEnd();
         GL11.glColor4f((float)1.0f, (float)1.0f, (float)1.0f, (float)1.0f);
+        drawBlockOutline(j - 48, k);
     }
 
     protected void drawGuiContainerForegroundLayer(int par1, int par2) {
-        this.fontRendererObj.drawString(StatCollector.translateToLocal((String)"container.inventory"), 8, this.ySize - 96 + 2, 0xFFFFFF);
-        this.fontRendererObj.drawString(StatCollector.translateToLocal(this.forgeInventory.getInventoryName()), 5, this.ySize - 180, 0xFFFFFF);
+        String inventory = StatCollector.translateToLocal((String)"container.inventory");
+        String title = StatCollector.translateToLocal(this.forgeInventory.getInventoryName());
+        this.fontRendererObj.drawString(inventory, 8, this.ySize - 94, 0xFFFFFF);
+        this.fontRendererObj.drawString(title, (this.xSize - this.fontRendererObj.getStringWidth(title)) / 2, 4, 0xFFFFFF);
+    }
+
+    private static void setHellforgeColor() {
+        int color = ModConfig.rpgInventoryHellforgeGuiColor;
+        GL11.glColor4f((float)(color >> 16 & 255) / 255.0F,
+                (float)(color >> 8 & 255) / 255.0F,
+                (float)(color & 255) / 255.0F, 1.0F);
+    }
+
+    private void drawBlockOutline(int x, int y) {
+        int color = 0xFF3A1717;
+        drawRect(x + 4, y + 4, x + 12, y + 5, color);
+        drawRect(x + 4, y + 11, x + 12, y + 12, color);
+        drawRect(x + 4, y + 5, x + 5, y + 11, color);
+        drawRect(x + 11, y + 5, x + 12, y + 11, color);
     }
 }

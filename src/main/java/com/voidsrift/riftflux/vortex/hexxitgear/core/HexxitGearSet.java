@@ -1,0 +1,141 @@
+package com.voidsrift.riftflux.vortex.hexxitgear.core;
+
+import com.voidsrift.riftflux.vortex.hexxitgear.item.HexxitGearItems;
+import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.item.Item;
+import net.minecraft.item.ItemStack;
+import net.minecraft.potion.Potion;
+import net.minecraft.potion.PotionEffect;
+
+public enum HexxitGearSet {
+    TRIBAL("gui.hexxitgear.set.tribal", "ability.hexxitgear.knockback", "brownrags.png", 0, 200),
+    THIEF("gui.hexxitgear.set.thief", "ability.hexxitgear.invisibility", "redcape.png", 200, 100),
+    SCALE("gui.hexxitgear.set.scale", "ability.hexxitgear.shield", "purplecape.png", 100, 200),
+    MAGICIAN("gui.hexxitgear.set.magician", "ability.hexxitgear.regeneration", "magiccape.png", 200, 100);
+
+    private final String tooltipKey;
+    private final String abilityKey;
+    private final String capeFile;
+    private final int activeTicks;
+    private final int cooldownTicks;
+
+    HexxitGearSet(String tooltipKey, String abilityKey, String capeFile, int activeTicks, int cooldownTicks) {
+        this.tooltipKey = tooltipKey;
+        this.abilityKey = abilityKey;
+        this.capeFile = capeFile;
+        this.activeTicks = activeTicks;
+        this.cooldownTicks = cooldownTicks;
+    }
+
+    public String getTooltipKey() {
+        return tooltipKey;
+    }
+
+    public String getAbilityKey() {
+        return abilityKey;
+    }
+
+    public String getCapeFile() {
+        return capeFile;
+    }
+
+    public int getActiveTicks() {
+        return activeTicks;
+    }
+
+    public int getCooldownTicks() {
+        return cooldownTicks;
+    }
+
+    public void applySetBonus(EntityPlayer player) {
+        switch (this) {
+            case TRIBAL:
+                add(player, Potion.damageBoost, 20, 0);
+                add(player, Potion.nightVision, 420, 0);
+                add(player, Potion.jump, 40, 2);
+                break;
+            case THIEF:
+                add(player, Potion.damageBoost, 20, 0);
+                add(player, Potion.nightVision, 420, 0);
+                break;
+            case SCALE:
+                add(player, Potion.damageBoost, 20, 0);
+                add(player, Potion.fireResistance, 20, 1);
+                add(player, Potion.resistance, 20, 0);
+                break;
+            case MAGICIAN:
+                add(player, Potion.fireResistance, 20, 0);
+                add(player, Potion.nightVision, 420, 0);
+                break;
+            default:
+                break;
+        }
+    }
+
+    public static HexxitGearSet find(EntityPlayer player) {
+        if (player == null) {
+            return null;
+        }
+        for (HexxitGearSet set : values()) {
+            if (set.matches(player)) {
+                return set;
+            }
+        }
+        return null;
+    }
+
+    private boolean matches(EntityPlayer player) {
+        return is(player.getCurrentArmor(3), helmet())
+                && is(player.getCurrentArmor(2), chestplate())
+                && is(player.getCurrentArmor(1), leggings())
+                && is(player.getCurrentArmor(0), boots());
+    }
+
+    private Item helmet() {
+        switch (this) {
+            case TRIBAL: return HexxitGearItems.tribalHelmet;
+            case THIEF: return HexxitGearItems.thiefHelmet;
+            case SCALE: return HexxitGearItems.scaleHelmet;
+            case MAGICIAN: return HexxitGearItems.magicHelmet;
+            default: throw new IllegalStateException(name());
+        }
+    }
+
+    private Item chestplate() {
+        switch (this) {
+            case TRIBAL: return HexxitGearItems.tribalChest;
+            case THIEF: return HexxitGearItems.thiefChest;
+            case SCALE: return HexxitGearItems.scaleChest;
+            case MAGICIAN: return HexxitGearItems.magicChest;
+            default: throw new IllegalStateException(name());
+        }
+    }
+
+    private Item leggings() {
+        switch (this) {
+            case TRIBAL: return HexxitGearItems.tribalLeggings;
+            case THIEF: return HexxitGearItems.thiefLeggings;
+            case SCALE: return HexxitGearItems.scaleLeggings;
+            case MAGICIAN: return HexxitGearItems.magicLeggings;
+            default: throw new IllegalStateException(name());
+        }
+    }
+
+    private Item boots() {
+        switch (this) {
+            case TRIBAL: return HexxitGearItems.tribalBoots;
+            case THIEF: return HexxitGearItems.thiefBoots;
+            case SCALE: return HexxitGearItems.scaleBoots;
+            case MAGICIAN: return HexxitGearItems.magicBoots;
+            default: throw new IllegalStateException(name());
+        }
+    }
+
+    private static boolean is(ItemStack stack, Item item) {
+        return stack != null && stack.getItem() == item;
+    }
+
+    private static void add(EntityPlayer player, Potion potion, int duration, int amplifier) {
+        player.addPotionEffect(new PotionEffect(potion.id, duration, amplifier));
+    }
+}

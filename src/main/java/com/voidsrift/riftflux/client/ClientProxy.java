@@ -29,6 +29,8 @@ import com.voidsrift.riftflux.palaria.client.NimatinJumpHud;
 import com.voidsrift.riftflux.palaria.PalariaMobContent;
 import com.voidsrift.riftflux.axolotl.AxolotlContent;
 import com.voidsrift.riftflux.blessings.BlessingContent;
+import com.voidsrift.riftflux.bubblewand.BubbleWandContent;
+import com.voidsrift.riftflux.bubblewand.client.EntityBubbleSudsFX;
 import com.voidsrift.riftflux.furniture.FurnitureContent;
 import com.voidsrift.riftflux.offlawn.OffLawnContent;
 import com.voidsrift.riftflux.offlawn.client.OffLawnClientContent;
@@ -46,6 +48,7 @@ import cpw.mods.fml.client.registry.RenderingRegistry;
 import net.minecraft.client.Minecraft;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLivingBase;
+import net.minecraft.world.World;
 import net.minecraftforge.common.MinecraftForge;
 
 public class ClientProxy extends CommonProxy {
@@ -154,11 +157,29 @@ public class ClientProxy extends CommonProxy {
     }
 
     @Override
+    public void spawnBubbleWandSuds(
+            World world,
+            double x,
+            double y,
+            double z,
+            double velocityX,
+            double velocityY,
+            double velocityZ
+    ) {
+        Minecraft.getMinecraft().effectRenderer.addEffect(
+                new EntityBubbleSudsFX(world, x, y, z, velocityX, velocityY, velocityZ)
+        );
+    }
+
+    @Override
     public void preInitClientFeatures() {
         if (clientPreInitFeaturesInitialized) {
             return;
         }
         clientPreInitFeaturesInitialized = true;
+        if (ModConfig.enableBubbleWand) {
+            com.voidsrift.riftflux.bubblewand.client.BubbleParticleIcons.bootstrap();
+        }
         com.voidsrift.riftflux.geostrata.client.GeoStrataDecoGenTextureEvents.bootstrap();
     }
 
@@ -200,6 +221,7 @@ public class ClientProxy extends CommonProxy {
         BombCarryClientHandler.bootstrap();
         StarbeamRailHud.bootstrap();
         TorchBillboardRenderer.bootstrap();
+        MobSpawnerCapLabelRenderer.bootstrap();
         // Stars (tag new items so the GUI mixin can draw)
         if (ModConfig.enableItemPickupStar) {
             PickupStarClientTracker.bootstrap();
@@ -218,6 +240,7 @@ public class ClientProxy extends CommonProxy {
         InventoryPetsContent.initClient();
         AsgardShieldContent.initClient();
         BlessingContent.initClient();
+        BubbleWandContent.initClient();
         FurnitureContent.initClient();
         ChesterContent.initClient();
         AxolotlContent.initClient();
@@ -247,6 +270,7 @@ public class ClientProxy extends CommonProxy {
         MinecraftForge.EVENT_BUS.register(new MovementSpeedFovLimitHandler());
         PetKnockdownTimeoutRenderer.bootstrap();
         PetKnockdownDizzyStarRenderer.bootstrap();
+        PetTeleportEffectRenderer.bootstrap();
         MinecraftForge.EVENT_BUS.register(new UniversalDurabilityTooltipHandler());
         MinecraftForge.EVENT_BUS.register(new RiftExplorerSlingshotAmmoTooltipHandler());
         MinecraftForge.EVENT_BUS.register(new IceRodPlacementPreviewRenderer());

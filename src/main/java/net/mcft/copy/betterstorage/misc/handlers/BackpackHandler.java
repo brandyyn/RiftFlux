@@ -60,10 +60,17 @@ import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.common.eventhandler.Event.Result;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.common.gameevent.PlayerEvent.PlayerChangedDimensionEvent;
+import com.voidsrift.riftflux.ModConfig;
 import cpw.mods.fml.common.gameevent.PlayerEvent.PlayerLoggedInEvent;
 import cpw.mods.fml.common.gameevent.PlayerEvent.PlayerRespawnEvent;
 
 public class BackpackHandler {
+
+	private static final String HEE_ENDERMAN = "chylex.hee.entity.mob.EntityMobEnderman";
+	private static final String HEE_ANGRY_ENDERMAN = "chylex.hee.entity.mob.EntityMobAngryEnderman";
+	private static final String HEE_BABY_ENDERMAN = "chylex.hee.entity.mob.EntityMobBabyEnderman";
+	private static final String HEE_HOMELAND_ENDERMAN = "chylex.hee.entity.mob.EntityMobHomelandEnderman";
+	private static final String HEE_PARALYZED_ENDERMAN = "chylex.hee.entity.mob.EntityMobParalyzedEnderman";
 	
 	/** Random items to be found in a backpack. There's also
 	    chance the backpack will contain some dungeon loot. */
@@ -133,7 +140,6 @@ public class BackpackHandler {
 		BetterStorageBackpack.spawnWithBackpack(EntityZombie.class, 1.0 / 800);
 		BetterStorageBackpack.spawnWithBackpack(EntitySkeleton.class, 1.0 / 1200);
 		BetterStorageBackpack.spawnWithBackpack(EntityPigZombie.class, 1.0 / 1000);
-		BetterStorageBackpack.spawnWithBackpack(EntityEnderman.class, 1.0 / 80);
 	}
 	
 	@SubscribeEvent
@@ -182,31 +188,52 @@ public class BackpackHandler {
 		EntityLivingBase entity = event.entityLiving;
 		World world = entity.worldObj;
 		double probability = 0.0;
+		boolean heeEnderman = isHeeEnderman(entity);
+		boolean endermanBackpackCandidate = entity.getClass().equals(EntityEnderman.class) || heeEnderman;
 		
-		for (BetterStorageBackpack.BackpackSpawnEntry entry : BetterStorageBackpack.spawnWithBackpack) {
-			if (!entity.getClass().equals(entry.entityClass)) continue;
-			probability = entry.probability;
-			break;
+		if (endermanBackpackCandidate) {
+			probability = ModConfig.betterStorageEndermanEnderBackpackChancePercent / 100.0;
+		} else {
+			for (BetterStorageBackpack.BackpackSpawnEntry entry : BetterStorageBackpack.spawnWithBackpack) {
+				if (!entity.getClass().equals(entry.entityClass)) continue;
+				probability = entry.probability;
+				break;
+			}
 		}
 		
-		if (!RandomUtils.getBoolean(probability) || entity.isChild()) return;
+		if (!RandomUtils.getBoolean(probability) || entity.isChild() || isHeeBabyEnderman(entity)) return;
 		
-		// If entity is a vanilla enderman, replace it with a friendly one.
-		if (entity.getClass().equals(EntityEnderman.class)) {
+		// Replace supported vanilla and HEE endermen with BetterStorage's friendly
+		// variant so the Ender Backpack renders and keeps its special behavior.
+		if (endermanBackpackCandidate) {
 			if ((BetterStorageTiles.enderBackpack != null) &&
-			    // Don't spawn friendly endermen in the end or end biome, would make them too easy to get.
-			    (world.provider.dimensionId != 1) &&
-			    (world.getBiomeGenForCoords((int)entity.posX, (int)entity.posZ) != BiomeGenBase.sky)) {
+			    // Preserve original vanilla exclusion. HEE's Endermen must be allowed
+			    // in The End because that is their primary natural spawn location.
+			    (heeEnderman || ((world.provider.dimensionId != 1) &&
+			    (world.getBiomeGenForCoords((int)entity.posX, (int)entity.posZ) != BiomeGenBase.sky)))) {
 				EntityFrienderman frienderman = new EntityFrienderman(world);
 				frienderman.setPositionAndRotation(entity.posX, entity.posY, entity.posZ, entity.rotationYaw, 0);
 				world.spawnEntityInWorld(frienderman);
 				ItemBackpack.getBackpackData(frienderman).spawnsWithBackpack = true;
 				entity.setDead();
-			}
+		}
 		// Otherwise, just mark it to spawn with a backpack.
 		} else if (BetterStorageTiles.backpack != null)
 			ItemBackpack.getBackpackData(entity).spawnsWithBackpack = true;
 		
+	}
+
+	private static boolean isHeeEnderman(EntityLivingBase entity) {
+		String className = entity.getClass().getName();
+		return HEE_ENDERMAN.equals(className) ||
+		       HEE_ANGRY_ENDERMAN.equals(className) ||
+		       HEE_BABY_ENDERMAN.equals(className) ||
+		       HEE_HOMELAND_ENDERMAN.equals(className) ||
+		       HEE_PARALYZED_ENDERMAN.equals(className);
+	}
+
+	private static boolean isHeeBabyEnderman(EntityLivingBase entity) {
+		return HEE_BABY_ENDERMAN.equals(entity.getClass().getName());
 	}
 	
 	@SubscribeEvent
@@ -244,8 +271,9 @@ public class BackpackHandler {
 				ItemStack[] contents = null;
 				if (entity instanceof EntityFrienderman) {
 					backpack = new ItemStack(BetterStorageItems.itemEnderBackpack);
-					// Remove drop chance for the backpack.
-					((EntityLiving)entity).setEquipmentDropChance(EquipmentSlot.CHEST, 0.0F);
+					((EntityLiving)entity).setEquipmentDropChance(
+							EquipmentSlot.CHEST,
+							ModConfig.betterStorageFriendermanEnderBackpackDropChancePercent / 100.0F);
 				} else {
 					backpack = new ItemStack(BetterStorageItems.itemBackpack, 1, RandomUtils.getInt(120, 240));
 					ItemBackpack backpackType = (ItemBackpack)backpack.getItem();

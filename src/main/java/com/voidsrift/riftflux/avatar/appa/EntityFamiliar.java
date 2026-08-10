@@ -6,17 +6,20 @@ import net.minecraft.entity.EntityCreature;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.Item;
 import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.util.ChatComponentText;
 import net.minecraft.util.DamageSource;
 import net.minecraft.util.IChatComponent;
 import net.minecraft.world.World;
 
 import java.util.Random;
+import java.util.UUID;
 
 import com.voidsrift.riftflux.ModConfig;
 
 public abstract class EntityFamiliar extends EntityCreature implements EntityChatListener, IEntitySyncData {
     public String owner = "";
+    private UUID ownerUuid;
     public int mood = 0;
     private int moodrandom = 0;
     private long moodrandomtime = 0L;
@@ -36,12 +39,30 @@ public abstract class EntityFamiliar extends EntityCreature implements EntityCha
             return;
         }
         if (EntityFamiliar.getFamiliarByOwner(owner) == null) {
-            this.owner = owner.getDisplayName();
-            this.sendNameUpdate();
-            this.sendHealthUpdate();
+            assignOwner(owner);
         } else {
             owner.addChatComponentMessage((IChatComponent) new ChatComponentText("You already have a familiar, dumbass..."));
         }
+    }
+
+    protected final void assignOwner(EntityPlayer ownerPlayer) {
+        this.owner = ownerPlayer.getDisplayName();
+        this.ownerUuid = ownerPlayer.getUniqueID();
+        this.sendNameUpdate();
+        this.sendHealthUpdate();
+    }
+
+    public final UUID getOwnerUuid() {
+        if (this.ownerUuid == null && this.worldObj != null && this.owner != null && !this.owner.isEmpty()) {
+            EntityPlayer ownerPlayer = this.worldObj.getPlayerEntityByName(this.owner);
+            if (ownerPlayer == null && MinecraftServer.getServer() != null) {
+                ownerPlayer = MinecraftServer.getServer().getConfigurationManager().func_152612_a(this.owner);
+            }
+            if (ownerPlayer != null) {
+                this.ownerUuid = ownerPlayer.getUniqueID();
+            }
+        }
+        return this.ownerUuid;
     }
 
     public void setName(String name) {
@@ -153,6 +174,10 @@ public abstract class EntityFamiliar extends EntityCreature implements EntityCha
         super.writeEntityToNBT(tag);
         tag.setString("Name", this.familiarName);
         tag.setString("Owner", this.owner);
+        if (this.ownerUuid != null) {
+            tag.setLong("OwnerUUIDMost", this.ownerUuid.getMostSignificantBits());
+            tag.setLong("OwnerUUIDLeast", this.ownerUuid.getLeastSignificantBits());
+        }
     }
 
     @Override
@@ -160,18 +185,28 @@ public abstract class EntityFamiliar extends EntityCreature implements EntityCha
         super.readEntityFromNBT(tag);
         this.familiarName = tag.getString("Name");
         this.owner = tag.getString("Owner");
+        this.ownerUuid = tag.hasKey("OwnerUUIDMost") && tag.hasKey("OwnerUUIDLeast")
+                ? new UUID(tag.getLong("OwnerUUIDMost"), tag.getLong("OwnerUUIDLeast"))
+                : null;
     }
 
     @Override
     public void rf$writeSyncData(NBTTagCompound tag) {
         tag.setString("Name", this.familiarName);
         tag.setString("Owner", this.owner == null ? "" : this.owner);
+        if (this.ownerUuid != null) {
+            tag.setLong("OwnerUUIDMost", this.ownerUuid.getMostSignificantBits());
+            tag.setLong("OwnerUUIDLeast", this.ownerUuid.getLeastSignificantBits());
+        }
     }
 
     @Override
     public void rf$readSyncData(NBTTagCompound tag) {
         this.familiarName = tag.getString("Name");
         this.owner = tag.getString("Owner");
+        this.ownerUuid = tag.hasKey("OwnerUUIDMost") && tag.hasKey("OwnerUUIDLeast")
+                ? new UUID(tag.getLong("OwnerUUIDMost"), tag.getLong("OwnerUUIDLeast"))
+                : null;
     }
 
     public static EntityFamiliar getFamiliarByOwner(EntityPlayer owner) {

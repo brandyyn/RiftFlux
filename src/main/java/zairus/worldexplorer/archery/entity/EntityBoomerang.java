@@ -34,6 +34,7 @@
 package zairus.worldexplorer.archery.entity;
 
 import cpw.mods.fml.common.eventhandler.Event;
+import cpw.mods.fml.common.registry.IThrowableEntity;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -70,7 +71,7 @@ import zairus.worldexplorer.core.WorldExplorer;
 
 public class EntityBoomerang
 extends Entity
-implements IProjectile {
+implements IProjectile, IThrowableEntity {
     private static final String PICKUP_STAR_TAG = "riftflux_new";
     private static final String SYNTHETIC_PICKUP_EVENT_TAG = "riftflux_synthetic_pickup";
     private static final float BOOMERANG_VOLUME_SCALE = 0.78f;
@@ -93,6 +94,16 @@ implements IProjectile {
     private float instantReturnChance = 0.0f;
     private float durabilityPreservationChance = 0.0f;
     public Entity shootingEntity;
+
+    @Override
+    public Entity getThrower() {
+        return this.shootingEntity;
+    }
+
+    @Override
+    public void setThrower(Entity entity) {
+        this.shootingEntity = entity;
+    }
 
     public EntityBoomerang(World world) {
         super(world);

@@ -159,8 +159,19 @@ public class RFLateMixins implements ILateMixinLoader {
                 && hasAnyMod(loadedMods, "Forestry", "forestry")) {
             mixins.add("late.forestry.MixinRenderFenceItem_FenceTextures");
         }
-        if (loadedMods.contains("TwilightForest") && FMLLaunchHandler.side() == Side.CLIENT) {
-            mixins.add("late.twilightforest.MixinTFSkyRenderer_SuppressStars");
+        if (loadedMods.contains("TwilightForest")) {
+            if (ModConfig.disableTwilightForestEnforcedProgression) {
+                mixins.add("late.twilightforest.MixinTFEventListener_DisableEnforcedProgression");
+                mixins.add("late.twilightforest.MixinTFTickHandler_DisableEnforcedProgression");
+                mixins.add("late.twilightforest.MixinTFTeleporter_DisableEnforcedProgression");
+                mixins.add("late.twilightforest.MixinBlockTFTrophyPedestal_DisableEnforcedProgression");
+                if (FMLLaunchHandler.side() == Side.CLIENT) {
+                    mixins.add("late.twilightforest.MixinTFWeatherRenderer_DisableEnforcedProgression");
+                }
+            }
+            if (FMLLaunchHandler.side() == Side.CLIENT) {
+                mixins.add("late.twilightforest.MixinTFSkyRenderer_SuppressStars");
+            }
         }
 
         // vortex mixins

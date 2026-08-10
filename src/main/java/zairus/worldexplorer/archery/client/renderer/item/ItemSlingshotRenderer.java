@@ -44,33 +44,38 @@ public class ItemSlingshotRenderer implements IItemRenderer {
             return;
         }
 
-        renderIcon(stack, 0, 0, 16, 16);
+        boolean lightingEnabled = GL11.glIsEnabled(GL11.GL_LIGHTING);
+        boolean alphaTestEnabled = GL11.glIsEnabled(GL11.GL_ALPHA_TEST);
+        try {
+            renderIcon(stack, 0, 0, 16, 16);
 
-        if (suppressAmmoOverlay || isNeiRenderCall()) {
-            return;
-        }
+            if (suppressAmmoOverlay || isNeiRenderCall()) {
+                return;
+            }
 
-        Minecraft mc = Minecraft.getMinecraft();
-        EntityPlayer player = mc == null ? null : mc.thePlayer;
-        if (player == null) {
-            return;
-        }
-        if (!shouldRenderAmmoOverlay(player, stack)) {
-            return;
-        }
+            Minecraft mc = Minecraft.getMinecraft();
+            EntityPlayer player = mc == null ? null : mc.thePlayer;
+            if (player == null || !shouldRenderAmmoOverlay(player, stack)) {
+                return;
+            }
 
-        SlingshotAmmoHelper.AmmoSelection selection = SlingshotAmmoHelper.peekAmmo(player);
-        ItemStack ammoStack = selection == null ? null : selection.getAmmoStack();
-        if (ammoStack == null || ammoStack.getItem() == null) {
-            return;
-        }
+            SlingshotAmmoHelper.AmmoSelection selection = SlingshotAmmoHelper.peekAmmo(player);
+            ItemStack ammoStack = selection == null ? null : selection.getAmmoStack();
+            if (ammoStack == null || ammoStack.getItem() == null) {
+                return;
+            }
 
-        updateOverlayCorner();
-        GL11.glPushMatrix();
-        GL11.glTranslatef((float) cachedCornerX, (float) cachedCornerY, 0.0f);
-        GL11.glScalef(0.5f, 0.5f, 1.0f);
-        renderStack(ammoStack, 0, 0);
-        GL11.glPopMatrix();
+            updateOverlayCorner();
+            GL11.glPushMatrix();
+            GL11.glTranslatef((float) cachedCornerX, (float) cachedCornerY, 0.0f);
+            GL11.glScalef(0.5f, 0.5f, 1.0f);
+            renderStack(ammoStack, 0, 0);
+            GL11.glPopMatrix();
+        } finally {
+            setEnabled(GL11.GL_LIGHTING, lightingEnabled);
+            setEnabled(GL11.GL_ALPHA_TEST, alphaTestEnabled);
+            GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
+        }
     }
 
     private static void updateOverlayCorner() {
@@ -146,5 +151,13 @@ public class ItemSlingshotRenderer implements IItemRenderer {
         renderItem.renderItemAndEffectIntoGUI(mc.fontRenderer, mc.getTextureManager(), stack, x, y);
         renderItem.zLevel = oldZ;
         GL11.glDisable((int)2896);
+    }
+
+    private static void setEnabled(int capability, boolean enabled) {
+        if (enabled) {
+            GL11.glEnable(capability);
+        } else {
+            GL11.glDisable(capability);
+        }
     }
 }

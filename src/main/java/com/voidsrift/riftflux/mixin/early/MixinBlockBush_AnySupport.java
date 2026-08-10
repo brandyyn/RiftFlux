@@ -31,20 +31,6 @@ public abstract class MixinBlockBush_AnySupport {
      * Worldgen code (WorldGen*, custom generators) typically does NOT go
      * through ItemBlock, so they won't hit this.
      */
-    private static boolean riftflux$isItemPlacementCall() {
-        StackTraceElement[] stack = Thread.currentThread().getStackTrace();
-        // Skip first few frames: getStackTrace, this helper, our inject, etc.
-        for (int i = 3; i < stack.length; i++) {
-            String cls = stack[i].getClassName();
-            if (cls.startsWith("net.minecraft.item.ItemBlock")
-                    || cls.endsWith(".ItemBlock")
-                    || cls.contains("ItemBlock")) {
-                return true;
-            }
-        }
-        return false;
-    }
-
     /**
      * Placement hook:
      *
@@ -68,7 +54,7 @@ public abstract class MixinBlockBush_AnySupport {
         }
 
         // Only relax placement for ItemBlock-based (i.e. player) placement
-        if (!riftflux$isItemPlacementCall()) {
+        if (!RFPlantContext.isItemBlockPlacementCall()) {
             return;
         }
 

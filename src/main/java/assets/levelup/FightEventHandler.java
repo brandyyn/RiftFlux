@@ -44,8 +44,9 @@ public final class FightEventHandler {
         int j;
         DamageSource damagesource = event.source;
         float i = event.ammount;
-        if (damagesource.getEntity() instanceof EntityPlayer) {
-            EntityPlayer entityplayer = (EntityPlayer)damagesource.getEntity();
+        EntityPlayer rangedOrMeleeAttacker = RangedAttackHelper.getPlayerAttacker(damagesource);
+        if (rangedOrMeleeAttacker != null) {
+            EntityPlayer entityplayer = rangedOrMeleeAttacker;
             boolean rangedSneakAttackBonusEnabled = ModConfig.levelUpEnableRangedSneakAttackBonusDamage;
             boolean meleeSneakAttackBonusEnabled = ModConfig.levelUpEnableMeleeSneakAttackBonusDamage;
             float rangedSneakAttackDamageMultiplier = Math.max(0.0f, ModConfig.levelUpRangedSneakAttackDamageMultiplier);

@@ -439,4 +439,63 @@
     "sounds": [
       { "name": "destroyer/laserHit", "stream": false }
     ]
-  }}
+  },
+  "ocarina": {
+    "category": "player",
+    "sounds": [
+      { "name": "pets/ocarina", "stream": false }
+    ]
+  },
+  "void_wyrm_ambient": {
+    "category": "hostile",
+    "sounds": [
+      "void_wyrm/amb_1", "void_wyrm/amb_2", "void_wyrm/amb_3",
+      "void_wyrm/amb_4", "void_wyrm/amb_5", "void_wyrm/amb_6"
+    ]
+  },
+  "void_wyrm_beam": {
+    "category": "hostile",
+    "sounds": ["void_wyrm/beam"]
+  },
+  "void_wyrm_hurt": {
+    "category": "hostile",
+    "sounds": ["void_wyrm/hurt_1", "void_wyrm/hurt_2", "void_wyrm/hurt_3"]
+  },
+  "void_wyrm_roar": {
+    "category": "hostile",
+    "sounds": ["void_wyrm/roar_1", "void_wyrm/roar_2"]
+  },
+  "void_wyrm_boss_music": {
+    "category": "music",
+    "sounds": [
+      { "name": "music/void_wyrm_fugue", "stream": true }
+    ]
+  },
+  "bubble_blow": {
+    "category": "player",
+    "sounds": [
+      "bubblewand/bubble_blow",
+      "bubblewand/bubble_blow1",
+      "bubblewand/bubble_blow2",
+      "bubblewand/bubble_blow3"
+    ]
+  },
+  "bubble_place": {
+    "category": "block",
+    "sounds": [
+      "bubblewand/bubble_place_0",
+      "bubblewand/bubble_place_1",
+      "bubblewand/bubble_place_2",
+      "bubblewand/bubble_place_3"
+    ]
+  },
+  "bubble_pop": {
+    "category": "block",
+    "sounds": [
+      "bubblewand/bubble_pop_0",
+      "bubblewand/bubble_pop_1",
+      "bubblewand/bubble_pop_2",
+      "bubblewand/bubble_pop_3"
+    ]
+  }
+}

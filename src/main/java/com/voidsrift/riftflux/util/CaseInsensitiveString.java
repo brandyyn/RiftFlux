@@ -5,6 +5,12 @@ public final class CaseInsensitiveString {
 
     private CaseInsensitiveString() {}
 
+    public static boolean equals(String left, String right) {
+        return left == right || left != null && right != null
+                && left.length() == right.length()
+                && matchesAt(left, 0, right);
+    }
+
     public static boolean contains(String value, String search) {
         if (value == null || search == null) {
             return false;

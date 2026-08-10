@@ -96,17 +96,27 @@ implements IItemRenderer {
                 break;
             }
             case INVENTORY: {
+                boolean lightingEnabled = GL11.glIsEnabled(GL11.GL_LIGHTING);
+                boolean alphaTestEnabled = GL11.glIsEnabled(GL11.GL_ALPHA_TEST);
                 IIcon icon = stack.getItem().getIconFromDamage(0);
                 int color = stack.getItem().getColorFromItemStack(stack, 0);
                 ColorHelper.glSetColor(color, 1.0f);
                 GL11.glDisable((int)2896);
                 GL11.glEnable((int)3008);
                 renderItem.renderIcon(0, 0, icon, 16, 16);
-                GL11.glDisable((int)3008);
-                GL11.glEnable((int)2896);
+                setEnabled(GL11.GL_ALPHA_TEST, alphaTestEnabled);
+                setEnabled(GL11.GL_LIGHTING, lightingEnabled);
+                GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
                 break;
             }
         }
     }
-}
 
+    private static void setEnabled(int capability, boolean enabled) {
+        if (enabled) {
+            GL11.glEnable(capability);
+        } else {
+            GL11.glDisable(capability);
+        }
+    }
+}

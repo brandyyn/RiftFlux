@@ -296,6 +296,19 @@ extends ModelBase {
         this.FloatingSphere3.render(f5);
     }
 
+    public void renderOrbitingSpheres(float phase, float scale) {
+        this.FloatingSphere1.rotateAngleX = 0.25F;
+        this.FloatingSphere1.rotateAngleY = phase;
+        this.FloatingSphere1.rotateAngleZ = 0.0F;
+        this.FloatingSphere2.rotateAngleX = -0.35F;
+        this.FloatingSphere2.rotateAngleY = phase + 2.0943952F;
+        this.FloatingSphere2.rotateAngleZ = 0.0F;
+        this.FloatingSphere3.rotateAngleX = 0.5F;
+        this.FloatingSphere3.rotateAngleY = phase + 4.1887903F;
+        this.FloatingSphere3.rotateAngleZ = 0.0F;
+        this.renderSPheres(scale);
+    }
+
     private void setRotation(ModelRenderer model, float x, float y, float z) {
         model.rotateAngleX = x;
         model.rotateAngleY = y;
@@ -304,15 +317,5 @@ extends ModelBase {
 
     public void setRotationAngles(float f, float f1, float f2, float f3, float f4, float f5, Entity ent) {
         super.setRotationAngles(f, f1, f2, f3, f4, f5, ent);
-        this.FloatingSphere1.rotateAngleY = MathHelper.sin((float)f) * 1.0f + 3.6f;
-        this.FloatingSphere2.rotateAngleY = MathHelper.sin((float)f) * 2.0f + 6.5f;
-        this.FloatingSphere3.rotateAngleY = MathHelper.sin((float)f) * 3.0f + 4.5f;
-        this.FloatingSphere1.rotateAngleX = MathHelper.sin((float)f) * 6.0f + 4.1f;
-        this.FloatingSphere2.rotateAngleX = MathHelper.sin((float)f) * 4.0f + 4.7f;
-        this.FloatingSphere3.rotateAngleX = MathHelper.sin((float)f) * 5.0f + 3.25f;
-        this.FloatingSphere1.rotateAngleZ = MathHelper.sin((float)f) * 4.0f + 5.5f;
-        this.FloatingSphere2.rotateAngleZ = MathHelper.sin((float)f) * 5.0f + 7.0f;
-        this.FloatingSphere3.rotateAngleZ = MathHelper.sin((float)f) * 6.0f + 2.0f;
     }
 }
-

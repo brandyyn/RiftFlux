@@ -1,5 +1,7 @@
 package com.voidsrift.riftflux;
 
+import net.minecraft.world.World;
+
 public class CommonProxy {
     public void configureRpgInventoryProxies() {
         rpgInventory.RpgInventoryMod.proxy = new rpgInventory.handlers.proxy.CommonProxy();
@@ -47,6 +49,18 @@ public class CommonProxy {
     }
 
     public void applyCelestialFogEventSync(int dimensionId, boolean dayFog, boolean nightFog, boolean weatherFog) {
+        // no-op on server
+    }
+
+    public void spawnBubbleWandSuds(
+            World world,
+            double x,
+            double y,
+            double z,
+            double velocityX,
+            double velocityY,
+            double velocityZ
+    ) {
         // no-op on server
     }
 }

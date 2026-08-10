@@ -1,0 +1,125 @@
+package com.voidsrift.riftflux.vortex.hexxitgear.item;
+
+import com.voidsrift.riftflux.vortex.hexxitgear.HexxitGearTab;
+import com.voidsrift.riftflux.vortex.hexxitgear.core.HexxitGearSet;
+import cpw.mods.fml.common.registry.GameRegistry;
+import net.minecraft.init.Blocks;
+import net.minecraft.init.Items;
+import net.minecraft.item.Item;
+import net.minecraft.item.ItemStack;
+import net.minecraftforge.oredict.ShapedOreRecipe;
+
+public final class HexxitGearItems {
+    public static Item hexicalEssence;
+    public static Item hexicalDiamond;
+    public static Item tribalHelmet;
+    public static Item tribalChest;
+    public static Item tribalLeggings;
+    public static Item tribalBoots;
+    public static Item thiefHelmet;
+    public static Item thiefChest;
+    public static Item thiefLeggings;
+    public static Item thiefBoots;
+    public static Item scaleHelmet;
+    public static Item scaleChest;
+    public static Item scaleLeggings;
+    public static Item scaleBoots;
+    public static Item magicHelmet;
+    public static Item magicChest;
+    public static Item magicLeggings;
+    public static Item magicBoots;
+
+    private HexxitGearItems() {
+    }
+
+    public static void init() {
+        hexicalEssence = register(new Item()
+                        .setCreativeTab(HexxitGearTab.INSTANCE)
+                        .setUnlocalizedName("hexxitgear.hexicalessence")
+                        .setTextureName("riftflux:hexxitgear/hexicalEssence"),
+                "hexxicalEssence");
+        hexicalDiamond = register(new Item()
+                        .setCreativeTab(HexxitGearTab.INSTANCE)
+                        .setUnlocalizedName("hexxitgear.hexicaldiamond")
+                        .setTextureName("riftflux:hexxitgear/hexicalDiamond"),
+                "hexxicalDiamond");
+
+        tribalHelmet = armor(HexxitGearSet.TRIBAL, 0, "tribalHelmet", "tribal.helmet");
+        tribalChest = armor(HexxitGearSet.TRIBAL, 1, "tribalChest", "tribal.chest");
+        tribalLeggings = armor(HexxitGearSet.TRIBAL, 2, "tribalLeggings", "tribal.leggings");
+        tribalBoots = armor(HexxitGearSet.TRIBAL, 3, "tribalBoots", "tribal.boots");
+        thiefHelmet = armor(HexxitGearSet.THIEF, 0, "thiefHelmet", "thief.helmet");
+        thiefChest = armor(HexxitGearSet.THIEF, 1, "thiefChest", "thief.chest");
+        thiefLeggings = armor(HexxitGearSet.THIEF, 2, "thiefLeggings", "thief.leggings");
+        thiefBoots = armor(HexxitGearSet.THIEF, 3, "thiefBoots", "thief.boots");
+        scaleHelmet = armor(HexxitGearSet.SCALE, 0, "scaleHelmet", "scale.helmet");
+        scaleChest = armor(HexxitGearSet.SCALE, 1, "scaleChest", "scale.chest");
+        scaleLeggings = armor(HexxitGearSet.SCALE, 2, "scaleLeggings", "scale.leggings");
+        scaleBoots = armor(HexxitGearSet.SCALE, 3, "scaleBoots", "scale.boots");
+        magicHelmet = armor(HexxitGearSet.MAGICIAN, 0, "magicHelmet", "sage.helmet");
+        magicChest = armor(HexxitGearSet.MAGICIAN, 1, "magicChest", "sage.chest");
+        magicLeggings = armor(HexxitGearSet.MAGICIAN, 2, "magicLeggings", "sage.leggings");
+        magicBoots = armor(HexxitGearSet.MAGICIAN, 3, "magicBoots", "sage.boots");
+    }
+
+    public static void registerRecipes() {
+        GameRegistry.addRecipe(new ShapedOreRecipe(new ItemStack(hexicalDiamond),
+                " I ", "IDI", " I ", 'I', hexicalEssence, 'D', Items.diamond));
+
+        GameRegistry.addRecipe(new ShapedOreRecipe(new ItemStack(tribalHelmet),
+                "BBB", "BHB", "   ", 'B', Items.bone, 'H', hexicalDiamond));
+        GameRegistry.addRecipe(new ShapedOreRecipe(new ItemStack(tribalChest),
+                "I I", "LHL", "ILI", 'I', "ingotIron", 'L', Items.leather, 'H', hexicalDiamond));
+        GameRegistry.addRecipe(new ShapedOreRecipe(new ItemStack(tribalLeggings),
+                "LLL", "IHI", "L L", 'I', "ingotIron", 'L', Items.leather, 'H', hexicalDiamond));
+        GameRegistry.addRecipe(new ShapedOreRecipe(new ItemStack(tribalBoots),
+                "   ", "SHS", "L L", 'S', Items.string, 'L', Items.leather, 'H', hexicalDiamond));
+
+        GameRegistry.addRecipe(new ShapedOreRecipe(new ItemStack(thiefHelmet),
+                "RRR", "RHR", "   ", 'R', new ItemStack(Blocks.wool, 1, 14), 'H', hexicalDiamond));
+        GameRegistry.addRecipe(new ShapedOreRecipe(new ItemStack(thiefChest),
+                "R R", "LHL", "LLL", 'R', new ItemStack(Blocks.wool, 1, 14),
+                'L', Items.leather, 'H', hexicalDiamond));
+        GameRegistry.addRecipe(new ShapedOreRecipe(new ItemStack(thiefLeggings),
+                "LSL", "LHL", "L L", 'L', Items.leather, 'S', Items.string, 'H', hexicalDiamond));
+        GameRegistry.addRecipe(new ShapedOreRecipe(new ItemStack(thiefBoots),
+                "   ", "LHL", "B B", 'L', Items.leather, 'H', hexicalDiamond,
+                'B', new ItemStack(Blocks.wool, 1, 7)));
+
+        GameRegistry.addRecipe(new ShapedOreRecipe(new ItemStack(scaleHelmet),
+                "GOG", "OHO", "   ", 'G', "ingotGold", 'O', Blocks.obsidian, 'H', hexicalDiamond));
+        GameRegistry.addRecipe(new ShapedOreRecipe(new ItemStack(scaleChest),
+                "G G", "OHO", "GOG", 'G', "ingotGold", 'O', Blocks.obsidian, 'H', hexicalDiamond));
+        GameRegistry.addRecipe(new ShapedOreRecipe(new ItemStack(scaleLeggings),
+                "OOO", "GHG", "O O", 'O', Blocks.obsidian, 'G', "ingotGold", 'H', hexicalDiamond));
+        GameRegistry.addRecipe(new ShapedOreRecipe(new ItemStack(scaleBoots),
+                "   ", "OHO", "O O", 'O', Blocks.obsidian, 'H', hexicalDiamond));
+
+        GameRegistry.addRecipe(new ShapedOreRecipe(new ItemStack(magicHelmet),
+                " B ", "OHO", "W W", 'B', Items.book, 'O', Blocks.obsidian,
+                'H', hexicalDiamond, 'W', Blocks.wool));
+        GameRegistry.addRecipe(new ShapedOreRecipe(new ItemStack(magicChest),
+                "G G", "WHW", "GBG", 'G', "ingotGold", 'W', Blocks.wool,
+                'H', hexicalDiamond, 'B', Items.book));
+        GameRegistry.addRecipe(new ShapedOreRecipe(new ItemStack(magicLeggings),
+                "GBG", "WHW", "G G", 'G', "ingotGold", 'W', Blocks.wool,
+                'H', hexicalDiamond, 'B', Items.book));
+        GameRegistry.addRecipe(new ShapedOreRecipe(new ItemStack(magicBoots),
+                "WHW", "G G", 'G', "ingotGold", 'W', Blocks.wool, 'H', hexicalDiamond));
+
+        GameRegistry.addShapelessRecipe(new ItemStack(tribalHelmet),
+                new ItemStack(tribalHelmet, 1, Short.MAX_VALUE), hexicalEssence);
+    }
+
+    private static Item armor(HexxitGearSet set, int armorType, String registryName, String texture) {
+        return register(new ItemHexxitArmor(set, armorType)
+                        .setUnlocalizedName("hexxitgear." + texture.replace("sage", "magic"))
+                        .setTextureName("riftflux:hexxitgear/" + texture),
+                registryName);
+    }
+
+    private static Item register(Item item, String name) {
+        GameRegistry.registerItem(item, name);
+        return item;
+    }
+}

@@ -55,8 +55,10 @@ public class EntityEnderTroll extends EntityMob {
     protected void applyEntityAttributes() {
         super.applyEntityAttributes();
         getEntityAttribute(SharedMonsterAttributes.maxHealth).setBaseValue(Math.max(1.0D, ModConfig.enderTrollMaxHealth));
-        getEntityAttribute(SharedMonsterAttributes.movementSpeed).setBaseValue(0.25D);
-        getEntityAttribute(SharedMonsterAttributes.attackDamage).setBaseValue(12.0D);
+        getEntityAttribute(SharedMonsterAttributes.movementSpeed)
+                .setBaseValue(Math.max(0.0D, ModConfig.enderTrollMovementSpeed));
+        getEntityAttribute(SharedMonsterAttributes.attackDamage)
+                .setBaseValue(Math.max(0.0D, ModConfig.enderTrollAttackDamage));
     }
 
     @Override

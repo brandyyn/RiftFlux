@@ -33,6 +33,8 @@ public class ItemCapturedEnderChestRenderer implements IItemRenderer {
         this.chest.field_145975_i = 0.85f;
         this.chest.field_145972_a = 0.85f;
 
+        float previousBrightnessX = OpenGlHelper.lastBrightnessX;
+        float previousBrightnessY = OpenGlHelper.lastBrightnessY;
         GL11.glPushMatrix();
         GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
         try {
@@ -69,6 +71,11 @@ public class ItemCapturedEnderChestRenderer implements IItemRenderer {
             RenderHelper.disableStandardItemLighting();
             GL11.glPopAttrib();
             GL11.glPopMatrix();
+            OpenGlHelper.setLightmapTextureCoords(
+                    OpenGlHelper.lightmapTexUnit,
+                    previousBrightnessX,
+                    previousBrightnessY
+            );
         }
     }
 }

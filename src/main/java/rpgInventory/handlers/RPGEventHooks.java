@@ -63,6 +63,7 @@ import rpgInventory.RpgInventoryMod;
 import rpgInventory.accessory.AccessoryRegistry;
 import rpgInventory.accessory.AccessoryRegistry.EffectType;
 import rpgInventory.gui.rpginv.PlayerRpgInventory;
+import rpgInventory.config.RpgItemTuning;
 import rpgInventory.handlers.packets.PacketSyncOtherInventory;
 import rpgInventory.item.armor.ItemRpgInvArmor;
 
@@ -118,7 +119,7 @@ public class RPGEventHooks {
     }
 
     public void damageItem(ItemStack item, PlayerRpgInventory inv, EntityPlayer p, int slot, int amount) {
-        if (RpgInventoryMod.isDeveloper(p.getDisplayName())) {
+        if (item.getMaxDamage() <= 0 || RpgInventoryMod.isDeveloper(p.getDisplayName())) {
             return;
         }
         if (item.getItemDamage() + amount >= item.getMaxDamage()) {
@@ -159,14 +160,15 @@ public class RPGEventHooks {
         }
     }
 
-    @SubscribeEvent
+    @SubscribeEvent(priority=EventPriority.LOW)
     public void PlayerDamage(LivingHurtEvent evt) {
-        Entity sourceEntity = evt.source.getEntity();
-        if (sourceEntity instanceof EntityPlayer) {
-            EntityPlayer attacker = (EntityPlayer)sourceEntity;
+        EntityPlayer attacker = RangedAttackHelper.getPlayerAttacker(evt.source);
+        if (attacker != null) {
             PlayerRpgInventory attackerInventory = PlayerRpgInventory.get(attacker);
             EffectType damageType = RangedAttackHelper.isRangedDamage(evt.source, attacker)
                     ? EffectType.RANGED_DAMAGE : EffectType.MELEE_DAMAGE;
+            ItemStack held = attacker.getCurrentEquippedItem();
+            evt.ammount += (float)RpgItemTuning.getDamageAdjustment(held == null ? null : held.getItem());
             evt.ammount += (float)sum(attackerInventory, damageType);
         }
         if (evt.entityLiving != null && evt.entityLiving instanceof EntityPlayer) {

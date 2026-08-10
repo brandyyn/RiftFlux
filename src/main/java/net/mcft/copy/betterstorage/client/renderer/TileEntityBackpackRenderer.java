@@ -25,6 +25,15 @@ public class TileEntityBackpackRenderer extends TileEntitySpecialRenderer {
 	public void renderTileEntityAt(TileEntityBackpack backpack, double x, double y, double z, float partialTicks) {
 		
 		if ((backpack.getWorldObj() == null) && (backpack.blockType == null)) return;
+		boolean rescaleNormalEnabled = GL11.glIsEnabled(GL12.GL_RESCALE_NORMAL);
+		boolean lightingEnabled = GL11.glIsEnabled(GL11.GL_LIGHTING);
+		boolean blendEnabled = GL11.glIsEnabled(GL11.GL_BLEND);
+		boolean polygonOffsetEnabled = GL11.glIsEnabled(GL11.GL_POLYGON_OFFSET_FILL);
+		boolean depthMask = GL11.glGetBoolean(GL11.GL_DEPTH_WRITEMASK);
+		int blendSource = GL11.glGetInteger(GL11.GL_BLEND_SRC);
+		int blendDestination = GL11.glGetInteger(GL11.GL_BLEND_DST);
+		float polygonOffsetFactor = GL11.glGetFloat(GL11.GL_POLYGON_OFFSET_FACTOR);
+		float polygonOffsetUnits = GL11.glGetFloat(GL11.GL_POLYGON_OFFSET_UNITS);
 		ItemBackpack item = ((TileBackpack)backpack.getBlockType()).getItemType();
 		ItemStack stack = ((backpack.stack != null) ? backpack.stack : new ItemStack(item));
 		ModelBackpack backpackModel = item.getModel();
@@ -63,6 +72,8 @@ public class TileEntityBackpackRenderer extends TileEntitySpecialRenderer {
 			GL11.glDepthMask(false);
 			GL11.glPolygonOffset(-1.0F, -1.0F);
 			GL11.glEnable(GL11.GL_POLYGON_OFFSET_FILL);
+			GL11.glMatrixMode(GL11.GL_TEXTURE);
+			GL11.glPushMatrix();
 			for (int k = 0; k < 2; ++k) {
 				GL11.glDisable(GL11.GL_LIGHTING);
 				float f11 = 0.65F;
@@ -80,19 +91,25 @@ public class TileEntityBackpackRenderer extends TileEntitySpecialRenderer {
 			}
 			GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
 			GL11.glMatrixMode(GL11.GL_TEXTURE);
-			GL11.glDisable(GL11.GL_POLYGON_OFFSET_FILL);
-			GL11.glPolygonOffset(0.0F, 0.0F);
-			GL11.glDepthMask(true);
-			GL11.glLoadIdentity();
+			GL11.glPopMatrix();
 			GL11.glMatrixMode(GL11.GL_MODELVIEW);
-			GL11.glEnable(GL11.GL_LIGHTING);
-			GL11.glDisable(GL11.GL_BLEND);
 		}
 		
-		GL11.glDisable(GL12.GL_RESCALE_NORMAL);
+		setEnabled(GL12.GL_RESCALE_NORMAL, rescaleNormalEnabled);
+		setEnabled(GL11.GL_LIGHTING, lightingEnabled);
+		setEnabled(GL11.GL_BLEND, blendEnabled);
+		setEnabled(GL11.GL_POLYGON_OFFSET_FILL, polygonOffsetEnabled);
+		GL11.glDepthMask(depthMask);
+		GL11.glBlendFunc(blendSource, blendDestination);
+		GL11.glPolygonOffset(polygonOffsetFactor, polygonOffsetUnits);
 		GL11.glPopMatrix();
 		GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
 		
+	}
+
+	private static void setEnabled(int capability, boolean enabled) {
+		if (enabled) GL11.glEnable(capability);
+		else GL11.glDisable(capability);
 	}
 	
 	@Override

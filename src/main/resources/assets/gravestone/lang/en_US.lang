@@ -77,6 +77,8 @@ item.grave.sword_name=Sword Name
 item.grave.sword_damage=Sword Damage
 
 ## Corpses
+item.corpse=Corpse
+item.corpse.entity_type=Entity
 item.corpse.villager=Villager Corpse
 item.corpse.horse=Horse Corpse
 item.corpse.dog=Dog Corpse
@@ -143,6 +145,7 @@ gui.edit_grave.close=Done
 gui.edit_grave.randomText=Set random text
 gui.altar.resurrect=Resurrect
 gui.altar.requirements=%d levels required
+container.necromancyAltar=Necromancy Altar
 
 
 # Entity

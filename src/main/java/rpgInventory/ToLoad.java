@@ -12,13 +12,14 @@
 package rpgInventory;
 
 import cpw.mods.fml.common.registry.GameRegistry;
-import net.minecraft.block.Block;
 import net.minecraft.init.Blocks;
 import net.minecraft.init.Items;
-import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
-import rpgInventory.RpgInventoryMod;
-import rpgInventory.utils.RpgUtility;
+import rpgInventory.accessory.AccessoryRegistry;
+import rpgInventory.block.te.MoldRecipes;
+import rpgInventory.block.te.TEMold;
+import com.voidsrift.riftflux.ModConfig;
+import cpw.mods.fml.common.FMLLog;
 
 public class ToLoad {
     public static void loadGameRecipes() {
@@ -41,9 +42,38 @@ public class ToLoad {
     }
 
     public static void loadMoldRecipes() {
-        RpgUtility.addFuel(new ItemStack(Items.coal), 100);
-        RpgUtility.addFuel(new ItemStack(Items.lava_bucket), 3200);
-        RpgUtility.addFuel(new ItemStack(Items.blaze_rod), 1600);
-        RpgUtility.addFuel(new ItemStack(Blocks.coal_block), 800);
+        if (ModConfig.rpgInventoryHellforgeCatalystItems != null) {
+            for (String spec : ModConfig.rpgInventoryHellforgeCatalystItems) {
+                ItemStack catalyst = AccessoryRegistry.resolveConfigStack(spec);
+                if (catalyst != null) {
+                    MoldRecipes.addCatalystItem(catalyst);
+                } else {
+                    FMLLog.warning("[RiftFlux] Ignoring invalid Hellforge catalyst: %s", spec);
+                }
+            }
+        }
+        TEMold.clearFuels();
+        if (ModConfig.rpgInventoryHellforgeFuels == null) {
+            return;
+        }
+        for (String entry : ModConfig.rpgInventoryHellforgeFuels) {
+            String[] parts = entry == null ? null : entry.split("\\|", -1);
+            if (parts == null || parts.length != 2) {
+                FMLLog.warning("[RiftFlux] Ignoring invalid Hellforge fuel: %s", entry);
+                continue;
+            }
+            ItemStack fuel = AccessoryRegistry.resolveConfigStack(parts[0]);
+            int ticks;
+            try {
+                ticks = Integer.parseInt(parts[1].trim());
+            } catch (NumberFormatException ignored) {
+                ticks = 0;
+            }
+            if (fuel == null || ticks <= 0) {
+                FMLLog.warning("[RiftFlux] Ignoring invalid Hellforge fuel: %s", entry);
+                continue;
+            }
+            TEMold.addFuelItem(fuel.getItem(), ticks);
+        }
     }
 }

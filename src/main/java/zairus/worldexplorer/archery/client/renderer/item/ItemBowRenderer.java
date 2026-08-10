@@ -47,6 +47,13 @@ public class ItemBowRenderer implements IItemRenderer {
         }
         Item item = stack.getItem();
         if (type.equals(ItemRenderType.INVENTORY)) {
+            boolean lightingEnabled = GL11.glIsEnabled(GL11.GL_LIGHTING);
+            boolean alphaTestEnabled = GL11.glIsEnabled(GL11.GL_ALPHA_TEST);
+            boolean blendEnabled = GL11.glIsEnabled(GL11.GL_BLEND);
+            boolean depthMask = GL11.glGetBoolean(GL11.GL_DEPTH_WRITEMASK);
+            int depthFunc = GL11.glGetInteger(GL11.GL_DEPTH_FUNC);
+            int blendSource = GL11.glGetInteger(GL11.GL_BLEND_SRC);
+            int blendDestination = GL11.glGetInteger(GL11.GL_BLEND_DST);
             GL11.glDisable(GL11.GL_LIGHTING);
             for (int pass = 0; pass < 2; ++pass) {
                 EntityPlayer player;
@@ -82,7 +89,13 @@ public class ItemBowRenderer implements IItemRenderer {
                 GL11.glDepthFunc(GL11.GL_LEQUAL);
                 GL11.glPopMatrix();
             }
-            GL11.glEnable(GL11.GL_LIGHTING);
+            setEnabled(GL11.GL_LIGHTING, lightingEnabled);
+            setEnabled(GL11.GL_ALPHA_TEST, alphaTestEnabled);
+            setEnabled(GL11.GL_BLEND, blendEnabled);
+            GL11.glDepthMask(depthMask);
+            GL11.glDepthFunc(depthFunc);
+            GL11.glBlendFunc(blendSource, blendDestination);
+            GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
         } else if (type.equals(ItemRenderType.ENTITY)) {
             GL11.glTranslatef(-0.5F, -0.25F, 0.04F);
             GL11.glPushMatrix();
@@ -204,6 +217,14 @@ public class ItemBowRenderer implements IItemRenderer {
             tessellator.addVertexWithUV(x + width, y, -50.0D, (f2 + (float) width) * f, (f3 + 0.0F) * f1);
             tessellator.addVertexWithUV(x, y, -50.0D, (f2 + 0.0F) * f, (f3 + 0.0F) * f1);
             tessellator.draw();
+        }
+    }
+
+    private static void setEnabled(int capability, boolean enabled) {
+        if (enabled) {
+            GL11.glEnable(capability);
+        } else {
+            GL11.glDisable(capability);
         }
     }
 }

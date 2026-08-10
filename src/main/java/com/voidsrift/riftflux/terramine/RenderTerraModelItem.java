@@ -9,6 +9,7 @@ import net.minecraft.util.ResourceLocation;
 import net.minecraftforge.client.IItemRenderer;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL12;
+import org.lwjgl.opengl.GL13;
 
 @SideOnly(Side.CLIENT)
 public class RenderTerraModelItem implements IItemRenderer {
@@ -54,9 +55,14 @@ public class RenderTerraModelItem implements IItemRenderer {
 
     @Override
     public void renderItem(ItemRenderType type, ItemStack item, Object... data) {
+        int previousActiveTexture = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
+        int previousMatrixMode = GL11.glGetInteger(GL11.GL_MATRIX_MODE);
+        boolean rescaleNormalEnabled = GL11.glIsEnabled(GL12.GL_RESCALE_NORMAL);
+        OpenGlHelper.setActiveTexture(OpenGlHelper.defaultTexUnit);
+        boolean texture2dEnabled = GL11.glIsEnabled(GL11.GL_TEXTURE_2D);
+        GL11.glMatrixMode(GL11.GL_MODELVIEW);
         GL11.glPushMatrix();
         try {
-            OpenGlHelper.setActiveTexture(OpenGlHelper.defaultTexUnit);
             GL11.glEnable(GL11.GL_TEXTURE_2D);
             GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
             GL11.glEnable(GL12.GL_RESCALE_NORMAL);
@@ -90,10 +96,21 @@ public class RenderTerraModelItem implements IItemRenderer {
             }
         } finally {
             OpenGlHelper.setActiveTexture(OpenGlHelper.defaultTexUnit);
-            GL11.glEnable(GL11.GL_TEXTURE_2D);
-            GL11.glDisable(GL12.GL_RESCALE_NORMAL);
+            setEnabled(GL11.GL_TEXTURE_2D, texture2dEnabled);
+            setEnabled(GL12.GL_RESCALE_NORMAL, rescaleNormalEnabled);
             GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
+            GL11.glMatrixMode(GL11.GL_MODELVIEW);
             GL11.glPopMatrix();
+            OpenGlHelper.setActiveTexture(previousActiveTexture);
+            GL11.glMatrixMode(previousMatrixMode);
+        }
+    }
+
+    private static void setEnabled(int capability, boolean enabled) {
+        if (enabled) {
+            GL11.glEnable(capability);
+        } else {
+            GL11.glDisable(capability);
         }
     }
 }

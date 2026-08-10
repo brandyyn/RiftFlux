@@ -4,6 +4,7 @@ import com.voidsrift.riftflux.combat.StickTooltipHandler;
 import com.voidsrift.riftflux.combat.volley.VolleyArrowEvents;
 import com.voidsrift.riftflux.chatbubbles.ChatBubbleColorManager;
 import com.voidsrift.riftflux.chester.ChesterContent;
+import com.voidsrift.riftflux.chronos.ChronosContent;
 import com.voidsrift.riftflux.command.CommandRiftFlux;
 import com.voidsrift.riftflux.compat.thaumcraft.ThaumcraftWarpSyncCompat;
 import com.voidsrift.riftflux.compat.fluidlogged.RiftFluxFluidloggedCompat;
@@ -12,6 +13,7 @@ import com.voidsrift.riftflux.combat.torohealth.ToroHealthContent;
 import com.voidsrift.riftflux.dualhotbar.DualHotbarState;
 import com.voidsrift.riftflux.duckling.DucklingContent;
 import com.voidsrift.riftflux.diversity.DiversityContent;
+import com.voidsrift.riftflux.dimensiontransition.DimensionTransitionContent;
 import diversity.suppliers.EnumBlock;
 import diversity.suppliers.EnumItem;
 import com.voidsrift.riftflux.inventorypets.InventoryPetsContent;
@@ -28,6 +30,7 @@ import com.voidsrift.riftflux.hotsprings.HotSpringsContent;
 import com.voidsrift.riftflux.armoroverlay.ArmorOverlayContent;
 import com.voidsrift.riftflux.axolotl.AxolotlContent;
 import com.voidsrift.riftflux.levelup.LevelUpContent;
+import com.voidsrift.riftflux.lushcaves.LushTreeCavesContent;
 import com.voidsrift.riftflux.morebows.MoreBowsContent;
 import com.voidsrift.riftflux.painting.PaintingTooltipHandler;
 import com.voidsrift.riftflux.palaria.PalariaMobContent;
@@ -43,6 +46,7 @@ import com.voidsrift.riftflux.terramine.TerrariaContent;
 import com.voidsrift.riftflux.vortex.vortexContent;
 import com.voidsrift.riftflux.vortex.item.ModItems;
 import com.voidsrift.riftflux.blessings.BlessingContent;
+import com.voidsrift.riftflux.bubblewand.BubbleWandContent;
 import com.voidsrift.riftflux.furniture.FurnitureContent;
 import com.voidsrift.riftflux.glowstonedust.GlowstoneDustContent;
 import com.voidsrift.riftflux.gokistats.GokiStatsContent;
@@ -50,6 +54,7 @@ import com.voidsrift.riftflux.gravestone.GravestoneContent;
 import com.voidsrift.riftflux.wam.WAMContent;
 import com.voidsrift.riftflux.wheatfield.WheatfieldContent;
 import com.voidsrift.riftflux.wolfarmor.WolfArmourStorageContent;
+import com.voidsrift.riftflux.pets.PetRosterContent;
 import com.voidsrift.riftflux.sparklestone.SparklestoneContent;
 import com.voidsrift.riftflux.util.LegacyRegistryAliasHelper;
 import de.rinonline.korinrpg.Springmain;
@@ -125,6 +130,7 @@ public class riftflux {
             proxy.preInitClientFeatures();
         }
         BlessingContent.preInit(event);
+        BubbleWandContent.preInit();
         FurnitureContent.preInit(event);
         ChesterContent.preInit();
         AxolotlContent.preInit(event);
@@ -151,6 +157,7 @@ public class riftflux {
         LevelUpContent.preInit(event);
         RPGInventoryContent.preInit(event);
         WolfArmourStorageContent.preInit(event);
+        PetRosterContent.preInit(event);
     }
 
     @EventHandler
@@ -160,6 +167,7 @@ public class riftflux {
         }
         ClaySoldiersMod.init(event);
         com.voidsrift.riftflux.net.RFNetwork.init();
+        ChronosContent.init();
         if (Loader.isModLoaded("Waila")) {
             RiftFluxWailaCompat.register();
         }
@@ -168,11 +176,14 @@ public class riftflux {
         }
         ToroHealthContent.init(event);
         BlessingContent.init();
+        BubbleWandContent.init();
         FurnitureContent.init();
         ChesterContent.init();
         AxolotlContent.init(event);
         DucklingContent.init(event);
         DiversityContent.init(event);
+
+        DimensionTransitionContent.init();
 
         com.voidsrift.riftflux.tweaks.ladder.RiftFluxLadderContent.init();
 
@@ -231,6 +242,7 @@ public class riftflux {
 
         proxy.initClientFeatures();
         TerrariaContent.init(event);
+        LushTreeCavesContent.init();
         HotSpringsContent.init(event);
         WheatfieldContent.init(event);
         WAMContent.init(event);
@@ -251,6 +263,7 @@ public class riftflux {
         LevelUpContent.init(event);
         RPGInventoryContent.init(event);
         WolfArmourStorageContent.init(event);
+        PetRosterContent.init(event);
         ConfiguredMobSpawns.init();
         registerLegacyRegistryAliases();
     }
@@ -284,6 +297,7 @@ public class riftflux {
 
     @EventHandler
     public void serverStopping(FMLServerStoppingEvent event) {
+        DimensionTransitionContent.serverStopping();
         RPGInventoryContent.serverStopping(event);
     }
 

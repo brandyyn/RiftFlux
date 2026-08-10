@@ -1,6 +1,6 @@
 package com.voidsrift.riftflux.terramine;
 
-import net.minecraft.tileentity.TileEntity;
+import gravestone.tileentity.TileEntityGSAltar;
 
-public class TileEntityDemonAltar extends TileEntity {
+public class TileEntityDemonAltar extends TileEntityGSAltar {
 }

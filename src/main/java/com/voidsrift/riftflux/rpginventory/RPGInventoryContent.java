@@ -11,6 +11,7 @@ import cpw.mods.fml.common.event.FMLPostInitializationEvent;
 import cpw.mods.fml.common.event.FMLPreInitializationEvent;
 import cpw.mods.fml.common.event.FMLServerStoppingEvent;
 import rpgInventory.RpgInventoryMod;
+import rpgInventory.config.RpgItemTuning;
 import rpgVanillaShields.RpgVanillaShields;
 
 public final class RPGInventoryContent {
@@ -51,6 +52,7 @@ public final class RPGInventoryContent {
         mastersAddon.preInit(event);
         dreadAddon.preInit(event);
         vanillaShields.preInit(event);
+        RpgItemTuning.applyConfiguredValues();
     }
 
     public static void init(FMLInitializationEvent event) {

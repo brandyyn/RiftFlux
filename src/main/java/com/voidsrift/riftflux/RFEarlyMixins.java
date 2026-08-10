@@ -42,7 +42,6 @@ public class RFEarlyMixins implements IFMLLoadingPlugin, IEarlyMixinLoader {
             "com.ventooth.beddium.modules.TerrainRendering.render.SwanSongChunkRenderer";
     private static final String BEDDIUM_SIMPLE_CHUNK_BUILDER_MESHING_TASK =
             "com.ventooth.beddium.api.task.SimpleChunkBuilderMeshingTask";
-
     public RFEarlyMixins() {
         ModConfig.init(new File("config/riftflux.cfg"));
         removeAngelicaIncompatibleTweakerIfNeeded();
@@ -56,9 +55,13 @@ public class RFEarlyMixins implements IFMLLoadingPlugin, IEarlyMixinLoader {
     @Override
     public List<String> getMixins(Set<String> loadedCoreMods) {
         List<String> mixins = new ArrayList<String>();
+        mixins.add("early.MixinEntityPlayer_AlwaysEat");
         mixins.add("early.MixinWorld_ProtectGravestones");
         if (ModConfig.enableGravestoneModule) {
             mixins.add("early.MixinSlotCrafting_GravestoneChisel");
+            if (cpw.mods.fml.relauncher.FMLLaunchHandler.side() == cpw.mods.fml.relauncher.Side.CLIENT) {
+                mixins.add("early.MixinRendererLivingEntity_GhostPets");
+            }
         }
         if (hasClass("Reika.ChromatiCraft.Block.BlockDecoPlant")) {
             mixins.add("early.chromaticraft.MixinBlockDecoPlant_SafePlantCheck");
@@ -74,6 +77,14 @@ public class RFEarlyMixins implements IFMLLoadingPlugin, IEarlyMixinLoader {
                 && cpw.mods.fml.relauncher.FMLLaunchHandler.side() == cpw.mods.fml.relauncher.Side.CLIENT
                 && hasClass("codechicken.nei.NEIServerUtils")) {
             mixins.add("early.nei.MixinNEIServerUtils_GravestoneNBTRecipes");
+        }
+        if (ModConfig.enableRpgInventoryModule
+                && cpw.mods.fml.relauncher.FMLLaunchHandler.side() == cpw.mods.fml.relauncher.Side.CLIENT
+                && hasClass("codechicken.nei.recipe.GuiRecipe")) {
+            mixins.add("early.nei.MixinGuiRecipe_HellforgeTheme");
+            mixins.add("early.nei.MixinGuiRecipeTab_HellforgeTheme");
+            mixins.add("early.nei.MixinGuiRecipeCatalyst_HellforgeTheme");
+            mixins.add("early.nei.MixinGuiButton_HellforgeTheme");
         }
         if (ModConfig.enableClaySoldiersModule
                 && cpw.mods.fml.relauncher.FMLLaunchHandler.side() == cpw.mods.fml.relauncher.Side.CLIENT
@@ -109,6 +120,14 @@ public class RFEarlyMixins implements IFMLLoadingPlugin, IEarlyMixinLoader {
         if (ModConfig.disableSleepRainClear) {
             mixins.add("early.DisableSleepRainClear");
         }
+        if (ModConfig.enableChronosModule) {
+            mixins.add("early.MixinWorld_ChronosState");
+            mixins.add("early.MixinWorldServer_ChronosTime");
+            if (cpw.mods.fml.relauncher.FMLLaunchHandler.side() == cpw.mods.fml.relauncher.Side.CLIENT) {
+                mixins.add("early.MixinWorldClient_ChronosTime");
+            }
+        }
+        mixins.add("early.MixinMobSpawnerBaseLogic_SpawnCap");
         if (ModConfig.jukeboxAutoLoopEnabled || ModConfig.jukeboxRedstoneRestartEnabled) {
             mixins.add("early.MixinTileEntityJukebox_LoopState");
         }
@@ -157,9 +176,6 @@ public class RFEarlyMixins implements IFMLLoadingPlugin, IEarlyMixinLoader {
         if (ModConfig.deathRespawnDelaySeconds > 0) {
             mixins.add("early.MixinNetHandlerPlayServer_RespawnDelay");
         }
-        if (ModConfig.strictMobSpawnsZeroBlockLight) {
-            mixins.add("early.MixinEntityMob_ZeroBlockLightSpawn");
-        }
         mixins.add("early.MixinWorldProvider_InitialMoonPhase");
         mixins.add("early.MixinWorldServer_ConfiguredMobDimensions");
         if (ModConfig.useSpawnTypeForMobCap) {
@@ -180,6 +196,10 @@ public class RFEarlyMixins implements IFMLLoadingPlugin, IEarlyMixinLoader {
         mixins.add("early.MixinEntityCreature_PetKnockdownTarget");
         mixins.add("early.MixinEntityLivingBase_PetOwnerMeleeProtection");
         mixins.add("early.MixinEntityTameable_PetKnockdown");
+        if (ModConfig.enablePetRosterSystem) {
+            mixins.add("early.MixinEntityLivingBase_PetRosterRuntime");
+            mixins.add("early.MixinEntityAIFollowOwner_PetBehavior");
+        }
         mixins.add("early.MixinEntityWolf_PetKnockdownAnimation");
         if (ModConfig.enableWolfArmourStorageModule) {
             mixins.add("accessor.wolfarmor.EntityTameableAccessor");
@@ -300,8 +320,10 @@ public class RFEarlyMixins implements IFMLLoadingPlugin, IEarlyMixinLoader {
         if (ModConfig.changeArmorBarAmount) {
             mixins.add("early.MixinForgeHooks");
         }
-        if (ModConfig.enableBedChill) {
+        if (ModConfig.enableBedChill || ModConfig.enableChronosModule) {
             mixins.add("early.MixinBedChill$NoSleepSkip");
+        }
+        if (ModConfig.enableBedChill) {
             mixins.add("early.MixinBedChill$AnyTimeSleep");
             if (cpw.mods.fml.relauncher.FMLLaunchHandler.side() == cpw.mods.fml.relauncher.Side.CLIENT) {
                 mixins.add("early.MixinBedChill$NoSleepFade");
@@ -472,6 +494,12 @@ public class RFEarlyMixins implements IFMLLoadingPlugin, IEarlyMixinLoader {
             mixins.add("early.MixinRenderGlobal_SunriseTint");
             mixins.add("early.MixinEntityRenderer_BlackNightFog");
             mixins.add("early.MixinEntityRenderer_BetaStyleFogDistance");
+            if (hasClass("thaumcraft.common.lib.world.biomes.BiomeGenEerie")
+                    && hasClass("thaumcraft.common.lib.world.biomes.BiomeGenTaint")) {
+                mixins.add("early.thaumcraft.MixinBiomeGenEerie_Atmosphere");
+                mixins.add("early.thaumcraft.MixinBiomeGenTaint_Atmosphere");
+                mixins.add("early.thaumcraft.MixinWorld_ThaumcraftBiomeAtmosphere");
+            }
             mixins.add("early.MixinWorld_BetaStyleCloudColor");
             mixins.add("early.MixinRenderGlobal_CloudTimeFade");
             mixins.add("early.MixinEntityRenderer_CloudRendering");
@@ -496,6 +524,10 @@ public class RFEarlyMixins implements IFMLLoadingPlugin, IEarlyMixinLoader {
             }
             if (ModConfig.asyncWorldSelection) {
                 mixins.add("early.MixinGuiSelectWorld_AsyncLoad");
+            }
+            if (ModConfig.enableBubbleWand) {
+                mixins.add("early.MixinEntityPlayerSP_BubbleBlowerMovement");
+                mixins.add("early.MixinModelBiped_BubbleBlowerPose");
             }
             if (ModConfig.enableIsometricPhotoMode) {
                 mixins.add("early.MixinEntityRenderer_IsometricPhotoMode");
@@ -615,7 +647,11 @@ public class RFEarlyMixins implements IFMLLoadingPlugin, IEarlyMixinLoader {
                 if (hasClass("jss.notfine.render.RenderStars")) {
                     mixins.add("early.notfine.MixinRenderStars_BetaStars");
                 }
+            }
+            if (ModConfig.betaStarsEnabled || ModConfig.celestialStarColorEvents) {
                 mixins.add("early.mcpatcherforge.MixinRenderGlobal_BetaStarsSkyPass");
+            }
+            if (ModConfig.betaStarsEnabled) {
                 mixins.add("early.mcpatcherforge.MixinSkyRendererLayer_BetaStars");
             }
             if (ModConfig.enablePostProcessing) {

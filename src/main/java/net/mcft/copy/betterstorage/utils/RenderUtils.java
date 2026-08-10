@@ -28,6 +28,12 @@ public final class RenderUtils {
 		TextureManager textureManager = Minecraft.getMinecraft().getTextureManager();
 		// Not sure why but this can be null when the world loads.
 		if (textureManager == null) return;
+		boolean rescaleNormalEnabled = GL11.glIsEnabled(GL12.GL_RESCALE_NORMAL);
+		boolean lightingEnabled = GL11.glIsEnabled(GL11.GL_LIGHTING);
+		boolean blendEnabled = GL11.glIsEnabled(GL11.GL_BLEND);
+		int depthFunc = GL11.glGetInteger(GL11.GL_DEPTH_FUNC);
+		int blendSource = GL11.glGetInteger(GL11.GL_BLEND_SRC);
+		int blendDestination = GL11.glGetInteger(GL11.GL_BLEND_DST);
 		Item item = stack.getItem();
 		
 		GL11.glPushMatrix();
@@ -73,15 +79,22 @@ public final class RenderUtils {
 			ItemRenderer.renderItemIn2D(tessellator, 0.0F, 0.0F, 1.0F, 1.0F, 256, 256, 0.0625F);
 			GL11.glPopMatrix();
 			GL11.glMatrixMode(GL11.GL_MODELVIEW);
-			GL11.glDisable(GL11.GL_BLEND);
-			GL11.glEnable(GL11.GL_LIGHTING);
-			GL11.glDepthFunc(GL11.GL_LEQUAL);
 		}
 		
-		GL11.glDisable(GL12.GL_RESCALE_NORMAL);
+		setEnabled(GL12.GL_RESCALE_NORMAL, rescaleNormalEnabled);
+		setEnabled(GL11.GL_LIGHTING, lightingEnabled);
+		setEnabled(GL11.GL_BLEND, blendEnabled);
+		GL11.glDepthFunc(depthFunc);
+		GL11.glBlendFunc(blendSource, blendDestination);
+		GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
 		
 		GL11.glPopMatrix();
 		
+	}
+
+	private static void setEnabled(int capability, boolean enabled) {
+		if (enabled) GL11.glEnable(capability);
+		else GL11.glDisable(capability);
 	}
 	
 	public static void setColorFromInt(int color) {

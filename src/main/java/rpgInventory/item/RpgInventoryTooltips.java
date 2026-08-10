@@ -14,7 +14,7 @@ public final class RpgInventoryTooltips {
     private static final String[] SET_BERSERKER = {"tooltip.rpginventory.set.berserker.1", "tooltip.rpginventory.set.berserker.2"};
     private static final String[] SET_ARCHER = {"tooltip.rpginventory.set.archer.1", "tooltip.rpginventory.set.archer.2"};
     private static final String[] SET_MAGE = {"tooltip.rpginventory.set.mage.1", "tooltip.rpginventory.set.mage.2"};
-    private static final String[] SET_ARCHMAGE = {"tooltip.rpginventory.set.archmage.1"};
+    private static final String[] SET_ARCHMAGE = {"tooltip.rpginventory.set.archmage.1", "tooltip.rpginventory.set.archmage.2"};
     private static final String[] SET_NECROMANCER = {"tooltip.rpginventory.set.necromancer.1", "tooltip.rpginventory.set.necromancer.2"};
     private static final String[] SET_PALADIN = {"tooltip.rpginventory.set.paladin.1", "tooltip.rpginventory.set.paladin.2"};
     private static final String[] SET_BEASTMASTER = {"tooltip.rpginventory.set.beastmaster.1"};
@@ -27,7 +27,7 @@ public final class RpgInventoryTooltips {
     private static final String[] SHIELD_BERSERKER = {"tooltip.rpginventory.shield.berserker.1", "tooltip.rpginventory.shield.berserker.2"};
     private static final String[] SHIELD_ARCHER = {"tooltip.rpginventory.shield.archer.1", "tooltip.rpginventory.shield.archer.2", "tooltip.rpginventory.shield.archer.3"};
     private static final String[] SHIELD_MAGE = {"tooltip.rpginventory.shield.mage.1", "tooltip.rpginventory.shield.mage.2"};
-    private static final String[] SHIELD_ARCHMAGE = {"tooltip.rpginventory.shield.archmage.1", "tooltip.rpginventory.shield.archmage.2"};
+    private static final String[] SHIELD_ARCHMAGE = {"tooltip.rpginventory.shield.archmage.1", "tooltip.rpginventory.shield.archmage.2", "tooltip.rpginventory.shield.archmage.3"};
     private static final String[] SHIELD_NECROMANCER = {"tooltip.rpginventory.shield.necromancer.1"};
     private static final String[] SHIELD_PALADIN = {"tooltip.rpginventory.shield.paladin.1"};
     private static final String[] SHIELD_BEASTMASTER = {"tooltip.rpginventory.shield.beastmaster.1"};

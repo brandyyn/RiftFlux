@@ -24,6 +24,10 @@ public class TileEntityGSAltar extends TileEntity implements IInventory {
 
    public void setCorpse(ItemStack corpse) {
       this.corpse = corpse;
+      this.markDirty();
+      if (this.worldObj != null) {
+         this.worldObj.markBlockForUpdate(this.xCoord, this.yCoord, this.zCoord);
+      }
    }
 
    public void dropCorpse() {
@@ -49,7 +53,7 @@ public class TileEntityGSAltar extends TileEntity implements IInventory {
             }
          }
 
-         this.corpse = null;
+         this.setCorpse(null);
       }
 
    }
@@ -83,7 +87,7 @@ public class TileEntityGSAltar extends TileEntity implements IInventory {
    }
 
    public String getInventoryName() {
-      return "";
+      return "container.necromancyAltar";
    }
 
    public boolean hasCustomInventoryName() {
@@ -109,7 +113,7 @@ public class TileEntityGSAltar extends TileEntity implements IInventory {
    }
 
    public void setInventorySlotContents(int slot, ItemStack stack) {
-      this.corpse = stack;
+      this.setCorpse(stack);
    }
 
    public ItemStack decrStackSize(int slot, int amt) {

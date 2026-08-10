@@ -30,7 +30,7 @@ public class BlockWheatfieldBarley extends BlockBush implements IShearable {
         setHardness(0.0F);
         setStepSound(soundTypeGrass);
         setCreativeTab(CreativeTabs.tabDecorations);
-        setBlockBounds(0.125F, 0.0F, 0.125F, 0.875F, 1.0F, 0.875F);
+        setBlockBounds(0.125F, 0.0F, 0.125F, 0.875F, 0.9F, 0.875F);
     }
 
     @Override

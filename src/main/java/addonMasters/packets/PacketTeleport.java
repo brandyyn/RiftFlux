@@ -60,11 +60,11 @@ implements IMessage {
                 }
                 if (ServerTickHandler.globalCooldownMap.get(p.getDisplayName()) <= 0) {
                     ServerTickHandler.globalCooldownMap.put(p.getDisplayName(), 100);
-                    if (dagger.getItemDamage() + 3 >= dagger.getMaxDamage()) {
+                    if (dagger.getMaxDamage() > 0 && dagger.getItemDamage() + 3 >= dagger.getMaxDamage()) {
                         dagger.damageItem(dagger.getMaxDamage() - dagger.getItemDamage(), (EntityLivingBase)p);
                         p.renderBrokenItemStack(dagger);
                         p.setCurrentItemOrArmor(0, (ItemStack)null);
-                    } else if (!RpgInventoryMod.isDeveloper(p.getDisplayName())) {
+                    } else if (dagger.getMaxDamage() > 0 && !RpgInventoryMod.isDeveloper(p.getDisplayName())) {
                         dagger.damageItem(3, (EntityLivingBase)p);
                     }
                     p.worldObj.spawnEntityInWorld((Entity)new EntityTeleportStone(p.worldObj, (EntityLivingBase)p));

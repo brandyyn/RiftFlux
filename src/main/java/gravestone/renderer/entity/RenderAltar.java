@@ -15,6 +15,10 @@ import org.lwjgl.opengl.GL11;
 @SideOnly(Side.CLIENT)
 public class RenderAltar extends TileEntitySpecialRenderer {
    public void renderTileEntityAt(TileEntityGSAltar te, double x, double y, double z, float f) {
+      renderFloatingCorpse(te, x, y, z, f);
+   }
+
+   public static void renderFloatingCorpse(TileEntityGSAltar te, double x, double y, double z, float f) {
       ItemStack corpse = te.getCorpse();
       if (corpse != null) {
          GL11.glPushMatrix();

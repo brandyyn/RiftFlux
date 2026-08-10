@@ -9,6 +9,7 @@ import cpw.mods.fml.common.event.FMLServerStartingEvent;
 import cpw.mods.fml.relauncher.Side;
 import gravestone.ModGraveStone;
 import gravestone.core.proxy.CommonProxy;
+import net.minecraftforge.common.MinecraftForge;
 
 public final class GravestoneContent {
     private static ModGraveStone module;
@@ -39,6 +40,7 @@ public final class GravestoneContent {
         }
         initialized = true;
         module.load(event);
+        MinecraftForge.EVENT_BUS.register(new com.voidsrift.riftflux.pets.GhostPetEvents());
     }
 
     public static void postInit(FMLPostInitializationEvent event) {

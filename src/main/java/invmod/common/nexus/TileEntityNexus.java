@@ -6,6 +6,10 @@ import com.voidsrift.riftflux.terramine.EntityDestroyerBase;
 import com.voidsrift.riftflux.terramine.EntityDestroyerHead;
 import com.voidsrift.riftflux.terramine.EntityDestroyerLaser;
 import com.voidsrift.riftflux.terramine.EntityDestroyerProbe;
+import com.voidsrift.riftflux.invasion.wyrm.EntityWormLaser;
+import com.voidsrift.riftflux.invasion.wyrm.EntityWormSegment;
+import com.voidsrift.riftflux.invasion.wyrm.EntityWyrmSpit;
+import com.voidsrift.riftflux.invasion.wyrm.VoidWyrmContent;
 import invmod.common.mod_Invasion;
 import invmod.common.entity.EntityIMBolt;
 import invmod.common.entity.EntityIMLiving;
@@ -81,6 +85,9 @@ public class TileEntityNexus extends TileEntity implements INexusAccess, IInvent
 	private boolean activated;
 	private boolean finalBossSpawned;
 	private int finalBossWormId;
+	private boolean extendedInvasion;
+	private boolean destroyerDefeated;
+	private boolean voidWyrmSpawned;
 	public TileEntityNexus() {
 		this(null);
 	}
@@ -125,6 +132,9 @@ public class TileEntityNexus extends TileEntity implements INexusAccess, IInvent
 		this.activated=false;
 		this.finalBossSpawned = false;
 		this.finalBossWormId = 0;
+		this.extendedInvasion = false;
+		this.destroyerDefeated = false;
+		this.voidWyrmSpawned = false;
 	}
 
 	@Override
@@ -221,6 +231,7 @@ public class TileEntityNexus extends TileEntity implements INexusAccess, IInvent
 
 		try {
 			cleanupFinalBossEntities(null, true);
+			cleanupVoidWyrmEntities();
 			despawnInvasionMobs();
 			this.currentWave = wave;
 			this.waveSpawner.beginNextWave(wave);
@@ -480,6 +491,9 @@ public class TileEntityNexus extends TileEntity implements INexusAccess, IInvent
 		this.activated= nbttagcompound.getBoolean("activated");
 		this.finalBossSpawned = nbttagcompound.getBoolean("finalBossSpawned");
 		this.finalBossWormId = nbttagcompound.getInteger("finalBossWormId");
+		this.extendedInvasion = nbttagcompound.getBoolean("extendedInvasion");
+		this.destroyerDefeated = nbttagcompound.getBoolean("destroyerDefeated");
+		this.voidWyrmSpawned = nbttagcompound.getBoolean("voidWyrmSpawned");
 
 		this.boundingBoxToRadius.setBounds(this.xCoord - (this.spawnRadius + 10), this.yCoord - (this.spawnRadius + 40), this.zCoord - (this.spawnRadius + 10), this.xCoord + (this.spawnRadius + 10), this.yCoord + (this.spawnRadius + 40), this.zCoord + (this.spawnRadius + 10));
 
@@ -524,6 +538,9 @@ public class TileEntityNexus extends TileEntity implements INexusAccess, IInvent
 		nbttagcompound.setBoolean("activated", this.activated);
 		nbttagcompound.setBoolean("finalBossSpawned", this.finalBossSpawned);
 		nbttagcompound.setInteger("finalBossWormId", this.finalBossWormId);
+		nbttagcompound.setBoolean("extendedInvasion", this.extendedInvasion);
+		nbttagcompound.setBoolean("destroyerDefeated", this.destroyerDefeated);
+		nbttagcompound.setBoolean("voidWyrmSpawned", this.voidWyrmSpawned);
 
 
 		NBTTagList nbttaglist = new NBTTagList();
@@ -598,6 +615,10 @@ public class TileEntityNexus extends TileEntity implements INexusAccess, IInvent
 	}
 
 	private void startInvasion(int startWave) {
+		startInvasion(startWave, false);
+	}
+
+	private void startInvasion(int startWave, boolean extended) {
 		this.boundingBoxToRadius.setBounds(this.xCoord - (this.spawnRadius + 10), this.yCoord - (this.spawnRadius + 40), this.zCoord - (this.spawnRadius + 10), this.xCoord + (this.spawnRadius + 10), this.yCoord + (this.spawnRadius + 40), this.zCoord + (this.spawnRadius + 10));
 		if (!canActivateInCurrentDimension()) {
 			sendActivationDimensionDenied();
@@ -614,6 +635,9 @@ public class TileEntityNexus extends TileEntity implements INexusAccess, IInvent
 					this.currentWave = startWave;
 					this.finalBossSpawned = false;
 					this.finalBossWormId = 0;
+					this.extendedInvasion = extended;
+					this.destroyerDefeated = false;
+					this.voidWyrmSpawned = false;
 					this.waveSpawner.beginNextWave(this.currentWave);
 					if (this.mode == 0)
 						setMode(1);
@@ -671,17 +695,17 @@ public class TileEntityNexus extends TileEntity implements INexusAccess, IInvent
 
 	private void doInvasion(int elapsed) throws WaveSpawnerException {
 		if (this.waveSpawner.isActive()) {
-			if (ModConfig.invasionEndsWhenNoPlayersAlive && !hasLivingPlayerInInvasionArea()) {
+			if (ModConfig.invasionEndsWhenNoPlayersAlive && !hasLivingPlayerForCurrentStage()) {
 				endInvasionForPlayerWipe();
 			} else if (this.hp <= 0) {
 				theEnd();
 			} else {
-				ensureFinalWaveBoss();
+				ensureInvasionBosses();
 				if (ModConfig.doesInvasionWaveGenerateRiftFlux(this.currentWave)) {
 					generateFlux(1);
 				}
 				if (this.waveSpawner.isWaveComplete()) {
-					if (isFinalWaveActive()) {
+					if (isDestroyerWaveActive() || isVoidWyrmWaveActive()) {
 						this.waveSpawner.beginNextWave(this.currentWave);
 						this.waveDelayTimer = -1L;
 						return;
@@ -715,9 +739,20 @@ public class TileEntityNexus extends TileEntity implements INexusAccess, IInvent
 		return ModConfig.invasionFinalWaveEnabled && ModConfig.destroyerEnabled;
 	}
 
-	private boolean isFinalWaveActive() {
+	private boolean isDestroyerWaveActive() {
 		return isFinalWaveFeatureEnabled()
-				&& this.currentWave >= Math.max(1, ModConfig.invasionFinalWaveNumber);
+				&& this.currentWave == Math.max(1, ModConfig.invasionFinalWaveNumber)
+				&& (!this.extendedInvasion || !this.destroyerDefeated);
+	}
+
+	private boolean isVoidWyrmWaveActive() {
+		return this.extendedInvasion
+				&& (this.destroyerDefeated || !isFinalWaveFeatureEnabled())
+				&& this.currentWave >= Math.max(1, ModConfig.invasionVoidWyrmWaveNumber);
+	}
+
+	private boolean hasLivingPlayerForCurrentStage() {
+		return isVoidWyrmWaveActive() ? findNearestLivingBoundPlayer(null) != null : hasLivingPlayerInInvasionArea();
 	}
 
 	private boolean hasLivingPlayerInInvasionArea() {
@@ -756,8 +791,39 @@ public class TileEntityNexus extends TileEntity implements INexusAccess, IInvent
 		return nearest;
 	}
 
-	private void ensureFinalWaveBoss() {
-		if (!isFinalWaveActive()) {
+
+	public EntityPlayer findNearestLivingBoundPlayer(Entity seeker) {
+		if (FMLCommonHandler.instance().getMinecraftServerInstance() == null
+				|| FMLCommonHandler.instance().getMinecraftServerInstance().getConfigurationManager() == null) {
+			return null;
+		}
+		EntityPlayer nearest = null;
+		double nearestDistance = Double.MAX_VALUE;
+		for (String playerName : this.boundPlayers.keySet()) {
+			EntityPlayerMP player = FMLCommonHandler.instance()
+					.getMinecraftServerInstance()
+					.getConfigurationManager()
+					.func_152612_a(playerName);
+			if (player == null || player.worldObj != this.worldObj || player.isDead || player.getHealth() <= 0.0F) {
+				continue;
+			}
+			double distance = seeker != null
+					? seeker.getDistanceSqToEntity(player)
+					: player.getDistanceSq(this.xCoord + 0.5D, this.yCoord + 0.5D, this.zCoord + 0.5D);
+			if (distance < nearestDistance) {
+				nearest = player;
+				nearestDistance = distance;
+			}
+		}
+		return nearest;
+	}
+	private void ensureInvasionBosses() {
+		ensureDestroyerBoss();
+		ensureVoidWyrmBoss();
+	}
+
+	private void ensureDestroyerBoss() {
+		if (!isDestroyerWaveActive()) {
 			return;
 		}
 
@@ -802,12 +868,96 @@ public class TileEntityNexus extends TileEntity implements INexusAccess, IInvent
 		return null;
 	}
 
+	private void ensureVoidWyrmBoss() {
+		if (!isVoidWyrmWaveActive()) {
+			return;
+		}
+		EntityWormSegment existing = findLinkedVoidWyrm();
+		if (existing != null) {
+			this.voidWyrmSpawned = true;
+			return;
+		}
+		if (this.voidWyrmSpawned) {
+			return;
+		}
+
+		EntityPlayer target = findLivingPlayerInInvasionArea();
+		if (target == null) {
+			return;
+		}
+		double angle = this.worldObj.rand.nextDouble() * Math.PI * 2.0D;
+		double spawnX = target.posX + Math.cos(angle) * 100.0D;
+		double spawnY = Math.max(5.0D, target.posY - 50.0D);
+		double spawnZ = target.posZ + Math.sin(angle) * 100.0D;
+		EntityWormSegment boss = new EntityWormSegment(this.worldObj);
+		boss.setPosition(spawnX, spawnY, spawnZ);
+		boss.targetPlayer = target;
+		boss.horizAngle = Math.atan2(target.posZ - spawnZ, target.posX - spawnX);
+		double dx = target.posX - spawnX;
+		double dz = target.posZ - spawnZ;
+		double length = Math.max(1.0D, Math.sqrt(dx * dx + dz * dz));
+		boss.velocity = net.minecraft.util.Vec3.createVectorHelper(dx / length * 0.3D, 0.8D, dz / length * 0.3D);
+		boss.initAirborne();
+		boss.bindToInvasionNexus(this.xCoord, this.yCoord, this.zCoord);
+		if (this.worldObj.spawnEntityInWorld(boss)) {
+			this.voidWyrmSpawned = true;
+			mod_Invasion.sendMessageToPlayers(
+					this.getBoundPlayers(), EnumChatFormatting.DARK_RED,
+					"invmod.message.voidgod.wishedforthis");
+			mod_Invasion.sendMessageToPlayers(
+					this.getBoundPlayers(), EnumChatFormatting.DARK_PURPLE,
+					"invmod.message.voidgod.awoken");
+			playSoundForBoundPlayers("riftflux:void_wyrm_roar");
+			markDirty();
+		}
+	}
+
+	private EntityWormSegment findLinkedVoidWyrm() {
+		for (Object obj : this.worldObj.loadedEntityList) {
+			if (obj instanceof EntityWormSegment) {
+				EntityWormSegment segment = (EntityWormSegment)obj;
+				if (!segment.isDead && segment.isInvasionBossFor(this.xCoord, this.yCoord, this.zCoord)) {
+					return segment;
+				}
+			}
+		}
+		return null;
+	}
+
+	public void onVoidWyrmKilled(EntityWormSegment boss) {
+		if (this.worldObj.isRemote
+				|| boss == null
+				|| !boss.isInvasionBossFor(this.xCoord, this.yCoord, this.zCoord)
+				|| !isVoidWyrmWaveActive()
+				|| (this.mode != 1 && this.mode != 3)) {
+			return;
+		}
+		mod_Invasion.sendMessageToPlayers(
+				this.getBoundPlayers(), EnumChatFormatting.GOLD,
+				"invmod.message.voidgod.victory1");
+		mod_Invasion.sendMessageToPlayers(
+				this.getBoundPlayers(), EnumChatFormatting.AQUA,
+				"invmod.message.voidgod.victory2");
+		stop(false);
+		despawnInvasionMobs();
+		cleanupFinalBossEntities(null, true);
+		this.voidWyrmSpawned = false;
+		this.boundPlayers.clear();
+		markDirty();
+	}
+
 	public void onFinalBossKilled(EntityDestroyerHead boss) {
 		if (this.worldObj.isRemote
 				|| boss == null
 				|| !boss.isInvasionBossFor(this.xCoord, this.yCoord, this.zCoord)
-				|| !isFinalWaveActive()
+				|| !isDestroyerWaveActive()
 				|| (this.mode != 1 && this.mode != 3)) {
+			return;
+		}
+		if (this.extendedInvasion) {
+			this.destroyerDefeated = true;
+			cleanupFinalBossEntities(boss, false);
+			markDirty();
 			return;
 		}
 
@@ -887,6 +1037,31 @@ public class TileEntityNexus extends TileEntity implements INexusAccess, IInvent
 		}
 		this.finalBossSpawned = false;
 		this.finalBossWormId = 0;
+	}
+
+	private void cleanupVoidWyrmEntities() {
+		List<Entity> linked = new ArrayList<Entity>();
+		for (Object obj : new ArrayList(this.worldObj.loadedEntityList)) {
+			if (obj instanceof EntityWormSegment
+					&& ((EntityWormSegment)obj).belongsToInvasionNexus(this.xCoord, this.yCoord, this.zCoord)) {
+				linked.add((Entity)obj);
+			} else if (obj instanceof EntityWormLaser) {
+				EntityWormSegment owner = ((EntityWormLaser)obj).getOwnerSegment();
+				if (owner != null && owner.belongsToInvasionNexus(this.xCoord, this.yCoord, this.zCoord)) {
+					linked.add((Entity)obj);
+				}
+			} else if (obj instanceof EntityWyrmSpit) {
+				Entity thrower = ((EntityWyrmSpit)obj).getThrower();
+				if (thrower instanceof EntityWormSegment
+						&& ((EntityWormSegment)thrower).belongsToInvasionNexus(this.xCoord, this.yCoord, this.zCoord)) {
+					linked.add((Entity)obj);
+				}
+			}
+		}
+		for (Entity entity : linked) {
+			entity.setDead();
+		}
+		this.voidWyrmSpawned = false;
 	}
 
 	private void playSoundForBoundPlayers(String sound)
@@ -1047,7 +1222,13 @@ public class TileEntityNexus extends TileEntity implements INexusAccess, IInvent
 			if (!canActivateInCurrentDimension()) {
 				sendActivationDimensionDenied();
 			} else if ((mod_Invasion.tryGetInvasionPermission(this)) && (this.nexusItemStacks[0] != null)) {
-				if (this.nexusItemStacks[0].getItem() == mod_Invasion.itemNexusCatalyst) {
+				if (VoidWyrmContent.isExtendedInvasionCatalyst(this.nexusItemStacks[0])) {
+					this.nexusItemStacks[0].stackSize -= 1;
+					if (this.nexusItemStacks[0].stackSize == 0)
+						this.nexusItemStacks[0] = null;
+					this.activated = true;
+					startInvasion(1, true);
+				} else if (this.nexusItemStacks[0].getItem() == mod_Invasion.itemNexusCatalyst) {
 					this.nexusItemStacks[0].stackSize -= 1;
 					if (this.nexusItemStacks[0].stackSize == 0)
 						this.nexusItemStacks[0] = null;
@@ -1070,7 +1251,9 @@ public class TileEntityNexus extends TileEntity implements INexusAccess, IInvent
 
 		} else if ((this.mode == 0) || (this.mode == 4)) {
 			if (this.nexusItemStacks[0] != null) {
-				if ((this.nexusItemStacks[0].getItem() == mod_Invasion.itemNexusCatalyst) || (this.nexusItemStacks[0].getItem() == mod_Invasion.itemStrongCatalyst)) {
+				if (VoidWyrmContent.isExtendedInvasionCatalyst(this.nexusItemStacks[0])
+						|| (this.nexusItemStacks[0].getItem() == mod_Invasion.itemNexusCatalyst)
+						|| (this.nexusItemStacks[0].getItem() == mod_Invasion.itemStrongCatalyst)) {
 					this.activationTimer += 1;
 					this.mode = 0;
 				} else if (this.nexusItemStacks[0].getItem() == mod_Invasion.itemStableNexusCatalyst) {
@@ -1124,7 +1307,11 @@ public class TileEntityNexus extends TileEntity implements INexusAccess, IInvent
 		this.activated=false;
 		if (despawnFinalBoss) {
 			cleanupFinalBossEntities(null, true);
+			cleanupVoidWyrmEntities();
 		}
+		this.extendedInvasion = false;
+		this.destroyerDefeated = false;
+		this.voidWyrmSpawned = false;
 	}
 
 	private void bindPlayers() {

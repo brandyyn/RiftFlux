@@ -37,6 +37,11 @@ public class TileEntityPresentRenderer extends TileEntitySpecialRenderer {
 	public void renderTileEntityAt(TileEntityPresent present, double x, double y, double z, float partialTicks) {
 		
 		TextureManager texMan = Minecraft.getMinecraft().getTextureManager();
+		boolean rescaleNormalEnabled = GL11.glIsEnabled(GL12.GL_RESCALE_NORMAL);
+		boolean blendEnabled = GL11.glIsEnabled(GL11.GL_BLEND);
+		int depthFunc = GL11.glGetInteger(GL11.GL_DEPTH_FUNC);
+		int blendSource = GL11.glGetInteger(GL11.GL_BLEND_SRC);
+		int blendDestination = GL11.glGetInteger(GL11.GL_BLEND_DST);
 		
 		GL11.glPushMatrix();
 		GL11.glEnable(GL12.GL_RESCALE_NORMAL);
@@ -54,8 +59,10 @@ public class TileEntityPresentRenderer extends TileEntitySpecialRenderer {
 		texMan.bindTexture(Resources.texturePresentOverlay);
 		model.render(1);
 		
-		GL11.glDepthFunc(GL11.GL_LEQUAL);
-		GL11.glDisable(GL11.GL_BLEND);
+		GL11.glDepthFunc(depthFunc);
+		if (blendEnabled) GL11.glEnable(GL11.GL_BLEND);
+		else GL11.glDisable(GL11.GL_BLEND);
+		GL11.glBlendFunc(blendSource, blendDestination);
 		
 		EntityPlayer player = Minecraft.getMinecraft().thePlayer;
 		if ((present.nameTag != null) && (present.getWorldObj() != null) && (player != null) &&
@@ -65,7 +72,8 @@ public class TileEntityPresentRenderer extends TileEntitySpecialRenderer {
 			              ((o.blockX == present.xCoord) && (o.blockY == present.yCoord) && (o.blockZ == present.zCoord)));
 		}
 		
-		GL11.glDisable(GL12.GL_RESCALE_NORMAL);
+		if (rescaleNormalEnabled) GL11.glEnable(GL12.GL_RESCALE_NORMAL);
+		else GL11.glDisable(GL12.GL_RESCALE_NORMAL);
 		GL11.glPopMatrix();
 		
 	}

@@ -53,6 +53,9 @@ implements IItemRenderer {
     }
 
     private void renderNexus(float x, float y, float z) {
+        boolean blendEnabled = GL11.glIsEnabled(GL11.GL_BLEND);
+        int blendSource = GL11.glGetInteger(GL11.GL_BLEND_SRC);
+        int blendDestination = GL11.glGetInteger(GL11.GL_BLEND_DST);
         GL11.glPushMatrix();
         GL11.glTranslatef((float)x, (float)(y + 1.57f + 0.125f), (float)z);
         GL11.glRotatef((float)180.0f, (float)1.0f, (float)0.0f, (float)0.0f);
@@ -64,8 +67,10 @@ implements IItemRenderer {
         GL11.glEnable((int)3042);
         OpenGlHelper.glBlendFunc(770, 771, 1, 0);
         this.modelClayNexus.renderTileEntityGlowmap();
-        GL11.glDisable((int)3042);
+        if (blendEnabled) GL11.glEnable(GL11.GL_BLEND);
+        else GL11.glDisable(GL11.GL_BLEND);
+        GL11.glBlendFunc(blendSource, blendDestination);
         GL11.glPopMatrix();
+        GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
     }
 }
-

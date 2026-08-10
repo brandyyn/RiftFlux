@@ -22,6 +22,8 @@ import it.unimi.dsi.fastutil.objects.ObjectIterator;
 import java.util.Random;
 import com.voidsrift.riftflux.ModConfig;
 import com.voidsrift.riftflux.util.ConfigResolver;
+import com.voidsrift.riftflux.net.sync.EntitySyncHelper;
+import com.voidsrift.riftflux.pets.PetRosterService;
 import net.minecraft.util.MathHelper;
 
 public class EntityBison extends EntityFamiliar {
@@ -52,6 +54,10 @@ public class EntityBison extends EntityFamiliar {
     private int lastDriverEntityId = -1;
     private boolean restoreYawAfterLoad = false;
     private float loadedYaw = 0.0F;
+    private boolean whistleDescentActive;
+    private double whistleLandingX;
+    private double whistleLandingY;
+    private double whistleLandingZ;
 
     public EntityBison(World world) {
         super(world);
@@ -63,6 +69,7 @@ public class EntityBison extends EntityFamiliar {
         this.moveSpeedAirVert = 0.25f;
         this.maxSpeed = (float) this.getEntityAttribute(SharedMonsterAttributes.movementSpeed).getBaseValue();
         this.currentSpeed = 0.0f;
+        this.tasks.addTask(7, new EntityAIAppaWander(this, 0.8D));
     }
 
     @Override
@@ -147,7 +154,9 @@ public class EntityBison extends EntityFamiliar {
             if (playerOnBack) {
                 stabilizePlayersOnBack();
             }
-            recallActive = updateOwnerRecall(playerOnBack);
+            recallActive = this.whistleDescentActive
+                    ? updateWhistleDescent()
+                    : PetRosterService.allowsOwnerRecall(this) && updateOwnerRecall(playerOnBack);
             updateDriverDismountSafety();
             if (playerOnBack) {
                 if (Math.abs(this.motionX) < 0.01D) {
@@ -172,7 +181,7 @@ public class EntityBison extends EntityFamiliar {
         boolean riderVerticalControl = this.riddenByEntity instanceof EntityPlayer && (this.controlUp || this.controlDown);
         if (!this.isInWater() && !riderVerticalControl) {
             if (this.worldObj.isRemote) {
-                if (this.motionY < 0.0D) {
+                if (this.motionY < 0.0D && !this.whistleDescentActive) {
                     this.motionY = 0.0D;
                 }
             } else if (!recallActive) {
@@ -214,9 +223,55 @@ public class EntityBison extends EntityFamiliar {
         if (ownerPlayer == null) {
             return;
         }
-        this.owner = ownerPlayer.getDisplayName();
-        this.sendNameUpdate();
-        this.sendHealthUpdate();
+        assignOwner(ownerPlayer);
+    }
+
+    public void beginWhistleDescent(double landingX, double landingY, double landingZ) {
+        this.whistleLandingX = landingX;
+        this.whistleLandingY = landingY;
+        this.whistleLandingZ = landingZ;
+        this.whistleDescentActive = true;
+        this.onGround = false;
+        this.motionY = -0.12D;
+        this.fallDistance = 0.0F;
+        this.velocityChanged = true;
+        EntitySyncHelper.sync(this);
+    }
+
+    private boolean updateWhistleDescent() {
+        double feetY = this.boundingBox == null ? this.posY : this.boundingBox.minY;
+        if (this.onGround || feetY <= this.whistleLandingY + 0.2D) {
+            this.setLocationAndAngles(
+                    this.whistleLandingX,
+                    this.whistleLandingY,
+                    this.whistleLandingZ,
+                    this.rotationYaw,
+                    0.0F
+            );
+            this.motionX = 0.0D;
+            this.motionY = 0.0D;
+            this.motionZ = 0.0D;
+            this.whistleDescentActive = false;
+            this.fallDistance = 0.0F;
+            this.velocityChanged = true;
+            EntitySyncHelper.sync(this);
+            return false;
+        }
+        double dx = this.whistleLandingX - this.posX;
+        double dz = this.whistleLandingZ - this.posZ;
+        double horizontal = Math.sqrt(dx * dx + dz * dz);
+        if (horizontal > 0.15D) {
+            double speed = Math.min(0.14D, horizontal * 0.12D);
+            this.motionX += ((dx / horizontal) * speed - this.motionX) * 0.25D;
+            this.motionZ += ((dz / horizontal) * speed - this.motionZ) * 0.25D;
+        } else {
+            this.motionX *= 0.5D;
+            this.motionZ *= 0.5D;
+        }
+        this.motionY = -Math.min(0.16D, Math.max(0.06D, (feetY - this.whistleLandingY) * 0.035D));
+        this.fallDistance = 0.0F;
+        this.velocityChanged = true;
+        return true;
     }
 
     @Override
@@ -1059,8 +1114,39 @@ public class EntityBison extends EntityFamiliar {
     @Override
     public void readEntityFromNBT(NBTTagCompound tag) {
         super.readEntityFromNBT(tag);
+        this.whistleDescentActive = tag.getBoolean("AppaWhistleDescent");
+        this.whistleLandingX = tag.getDouble("AppaWhistleLandingX");
+        this.whistleLandingY = tag.getDouble("AppaWhistleLandingY");
+        this.whistleLandingZ = tag.getDouble("AppaWhistleLandingZ");
         this.loadedYaw = this.rotationYaw;
         this.restoreYawAfterLoad = true;
+    }
+
+    @Override
+    public void writeEntityToNBT(NBTTagCompound tag) {
+        super.writeEntityToNBT(tag);
+        tag.setBoolean("AppaWhistleDescent", this.whistleDescentActive);
+        tag.setDouble("AppaWhistleLandingX", this.whistleLandingX);
+        tag.setDouble("AppaWhistleLandingY", this.whistleLandingY);
+        tag.setDouble("AppaWhistleLandingZ", this.whistleLandingZ);
+    }
+
+    @Override
+    public void rf$writeSyncData(NBTTagCompound tag) {
+        super.rf$writeSyncData(tag);
+        tag.setBoolean("AppaWhistleDescent", this.whistleDescentActive);
+        tag.setDouble("AppaWhistleLandingX", this.whistleLandingX);
+        tag.setDouble("AppaWhistleLandingY", this.whistleLandingY);
+        tag.setDouble("AppaWhistleLandingZ", this.whistleLandingZ);
+    }
+
+    @Override
+    public void rf$readSyncData(NBTTagCompound tag) {
+        super.rf$readSyncData(tag);
+        this.whistleDescentActive = tag.getBoolean("AppaWhistleDescent");
+        this.whistleLandingX = tag.getDouble("AppaWhistleLandingX");
+        this.whistleLandingY = tag.getDouble("AppaWhistleLandingY");
+        this.whistleLandingZ = tag.getDouble("AppaWhistleLandingZ");
     }
 
 }

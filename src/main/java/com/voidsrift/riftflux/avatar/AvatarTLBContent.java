@@ -3,6 +3,7 @@ package com.voidsrift.riftflux.avatar;
 import com.voidsrift.riftflux.avatar.appa.EntityBison;
 import com.voidsrift.riftflux.avatar.appa.EntityBisonSeat;
 import com.voidsrift.riftflux.avatar.appa.ItemAppaSpawnEgg;
+import com.voidsrift.riftflux.avatar.appa.ItemAppaWhistle;
 import com.voidsrift.riftflux.avatar.appa.ModelSkyBison;
 import com.voidsrift.riftflux.avatar.appa.RenderBison;
 import com.voidsrift.riftflux.avatar.appa.RenderBisonSeat;
@@ -31,6 +32,7 @@ import net.minecraftforge.oredict.ShapelessOreRecipe;
 public final class AvatarTLBContent {
     public static final ItemGlider[] GLIDERS = new ItemGlider[16];
     public static ItemAppaSpawnEgg APPA_SPAWN_EGG;
+    public static ItemAppaWhistle APPA_WHISTLE;
 
     private static final String[] GLIDER_COLOR_NAMES = {
             "white",
@@ -131,6 +133,8 @@ public final class AvatarTLBContent {
         APPA_SPAWN_EGG = new ItemAppaSpawnEgg(0xEDEDDF, 14071663);
         APPA_SPAWN_EGG.setUnlocalizedName("appa_spawn_egg");
         GameRegistry.registerItem(APPA_SPAWN_EGG, "appa_spawn_egg");
+        APPA_WHISTLE = new ItemAppaWhistle();
+        GameRegistry.registerItem(APPA_WHISTLE, "appa_whistle");
     }
 
     private static void registerEntities() {

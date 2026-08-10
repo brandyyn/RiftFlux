@@ -174,7 +174,7 @@ public final class TerrariaContent {
 
         ClientRegistry.bindTileEntitySpecialRenderer(
                 TileEntityDemonAltar.class,
-                new RenderTerraModelTileEntity(demonAltarTexture, new ModelDemonAltar(), 270.0F, 90.0F, 0.0F, 180.0F)
+                new RenderDemonNecromancyAltar(demonAltarTexture)
         );
         ClientRegistry.bindTileEntitySpecialRenderer(
                 TileEntityHellForge.class,

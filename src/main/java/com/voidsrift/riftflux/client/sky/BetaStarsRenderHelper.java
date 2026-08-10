@@ -71,6 +71,10 @@ public final class BetaStarsRenderHelper {
         tessellator.startDrawingQuads();
         double sizeMultiplier = Math.max(0.1D, (double) ModConfig.betaStarsSizeMultiplier);
         float time = resolveRenderTime(partialTicks);
+        int starColor = StarColorEventHelper.resolveCurrentColor(Minecraft.getMinecraft());
+        float starRed = (float) (starColor >> 16 & 255) / 255.0F;
+        float starGreen = (float) (starColor >> 8 & 255) / 255.0F;
+        float starBlue = (float) (starColor & 255) / 255.0F;
 
         for (int i = 0; i < starCount; ++i) {
             randomSeed = nextRandomSeed(randomSeed);
@@ -110,7 +114,7 @@ public final class BetaStarsRenderHelper {
                 if (starAlpha <= 0.003F) {
                     continue;
                 }
-                tessellator.setColorRGBA_F(1.0F, 1.0F, 1.0F, starAlpha);
+                tessellator.setColorRGBA_F(starRed, starGreen, starBlue, starAlpha);
 
                 for (int j = 0; j < 4; ++j) {
                     double d17 = 0.0D;

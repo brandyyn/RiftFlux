@@ -113,7 +113,7 @@ public final class ConfiguredMobSpawns {
         int y = MathHelper.floor_double(event.entityLiving.boundingBox.minY);
         int z = MathHelper.floor_double(event.z);
         if (HostileSpawnRules.isHostile(event.entityLiving)
-                && (!HostileSpawnRules.allowsNaturalHostileSpawning(world)
+                && (!HostileSpawnRules.allowsNaturalHostileSpawnAt(world, x, y, z)
                 || isBrightDaylightSurface(world, x, y, z))) {
             event.setResult(Event.Result.DENY);
             return;

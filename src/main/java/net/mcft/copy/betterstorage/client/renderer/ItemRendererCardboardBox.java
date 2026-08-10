@@ -34,12 +34,14 @@ public class ItemRendererCardboardBox implements IItemRenderer {
 		int color = item.getItem().getColorFromItemStack(item, 0);
 		RenderUtils.setColorFromInt(color);
 		RenderBlocks render = RenderBlocks.getInstance();
+		boolean useInventoryTint = render.useInventoryTint;
 		render.useInventoryTint = false;
 		if ((type == ItemRenderType.EQUIPPED) ||
 		    (type == ItemRenderType.EQUIPPED_FIRST_PERSON))
 			GL11.glTranslatef(0.5F, 0.5F, 0.5F);
 		render.renderBlockAsItem(block, item.getItemDamage(), 1.0F);
-		render.useInventoryTint = true;
+		render.useInventoryTint = useInventoryTint;
+		GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
 	}
 	
 }

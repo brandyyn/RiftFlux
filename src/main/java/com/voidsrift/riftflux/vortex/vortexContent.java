@@ -8,6 +8,7 @@ import com.voidsrift.riftflux.vortex.event.ModEvents;
 import com.voidsrift.riftflux.vortex.event.RespawnDelayEventHandler;
 import com.voidsrift.riftflux.vortex.event.WorldEventHandler;
 import com.voidsrift.riftflux.vortex.item.ModItems;
+import com.voidsrift.riftflux.vortex.hexxitgear.HexxitGearContent;
 import com.voidsrift.riftflux.vortex.lib.crafting.ModRecipes;
 import com.voidsrift.riftflux.vortex.lib.helper.ModHelpers;
 import com.voidsrift.riftflux.vortex.network.ModPackets;
@@ -36,12 +37,14 @@ public final class vortexContent {
         com.voidsrift.riftflux.vortex.potion.ModPotions.init();
         ModBlocks.init();
         ModItems.init();
+        HexxitGearContent.preInit();
         ModPackets.init();
         ModHelpers.init();
     }
 
     public static void init(FMLInitializationEvent event) {
         ModRecipes.init();
+        HexxitGearContent.init();
         registerDungeonLoot();
 
         // Events
@@ -78,6 +81,7 @@ public final class vortexContent {
         } catch (Throwable ignored) {
         }
         ModBlocks.initClient();
+        HexxitGearContent.initClient();
         try {
             com.voidsrift.riftflux.vortex.client.render.ModRenderers.init();
         } catch (Throwable ignored) {
@@ -97,6 +101,7 @@ public final class vortexContent {
     public static void postInit(FMLPostInitializationEvent event) {
         // Preserve optional compat hooks inside their own modules.
         ModItems.postInitCompat();
+        HexxitGearContent.postInit();
     }
 
     private static void registerDungeonLoot() {

@@ -9,12 +9,14 @@ import org.lwjgl.opengl.GL11;
 
 final class InventoryShortcutButton extends GuiButton {
     static final int SIZE = 8;
+    static final int PET_ROSTER_SIZE = 16;
 
     enum Shortcut {
         PHOTO_MODE("textures/gui/inventory/photo_mode.png", "gui.riftflux.inventoryShortcut.photoMode"),
         GOKI_STATS("textures/gui/inventory/goki_stats.png", "gui.riftflux.inventoryShortcut.gokiStats"),
         LEVEL_UP("textures/gui/inventory/level_up.png", "gui.riftflux.inventoryShortcut.levelUp"),
-        WAYPOINTS("textures/gui/inventory/waypoints.png", "gui.riftflux.inventoryShortcut.waypoints");
+        WAYPOINTS("textures/gui/inventory/waypoints.png", "gui.riftflux.inventoryShortcut.waypoints"),
+        PET_ROSTER("textures/gui/inventory/pet_roster.png", "gui.riftflux.inventoryShortcut.petRoster");
 
         private final ResourceLocation texture;
         final String translationKey;
@@ -28,8 +30,12 @@ final class InventoryShortcutButton extends GuiButton {
     final Shortcut shortcut;
 
     InventoryShortcutButton(int id, int x, int y, Shortcut shortcut) {
-        super(id, x, y, SIZE, SIZE, "");
+        super(id, x, y, getSize(shortcut), getSize(shortcut), "");
         this.shortcut = shortcut;
+    }
+
+    private static int getSize(Shortcut shortcut) {
+        return shortcut == Shortcut.PET_ROSTER ? PET_ROSTER_SIZE : SIZE;
     }
 
     boolean isHovered(int mouseX, int mouseY) {
@@ -69,9 +75,9 @@ final class InventoryShortcutButton extends GuiButton {
     private void drawIcon() {
         Tessellator tessellator = Tessellator.instance;
         tessellator.startDrawingQuads();
-        tessellator.addVertexWithUV(this.xPosition, this.yPosition + SIZE, this.zLevel, 0.0D, 1.0D);
-        tessellator.addVertexWithUV(this.xPosition + SIZE, this.yPosition + SIZE, this.zLevel, 1.0D, 1.0D);
-        tessellator.addVertexWithUV(this.xPosition + SIZE, this.yPosition, this.zLevel, 1.0D, 0.0D);
+        tessellator.addVertexWithUV(this.xPosition, this.yPosition + this.height, this.zLevel, 0.0D, 1.0D);
+        tessellator.addVertexWithUV(this.xPosition + this.width, this.yPosition + this.height, this.zLevel, 1.0D, 1.0D);
+        tessellator.addVertexWithUV(this.xPosition + this.width, this.yPosition, this.zLevel, 1.0D, 0.0D);
         tessellator.addVertexWithUV(this.xPosition, this.yPosition, this.zLevel, 0.0D, 0.0D);
         tessellator.draw();
     }
@@ -94,6 +100,8 @@ final class InventoryShortcutButton extends GuiButton {
                 return ModConfig.inventoryLevelUpTextX;
             case WAYPOINTS:
                 return ModConfig.inventoryWaypointsTextX;
+            case PET_ROSTER:
+                return ModConfig.inventoryPetRosterTextX;
             default:
                 return SIZE / 2;
         }
@@ -109,6 +117,8 @@ final class InventoryShortcutButton extends GuiButton {
                 return ModConfig.inventoryLevelUpTextY;
             case WAYPOINTS:
                 return ModConfig.inventoryWaypointsTextY;
+            case PET_ROSTER:
+                return ModConfig.inventoryPetRosterTextY;
             default:
                 return SIZE;
         }

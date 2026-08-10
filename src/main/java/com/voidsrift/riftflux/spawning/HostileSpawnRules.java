@@ -4,6 +4,7 @@ import com.voidsrift.riftflux.ModConfig;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.monster.EntityMob;
 import net.minecraft.entity.monster.IMob;
+import net.minecraft.world.EnumSkyBlock;
 import net.minecraft.world.World;
 
 public final class HostileSpawnRules {
@@ -32,6 +33,44 @@ public final class HostileSpawnRules {
                 || phase < 0
                 || phase >= disabledPhases.length
                 || !disabledPhases[phase];
+    }
+
+    public static boolean allowsNaturalHostileSpawnAt(World world, int x, int y, int z) {
+        if (world == null) {
+            return true;
+        }
+        if (!allowsNaturalHostileSpawning(world)) {
+            return false;
+        }
+
+        if (ModConfig.strictMobSpawnsZeroBlockLight
+                && world.getSavedLightValue(EnumSkyBlock.Block, x, y, z) != 0) {
+            return false;
+        }
+
+        return !ModConfig.limitSurfaceHostileMobSpawningToTimeWindow
+                || !isSurfacePosition(world, x, y, z)
+                || isWithinSurfaceSpawnTimeWindow(world.getWorldTime());
+    }
+
+    private static boolean isSurfacePosition(World world, int x, int y, int z) {
+        return world.provider != null
+                && !world.provider.hasNoSky
+                && world.canBlockSeeTheSky(x, y, z);
+    }
+
+    static boolean isWithinSurfaceSpawnTimeWindow(long worldTime) {
+        long timeOfDay = Math.floorMod(worldTime, TICKS_PER_DAY);
+        int start = ModConfig.surfaceHostileMobSpawnStartTime;
+        int end = ModConfig.surfaceHostileMobSpawnEndTime;
+
+        if (start < end) {
+            return timeOfDay >= start && timeOfDay < end;
+        }
+        if (start > end) {
+            return timeOfDay >= start || timeOfDay < end;
+        }
+        return false;
     }
 
     public static boolean isHostile(EntityLivingBase entity) {

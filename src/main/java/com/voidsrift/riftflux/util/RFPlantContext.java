@@ -6,6 +6,8 @@ import com.voidsrift.riftflux.net.MsgSyncCrossedPlantFacing;
 import com.voidsrift.riftflux.net.RFNetwork;
 import it.unimi.dsi.fastutil.longs.Long2ByteOpenHashMap;
 import net.minecraft.entity.EntityLivingBase;
+import net.minecraft.block.Block;
+import net.minecraft.init.Blocks;
 import net.minecraft.util.MathHelper;
 import net.minecraft.world.World;
 
@@ -37,6 +39,28 @@ public class RFPlantContext {
 
     public static boolean isWorldGenActive() {
         return worldGenDepth > 0;
+    }
+
+    /** True while a plant placement check is being made by ItemBlock. */
+    public static boolean isItemBlockPlacementCall() {
+        StackTraceElement[] stack = Thread.currentThread().getStackTrace();
+        for (int i = 3; i < stack.length; i++) {
+            String className = stack[i].getClassName();
+            if (className.startsWith("net.minecraft.item.ItemBlock")
+                    || className.endsWith(".ItemBlock")
+                    || className.contains("ItemBlock")) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public static boolean hasSolidSupportBelow(World world, int x, int y, int z) {
+        if (world == null || y <= 0) {
+            return false;
+        }
+        Block ground = world.getBlock(x, y - 1, z);
+        return ground != null && ground != Blocks.air && ground.getMaterial().isSolid();
     }
 
     // ------------------------------------------------------------------------

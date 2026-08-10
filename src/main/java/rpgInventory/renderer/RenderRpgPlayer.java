@@ -41,6 +41,7 @@ import rpgInventory.item.armor.ItemRpgInvArmor;
 import rpgInventory.models.GloveLeft;
 import rpgInventory.models.GloveRight;
 import rpgInventory.models.ModelNecklace;
+import com.voidsrift.riftflux.ModConfig;
 
 public class RenderRpgPlayer {
     private GloveRight rightglove = new GloveRight();
@@ -73,7 +74,8 @@ public class RenderRpgPlayer {
         GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
         PlayerRpgInventory inventory = PlayerRpgInventory.get(evt.entityPlayer);
         ItemStack cloak = inventory == null ? null : inventory.getCloak();
-        if (cloak != null && cloak.getItem() == RpgInventoryMod.cloakI) {
+        if (ModConfig.rpgInventoryEnableInvisibilityCloak
+                && cloak != null && cloak.getItem() == RpgInventoryMod.cloakI) {
             evt.setCanceled(true);
         }
     }
@@ -86,7 +88,7 @@ public class RenderRpgPlayer {
             return;
         }
         evt.renderCape = false;
-        if (cloak.getItem() != RpgInventoryMod.cloakI) {
+        if (cloak.getItem() != RpgInventoryMod.cloakI || !ModConfig.rpgInventoryEnableInvisibilityCloak) {
             this.rendercape(evt.entityPlayer, cloak, evt.partialRenderTick, evt.renderer.modelBipedMain);
         }
     }
@@ -157,8 +159,12 @@ public class RenderRpgPlayer {
             GL11.glRotatef((float)(var18 / 2.0f), (float)0.0f, (float)0.0f, (float)1.0f);
             GL11.glRotatef((float)(-var18 / 2.0f), (float)0.0f, (float)1.0f, (float)0.0f);
             GL11.glRotatef((float)180.0f, (float)0.0f, (float)1.0f, (float)0.0f);
-            GL11.glColor4f((float)1.0f, (float)1.0f, (float)1.0f, (float)1.0f);
+            int color = ((ItemRpgInvArmor)cloak.getItem()).getRenderColor();
+            GL11.glColor4f((float)(color >> 16 & 255) / 255.0F,
+                    (float)(color >> 8 & 255) / 255.0F,
+                    (float)(color & 255) / 255.0F, 1.0F);
             playerModel.renderCloak(0.0625f);
+            GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
             GL11.glPopMatrix();
         }
     }

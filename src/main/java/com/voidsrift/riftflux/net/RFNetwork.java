@@ -111,5 +111,20 @@ public final class RFNetwork {
         // Knocked-down pet revive timeout sync (ID 28)
         CH.registerMessage(MsgSyncPetKnockdownTimeout.Handler.class, MsgSyncPetKnockdownTimeout.class, 28, Side.CLIENT);
 
+        // Persistent pet roster, commands, and teleport visual (IDs 29-32)
+        CH.registerMessage(MsgPetRosterRequest.Handler.class, MsgPetRosterRequest.class, 29, Side.SERVER);
+        CH.registerMessage(MsgPetRosterSync.Handler.class, MsgPetRosterSync.class, 30, Side.CLIENT);
+        CH.registerMessage(MsgPetRosterAction.Handler.class, MsgPetRosterAction.class, 31, Side.SERVER);
+        CH.registerMessage(MsgPetTeleportEffect.Handler.class, MsgPetTeleportEffect.class, 32, Side.CLIENT);
+        CH.registerMessage(MsgPetRosterUpdate.Handler.class, MsgPetRosterUpdate.class, 33, Side.CLIENT);
+        CH.registerMessage(MsgPetPreviewRequest.Handler.class, MsgPetPreviewRequest.class, 34, Side.SERVER);
+        CH.registerMessage(MsgPetPreviewSync.Handler.class, MsgPetPreviewSync.class, 35, Side.CLIENT);
+
+        // Persistent ghost-pet render state (ID 36)
+        CH.registerMessage(MsgSyncGhostPet.Handler.class, MsgSyncGhostPet.class, 36, Side.CLIENT);
+
+        // Integrated Chronos effective calendar scale (ID 37)
+        CH.registerMessage(MsgSyncChronosScale.Handler.class, MsgSyncChronosScale.class, 37, Side.CLIENT);
+
     }
 }

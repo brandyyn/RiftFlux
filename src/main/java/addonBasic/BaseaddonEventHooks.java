@@ -40,7 +40,7 @@ import rpgInventory.gui.rpginv.PlayerRpgInventory;
 
 public class BaseaddonEventHooks {
     public void damageItem(ItemStack item, PlayerRpgInventory inv, EntityPlayer p, int slot, int amount) {
-        if (RpgInventoryMod.isDeveloper(p.getDisplayName())) {
+        if (item.getMaxDamage() <= 0 || RpgInventoryMod.isDeveloper(p.getDisplayName())) {
             return;
         }
         if (item.getItemDamage() + amount >= item.getMaxDamage()) {

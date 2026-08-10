@@ -2,6 +2,8 @@ package invmod.common;
 
 import java.io.File;
 
+import net.minecraft.world.World;
+
 import net.minecraft.client.renderer.entity.Render;
 import net.minecraft.entity.Entity;
 import net.minecraft.util.ChatComponentText;
@@ -29,6 +31,12 @@ public class ProxyCommon {
 	}
 
 	public void loadAnimations() {
+	}
+
+	public void registerVoidWyrmClient() {
+	}
+
+	public void spawnVoidWyrmDust(World world, double x, double y, double z, float red, float green, float blue) {
 	}
 
 	public File getFile(String fileName) {

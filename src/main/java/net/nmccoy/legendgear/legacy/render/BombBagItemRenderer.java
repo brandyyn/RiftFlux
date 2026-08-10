@@ -31,7 +31,8 @@ public class BombBagItemRenderer implements IItemRenderer {
 
         Item item = stack.getItem();
         int count = Math.max(0, Math.min(999, stack.getItemDamage()));
-        GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_LIGHTING_BIT | GL11.GL_CURRENT_BIT);
+        boolean lightingEnabled = GL11.glIsEnabled(GL11.GL_LIGHTING);
+        boolean alphaTestEnabled = GL11.glIsEnabled(GL11.GL_ALPHA_TEST);
         try {
             GL11.glDisable(GL11.GL_LIGHTING);
             GL11.glEnable(GL11.GL_ALPHA_TEST);
@@ -45,7 +46,8 @@ public class BombBagItemRenderer implements IItemRenderer {
             this.renderIcon(item.getIconFromDamageForRenderPass(count, 1), 0, 0, item.getColorFromItemStack(stack, 1));
         } finally {
             GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
-            GL11.glPopAttrib();
+            setEnabled(GL11.GL_LIGHTING, lightingEnabled);
+            setEnabled(GL11.GL_ALPHA_TEST, alphaTestEnabled);
         }
     }
 
@@ -58,5 +60,13 @@ public class BombBagItemRenderer implements IItemRenderer {
         float blue = (float)(color & 255) / 255.0F;
         GL11.glColor4f(red, green, blue, 1.0F);
         RENDER_ITEM.renderIcon(x, y, icon, 16, 16);
+    }
+
+    private static void setEnabled(int capability, boolean enabled) {
+        if (enabled) {
+            GL11.glEnable(capability);
+        } else {
+            GL11.glDisable(capability);
+        }
     }
 }

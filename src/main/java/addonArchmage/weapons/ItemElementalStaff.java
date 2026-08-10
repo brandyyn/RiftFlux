@@ -60,7 +60,7 @@ extends ItemRpgSword {
     }
 
     public EnumAction getItemUseAction(ItemStack par1ItemStack) {
-        return EnumAction.none;
+        return EnumAction.bow;
     }
 
     public int getMaxItemUseDuration(ItemStack par1ItemStack) {
@@ -88,11 +88,7 @@ extends ItemRpgSword {
 
     public ItemStack onItemRightClick(ItemStack is, World par2World, EntityPlayer p) {
         if (RpgInventoryMod.playerHasClass(p, RpgArchmageAddon.CLASSARCHMAGE) || RpgInventoryMod.isDeveloper(p.getDisplayName())) {
-            if (p.isUsingItem()) {
-                p.stopUsingItem();
-            } else {
-                p.setItemInUse(is, this.getMaxItemUseDuration(is));
-            }
+            p.setItemInUse(is, this.getMaxItemUseDuration(is));
         }
         return is;
     }

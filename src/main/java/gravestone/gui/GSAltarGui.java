@@ -49,7 +49,9 @@ public class GSAltarGui extends GuiContainer {
       this.drawTexturedModalRect(x, y, 0, 0, this.xSize, this.ySize);
       this.drawString(this.fontRendererObj, String.format(this.requirementsStr, this.container.getResurrectionLevel()), this.width / 2 - 40, (this.height - this.ySize) / 2 + 55, 16777215);
       if (this.player != null) {
-         this.resurrectionButton.enabled = this.player.capabilities.isCreativeMode || this.player.experienceLevel >= this.container.getResurrectionLevel();
+         this.resurrectionButton.enabled = this.tileEntity.hasCorpse()
+               && (this.player.capabilities.isCreativeMode
+               || this.player.experienceLevel >= this.container.getResurrectionLevel());
       }
 
    }

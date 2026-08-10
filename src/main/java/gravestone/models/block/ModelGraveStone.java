@@ -53,6 +53,13 @@ public abstract class ModelGraveStone extends ModelBase {
 
    private void renderEnchantment(EnchantHelper.GlintColor color) {
       double elapsedSeconds = GSGlintAnimation.getElapsedSeconds();
+      boolean lightingEnabled = GL11.glIsEnabled(GL11.GL_LIGHTING);
+      boolean blendEnabled = GL11.glIsEnabled(GL11.GL_BLEND);
+      boolean depthMask = GL11.glGetBoolean(GL11.GL_DEPTH_WRITEMASK);
+      int depthFunc = GL11.glGetInteger(GL11.GL_DEPTH_FUNC);
+      int blendSource = GL11.glGetInteger(GL11.GL_BLEND_SRC);
+      int blendDestination = GL11.glGetInteger(GL11.GL_BLEND_DST);
+      int blendEquation = GL11.glGetInteger(GL14.GL_BLEND_EQUATION);
       TileEntityGSGraveStoneRenderer.instance.bindTextureByName(Resources.SWORD_AURA);
       GL11.glEnable(3042);
       GL11.glDepthMask(true);
@@ -60,7 +67,8 @@ public abstract class ModelGraveStone extends ModelBase {
       if (color != null && color.subtractive) {
          GL14.glBlendEquation(GL14.GL_FUNC_REVERSE_SUBTRACT);
       }
-      GL11.glMatrixMode(5890);
+      GL11.glMatrixMode(GL11.GL_TEXTURE);
+      GL11.glPushMatrix();
 
       for(int var21 = 0; var21 < 3; ++var21) {
          GL11.glDisable(2896);
@@ -82,15 +90,23 @@ public abstract class ModelGraveStone extends ModelBase {
          this.renderAll();
       }
 
-      GL11.glMatrixMode(5890);
-      GL11.glDepthMask(true);
-      GL11.glLoadIdentity();
-      GL11.glMatrixMode(5888);
-      if (color != null && color.subtractive) {
-         GL14.glBlendEquation(GL14.GL_FUNC_ADD);
+      GL11.glMatrixMode(GL11.GL_TEXTURE);
+      GL11.glPopMatrix();
+      GL11.glMatrixMode(GL11.GL_MODELVIEW);
+      setEnabled(GL11.GL_LIGHTING, lightingEnabled);
+      setEnabled(GL11.GL_BLEND, blendEnabled);
+      GL11.glDepthMask(depthMask);
+      GL11.glDepthFunc(depthFunc);
+      GL11.glBlendFunc(blendSource, blendDestination);
+      GL14.glBlendEquation(blendEquation);
+      GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
+   }
+
+   private static void setEnabled(int capability, boolean enabled) {
+      if (enabled) {
+         GL11.glEnable(capability);
+      } else {
+         GL11.glDisable(capability);
       }
-      GL11.glEnable(2896);
-      GL11.glDisable(3042);
-      GL11.glDepthFunc(515);
    }
 }

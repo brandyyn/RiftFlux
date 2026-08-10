@@ -47,6 +47,8 @@ public class BetterStorageRenderingHandler implements ISimpleBlockRenderingHandl
 	
 	@Override
 	public void renderInventoryBlock(Block block, int metadata, int modelID, RenderBlocks renderer) {
+		boolean alphaTestEnabled = GL11.glIsEnabled(GL11.GL_ALPHA_TEST);
+		boolean rescaleNormalEnabled = GL11.glIsEnabled(GL12.GL_RESCALE_NORMAL);
 		tileEntity.blockType = block;
 		tileEntity.blockMetadata = metadata;
 		if (tileEntity instanceof TileEntityContainer)
@@ -59,7 +61,10 @@ public class BetterStorageRenderingHandler implements ISimpleBlockRenderingHandl
 		GL11.glEnable(GL11.GL_ALPHA_TEST);
 		tileEntityRenderer.renderTileEntityAt(tileEntity, -0.5, -0.5, -0.5, 0);
 		GL11.glPopMatrix();
-		GL11.glEnable(GL12.GL_RESCALE_NORMAL);
+		if (alphaTestEnabled) GL11.glEnable(GL11.GL_ALPHA_TEST);
+		else GL11.glDisable(GL11.GL_ALPHA_TEST);
+		if (rescaleNormalEnabled) GL11.glEnable(GL12.GL_RESCALE_NORMAL);
+		else GL11.glDisable(GL12.GL_RESCALE_NORMAL);
 	}
 	
 	@Override

@@ -170,8 +170,11 @@ public class Events {
             EntityPlayer player = (EntityPlayer)event.entity;
             float damageMultiplier = 1.0f - (Stat.STAT_PROTECTION.getAppliedBonus(player, source) + Stat.STAT_TOUGH_SKIN.getAppliedBonus(player, source) + Stat.STAT_FEATHER_FALL.getAppliedBonus(player, source) + Stat.STAT_TEMPERING.getAppliedBonus(player, source));
             event.ammount *= damageMultiplier;
-        } else if (event.source.getEntity() instanceof EntityPlayer) {
-            EntityPlayer player = (EntityPlayer)event.source.getEntity();
+        } else {
+            EntityPlayer player = RangedAttackHelper.getPlayerAttacker(source);
+            if (player == null) {
+                return;
+            }
             ItemStack heldItem = player.getHeldItem();
             Entity target = event.entity;
             float damage = event.ammount;
