@@ -30,6 +30,7 @@ import com.voidsrift.riftflux.palaria.PalariaMobContent;
 import com.voidsrift.riftflux.axolotl.AxolotlContent;
 import com.voidsrift.riftflux.blessings.BlessingContent;
 import com.voidsrift.riftflux.bubblewand.BubbleWandContent;
+import com.voidsrift.riftflux.bookpile.BookPileContent;
 import com.voidsrift.riftflux.bubblewand.client.EntityBubbleSudsFX;
 import com.voidsrift.riftflux.furniture.FurnitureContent;
 import com.voidsrift.riftflux.offlawn.OffLawnContent;
@@ -241,6 +242,7 @@ public class ClientProxy extends CommonProxy {
         AsgardShieldContent.initClient();
         BlessingContent.initClient();
         BubbleWandContent.initClient();
+        BookPileContent.initClient();
         FurnitureContent.initClient();
         ChesterContent.initClient();
         AxolotlContent.initClient();

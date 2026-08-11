@@ -26,6 +26,8 @@ public final class PetRosterEntry {
     public int teleportGeneration;
     public long tameOrder;
     public boolean pinned;
+    /** Minecraft chat-colour index (0-f), or -1 for normal pet-name colour. */
+    public int nameColor = -1;
     public NBTTagCompound entitySnapshot = new NBTTagCompound();
 
     public NBTTagCompound writeToNBT(boolean includeSnapshot) {
@@ -51,6 +53,7 @@ public final class PetRosterEntry {
         tag.setInteger("TeleportGeneration", this.teleportGeneration);
         tag.setLong("TameOrder", this.tameOrder);
         tag.setBoolean("Pinned", this.pinned);
+        tag.setInteger("NameColor", this.nameColor);
         if (includeSnapshot && this.entitySnapshot != null) {
             tag.setTag("EntitySnapshot", this.entitySnapshot.copy());
         }
@@ -94,6 +97,10 @@ public final class PetRosterEntry {
         entry.teleportGeneration = tag.getInteger("TeleportGeneration");
         entry.tameOrder = tag.getLong("TameOrder");
         entry.pinned = tag.getBoolean("Pinned");
+        entry.nameColor = tag.hasKey("NameColor") ? tag.getInteger("NameColor") : -1;
+        if (entry.nameColor < -1 || entry.nameColor > 15) {
+            entry.nameColor = -1;
+        }
         if (tag.hasKey("EntitySnapshot", 10)) {
             entry.entitySnapshot = tag.getCompoundTag("EntitySnapshot");
         }

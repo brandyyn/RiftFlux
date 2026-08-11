@@ -47,6 +47,7 @@ import com.voidsrift.riftflux.vortex.vortexContent;
 import com.voidsrift.riftflux.vortex.item.ModItems;
 import com.voidsrift.riftflux.blessings.BlessingContent;
 import com.voidsrift.riftflux.bubblewand.BubbleWandContent;
+import com.voidsrift.riftflux.bookpile.BookPileContent;
 import com.voidsrift.riftflux.furniture.FurnitureContent;
 import com.voidsrift.riftflux.glowstonedust.GlowstoneDustContent;
 import com.voidsrift.riftflux.gokistats.GokiStatsContent;
@@ -131,6 +132,7 @@ public class riftflux {
         }
         BlessingContent.preInit(event);
         BubbleWandContent.preInit();
+        BookPileContent.preInit();
         FurnitureContent.preInit(event);
         ChesterContent.preInit();
         AxolotlContent.preInit(event);
@@ -177,6 +179,7 @@ public class riftflux {
         ToroHealthContent.init(event);
         BlessingContent.init();
         BubbleWandContent.init();
+        BookPileContent.init();
         FurnitureContent.init();
         ChesterContent.init();
         AxolotlContent.init(event);

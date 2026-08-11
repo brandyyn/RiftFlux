@@ -22,6 +22,7 @@ public final class MsgPetRosterAction implements IMessage {
     public static final int SET_RADIUS = 3;
     public static final int RENAME = 4;
     public static final int SET_PINNED = 5;
+    public static final int SET_NAME_COLOR = 6;
     private UUID petUuid;
     private int action;
     private int value;
@@ -97,6 +98,9 @@ public final class MsgPetRosterAction implements IMessage {
                     break;
                 case SET_PINNED:
                     PetRosterService.setPinned(player, entry, message.value != 0);
+                    break;
+                case SET_NAME_COLOR:
+                    PetRosterService.setNameColor(player, entry, message.value);
                     break;
                 default:
                     return null;

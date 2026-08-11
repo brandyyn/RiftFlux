@@ -13,6 +13,7 @@ import net.minecraft.init.Items;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import com.voidsrift.riftflux.bubblewand.BubbleWandContent;
+import com.voidsrift.riftflux.bookpile.BookPileContent;
 import com.voidsrift.riftflux.placeablegunpowder.PlaceableGunpowderContent;
 import com.voidsrift.riftflux.glowstonedust.GlowstoneDustContent;
 import com.voidsrift.riftflux.gravestone.GravestoneTypeGrouping;
@@ -155,6 +156,13 @@ public class NEIRiftFluxConfig implements IConfigureNEI {
                 API.setItemListEntries(BubbleWandContent.bubbleBlower, variants);
             } catch (Throwable t) {
                 FMLLog.severe("[RiftFlux] Failed to register Bubble Blower NEI variants: %s", t);
+            }
+        }
+        if (BookPileContent.bookPile != null) {
+            try {
+                API.hideItem(new ItemStack(BookPileContent.bookPile));
+            } catch (Throwable t) {
+                FMLLog.severe("[RiftFlux] Failed to hide internal book pile item in NEI: %s", t);
             }
         }
         if (PlaceableGunpowderContent.gunpowderBlock != null) {

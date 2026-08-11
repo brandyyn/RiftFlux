@@ -392,6 +392,25 @@ public final class PetRosterService {
         }
     }
 
+    public static void setNameColor(EntityPlayerMP player, PetRosterEntry entry, int color) {
+        if (!owns(player, entry) || color < -1 || color > 15) {
+            return;
+        }
+        entry.nameColor = color;
+        String displayName = formatPetName(entry.name, color);
+        EntityLivingBase entity = findEntity(entry, true);
+        if (entity != null) {
+            setEntityName(entity, displayName);
+            updateEntryFromEntity(entry, entity);
+        } else {
+            updateSnapshotName(entry, displayName);
+        }
+        PetRosterData data = PetRosterData.get(player.worldObj);
+        if (data != null) {
+            data.put(entry);
+        }
+    }
+
     public static void setHome(EntityPlayer player, PetRosterEntry entry, int dimension, int x, int y, int z) {
         if (player == null || entry == null || !player.getUniqueID().equals(entry.ownerUuid)) {
             return;
@@ -540,21 +559,46 @@ public final class PetRosterService {
         if (name.isEmpty() || name.length() > 32) {
             return;
         }
+        String displayName = formatPetName(name, entry.nameColor);
         EntityLivingBase entity = findEntity(entry, true);
-        if (entity instanceof EntityLiving) {
-            ((EntityLiving) entity).setCustomNameTag(name);
+        if (entity != null) {
+            setEntityName(entity, displayName);
             updateEntryFromEntity(entry, entity);
         } else {
             entry.name = name;
-            if (entry.entitySnapshot != null) {
-                entry.entitySnapshot.setString("CustomName", name);
-            }
+            updateSnapshotName(entry, displayName);
         }
         PetRosterData data = PetRosterData.get(player.worldObj);
         if (data != null) {
             data.put(entry);
         }
         ItemPetOcarina.updateLinkedPetName(player, entry.petUuid, name);
+    }
+
+    private static String formatPetName(String name, int color) {
+        String plainName = name == null ? "Pet" : StringUtils.stripControlCodes(name);
+        return color >= 0 && color <= 15
+                ? "\u00a7" + Integer.toHexString(color) + plainName
+                : plainName;
+    }
+
+    private static void setEntityName(EntityLivingBase entity, String displayName) {
+        if (entity instanceof EntityFamiliar) {
+            ((EntityFamiliar) entity).setName(displayName);
+        } else if (entity instanceof EntityLiving) {
+            ((EntityLiving) entity).setCustomNameTag(displayName);
+        }
+    }
+
+    private static void updateSnapshotName(PetRosterEntry entry, String displayName) {
+        if (entry.entitySnapshot == null) {
+            return;
+        }
+        if (isAppa(entry)) {
+            entry.entitySnapshot.setString("Name", displayName);
+        } else {
+            entry.entitySnapshot.setString("CustomName", displayName);
+        }
     }
 
     public static void applyMode(EntityLivingBase entity, PetBehaviorMode mode) {
@@ -892,10 +936,10 @@ public final class PetRosterService {
         if (entity instanceof EntityFamiliar) {
             String familiarName = ((EntityFamiliar) entity).getName();
             if (familiarName != null && !familiarName.isEmpty()) {
-                return familiarName;
+                return StringUtils.stripControlCodes(familiarName);
             }
         }
-        return entity.getCommandSenderName();
+        return StringUtils.stripControlCodes(entity.getCommandSenderName());
     }
 
     private static String modeName(PetBehaviorMode mode) {

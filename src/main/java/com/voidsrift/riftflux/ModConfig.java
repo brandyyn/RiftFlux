@@ -1189,6 +1189,8 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
     public static boolean bubbleWandBlowMobsBack;
     public static boolean bubbleWandInfiniteUses;
     public static int bubbleWandStasisEnchantmentId;
+    public static boolean enableBookPiles;
+    public static float bookPileEnchantingPowerPerBook;
 
     // Axolotl module
     public static boolean enableAxolotlModule;
@@ -9163,6 +9165,22 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 0,
                 255,
                 "Numeric ID for the Bubble Blower's Stasis enchantment. Requires restart."
+        );
+
+        enableBookPiles = config.getBoolean(
+                "EnableBookPiles",
+                "supplementaries",
+                true,
+                "Allow vanilla books to be placed and stacked into decorative book piles. Requires restart."
+        );
+
+        bookPileEnchantingPowerPerBook = config.getFloat(
+                "BookPileEnchantingPowerPerBook",
+                "supplementaries",
+                0.25F,
+                0.0F,
+                15.0F,
+                "Enchanting-table power supplied by each book in a pile. Four books at the default equal one bookshelf."
         );
 
         enableAxolotlModule = config.getBoolean(

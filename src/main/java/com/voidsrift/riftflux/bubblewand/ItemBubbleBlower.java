@@ -45,13 +45,32 @@ public final class ItemBubbleBlower extends Item {
         if (!hasUsableSoap(stack)) {
             return stack;
         }
-        if (BubbleWandContent.stasis != null
-                && EnchantmentHelper.getEnchantmentLevel(BubbleWandContent.stasis.effectId, stack) > 0) {
+        if (hasStasis(stack)) {
             deployBubbleBlock(stack, world, player);
             return stack;
         }
         player.setItemInUse(stack, getMaxItemUseDuration(stack));
         return stack;
+    }
+
+    @Override
+    public boolean onItemUse(
+            ItemStack stack,
+            EntityPlayer player,
+            World world,
+            int x,
+            int y,
+            int z,
+            int side,
+            float hitX,
+            float hitY,
+            float hitZ
+    ) {
+        if (!hasUsableSoap(stack) || !hasStasis(stack)) {
+            return false;
+        }
+        tryDeployBubbleBlock(stack, world, player, x, y, z, side);
+        return true;
     }
 
     private void deployBubbleBlock(ItemStack stack, World world, EntityPlayer player) {
@@ -64,24 +83,33 @@ public final class ItemBubbleBlower extends Item {
             return;
         }
 
-        int x = hit.blockX;
-        int y = hit.blockY;
-        int z = hit.blockZ;
+        tryDeployBubbleBlock(stack, world, player, hit.blockX, hit.blockY, hit.blockZ, hit.sideHit);
+    }
+
+    private boolean tryDeployBubbleBlock(
+            ItemStack stack,
+            World world,
+            EntityPlayer player,
+            int x,
+            int y,
+            int z,
+            int side
+    ) {
         Block hitBlock = world.getBlock(x, y, z);
-        if (hitBlock.getCollisionBoundingBoxFromPool(world, x, y, z) != null) {
-            x += Facing.offsetsXForSide[hit.sideHit];
-            y += Facing.offsetsYForSide[hit.sideHit];
-            z += Facing.offsetsZForSide[hit.sideHit];
+        if (!hitBlock.isReplaceable(world, x, y, z)) {
+            x += Facing.offsetsXForSide[side];
+            y += Facing.offsetsYForSide[side];
+            z += Facing.offsetsZForSide[side];
         }
 
         if (!world.isAirBlock(x, y, z)
                 || !world.canMineBlock(player, x, y, z)
-                || !player.canPlayerEdit(x, y, z, hit.sideHit, stack)) {
-            return;
+                || !player.canPlayerEdit(x, y, z, side, stack)) {
+            return false;
         }
 
         if (world.isRemote) {
-            return;
+            return true;
         }
 
         if (world.setBlock(x, y, z, BubbleWandContent.bubbleBlock, 0, 3)) {
@@ -96,7 +124,9 @@ public final class ItemBubbleBlower extends Item {
             if (!player.capabilities.isCreativeMode && !ModConfig.bubbleWandInfiniteUses) {
                 stack.setItemDamage(Math.min(stack.getMaxDamage(), stack.getItemDamage() + STASIS_COST));
             }
+            return true;
         }
+        return false;
     }
 
     @Override
@@ -199,6 +229,11 @@ public final class ItemBubbleBlower extends Item {
 
     private boolean hasUsableSoap(ItemStack stack) {
         return ModConfig.bubbleWandInfiniteUses || getCharges(stack) > 0;
+    }
+
+    private static boolean hasStasis(ItemStack stack) {
+        return BubbleWandContent.stasis != null
+                && EnchantmentHelper.getEnchantmentLevel(BubbleWandContent.stasis.effectId, stack) > 0;
     }
 
     @SuppressWarnings("rawtypes")

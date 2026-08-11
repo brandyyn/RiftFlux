@@ -57,6 +57,9 @@ public class RFEarlyMixins implements IFMLLoadingPlugin, IEarlyMixinLoader {
         List<String> mixins = new ArrayList<String>();
         mixins.add("early.MixinEntityPlayer_AlwaysEat");
         mixins.add("early.MixinWorld_ProtectGravestones");
+        if (ModConfig.enableBookPiles) {
+            mixins.add("early.MixinItem_BookPilePlacement");
+        }
         if (ModConfig.enableGravestoneModule) {
             mixins.add("early.MixinSlotCrafting_GravestoneChisel");
             if (cpw.mods.fml.relauncher.FMLLaunchHandler.side() == cpw.mods.fml.relauncher.Side.CLIENT) {
