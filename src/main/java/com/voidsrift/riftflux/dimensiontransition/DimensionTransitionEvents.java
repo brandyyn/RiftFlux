@@ -1,5 +1,7 @@
 package com.voidsrift.riftflux.dimensiontransition;
 
+import com.voidsrift.riftflux.ModConfig;
+import com.gtnewhorizon.gtnhlib.eventbus.EventBusSubscriber;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.common.gameevent.PlayerEvent;
 import cpw.mods.fml.common.gameevent.TickEvent;
@@ -12,25 +14,61 @@ import net.minecraftforge.common.DimensionManager;
 
 import java.util.UUID;
 
+@EventBusSubscriber
 public final class DimensionTransitionEvents {
     private static final int NO_COOLDOWN = Integer.MIN_VALUE;
-    private final Object2IntOpenHashMap<UUID> cooldownUntilTick = new Object2IntOpenHashMap<UUID>();
+    private static final Object2IntOpenHashMap<UUID> COOLDOWN_UNTIL_TICK =
+            new Object2IntOpenHashMap<UUID>();
 
-    public DimensionTransitionEvents() {
-        cooldownUntilTick.defaultReturnValue(NO_COOLDOWN);
+    static {
+        COOLDOWN_UNTIL_TICK.defaultReturnValue(NO_COOLDOWN);
+    }
+
+    private DimensionTransitionEvents() {
     }
 
     @SubscribeEvent
-    public void onPlayerTick(TickEvent.PlayerTickEvent event) {
-        if (event.side.isClient() || event.phase != TickEvent.Phase.END || !(event.player instanceof EntityPlayerMP)) {
+    public static void onWorldTick(TickEvent.WorldTickEvent event) {
+        if (event.side.isClient() || event.phase != TickEvent.Phase.END) {
             return;
         }
 
-        EntityPlayerMP player = (EntityPlayerMP) event.player;
+        int tick = MinecraftServer.getServer().getTickCounter();
+        if (tick % ModConfig.dimensionTransitionCheckIntervalTicks != 0) {
+            return;
+        }
+
+        DimensionTransitionConfig.RouteSet routes = DimensionTransitionConfig.getRoutes(
+                event.world.provider.dimensionId
+        );
+        boolean trackAcquisitions = DimensionTransitionConfig.hasAcquisitionRules();
+        if (!trackAcquisitions && routes.down.length == 0 && routes.up.length == 0) {
+            return;
+        }
+
+        // Iterate backwards because a successful transfer removes player from this world's list.
+        for (int i = event.world.playerEntities.size() - 1; i >= 0; i--) {
+            Object entry = event.world.playerEntities.get(i);
+            if (entry instanceof EntityPlayerMP) {
+                EntityPlayerMP player = (EntityPlayerMP) entry;
+                if (trackAcquisitions) {
+                    DimensionTransitionAccess.observeHeldItem(player);
+                }
+                if (routes.down.length != 0 || routes.up.length != 0) {
+                    checkPlayer(player, routes, tick);
+                }
+            }
+        }
+    }
+
+    private static void checkPlayer(
+            EntityPlayerMP player,
+            DimensionTransitionConfig.RouteSet routes,
+            int tick
+    ) {
         if (player.motionY == 0.0D) {
             return;
         }
-        DimensionTransitionConfig.RouteSet routes = DimensionTransitionConfig.getRoutes(player.dimension);
         DimensionTransitionRoute[] candidates = player.motionY < 0.0D ? routes.down : routes.up;
         if (candidates.length == 0) {
             return;
@@ -47,35 +85,67 @@ public final class DimensionTransitionEvents {
             return;
         }
 
-        MinecraftServer server = MinecraftServer.getServer();
-        int tick = server.getTickCounter();
         UUID playerId = player.getUniqueID();
-        int cooldown = cooldownUntilTick.getInt(playerId);
+        int cooldown = COOLDOWN_UNTIL_TICK.getInt(playerId);
         if (cooldown != NO_COOLDOWN) {
             if (tick - cooldown < 0) {
                 return;
             }
-            cooldownUntilTick.removeInt(playerId);
+            COOLDOWN_UNTIL_TICK.removeInt(playerId);
         }
 
         attemptTransition(player, matchedRoute, tick, playerId);
     }
 
     @SubscribeEvent
-    public void onPlayerLogout(PlayerEvent.PlayerLoggedOutEvent event) {
-        cooldownUntilTick.removeInt(event.player.getUniqueID());
+    public static void onPlayerLogout(PlayerEvent.PlayerLoggedOutEvent event) {
+        COOLDOWN_UNTIL_TICK.removeInt(event.player.getUniqueID());
     }
 
-    void clear() {
-        cooldownUntilTick.clear();
+    @SubscribeEvent
+    public static void onItemCrafted(PlayerEvent.ItemCraftedEvent event) {
+        if (DimensionTransitionConfig.hasAcquisitionRules()) {
+            DimensionTransitionAccess.observeAcquiredItem(event.player, event.crafting);
+        }
+    }
+
+    static void clear() {
+        COOLDOWN_UNTIL_TICK.clear();
         SafeDestinationCache.clear();
     }
 
-    private void attemptTransition(
+    private static void attemptTransition(
             EntityPlayerMP player,
             DimensionTransitionRoute route,
             int tick,
             UUID playerId
+    ) {
+        DimensionTransitionAccessRule missingRule =
+                DimensionTransitionAccess.findMissingRule(player, route.sourceDimension);
+        if (missingRule != null) {
+            if (missingRule.fallbackRoute == null) {
+                fail(player, playerId, tick, "Required item missing: " + missingRule.configuredItemId + ".");
+                return;
+            }
+            attemptRoute(
+                    player,
+                    missingRule.fallbackRoute,
+                    tick,
+                    playerId,
+                    "Required item missing: " + missingRule.configuredItemId + "."
+            );
+            return;
+        }
+
+        attemptRoute(player, route, tick, playerId, null);
+    }
+
+    private static void attemptRoute(
+            EntityPlayerMP player,
+            DimensionTransitionRoute route,
+            int tick,
+            UUID playerId,
+            String fallbackReason
     ) {
         if (!DimensionManager.isDimensionRegistered(route.destinationDimension)) {
             fail(player, playerId, tick, "Destination dimension " + route.destinationDimension + " is not registered.");
@@ -100,11 +170,14 @@ public final class DimensionTransitionEvents {
         }
 
         DimensionTransferService.transfer(player, destinationWorld, destination);
-        cooldownUntilTick.put(playerId, tick + DimensionTransitionConfig.transitionCooldownTicks);
+        COOLDOWN_UNTIL_TICK.put(playerId, tick + ModConfig.dimensionTransitionCooldownTicks);
+        if (fallbackReason != null) {
+            player.addChatMessage(new ChatComponentText("[RiftFlux] " + fallbackReason + " Using configured fallback."));
+        }
     }
 
-    private void fail(EntityPlayerMP player, UUID playerId, int tick, String reason) {
-        cooldownUntilTick.put(playerId, tick + DimensionTransitionConfig.failedSearchRetryTicks);
+    private static void fail(EntityPlayerMP player, UUID playerId, int tick, String reason) {
+        COOLDOWN_UNTIL_TICK.put(playerId, tick + ModConfig.dimensionTransitionFailedSearchRetryTicks);
         player.addChatMessage(new ChatComponentText("[RiftFlux] Dimension transition cancelled: " + reason));
     }
 }

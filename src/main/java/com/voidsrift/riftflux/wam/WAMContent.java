@@ -19,7 +19,6 @@ import cpw.mods.fml.common.event.FMLInitializationEvent;
 import cpw.mods.fml.common.event.FMLPreInitializationEvent;
 import cpw.mods.fml.common.registry.GameRegistry;
 import net.minecraft.item.Item;
-import net.minecraftforge.common.MinecraftForge;
 
 public final class WAMContent {
     private static boolean preInited;
@@ -72,9 +71,6 @@ public final class WAMContent {
         }
         initialized = true;
 
-        if (ModConfig.enableEnderTrollMob) {
-            MinecraftForge.EVENT_BUS.register(new WAMEventHandler());
-        }
         if (ModConfig.enableWitchHouseStructure) {
             GameRegistry.registerWorldGenerator(new WitchHouseWorldGenerator(), 0);
         }

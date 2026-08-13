@@ -1,6 +1,7 @@
 package com.voidsrift.riftflux.entity;
 
 import com.voidsrift.riftflux.ModConfig;
+import com.gtnewhorizon.gtnhlib.eventbus.EventBusSubscriber;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.item.EntityTNTPrimed;
@@ -14,11 +15,15 @@ import net.minecraftforge.event.entity.living.LivingEvent.LivingUpdateEvent;
 import net.minecraftforge.event.entity.player.EntityInteractEvent;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 
+@EventBusSubscriber
 public final class PrimedTntCarryEvents {
     private static final int THROW_GRACE_TICKS = 2;
 
+    private PrimedTntCarryEvents() {
+    }
+
     @SubscribeEvent
-    public void onEntityInteract(EntityInteractEvent event) {
+    public static void onEntityInteract(EntityInteractEvent event) {
         if (event == null || event.entityPlayer == null || event.entityPlayer.worldObj.isRemote) {
             return;
         }
@@ -56,7 +61,7 @@ public final class PrimedTntCarryEvents {
     }
 
     @SubscribeEvent
-    public void onPlayerInteract(PlayerInteractEvent event) {
+    public static void onPlayerInteract(PlayerInteractEvent event) {
         if (event == null
                 || event.entityPlayer == null
                 || event.entityPlayer.worldObj.isRemote
@@ -76,7 +81,7 @@ public final class PrimedTntCarryEvents {
     }
 
     @SubscribeEvent
-    public void onLivingUpdate(LivingUpdateEvent event) {
+    public static void onLivingUpdate(LivingUpdateEvent event) {
         if (event == null || !(event.entityLiving instanceof EntityPlayer)) {
             return;
         }

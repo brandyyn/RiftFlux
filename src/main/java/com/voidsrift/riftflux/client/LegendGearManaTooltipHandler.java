@@ -2,6 +2,7 @@ package com.voidsrift.riftflux.client;
 
 import com.voidsrift.riftflux.ModConfig;
 import com.voidsrift.riftflux.terramine.ItemIceRod;
+import com.voidsrift.riftflux.bubblewand.ItemBubbleBlower;
 import com.voidsrift.riftflux.terramine.TerrariaContent;
 import com.voidsrift.riftflux.vortex.item.ModItems;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
@@ -34,7 +35,9 @@ public class LegendGearManaTooltipHandler {
             this.addNumericTooltip(event.toolTip, "Mana Cost", ModConfig.whoopieCushionLegendGearManaCost);
         }
 
-        if (item instanceof ItemIceRod && ((ItemIceRod) item).isLegendGearManaEnabled()) {
+        if (item instanceof ItemIceRod
+                && (!(item instanceof ItemBubbleBlower) || ItemBubbleBlower.hasStasis(stack))
+                && ((ItemIceRod) item).isLegendGearManaEnabled()) {
             this.addNumericTooltip(event.toolTip, "Mana Cost", ((ItemIceRod) item).getConfiguredLegendGearManaCost());
         }
 

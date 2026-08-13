@@ -154,6 +154,9 @@ public class EntityBison extends EntityFamiliar {
             if (playerOnBack) {
                 stabilizePlayersOnBack();
             }
+            if (this.whistleDescentActive && this.riddenByEntity != null) {
+                cancelWhistleDescent();
+            }
             recallActive = this.whistleDescentActive
                     ? updateWhistleDescent()
                     : PetRosterService.allowsOwnerRecall(this) && updateOwnerRecall(playerOnBack);
@@ -233,6 +236,13 @@ public class EntityBison extends EntityFamiliar {
         this.whistleDescentActive = true;
         this.onGround = false;
         this.motionY = -0.12D;
+        this.fallDistance = 0.0F;
+        this.velocityChanged = true;
+        EntitySyncHelper.sync(this);
+    }
+
+    private void cancelWhistleDescent() {
+        this.whistleDescentActive = false;
         this.fallDistance = 0.0F;
         this.velocityChanged = true;
         EntitySyncHelper.sync(this);

@@ -1,6 +1,7 @@
 package com.voidsrift.riftflux.terramine;
 
 import com.voidsrift.riftflux.ModConfig;
+import com.voidsrift.riftflux.bubblewand.ItemBubbleBlower;
 import com.voidsrift.riftflux.compat.BackhandCompat;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.relauncher.Side;
@@ -20,7 +21,7 @@ public class IceRodPlacementPreviewRenderer {
 
     @SubscribeEvent
     public void onRenderWorldLast(RenderWorldLastEvent event) {
-        if (!ModConfig.enableTerraModule) {
+        if (!ModConfig.enableTerraModule && !ModConfig.enableBubbleWand) {
             return;
         }
 
@@ -48,6 +49,13 @@ public class IceRodPlacementPreviewRenderer {
         }
 
         ItemIceRod iceRod = (ItemIceRod) activeStack.getItem();
+        boolean bubbleBlower = iceRod instanceof ItemBubbleBlower;
+        if (bubbleBlower && !ItemBubbleBlower.hasStasis(activeStack)) {
+            return;
+        }
+        if (!bubbleBlower && !ModConfig.enableTerraModule) {
+            return;
+        }
         if (!iceRod.isPlacementPreviewEnabled()) {
             return;
         }
@@ -74,13 +82,13 @@ public class IceRodPlacementPreviewRenderer {
         GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_COLOR_BUFFER_BIT | GL11.GL_LINE_BIT | GL11.GL_DEPTH_BUFFER_BIT);
         try {
             boolean somariaPreview = iceRod instanceof ItemCaneOfSomaria;
-            float fillRed = somariaPreview ? 0.82F : 0.45F;
-            float fillGreen = somariaPreview ? 0.16F : 0.80F;
-            float fillBlue = somariaPreview ? 0.03F : 1.0F;
-            float outlineRed = somariaPreview ? 0.93F : 0.70F;
-            float outlineGreen = somariaPreview ? 0.25F : 0.90F;
-            float outlineBlue = somariaPreview ? 0.05F : 1.0F;
-            int outlineColor = somariaPreview ? 0xD64012 : 0xB2E8FF;
+            float fillRed = somariaPreview ? 0.82F : bubbleBlower ? 0.72F : 0.45F;
+            float fillGreen = somariaPreview ? 0.16F : bubbleBlower ? 0.48F : 0.80F;
+            float fillBlue = somariaPreview ? 0.03F : bubbleBlower ? 0.88F : 1.0F;
+            float outlineRed = somariaPreview ? 0.93F : bubbleBlower ? 0.86F : 0.70F;
+            float outlineGreen = somariaPreview ? 0.25F : bubbleBlower ? 0.68F : 0.90F;
+            float outlineBlue = somariaPreview ? 0.05F : bubbleBlower ? 1.0F : 1.0F;
+            int outlineColor = somariaPreview ? 0xD64012 : bubbleBlower ? 0xDBADFF : 0xB2E8FF;
 
             GL11.glDisable(GL11.GL_TEXTURE_2D);
             GL11.glDisable(GL11.GL_LIGHTING);

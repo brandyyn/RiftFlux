@@ -4,6 +4,7 @@ import baubles.api.BaublesApi;
 import com.voidsrift.riftflux.ModConfig;
 import com.voidsrift.riftflux.compat.BackhandCompat;
 import com.voidsrift.riftflux.terramine.ItemIceRod;
+import com.voidsrift.riftflux.bubblewand.ItemBubbleBlower;
 import com.voidsrift.riftflux.terramine.TerrariaContent;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.inventory.IInventory;
@@ -84,6 +85,9 @@ public final class LegendGearClientState {
             return ModConfig.enableLegendGearModule && Math.max(0.0F, ModConfig.whoopieCushionLegendGearManaCost) > 0.0F;
         }
         if (item instanceof ItemIceRod) {
+            if (item instanceof ItemBubbleBlower && !ItemBubbleBlower.hasStasis(stack)) {
+                return false;
+            }
             return ((ItemIceRod) item).isLegendGearManaEnabled();
         }
         if (item instanceof IMana) {
@@ -94,6 +98,9 @@ public final class LegendGearClientState {
 
     private static boolean isIceRodWithLegendGearManaDisabled(ItemStack stack) {
         if (stack == null || !(stack.getItem() instanceof ItemIceRod)) {
+            return false;
+        }
+        if (stack.getItem() instanceof ItemBubbleBlower && !ItemBubbleBlower.hasStasis(stack)) {
             return false;
         }
         return !((ItemIceRod) stack.getItem()).isLegendGearManaEnabled();

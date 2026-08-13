@@ -1,5 +1,6 @@
 package com.voidsrift.riftflux.painting;
 
+import com.gtnewhorizon.gtnhlib.eventbus.EventBusSubscriber;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import net.minecraft.entity.item.EntityPainting;
 import net.minecraft.entity.player.EntityPlayer;
@@ -8,10 +9,14 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.util.EnumChatFormatting;
 import net.minecraftforge.event.entity.player.ItemTooltipEvent;
 
-public class PaintingTooltipHandler {
+@EventBusSubscriber(side = cpw.mods.fml.relauncher.Side.CLIENT)
+public final class PaintingTooltipHandler {
+
+    private PaintingTooltipHandler() {
+    }
 
     @SubscribeEvent
-    public void onTooltip(ItemTooltipEvent event) {
+    public static void onTooltip(ItemTooltipEvent event) {
         if (event == null || event.toolTip == null) {
             return;
         }

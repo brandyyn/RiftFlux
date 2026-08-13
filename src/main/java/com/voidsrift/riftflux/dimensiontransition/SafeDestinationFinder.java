@@ -1,5 +1,6 @@
 package com.voidsrift.riftflux.dimensiontransition;
 
+import com.voidsrift.riftflux.ModConfig;
 import net.minecraft.block.Block;
 import net.minecraft.block.material.Material;
 import net.minecraft.entity.player.EntityPlayer;
@@ -22,7 +23,7 @@ final class SafeDestinationFinder {
     ) {
         Anchor anchor = resolveAnchor(player, route, destinationWorld);
         Destination destination = findNear(route, destinationWorld, anchor);
-        if (destination != null || !DimensionTransitionConfig.fallbackToWorldSpawn || anchor.isWorldSpawn) {
+        if (destination != null || !ModConfig.dimensionTransitionFallbackToWorldSpawn || anchor.isWorldSpawn) {
             return destination;
         }
 
@@ -100,7 +101,7 @@ final class SafeDestinationFinder {
 
         Destination found = findInColumn(world, anchor.x, anchor.z, anchor.y);
         if (found == null) {
-            int radiusLimit = DimensionTransitionConfig.safeSearchRadius;
+            int radiusLimit = ModConfig.dimensionTransitionSafeSearchRadius;
             for (int radius = 1; radius <= radiusLimit && found == null; radius++) {
                 int minX = Math.max(-29999872, anchor.x - radius);
                 int maxX = Math.min(29999872, anchor.x + radius);
@@ -134,7 +135,7 @@ final class SafeDestinationFinder {
         int worldTop = world.getActualHeight();
         int preferredTop = preferredY == Integer.MAX_VALUE ? preferredY : preferredY + 1;
         int startY = Math.min(worldTop, Math.min(preferredTop, surfaceY));
-        int endY = Math.max(1, startY - DimensionTransitionConfig.safeSearchVerticalDepth);
+        int endY = Math.max(1, startY - ModConfig.dimensionTransitionSafeSearchVerticalDepth);
 
         for (int y = startY; y >= endY; y--) {
             if (isSafe(world, x, y, z)) {
@@ -183,7 +184,7 @@ final class SafeDestinationFinder {
                 routeId,
                 cacheKey,
                 packPosition(destination.x, destination.y, destination.z),
-                DimensionTransitionConfig.safeLocationCacheSize
+                ModConfig.dimensionTransitionSafeLocationCacheSize
         );
     }
 

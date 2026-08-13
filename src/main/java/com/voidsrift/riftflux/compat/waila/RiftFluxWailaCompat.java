@@ -4,9 +4,11 @@ import cpw.mods.fml.common.Loader;
 import cpw.mods.fml.common.event.FMLInterModComms;
 import mcp.mobius.waila.api.IWailaRegistrar;
 import net.nmccoy.legendgear.legacy.blocks.TileEntityJar;
+import com.voidsrift.riftflux.bookpile.TileEntityBookPile;
 
 public final class RiftFluxWailaCompat {
     private static final ClayJarWailaProvider CLAY_JAR_PROVIDER = new ClayJarWailaProvider();
+    private static final BookPileWailaProvider BOOK_PILE_PROVIDER = new BookPileWailaProvider();
 
     private RiftFluxWailaCompat() {
     }
@@ -21,5 +23,6 @@ public final class RiftFluxWailaCompat {
     public static void callbackRegister(IWailaRegistrar registrar) {
         registrar.registerBodyProvider(CLAY_JAR_PROVIDER, TileEntityJar.class);
         registrar.registerNBTProvider(CLAY_JAR_PROVIDER, TileEntityJar.class);
+        registrar.registerBodyProvider(BOOK_PILE_PROVIDER, TileEntityBookPile.class);
     }
 }

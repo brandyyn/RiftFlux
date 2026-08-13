@@ -1,5 +1,8 @@
 package com.voidsrift.riftflux.palaria.entity;
 
+import com.gtnewhorizon.gtnhlib.datastructs.space.HashSet3D;
+import com.gtnewhorizon.gtnhlib.util.CoordinatePacker;
+import it.unimi.dsi.fastutil.longs.LongIterator;
 import net.minecraft.enchantment.EnchantmentProtection;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLivingBase;
@@ -14,7 +17,6 @@ import net.minecraft.world.World;
 import net.minecraft.world.WorldServer;
 import net.minecraftforge.event.ForgeEventFactory;
 
-import java.util.HashSet;
 import java.util.List;
 
 public class CreeptileExplosion extends Explosion {
@@ -121,7 +123,7 @@ public class CreeptileExplosion extends Explosion {
     }
 
     private void collectAffectedBlocks() {
-        HashSet<ChunkPosition> affectedBlocks = new HashSet<ChunkPosition>();
+        HashSet3D affectedBlocks = new HashSet3D();
 
         for (int x = 0; x < RAY_COUNT; ++x) {
             for (int y = 0; y < RAY_COUNT; ++y) {
@@ -161,7 +163,7 @@ public class CreeptileExplosion extends Explosion {
 
                         if (remainingPower > 0.0F
                                 && (this.exploder == null || this.exploder.func_145774_a(this, this.worldObj, blockX, blockY, blockZ, block, remainingPower))) {
-                            affectedBlocks.add(new ChunkPosition(blockX, blockY, blockZ));
+                            affectedBlocks.add(blockX, blockY, blockZ);
                         }
 
                         currentX += stepX * stepSize;
@@ -173,7 +175,14 @@ public class CreeptileExplosion extends Explosion {
             }
         }
 
-        this.affectedBlockPositions.addAll(affectedBlocks);
+        for (LongIterator iterator = affectedBlocks.iterator(); iterator.hasNext();) {
+            long position = iterator.nextLong();
+            this.affectedBlockPositions.add(new ChunkPosition(
+                    CoordinatePacker.unpackX(position),
+                    CoordinatePacker.unpackY(position),
+                    CoordinatePacker.unpackZ(position)
+            ));
+        }
     }
 
     private void playExplosionSound() {

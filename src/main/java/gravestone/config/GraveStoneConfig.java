@@ -52,6 +52,7 @@ public class GraveStoneConfig {
    public static boolean generateVillagerGraves;
    public static boolean generatePetGraves;
    public static double ghostPetRevivalChance;
+   public static String[] ghostPetTransformationItems;
    public static boolean renderGravesFlowers;
    public static boolean convertGrassToDirtBelowGraves;
    public static boolean preventGraveDirtFromGrowingGrass;
@@ -210,7 +211,8 @@ public class GraveStoneConfig {
       generatePlayerGraves = config.get(CATEGORY_GRAVESTONE, "GeneratePlayerGraves", true, "Enable or disable grave generation when players die.").getBoolean(true);
       generateVillagerGraves = config.get(CATEGORY_GRAVESTONE, "GenerateVillagerGraves", false, "Enable or disable grave generation when villagers die.").getBoolean(false);
       generatePetGraves = config.get(CATEGORY_GRAVESTONE, "GeneratePetGraves", true, "Enable or disable grave generation when pets such as dogs, cats, and horses die.").getBoolean(true);
-      ghostPetRevivalChance = config.get(CATEGORY_GRAVESTONE, "GhostPetRevivalChance", 5.0D, "Chance in percent that a pet revived at a Necromancy or Demon Altar returns as a translucent light-blue ghost with a cyan model-shaped glow. Set to 0 to disable new ghost pets.", 0.0D, 100.0D).getDouble(5.0D);
+      ghostPetRevivalChance = config.get(CATEGORY_GRAVESTONE, "GhostPetRevivalChance", 33.0D, "Chance in percent that a pet revived at a Necromancy or Demon Altar returns as a translucent light-blue ghost with a configurable model-shaped glow. Set to 0 to disable new ghost pets.", 0.0D, 100.0D).getDouble(33.0D);
+      ghostPetTransformationItems = config.get(CATEGORY_GRAVESTONE, "GhostPetTransformationItems", new String[]{"riftflux:itemMagicPowder"}, "Registry names of items that turn a ghost pet back into its normal non-ghost form when right-clicked. One item is consumed outside creative mode. Empty disables transformation.").getStringList();
       generateGravesInLava = config.get(CATEGORY_GRAVESTONE, "GenerateGravesInLava", true, "Enable or disable grave generation when an entity dies in lava.").getBoolean(true);
       generateSwordGraves = config.get(CATEGORY_GRAVESTONE, "GenerateSwordGraves", true, "Allows one sword from the player's inventory to be used as their gravestone when they die.").getBoolean(true);
       renderGravesFlowers = config.get(CATEGORY_GRAVESTONE, "RenderGravesFlowers", true, "Enable grave flower rendering. Disable to improve rendering performance.").getBoolean(true);

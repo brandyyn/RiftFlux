@@ -39,14 +39,18 @@ public final class BlockBookPile extends BlockContainer {
     @Override
     public boolean canPlaceBlockAt(World world, int x, int y, int z) {
         return super.canPlaceBlockAt(world, x, y, z)
-                && World.doesBlockHaveSolidTopSurface(world, x, y - 1, z);
+                && this.hasSolidFloor(world, x, y, z);
     }
 
     @Override
     public void onNeighborBlockChange(World world, int x, int y, int z, Block neighbor) {
-        if (!this.canPlaceBlockAt(world, x, y, z)) {
+        if (!this.hasSolidFloor(world, x, y, z)) {
             world.func_147480_a(x, y, z, true);
         }
+    }
+
+    private boolean hasSolidFloor(World world, int x, int y, int z) {
+        return World.doesBlockHaveSolidTopSurface(world, x, y - 1, z);
     }
 
     @Override

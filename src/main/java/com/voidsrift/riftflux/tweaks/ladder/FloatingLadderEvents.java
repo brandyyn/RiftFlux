@@ -1,6 +1,7 @@
 package com.voidsrift.riftflux.tweaks.ladder;
 
 import com.voidsrift.riftflux.ModConfig;
+import com.gtnewhorizon.gtnhlib.eventbus.EventBusSubscriber;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockLadder;
 import net.minecraft.entity.EntityLivingBase;
@@ -23,7 +24,11 @@ import com.voidsrift.riftflux.riftflux;
 /**
  * Lets players extend ladders downward by right-clicking an existing ladder with a ladder item.
  */
-public class FloatingLadderEvents {
+@EventBusSubscriber
+public final class FloatingLadderEvents {
+
+    private FloatingLadderEvents() {
+    }
 
     /**
      * Thickness used for the "touching ladder" test.
@@ -38,7 +43,7 @@ public class FloatingLadderEvents {
     // For a hanging ladder with a centered collision plane, players may be adjacent to it
     // rather than inside it. This handler adds ladder-like movement when touching it.
     @SubscribeEvent
-    public void onLivingUpdate(LivingEvent.LivingUpdateEvent event) {
+    public static void onLivingUpdate(LivingEvent.LivingUpdateEvent event) {
         if (!ModConfig.enableHangingLadders) return;
         if (event == null || event.entityLiving == null) return;
 
@@ -91,7 +96,7 @@ public class FloatingLadderEvents {
         }
     }
 
-    private boolean isTouchingAnyLadder(EntityLivingBase ent) {
+    private static boolean isTouchingAnyLadder(EntityLivingBase ent) {
         if (ent == null || ent.boundingBox == null) return false;
         final World world = ent.worldObj;
         if (world == null) return false;
@@ -124,7 +129,7 @@ public class FloatingLadderEvents {
         return false;
     }
 
-    private boolean isTouchingLadderPlane(AxisAlignedBB entityBB, int x, int y, int z, int meta, boolean isHangingLadder) {
+    private static boolean isTouchingLadderPlane(AxisAlignedBB entityBB, int x, int y, int z, int meta, boolean isHangingLadder) {
         // For the hanging ladder we want climb-any-side (front/back), so include the opposite face too.
         // For vanilla ladders this behavior is configurable.
         // Consolidated config: when Hanging Ladders are enabled, we treat the opposite face as climbable too.
@@ -144,7 +149,7 @@ public class FloatingLadderEvents {
         return false;
     }
 
-    private AxisAlignedBB ladderPlaneAabb(int x, int y, int z, int meta) {
+    private static AxisAlignedBB ladderPlaneAabb(int x, int y, int z, int meta) {
         // BlockLadder in 1.7.10 uses metadata 2..5 for orientation.
         // Vanilla visual plane thickness is 0.125. We expand slightly to make "touching" forgiving,
         // but still only near the ladder face.
@@ -166,7 +171,7 @@ public class FloatingLadderEvents {
         return null;
     }
 
-    private int oppositeLadderMeta(int meta) {
+    private static int oppositeLadderMeta(int meta) {
         // Swap the two Z faces and the two X faces.
         if (meta == 2) return 3;
         if (meta == 3) return 2;
@@ -176,7 +181,7 @@ public class FloatingLadderEvents {
     }
 
     @SubscribeEvent
-    public void onPlayerInteract(PlayerInteractEvent event) {
+    public static void onPlayerInteract(PlayerInteractEvent event) {
         if (!ModConfig.enableHangingLadders) return;
         if (event.action == Action.LEFT_CLICK_BLOCK) return;
 
@@ -254,7 +259,7 @@ public class FloatingLadderEvents {
     }
 
     // Copied from vanilla Item with the same signature as in the provided snippet.
-    protected MovingObjectPosition getMovingObjectPositionFromPlayer(World world, EntityPlayer player, boolean stopOnLiquid) {
+    private static MovingObjectPosition getMovingObjectPositionFromPlayer(World world, EntityPlayer player, boolean stopOnLiquid) {
         float f = 1.0F;
         float pitch = player.prevRotationPitch + (player.rotationPitch - player.prevRotationPitch) * f;
         float yaw = player.prevRotationYaw + (player.rotationYaw - player.prevRotationYaw) * f;

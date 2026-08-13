@@ -1,15 +1,21 @@
 package com.voidsrift.riftflux.palaria;
 
 import com.voidsrift.riftflux.ModConfig;
+import com.gtnewhorizon.gtnhlib.eventbus.EventBusSubscriber;
 import com.voidsrift.riftflux.palaria.entity.EntityNimatin;
 import com.voidsrift.riftflux.palaria.entity.EntityNimatinSeat;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import net.minecraft.entity.Entity;
 import net.minecraftforge.event.entity.player.EntityInteractEvent;
 
-public class NimatinSeatEvents {
+@EventBusSubscriber
+public final class NimatinSeatEvents {
+
+    private NimatinSeatEvents() {
+    }
+
     @SubscribeEvent
-    public void onEntityInteract(EntityInteractEvent event) {
+    public static void onEntityInteract(EntityInteractEvent event) {
         if (!ModConfig.enablePalariaModule || !ModConfig.enablePalariaNimatin) {
             return;
         }
@@ -40,5 +46,10 @@ public class NimatinSeatEvents {
                 event.setCanceled(true);
             }
         }
+    }
+
+    @EventBusSubscriber.Condition
+    public static boolean shouldRegister() {
+        return PalariaMobContent.isEnabled() && ModConfig.enablePalariaNimatin;
     }
 }

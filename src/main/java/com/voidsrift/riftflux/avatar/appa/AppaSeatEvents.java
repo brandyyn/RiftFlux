@@ -1,6 +1,7 @@
 package com.voidsrift.riftflux.avatar.appa;
 
 import com.voidsrift.riftflux.ModConfig;
+import com.voidsrift.riftflux.entity.MobSeatDismount;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import net.minecraft.entity.Entity;
 import net.minecraftforge.event.entity.player.EntityInteractEvent;
@@ -22,13 +23,7 @@ public class AppaSeatEvents {
             return;
         }
         if (target.ridingEntity instanceof EntityBisonSeat) {
-            EntityBisonSeat seat = (EntityBisonSeat) target.ridingEntity;
-            EntityBison parent = seat.getParent();
-            if (parent != null) {
-                parent.ejectSeatPassenger(target);
-            } else {
-                target.mountEntity(null);
-            }
+            MobSeatDismount.dismount(target);
             event.setCanceled(true);
             return;
         }

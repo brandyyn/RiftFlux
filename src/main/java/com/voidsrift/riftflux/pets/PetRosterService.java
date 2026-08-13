@@ -34,8 +34,9 @@ public final class PetRosterService {
     public static final String ENTITY_GENERATION_TAG = "RiftFluxPetTeleportGeneration";
     public static final String ENTITY_PROVISIONAL_TELEPORT_TAG = "RiftFluxPetProvisionalTeleport";
     private static final double EFFECT_RANGE = 160.0D;
-    private static final int SAFE_TELEPORT_HORIZONTAL_RADIUS = 6;
-    private static final int SAFE_TELEPORT_VERTICAL_RADIUS = 8;
+    private static final int SAFE_TELEPORT_HORIZONTAL_RADIUS = 12;
+    private static final int SAFE_TELEPORT_VERTICAL_RADIUS = 12;
+    private static final int SAFE_TELEPORT_SURFACE_RADIUS = 32;
     private static final Map<UUID, WeakReference<EntityLivingBase>> LOADED_PETS =
             new Object2ObjectOpenHashMap<UUID, WeakReference<EntityLivingBase>>();
 
@@ -341,6 +342,13 @@ public final class PetRosterService {
             return;
         }
         PetRosterData data = PetRosterData.get(entity.worldObj);
+        PetRosterEntry entry = getRuntimeEntry(entity);
+        if (entry == null && data != null) {
+            entry = data.get(entity.getUniqueID());
+        }
+        if (ModConfig.notifyOwnerWhenPetDies && entry != null) {
+            notifyOwnerOfPetDeath(entry, entity);
+        }
         if (data != null) {
             data.remove(entity.getUniqueID());
         }
@@ -348,6 +356,31 @@ public final class PetRosterService {
         if (entity instanceof PetRosterRuntime) {
             ((PetRosterRuntime) entity).riftflux$setRosterEntry(null);
         }
+    }
+
+    private static void notifyOwnerOfPetDeath(PetRosterEntry entry, EntityLivingBase entity) {
+        MinecraftServer server = MinecraftServer.getServer();
+        if (server == null || server.getConfigurationManager() == null) {
+            return;
+        }
+        EntityPlayerMP owner = null;
+        for (Object object : server.getConfigurationManager().playerEntityList) {
+            if (object instanceof EntityPlayerMP
+                    && entry.ownerUuid.equals(((EntityPlayerMP) object).getUniqueID())) {
+                owner = (EntityPlayerMP) object;
+                break;
+            }
+        }
+        if (owner == null) {
+            return;
+        }
+        int deathX = MathHelper.floor_double(entity.posX);
+        int deathY = MathHelper.floor_double(entity.boundingBox == null ? entity.posY : entity.boundingBox.minY);
+        int deathZ = MathHelper.floor_double(entity.posZ);
+        owner.addChatMessage(new ChatComponentText(
+                entry.name + " died at " + deathX + ", " + deathY + ", " + deathZ
+                        + " (dimension " + entity.dimension + ")."
+        ));
     }
 
     public static void setMode(EntityPlayerMP player, PetRosterEntry entry, PetBehaviorMode mode) {
@@ -695,9 +728,14 @@ public final class PetRosterService {
     ) {
         EntityLivingBase oldEntity = findEntity(entry, true);
         if (oldEntity != null && oldEntity.worldObj == targetWorld) {
-            int[] safe = descendFromSky && oldEntity instanceof EntityBison
+            boolean useDescent = descendFromSky && oldEntity instanceof EntityBison;
+            int[] safe = useDescent
                     ? findSafeDescentPosition(targetWorld, oldEntity, x, y, z)
                     : findSafeStandingPosition(targetWorld, oldEntity, x, y, z);
+            if (safe == null && useDescent) {
+                safe = findSafeStandingPosition(targetWorld, oldEntity, x, y, z);
+                useDescent = false;
+            }
             if (safe == null) {
                 return null;
             }
@@ -706,7 +744,7 @@ public final class PetRosterService {
             }
             oldEntity.setLocationAndAngles(
                     safe[0] + 0.5D,
-                    descendFromSky ? safe[3] : safe[1],
+                    useDescent ? safe[3] : safe[1],
                     safe[2] + 0.5D,
                     oldEntity.rotationYaw,
                     oldEntity.rotationPitch
@@ -716,7 +754,7 @@ public final class PetRosterService {
                 ((EntityLiving) oldEntity).getNavigator().clearPathEntity();
             }
             targetWorld.updateEntityWithOptionalForce(oldEntity, false);
-            if (descendFromSky) {
+            if (useDescent) {
                 ((EntityBison) oldEntity).beginWhistleDescent(safe[0] + 0.5D, safe[1], safe[2] + 0.5D);
             }
             return oldEntity;
@@ -743,9 +781,14 @@ public final class PetRosterService {
             return null;
         }
         EntityLivingBase pet = (EntityLivingBase) recreated;
-        int[] safe = descendFromSky && pet instanceof EntityBison
+        boolean useDescent = descendFromSky && pet instanceof EntityBison;
+        int[] safe = useDescent
                 ? findSafeDescentPosition(targetWorld, pet, x, y, z)
                 : findSafeStandingPosition(targetWorld, pet, x, y, z);
+        if (safe == null && useDescent) {
+            safe = findSafeStandingPosition(targetWorld, pet, x, y, z);
+            useDescent = false;
+        }
         if (safe == null) {
             return null;
         }
@@ -754,7 +797,7 @@ public final class PetRosterService {
         pet.getEntityData().setBoolean(ENTITY_PROVISIONAL_TELEPORT_TAG, true);
         pet.setLocationAndAngles(
                 safe[0] + 0.5D,
-                descendFromSky ? safe[3] : safe[1],
+                useDescent ? safe[3] : safe[1],
                 safe[2] + 0.5D,
                 pet.rotationYaw,
                 pet.rotationPitch
@@ -763,7 +806,7 @@ public final class PetRosterService {
         if (!targetWorld.spawnEntityInWorld(pet)) {
             return null;
         }
-        if (descendFromSky) {
+        if (useDescent) {
             ((EntityBison) pet).beginWhistleDescent(safe[0] + 0.5D, safe[1], safe[2] + 0.5D);
         }
         pet.getEntityData().removeTag(ENTITY_PROVISIONAL_TELEPORT_TAG);
@@ -832,7 +875,7 @@ public final class PetRosterService {
                 }
             }
         }
-        return null;
+        return findSafeSurfacePosition(world, pet, baseX, baseZ, false);
     }
 
     private static int[] findSafeDescentPosition(
@@ -862,6 +905,43 @@ public final class PetRosterService {
                         if (isDescentClear(world, pet, x, landingY + 1, spawnY, baseZ + dz)) {
                             return new int[]{x, landingY, baseZ + dz, spawnY};
                         }
+                    }
+                }
+            }
+        }
+        return findSafeSurfacePosition(world, pet, baseX, baseZ, true);
+    }
+
+    private static int[] findSafeSurfacePosition(
+            WorldServer world,
+            EntityLivingBase pet,
+            int baseX,
+            int baseZ,
+            boolean requireDescent
+    ) {
+        if (world.provider.hasNoSky) {
+            return null;
+        }
+        int heightLimit = world.getActualHeight() - MathHelper.ceiling_float_int(pet.height) - 1;
+        for (int radius = 0; radius <= SAFE_TELEPORT_SURFACE_RADIUS; ++radius) {
+            for (int dx = -radius; dx <= radius; ++dx) {
+                for (int dz = -radius; dz <= radius; ++dz) {
+                    if (radius > 0 && Math.abs(dx) != radius && Math.abs(dz) != radius) {
+                        continue;
+                    }
+                    int x = baseX + dx;
+                    int z = baseZ + dz;
+                    int landingY = world.getHeightValue(x, z);
+                    if (!isSafe(world, pet, x, landingY, z)) {
+                        continue;
+                    }
+                    if (!requireDescent) {
+                        return new int[]{x, landingY, z};
+                    }
+                    int spawnY = Math.min(heightLimit, landingY + 18);
+                    if (spawnY >= landingY + 8
+                            && isDescentClear(world, pet, x, landingY + 1, spawnY, z)) {
+                        return new int[]{x, landingY, z, spawnY};
                     }
                 }
             }

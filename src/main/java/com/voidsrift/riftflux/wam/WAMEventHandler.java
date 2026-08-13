@@ -1,6 +1,7 @@
 package com.voidsrift.riftflux.wam;
 
 import com.voidsrift.riftflux.ModConfig;
+import com.gtnewhorizon.gtnhlib.eventbus.EventBusSubscriber;
 import com.voidsrift.riftflux.wam.entity.EntityEnderTroll;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import net.minecraft.entity.EntityLiving;
@@ -11,11 +12,15 @@ import net.minecraftforge.event.entity.living.LivingEvent;
 
 import java.util.List;
 
-public class WAMEventHandler {
+@EventBusSubscriber
+public final class WAMEventHandler {
     private static final double TROLL_TARGET_RANGE = 24.0D;
 
+    private WAMEventHandler() {
+    }
+
     @SubscribeEvent
-    public void onLivingUpdate(LivingEvent.LivingUpdateEvent event) {
+    public static void onLivingUpdate(LivingEvent.LivingUpdateEvent event) {
         if (event == null || event.entityLiving == null || event.entityLiving.worldObj == null || event.entityLiving.worldObj.isRemote) {
             return;
         }
@@ -48,6 +53,11 @@ public class WAMEventHandler {
                 setMutualAggro(troll, enderman);
             }
         }
+    }
+
+    @EventBusSubscriber.Condition
+    public static boolean shouldRegister() {
+        return WAMContent.isEnabled() && ModConfig.enableEnderTrollMob;
     }
 
     private static void setMutualAggro(EntityEnderTroll troll, EntityEnderman enderman) {

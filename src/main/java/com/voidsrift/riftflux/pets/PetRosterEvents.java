@@ -1,6 +1,7 @@
 package com.voidsrift.riftflux.pets;
 
 import com.voidsrift.riftflux.ModConfig;
+import com.voidsrift.riftflux.entity.MobSeatDismount;
 import cpw.mods.fml.common.eventhandler.EventPriority;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import net.minecraft.entity.EntityLivingBase;
@@ -69,6 +70,24 @@ public final class PetRosterEvents {
         }
         EntityPlayer player = event.entityPlayer;
         EntityLivingBase pet = (EntityLivingBase) event.target;
+        if (player.isSneaking()
+                && pet.ridingEntity != null
+                && PetRosterService.isOwnedBy(pet, player)) {
+            event.setCanceled(true);
+            if (!player.worldObj.isRemote) {
+                if (MobSeatDismount.dismount(pet)) {
+                    markDismountInteraction(player, pet);
+                    player.swingItem();
+                }
+            }
+            return;
+        }
+        if (!player.worldObj.isRemote
+                && player.isSneaking()
+                && wasRecentlyDismounted(player, pet)) {
+            event.setCanceled(true);
+            return;
+        }
         ItemStack held = player.getCurrentEquippedItem();
         if (held != null && held.getItem() instanceof ItemPetOcarina) {
             if (((ItemPetOcarina) held.getItem()).handlePetInteraction(held, player, pet)) {
@@ -107,5 +126,20 @@ public final class PetRosterEvents {
         data.setLong("RiftFluxPetModeLeast", pet.getUniqueID().getLeastSignificantBits());
         data.setLong("RiftFluxPetModeTick", now);
         return duplicate;
+    }
+
+    private static void markDismountInteraction(EntityPlayer player, EntityLivingBase pet) {
+        NBTTagCompound data = player.getEntityData();
+        data.setLong("RiftFluxPetDismountMost", pet.getUniqueID().getMostSignificantBits());
+        data.setLong("RiftFluxPetDismountLeast", pet.getUniqueID().getLeastSignificantBits());
+        data.setLong("RiftFluxPetDismountTick", player.worldObj.getTotalWorldTime());
+    }
+
+    private static boolean wasRecentlyDismounted(EntityPlayer player, EntityLivingBase pet) {
+        NBTTagCompound data = player.getEntityData();
+        long now = player.worldObj.getTotalWorldTime();
+        return data.getLong("RiftFluxPetDismountMost") == pet.getUniqueID().getMostSignificantBits()
+                && data.getLong("RiftFluxPetDismountLeast") == pet.getUniqueID().getLeastSignificantBits()
+                && now - data.getLong("RiftFluxPetDismountTick") <= 2L;
     }
 }

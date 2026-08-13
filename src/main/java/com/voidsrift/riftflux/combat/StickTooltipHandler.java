@@ -1,5 +1,6 @@
 package com.voidsrift.riftflux.combat;
 
+import com.gtnewhorizon.gtnhlib.eventbus.EventBusSubscriber;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.EnumChatFormatting;
@@ -8,10 +9,14 @@ import com.voidsrift.riftflux.util.StickUtil;
 
 import com.voidsrift.riftflux.ModConfig;
 
-public class StickTooltipHandler {
+@EventBusSubscriber(side = cpw.mods.fml.relauncher.Side.CLIENT)
+public final class StickTooltipHandler {
+
+    private StickTooltipHandler() {
+    }
 
     @SubscribeEvent
-    public void onTooltip(ItemTooltipEvent event) {
+    public static void onTooltip(ItemTooltipEvent event) {
         ItemStack stack = event.itemStack;
         if (stack == null) return;
 

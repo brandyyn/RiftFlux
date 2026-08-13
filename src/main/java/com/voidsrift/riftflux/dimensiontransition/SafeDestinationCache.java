@@ -13,23 +13,23 @@ final class SafeDestinationCache {
     private SafeDestinationCache() {
     }
 
-    static synchronized void clear() {
+    static void clear() {
         CACHE_BY_ROUTE.clear();
     }
 
-    static synchronized long get(int routeId, long cacheKey) {
+    static long get(int routeId, long cacheKey) {
         Long2LongOpenHashMap cache = CACHE_BY_ROUTE.get(routeId);
         return cache == null ? NO_POSITION : cache.get(cacheKey);
     }
 
-    static synchronized void remove(int routeId, long cacheKey) {
+    static void remove(int routeId, long cacheKey) {
         Long2LongOpenHashMap cache = CACHE_BY_ROUTE.get(routeId);
         if (cache != null) {
             cache.remove(cacheKey);
         }
     }
 
-    static synchronized void put(int routeId, long cacheKey, long packedPosition, int maxSize) {
+    static void put(int routeId, long cacheKey, long packedPosition, int maxSize) {
         if (maxSize <= 0) {
             return;
         }

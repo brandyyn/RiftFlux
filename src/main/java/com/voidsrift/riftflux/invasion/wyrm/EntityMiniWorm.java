@@ -71,8 +71,9 @@ implements IEntityAdditionalSpawnData {
     public EntityMiniWorm(World world) {
         super(world);
         this.setSize(0.5f, 0.5f);
-        this.noClip = true;
+        this.noClip = false;
         this.isImmuneToFire = true;
+        this.ignoreFrustumCheck = true;
     }
 
     @Override
@@ -246,8 +247,7 @@ implements IEntityAdditionalSpawnData {
             }
             if (this.launchTicks > 0) {
                 --this.launchTicks;
-                this.setPosition(this.posX + this.velocity.xCoord, this.posY + this.velocity.yCoord, this.posZ + this.velocity.zCoord);
-                this.noClip = true;
+                this.moveHead(this.velocity);
                 this.horizAngle = Math.atan2(this.velocity.zCoord, this.velocity.xCoord);
             } else {
                 if (this.targetCooldown <= 0) {
@@ -258,7 +258,7 @@ implements IEntityAdditionalSpawnData {
                 if (this.velocity == null) {
                     this.velocity = Vec3.createVectorHelper(Math.cos(this.horizAngle) * 0.7, 0.0, Math.sin(this.horizAngle) * 0.7);
                 }
-                if (this.targetMob != null && !this.targetMob.isDead) {
+                if (this.targetMob != null && !this.targetMob.isDead && this.canEntityBeSeen(this.targetMob)) {
                     double angleDiff;
                     double dx = this.targetMob.posX - this.posX;
                     double dz = this.targetMob.posZ - this.posZ;
@@ -270,14 +270,14 @@ implements IEntityAdditionalSpawnData {
                     }
                     this.horizAngle += Math.max(-0.35, Math.min(0.35, angleDiff));
                 } else {
+                    this.targetMob = null;
                     this.horizAngle += (Math.random() - 0.5) * 0.35;
                 }
                 double targetY = this.getBurrowTargetY();
                 double dy = targetY - this.posY;
                 double vertSpeed = Math.max(-0.7, Math.min(0.7, dy * 0.2));
                 this.velocity = Vec3.createVectorHelper(Math.cos(this.horizAngle) * 0.7, vertSpeed, Math.sin(this.horizAngle) * 0.7);
-                this.setPosition(this.posX + this.velocity.xCoord, this.posY + this.velocity.yCoord, this.posZ + this.velocity.zCoord);
-                this.noClip = true;
+                this.moveHead(this.velocity);
             }
         }
         if (!this.worldObj.isRemote) {
@@ -332,6 +332,15 @@ implements IEntityAdditionalSpawnData {
         super.onLivingUpdate();
     }
 
+    private void moveHead(Vec3 requestedVelocity) {
+        this.moveEntity(requestedVelocity.xCoord, requestedVelocity.yCoord, requestedVelocity.zCoord);
+        if (this.isCollidedHorizontally) {
+            this.targetMob = null;
+            this.targetCooldown = 0;
+            this.horizAngle += Math.PI * (0.5 + this.rand.nextDouble());
+        }
+    }
+
     private void hitMob(EntityLivingBase other) {
         int id = other.getEntityId();
         if (this.contactCooldowns.containsKey(id)) {
@@ -364,7 +373,9 @@ implements IEntityAdditionalSpawnData {
         for (Object obj : this.worldObj.loadedEntityList) {
             double d;
             Entity e = (Entity)obj;
-            if (!this.isValidTarget(e) || !((d = this.getDistanceSqToEntity(e)) < bestDist)) continue;
+            if (!this.isValidTarget(e)
+                    || !this.canEntityBeSeen(e)
+                    || !((d = this.getDistanceSqToEntity(e)) < bestDist)) continue;
             bestDist = d;
             best = e;
         }
@@ -403,6 +414,11 @@ implements IEntityAdditionalSpawnData {
     @Override
     public boolean canBeCollidedWith() {
         return false;
+    }
+
+    @Override
+    public boolean isInRangeToRenderDist(double distanceSq) {
+        return true;
     }
 
     @Override

@@ -2,10 +2,7 @@ package com.voidsrift.riftflux.bubblewand;
 
 import com.voidsrift.riftflux.ModConfig;
 import com.voidsrift.riftflux.bubblewand.client.BubbleParticleIcons;
-import com.voidsrift.riftflux.bubblewand.client.RenderBubbleBlock;
-import com.voidsrift.riftflux.bubblewand.client.RenderBubbleBlockItem;
 import com.voidsrift.riftflux.util.EnchantmentIdGuard;
-import cpw.mods.fml.client.registry.ClientRegistry;
 import cpw.mods.fml.common.registry.GameRegistry;
 import net.minecraft.block.Block;
 import net.minecraft.creativetab.CreativeTabs;
@@ -13,7 +10,6 @@ import net.minecraft.enchantment.Enchantment;
 import net.minecraft.init.Items;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
-import net.minecraftforge.client.MinecraftForgeClient;
 import net.minecraftforge.oredict.OreDictionary;
 import net.minecraftforge.oredict.ShapelessOreRecipe;
 
@@ -106,10 +102,5 @@ public final class BubbleWandContent {
         }
 
         BubbleParticleIcons.bootstrap();
-        ClientRegistry.bindTileEntitySpecialRenderer(TileEntityBubble.class, new RenderBubbleBlock());
-        MinecraftForgeClient.registerItemRenderer(
-                Item.getItemFromBlock(bubbleBlock),
-                new RenderBubbleBlockItem()
-        );
     }
 }

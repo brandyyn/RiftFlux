@@ -1,13 +1,19 @@
 package com.voidsrift.riftflux.duckling;
 
 import com.voidsrift.riftflux.ModConfig;
+import com.gtnewhorizon.gtnhlib.eventbus.EventBusSubscriber;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import net.minecraft.init.Blocks;
 import net.minecraftforge.event.world.BlockEvent;
 
-public class SootSpriteEvents {
+@EventBusSubscriber
+public final class SootSpriteEvents {
+
+    private SootSpriteEvents() {
+    }
+
     @SubscribeEvent
-    public void onBlockBreak(BlockEvent.BreakEvent event) {
+    public static void onBlockBreak(BlockEvent.BreakEvent event) {
         if (!ModConfig.enableDucklingModule
                 || event == null
                 || event.world == null
@@ -32,5 +38,10 @@ public class SootSpriteEvents {
             sprite.setLocationAndAngles(event.x + offsetX, event.y, event.z + offsetZ, event.world.rand.nextFloat() * 360.0F, 0.0F);
             event.world.spawnEntityInWorld(sprite);
         }
+    }
+
+    @EventBusSubscriber.Condition
+    public static boolean shouldRegister() {
+        return DucklingContent.isEnabled();
     }
 }

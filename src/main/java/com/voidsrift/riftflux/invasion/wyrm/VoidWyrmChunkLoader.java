@@ -20,6 +20,10 @@ public final class VoidWyrmChunkLoader implements ForgeChunkManager.LoadingCallb
     private static final String BOSS_UUID_MOST = "BossUuidMost";
     private static final String BOSS_UUID_LEAST = "BossUuidLeast";
     private static final VoidWyrmChunkLoader INSTANCE = new VoidWyrmChunkLoader();
+    /** Reused only from the Minecraft server thread by the head segment's five-tick refresh. */
+    private static final LongOpenHashSet DESIRED_CHUNKS = new LongOpenHashSet();
+    private static final LongOpenHashSet ALREADY_FORCED_CHUNKS = new LongOpenHashSet();
+    private static final ArrayList<ChunkCoordIntPair> TICKET_CHUNKS = new ArrayList<ChunkCoordIntPair>();
     private static boolean registered;
 
     private VoidWyrmChunkLoader() {
@@ -37,7 +41,8 @@ public final class VoidWyrmChunkLoader implements ForgeChunkManager.LoadingCallb
             return;
         }
 
-        LongOpenHashSet desired = new LongOpenHashSet();
+        LongOpenHashSet desired = DESIRED_CHUNKS;
+        desired.clear();
         addChunkRegion(desired, floorChunk(head.posX), floorChunk(head.posZ));
         desired.add(pack(head.getInvasionNexusX() >> 4, head.getInvasionNexusZ() >> 4));
 
@@ -67,9 +72,13 @@ public final class VoidWyrmChunkLoader implements ForgeChunkManager.LoadingCallb
             return;
         }
 
-        LongOpenHashSet alreadyForced = new LongOpenHashSet();
+        LongOpenHashSet alreadyForced = ALREADY_FORCED_CHUNKS;
+        alreadyForced.clear();
         for (ForgeChunkManager.Ticket ticket : tickets) {
-            for (ChunkCoordIntPair chunk : new ArrayList<ChunkCoordIntPair>(ticket.getChunkList())) {
+            TICKET_CHUNKS.clear();
+            TICKET_CHUNKS.addAll(ticket.getChunkList());
+            for (int i = 0; i < TICKET_CHUNKS.size(); i++) {
+                ChunkCoordIntPair chunk = TICKET_CHUNKS.get(i);
                 long key = pack(chunk.chunkXPos, chunk.chunkZPos);
                 if (!desired.contains(key)) {
                     ForgeChunkManager.unforceChunk(ticket, chunk);

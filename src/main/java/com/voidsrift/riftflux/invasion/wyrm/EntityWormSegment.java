@@ -1,5 +1,6 @@
 package com.voidsrift.riftflux.invasion.wyrm;
 
+import com.voidsrift.riftflux.ModConfig;
 import cpw.mods.fml.common.registry.IEntityAdditionalSpawnData;
 import io.netty.buffer.ByteBuf;
 import it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap;
@@ -111,7 +112,6 @@ implements IBossDisplayData, IEntityAdditionalSpawnData {
     private static final int TARGET_REFRESH = 20;
     private int targetCooldown = 0;
     static final int MAX_SEGMENTS = 45;
-    private static final float MAX_HEALTH = 2000.0f;
     private final Int2IntOpenHashMap contactCooldowns = new Int2IntOpenHashMap();
     private boolean invasionBoss;
     private boolean invasionCompletionNotified;
@@ -181,7 +181,7 @@ implements IBossDisplayData, IEntityAdditionalSpawnData {
         this.setSize(10.0f, 10.0f);
         this.noClip = true;
         this.isImmuneToFire = true;
-        this.setHealth(2000.0f);
+        this.setHealth(ModConfig.invasionVoidWyrmHealth);
     }
 
     @Override
@@ -204,7 +204,8 @@ implements IBossDisplayData, IEntityAdditionalSpawnData {
     @Override
     protected void applyEntityAttributes() {
         super.applyEntityAttributes();
-        this.getEntityAttribute(SharedMonsterAttributes.maxHealth).setBaseValue(2000.0);
+        this.getEntityAttribute(SharedMonsterAttributes.maxHealth)
+                .setBaseValue(ModConfig.invasionVoidWyrmHealth);
         this.getEntityAttribute(SharedMonsterAttributes.knockbackResistance).setBaseValue(1.0);
     }
 
@@ -840,7 +841,7 @@ implements IBossDisplayData, IEntityAdditionalSpawnData {
     public IEntityLivingData onSpawnWithEgg(IEntityLivingData data) {
         data = super.onSpawnWithEgg(data);
         this.segNumber = 0;
-        this.setHealth(2000.0f);
+        this.setHealth(ModConfig.invasionVoidWyrmHealth);
         return data;
     }
 

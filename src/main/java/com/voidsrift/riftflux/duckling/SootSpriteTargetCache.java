@@ -1,12 +1,13 @@
 package com.voidsrift.riftflux.duckling;
 
 import com.gtnewhorizon.gtnhlib.datastructs.space.HashMap2D;
+import com.gtnewhorizon.gtnhlib.datastructs.space.HashMap3D;
+import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
+import it.unimi.dsi.fastutil.objects.ObjectIterator;
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.WeakHashMap;
 import net.minecraft.entity.item.EntityItem;
 import net.minecraft.inventory.IInventory;
@@ -58,19 +59,32 @@ final class SootSpriteTargetCache {
     }
 
     private static final class WorldCache {
-        private final Map<ItemScanKey, TimedItemRefs> itemScans = new HashMap<ItemScanKey, TimedItemRefs>();
+        private final HashMap3D<TimedItemRefs> itemScans = new HashMap3D<TimedItemRefs>();
         private final HashMap2D<TimedList<TilePos>> inventoryChunks = new HashMap2D<TimedList<TilePos>>();
         private long lastPruneTick;
 
         EntityItem findNearestItem(World world, EntitySootSprite sprite, double horizontalRange, double verticalRange) {
             int horizontal = (int)Math.ceil(horizontalRange);
             int vertical = (int)Math.ceil(verticalRange);
-            ItemScanKey key = ItemScanKey.forSprite(sprite, horizontal, vertical);
+            int blockX = (int)Math.floor(sprite.posX);
+            int blockY = (int)Math.floor(sprite.posY);
+            int blockZ = (int)Math.floor(sprite.posZ);
+            int chunkX = blockX >> 4;
+            int chunkZ = blockZ >> 4;
+            int yBucket = blockY >> 4;
             long now = world.getTotalWorldTime();
-            TimedItemRefs cached = this.itemScans.get(key);
-            if (cached == null || now - cached.tick > ITEM_CACHE_TICKS) {
-                cached = new TimedItemRefs(now, this.collectItemRefs(world, key.createBounds(horizontal, vertical)));
-                this.itemScans.put(key, cached);
+            TimedItemRefs cached = this.itemScans.get(chunkX, yBucket, chunkZ);
+            if (cached == null
+                    || cached.horizontalRange != horizontal
+                    || cached.verticalRange != vertical
+                    || now - cached.tick > ITEM_CACHE_TICKS) {
+                cached = new TimedItemRefs(
+                        now,
+                        horizontal,
+                        vertical,
+                        this.collectItemRefs(world, createItemScanBounds(chunkX, yBucket, chunkZ, horizontal, vertical))
+                );
+                this.itemScans.put(chunkX, yBucket, chunkZ, cached);
             }
 
             EntityItem best = null;
@@ -158,6 +172,22 @@ final class SootSpriteTargetCache {
             return result.isEmpty() ? Collections.<WeakReference<EntityItem>>emptyList() : result;
         }
 
+        private static AxisAlignedBB createItemScanBounds(
+                int chunkX,
+                int yBucket,
+                int chunkZ,
+                int horizontalRange,
+                int verticalRange
+        ) {
+            int minX = chunkX * 16 - horizontalRange;
+            int maxX = chunkX * 16 + 16 + horizontalRange;
+            int minY = yBucket * 16 - verticalRange;
+            int maxY = yBucket * 16 + 16 + verticalRange;
+            int minZ = chunkZ * 16 - horizontalRange;
+            int maxZ = chunkZ * 16 + 16 + horizontalRange;
+            return AxisAlignedBB.getBoundingBox(minX, minY, minZ, maxX, maxY, maxZ);
+        }
+
         private List<TilePos> getInventoryChunk(World world, int chunkX, int chunkZ, long now) {
             TimedList<TilePos> cached = this.inventoryChunks.get(chunkX, chunkZ);
             if (cached == null || now - cached.tick > INVENTORY_CHUNK_CACHE_TICKS) {
@@ -207,58 +237,60 @@ final class SootSpriteTargetCache {
             trimTimedLists(this.inventoryChunks, MAX_INVENTORY_CHUNK_KEYS);
         }
 
-        private static void pruneItemScans(Map<ItemScanKey, TimedItemRefs> scans, long now, int maxAge) {
-            ArrayList<ItemScanKey> stale = new ArrayList<ItemScanKey>();
-            for (Map.Entry<ItemScanKey, TimedItemRefs> entry : scans.entrySet()) {
+        private static void pruneItemScans(HashMap3D<TimedItemRefs> scans, long now, int maxAge) {
+            ObjectIterator<Long2ObjectMap.Entry<TimedItemRefs>> iterator =
+                    scans.long2ObjectEntrySet().fastIterator();
+            while (iterator.hasNext()) {
+                Long2ObjectMap.Entry<TimedItemRefs> entry = iterator.next();
                 if (now - entry.getValue().tick > maxAge) {
-                    stale.add(entry.getKey());
+                    iterator.remove();
                 }
-            }
-            for (int i = 0; i < stale.size(); i++) {
-                scans.remove(stale.get(i));
             }
         }
 
-        private static <K, T> void pruneTimedLists(Map<K, TimedList<T>> scans, long now, int maxAge) {
-            ArrayList<K> stale = new ArrayList<K>();
-            for (Map.Entry<K, TimedList<T>> entry : scans.entrySet()) {
+        private static <T> void pruneTimedLists(Long2ObjectMap<TimedList<T>> scans, long now, int maxAge) {
+            ObjectIterator<Long2ObjectMap.Entry<TimedList<T>>> iterator =
+                    scans.long2ObjectEntrySet().iterator();
+            while (iterator.hasNext()) {
+                Long2ObjectMap.Entry<TimedList<T>> entry = iterator.next();
                 if (now - entry.getValue().tick > maxAge) {
-                    stale.add(entry.getKey());
+                    iterator.remove();
                 }
-            }
-            for (int i = 0; i < stale.size(); i++) {
-                scans.remove(stale.get(i));
             }
         }
 
-        private static void trimItemScans(Map<ItemScanKey, TimedItemRefs> scans, int maxSize) {
+        private static void trimItemScans(HashMap3D<TimedItemRefs> scans, int maxSize) {
             while (scans.size() > maxSize) {
-                ItemScanKey oldestKey = null;
+                long oldestKey = 0L;
                 long oldestTick = Long.MAX_VALUE;
-                for (Map.Entry<ItemScanKey, TimedItemRefs> entry : scans.entrySet()) {
+                boolean found = false;
+                for (Long2ObjectMap.Entry<TimedItemRefs> entry : scans.long2ObjectEntrySet()) {
                     if (entry.getValue().tick < oldestTick) {
                         oldestTick = entry.getValue().tick;
-                        oldestKey = entry.getKey();
+                        oldestKey = entry.getLongKey();
+                        found = true;
                     }
                 }
-                if (oldestKey == null) {
+                if (!found) {
                     return;
                 }
                 scans.remove(oldestKey);
             }
         }
 
-        private static <K, T> void trimTimedLists(Map<K, TimedList<T>> scans, int maxSize) {
+        private static <T> void trimTimedLists(Long2ObjectMap<TimedList<T>> scans, int maxSize) {
             while (scans.size() > maxSize) {
-                K oldestKey = null;
+                long oldestKey = 0L;
                 long oldestTick = Long.MAX_VALUE;
-                for (Map.Entry<K, TimedList<T>> entry : scans.entrySet()) {
+                boolean found = false;
+                for (Long2ObjectMap.Entry<TimedList<T>> entry : scans.long2ObjectEntrySet()) {
                     if (entry.getValue().tick < oldestTick) {
                         oldestTick = entry.getValue().tick;
-                        oldestKey = entry.getKey();
+                        oldestKey = entry.getLongKey();
+                        found = true;
                     }
                 }
-                if (oldestKey == null) {
+                if (!found) {
                     return;
                 }
                 scans.remove(oldestKey);
@@ -288,71 +320,21 @@ final class SootSpriteTargetCache {
         }
     }
 
-    private static final class ItemScanKey {
-        private final int chunkX;
-        private final int chunkZ;
-        private final int yBucket;
-        private final int horizontalRange;
-        private final int verticalRange;
-
-        private ItemScanKey(int chunkX, int chunkZ, int yBucket, int horizontalRange, int verticalRange) {
-            this.chunkX = chunkX;
-            this.chunkZ = chunkZ;
-            this.yBucket = yBucket;
-            this.horizontalRange = horizontalRange;
-            this.verticalRange = verticalRange;
-        }
-
-        static ItemScanKey forSprite(EntitySootSprite sprite, int horizontalRange, int verticalRange) {
-            int blockX = (int)Math.floor(sprite.posX);
-            int blockY = (int)Math.floor(sprite.posY);
-            int blockZ = (int)Math.floor(sprite.posZ);
-            return new ItemScanKey(blockX >> 4, blockZ >> 4, blockY >> 4, horizontalRange, verticalRange);
-        }
-
-        AxisAlignedBB createBounds(int horizontalRange, int verticalRange) {
-            int minX = this.chunkX * 16 - horizontalRange;
-            int maxX = this.chunkX * 16 + 16 + horizontalRange;
-            int minY = this.yBucket * 16 - verticalRange;
-            int maxY = this.yBucket * 16 + 16 + verticalRange;
-            int minZ = this.chunkZ * 16 - horizontalRange;
-            int maxZ = this.chunkZ * 16 + 16 + horizontalRange;
-            return AxisAlignedBB.getBoundingBox(minX, minY, minZ, maxX, maxY, maxZ);
-        }
-
-        @Override
-        public boolean equals(Object obj) {
-            if (this == obj) {
-                return true;
-            }
-            if (!(obj instanceof ItemScanKey)) {
-                return false;
-            }
-            ItemScanKey other = (ItemScanKey)obj;
-            return this.chunkX == other.chunkX
-                    && this.chunkZ == other.chunkZ
-                    && this.yBucket == other.yBucket
-                    && this.horizontalRange == other.horizontalRange
-                    && this.verticalRange == other.verticalRange;
-        }
-
-        @Override
-        public int hashCode() {
-            int result = this.chunkX;
-            result = 31 * result + this.chunkZ;
-            result = 31 * result + this.yBucket;
-            result = 31 * result + this.horizontalRange;
-            result = 31 * result + this.verticalRange;
-            return result;
-        }
-    }
-
     private static final class TimedItemRefs {
         private final long tick;
+        private final int horizontalRange;
+        private final int verticalRange;
         private final List<WeakReference<EntityItem>> entries;
 
-        private TimedItemRefs(long tick, List<WeakReference<EntityItem>> entries) {
+        private TimedItemRefs(
+                long tick,
+                int horizontalRange,
+                int verticalRange,
+                List<WeakReference<EntityItem>> entries
+        ) {
             this.tick = tick;
+            this.horizontalRange = horizontalRange;
+            this.verticalRange = verticalRange;
             this.entries = entries == null ? Collections.<WeakReference<EntityItem>>emptyList() : entries;
         }
     }

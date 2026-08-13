@@ -1,24 +1,19 @@
 package com.voidsrift.riftflux.bubblewand;
 
+import com.voidsrift.riftflux.ModConfig;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraftforge.common.util.ForgeDirection;
 
 public final class TileEntityBubble extends TileEntity {
-    private static final int LIFETIME = 1200;
-
     private int age;
-    private float previousScale = 0.1F;
-    private float scale = 0.1F;
 
     @Override
     public void updateEntity() {
         if (this.worldObj == null) {
             return;
         }
-        if (this.worldObj.isRemote) {
-            this.previousScale = this.scale;
-            this.scale = Math.min(1.0F, this.scale + 0.001F + (1.0F - this.scale) * 0.4F);
+        if (this.worldObj.isRemote || this.worldObj.getBlockMetadata(this.xCoord, this.yCoord, this.zCoord) != 0) {
             return;
         }
 
@@ -35,13 +30,10 @@ public final class TileEntityBubble extends TileEntity {
                 }
             }
         }
-        if (this.age > LIFETIME && this.worldObj.rand.nextInt(500) == 0) {
+        int lifetime = Math.max(1, Math.round(ModConfig.bubbleWandStasisBlockLifetimeSeconds * 20.0F));
+        if (this.age >= lifetime) {
             BlockBubble.breakBubble(this.worldObj, this.xCoord, this.yCoord, this.zCoord);
         }
-    }
-
-    public float getScale(float partialTicks) {
-        return this.previousScale + (this.scale - this.previousScale) * partialTicks;
     }
 
     @Override

@@ -269,12 +269,9 @@ public class ClientProxy extends CommonProxy {
         if (ModConfig.disableChromatiCraftItemFabricator && Loader.isModLoaded("ChromatiCraft")) {
             MinecraftForge.EVENT_BUS.register(new ChromatiCraftItemFabricatorTooltipHandler());
         }
-        MinecraftForge.EVENT_BUS.register(new MovementSpeedFovLimitHandler());
         PetKnockdownTimeoutRenderer.bootstrap();
         PetKnockdownDizzyStarRenderer.bootstrap();
         PetTeleportEffectRenderer.bootstrap();
-        MinecraftForge.EVENT_BUS.register(new UniversalDurabilityTooltipHandler());
-        MinecraftForge.EVENT_BUS.register(new RiftExplorerSlingshotAmmoTooltipHandler());
         MinecraftForge.EVENT_BUS.register(new IceRodPlacementPreviewRenderer());
         com.voidsrift.riftflux.geostrata.client.GeoStrataDecoGenTextureEvents.bootstrap();
         SparklestoneContent.initClient();

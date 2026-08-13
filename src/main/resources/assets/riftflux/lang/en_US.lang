@@ -23,7 +23,7 @@ item.glintrune_12.name=Brown Rune
 item.glintrune_13.name=Green Rune
 item.glintrune_14.name=Red Rune
 item.glintrune_15.name=Black Rune
-item.glintrune_16.name=Null Rune
+item.glintrune_16.name=Blank Rune
 tooltip.riftflux.glintrune=The rune glints with an enchanting sparkle
 
 tile.glow_carpet.name=Glow Carpet

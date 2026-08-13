@@ -19,6 +19,13 @@ import java.util.WeakHashMap;
  */
 public class RFPlantContext {
 
+    private static final ThreadLocal<int[]> ITEM_BLOCK_PLACEMENT_DEPTH = new ThreadLocal<int[]>() {
+        @Override
+        protected int[] initialValue() {
+            return new int[1];
+        }
+    };
+
     // ------------------------------------------------------------------------
     // Optional: worldgen / bonemeal flags (if you already use these elsewhere)
     // ------------------------------------------------------------------------
@@ -41,18 +48,20 @@ public class RFPlantContext {
         return worldGenDepth > 0;
     }
 
-    /** True while a plant placement check is being made by ItemBlock. */
-    public static boolean isItemBlockPlacementCall() {
-        StackTraceElement[] stack = Thread.currentThread().getStackTrace();
-        for (int i = 3; i < stack.length; i++) {
-            String className = stack[i].getClassName();
-            if (className.startsWith("net.minecraft.item.ItemBlock")
-                    || className.endsWith(".ItemBlock")
-                    || className.contains("ItemBlock")) {
-                return true;
-            }
+    public static void beginItemBlockPlacement() {
+        ITEM_BLOCK_PLACEMENT_DEPTH.get()[0]++;
+    }
+
+    public static void endItemBlockPlacement() {
+        int[] depth = ITEM_BLOCK_PLACEMENT_DEPTH.get();
+        if (depth[0] > 0) {
+            depth[0]--;
         }
-        return false;
+    }
+
+    /** True while ItemBlock or ItemDoublePlant is handling a placement. */
+    public static boolean isItemBlockPlacementCall() {
+        return ITEM_BLOCK_PLACEMENT_DEPTH.get()[0] > 0;
     }
 
     public static boolean hasSolidSupportBelow(World world, int x, int y, int z) {

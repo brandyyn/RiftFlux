@@ -15,7 +15,6 @@ import net.minecraft.init.Items;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemFood;
 import net.minecraft.item.ItemStack;
-import net.minecraftforge.common.MinecraftForge;
 import software.bernie.geckolib3.GeckoLib;
 import software.bernie.geckolib3.particles.BedrockLibrary;
 
@@ -34,7 +33,6 @@ public final class DucklingContent {
     private static boolean preInited;
     private static boolean initialized;
     private static boolean clientInited;
-    private static boolean eventHandlersRegistered;
 
     private DucklingContent() {
     }
@@ -91,7 +89,6 @@ public final class DucklingContent {
         }
 
         registerRecipes();
-        registerEventHandlers();
     }
 
     public static void initClient() {
@@ -148,14 +145,6 @@ public final class DucklingContent {
                 'E', duckEgg);
 
         GameRegistry.addShapelessRecipe(new ItemStack(Items.pumpkin_pie), Blocks.pumpkin, Items.sugar, duckEgg);
-    }
-
-    private static void registerEventHandlers() {
-        if (eventHandlersRegistered) {
-            return;
-        }
-        eventHandlersRegistered = true;
-        MinecraftForge.EVENT_BUS.register(new SootSpriteEvents());
     }
 
     private static void initializeGeckoLibClient() {

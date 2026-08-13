@@ -4,6 +4,8 @@ import com.attributestudios.wolfarmor.entity.passive.WolfArmorCarrier;
 import com.attributestudios.wolfarmor.item.ItemWolfArmor;
 import com.voidsrift.riftflux.ModConfig;
 import com.voidsrift.riftflux.pets.ItemPetOcarina;
+import com.voidsrift.riftflux.pets.PetKnockdown;
+import com.voidsrift.riftflux.pets.GhostPetEvents;
 import com.voidsrift.riftflux.riftflux;
 import com.voidsrift.riftflux.mixin.accessor.wolfarmor.EntityTameableAccessor;
 import cpw.mods.fml.common.eventhandler.Event;
@@ -27,10 +29,27 @@ public final class WolfArmourStorageEvents {
 
         EntityWolf wolf = (EntityWolf) event.target;
         EntityPlayer player = event.entityPlayer;
+        ItemStack held = player.getHeldItem();
+        if (GhostPetEvents.ownsInteraction(wolf, held)) {
+            // GhostPetEvents owns rune recoloring and transformation interactions.
+            return;
+        }
         if (!wolf.isTamed() || !wolf.func_152114_e(player) || wolf.isChild()) {
             return;
         }
-        ItemStack held = player.getHeldItem();
+
+        if (PetKnockdown.isKnockedDown(wolf)) {
+            if (!player.isSneaking()) {
+                return;
+            }
+
+            event.setCanceled(true);
+            if (!wolf.worldObj.isRemote) {
+                openInventory(player, wolf);
+            }
+            return;
+        }
+
         if (ModConfig.enablePetRosterSystem
                 && (held != null && held.getItem() instanceof ItemPetOcarina
                 || held == null && player.isSneaking())) {
@@ -74,6 +93,10 @@ public final class WolfArmourStorageEvents {
             return;
         }
 
+        openInventory(player, wolf);
+    }
+
+    private static void openInventory(EntityPlayer player, EntityWolf wolf) {
         player.openGui(
                 riftflux.instance,
                 WolfArmourStorageContent.GUI_ID,

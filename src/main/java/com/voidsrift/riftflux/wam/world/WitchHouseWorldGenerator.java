@@ -1,6 +1,8 @@
 package com.voidsrift.riftflux.wam.world;
 
 import com.voidsrift.riftflux.ModConfig;
+import com.gtnewhorizon.gtnhlib.datastructs.space.HashSet2D;
+import com.gtnewhorizon.gtnhlib.space.XZAddressable;
 import com.voidsrift.riftflux.wam.WAMMobFactory;
 import com.voidsrift.riftflux.wheatfield.BlockWheatfieldBarley;
 import com.voidsrift.riftflux.wheatfield.WheatfieldContent;
@@ -31,11 +33,9 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Random;
-import java.util.Set;
 
 public class WitchHouseWorldGenerator implements IWorldGenerator {
     private static final String TEMPLATE_RESOURCE = "/assets/riftflux/data/wam/witch_house_template.tsv";
@@ -1227,7 +1227,7 @@ public class WitchHouseWorldGenerator implements IWorldGenerator {
         private static final String NAME = "riftflux_witch_houses";
         private static final String TAG_PLACEMENTS = "Placements";
 
-        private final Set<String> placements = new HashSet<String>();
+        private final HashSet2D placements = new HashSet2D();
 
         private WitchHousePlacementData(String name) {
             super(name);
@@ -1253,10 +1253,9 @@ public class WitchHouseWorldGenerator implements IWorldGenerator {
                 return false;
             }
 
-            for (String entry : data.placements) {
-                int[] coords = parse(entry);
-                long dx = (long) coords[0] - x;
-                long dz = (long) coords[1] - z;
+            for (XZAddressable placement : data.placements.fastEntryIterable()) {
+                long dx = (long) placement.getX() - x;
+                long dz = (long) placement.getZ() - z;
                 if (dx * dx + dz * dz < minDistanceSq) {
                     return true;
                 }
@@ -1269,7 +1268,7 @@ public class WitchHouseWorldGenerator implements IWorldGenerator {
             if (data == null) {
                 return;
             }
-            if (data.placements.add(key(x, z))) {
+            if (data.placements.add(x, z)) {
                 data.markDirty();
             }
         }
@@ -1281,7 +1280,8 @@ public class WitchHouseWorldGenerator implements IWorldGenerator {
             for (int i = 0; i < list.tagCount(); i++) {
                 String entry = list.getStringTagAt(i);
                 if (entry != null && !entry.isEmpty()) {
-                    placements.add(entry);
+                    int[] position = parse(entry);
+                    placements.add(position[0], position[1]);
                 }
             }
         }
@@ -1289,8 +1289,8 @@ public class WitchHouseWorldGenerator implements IWorldGenerator {
         @Override
         public void writeToNBT(NBTTagCompound tag) {
             NBTTagList list = new NBTTagList();
-            for (String entry : placements) {
-                list.appendTag(new NBTTagString(entry));
+            for (XZAddressable placement : placements.fastEntryIterable()) {
+                list.appendTag(new NBTTagString(key(placement.getX(), placement.getZ())));
             }
             tag.setTag(TAG_PLACEMENTS, list);
         }

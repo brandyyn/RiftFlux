@@ -18,11 +18,24 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(ItemBlock.class)
 public abstract class MixinItemBlock_PlayerPlacedBushMarker {
 
+    @Inject(method = "onItemUse", at = @At("HEAD"), require = 0)
+    private void riftflux$beginPlacement(ItemStack stack, EntityPlayer player, World world,
+                                         int x, int y, int z, int side,
+                                         float hitX, float hitY, float hitZ,
+                                         CallbackInfoReturnable<Boolean> cir) {
+        if (ModConfig.allowPlantsOnAnyBlock) {
+            RFPlantContext.beginItemBlockPlacement();
+        }
+    }
+
     @Inject(method = "onItemUse", at = @At("RETURN"), require = 0)
     private void riftflux$markPlacedBush(ItemStack stack, EntityPlayer player, World world,
                                          int x, int y, int z, int side,
                                          float hitX, float hitY, float hitZ,
                                          CallbackInfoReturnable<Boolean> cir) {
+        if (ModConfig.allowPlantsOnAnyBlock) {
+            RFPlantContext.endItemBlockPlacement();
+        }
         if (!Boolean.TRUE.equals(cir.getReturnValue())) {
             return;
         }

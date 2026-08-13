@@ -64,6 +64,7 @@ public class RFEarlyMixins implements IFMLLoadingPlugin, IEarlyMixinLoader {
             mixins.add("early.MixinSlotCrafting_GravestoneChisel");
             if (cpw.mods.fml.relauncher.FMLLaunchHandler.side() == cpw.mods.fml.relauncher.Side.CLIENT) {
                 mixins.add("early.MixinRendererLivingEntity_GhostPets");
+                mixins.add("early.MixinModelRenderer_GhostPetPivots");
             }
         }
         if (hasClass("Reika.ChromatiCraft.Block.BlockDecoPlant")) {
@@ -191,6 +192,7 @@ public class RFEarlyMixins implements IFMLLoadingPlugin, IEarlyMixinLoader {
             mixins.add("early.MixinEntityLivingBase_PetInvincibility");
         }
         mixins.add("early.MixinEntity_PetKnockdownMovement");
+        mixins.add("early.MixinEntityLivingBase_PlayerAttackDismount");
         mixins.add("early.MixinEntity_TntCarry");
         mixins.add("early.MixinEntityTNTPrimed_TntCarryInteraction");
         mixins.add("early.MixinEntityLivingBase_PetKnockdown");
@@ -639,7 +641,7 @@ public class RFEarlyMixins implements IFMLLoadingPlugin, IEarlyMixinLoader {
             if (ModConfig.enableChatSelectionCopy) {
                 mixins.add("early.MixinGuiChat_ChatSelection");
             }
-            if (ModConfig.enableTerraModule) {
+            if (ModConfig.enableTerraModule || ModConfig.enableInvasionModule) {
                 mixins.add("early.MixinGuiIngame_EyeBossBarColor");
             }
             if (ModConfig.enableCelestialEventTextures || ModConfig.enablePostProcessing) {

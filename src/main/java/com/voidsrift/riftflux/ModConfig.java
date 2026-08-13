@@ -36,6 +36,12 @@ public class ModConfig {
     private static final String WOLF_ARMOUR_STORAGE_CATEGORY = "WolfArmourStorage";
     private static final String ISOMETRIC_PHOTO_MODE_CATEGORY = "Isometric Photo Mode";
     private static final String CHRONOS_CATEGORY = "chronos";
+    private static final String DIMENSION_TRANSITIONS_CATEGORY = "dimension transitions";
+    private static final String[] DEFAULT_DIMENSION_TRANSITION_ROUTES = {
+            "0|DOWN|-10|-1|255|EQUIVALENT",
+            "-1|UP|255|0|255|EQUIVALENT"
+    };
+    private static final String[] NO_DIMENSION_TRANSITION_ACCESS_RULES = new String[0];
     private static final String[] DEFAULT_MOB_SPAWN_WHITELIST = new String[]{
             "riftflux.DemonEye|300|1-3|0",
             "riftflux.Cyclops|77|1|0",
@@ -86,6 +92,17 @@ public class ModConfig {
     public static boolean enableConfigHotReload;
     public static boolean keepMountWhenTeleporting;
     public static boolean alwaysEatWhenFull;
+    public static boolean dimensionTransitionsEnabled;
+    public static int dimensionTransitionCheckIntervalTicks;
+    public static int dimensionTransitionSafeSearchRadius;
+    public static int dimensionTransitionSafeSearchVerticalDepth;
+    public static int dimensionTransitionCooldownTicks;
+    public static int dimensionTransitionFailedSearchRetryTicks;
+    public static int dimensionTransitionSafeLocationCacheSize;
+    public static boolean dimensionTransitionFallbackToWorldSpawn;
+    public static String[] dimensionTransitionRoutes;
+    public static String[] dimensionTransitionRequiredInventoryItems;
+    public static String[] dimensionTransitionRequiredAcquiredItems;
     private static final int VANILLA_POTION_ID_SLOWNESS = 2;
     private static final int VANILLA_POTION_ID_CONFUSION = 9;
     private static final int VANILLA_POTION_ID_REGENERATION = 10;
@@ -743,8 +760,12 @@ public class ModConfig {
     public static boolean invasionFinalWaveEnabled;
     public static int invasionFinalWaveNumber;
     public static int invasionVoidWyrmWaveNumber;
+    public static float invasionVoidWyrmHealth;
     public static String invasionVoidWyrmActivationItem;
     public static String[] invasionVoidWyrmDrops;
+    public static String[] damageProtectedEntityIds;
+    public static String[] protectedEntityDamageSourceBlacklist;
+    public static String[] protectedEntityDamageSourceWhitelist;
     public static boolean invasionEndsWhenNoPlayersAlive;
     public static int[] invasionActivationDimensionWhitelist;
     public static int[] invasionActivationDimensionBlacklist;
@@ -1189,6 +1210,15 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
     public static boolean bubbleWandBlowMobsBack;
     public static boolean bubbleWandInfiniteUses;
     public static int bubbleWandStasisEnchantmentId;
+    public static int bubbleWandDurability;
+    public static int bubbleWandStasisDurabilityCost;
+    public static float bubbleWandStasisBlockLifetimeSeconds;
+    public static float bubbleWandStasisSpawnDistance;
+    public static boolean bubbleWandStasisPlacementPreviewEnabled;
+    public static boolean bubbleWandStasisUseLegendGearMana;
+    public static float bubbleWandStasisLegendGearManaCost;
+    public static boolean bubbleBlocksDropWhenBroken;
+    public static boolean bubbleBlocksRequireSilkTouch;
     public static boolean enableBookPiles;
     public static float bookPileEnchantingPowerPerBook;
 
@@ -1608,6 +1638,8 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
     public static boolean invincibleOwnedAllMobs;
 
     public static boolean invincibleRideableEntities;
+    public static boolean dismountMobsWhenAttackedByPlayer;
+    public static String[] playerAttackDismountMobBlacklist;
 
     public static boolean enablePetKnockdownSystem;
     public static boolean petKnockdownAllOwnedMobs;
@@ -1639,6 +1671,7 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
     public static int petDefaultWanderRadius;
     public static boolean petTeleportRequiresLinkedOcarina;
     public static boolean allowPetRosterRenaming;
+    public static boolean notifyOwnerWhenPetDies;
     public static String[] petRosterWhitelist;
     public static String[] petRosterBlacklist;
     public static boolean showEntityNameTagBackground;
@@ -1987,9 +2020,101 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
         return property.getInt(defaultValue);
     }
 
+    private static void syncDimensionTransitionConfig() {
+        dimensionTransitionsEnabled = config.getBoolean(
+                "Enabled",
+                DIMENSION_TRANSITIONS_CATEGORY,
+                true,
+                "Enable configurable drop/climb dimension transitions. Checks are server-only and indexed by source dimension."
+        );
+        dimensionTransitionCheckIntervalTicks = config.getInt(
+                "CheckIntervalTicks",
+                DIMENSION_TRANSITIONS_CATEGORY,
+                3,
+                1,
+                1200,
+                "How often active dimensions check player height. 1 checks every tick; default 3 checks every 0.15 seconds. Higher values reduce checks but can delay or miss very brief threshold crossings."
+        );
+        dimensionTransitionSafeSearchRadius = config.getInt(
+                "SafeSearchRadius",
+                DIMENSION_TRANSITIONS_CATEGORY,
+                32,
+                0,
+                256,
+                "Horizontal block radius searched for a safe surface. Larger values can generate more destination chunks during a transition."
+        );
+        dimensionTransitionSafeSearchVerticalDepth = config.getInt(
+                "SafeSearchVerticalDepth",
+                DIMENSION_TRANSITIONS_CATEGORY,
+                32,
+                1,
+                256,
+                "Maximum distance searched downward from each column's surface or configured arrival height."
+        );
+        dimensionTransitionCooldownTicks = config.getInt(
+                "TransitionCooldownTicks",
+                DIMENSION_TRANSITIONS_CATEGORY,
+                20,
+                1,
+                1200,
+                "Cooldown after a successful transition. Prevents linked boundaries from immediately retriggering."
+        );
+        dimensionTransitionFailedSearchRetryTicks = config.getInt(
+                "FailedSearchRetryTicks",
+                DIMENSION_TRANSITIONS_CATEGORY,
+                100,
+                20,
+                6000,
+                "Delay before retrying a route when no safe destination was found. Prevents repeated expensive searches."
+        );
+        dimensionTransitionSafeLocationCacheSize = config.getInt(
+                "SafeLocationCacheSizePerRoute",
+                DIMENSION_TRANSITIONS_CATEGORY,
+                512,
+                0,
+                8192,
+                "Maximum cached destination anchors per route. Cached positions are revalidated before use. Set to 0 to disable."
+        );
+        dimensionTransitionFallbackToWorldSpawn = config.getBoolean(
+                "FallbackToWorldSpawn",
+                DIMENSION_TRANSITIONS_CATEGORY,
+                true,
+                "If an equivalent/exact destination has no safe surface in range, search around destination world spawn. This handles empty or void terrain without creating blocks."
+        );
+        dimensionTransitionRoutes = config.getStringList(
+                "Routes",
+                DIMENSION_TRANSITIONS_CATEGORY,
+                DEFAULT_DIMENSION_TRANSITION_ROUTES,
+                "Dimension transition routes. Format: sourceDimension|UP/DOWN|triggerY|destinationDimension|arrivalY|coordinateMode. "
+                        + "UP only triggers while ascending; DOWN only while descending. coordinateMode: EQUIVALENT (portal movement-factor scaling), "
+                        + "EXACT, BED_THEN_WORLD_SPAWN, or WORLD_SPAWN. Spawn modes use their safe bed/spawn Y and ignore arrivalY. "
+                        + "First matching route wins. Defaults: Overworld void -> Nether roof, Nether ceiling -> Overworld surface."
+        );
+        String accessRuleFormat = "Format: sourceDimension|modid:item[@metadata]|missingAction|fallbackDimension|arrivalY. "
+                + "missingAction: NO_TELEPORT, BED_THEN_WORLD_SPAWN, WORLD_SPAWN, EXACT, or EQUIVALENT. "
+                + "Fallback dimension/arrival Y are ignored by NO_TELEPORT; arrival Y is ignored by spawn actions.";
+        dimensionTransitionRequiredInventoryItems = config.getStringList(
+                "RequiredInventoryItems",
+                DIMENSION_TRANSITIONS_CATEGORY,
+                NO_DIMENSION_TRANSITION_ACCESS_RULES,
+                "Per-source-dimension items that must currently exist in main inventory or armor. "
+                        + accessRuleFormat + " Example: 0|minecraft:ender_pearl|BED_THEN_WORLD_SPAWN|0|0. "
+                        + "Blank means zero inventory checks."
+        );
+        dimensionTransitionRequiredAcquiredItems = config.getStringList(
+                "RequiredAcquiredItems",
+                DIMENSION_TRANSITIONS_CATEGORY,
+                NO_DIMENSION_TRANSITION_ACCESS_RULES,
+                "Per-source-dimension permanent unlocks. Holding or crafting the item once records an unlock in persisted player NBT. "
+                        + accessRuleFormat + " Example: 1|minecraft:dragon_egg|NO_TELEPORT|0|0. "
+                        + "Blank means zero acquisition tracking."
+        );
+    }
+
     public static void syncConfig(){
         DiversityConfig.sync(config);
-        DimensionTransitionConfig.sync(config);
+        syncDimensionTransitionConfig();
+        DimensionTransitionConfig.rebuild();
         syncBetterStorageConfig();
         enableConfigHotReload = config.getBoolean(
                 "EnableConfigHotReload",
@@ -8156,6 +8281,7 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 "Master switch for integrated Invasion content. Requires restart."
         );
         registerInvasionConfigSchema();
+        registerEntityDamageProtectionConfigSchema();
 
         xaeroMinimapImmediateWaypointDelete = config.getBoolean(
                 "ImmediateWaypointDelete",
@@ -9167,6 +9293,79 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 "Numeric ID for the Bubble Blower's Stasis enchantment. Requires restart."
         );
 
+        bubbleWandDurability = config.getInt(
+                "BubbleWandDurability",
+                "supplementaries",
+                250,
+                1,
+                32767,
+                "Maximum soap charges stored by a Bubble Blower. Requires restart."
+        );
+
+        bubbleWandStasisDurabilityCost = config.getInt(
+                "BubbleWandStasisDurabilityCost",
+                "supplementaries",
+                5,
+                0,
+                32767,
+                "Soap charges consumed whenever a Stasis Bubble Blower places a bubble block."
+        );
+
+        bubbleWandStasisBlockLifetimeSeconds = config.getFloat(
+                "BubbleWandStasisBlockLifetimeSeconds",
+                "supplementaries",
+                60.0F,
+                0.05F,
+                3600.0F,
+                "How long bubble blocks placed by a Stasis Bubble Blower remain before disappearing."
+        );
+
+        bubbleWandStasisSpawnDistance = config.getFloat(
+                "BubbleWandStasisSpawnDistance",
+                "supplementaries",
+                3.0F,
+                1.0F,
+                16.0F,
+                "Distance where a Stasis Bubble Blower places a bubble when aiming into empty air."
+        );
+
+        bubbleWandStasisPlacementPreviewEnabled = config.getBoolean(
+                "BubbleWandStasisPlacementPreviewEnabled",
+                "supplementaries",
+                true,
+                "Show an Ice Rod-style preview for the Stasis Bubble Blower's target position."
+        );
+
+        bubbleWandStasisUseLegendGearMana = config.getBoolean(
+                "BubbleWandStasisUseLegendGearMana",
+                "supplementaries",
+                true,
+                "Consume LegendGear mana when a Stasis Bubble Blower places a bubble block."
+        );
+
+        bubbleWandStasisLegendGearManaCost = config.getFloat(
+                "BubbleWandStasisLegendGearManaCost",
+                "supplementaries",
+                0.25F,
+                0.0F,
+                40.0F,
+                "LegendGear mana consumed per Stasis bubble placement. 1.0 = half a mana star."
+        );
+
+        bubbleBlocksDropWhenBroken = config.getBoolean(
+                "BubbleBlocksDropWhenBroken",
+                "supplementaries",
+                true,
+                "Allow broken bubble blocks to drop as placeable, permanent bubble-block items."
+        );
+
+        bubbleBlocksRequireSilkTouch = config.getBoolean(
+                "BubbleBlocksRequireSilkTouch",
+                "supplementaries",
+                true,
+                "Require Silk Touch for bubble blocks to drop themselves when drops are enabled."
+        );
+
         enableBookPiles = config.getBoolean(
                 "EnableBookPiles",
                 "supplementaries",
@@ -10086,6 +10285,23 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 "If true, any entity currently being ridden by a player is completely invincible."
         );
 
+        dismountMobsWhenAttackedByPlayer = config.getBoolean(
+                "dismountMobsWhenAttackedByPlayer",
+                "general",
+                true,
+                "If true, attacking a mounted mob as a player dismounts it before damage or pet protection is processed. " +
+                        "Applies to Appa seats, boats, minecarts, and modded mounts. Players are never forcibly dismounted by this option."
+        );
+
+        playerAttackDismountMobBlacklist = config.getStringList(
+                "playerAttackDismountMobBlacklist",
+                "general",
+                new String[0],
+                "Mounted mobs that should not be dismounted when attacked by a player. " +
+                        "Accepts registered entity ids, simple class names, or full class names. " +
+                        "Examples: Pig, EntityHorse, net.minecraft.entity.passive.EntityWolf."
+        );
+
         enablePetKnockdownSystem = config.getBoolean(
                 "enablePetKnockdownSystem",
                 "pets",
@@ -10132,6 +10348,13 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 "pets",
                 true,
                 "Allow owners to rename pets for free from the Pet Roster name field."
+        );
+
+        notifyOwnerWhenPetDies = config.getBoolean(
+                "notifyOwnerWhenPetDies",
+                "pets",
+                true,
+                "Send the owner a chat notification with coordinates and dimension when a tracked pet dies."
         );
 
         petKnockdownAllOwnedMobs = config.getBoolean(
@@ -11105,6 +11328,9 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
         invasionVoidWyrmWaveNumber = config.getInt(
                 "void-god-final-wave-number", category, 100, 1, Integer.MAX_VALUE,
                 "Final wave for wish-item invasions. The Void God of the Cosmic Wish spawns on this wave and its death ends the invasion.");
+        invasionVoidWyrmHealth = config.getFloat(
+                "void-god-health", category, 2000.0F, 1.0F, 1000000.0F,
+                "Maximum health of the Void God of the Cosmic Wish and its shared multipart health pool.");
         invasionVoidWyrmActivationItem = config.getString(
                 "void-god-activation-item", category, "legendgear:magicRing@10",
                 "Item consumed by the Rift Nexus to start a wave-1 invasion that may continue past the Destroyer to the Void God. Syntax: modid:item or modid:item@metadata. Default is LegendGear's Wish Ring.");
@@ -11405,7 +11631,8 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
         config.get(category, "GeneratePlayerGraves", true, "Enable or disable grave generation when players die.");
         config.get(category, "GenerateVillagerGraves", false, "Enable or disable grave generation when villagers die.");
         config.get(category, "GeneratePetGraves", true, "Enable or disable grave generation when pets such as dogs, cats, and horses die.");
-        config.get(category, "GhostPetRevivalChance", 5.0D, "Chance in percent that a pet revived at a Necromancy or Demon Altar returns as a translucent light-blue ghost with a cyan model-shaped glow. Set to 0 to disable new ghost pets.", 0.0D, 100.0D);
+        config.get(category, "GhostPetRevivalChance", 33.0D, "Chance in percent that a pet revived at a Necromancy or Demon Altar returns as a translucent light-blue ghost with a configurable model-shaped glow. Set to 0 to disable new ghost pets.", 0.0D, 100.0D);
+        config.get(category, "GhostPetTransformationItems", new String[]{"riftflux:itemMagicPowder"}, "Registry names of items that turn a ghost pet back into its normal non-ghost form when right-clicked. One item is consumed outside creative mode. Empty disables transformation.");
         config.get(category, "GenerateGravesInLava", true, "Enable or disable grave generation when an entity dies in lava.");
         config.get(category, "GenerateSwordGraves", true, "Allows one sword from the player's inventory to be used as their gravestone when they die.");
         config.get(category, "ConvertGrassToDirtBelowGraves", false, "Convert grass and mycelium directly beneath a newly placed or generated gravestone into dirt. Disable to preserve the original ground block.");
@@ -11766,6 +11993,28 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
             unique.add(entry);
         }
         return unique.toArray(new String[unique.size()]);
+    }
+
+    /** Registers damage-source filtering shared by any configured living entity. */
+    private static void registerEntityDamageProtectionConfigSchema() {
+        final String category = "entity-damage-protection";
+
+        damageProtectedEntityIds = config.getStringList(
+                "protected-entities", category,
+                new String[]{
+                        "riftflux.VoidGodCosmicWish",
+                        "riftflux.EyeOfCthulhu",
+                        "riftflux.DestroyerHead"
+                },
+                "Registered entity IDs whose incoming damage is filtered by this category. Any living mob or boss may be added.");
+        protectedEntityDamageSourceBlacklist = config.getStringList(
+                "damage-source-blacklist", category, new String[]{"pylon"},
+                "DamageSource damageType values that cannot damage protected entities. Blacklist takes precedence over whitelist. "
+                        + "The default 'pylon' is ChromatiCraft pylon damage.");
+        protectedEntityDamageSourceWhitelist = config.getStringList(
+                "damage-source-whitelist", category, new String[0],
+                "DamageSource damageType values allowed to damage protected entities. Empty allows every source not blacklisted; "
+                        + "when populated, every unlisted source is blocked.");
     }
 
     private static void parseCelestialStarColorWeights(String[] entries) {

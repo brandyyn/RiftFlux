@@ -1,6 +1,7 @@
 package com.voidsrift.riftflux.pumpkinpastures;
 
 import com.voidsrift.riftflux.ModConfig;
+import com.gtnewhorizon.gtnhlib.eventbus.EventBusSubscriber;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.projectile.EntityArrow;
@@ -17,9 +18,14 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
 
-public class PumpkinPasturesEvents {
+@EventBusSubscriber
+public final class PumpkinPasturesEvents {
+
+    private PumpkinPasturesEvents() {
+    }
+
     @SubscribeEvent
-    public void onSkeletonArrowHurt(LivingHurtEvent event) {
+    public static void onSkeletonArrowHurt(LivingHurtEvent event) {
         if (event == null || event.source == null || event.entityLiving == null) {
             return;
         }
@@ -35,7 +41,7 @@ public class PumpkinPasturesEvents {
     }
 
     @SubscribeEvent
-    public void onHarvestDrops(BlockEvent.HarvestDropsEvent event) {
+    public static void onHarvestDrops(BlockEvent.HarvestDropsEvent event) {
         if (event == null || event.world == null || event.world.isRemote || event.harvester == null || event.block == null) {
             return;
         }
@@ -45,8 +51,8 @@ public class PumpkinPasturesEvents {
         }
 
         List<ItemStack> smeltedDrops = new ArrayList<ItemStack>(event.drops.size());
-        int fortuneMultiplier = this.shouldApplyFortuneAfterAutoSmelt(event)
-                ? this.getFortuneMultiplier(event.fortuneLevel, event.world.rand)
+        int fortuneMultiplier = shouldApplyFortuneAfterAutoSmelt(event)
+                ? getFortuneMultiplier(event.fortuneLevel, event.world.rand)
                 : 1;
         boolean changed = false;
         for (ItemStack drop : event.drops) {
@@ -99,7 +105,7 @@ public class PumpkinPasturesEvents {
         return false;
     }
 
-    private boolean shouldApplyFortuneAfterAutoSmelt(BlockEvent.HarvestDropsEvent event) {
+    private static boolean shouldApplyFortuneAfterAutoSmelt(BlockEvent.HarvestDropsEvent event) {
         if (event == null || event.fortuneLevel <= 0 || event.block == null) {
             return false;
         }
@@ -119,7 +125,7 @@ public class PumpkinPasturesEvents {
         return false;
     }
 
-    private int getFortuneMultiplier(int fortuneLevel, Random random) {
+    private static int getFortuneMultiplier(int fortuneLevel, Random random) {
         if (fortuneLevel <= 0) {
             return 1;
         }
@@ -129,5 +135,10 @@ public class PumpkinPasturesEvents {
             multiplier = 0;
         }
         return multiplier + 1;
+    }
+
+    @EventBusSubscriber.Condition
+    public static boolean shouldRegister() {
+        return PumpkinPasturesContent.isEnabled();
     }
 }

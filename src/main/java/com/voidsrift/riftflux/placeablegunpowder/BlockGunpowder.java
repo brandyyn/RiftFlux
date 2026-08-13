@@ -21,22 +21,17 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.util.EnumFacing;
 import net.minecraft.util.IIcon;
-import net.minecraft.world.ChunkPosition;
 import net.minecraft.world.Explosion;
 import net.minecraft.world.IBlockAccess;
 import net.minecraft.world.World;
 import net.minecraftforge.event.ForgeEventFactory;
 
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.Random;
-import java.util.Set;
 
 public class BlockGunpowder extends Block {
 
     public static BlockGunpowder instance;
-
-    private final Set<ChunkPosition> neighboursToNotify = new HashSet<ChunkPosition>();
 
     @SideOnly(Side.CLIENT)
     private IIcon crossIcon;
@@ -101,14 +96,6 @@ public class BlockGunpowder extends Block {
         return World.doesBlockHaveSolidTopSurface(world, x, y - 1, z) || world.getBlock(x, y - 1, z) == Blocks.glowstone;
     }
 
-    private void sendNotifications(World world, int x, int y, int z) {
-        ArrayList<ChunkPosition> positions = new ArrayList<ChunkPosition>(this.neighboursToNotify);
-        this.neighboursToNotify.clear();
-        for (ChunkPosition position : positions) {
-            world.notifyBlocksOfNeighborChange(position.chunkPosX, position.chunkPosY, position.chunkPosZ, this);
-        }
-    }
-
     private void notifyNeighbours(World world, int x, int y, int z) {
         if (world.getBlock(x, y, z) != this) {
             return;
@@ -153,7 +140,6 @@ public class BlockGunpowder extends Block {
     public void onBlockAdded(World world, int x, int y, int z) {
         super.onBlockAdded(world, x, y, z);
         if (!world.isRemote) {
-            this.sendNotifications(world, x, y, z);
             world.notifyBlocksOfNeighborChange(x, y + 1, z, this);
             world.notifyBlocksOfNeighborChange(x, y - 1, z, this);
             this.notifyNeighbours(world, x - 1, y, z);
@@ -193,7 +179,6 @@ public class BlockGunpowder extends Block {
             world.notifyBlocksOfNeighborChange(x - 1, y, z, this);
             world.notifyBlocksOfNeighborChange(x, y, z + 1, this);
             world.notifyBlocksOfNeighborChange(x, y, z - 1, this);
-            this.sendNotifications(world, x, y, z);
             this.notifyNeighbours(world, x - 1, y, z);
             this.notifyNeighbours(world, x + 1, y, z);
             this.notifyNeighbours(world, x, y, z - 1);
@@ -225,7 +210,6 @@ public class BlockGunpowder extends Block {
     public void onNeighborBlockChange(World world, int x, int y, int z, Block block) {
         if (!world.isRemote) {
             if (this.canPlaceBlockAt(world, x, y, z)) {
-                this.sendNotifications(world, x, y, z);
             } else {
                 this.dropBlockAsItem(world, x, y, z, 0, 0);
                 world.setBlockToAir(x, y, z);

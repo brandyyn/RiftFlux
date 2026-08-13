@@ -1,19 +1,16 @@
 package com.voidsrift.riftflux.dimensiontransition;
 
+import com.voidsrift.riftflux.ModConfig;
 import cpw.mods.fml.common.FMLLog;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
-import net.minecraftforge.common.config.Configuration;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
 public final class DimensionTransitionConfig {
-    private static final String CATEGORY = "dimension transitions";
-    private static final String[] DEFAULT_ROUTES = {
-            "0|DOWN|-10|-1|255|EQUIVALENT",
-            "-1|UP|255|0|255|EQUIVALENT"
-    };
+    private static final DimensionTransitionAccessRule[] EMPTY_ACCESS_RULES =
+            new DimensionTransitionAccessRule[0];
     private static final RouteSet EMPTY_ROUTES = new RouteSet(
             new DimensionTransitionRoute[0],
             new DimensionTransitionRoute[0]
@@ -21,85 +18,25 @@ public final class DimensionTransitionConfig {
 
     private static volatile Int2ObjectOpenHashMap<RouteSet> routesByDimension =
             new Int2ObjectOpenHashMap<RouteSet>();
-
-    static boolean enabled;
-    static int safeSearchRadius;
-    static int safeSearchVerticalDepth;
-    static int transitionCooldownTicks;
-    static int failedSearchRetryTicks;
-    static int safeLocationCacheSize;
-    static boolean fallbackToWorldSpawn;
+    private static volatile Int2ObjectOpenHashMap<DimensionTransitionAccessRule[]> accessRulesByDimension =
+            new Int2ObjectOpenHashMap<DimensionTransitionAccessRule[]>();
+    private static volatile DimensionTransitionAccessRule[] acquisitionRules = EMPTY_ACCESS_RULES;
 
     private DimensionTransitionConfig() {
     }
 
-    public static void sync(Configuration config) {
-        enabled = config.getBoolean(
-                "Enabled",
-                CATEGORY,
-                true,
-                "Enable configurable drop/climb dimension transitions. Checks are server-only and indexed by source dimension."
-        );
-        safeSearchRadius = config.getInt(
-                "SafeSearchRadius",
-                CATEGORY,
-                32,
-                0,
-                256,
-                "Horizontal block radius searched for a safe surface. Larger values can generate more destination chunks during a transition."
-        );
-        safeSearchVerticalDepth = config.getInt(
-                "SafeSearchVerticalDepth",
-                CATEGORY,
-                32,
-                1,
-                256,
-                "Maximum distance searched downward from each column's surface or configured arrival height."
-        );
-        transitionCooldownTicks = config.getInt(
-                "TransitionCooldownTicks",
-                CATEGORY,
-                20,
-                1,
-                1200,
-                "Cooldown after a successful transition. Prevents linked boundaries from immediately retriggering."
-        );
-        failedSearchRetryTicks = config.getInt(
-                "FailedSearchRetryTicks",
-                CATEGORY,
-                100,
-                20,
-                6000,
-                "Delay before retrying a route when no safe destination was found. Prevents repeated expensive searches."
-        );
-        safeLocationCacheSize = config.getInt(
-                "SafeLocationCacheSizePerRoute",
-                CATEGORY,
-                512,
-                0,
-                8192,
-                "Maximum cached destination anchors per route. Cached positions are revalidated before use. Set to 0 to disable."
-        );
-        fallbackToWorldSpawn = config.getBoolean(
-                "FallbackToWorldSpawn",
-                CATEGORY,
-                true,
-                "If an equivalent/exact destination has no safe surface in range, search around destination world spawn. This handles empty or void terrain without creating blocks."
-        );
-
-        String[] entries = config.getStringList(
-                "Routes",
-                CATEGORY,
-                DEFAULT_ROUTES,
-                "Dimension transition routes. Format: sourceDimension|UP/DOWN|triggerY|destinationDimension|arrivalY|coordinateMode. "
-                        + "UP only triggers while ascending; DOWN only while descending. coordinateMode: EQUIVALENT (portal movement-factor scaling), "
-                        + "EXACT, BED_THEN_WORLD_SPAWN, or WORLD_SPAWN. Spawn modes use their safe bed/spawn Y and ignore arrivalY. "
-                        + "First matching route wins. Defaults: Overworld void -> Nether roof, Nether ceiling -> Overworld surface."
-        );
-
-        routesByDimension = enabled
-                ? parseRoutes(entries)
+    public static void rebuild() {
+        routesByDimension = ModConfig.dimensionTransitionsEnabled
+                ? parseRoutes(ModConfig.dimensionTransitionRoutes)
                 : new Int2ObjectOpenHashMap<RouteSet>();
+        ParsedAccessRules parsedAccessRules = ModConfig.dimensionTransitionsEnabled
+                ? parseAccessRules(
+                        ModConfig.dimensionTransitionRequiredInventoryItems,
+                        ModConfig.dimensionTransitionRequiredAcquiredItems
+                )
+                : ParsedAccessRules.EMPTY;
+        accessRulesByDimension = parsedAccessRules.byDimension;
+        acquisitionRules = parsedAccessRules.acquisitionRules;
         SafeDestinationCache.clear();
     }
 
@@ -107,6 +44,19 @@ public final class DimensionTransitionConfig {
         Int2ObjectOpenHashMap<RouteSet> publishedRoutes = routesByDimension;
         RouteSet routes = publishedRoutes.get(dimension);
         return routes == null ? EMPTY_ROUTES : routes;
+    }
+
+    static DimensionTransitionAccessRule[] getAccessRules(int dimension) {
+        DimensionTransitionAccessRule[] rules = accessRulesByDimension.get(dimension);
+        return rules == null ? EMPTY_ACCESS_RULES : rules;
+    }
+
+    static DimensionTransitionAccessRule[] getAcquisitionRules() {
+        return acquisitionRules;
+    }
+
+    static boolean hasAcquisitionRules() {
+        return acquisitionRules.length != 0;
     }
 
     private static Int2ObjectOpenHashMap<RouteSet> parseRoutes(String[] entries) {
@@ -168,6 +118,122 @@ public final class DimensionTransitionConfig {
         return parsed;
     }
 
+    private static ParsedAccessRules parseAccessRules(String[] inventoryEntries, String[] acquiredEntries) {
+        Int2ObjectOpenHashMap<List<DimensionTransitionAccessRule>> mutable =
+                new Int2ObjectOpenHashMap<List<DimensionTransitionAccessRule>>();
+        List<DimensionTransitionAccessRule> acquired = new ArrayList<DimensionTransitionAccessRule>();
+        int fallbackRouteId = -1;
+        fallbackRouteId = parseAccessRuleList(
+                inventoryEntries,
+                DimensionTransitionAccessRule.RequirementMode.INVENTORY,
+                mutable,
+                acquired,
+                fallbackRouteId
+        );
+        parseAccessRuleList(
+                acquiredEntries,
+                DimensionTransitionAccessRule.RequirementMode.ACQUIRED_ONCE,
+                mutable,
+                acquired,
+                fallbackRouteId
+        );
+
+        Int2ObjectOpenHashMap<DimensionTransitionAccessRule[]> frozen =
+                new Int2ObjectOpenHashMap<DimensionTransitionAccessRule[]>(mutable.size());
+        for (Int2ObjectOpenHashMap.Entry<List<DimensionTransitionAccessRule>> entry : mutable.int2ObjectEntrySet()) {
+            List<DimensionTransitionAccessRule> rules = entry.getValue();
+            frozen.put(entry.getIntKey(), rules.toArray(new DimensionTransitionAccessRule[rules.size()]));
+        }
+        return new ParsedAccessRules(
+                frozen,
+                acquired.toArray(new DimensionTransitionAccessRule[acquired.size()])
+        );
+    }
+
+    private static int parseAccessRuleList(
+            String[] entries,
+            DimensionTransitionAccessRule.RequirementMode mode,
+            Int2ObjectOpenHashMap<List<DimensionTransitionAccessRule>> mutable,
+            List<DimensionTransitionAccessRule> acquired,
+            int fallbackRouteId
+    ) {
+        if (entries == null) {
+            return fallbackRouteId;
+        }
+        for (int line = 0; line < entries.length; line++) {
+            String entry = entries[line];
+            if (entry == null || entry.trim().isEmpty()) {
+                continue;
+            }
+            try {
+                String[] fields = entry.split("\\|", -1);
+                if (fields.length != 5) {
+                    throw new IllegalArgumentException("expected 5 fields");
+                }
+                int sourceDimension = Integer.parseInt(fields[0].trim());
+                ParsedItemId item = parseItemId(fields[1]);
+                String action = fields[2].trim().toUpperCase(Locale.ROOT);
+                DimensionTransitionRoute fallback = null;
+                if (!"NO_TELEPORT".equals(action) && !"CANCEL".equals(action) && !"NONE".equals(action)) {
+                    DimensionTransitionRoute.CoordinateMode coordinateMode =
+                            DimensionTransitionRoute.CoordinateMode.valueOf(action);
+                    int fallbackDimension = Integer.parseInt(fields[3].trim());
+                    int arrivalY = Integer.parseInt(fields[4].trim());
+                    fallback = new DimensionTransitionRoute(
+                            fallbackRouteId--,
+                            sourceDimension,
+                            DimensionTransitionRoute.Direction.DOWN,
+                            Integer.MIN_VALUE,
+                            fallbackDimension,
+                            arrivalY,
+                            coordinateMode
+                    );
+                }
+                DimensionTransitionAccessRule rule = new DimensionTransitionAccessRule(
+                        mode,
+                        sourceDimension,
+                        item.modId,
+                        item.itemName,
+                        item.metadata,
+                        fallback
+                );
+                List<DimensionTransitionAccessRule> rules = mutable.get(sourceDimension);
+                if (rules == null) {
+                    rules = new ArrayList<DimensionTransitionAccessRule>();
+                    mutable.put(sourceDimension, rules);
+                }
+                rules.add(rule);
+                if (mode == DimensionTransitionAccessRule.RequirementMode.ACQUIRED_ONCE) {
+                    acquired.add(rule);
+                }
+            } catch (RuntimeException exception) {
+                FMLLog.warning(
+                        "[RiftFlux] Ignoring invalid %s item requirement %d ('%s'): %s",
+                        mode,
+                        line,
+                        entry,
+                        exception.getMessage()
+                );
+            }
+        }
+        return fallbackRouteId;
+    }
+
+    private static ParsedItemId parseItemId(String raw) {
+        String value = raw == null ? "" : raw.trim();
+        int at = value.lastIndexOf('@');
+        int metadata = -1;
+        if (at >= 0) {
+            metadata = Integer.parseInt(value.substring(at + 1).trim());
+            value = value.substring(0, at).trim();
+        }
+        int colon = value.indexOf(':');
+        if (colon <= 0 || colon >= value.length() - 1) {
+            throw new IllegalArgumentException("item must be modid:item[@metadata]");
+        }
+        return new ParsedItemId(value.substring(0, colon), value.substring(colon + 1), metadata);
+    }
+
     static final class RouteSet {
         final DimensionTransitionRoute[] down;
         final DimensionTransitionRoute[] up;
@@ -191,6 +257,36 @@ public final class DimensionTransitionConfig {
                     down.toArray(new DimensionTransitionRoute[down.size()]),
                     up.toArray(new DimensionTransitionRoute[up.size()])
             );
+        }
+    }
+
+    private static final class ParsedItemId {
+        final String modId;
+        final String itemName;
+        final int metadata;
+
+        ParsedItemId(String modId, String itemName, int metadata) {
+            this.modId = modId;
+            this.itemName = itemName;
+            this.metadata = metadata;
+        }
+    }
+
+    private static final class ParsedAccessRules {
+        static final ParsedAccessRules EMPTY = new ParsedAccessRules(
+                new Int2ObjectOpenHashMap<DimensionTransitionAccessRule[]>(),
+                EMPTY_ACCESS_RULES
+        );
+
+        final Int2ObjectOpenHashMap<DimensionTransitionAccessRule[]> byDimension;
+        final DimensionTransitionAccessRule[] acquisitionRules;
+
+        ParsedAccessRules(
+                Int2ObjectOpenHashMap<DimensionTransitionAccessRule[]> byDimension,
+                DimensionTransitionAccessRule[] acquisitionRules
+        ) {
+            this.byDimension = byDimension;
+            this.acquisitionRules = acquisitionRules;
         }
     }
 }

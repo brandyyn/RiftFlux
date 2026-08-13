@@ -23,7 +23,6 @@ import net.minecraft.item.ItemSoup;
 import net.minecraft.item.ItemStack;
 import net.minecraft.potion.Potion;
 import net.minecraft.util.EnumChatFormatting;
-import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.common.util.EnumHelper;
 import net.nmccoy.legendgear.LegendGear2;
 
@@ -132,7 +131,6 @@ public final class PumpkinPasturesContent {
         initialized = true;
 
         registerRecipes();
-        MinecraftForge.EVENT_BUS.register(new PumpkinPasturesEvents());
     }
 
     public static void initClient() {

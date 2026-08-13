@@ -1,0 +1,54 @@
+package com.voidsrift.riftflux.entity;
+
+import com.voidsrift.riftflux.ModConfig;
+import com.voidsrift.riftflux.avatar.appa.EntityBison;
+import com.voidsrift.riftflux.avatar.appa.EntityBisonSeat;
+import com.voidsrift.riftflux.util.ConfigResolver;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.EntityLivingBase;
+import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.util.DamageSource;
+
+public final class MobSeatDismount {
+    private MobSeatDismount() {
+    }
+
+    public static boolean dismount(Entity passenger) {
+        if (passenger == null || passenger.ridingEntity == null) {
+            return false;
+        }
+        if (passenger.ridingEntity instanceof EntityBisonSeat) {
+            EntityBisonSeat seat = (EntityBisonSeat) passenger.ridingEntity;
+            EntityBison parent = seat.getParent();
+            if (parent != null) {
+                parent.ejectSeatPassenger(passenger);
+                return true;
+            }
+        }
+        passenger.mountEntity(null);
+        return true;
+    }
+
+    public static boolean dismountWhenAttackedByPlayer(
+            EntityLivingBase passenger,
+            DamageSource source,
+            float amount
+    ) {
+        if (!ModConfig.dismountMobsWhenAttackedByPlayer
+                || amount <= 0.0F
+                || passenger == null
+                || passenger.worldObj == null
+                || passenger.worldObj.isRemote
+                || passenger instanceof EntityPlayer
+                || passenger.ridingEntity == null
+                || source == null
+                || !(source.getEntity() instanceof EntityPlayer)
+                || ConfigResolver.matchesConfiguredEntity(
+                        passenger,
+                        ModConfig.playerAttackDismountMobBlacklist
+                )) {
+            return false;
+        }
+        return dismount(passenger);
+    }
+}

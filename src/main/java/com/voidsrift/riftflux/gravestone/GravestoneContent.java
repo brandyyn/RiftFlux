@@ -48,6 +48,7 @@ public final class GravestoneContent {
             return;
         }
         postInited = true;
+        com.voidsrift.riftflux.pets.GhostPetTransformationItems.init();
         module.postInit(event);
     }
 

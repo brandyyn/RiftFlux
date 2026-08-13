@@ -1,31 +1,20 @@
 package com.voidsrift.riftflux.bookpile.client;
 
 import com.voidsrift.riftflux.bookpile.TileEntityBookPile;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.Tessellator;
 import net.minecraft.client.renderer.tileentity.TileEntitySpecialRenderer;
 import net.minecraft.init.Items;
 import net.minecraft.item.ItemStack;
 import net.minecraft.tileentity.TileEntity;
-import net.minecraft.util.ResourceLocation;
 import org.lwjgl.opengl.GL11;
 
 public final class RenderBookPile extends TileEntitySpecialRenderer {
-    private static final ResourceLocation[] PLAIN_BOOK_TEXTURES = {
-            texture("brown"),
-            texture("orange"),
-            texture("yellow"),
-            texture("red"),
-            texture("green"),
-            texture("lime"),
-            texture("cyan"),
-            texture("blue"),
-            texture("purple")
+    private static final int[] PLAIN_COLORS = {
+            0x6E3F24, 0xB85C27, 0xC89B32, 0x963A32, 0x476A3B,
+            0x75A842, 0x3F8B8A, 0x3D5F9B, 0x76508C
     };
-    private static final ResourceLocation ENCHANTED_BOOK_TEXTURE = texture("enchanted");
-    private static final ResourceLocation WRITABLE_BOOK_TEXTURE = texture("and_quill");
-    private static final ResourceLocation WRITTEN_BOOK_TEXTURE = texture("written");
     private static final int[] COLOR_STEPS = {1, 2, 4, 5, 7, 8};
+    private static final int PAGE_COLOR = 0xE8D7B1;
 
     @Override
     public void renderTileEntityAt(TileEntity tile, double x, double y, double z, float partialTicks) {
@@ -39,48 +28,70 @@ public final class RenderBookPile extends TileEntitySpecialRenderer {
         }
 
         GL11.glPushMatrix();
-        GL11.glTranslated(x + 0.5D, y, z + 0.5D);
-        GL11.glDisable(GL11.GL_CULL_FACE);
-        int brightness = pile.getWorldObj().getLightBrightnessForSkyBlocks(
-                pile.xCoord,
-                pile.yCoord,
-                pile.zCoord,
-                0
-        );
-        for (int i = 0; i < count; i++) {
-            ItemStack book = pile.getBook(i);
-            Minecraft.getMinecraft().getTextureManager().bindTexture(getTexture(pile, book, i));
-            GL11.glPushMatrix();
-            GL11.glTranslatef(0.0F, i * 0.25F, 0.0F);
-            GL11.glRotatef(getRotation(pile, i), 0.0F, 1.0F, 0.0F);
-            renderBook(0.625F, 0.25F, 0.5F, brightness);
+        GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_COLOR_BUFFER_BIT | GL11.GL_LIGHTING_BIT);
+        try {
+            GL11.glTranslated(x + 0.5D, y, z + 0.5D);
+            GL11.glDisable(GL11.GL_TEXTURE_2D);
+            GL11.glDisable(GL11.GL_CULL_FACE);
+            int brightness = pile.getWorldObj().getLightBrightnessForSkyBlocks(
+                    pile.xCoord,
+                    pile.yCoord,
+                    pile.zCoord,
+                    0
+            );
+            for (int i = 0; i < count; i++) {
+                GL11.glPushMatrix();
+                GL11.glTranslatef(0.0F, i * 0.25F, 0.0F);
+                GL11.glRotatef(getRotation(pile, i), 0.0F, 1.0F, 0.0F);
+                renderClosedBook(getCoverColor(pile, pile.getBook(i), i), brightness);
+                GL11.glPopMatrix();
+            }
+        } finally {
+            GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
+            GL11.glPopAttrib();
             GL11.glPopMatrix();
         }
-        GL11.glEnable(GL11.GL_CULL_FACE);
-        GL11.glPopMatrix();
     }
 
-    private static ResourceLocation getTexture(TileEntityBookPile pile, ItemStack stack, int index) {
+    private static void renderClosedBook(int coverColor, int brightness) {
+        int darkCover = shade(coverColor, 0.68F);
+        int pageEdge = shade(PAGE_COLOR, 0.88F);
+
+        // Bottom and top covers.
+        drawBox(-0.32D, 0.00D, -0.25D, 0.32D, 0.035D, 0.25D, darkCover, coverColor, brightness);
+        drawBox(-0.32D, 0.215D, -0.25D, 0.32D, 0.25D, 0.25D, darkCover, coverColor, brightness);
+
+        // Recessed page block and rounded-looking spine strip.
+        drawBox(-0.27D, 0.035D, -0.225D, 0.29D, 0.215D, 0.225D, pageEdge, PAGE_COLOR, brightness);
+        drawBox(-0.32D, 0.035D, -0.25D, -0.265D, 0.215D, 0.25D, darkCover, coverColor, brightness);
+
+        // Two narrow cover bands give readable book detail without foreign item decals.
+        int band = shade(coverColor, 0.80F);
+        drawBox(-0.18D, 0.251D, -0.251D, -0.145D, 0.257D, 0.251D, band, band, brightness);
+        drawBox(0.145D, 0.251D, -0.251D, 0.18D, 0.257D, 0.251D, band, band, brightness);
+    }
+
+    private static int getCoverColor(TileEntityBookPile pile, ItemStack stack, int index) {
         if (stack != null) {
             if (stack.getItem() == Items.enchanted_book) {
-                return ENCHANTED_BOOK_TEXTURE;
+                return 0x684083;
             }
             if (stack.getItem() == Items.writable_book) {
-                return WRITABLE_BOOK_TEXTURE;
+                return 0x765034;
             }
             if (stack.getItem() == Items.written_book) {
-                return WRITTEN_BOOK_TEXTURE;
+                return 0x9C3F3F;
             }
         }
         int hash = visualHash(pile, 0);
-        int start = (hash & Integer.MAX_VALUE) % PLAIN_BOOK_TEXTURES.length;
+        int start = (hash & Integer.MAX_VALUE) % PLAIN_COLORS.length;
         int step = COLOR_STEPS[(hash >>> 12 & Integer.MAX_VALUE) % COLOR_STEPS.length];
-        int color = (start + index * step) % PLAIN_BOOK_TEXTURES.length;
-        return PLAIN_BOOK_TEXTURES[color];
+        return PLAIN_COLORS[(start + index * step) % PLAIN_COLORS.length];
     }
 
     private static float getRotation(TileEntityBookPile pile, int index) {
-        return ((visualHash(pile, index) >>> 8) & 31) * 11.25F;
+        int value = (visualHash(pile, index) >>> 8) & 15;
+        return (value - 7.5F) * 1.5F;
     }
 
     private static int visualHash(TileEntityBookPile pile, int index) {
@@ -91,63 +102,53 @@ public final class RenderBookPile extends TileEntitySpecialRenderer {
         return hash ^ hash >>> 15;
     }
 
-    private static ResourceLocation texture(String name) {
-        return new ResourceLocation("riftflux", "textures/blocks/books/book_" + name + ".png");
+    private static int shade(int color, float factor) {
+        int red = Math.min(255, Math.round((color >> 16 & 255) * factor));
+        int green = Math.min(255, Math.round((color >> 8 & 255) * factor));
+        int blue = Math.min(255, Math.round((color & 255) * factor));
+        return red << 16 | green << 8 | blue;
     }
 
-    private static void renderBook(float width, float height, float depth, int brightness) {
-        double x0 = -width / 2.0D;
-        double x1 = width / 2.0D;
-        double y0 = 0.0D;
-        double y1 = height;
-        double z0 = -depth / 2.0D;
-        double z1 = depth / 2.0D;
-        Tessellator tessellator = Tessellator.instance;
-        tessellator.startDrawingQuads();
-        tessellator.setBrightness(brightness);
-        tessellator.setColorOpaque_F(1.0F, 1.0F, 1.0F);
-
-        tessellator.setNormal(0.0F, 1.0F, 0.0F);
-        quad(tessellator, x0, y1, z1, x1, y1, z1, x1, y1, z0, x0, y1, z0, 6, 6, 10, 16);
-        tessellator.setNormal(0.0F, -1.0F, 0.0F);
-        quad(tessellator, x0, y0, z0, x1, y0, z0, x1, y0, z1, x0, y0, z1, 0, 6, 4, 16);
-        tessellator.setNormal(0.0F, 0.0F, -1.0F);
-        quad(tessellator, x1, y0, z0, x0, y0, z0, x0, y1, z0, x1, y1, z0, 4, 6, 6, 16);
-        tessellator.setNormal(0.0F, 0.0F, 1.0F);
-        quad(tessellator, x0, y0, z1, x1, y0, z1, x1, y1, z1, x0, y1, z1, 10.5, 6, 12.5, 16);
-        tessellator.setNormal(-1.0F, 0.0F, 0.0F);
-        quad(tessellator, x0, y0, z0, x0, y0, z1, x0, y1, z1, x0, y1, z0, 0, 2, 4, 6);
-        tessellator.setNormal(1.0F, 0.0F, 0.0F);
-        quad(tessellator, x1, y0, z1, x1, y0, z0, x1, y1, z0, x1, y1, z1, 6, 2, 10, 6);
-        tessellator.draw();
-    }
-
-    private static void quad(
-            Tessellator tessellator,
-            double x0,
-            double y0,
-            double z0,
-            double x1,
-            double y1,
-            double z1,
-            double x2,
-            double y2,
-            double z2,
-            double x3,
-            double y3,
-            double z3,
-            double u0,
-            double v0,
-            double u1,
-            double v1
+    private static void drawBox(
+            double minX, double minY, double minZ,
+            double maxX, double maxY, double maxZ,
+            int sideColor, int topColor, int brightness
     ) {
-        double minU = u0 / 32.0D;
-        double minV = v0 / 16.0D;
-        double maxU = u1 / 32.0D;
-        double maxV = v1 / 16.0D;
-        tessellator.addVertexWithUV(x0, y0, z0, minU, maxV);
-        tessellator.addVertexWithUV(x1, y1, z1, maxU, maxV);
-        tessellator.addVertexWithUV(x2, y2, z2, maxU, minV);
-        tessellator.addVertexWithUV(x3, y3, z3, minU, minV);
+        Tessellator t = Tessellator.instance;
+        t.startDrawingQuads();
+        t.setBrightness(brightness);
+
+        color(t, topColor);
+        t.setNormal(0, 1, 0);
+        face(t, minX, maxY, maxZ, maxX, maxY, maxZ, maxX, maxY, minZ, minX, maxY, minZ);
+        color(t, sideColor);
+        t.setNormal(0, -1, 0);
+        face(t, minX, minY, minZ, maxX, minY, minZ, maxX, minY, maxZ, minX, minY, maxZ);
+        t.setNormal(0, 0, -1);
+        face(t, maxX, minY, minZ, minX, minY, minZ, minX, maxY, minZ, maxX, maxY, minZ);
+        t.setNormal(0, 0, 1);
+        face(t, minX, minY, maxZ, maxX, minY, maxZ, maxX, maxY, maxZ, minX, maxY, maxZ);
+        t.setNormal(-1, 0, 0);
+        face(t, minX, minY, minZ, minX, minY, maxZ, minX, maxY, maxZ, minX, maxY, minZ);
+        t.setNormal(1, 0, 0);
+        face(t, maxX, minY, maxZ, maxX, minY, minZ, maxX, maxY, minZ, maxX, maxY, maxZ);
+        t.draw();
+    }
+
+    private static void color(Tessellator t, int color) {
+        t.setColorOpaque_I(color);
+    }
+
+    private static void face(
+            Tessellator t,
+            double x0, double y0, double z0,
+            double x1, double y1, double z1,
+            double x2, double y2, double z2,
+            double x3, double y3, double z3
+    ) {
+        t.addVertex(x0, y0, z0);
+        t.addVertex(x1, y1, z1);
+        t.addVertex(x2, y2, z2);
+        t.addVertex(x3, y3, z3);
     }
 }

@@ -26,7 +26,6 @@ import cpw.mods.fml.common.event.FMLInitializationEvent;
 import cpw.mods.fml.common.event.FMLPreInitializationEvent;
 import cpw.mods.fml.common.registry.GameRegistry;
 import net.minecraft.item.Item;
-import net.minecraftforge.common.MinecraftForge;
 
 public final class PalariaMobContent {
     public static Item raptorClaw;
@@ -88,9 +87,6 @@ public final class PalariaMobContent {
         }
         initialized = true;
 
-        if (ModConfig.enablePalariaNimatin) {
-            MinecraftForge.EVENT_BUS.register(new NimatinSeatEvents());
-        }
     }
 
     public static void initClient() {

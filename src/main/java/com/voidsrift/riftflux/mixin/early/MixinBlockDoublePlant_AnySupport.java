@@ -19,28 +19,13 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(BlockDoublePlant.class)
 public abstract class MixinBlockDoublePlant_AnySupport {
 
-    private static boolean riftflux$isItemPlacementCall() {
-        StackTraceElement[] stack = Thread.currentThread().getStackTrace();
-        for (int i = 3; i < stack.length; i++) {
-            String cls = stack[i].getClassName();
-            if (cls.startsWith("net.minecraft.item.ItemBlock")
-                    || cls.startsWith("net.minecraft.item.ItemDoublePlant")
-                    || cls.endsWith(".ItemBlock")
-                    || cls.endsWith(".ItemDoublePlant")
-                    || cls.contains("ItemBlock")) {
-                return true;
-            }
-        }
-        return false;
-    }
-
     @Inject(method = "canPlaceBlockAt", at = @At("HEAD"), cancellable = true)
     private void riftflux$allowDoublePlantPlaceOnAnySolid(World world, int x, int y, int z,
                                                           CallbackInfoReturnable<Boolean> cir) {
         if (!ModConfig.allowPlantsOnAnyBlock) {
             return;
         }
-        if (!riftflux$isItemPlacementCall()) {
+        if (!RFPlantContext.isItemBlockPlacementCall()) {
             return;
         }
         if (world == null || y < 0 || y >= 255) {

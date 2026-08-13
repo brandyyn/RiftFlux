@@ -1,10 +1,8 @@
 package com.voidsrift.riftflux;
 
-import com.voidsrift.riftflux.combat.StickTooltipHandler;
-import com.voidsrift.riftflux.combat.volley.VolleyArrowEvents;
+import com.voidsrift.riftflux.combat.ProtectedEntityDamageEvents;
 import com.voidsrift.riftflux.chatbubbles.ChatBubbleColorManager;
 import com.voidsrift.riftflux.chester.ChesterContent;
-import com.voidsrift.riftflux.chronos.ChronosContent;
 import com.voidsrift.riftflux.command.CommandRiftFlux;
 import com.voidsrift.riftflux.compat.thaumcraft.ThaumcraftWarpSyncCompat;
 import com.voidsrift.riftflux.compat.fluidlogged.RiftFluxFluidloggedCompat;
@@ -32,7 +30,6 @@ import com.voidsrift.riftflux.axolotl.AxolotlContent;
 import com.voidsrift.riftflux.levelup.LevelUpContent;
 import com.voidsrift.riftflux.lushcaves.LushTreeCavesContent;
 import com.voidsrift.riftflux.morebows.MoreBowsContent;
-import com.voidsrift.riftflux.painting.PaintingTooltipHandler;
 import com.voidsrift.riftflux.palaria.PalariaMobContent;
 import com.voidsrift.riftflux.placeablegunpowder.PlaceableGunpowderContent;
 import com.voidsrift.riftflux.pumpkinpastures.PumpkinPasturesContent;
@@ -169,7 +166,6 @@ public class riftflux {
         }
         ClaySoldiersMod.init(event);
         com.voidsrift.riftflux.net.RFNetwork.init();
-        ChronosContent.init();
         if (Loader.isModLoaded("Waila")) {
             RiftFluxWailaCompat.register();
         }
@@ -185,8 +181,6 @@ public class riftflux {
         AxolotlContent.init(event);
         DucklingContent.init(event);
         DiversityContent.init(event);
-
-        DimensionTransitionContent.init();
 
         com.voidsrift.riftflux.tweaks.ladder.RiftFluxLadderContent.init();
 
@@ -206,12 +200,11 @@ public class riftflux {
         final SyncEventHandler syncEventHandler = new SyncEventHandler();
         MinecraftForge.EVENT_BUS.register(syncEventHandler);
         FMLCommonHandler.instance().bus().register(syncEventHandler);
-        MinecraftForge.EVENT_BUS.register(new com.voidsrift.riftflux.pets.PetKnockdownTimeoutEvents());
-        MinecraftForge.EVENT_BUS.register(new com.voidsrift.riftflux.pets.PetKnockdownCarryEvents());
-        MinecraftForge.EVENT_BUS.register(new com.voidsrift.riftflux.entity.PrimedTntCarryEvents());
-        MinecraftForge.EVENT_BUS.register(new VolleyArrowEvents());
+        MinecraftForge.EVENT_BUS.register(new ProtectedEntityDamageEvents(
+                ModConfig.damageProtectedEntityIds,
+                ModConfig.protectedEntityDamageSourceBlacklist,
+                ModConfig.protectedEntityDamageSourceWhitelist));
         ChatBubbleColorManager.bootstrapServer();
-        MinecraftForge.EVENT_BUS.register(new com.voidsrift.riftflux.util.RFPlantContextEvents());
         final com.voidsrift.riftflux.server.ChestLaunchEvents chestLaunchEvents =
                 new com.voidsrift.riftflux.server.ChestLaunchEvents();
         MinecraftForge.EVENT_BUS.register(chestLaunchEvents);
@@ -222,16 +215,12 @@ public class riftflux {
             FMLCommonHandler.instance().bus().register(thaumcraftWarpSyncCompat);
         }
 
-        MinecraftForge.EVENT_BUS.register(new com.voidsrift.riftflux.tweaks.ladder.FloatingLadderEvents());
         if (com.voidsrift.riftflux.avatar.AvatarTLBContent.isEnabled()) {
             final com.voidsrift.riftflux.avatar.glider.GliderEvents gliderEvents =
                     new com.voidsrift.riftflux.avatar.glider.GliderEvents();
             MinecraftForge.EVENT_BUS.register(gliderEvents);
             FMLCommonHandler.instance().bus().register(gliderEvents);
         }
-
-        MinecraftForge.EVENT_BUS.register(new StickTooltipHandler());
-        MinecraftForge.EVENT_BUS.register(new PaintingTooltipHandler());
 
         vortexContent.init(event);
         makamys.satchels.Satchels.init(event);

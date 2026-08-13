@@ -1,6 +1,7 @@
 package com.voidsrift.riftflux.client;
 
 import com.voidsrift.riftflux.ModConfig;
+import com.gtnewhorizon.gtnhlib.eventbus.EventBusSubscriber;
 import cpw.mods.fml.common.eventhandler.EventPriority;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.relauncher.Side;
@@ -12,14 +13,19 @@ import net.minecraft.util.MathHelper;
 import net.minecraftforge.client.event.FOVUpdateEvent;
 
 @SideOnly(Side.CLIENT)
-public class MovementSpeedFovLimitHandler {
+@EventBusSubscriber(side = Side.CLIENT)
+public final class MovementSpeedFovLimitHandler {
+
+    private MovementSpeedFovLimitHandler() {
+    }
+
     @SubscribeEvent(priority = EventPriority.LOWEST)
-    public void onFovUpdate(FOVUpdateEvent event) {
+    public static void onFovUpdate(FOVUpdateEvent event) {
         if (event == null || event.entity == null || ModConfig.movementSpeedFovFactorMax <= 0.0F) {
             return;
         }
 
-        float speedFov = this.getMovementSpeedFov(event.entity);
+        float speedFov = getMovementSpeedFov(event.entity);
         if (speedFov <= 0.0F) {
             return;
         }
@@ -37,7 +43,7 @@ public class MovementSpeedFovLimitHandler {
         event.newfov = clampedSpeedFov * nonSpeedMultiplier;
     }
 
-    private float getMovementSpeedFov(EntityPlayerSP player) {
+    private static float getMovementSpeedFov(EntityPlayerSP player) {
         float fov = 1.0F;
         if (player.capabilities.isFlying) {
             fov *= 1.1F;

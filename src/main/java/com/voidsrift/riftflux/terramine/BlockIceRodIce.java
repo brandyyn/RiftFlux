@@ -11,14 +11,10 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.util.IIcon;
 import net.minecraft.world.World;
 
-import java.util.HashMap;
-import java.util.Iterator;
-import java.util.Map;
 import java.util.Random;
 
 public class BlockIceRodIce extends Block {
-    private static final Map<String, CrackState> CRACK_STATES = new HashMap<String, CrackState>();
-    private static long lastPruneTick = Long.MIN_VALUE;
+    private static final int MAX_CRACK_STAGES = 10;
 
     private final String iconName;
 
@@ -70,39 +66,30 @@ public class BlockIceRodIce extends Block {
         }
 
         if (world.getBlock(x, y, z) != this) {
-            removeCrackState(world, x, y, z);
             return;
         }
 
-        CrackState state = getOrCreateCrackState(world, x, y, z);
-        long now = world.getTotalWorldTime();
-
-        if (now >= state.expireTick) {
+        int crackDuration = getCrackDurationTicks();
+        int crackStages = Math.min(MAX_CRACK_STAGES, crackDuration);
+        int completedStages = world.getBlockMetadata(x, y, z) & 15;
+        if (completedStages >= crackStages) {
             clearCrackProgress(world, x, y, z);
-            removeCrackState(world, x, y, z);
             playExpireEffect(world, x, y, z);
             world.setBlockToAir(x, y, z);
             return;
         }
 
-        if (now < state.crackStartTick) {
-            int wait = (int) Math.max(1L, state.crackStartTick - now);
-            world.scheduleBlockUpdate(x, y, z, this, wait);
-            return;
-        }
-
-        long crackDuration = Math.max(1L, state.expireTick - state.crackStartTick);
-        long elapsed = now - state.crackStartTick;
-        int progress = (int) Math.min(9L, (elapsed * 10L) / crackDuration);
+        int nextStage = completedStages + 1;
+        int progress = Math.min(9, (nextStage * MAX_CRACK_STAGES - 1) / crackStages);
         setCrackProgress(world, x, y, z, progress);
-        world.scheduleBlockUpdate(x, y, z, this, 1);
+        world.setBlockMetadataWithNotify(x, y, z, nextStage, 2);
+        world.scheduleBlockUpdate(x, y, z, this, getCrackStageDelay(crackDuration, crackStages, nextStage));
     }
 
     @Override
     public void breakBlock(World world, int x, int y, int z, Block block, int meta) {
         if (!world.isRemote) {
             clearCrackProgress(world, x, y, z);
-            removeCrackState(world, x, y, z);
             playBreakSound(world, x, y, z);
         }
         super.breakBlock(world, x, y, z, block, meta);
@@ -184,66 +171,20 @@ public class BlockIceRodIce extends Block {
     }
 
     private void initializeCrackState(World world, int x, int y, int z) {
-        pruneExpiredStates(world);
         clearCrackProgress(world, x, y, z);
-        long now = world.getTotalWorldTime();
         int total = getLifetimeTicks();
         int crackDuration = Math.max(1, total / 3);
-        int crackStartDelay = Math.max(1, total - crackDuration);
-        CrackState state = new CrackState(now + crackStartDelay, now + total);
-        CRACK_STATES.put(getStateKey(world, x, y, z), state);
-        world.scheduleBlockUpdate(x, y, z, world.getBlock(x, y, z), crackStartDelay);
+        world.scheduleBlockUpdate(x, y, z, this, Math.max(1, total - crackDuration));
     }
 
-    private CrackState getOrCreateCrackState(World world, int x, int y, int z) {
-        pruneExpiredStates(world);
-        String key = getStateKey(world, x, y, z);
-        CrackState state = CRACK_STATES.get(key);
-        if (state == null) {
-            long now = world.getTotalWorldTime();
-            int total = getLifetimeTicks();
-            int crackDuration = Math.max(1, total / 3);
-            int crackStartDelay = Math.max(1, total - crackDuration);
-            state = new CrackState(now + crackStartDelay, now + total);
-            CRACK_STATES.put(key, state);
-        }
-        return state;
+    private int getCrackDurationTicks() {
+        return Math.max(1, getLifetimeTicks() / 3);
     }
 
-    private static void removeCrackState(World world, int x, int y, int z) {
-        CRACK_STATES.remove(getStateKey(world, x, y, z));
-    }
-
-    public static void clearCrackStatesForWorld(World world) {
-        if (world == null || world.provider == null) {
-            return;
-        }
-        String prefix = world.provider.dimensionId + ":";
-        Iterator<Map.Entry<String, CrackState>> iterator = CRACK_STATES.entrySet().iterator();
-        while (iterator.hasNext()) {
-            if (iterator.next().getKey().startsWith(prefix)) {
-                iterator.remove();
-            }
-        }
-    }
-
-    private static void pruneExpiredStates(World world) {
-        if (world == null || world.provider == null || CRACK_STATES.isEmpty()) {
-            return;
-        }
-        long now = world.getTotalWorldTime();
-        if (lastPruneTick != Long.MIN_VALUE && now >= lastPruneTick && now - lastPruneTick < 200L) {
-            return;
-        }
-        lastPruneTick = now;
-        String prefix = world.provider.dimensionId + ":";
-        Iterator<Map.Entry<String, CrackState>> iterator = CRACK_STATES.entrySet().iterator();
-        while (iterator.hasNext()) {
-            Map.Entry<String, CrackState> entry = iterator.next();
-            if (entry.getKey().startsWith(prefix) && entry.getValue().expireTick + 200L < now) {
-                iterator.remove();
-            }
-        }
+    private static int getCrackStageDelay(int crackDuration, int crackStages, int completedStage) {
+        int previousOffset = ((completedStage - 1) * crackDuration) / crackStages;
+        int nextOffset = (completedStage * crackDuration) / crackStages;
+        return Math.max(1, nextOffset - previousOffset);
     }
 
     private static void setCrackProgress(World world, int x, int y, int z, int progress) {
@@ -262,18 +203,4 @@ public class BlockIceRodIce extends Block {
         return h;
     }
 
-    private static String getStateKey(World world, int x, int y, int z) {
-        int dim = world.provider != null ? world.provider.dimensionId : 0;
-        return dim + ":" + x + ":" + y + ":" + z;
-    }
-
-    private static final class CrackState {
-        private final long crackStartTick;
-        private final long expireTick;
-
-        private CrackState(long crackStartTick, long expireTick) {
-            this.crackStartTick = crackStartTick;
-            this.expireTick = expireTick;
-        }
-    }
 }

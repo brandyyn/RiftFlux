@@ -1,38 +1,29 @@
 package com.voidsrift.riftflux.chronos;
 
 import com.voidsrift.riftflux.ModConfig;
-import cpw.mods.fml.common.FMLCommonHandler;
+import com.gtnewhorizon.gtnhlib.eventbus.EventBusSubscriber;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.common.gameevent.PlayerEvent;
 import net.minecraft.entity.player.EntityPlayerMP;
 
 /** Registers server-to-client scale synchronization for integrated Chronos. */
+@EventBusSubscriber
 public final class ChronosContent {
-    private static boolean initialized;
-
     private ChronosContent() {
     }
 
-    public static void init() {
-        if (initialized || !ModConfig.enableChronosModule) {
-            return;
-        }
-        initialized = true;
-        FMLCommonHandler.instance().bus().register(new ChronosContent());
-    }
-
     @SubscribeEvent
-    public void onLogin(PlayerEvent.PlayerLoggedInEvent event) {
+    public static void onLogin(PlayerEvent.PlayerLoggedInEvent event) {
         sync(event.player);
     }
 
     @SubscribeEvent
-    public void onChangedDimension(PlayerEvent.PlayerChangedDimensionEvent event) {
+    public static void onChangedDimension(PlayerEvent.PlayerChangedDimensionEvent event) {
         sync(event.player);
     }
 
     @SubscribeEvent
-    public void onRespawn(PlayerEvent.PlayerRespawnEvent event) {
+    public static void onRespawn(PlayerEvent.PlayerRespawnEvent event) {
         sync(event.player);
     }
 
@@ -40,5 +31,10 @@ public final class ChronosContent {
         if (player instanceof EntityPlayerMP) {
             ChronosClock.syncPlayer((EntityPlayerMP) player);
         }
+    }
+
+    @EventBusSubscriber.Condition
+    public static boolean shouldRegister() {
+        return ModConfig.enableChronosModule;
     }
 }

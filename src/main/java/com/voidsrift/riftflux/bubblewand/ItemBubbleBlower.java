@@ -2,10 +2,10 @@ package com.voidsrift.riftflux.bubblewand;
 
 import com.voidsrift.riftflux.ModConfig;
 import com.voidsrift.riftflux.riftflux;
+import com.voidsrift.riftflux.terramine.ItemIceRod;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import java.util.List;
-import net.minecraft.block.Block;
 import net.minecraft.client.renderer.texture.IIconRegister;
 import net.minecraft.creativetab.CreativeTabs;
 import net.minecraft.enchantment.EnchantmentHelper;
@@ -13,30 +13,25 @@ import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.EnumAction;
-import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.util.EnumChatFormatting;
-import net.minecraft.util.Facing;
 import net.minecraft.util.IIcon;
 import net.minecraft.util.MovingObjectPosition;
 import net.minecraft.util.StatCollector;
 import net.minecraft.util.Vec3;
 import net.minecraft.world.World;
 
-public final class ItemBubbleBlower extends Item {
-    private static final int CAPACITY = 250;
-    private static final int STASIS_COST = 5;
+public final class ItemBubbleBlower extends ItemIceRod {
 
     @SideOnly(Side.CLIENT)
     private IIcon usingIcon;
 
     public ItemBubbleBlower() {
+        super("riftflux:bubble_blower", Math.max(1, ModConfig.bubbleWandDurability));
         this.setUnlocalizedName("riftflux.bubble_blower");
-        this.setTextureName("riftflux:bubble_blower");
         this.setCreativeTab(CreativeTabs.tabTools);
         this.setMaxStackSize(1);
-        this.setMaxDamage(CAPACITY);
         this.setNoRepair();
     }
 
@@ -46,7 +41,7 @@ public final class ItemBubbleBlower extends Item {
             return stack;
         }
         if (hasStasis(stack)) {
-            deployBubbleBlock(stack, world, player);
+            deployStasisBubble(stack, world, player);
             return stack;
         }
         player.setItemInUse(stack, getMaxItemUseDuration(stack));
@@ -69,49 +64,24 @@ public final class ItemBubbleBlower extends Item {
         if (!hasUsableSoap(stack) || !hasStasis(stack)) {
             return false;
         }
-        tryDeployBubbleBlock(stack, world, player, x, y, z, side);
-        return true;
+        return deployStasisBubble(stack, world, player);
     }
 
-    private void deployBubbleBlock(ItemStack stack, World world, EntityPlayer player) {
-        double reach = player.capabilities.isCreativeMode ? 5.0D : 2.0D;
-        Vec3 start = Vec3.createVectorHelper(player.posX, player.posY + player.getEyeHeight(), player.posZ);
-        Vec3 look = player.getLook(1.0F);
-        Vec3 end = start.addVector(look.xCoord * reach, look.yCoord * reach, look.zCoord * reach);
-        MovingObjectPosition hit = world.rayTraceBlocks(start, end, true);
-        if (hit == null || hit.typeOfHit != MovingObjectPosition.MovingObjectType.BLOCK) {
-            return;
-        }
-
-        tryDeployBubbleBlock(stack, world, player, hit.blockX, hit.blockY, hit.blockZ, hit.sideHit);
-    }
-
-    private boolean tryDeployBubbleBlock(
-            ItemStack stack,
-            World world,
-            EntityPlayer player,
-            int x,
-            int y,
-            int z,
-            int side
-    ) {
-        Block hitBlock = world.getBlock(x, y, z);
-        if (!hitBlock.isReplaceable(world, x, y, z)) {
-            x += Facing.offsetsXForSide[side];
-            y += Facing.offsetsYForSide[side];
-            z += Facing.offsetsZForSide[side];
-        }
-
-        if (!world.isAirBlock(x, y, z)
-                || !world.canMineBlock(player, x, y, z)
-                || !player.canPlayerEdit(x, y, z, side, stack)) {
+    private boolean deployStasisBubble(ItemStack stack, World world, EntityPlayer player) {
+        boolean useMana = shouldUseLegendGearMana(player);
+        if (!world.isRemote && useMana && !hasEnoughLegendGearMana(player)) {
             return false;
         }
-
+        int[] placePos = findPlacementForPlayer(world, player);
+        if (placePos == null) {
+            return false;
+        }
         if (world.isRemote) {
             return true;
         }
-
+        int x = placePos[0];
+        int y = placePos[1];
+        int z = placePos[2];
         if (world.setBlock(x, y, z, BubbleWandContent.bubbleBlock, 0, 3)) {
             world.playSoundEffect(
                     x + 0.5D,
@@ -122,7 +92,11 @@ public final class ItemBubbleBlower extends Item {
                     0.8F
             );
             if (!player.capabilities.isCreativeMode && !ModConfig.bubbleWandInfiniteUses) {
-                stack.setItemDamage(Math.min(stack.getMaxDamage(), stack.getItemDamage() + STASIS_COST));
+                int cost = Math.max(0, ModConfig.bubbleWandStasisDurabilityCost);
+                stack.setItemDamage(Math.min(stack.getMaxDamage(), stack.getItemDamage() + cost));
+            }
+            if (useMana) {
+                spendLegendGearMana(stack, player);
             }
             return true;
         }
@@ -231,9 +205,34 @@ public final class ItemBubbleBlower extends Item {
         return ModConfig.bubbleWandInfiniteUses || getCharges(stack) > 0;
     }
 
-    private static boolean hasStasis(ItemStack stack) {
+    public static boolean hasStasis(ItemStack stack) {
         return BubbleWandContent.stasis != null
                 && EnchantmentHelper.getEnchantmentLevel(BubbleWandContent.stasis.effectId, stack) > 0;
+    }
+
+    @Override
+    protected int getConfiguredDurability() {
+        return Math.max(1, ModConfig.bubbleWandDurability);
+    }
+
+    @Override
+    protected double getConfiguredSpawnDistance() {
+        return Math.max(1.0D, ModConfig.bubbleWandStasisSpawnDistance);
+    }
+
+    @Override
+    public boolean isPlacementPreviewEnabled() {
+        return ModConfig.bubbleWandStasisPlacementPreviewEnabled;
+    }
+
+    @Override
+    public boolean isLegendGearManaEnabled() {
+        return ModConfig.bubbleWandStasisUseLegendGearMana;
+    }
+
+    @Override
+    public float getConfiguredLegendGearManaCost() {
+        return Math.max(0.0F, ModConfig.bubbleWandStasisLegendGearManaCost);
     }
 
     @SuppressWarnings("rawtypes")

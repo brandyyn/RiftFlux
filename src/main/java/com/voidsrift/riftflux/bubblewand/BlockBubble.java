@@ -1,5 +1,6 @@
 package com.voidsrift.riftflux.bubblewand;
 
+import com.voidsrift.riftflux.ModConfig;
 import com.voidsrift.riftflux.bubblewand.client.EntityBubblePopFX;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
@@ -47,7 +48,7 @@ public final class BlockBubble extends Block {
 
     @Override
     public int getRenderType() {
-        return -1;
+        return 0;
     }
 
     @Override
@@ -92,7 +93,7 @@ public final class BlockBubble extends Block {
 
     @Override
     public void onEntityCollidedWithBlock(World world, int x, int y, int z, Entity entity) {
-        if (!world.isRemote && canPopBubble(entity)) {
+        if (!world.isRemote && world.getBlockMetadata(x, y, z) == 0 && canPopBubble(entity)) {
             breakBubble(world, x, y, z);
         }
     }
@@ -100,7 +101,7 @@ public final class BlockBubble extends Block {
     @Override
     public void onFallenUpon(World world, int x, int y, int z, Entity entity, float fallDistance) {
         super.onFallenUpon(world, x, y, z, entity, fallDistance);
-        if (world.isRemote || !canPopBubble(entity)) {
+        if (world.isRemote || world.getBlockMetadata(x, y, z) != 0 || !canPopBubble(entity)) {
             return;
         }
         if (fallDistance > 3.0F) {
@@ -124,7 +125,7 @@ public final class BlockBubble extends Block {
 
     @Override
     public void updateTick(World world, int x, int y, int z, Random random) {
-        if (!world.isRemote && world.getBlock(x, y, z) == this) {
+        if (!world.isRemote && world.getBlock(x, y, z) == this && world.getBlockMetadata(x, y, z) == 0) {
             breakBubble(world, x, y, z);
         }
     }
@@ -147,6 +148,8 @@ public final class BlockBubble extends Block {
             net.minecraft.item.ItemStack stack
     ) {
         if (!world.isRemote) {
+            // Item-placed bubbles are permanent; wand placement bypasses this hook and stays metadata 0.
+            world.setBlockMetadataWithNotify(x, y, z, 1, 2);
             world.playSoundEffect(x + 0.5D, y + 0.5D, z + 0.5D, "riftflux:bubble_place", 1.0F, 0.8F);
         }
         super.onBlockPlacedBy(world, x, y, z, placer, stack);
@@ -154,12 +157,32 @@ public final class BlockBubble extends Block {
 
     @Override
     public int quantityDropped(Random random) {
-        return 0;
+        return ModConfig.bubbleBlocksDropWhenBroken ? 1 : 0;
     }
 
     @Override
     public Item getItemDropped(int metadata, Random random, int fortune) {
-        return null;
+        if (!ModConfig.bubbleBlocksDropWhenBroken || ModConfig.bubbleBlocksRequireSilkTouch) {
+            return null;
+        }
+        return Item.getItemFromBlock(this);
+    }
+
+    @Override
+    protected boolean canSilkHarvest() {
+        return ModConfig.bubbleBlocksDropWhenBroken;
+    }
+
+    @Override
+    protected net.minecraft.item.ItemStack createStackedBlock(int metadata) {
+        return ModConfig.bubbleBlocksDropWhenBroken
+                ? new net.minecraft.item.ItemStack(this, 1, 1)
+                : null;
+    }
+
+    @Override
+    public int damageDropped(int metadata) {
+        return 1;
     }
 
     @Override
