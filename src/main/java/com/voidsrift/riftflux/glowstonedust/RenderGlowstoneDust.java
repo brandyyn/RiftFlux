@@ -1,6 +1,8 @@
 package com.voidsrift.riftflux.glowstonedust;
 
+import com.gtnewhorizons.angelica.api.ThreadSafeISBRH;
 import com.voidsrift.riftflux.tweaks.ladder.client.RFRenderIds;
+import com.voidsrift.riftflux.util.RFTessellatorCompat;
 import cpw.mods.fml.client.registry.ISimpleBlockRenderingHandler;
 import net.minecraft.block.Block;
 import net.minecraft.client.renderer.RenderBlocks;
@@ -8,6 +10,7 @@ import net.minecraft.client.renderer.Tessellator;
 import net.minecraft.util.IIcon;
 import net.minecraft.world.IBlockAccess;
 
+@ThreadSafeISBRH(perThread = false)
 public class RenderGlowstoneDust implements ISimpleBlockRenderingHandler {
 
     @Override
@@ -20,12 +23,12 @@ public class RenderGlowstoneDust implements ISimpleBlockRenderingHandler {
             return false;
         }
 
-        Tessellator tessellator = Tessellator.instance;
+        Tessellator tessellator = RFTessellatorCompat.current();
         int meta = world.getBlockMetadata(x, y, z);
-        IIcon cross = BlockGlowstoneDust.getGlowstoneDustIcon("cross");
-        IIcon line = BlockGlowstoneDust.getGlowstoneDustIcon("line");
-        IIcon crossOverlay = BlockGlowstoneDust.getGlowstoneDustIcon("cross_overlay");
-        IIcon lineOverlay = BlockGlowstoneDust.getGlowstoneDustIcon("line_overlay");
+        IIcon cross = BlockGlowstoneDust.getCrossIcon();
+        IIcon line = BlockGlowstoneDust.getLineIcon();
+        IIcon crossOverlay = BlockGlowstoneDust.getCrossOverlayIcon();
+        IIcon lineOverlay = BlockGlowstoneDust.getLineOverlayIcon();
         tessellator.setBrightness(block.getMixedBrightnessForBlock(world, x, y, z));
 
         float red = 1.0F;
@@ -42,30 +45,44 @@ public class RenderGlowstoneDust implements ISimpleBlockRenderingHandler {
         }
         tessellator.setColorOpaque_F(red, green, blue);
 
-        boolean west = BlockGlowstoneDust.canConnect(world, x - 1, y, z, 1)
-                || !world.getBlock(x - 1, y, z).isBlockNormalCube()
+        Block westBlock = world.getBlock(x - 1, y, z);
+        Block eastBlock = world.getBlock(x + 1, y, z);
+        Block northBlock = world.getBlock(x, y, z - 1);
+        Block southBlock = world.getBlock(x, y, z + 1);
+        Block upBlock = world.getBlock(x, y + 1, z);
+        Block westUpBlock = null;
+        Block eastUpBlock = null;
+        Block northUpBlock = null;
+        Block southUpBlock = null;
+
+        boolean west = westBlock == BlockGlowstoneDust.instance
+                || !westBlock.isBlockNormalCube()
                 && BlockGlowstoneDust.canConnect(world, x - 1, y - 1, z, -1);
-        boolean east = BlockGlowstoneDust.canConnect(world, x + 1, y, z, 3)
-                || !world.getBlock(x + 1, y, z).isBlockNormalCube()
+        boolean east = eastBlock == BlockGlowstoneDust.instance
+                || !eastBlock.isBlockNormalCube()
                 && BlockGlowstoneDust.canConnect(world, x + 1, y - 1, z, -1);
-        boolean north = BlockGlowstoneDust.canConnect(world, x, y, z - 1, 2)
-                || !world.getBlock(x, y, z - 1).isBlockNormalCube()
+        boolean north = northBlock == BlockGlowstoneDust.instance
+                || !northBlock.isBlockNormalCube()
                 && BlockGlowstoneDust.canConnect(world, x, y - 1, z - 1, -1);
-        boolean south = BlockGlowstoneDust.canConnect(world, x, y, z + 1, 0)
-                || !world.getBlock(x, y, z + 1).isBlockNormalCube()
+        boolean south = southBlock == BlockGlowstoneDust.instance
+                || !southBlock.isBlockNormalCube()
                 && BlockGlowstoneDust.canConnect(world, x, y - 1, z + 1, -1);
 
-        if (!world.getBlock(x, y + 1, z).isBlockNormalCube()) {
-            if (world.getBlock(x - 1, y, z).isBlockNormalCube() && BlockGlowstoneDust.canConnect(world, x - 1, y + 1, z, -1)) {
+        if (!upBlock.isBlockNormalCube()) {
+            westUpBlock = world.getBlock(x - 1, y + 1, z);
+            eastUpBlock = world.getBlock(x + 1, y + 1, z);
+            northUpBlock = world.getBlock(x, y + 1, z - 1);
+            southUpBlock = world.getBlock(x, y + 1, z + 1);
+            if (westBlock.isBlockNormalCube() && westUpBlock == BlockGlowstoneDust.instance) {
                 west = true;
             }
-            if (world.getBlock(x + 1, y, z).isBlockNormalCube() && BlockGlowstoneDust.canConnect(world, x + 1, y + 1, z, -1)) {
+            if (eastBlock.isBlockNormalCube() && eastUpBlock == BlockGlowstoneDust.instance) {
                 east = true;
             }
-            if (world.getBlock(x, y, z - 1).isBlockNormalCube() && BlockGlowstoneDust.canConnect(world, x, y + 1, z - 1, -1)) {
+            if (northBlock.isBlockNormalCube() && northUpBlock == BlockGlowstoneDust.instance) {
                 north = true;
             }
-            if (world.getBlock(x, y, z + 1).isBlockNormalCube() && BlockGlowstoneDust.canConnect(world, x, y + 1, z + 1, -1)) {
+            if (southBlock.isBlockNormalCube() && southUpBlock == BlockGlowstoneDust.instance) {
                 south = true;
             }
         }
@@ -138,8 +155,8 @@ public class RenderGlowstoneDust implements ISimpleBlockRenderingHandler {
             tessellator.addVertexWithUV(minX, y + 0.015625D, maxZ, lineOverlay.getMaxU(), lineOverlay.getMinV());
         }
 
-        if (!world.getBlock(x, y + 1, z).isBlockNormalCube()) {
-            if (world.getBlock(x - 1, y, z).isBlockNormalCube() && world.getBlock(x - 1, y + 1, z) == BlockGlowstoneDust.instance) {
+        if (!upBlock.isBlockNormalCube()) {
+            if (westBlock.isBlockNormalCube() && westUpBlock == BlockGlowstoneDust.instance) {
                 tessellator.setColorOpaque_F(red, green, blue);
                 tessellator.addVertexWithUV(x + 0.015625D, y + 1.021875D, z + 1, line.getMaxU(), line.getMinV());
                 tessellator.addVertexWithUV(x + 0.015625D, y, z + 1, line.getMinU(), line.getMinV());
@@ -152,7 +169,7 @@ public class RenderGlowstoneDust implements ISimpleBlockRenderingHandler {
                 tessellator.addVertexWithUV(x + 0.015625D, y, z, lineOverlay.getMinU(), lineOverlay.getMaxV());
                 tessellator.addVertexWithUV(x + 0.015625D, y + 1.021875D, z, lineOverlay.getMaxU(), lineOverlay.getMaxV());
             }
-            if (world.getBlock(x + 1, y, z).isBlockNormalCube() && world.getBlock(x + 1, y + 1, z) == BlockGlowstoneDust.instance) {
+            if (eastBlock.isBlockNormalCube() && eastUpBlock == BlockGlowstoneDust.instance) {
                 tessellator.setColorOpaque_F(red, green, blue);
                 tessellator.addVertexWithUV(x + 0.984375D, y, z + 1, line.getMinU(), line.getMaxV());
                 tessellator.addVertexWithUV(x + 0.984375D, y + 1.021875D, z + 1, line.getMaxU(), line.getMaxV());
@@ -165,7 +182,7 @@ public class RenderGlowstoneDust implements ISimpleBlockRenderingHandler {
                 tessellator.addVertexWithUV(x + 0.984375D, y + 1.021875D, z, lineOverlay.getMaxU(), lineOverlay.getMinV());
                 tessellator.addVertexWithUV(x + 0.984375D, y, z, lineOverlay.getMinU(), lineOverlay.getMinV());
             }
-            if (world.getBlock(x, y, z - 1).isBlockNormalCube() && world.getBlock(x, y + 1, z - 1) == BlockGlowstoneDust.instance) {
+            if (northBlock.isBlockNormalCube() && northUpBlock == BlockGlowstoneDust.instance) {
                 tessellator.setColorOpaque_F(red, green, blue);
                 tessellator.addVertexWithUV(x + 1, y, z + 0.015625D, line.getMinU(), line.getMaxV());
                 tessellator.addVertexWithUV(x + 1, y + 1.021875D, z + 0.015625D, line.getMaxU(), line.getMaxV());
@@ -178,7 +195,7 @@ public class RenderGlowstoneDust implements ISimpleBlockRenderingHandler {
                 tessellator.addVertexWithUV(x, y + 1.021875D, z + 0.015625D, lineOverlay.getMaxU(), lineOverlay.getMinV());
                 tessellator.addVertexWithUV(x, y, z + 0.015625D, lineOverlay.getMinU(), lineOverlay.getMinV());
             }
-            if (world.getBlock(x, y, z + 1).isBlockNormalCube() && world.getBlock(x, y + 1, z + 1) == BlockGlowstoneDust.instance) {
+            if (southBlock.isBlockNormalCube() && southUpBlock == BlockGlowstoneDust.instance) {
                 tessellator.setColorOpaque_F(red, green, blue);
                 tessellator.addVertexWithUV(x + 1, y + 1.021875D, z + 0.984375D, line.getMaxU(), line.getMinV());
                 tessellator.addVertexWithUV(x + 1, y, z + 0.984375D, line.getMinU(), line.getMinV());

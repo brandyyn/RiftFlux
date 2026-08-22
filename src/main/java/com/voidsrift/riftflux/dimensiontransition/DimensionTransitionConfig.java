@@ -37,7 +37,6 @@ public final class DimensionTransitionConfig {
                 : ParsedAccessRules.EMPTY;
         accessRulesByDimension = parsedAccessRules.byDimension;
         acquisitionRules = parsedAccessRules.acquisitionRules;
-        SafeDestinationCache.clear();
     }
 
     static RouteSet getRoutes(int dimension) {

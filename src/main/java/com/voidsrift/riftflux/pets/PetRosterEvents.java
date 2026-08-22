@@ -23,7 +23,7 @@ public final class PetRosterEvents {
         if (living.getEntityData().getBoolean(PetRosterService.ENTITY_PROVISIONAL_TELEPORT_TAG)) {
             return;
         }
-        if (PetRosterService.isOwnedPet(living)) {
+        if (PetRosterService.isPotentiallyOwnedPet(living)) {
             PetRosterService.track(living, true);
         }
     }
@@ -34,20 +34,29 @@ public final class PetRosterEvents {
         if (!ModConfig.enablePetRosterSystem || entity.worldObj.isRemote) {
             return;
         }
+        // The event is raised for every living entity. Only tameable/ownable
+        // types can ever be roster pets, so reject ordinary mobs before even
+        // reading the optional runtime attachment.
+        if (!PetRosterService.isPotentiallyOwnedPet(entity)) {
+            return;
+        }
         PetRosterEntry entry = PetRosterService.getRuntimeEntry(entity);
-        int staggeredTick = entity.ticksExisted + entity.getEntityId();
         if (entry == null) {
-            if (staggeredTick % 100 != 0 || !PetRosterService.isOwnedPet(entity)) {
+            int staggeredTick = entity.ticksExisted + entity.getEntityId();
+            if (staggeredTick % 100 != 0) {
                 return;
             }
             entry = PetRosterService.track(entity);
-        } else if (staggeredTick % 100 == 0) {
-            PetRosterEntry validated = PetRosterService.track(entity);
-            if (validated != null) {
-                entry = validated;
+        } else {
+            int staggeredTick = entity.ticksExisted + entity.getEntityId();
+            if (staggeredTick % 100 == 0) {
+                PetRosterEntry validated = PetRosterService.track(entity);
+                if (validated != null) {
+                    entry = validated;
+                }
+            } else if (staggeredTick % 20 == 0) {
+                PetRosterService.refreshTrackedPet(entity, entry);
             }
-        } else if (staggeredTick % 20 == 0) {
-            PetRosterService.refreshTrackedPet(entity, entry);
         }
         PetRosterService.tickBehavior(entity, entry);
     }
@@ -56,7 +65,8 @@ public final class PetRosterEvents {
     public void onLivingDeath(LivingDeathEvent event) {
         if (!event.isCanceled() && event.entityLiving != null
                 && (PetRosterService.getRuntimeEntry(event.entityLiving) != null
-                || PetRosterService.isOwnedPetAtDeath(event.entityLiving))) {
+                || (PetRosterService.isPotentiallyOwnedPet(event.entityLiving)
+                && PetRosterService.isOwnedPetAtDeath(event.entityLiving)))) {
             PetRosterService.removeDeadPet(event.entityLiving);
         }
     }
@@ -97,8 +107,8 @@ public final class PetRosterEvents {
         }
         if (held != null
                 || !player.isSneaking()
-                || PetKnockdown.isKnockedDown(pet)
-                || !PetRosterService.isOwnedBy(pet, player)) {
+                || !PetRosterService.isOwnedBy(pet, player)
+                || PetKnockdown.isKnockedDown(pet)) {
             return;
         }
         event.setCanceled(true);

@@ -184,7 +184,6 @@ public class RpgBaseAddon {
                 GameRegistry.registerItem((Item)this.allItems[i], (String)this.allItems[i].getUnlocalizedName(), (String)"rpginventorymod");
                 continue;
             }
-            System.out.println("Item is null !" + i);
         }
     }
 

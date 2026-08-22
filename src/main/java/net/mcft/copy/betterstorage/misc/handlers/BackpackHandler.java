@@ -163,6 +163,7 @@ public class BackpackHandler {
 	
 	@SubscribeEvent
 	public void onEntityInteract(EntityInteractEvent event) {
+		if (event.isCanceled()) return;
 		
 		// Right clicking the back of an entity that
 		// has a backpack will open a GUI for that it.

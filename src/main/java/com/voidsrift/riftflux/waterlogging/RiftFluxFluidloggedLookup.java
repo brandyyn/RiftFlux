@@ -1,8 +1,10 @@
 package com.voidsrift.riftflux.waterlogging;
 
+import com.gtnewhorizon.gtnhlib.datastructs.space.HashSet2D;
 import com.voidsrift.riftflux.ModConfig;
 import com.voidsrift.riftflux.compat.fluidlogged.RiftFluxFluidloggedCompat;
 import gravestone.block.BlockGSGraveStone;
+import it.unimi.dsi.fastutil.longs.LongArrayFIFOQueue;
 import net.minecraft.block.Block;
 import net.minecraft.init.Blocks;
 import net.minecraft.world.IBlockAccess;
@@ -58,7 +60,16 @@ public final class RiftFluxFluidloggedLookup {
         }
 
         Block storedFluid = getStoredFluidBlock(world, x, y, z);
-        return storedFluid != null ? storedFluid : findAdjacentFluidBlock(world, x, y, z);
+        if (storedFluid != null) {
+            return storedFluid;
+        }
+
+        Block adjacentFluid = findAdjacentFluidBlock(world, x, y, z);
+        if (adjacentFluid != null || block != Blocks.reeds) {
+            return adjacentFluid;
+        }
+
+        return findConnectedSugarcaneFluidBlock(world, x, y, z);
     }
 
     public static boolean hasStoredFluidBlock(IBlockAccess world, int x, int y, int z) {
@@ -124,6 +135,44 @@ public final class RiftFluxFluidloggedLookup {
         }
         fluid = normalizeFluidBlock(world.getBlock(x, y, z + 1));
         return fluid != null ? fluid : normalizeFluidBlock(world.getBlock(x, y - 1, z));
+    }
+
+    private static Block findConnectedSugarcaneFluidBlock(IBlockAccess world, int x, int y, int z) {
+        HashSet2D visited = new HashSet2D();
+        LongArrayFIFOQueue pending = new LongArrayFIFOQueue();
+        visited.add(x, z);
+        enqueueSugarcane(world, x - 1, y, z, visited, pending);
+        enqueueSugarcane(world, x + 1, y, z, visited, pending);
+        enqueueSugarcane(world, x, y, z - 1, visited, pending);
+        enqueueSugarcane(world, x, y, z + 1, visited, pending);
+
+        while (pending.size() != 0) {
+            long packed = pending.dequeueLong();
+            int caneX = (int) (packed >> 32);
+            int caneZ = (int) packed;
+            Block storedFluid = getStoredFluidBlock(world, caneX, y, caneZ);
+            if (storedFluid != null) {
+                return storedFluid;
+            }
+
+            Block adjacentFluid = findAdjacentFluidBlock(world, caneX, y, caneZ);
+            if (adjacentFluid != null) {
+                return adjacentFluid;
+            }
+
+            enqueueSugarcane(world, caneX - 1, y, caneZ, visited, pending);
+            enqueueSugarcane(world, caneX + 1, y, caneZ, visited, pending);
+            enqueueSugarcane(world, caneX, y, caneZ - 1, visited, pending);
+            enqueueSugarcane(world, caneX, y, caneZ + 1, visited, pending);
+        }
+        return null;
+    }
+
+    private static void enqueueSugarcane(IBlockAccess world, int x, int y, int z, HashSet2D visited,
+                                         LongArrayFIFOQueue pending) {
+        if (world.getBlock(x, y, z) == Blocks.reeds && visited.add(x, z)) {
+            pending.enqueue((long) x << 32 | z & 0xFFFFFFFFL);
+        }
     }
 
     private static Block normalizeFluidBlock(Block block) {

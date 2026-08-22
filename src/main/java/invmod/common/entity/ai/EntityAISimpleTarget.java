@@ -1,5 +1,7 @@
 package invmod.common.entity.ai;
 
+import com.voidsrift.riftflux.ModConfig;
+import com.voidsrift.riftflux.optimization.AsyncMobDecisionPlanning;
 import invmod.common.entity.EntityIMLiving;
 import invmod.common.util.ComparatorEntityDistanceFrom;
 
@@ -7,11 +9,14 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 
+import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.ai.EntityAIBase;
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.world.World;
 
-public class EntityAISimpleTarget extends EntityAIBase {
+public class EntityAISimpleTarget extends EntityAIBase
+        implements AsyncMobDecisionPlanning.TargetSelectionHandle {
 	private final EntityIMLiving theEntity;
 	private EntityLivingBase targetEntity;
 	private Class<? extends EntityLivingBase> targetClass;
@@ -37,6 +42,32 @@ public class EntityAISimpleTarget extends EntityAIBase {
 	}
 
 	public boolean shouldExecute() {
+		if (ModConfig.multithreadedMobTargetSelectionEnabled) {
+			AsyncMobDecisionPlanning.TargetDispatchResult dispatch =
+					AsyncMobDecisionPlanning.requestNearestTarget(this, this.theEntity, null);
+			if (dispatch.status == AsyncMobDecisionPlanning.DECLINE) {
+				List candidates = captureValidCandidates();
+				dispatch = AsyncMobDecisionPlanning.requestNearestTarget(this, this.theEntity, candidates);
+			}
+			if (dispatch.status == AsyncMobDecisionPlanning.READY) {
+				Entity entity = this.theEntity.worldObj.getEntityByID(dispatch.targetEntityId);
+				if (entity instanceof EntityLivingBase
+						&& this.targetClass.isAssignableFrom(entity.getClass())
+						&& isValidTarget((EntityLivingBase) entity)
+						&& (this.targetClass != EntityPlayer.class
+						|| isWithinVulnerablePlayerRange((EntityPlayer) entity))) {
+					this.targetEntity = (EntityLivingBase) entity;
+					return true;
+				}
+				AsyncMobDecisionPlanning.rejectNearestTarget(this);
+				return false;
+			}
+			if (dispatch.status == AsyncMobDecisionPlanning.PENDING
+					|| dispatch.status == AsyncMobDecisionPlanning.NO_RESULT) {
+				return false;
+			}
+		}
+
 		if (this.targetClass == EntityPlayer.class) {
 			EntityPlayer entityplayer = this.theEntity.worldObj.getClosestVulnerablePlayerToEntity(this.theEntity, this.distance);
 			if (isValidTarget(entityplayer)) {
@@ -58,6 +89,47 @@ public class EntityAISimpleTarget extends EntityAIBase {
 			}
 		}
 		return false;
+	}
+
+	private List captureValidCandidates() {
+		World world = this.theEntity.worldObj;
+		List candidates = world.getEntitiesWithinAABB(
+				this.targetClass,
+				this.theEntity.boundingBox.expand(
+						this.distance,
+						this.targetClass == EntityPlayer.class ? this.distance : this.distance / 2.0F,
+						this.distance
+				)
+		);
+		List valid = new java.util.ArrayList(candidates.size());
+		for (int i = 0; i < candidates.size(); i++) {
+			Object value = candidates.get(i);
+			if (!(value instanceof EntityLivingBase)) {
+				continue;
+			}
+			EntityLivingBase entity = (EntityLivingBase) value;
+			if (isValidTarget(entity)
+					&& (this.targetClass != EntityPlayer.class
+					|| isWithinVulnerablePlayerRange((EntityPlayer) entity))) {
+				valid.add(entity);
+			}
+		}
+		return valid;
+	}
+
+	private boolean isWithinVulnerablePlayerRange(EntityPlayer player) {
+		double maxDistance = this.distance;
+		if (player.isSneaking()) {
+			maxDistance *= 0.8D;
+		}
+		if (player.isInvisible()) {
+			float armorVisibility = Math.max(0.1F, player.getArmorVisibility());
+			maxDistance *= 0.7D * armorVisibility;
+		}
+		double dx = player.posX - this.theEntity.posX;
+		double dy = player.posY - this.theEntity.posY;
+		double dz = player.posZ - this.theEntity.posZ;
+		return dx * dx + dy * dy + dz * dz < maxDistance * maxDistance;
 	}
 
 	@Override

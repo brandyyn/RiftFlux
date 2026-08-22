@@ -31,6 +31,12 @@ import net.minecraft.world.WorldServer;
 import cpw.mods.fml.common.network.NetworkRegistry;
 
 public final class PetRosterService {
+    public enum TeleportResult {
+        SUCCESS,
+        UNCONSCIOUS,
+        FAILED
+    }
+
     public static final String ENTITY_GENERATION_TAG = "RiftFluxPetTeleportGeneration";
     public static final String ENTITY_PROVISIONAL_TELEPORT_TAG = "RiftFluxPetProvisionalTeleport";
     private static final double EFFECT_RANGE = 160.0D;
@@ -87,9 +93,20 @@ public final class PetRosterService {
         return entity != null && !entity.isDead && isOwnedPetAtDeath(entity);
     }
 
+    /**
+     * Fast type gate for event hooks. Ownership resolution is much more expensive than
+     * these interface checks and cannot succeed for any other entity type supported here.
+     */
+    public static boolean isPotentiallyOwnedPet(EntityLivingBase entity) {
+        return entity instanceof EntityTameable
+                || entity instanceof EntityHorse
+                || entity instanceof EntityFamiliar
+                || entity instanceof IEntityOwnable;
+    }
+
     /** Ownership check for LivingDeathEvent, where dead-state timing differs between entities. */
     public static boolean isOwnedPetAtDeath(EntityLivingBase entity) {
-        if (entity == null || getOwnerUuid(entity) == null) {
+        if (entity == null || !isPotentiallyOwnedPet(entity) || getOwnerUuid(entity) == null) {
             return false;
         }
         if (entity instanceof EntityTameable) {
@@ -176,7 +193,12 @@ public final class PetRosterService {
     }
 
     public static PetRosterEntry track(EntityLivingBase entity, boolean captureSnapshot) {
-        if (!ModConfig.enablePetRosterSystem || !isOwnedPet(entity) || entity.worldObj == null || entity.worldObj.isRemote) {
+        if (!ModConfig.enablePetRosterSystem
+                || entity == null
+                || entity.worldObj == null
+                || entity.worldObj.isRemote
+                || !isPotentiallyOwnedPet(entity)
+                || !isOwnedPet(entity)) {
             return null;
         }
         UUID ownerUuid = getOwnerUuid(entity);
@@ -252,6 +274,24 @@ public final class PetRosterService {
         return changed;
     }
 
+    private static boolean updateEntryLocationFromEntity(PetRosterEntry entry, EntityLivingBase entity) {
+        if (entry == null || entity == null) {
+            return false;
+        }
+        int x = MathHelper.floor_double(entity.posX);
+        int y = MathHelper.floor_double(entity.boundingBox.minY);
+        int z = MathHelper.floor_double(entity.posZ);
+        boolean changed = entry.dimension != entity.dimension
+                || entry.x != x
+                || entry.y != y
+                || entry.z != z;
+        entry.dimension = entity.dimension;
+        entry.x = x;
+        entry.y = y;
+        entry.z = z;
+        return changed;
+    }
+
     public static void captureEntitySnapshot(PetRosterEntry entry, EntityLivingBase entity) {
         if (entry == null || entity == null) {
             return;
@@ -283,7 +323,7 @@ public final class PetRosterService {
             return;
         }
         bindRuntime(entity, entry);
-        if (updateEntryFromEntity(entry, entity)) {
+        if (updateEntryLocationFromEntity(entry, entity)) {
             PetRosterData data = PetRosterData.get(entity.worldObj);
             if (data != null) {
                 data.put(entry);
@@ -297,9 +337,7 @@ public final class PetRosterService {
         }
         PetRosterEntry entry = getRuntimeEntry(entity);
         if (entry == null) {
-            if (isOwnedPet(entity)) {
-                track(entity, true);
-            }
+            track(entity, true);
             return;
         }
         updateEntryFromEntity(entry, entity);
@@ -462,9 +500,13 @@ public final class PetRosterService {
         }
     }
 
-    public static boolean summon(EntityPlayerMP player, PetRosterEntry entry) {
+    public static TeleportResult summon(EntityPlayerMP player, PetRosterEntry entry) {
         if (!owns(player, entry)) {
-            return false;
+            return TeleportResult.FAILED;
+        }
+        if (isKnockedDownTeleportBlocked(player, entry, false)) {
+            notifyUnconscious(player, entry);
+            return TeleportResult.UNCONSCIOUS;
         }
         WorldServer targetWorld = (WorldServer) player.worldObj;
         EntityLivingBase pet = teleport(
@@ -476,27 +518,31 @@ public final class PetRosterService {
                 isAppa(entry)
         );
         if (pet == null) {
-            return false;
+            return TeleportResult.FAILED;
         }
         entry.mode = PetBehaviorMode.FOLLOWING;
         applyMode(pet, entry.mode);
         persist(player.worldObj, entry, pet);
         sendTeleportEffect(pet);
-        return true;
+        return TeleportResult.SUCCESS;
     }
 
-    public static boolean sendHome(EntityPlayerMP player, PetRosterEntry entry) {
+    public static TeleportResult sendHome(EntityPlayerMP player, PetRosterEntry entry) {
         if (!owns(player, entry)) {
-            return false;
+            return TeleportResult.FAILED;
+        }
+        if (isKnockedDownTeleportBlocked(player, entry, true)) {
+            notifyUnconscious(player, entry);
+            return TeleportResult.UNCONSCIOUS;
         }
         MinecraftServer server = MinecraftServer.getServer();
         WorldServer targetWorld = server == null ? null : server.worldServerForDimension(entry.homeDimension);
         if (targetWorld == null) {
-            return false;
+            return TeleportResult.FAILED;
         }
         EntityLivingBase pet = teleport(entry, targetWorld, entry.homeX, entry.homeY + 1, entry.homeZ, false);
         if (pet == null) {
-            return false;
+            return TeleportResult.FAILED;
         }
         entry.mode = PetBehaviorMode.WANDERING;
         entry.roamDimension = entry.homeDimension;
@@ -509,11 +555,69 @@ public final class PetRosterService {
         }
         persist(player.worldObj, entry, pet);
         sendTeleportEffect(pet);
-        return true;
+        return TeleportResult.SUCCESS;
+    }
+
+    private static boolean isKnockedDownTeleportBlocked(
+            EntityPlayerMP player,
+            PetRosterEntry entry,
+        boolean teleportingHome
+    ) {
+        if (!ModConfig.preventKnockedDownPetTeleport
+                || (teleportingHome && ModConfig.allowKnockedDownPetTeleportHome)) {
+            return false;
+        }
+        EntityLivingBase livePet = findEntity(entry, true);
+        if (livePet != null) {
+            return PetKnockdown.isKnockedDown(livePet);
+        }
+        if (!ModConfig.enablePetKnockdownSystem
+                || entry.entitySnapshot == null
+                || !entry.entitySnapshot.hasKey("id")) {
+            return false;
+        }
+        Entity savedPet = EntityList.createEntityFromNBT(
+                (NBTTagCompound) entry.entitySnapshot.copy(),
+                player.worldObj
+        );
+        return savedPet instanceof EntityLivingBase
+                && PetKnockdown.isKnockedDown((EntityLivingBase) savedPet);
+    }
+
+    private static void notifyUnconscious(EntityPlayerMP player, PetRosterEntry entry) {
+        player.addChatMessage(new ChatComponentText(entry.name + " is unconscious!"));
     }
 
     public static void tickBehavior(EntityLivingBase entity, PetRosterEntry entry) {
-        if (entity == null || entry == null || entity.worldObj.isRemote || PetKnockdown.isKnockedDown(entity)) {
+        if (entity == null || entry == null || entity.worldObj.isRemote) {
+            return;
+        }
+        // Knockdown protection only applies at one health. Avoid the configured
+        // entity-filter scan for the normal full-health case on every pet tick.
+        float health = entity.getHealth();
+        if (health > 0.0F
+                && health <= PetKnockdown.KNOCKDOWN_HEALTH
+                && PetKnockdown.isKnockedDown(entity)) {
+            return;
+        }
+
+        if (entry.lastPathMode != entry.mode) {
+            entry.lastPathMode = entry.mode;
+            entry.lastPathRequestTick = Long.MIN_VALUE;
+        }
+
+        if (entity instanceof EntityBison && entity.riddenByEntity instanceof EntityPlayer) {
+            if (entry.mode != PetBehaviorMode.FOLLOWING) {
+                entry.mode = PetBehaviorMode.FOLLOWING;
+                PetRosterData data = PetRosterData.get(entity.worldObj);
+                if (data != null) {
+                    data.put(entry);
+                }
+            }
+            if (entity instanceof EntityLiving && !((EntityLiving) entity).getNavigator().noPath()) {
+                ((EntityLiving) entity).getNavigator().clearPathEntity();
+            }
+            entry.lastPathRequestTick = Long.MIN_VALUE;
             return;
         }
         if (entry.mode == PetBehaviorMode.SITTING) {
@@ -522,28 +626,30 @@ public final class PetRosterService {
             }
             entity.motionX = 0.0D;
             entity.motionZ = 0.0D;
+            entry.lastPathRequestTick = Long.MIN_VALUE;
             return;
         }
         if (entry.mode == PetBehaviorMode.FOLLOWING
                 && !(entity instanceof EntityTameable)
                 && (!(entity instanceof EntityBison) || entity.onGround)
                 && entity instanceof EntityLiving) {
+            if ((entity.ticksExisted + entity.getEntityId()) % 10 != 0) {
+                return;
+            }
             EntityPlayer owner = entity.worldObj.func_152378_a(entry.ownerUuid);
-            if (owner != null && entity.getDistanceSqToEntity(owner) > 36.0D
-                    && (entity.ticksExisted + entity.getEntityId()) % 10 == 0) {
-                ((EntityLiving) entity).getNavigator().tryMoveToEntityLiving(owner, 1.0D);
+            EntityLiving living = (EntityLiving) entity;
+            if (owner != null
+                    && entity.getDistanceSqToEntity(owner) > 36.0D
+                    && shouldRequestPath(entry, living, owner.posX, owner.posY, owner.posZ, false)) {
+                living.getNavigator().tryMoveToEntityLiving(owner, 1.0D);
             }
             return;
         }
+
+        // EntityTameable already owns a vanilla EntityAIFollowOwner task. The
+        // PetBehavior mixin gates that task by roster mode/radius, so issuing a
+        // second manual path request here only duplicated A* work.
         if (entry.mode == PetBehaviorMode.FOLLOWING && entity instanceof EntityTameable) {
-            EntityPlayer owner = entity.worldObj.func_152378_a(entry.ownerUuid);
-            double radius = Math.max(1.0D, Math.min(64.0D, entry.wanderRadius));
-            if (owner != null
-                    && entity.getDistanceSqToEntity(owner) > radius * radius
-                    && ((EntityTameable) entity).getNavigator().noPath()
-                    && (entity.ticksExisted + entity.getEntityId()) % 10 == 0) {
-                ((EntityTameable) entity).getNavigator().tryMoveToEntityLiving(owner, 1.0D);
-            }
             return;
         }
         if (entry.mode != PetBehaviorMode.WANDERING || entity.dimension != entry.roamDimension) {
@@ -552,17 +658,56 @@ public final class PetRosterService {
         double roamX = (double) entry.roamX + 0.5D;
         double roamY = (double) entry.roamY;
         double roamZ = (double) entry.roamZ + 0.5D;
-        double dx = entity.posX - roamX;
-        double dz = entity.posZ - roamZ;
-        double radius = Math.max(1.0D, entry.wanderRadius);
-        double distanceSq = dx * dx + dz * dz;
-        if (distanceSq <= radius * radius) {
-            return;
-        }
         if (entity instanceof EntityLiving
                 && (entity.ticksExisted + entity.getEntityId()) % 10 == 0) {
-            ((EntityLiving) entity).getNavigator().tryMoveToXYZ(roamX, roamY, roamZ, 1.0D);
+            double dx = entity.posX - roamX;
+            double dz = entity.posZ - roamZ;
+            double radius = Math.max(1.0D, entry.wanderRadius);
+            if (dx * dx + dz * dz > radius * radius
+                    && shouldRequestPath(entry, (EntityLiving) entity, roamX, roamY, roamZ, true)) {
+                ((EntityLiving) entity).getNavigator().tryMoveToXYZ(roamX, roamY, roamZ, 1.0D);
+            }
         }
+    }
+
+    /**
+     * Avoid duplicate navigator requests while a path is still valid. A moving
+     * owner may retarget an active path only after moving materially; fixed
+     * wander anchors require the current path to finish first.
+     */
+    private static boolean shouldRequestPath(
+            PetRosterEntry entry,
+            EntityLiving entity,
+            double targetX,
+            double targetY,
+            double targetZ,
+            boolean fixedTarget) {
+        if (entry == null || entity == null || entity.getNavigator() == null) {
+            return false;
+        }
+
+        long now = entity.ticksExisted;
+        if (entry.lastPathRequestTick != Long.MIN_VALUE && now - entry.lastPathRequestTick < 10L) {
+            return false;
+        }
+
+        if (!entity.getNavigator().noPath()) {
+            if (fixedTarget) {
+                return false;
+            }
+            double dx = targetX - entry.lastPathTargetX;
+            double dy = targetY - entry.lastPathTargetY;
+            double dz = targetZ - entry.lastPathTargetZ;
+            if (dx * dx + dy * dy + dz * dz < 4.0D) {
+                return false;
+            }
+        }
+
+        entry.lastPathRequestTick = now;
+        entry.lastPathTargetX = targetX;
+        entry.lastPathTargetY = targetY;
+        entry.lastPathTargetZ = targetZ;
+        return true;
     }
 
     private static void setRoamAnchor(PetRosterEntry entry, EntityLivingBase entity) {

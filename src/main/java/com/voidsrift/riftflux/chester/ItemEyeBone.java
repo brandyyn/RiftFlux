@@ -59,10 +59,6 @@ public class ItemEyeBone extends Item implements IBaubleExpanded {
         if (boundName != null && !boundName.isEmpty()) {
             tooltip.add(StatCollector.translateToLocalFormatted("tooltip.chester.bound", boundName));
         }
-        String[] baubleTypes = getBaubleTypes(stack);
-        if (baubleTypes.length > 0) {
-            BaubleItemHelper.addSlotInformation(tooltip, baubleTypes);
-        }
     }
 
     @Override

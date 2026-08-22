@@ -7,6 +7,7 @@ import com.voidsrift.riftflux.vortex.event.KeyEventHandler;
 import com.voidsrift.riftflux.vortex.event.ModEvents;
 import com.voidsrift.riftflux.vortex.event.RespawnDelayEventHandler;
 import com.voidsrift.riftflux.vortex.event.WorldEventHandler;
+import com.voidsrift.riftflux.vortex.enchantment.StarSparkleContent;
 import com.voidsrift.riftflux.vortex.item.ModItems;
 import com.voidsrift.riftflux.vortex.hexxitgear.HexxitGearContent;
 import com.voidsrift.riftflux.vortex.lib.crafting.ModRecipes;
@@ -37,6 +38,7 @@ public final class vortexContent {
         com.voidsrift.riftflux.vortex.potion.ModPotions.init();
         ModBlocks.init();
         ModItems.init();
+        StarSparkleContent.preInit();
         HexxitGearContent.preInit();
         ModPackets.init();
         ModHelpers.init();
@@ -45,6 +47,7 @@ public final class vortexContent {
     public static void init(FMLInitializationEvent event) {
         ModRecipes.init();
         HexxitGearContent.init();
+        StarSparkleContent.init();
         registerDungeonLoot();
 
         // Events
@@ -78,6 +81,7 @@ public final class vortexContent {
             FMLCommonHandler.instance().bus().register(new KeyEventHandler());
             // Key bindings are client-only and must be registered explicitly.
             KeyEventHandler.registerKeyBindings();
+            com.voidsrift.riftflux.vortex.client.ArmourSetAbilityKeyHandler.register();
         } catch (Throwable ignored) {
         }
         ModBlocks.initClient();

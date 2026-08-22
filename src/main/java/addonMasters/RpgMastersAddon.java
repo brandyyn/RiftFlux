@@ -198,7 +198,6 @@ public class RpgMastersAddon {
                 GameRegistry.registerItem((Item)allItems[i], (String)allItems[i].getUnlocalizedName(), (String)"rpginventorymod");
                 continue;
             }
-            System.out.println("Item is null !" + i);
         }
     }
 

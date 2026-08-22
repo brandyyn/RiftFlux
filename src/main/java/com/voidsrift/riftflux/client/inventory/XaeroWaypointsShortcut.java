@@ -8,6 +8,9 @@ import xaero.common.minimap.waypoints.WaypointsManager;
 import xaero.minimap.XaeroMinimap;
 
 final class XaeroWaypointsShortcut {
+    private static GuiScreen inventoryParent;
+    private static GuiScreen inventoryWaypointsScreen;
+
     private XaeroWaypointsShortcut() {
     }
 
@@ -23,6 +26,19 @@ final class XaeroWaypointsShortcut {
             return;
         }
 
-        Minecraft.getMinecraft().displayGuiScreen(new GuiWaypoints(mod, session, parent, null));
+        GuiScreen screen = new GuiWaypoints(mod, session, parent, null);
+        inventoryWaypointsScreen = screen;
+        inventoryParent = parent instanceof net.minecraft.client.gui.inventory.GuiInventory ? parent : null;
+        Minecraft.getMinecraft().displayGuiScreen(screen);
+    }
+
+    static boolean returnToInventory(GuiScreen screen) {
+        if (screen != inventoryWaypointsScreen || inventoryParent == null) {
+            return false;
+        }
+        Minecraft.getMinecraft().displayGuiScreen(inventoryParent);
+        inventoryWaypointsScreen = null;
+        inventoryParent = null;
+        return true;
     }
 }

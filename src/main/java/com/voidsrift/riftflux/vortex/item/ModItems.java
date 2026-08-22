@@ -16,7 +16,15 @@ public class ModItems {
    public static Item glintRune;
    public static Item gluttonyCharm;
    public static Item poptart;
+   public static Item starmetalLumps;
+   public static Item starmetalIngot;
+   public static Item starmetalSword;
+   public static Item starmetalShovel;
+   public static Item starmetalPickaxe;
+   public static Item starmetalAxe;
+   public static Item starmetalHoe;
    public static ToolMaterial BUTTERFLYKNIFE;
+   public static ToolMaterial STARMETAL;
    public static ArmorMaterial EFFECTLESS = EnumHelper.addArmorMaterial("effectless", 0, new int[]{0, 0, 0, 0}, 0);
    public static ArmorMaterial RUCKSACK;
 
@@ -63,6 +71,32 @@ public class ModItems {
       toolbelt = (new ItemToolbelt()).setUnlocalizedName("riftflux_toolbelt");
       GameRegistry.registerItem(toolbelt, "toolbelt");
 
+      int starmetalDurability = Math.max(1, com.voidsrift.riftflux.ModConfig.starmetalToolDurability);
+      float starmetalSpeed = Math.max(0.0F, com.voidsrift.riftflux.ModConfig.starmetalToolSpeed);
+      float starmetalMaterialDamage = Math.max(0.0F,
+              com.voidsrift.riftflux.ModConfig.starmetalToolDamage - 4.0F);
+      STARMETAL = EnumHelper.addToolMaterial(
+              "starmetal",
+              3,
+              starmetalDurability,
+              starmetalSpeed,
+              starmetalMaterialDamage,
+              15
+      );
+      starmetalLumps = registerStarmetal(new ItemStarmetal(), "starmetal_lumps");
+      starmetalIngot = registerStarmetal(new ItemStarmetal(), "starmetal_ingot");
+      starmetalSword = registerStarmetal(new ItemStarmetalSword(STARMETAL), "starmetal_sword");
+      starmetalShovel = registerStarmetal(new ItemStarmetalSpade(STARMETAL), "starmetal_shovel");
+      starmetalPickaxe = registerStarmetal(new ItemStarmetalPickaxe(STARMETAL), "starmetal_pickaxe");
+      starmetalAxe = registerStarmetal(new ItemStarmetalAxe(STARMETAL), "starmetal_axe");
+      starmetalHoe = registerStarmetal(new ItemStarmetalHoe(STARMETAL), "starmetal_hoe");
+
+   }
+
+   private static Item registerStarmetal(Item item, String name) {
+      item.setUnlocalizedName(name).setTextureName("riftflux:" + name);
+      GameRegistry.registerItem(item, name);
+      return item;
    }
 
    public static void postInitCompat() {

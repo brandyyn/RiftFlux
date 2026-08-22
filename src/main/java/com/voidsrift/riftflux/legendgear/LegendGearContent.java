@@ -27,6 +27,7 @@ public final class LegendGearContent {
         preInited = true;
 
         if (!ModConfig.enableLegendGearModule) {
+            LegendGear2.unregisterCreativeTab();
             return;
         }
 
@@ -96,6 +97,11 @@ public final class LegendGearContent {
         LegendGear2.CONFIG_PICKUP_SOUND_VOLUME = ModConfig.legendGearItemSoundVolume;
         LegendGear2.CONFIG_FANCY_XP = ModConfig.legendGearFancyExperience;
         LegendGear2.CONFIG_MAX_STARWELL_ATTEMPTS = ModConfig.legendGearMaxStarwellRetries;
+        LegendGear2.CONFIG_STARWELL_GENERATION_RARITY = ModConfig.legendGearStarwellGenerationRarity;
+        LegendGear2.CONFIG_STARWELL_MIN_Y = ModConfig.legendGearStarwellMinY;
+        LegendGear2.CONFIG_STARWELL_MAX_Y = ModConfig.legendGearStarwellMaxY;
+        LegendGear2.CONFIG_STARWELL_BIOME_WHITELIST = ModConfig.legendGearStarwellBiomeWhitelist;
+        LegendGear2.CONFIG_STARWELL_BIOME_BLACKLIST = ModConfig.legendGearStarwellBiomeBlacklist;
         LegendGear2.CONFIG_FALLING_STAR_DAMAGE_ENABLED = ModConfig.legendGearFallingStarDamageEnabled;
         LegendGear2.CONFIG_FALLING_STAR_DAMAGE = ModConfig.legendGearFallingStarDamage;
         LegendGear2.CONFIG_MAGIC_BOOMERANG_INFINITE_DURABILITY = ModConfig.legendGearMagicBoomerangInfiniteDurability;

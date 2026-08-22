@@ -135,6 +135,7 @@ public class BlockGSGraveStone extends BlockContainer {
          } else {
             tileEntity.setGraveType((byte)0);
          }
+         GraveStoneMaterialHelper.copyFromItemTag(tileEntity, itemStack.stackTagCompound);
 
          if (itemStack.stackTagCompound.hasKey("isLocalized") && itemStack.stackTagCompound.getBoolean("isLocalized")) {
             tileEntity.getDeathTextComponent().setLocalized();
@@ -619,6 +620,7 @@ public class BlockGSGraveStone extends BlockContainer {
          } else if (itemStack != null) {
             NBTTagCompound nbt = new NBTTagCompound();
             nbt.setByte("GraveType", tileEntity.getGraveTypeNum());
+            GraveStoneMaterialHelper.writeToItemTag(tileEntity, nbt);
             itemStack.setTagCompound(nbt);
             this.dropBlockAsItem(world, x, y, z, itemStack);
          }
@@ -632,6 +634,7 @@ public class BlockGSGraveStone extends BlockContainer {
       if (tileEntity != null) {
          NBTTagCompound nbt = new NBTTagCompound();
          nbt.setByte("GraveType", tileEntity.getGraveTypeNum());
+         GraveStoneMaterialHelper.writeToItemTag(tileEntity, nbt);
          if (tileEntity.getDeathTextComponent().isLocalized()) {
             nbt.setBoolean("isLocalized", true);
             nbt.setString("name", tileEntity.getDeathTextComponent().getName());
@@ -787,6 +790,7 @@ public class BlockGSGraveStone extends BlockContainer {
       if (tileEntity != null && itemStack != null) {
          NBTTagCompound nbt = new NBTTagCompound();
          nbt.setByte("GraveType", tileEntity.getGraveTypeNum());
+         GraveStoneMaterialHelper.writeToItemTag(tileEntity, nbt);
          itemStack.setTagCompound(nbt);
          if (tileEntity.isSwordGrave()) {
             GraveStoneHelper.addSwordInfo(nbt, tileEntity.getSword());

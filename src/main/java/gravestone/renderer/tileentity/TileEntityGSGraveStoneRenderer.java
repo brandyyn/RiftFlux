@@ -5,6 +5,7 @@ import cpw.mods.fml.common.FMLLog;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import gravestone.block.enums.EnumGraves;
+import gravestone.block.GraveStoneMaterialHelper;
 import gravestone.config.GraveStoneConfig;
 import gravestone.core.Resources;
 import gravestone.models.block.ModelGraveStone;
@@ -84,56 +85,71 @@ public class TileEntityGSGraveStoneRenderer extends TileEntityGSRenderer {
          meta = tileEntity.getBlockMetadata();
       }
 
-      if (graveType != EnumGraves.SWORD) {
+      IIcon materialIcon = graveType == EnumGraves.SWORD ? null : getMaterialIcon(tileEntity);
+      ResourceLocation materialTexture = materialIcon == null ? null : GraveStoneMaterialTexture.getTexture(materialIcon);
+      ModelGraveStone model = MODELS_MAP.get(graveType);
+      if (materialTexture == null && graveType != EnumGraves.SWORD) {
          this.bindTextureByName(graveType.getTexture());
+      } else if (materialTexture != null) {
+         this.bindTextureByName(materialTexture);
       }
 
       GL11.glPushMatrix();
-      if (tileEntity.getWorldObj() == null && tileEntity.isSwordGrave()) {
-         GL11.glTranslatef((float)x + 0.5F, (float)y + 2.0F, (float)z + 0.5F);
-         GL11.glScalef(1.5F, -1.5F, -1.5F);
-      } else {
-         GL11.glTranslatef((float)x + 0.5F, (float)y + 1.5F, (float)z + 0.5F);
-         GL11.glScalef(1.0F, -1.0F, -1.0F);
-      }
-
-      if (meta == 0) {
-         GL11.glRotatef(0.0F, 0.0F, 1.0F, 0.0F);
-      } else if (meta == 3) {
-         GL11.glRotatef(90.0F, 0.0F, 1.0F, 0.0F);
-      } else if (meta == 2) {
-         GL11.glRotatef(270.0F, 0.0F, 1.0F, 0.0F);
-      } else {
-         GL11.glRotatef(180.0F, 0.0F, 1.0F, 0.0F);
-      }
-
-      if (tileEntity.isSwordGrave()) {
-         if (GraveStoneConfig.vanillaRendererForSwordsGraves) {
-            GL11.glPushMatrix();
-            this.renderSword(tileEntity);
-            GL11.glPopMatrix();
+      try {
+         if (tileEntity.getWorldObj() == null && tileEntity.isSwordGrave()) {
+            GL11.glTranslatef((float)x + 0.5F, (float)y + 2.0F, (float)z + 0.5F);
+            GL11.glScalef(1.5F, -1.5F, -1.5F);
          } else {
-            this.bindTextureByName(swordsTextureMap.get(tileEntity.getSword().getItem()));
-            if (tileEntity.isEnchanted()) {
-               renderEnchantedGrave(MODELS_MAP.get(graveType), tileEntity);
+            GL11.glTranslatef((float)x + 0.5F, (float)y + 1.5F, (float)z + 0.5F);
+            GL11.glScalef(1.0F, -1.0F, -1.0F);
+         }
+
+         if (meta == 0) {
+            GL11.glRotatef(0.0F, 0.0F, 1.0F, 0.0F);
+         } else if (meta == 3) {
+            GL11.glRotatef(90.0F, 0.0F, 1.0F, 0.0F);
+         } else if (meta == 2) {
+            GL11.glRotatef(270.0F, 0.0F, 1.0F, 0.0F);
+         } else {
+            GL11.glRotatef(180.0F, 0.0F, 1.0F, 0.0F);
+         }
+
+         if (materialTexture != null) {
+            GraveStoneMaterialTexture.begin(model.textureWidth, model.textureHeight);
+         }
+         try {
+            if (tileEntity.isSwordGrave()) {
+               if (GraveStoneConfig.vanillaRendererForSwordsGraves) {
+                  GL11.glPushMatrix();
+                  this.renderSword(tileEntity);
+                  GL11.glPopMatrix();
+               } else {
+                  this.bindTextureByName(swordsTextureMap.get(tileEntity.getSword().getItem()));
+                  if (tileEntity.isEnchanted()) {
+                     renderEnchantedGrave(model, tileEntity);
+                  } else {
+                     model.renderAll();
+                  }
+               }
             } else {
-               MODELS_MAP.get(graveType).renderAll();
+               if (tileEntity.isEnchanted()) {
+                  renderEnchantedGrave(model, tileEntity);
+               } else {
+                  renderStaticModel(model);
+               }
+            }
+         } finally {
+            if (materialTexture != null) {
+               GraveStoneMaterialTexture.end();
             }
          }
-      } else {
-         if (tileEntity.isEnchanted()) {
-            renderEnchantedGrave(MODELS_MAP.get(graveType), tileEntity);
-         } else {
-            renderStaticModel(MODELS_MAP.get(graveType));
+
+         if (tileEntity.hasFlower() && GraveStoneConfig.renderGravesFlowers) {
+            this.renderFlower(tileEntity);
          }
-
+      } finally {
+         GL11.glPopMatrix();
       }
-
-      if (tileEntity.hasFlower() && GraveStoneConfig.renderGravesFlowers) {
-         this.renderFlower(tileEntity);
-      }
-
-      GL11.glPopMatrix();
    }
 
    private void renderSword(TileEntityGSGraveStone te) {
@@ -233,6 +249,16 @@ public class TileEntityGSGraveStoneRenderer extends TileEntityGSRenderer {
       GL11.glDepthFunc(GL11.GL_LEQUAL);
       GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
       GL11.glPopMatrix();
+   }
+
+   private static IIcon getMaterialIcon(TileEntityGSGraveStone tileEntity) {
+      ItemStack material = GraveStoneMaterialHelper.getMaterial(tileEntity);
+      if (!GraveStoneMaterialHelper.isOrdinaryBlockMaterial(material)
+              || GraveStoneMaterialHelper.isBuiltInGraveMaterial(tileEntity.getGraveType(), material)) {
+         return null;
+      }
+      Block block = Block.getBlockFromItem(material.getItem());
+      return block.getIcon(2, material.getItemDamage());
    }
 
    private static EnchantHelper.GlintColor getSwordGlintColor(ItemStack sword) {

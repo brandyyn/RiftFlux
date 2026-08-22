@@ -8,7 +8,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.RenderBlocks;
 import net.minecraft.client.renderer.Tessellator;
 import net.minecraft.entity.Entity;
-import net.minecraft.init.Blocks;
 import net.minecraft.util.IIcon;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -17,15 +16,8 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-import java.util.Locale;
-
 @Mixin(RenderBlocks.class)
 public abstract class MixinRenderBlocks_TorchAllFaces {
-    @Unique
-    private double riftflux$billboardSideX;
-    @Unique
-    private double riftflux$billboardSideZ;
-
     @Shadow
     public IIcon overrideBlockTexture;
 
@@ -57,160 +49,8 @@ public abstract class MixinRenderBlocks_TorchAllFaces {
     }
 
     @Unique
-    private boolean riftflux$isModernTorchRenderingEligible(Block block, int meta) {
-        if (block == null || block.getRenderType() != Blocks.redstone_torch.getRenderType()) {
-            return false;
-        }
-        return riftflux$torchFilterAllows(
-                block,
-                ModConfig.modernTorchRenderingWhitelist,
-                ModConfig.modernTorchRenderingBlacklist
-        );
-    }
-
-    @Unique
-    private boolean riftflux$shouldUseBillboardTorchRendering(Block block, int meta, boolean useModernTorchModel) {
-        if (block == null || block.getRenderType() != Blocks.redstone_torch.getRenderType()) {
-            return false;
-        }
-        if (riftflux$matchesTorchFilter(block, ModConfig.billboardTorchRenderingWhitelist)) {
-            return true;
-        }
-        if (riftflux$matchesTorchFilter(block, ModConfig.billboardTorchRenderingBlacklist)) {
-            return false;
-        }
-        return !useModernTorchModel;
-    }
-
-    @Unique
-    private static boolean riftflux$torchFilterAllows(Block block, String[] whitelist, String[] blacklist) {
-        if (riftflux$matchesTorchFilter(block, whitelist)) {
-            return true;
-        }
-        return !riftflux$matchesTorchFilter(block, blacklist);
-    }
-
-    @Unique
-    private static boolean riftflux$matchesTorchFilter(Block block, String[] entries) {
-        if (block == null || entries == null || entries.length == 0) {
-            return false;
-        }
-
-        String registryName = riftflux$lower(Block.blockRegistry.getNameForObject(block));
-        String modId = "";
-        String blockPath = registryName;
-        int separator = registryName.indexOf(':');
-        if (separator >= 0) {
-            modId = registryName.substring(0, separator);
-            blockPath = registryName.substring(separator + 1);
-        }
-
-        String unlocalizedName = riftflux$lower(block.getUnlocalizedName());
-        String className = riftflux$lower(block.getClass().getName());
-        String simpleClassName = riftflux$lower(block.getClass().getSimpleName());
-
-        for (String rawEntry : entries) {
-            if (rawEntry == null) {
-                continue;
-            }
-            String entry = rawEntry.trim().toLowerCase(Locale.ROOT);
-            if (entry.isEmpty()) {
-                continue;
-            }
-
-            if (entry.endsWith(":*")) {
-                if (entry.substring(0, entry.length() - 2).equals(modId)) {
-                    return true;
-                }
-                continue;
-            }
-
-            if (entry.indexOf(':') >= 0) {
-                if (entry.equals(registryName)) {
-                    return true;
-                }
-                continue;
-            }
-
-            if (entry.equals(modId)
-                    || entry.equals(blockPath)
-                    || entry.equals(unlocalizedName)
-                    || unlocalizedName.endsWith("." + entry)
-                    || entry.equals(className)
-                    || entry.equals(simpleClassName)) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    @Unique
-    private static String riftflux$lower(Object value) {
-        return value == null ? "" : String.valueOf(value).toLowerCase(Locale.ROOT);
-    }
-
-    @Unique
     private void riftflux$renderTorchAtAngleDoubleSided(Block block, double x, double y, double z, double xTilt, double zTilt, int meta) {
         this.riftflux$renderTorchAtAngleDoubleSided(block, x, y, z, xTilt, zTilt, meta, false);
-    }
-
-    @Unique
-    private void riftflux$renderTorchAtAngleBillboard(Block block, double x, double y, double z, double xTilt, double zTilt, int meta) {
-        Tessellator tessellator = RFTessellatorCompat.current();
-        IIcon icon = this.getBlockIconFromSideAndMetadata(block, 0, meta);
-
-        if (this.hasOverrideBlockTexture()) {
-            icon = this.overrideBlockTexture;
-        }
-
-        x += 0.5D;
-        z += 0.5D;
-
-        double bottomX = x + xTilt;
-        double bottomY = y;
-        double bottomZ = z + zTilt;
-        double topX = x;
-        double topY = y + 1.0D;
-        double topZ = z;
-        double centerX = (bottomX + topX) * 0.5D;
-        double centerZ = (bottomZ + topZ) * 0.5D;
-        this.riftflux$setBillboardSideVector(centerX, centerZ, 0.5D);
-        double sideX = this.riftflux$billboardSideX;
-        double sideZ = this.riftflux$billboardSideZ;
-
-        this.riftflux$addDoubleSidedQuad(
-                tessellator,
-                topX - sideX, topY, topZ - sideZ, icon.getMinU(), icon.getMinV(),
-                bottomX - sideX, bottomY, bottomZ - sideZ, icon.getMinU(), icon.getMaxV(),
-                bottomX + sideX, bottomY, bottomZ + sideZ, icon.getMaxU(), icon.getMaxV(),
-                topX + sideX, topY, topZ + sideZ, icon.getMaxU(), icon.getMinV()
-        );
-    }
-
-    @Unique
-    private void riftflux$setBillboardSideVector(double centerX, double centerZ, double halfWidth) {
-        Minecraft minecraft = Minecraft.getMinecraft();
-        Entity camera = minecraft == null ? null : minecraft.renderViewEntity;
-        if (camera == null && minecraft != null) {
-            camera = minecraft.thePlayer;
-        }
-        if (camera == null) {
-            this.riftflux$billboardSideX = halfWidth;
-            this.riftflux$billboardSideZ = 0.0D;
-            return;
-        }
-
-        double toCameraX = camera.posX - centerX;
-        double toCameraZ = camera.posZ - centerZ;
-        double length = Math.sqrt(toCameraX * toCameraX + toCameraZ * toCameraZ);
-        if (length < 1.0E-6D) {
-            this.riftflux$billboardSideX = halfWidth;
-            this.riftflux$billboardSideZ = 0.0D;
-            return;
-        }
-
-        this.riftflux$billboardSideX = -toCameraZ / length * halfWidth;
-        this.riftflux$billboardSideZ = toCameraX / length * halfWidth;
     }
 
     @Unique
@@ -316,10 +156,14 @@ public abstract class MixinRenderBlocks_TorchAllFaces {
         double stemSideMinV = icon.getInterpolatedV(6.0D);
         double stemSideMaxU = icon.getInterpolatedU(9.0D);
         double stemSideMaxV = icon.getInterpolatedV(16.0D);
-        double capMinU = icon.getInterpolatedU(7.0D);
-        double capMinV = icon.getInterpolatedV(6.0D);
-        double capMaxU = icon.getInterpolatedU(9.0D);
-        double capMaxV = icon.getInterpolatedV(8.0D);
+        double bottomCapMinU = icon.getInterpolatedU(7.0D);
+        double bottomCapMinV = icon.getInterpolatedV(14.0D);
+        double bottomCapMaxU = icon.getInterpolatedU(9.0D);
+        double bottomCapMaxV = icon.getInterpolatedV(16.0D);
+        double topCapMinU = icon.getInterpolatedU(7.0D);
+        double topCapMinV = icon.getInterpolatedV(6.0D);
+        double topCapMaxU = icon.getInterpolatedU(9.0D);
+        double topCapMaxV = icon.getInterpolatedV(8.0D);
         x += 0.5D;
         z += 0.5D;
 
@@ -330,7 +174,8 @@ public abstract class MixinRenderBlocks_TorchAllFaces {
                 0.0D, 0.625D,
                 0.0625D, 0.0625D,
                 stemSideMinU, stemSideMinV, stemSideMaxU, stemSideMaxV,
-                capMinU, capMinV, capMaxU, capMaxV,
+                bottomCapMinU, bottomCapMinV, bottomCapMaxU, bottomCapMaxV,
+                topCapMinU, topCapMinV, topCapMaxU, topCapMaxV,
                 true, true, false
         );
         this.riftflux$renderModernRedstoneTorchCap(tessellator, icon, x, y, z, xTilt, zTilt);
@@ -604,6 +449,7 @@ public abstract class MixinRenderBlocks_TorchAllFaces {
                 halfWidth, halfWidth,
                 sideMinU, sideMinV, sideMaxU, sideMaxV,
                 capMinU, capMinV, capMaxU, capMaxV,
+                capMinU, capMinV, capMaxU, capMaxV,
                 renderBottom, renderTop, true
         );
     }
@@ -616,7 +462,8 @@ public abstract class MixinRenderBlocks_TorchAllFaces {
             double minHeight, double maxHeight,
             double halfWidthX, double halfWidthZ,
             double sideMinU, double sideMinV, double sideMaxU, double sideMaxV,
-            double capMinU, double capMinV, double capMaxU, double capMaxV,
+            double bottomCapMinU, double bottomCapMinV, double bottomCapMaxU, double bottomCapMaxV,
+            double topCapMinU, double topCapMinV, double topCapMaxU, double topCapMaxV,
             boolean renderBottom, boolean renderTop,
             boolean doubleSided) {
         double bottomCenterX = x + xTilt * (1.0D - minHeight);
@@ -639,19 +486,19 @@ public abstract class MixinRenderBlocks_TorchAllFaces {
         if (renderTop) {
             this.riftflux$addTorchQuad(
                     tessellator, doubleSided,
-                    topMaxX, topY, topMaxZ, capMaxU, capMaxV,
-                    topMaxX, topY, topMinZ, capMaxU, capMinV,
-                    topMinX, topY, topMinZ, capMinU, capMinV,
-                    topMinX, topY, topMaxZ, capMinU, capMaxV);
+                    topMaxX, topY, topMaxZ, topCapMaxU, topCapMaxV,
+                    topMaxX, topY, topMinZ, topCapMaxU, topCapMinV,
+                    topMinX, topY, topMinZ, topCapMinU, topCapMinV,
+                    topMinX, topY, topMaxZ, topCapMinU, topCapMaxV);
         }
 
         if (renderBottom) {
             this.riftflux$addTorchQuad(
                     tessellator, doubleSided,
-                    bottomMinX, bottomY, bottomMaxZ, capMinU, capMaxV,
-                    bottomMinX, bottomY, bottomMinZ, capMinU, capMinV,
-                    bottomMaxX, bottomY, bottomMinZ, capMaxU, capMinV,
-                    bottomMaxX, bottomY, bottomMaxZ, capMaxU, capMaxV);
+                    bottomMinX, bottomY, bottomMaxZ, bottomCapMinU, bottomCapMaxV,
+                    bottomMinX, bottomY, bottomMinZ, bottomCapMinU, bottomCapMinV,
+                    bottomMaxX, bottomY, bottomMinZ, bottomCapMaxU, bottomCapMinV,
+                    bottomMaxX, bottomY, bottomMaxZ, bottomCapMaxU, bottomCapMaxV);
         }
 
         this.riftflux$addTorchQuad(

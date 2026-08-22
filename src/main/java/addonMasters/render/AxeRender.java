@@ -20,6 +20,7 @@ import rpgInventory.renderer.RpgItemRenderer;
 
 public class AxeRender
 extends RpgItemRenderer {
+    private static final ResourceLocation TEXTURE = new ResourceLocation("subaraki:weapons/axe.png");
     Axe axe = new Axe();
 
     @Override
@@ -29,7 +30,7 @@ extends RpgItemRenderer {
                 GL11.glPushMatrix();
                 float f = 0.8f;
                 GL11.glScalef((float)f, (float)f, (float)f);
-                AxeRender.mc.renderEngine.bindTexture(new ResourceLocation("subaraki:weapons/axe.png"));
+                AxeRender.mc.renderEngine.bindTexture(TEXTURE);
                 GL11.glTranslatef((float)0.2f, (float)1.35f, (float)0.0f);
                 GL11.glRotatef((float)90.0f, (float)0.0f, (float)1.0f, (float)0.0f);
                 GL11.glRotatef((float)140.0f, (float)1.0f, (float)0.0f, (float)0.0f);
@@ -41,7 +42,7 @@ extends RpgItemRenderer {
                 GL11.glPushMatrix();
                 this.scale = 0.8f;
                 GL11.glScalef((float)this.scale, (float)this.scale, (float)this.scale);
-                AxeRender.mc.renderEngine.bindTexture(new ResourceLocation("subaraki:weapons/axe.png"));
+                AxeRender.mc.renderEngine.bindTexture(TEXTURE);
                 GL11.glTranslatef((float)0.2f, (float)1.35f, (float)0.0f);
                 GL11.glRotatef((float)90.0f, (float)0.0f, (float)1.0f, (float)0.0f);
                 GL11.glRotatef((float)140.0f, (float)1.0f, (float)0.0f, (float)0.0f);
@@ -54,7 +55,7 @@ extends RpgItemRenderer {
                 GL11.glPushMatrix();
                 this.scale = 1.5f;
                 GL11.glScalef((float)this.scale, (float)this.scale, (float)this.scale);
-                AxeRender.mc.renderEngine.bindTexture(new ResourceLocation("subaraki:weapons/axe.png"));
+                AxeRender.mc.renderEngine.bindTexture(TEXTURE);
                 GL11.glRotatef((float)90.0f, (float)1.0f, (float)0.0f, (float)0.0f);
                 GL11.glRotatef((float)90.0f, (float)0.0f, (float)1.0f, (float)0.0f);
                 GL11.glRotatef((float)0.0f, (float)0.0f, (float)0.0f, (float)1.0f);
@@ -65,7 +66,7 @@ extends RpgItemRenderer {
             }
             case INVENTORY: {
                 GL11.glPushMatrix();
-                AxeRender.mc.renderEngine.bindTexture(new ResourceLocation("subaraki:weapons/axe.png"));
+                AxeRender.mc.renderEngine.bindTexture(TEXTURE);
                 this.scale = 1.0f;
                 GL11.glScalef((float)this.scale, (float)(this.scale - 0.1f), (float)this.scale);
                 GL11.glRotatef((float)200.0f, (float)1.0f, (float)0.0f, (float)0.0f);
@@ -78,4 +79,3 @@ extends RpgItemRenderer {
         }
     }
 }
-

@@ -30,8 +30,6 @@ implements IMessageHandler<T, IMessage> {
         if (ctx.side.isClient()) {
             return this.handleClientMessage(Springmain.proxy.getPlayerEntity(ctx), message, ctx);
         }
-        System.out.println("aaaaa");
         return this.handleServerMessage(Springmain.proxy.getPlayerEntity(ctx), message, ctx);
     }
 }
-

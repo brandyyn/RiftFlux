@@ -5,6 +5,7 @@ import com.voidsrift.riftflux.terramine.ItemIceRod;
 import com.voidsrift.riftflux.bubblewand.ItemBubbleBlower;
 import com.voidsrift.riftflux.terramine.TerrariaContent;
 import com.voidsrift.riftflux.vortex.item.ModItems;
+import cpw.mods.fml.common.eventhandler.EventPriority;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
@@ -19,7 +20,7 @@ import java.util.Locale;
 
 public class LegendGearManaTooltipHandler {
 
-    @SubscribeEvent
+    @SubscribeEvent(priority = EventPriority.LOWEST)
     public void onTooltip(ItemTooltipEvent event) {
         if (event == null || event.itemStack == null || event.toolTip == null) {
             return;
@@ -46,25 +47,31 @@ public class LegendGearManaTooltipHandler {
         }
 
         if (!ModConfig.enableLegendGearModule) {
+            this.orderManaCostLinesBeforeDurability(event.toolTip);
             return;
         }
 
         if (item == LegendGear2.spiritEmblem && stack.getItemDamage() <= 0) {
+            this.orderManaCostLinesBeforeDurability(event.toolTip);
             return;
         }
 
         if (item == LegendGear2.spottingScope && !LegendGear2.CONFIG_SPOTTING_SCOPE_CONSUMES_MANA) {
+            this.orderManaCostLinesBeforeDurability(event.toolTip);
             return;
         }
 
         if (item instanceof IMana) {
             this.addNumericTooltip(event.toolTip, "Mana Cost", ((IMana) item).getManaCost());
+            this.orderManaCostLinesBeforeDurability(event.toolTip);
             return;
         }
 
         if (item == LegendGear2.magicRing) {
             this.addMagicRingManaTooltip(event.toolTip, stack);
         }
+
+        this.orderManaCostLinesBeforeDurability(event.toolTip);
     }
 
     private void addNumericTooltip(List tooltip, String label, float value) {
@@ -81,7 +88,7 @@ public class LegendGearManaTooltipHandler {
         EnumChatFormatting color = "Mana Cost".equalsIgnoreCase(label)
                 ? EnumChatFormatting.AQUA
                 : EnumChatFormatting.GRAY;
-        tooltip.add(color + prefix + " " + this.formatMana(clamped));
+        this.addBeforeDurability(tooltip, color + prefix + " " + this.formatMana(clamped));
     }
 
     private void addManaRestoreTooltip(List tooltip, float value) {
@@ -149,7 +156,110 @@ public class LegendGearManaTooltipHandler {
         EnumChatFormatting color = target.startsWith("mana cost:")
                 ? EnumChatFormatting.AQUA
                 : EnumChatFormatting.GRAY;
-        tooltip.add(color + message);
+        this.addBeforeDurability(tooltip, color + message);
+    }
+
+    private static void addBeforeDurability(List tooltip, String line) {
+        int insertIndex = tooltip.size();
+        for (int i = 0; i < tooltip.size(); i++) {
+            Object lineObj = tooltip.get(i);
+            if (lineObj instanceof String && isDurabilityLine((String) lineObj)) {
+                insertIndex = i;
+                break;
+            }
+        }
+        tooltip.add(insertIndex, line);
+    }
+
+    private static void orderManaCostLinesBeforeDurability(List tooltip) {
+        int firstDurabilityIndex = tooltip.size();
+        for (int i = 0; i < tooltip.size(); i++) {
+            Object lineObj = tooltip.get(i);
+            if (lineObj instanceof String && isDurabilityLine((String) lineObj)) {
+                firstDurabilityIndex = i;
+                break;
+            }
+        }
+        if (firstDurabilityIndex >= tooltip.size()) {
+            return;
+        }
+
+        int insertIndex = firstDurabilityIndex;
+        for (int i = firstDurabilityIndex + 1; i < tooltip.size();) {
+            Object lineObj = tooltip.get(i);
+            if (!(lineObj instanceof String) || !isManaCostLine((String) lineObj)) {
+                i++;
+                continue;
+            }
+
+            tooltip.remove(i);
+            tooltip.add(insertIndex++, lineObj);
+        }
+    }
+
+    private static boolean isManaCostLine(String text) {
+        int length = text.length();
+        int i = skipWhitespaceAndFormatting(text, 0, length);
+        String label = "mana cost";
+        for (int j = 0; j < label.length(); j++) {
+            if (i >= length || Character.toLowerCase(text.charAt(i)) != label.charAt(j)) {
+                return false;
+            }
+            i++;
+        }
+        i = skipWhitespaceAndFormatting(text, i, length);
+        return i < length && (text.charAt(i) == ':' || text.charAt(i) == '\uFF1A');
+    }
+
+    private static boolean isDurabilityLine(String text) {
+        int length = text.length();
+        int i = skipWhitespaceAndFormatting(text, 0, length);
+        String label = "durability";
+        for (int j = 0; j < label.length(); j++) {
+            if (i >= length || Character.toLowerCase(text.charAt(i)) != label.charAt(j)) {
+                return false;
+            }
+            i++;
+        }
+        i = skipWhitespaceAndFormatting(text, i, length);
+        if (i >= length || (text.charAt(i) != ':' && text.charAt(i) != '\uFF1A')) {
+            return false;
+        }
+        i = skipWhitespaceAndFormatting(text, i + 1, length);
+        int firstDigits = 0;
+        while (i < length && Character.isDigit(text.charAt(i))) {
+            i++;
+            firstDigits++;
+        }
+        if (firstDigits <= 0) {
+            return false;
+        }
+        i = skipWhitespaceAndFormatting(text, i, length);
+        if (i >= length || text.charAt(i) != '/') {
+            return false;
+        }
+        i = skipWhitespaceAndFormatting(text, i + 1, length);
+        int secondDigits = 0;
+        while (i < length && Character.isDigit(text.charAt(i))) {
+            i++;
+            secondDigits++;
+        }
+        return secondDigits > 0 && skipWhitespaceAndFormatting(text, i, length) >= length;
+    }
+
+    private static int skipWhitespaceAndFormatting(String text, int index, int length) {
+        int i = index;
+        while (i < length) {
+            char c = text.charAt(i);
+            if (c == '\u00A7' && i + 1 < length) {
+                i += 2;
+            } else if (Character.isWhitespace(c)) {
+                i++;
+            } else {
+                break;
+            }
+        }
+        return i;
     }
 
     private static boolean hasTooltipPrefix(List tooltip, String prefix) {

@@ -8,7 +8,7 @@ public final class PhotoModeBlockRenderContext {
     }
 
     public static void begin(int x, int y, int z, int minX, int maxXExclusive, int minZ, int maxZExclusive) {
-        STATE.set(new State(x, y, z, minX, maxXExclusive, minZ, maxZExclusive, true, 0, 0));
+        setState(x, y, z, minX, maxXExclusive, minZ, maxZExclusive, true, 0, 0);
     }
 
     public static void begin(
@@ -45,7 +45,7 @@ public final class PhotoModeBlockRenderContext {
             int horizontalSideMask,
             int liquidSideMask
     ) {
-        STATE.set(new State(
+        setState(
                 x,
                 y,
                 z,
@@ -56,29 +56,33 @@ public final class PhotoModeBlockRenderContext {
                 true,
                 horizontalSideMask,
                 liquidSideMask
-        ));
+        );
     }
 
     public static void beginForcedSides(int x, int y, int z, int horizontalSideMask) {
-        STATE.set(new State(x, y, z, 0, 0, 0, 0, false, horizontalSideMask, 0));
+        setState(x, y, z, 0, 0, 0, 0, false, horizontalSideMask, 0);
     }
 
     public static void end() {
-        STATE.remove();
+        State state = STATE.get();
+        if (state != null) {
+            state.active = false;
+        }
     }
 
     public static boolean isActive() {
-        return STATE.get() != null;
+        State state = STATE.get();
+        return state != null && state.active;
     }
 
     public static boolean isOwnBlock(int x, int y, int z) {
         State state = STATE.get();
-        return state != null && state.x == x && state.y == y && state.z == z;
+        return state != null && state.active && state.x == x && state.y == y && state.z == z;
     }
 
     public static boolean isHorizontalNeighbor(int x, int y, int z) {
         State state = STATE.get();
-        if (state == null || state.y != y) {
+        if (state == null || !state.active || state.y != y) {
             return false;
         }
 
@@ -89,23 +93,26 @@ public final class PhotoModeBlockRenderContext {
     public static boolean isOutsideHorizontalRenderGrid(int x, int z) {
         State state = STATE.get();
         return state != null
+                && state.active
                 && state.hasRenderGrid
                 && (x < state.minX || x >= state.maxXExclusive || z < state.minZ || z >= state.maxZExclusive);
     }
 
     public static boolean shouldForceHorizontalSide(int side) {
         State state = STATE.get();
-        return state != null && side >= 2 && side <= 5 && (state.horizontalSideMask & (1 << side)) != 0;
+        return state != null && state.active && side >= 2 && side <= 5
+                && (state.horizontalSideMask & (1 << side)) != 0;
     }
 
     public static boolean shouldForceHorizontalLiquidSide(int side) {
         State state = STATE.get();
-        return state != null && side >= 2 && side <= 5 && (state.liquidSideMask & (1 << side)) != 0;
+        return state != null && state.active && side >= 2 && side <= 5
+                && (state.liquidSideMask & (1 << side)) != 0;
     }
 
     public static boolean shouldUseSourceBrightness(int x, int y, int z) {
         State state = STATE.get();
-        if (state == null) {
+        if (state == null || !state.active) {
             return false;
         }
 
@@ -113,12 +120,16 @@ public final class PhotoModeBlockRenderContext {
             return true;
         }
 
-        return shouldForceHorizontalNeighbor(x, y, z);
+        return shouldForceHorizontalNeighbor(state, x, y, z);
     }
 
     public static boolean shouldForceHorizontalNeighbor(int x, int y, int z) {
         State state = STATE.get();
-        if (state == null) {
+        return shouldForceHorizontalNeighbor(state, x, y, z);
+    }
+
+    private static boolean shouldForceHorizontalNeighbor(State state, int x, int y, int z) {
+        if (state == null || !state.active) {
             return false;
         }
 
@@ -134,7 +145,7 @@ public final class PhotoModeBlockRenderContext {
 
     public static boolean shouldForceHorizontalLiquidEdge(int x, int y, int z) {
         State state = STATE.get();
-        if (state == null || state.y != y) {
+        if (state == null || !state.active || state.y != y) {
             return false;
         }
 
@@ -154,52 +165,60 @@ public final class PhotoModeBlockRenderContext {
 
     public static int x() {
         State state = STATE.get();
-        return state == null ? 0 : state.x;
+        return state == null || !state.active ? 0 : state.x;
     }
 
     public static int y() {
         State state = STATE.get();
-        return state == null ? 0 : state.y;
+        return state == null || !state.active ? 0 : state.y;
     }
 
     public static int z() {
         State state = STATE.get();
-        return state == null ? 0 : state.z;
+        return state == null || !state.active ? 0 : state.z;
+    }
+
+    private static void setState(
+            int x,
+            int y,
+            int z,
+            int minX,
+            int maxXExclusive,
+            int minZ,
+            int maxZExclusive,
+            boolean hasRenderGrid,
+            int horizontalSideMask,
+            int liquidSideMask
+    ) {
+        State state = STATE.get();
+        if (state == null) {
+            state = new State();
+            STATE.set(state);
+        }
+        state.x = x;
+        state.y = y;
+        state.z = z;
+        state.minX = minX;
+        state.maxXExclusive = maxXExclusive;
+        state.minZ = minZ;
+        state.maxZExclusive = maxZExclusive;
+        state.hasRenderGrid = hasRenderGrid;
+        state.horizontalSideMask = horizontalSideMask;
+        state.liquidSideMask = liquidSideMask;
+        state.active = true;
     }
 
     private static final class State {
-        private final int x;
-        private final int y;
-        private final int z;
-        private final int minX;
-        private final int maxXExclusive;
-        private final int minZ;
-        private final int maxZExclusive;
-        private final boolean hasRenderGrid;
-        private final int horizontalSideMask;
-        private final int liquidSideMask;
-        private State(
-                int x,
-                int y,
-                int z,
-                int minX,
-                int maxXExclusive,
-                int minZ,
-                int maxZExclusive,
-                boolean hasRenderGrid,
-                int horizontalSideMask,
-                int liquidSideMask
-        ) {
-            this.x = x;
-            this.y = y;
-            this.z = z;
-            this.minX = minX;
-            this.maxXExclusive = maxXExclusive;
-            this.minZ = minZ;
-            this.maxZExclusive = maxZExclusive;
-            this.hasRenderGrid = hasRenderGrid;
-            this.horizontalSideMask = horizontalSideMask;
-            this.liquidSideMask = liquidSideMask;
-        }
+        private int x;
+        private int y;
+        private int z;
+        private int minX;
+        private int maxXExclusive;
+        private int minZ;
+        private int maxZExclusive;
+        private boolean hasRenderGrid;
+        private int horizontalSideMask;
+        private int liquidSideMask;
+        private boolean active;
     }
 }

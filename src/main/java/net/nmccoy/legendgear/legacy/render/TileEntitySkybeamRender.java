@@ -13,6 +13,7 @@ import net.nmccoy.legendgear.legacy.Rainbow;
 import net.nmccoy.legendgear.legacy.blocks.TileEntitySkybeam;
 
 public class TileEntitySkybeamRender extends TileEntitySpecialRenderer {
+    private static final ResourceLocation BEAM_TEXTURE = new ResourceLocation(CommonProxy.BEAM_PNG);
 
 	public TileEntitySkybeamRender() {
 		// TODO Auto-generated constructor stub
@@ -26,7 +27,7 @@ public class TileEntitySkybeamRender extends TileEntitySpecialRenderer {
         GL11.glTranslatef((float)var2+0.5f, (float)var4+0.5f, (float)var6+0.5f);
         
         
-        Minecraft.getMinecraft().getTextureManager().bindTexture(new ResourceLocation(CommonProxy.BEAM_PNG));
+        Minecraft.getMinecraft().getTextureManager().bindTexture(BEAM_TEXTURE);
 		Tessellator tess = Tessellator.instance;
 		GL11.glEnable(GL12.GL_RESCALE_NORMAL);
         GL11.glDisable(GL11.GL_LIGHTING);
@@ -36,7 +37,7 @@ public class TileEntitySkybeamRender extends TileEntitySpecialRenderer {
 	    GL11.glDepthMask(false);
 		GL11.glDisable(GL11.GL_CULL_FACE);
 	    
-	    float phase = (float)(Minecraft.getSystemTime() % 2000 / 2000f);
+        float phase = (float)(Minecraft.getSystemTime() % 2000L) / 2000.0F;
 	    TileEntitySkybeam beam = (TileEntitySkybeam) var1;
 	    
 	    float power = beam.powerlevel * 1.0f / TileEntitySkybeam.MAX_POWER;

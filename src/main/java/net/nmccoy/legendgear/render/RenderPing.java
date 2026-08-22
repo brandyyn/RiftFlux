@@ -32,7 +32,6 @@ extends Render {
     }
 
     public RenderPing() {
-        System.out.println("renderer constructed");
     }
 
     public void doRender(Entity par1Entity, double par2, double par4, double par6, float par8, float subf) {
@@ -109,4 +108,3 @@ extends Render {
         GL11.glPopMatrix();
     }
 }
-

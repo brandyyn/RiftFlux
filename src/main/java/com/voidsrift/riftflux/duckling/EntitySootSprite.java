@@ -21,6 +21,7 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.util.MathHelper;
 import net.minecraft.world.EnumDifficulty;
+import net.minecraft.world.EnumSkyBlock;
 import net.minecraft.world.World;
 import software.bernie.geckolib3.core.IAnimatable;
 import software.bernie.geckolib3.core.PlayState;
@@ -314,7 +315,11 @@ public class EntitySootSprite extends EntityTameable implements IAnimatable, IEn
         return ModConfig.enableDucklingModule
                 && this.worldObj.difficultySetting != EnumDifficulty.PEACEFUL
                 && this.worldObj.getBlockLightValue(x, y, z) <= 7
-                && super.getCanSpawnHere();
+                && this.worldObj.getSavedLightValue(EnumSkyBlock.Sky, x, y, z) <= 7
+                && World.doesBlockHaveSolidTopSurface(this.worldObj, x, y - 1, z)
+                && this.worldObj.checkNoEntityCollision(this.boundingBox)
+                && this.worldObj.getCollidingBoundingBoxes(this, this.boundingBox).isEmpty()
+                && !this.worldObj.isAnyLiquid(this.boundingBox);
     }
 
     @Override

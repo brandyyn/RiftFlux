@@ -20,6 +20,13 @@ public class TickHandler {
 
     @SubscribeEvent
     public void playerTick(TickEvent.PlayerTickEvent event) {
+        // Forge emits PlayerTickEvent at both START and END.  GokiStats
+        // applies movement and attribute effects here, so running both
+        // phases doubled water/ladder movement and repeatedly churned
+        // modifiers every tick.
+        if (event.phase != TickEvent.Phase.END) {
+            return;
+        }
         EntityPlayer player = event.player;
         if (player == null || player.worldObj == null) {
             return;

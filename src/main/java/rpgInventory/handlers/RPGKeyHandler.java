@@ -9,7 +9,6 @@
  *  cpw.mods.fml.relauncher.Side
  *  cpw.mods.fml.relauncher.SideOnly
  *  net.minecraft.client.Minecraft
- *  net.minecraft.client.gui.GuiScreen
  *  net.minecraft.client.settings.KeyBinding
  *  net.minecraft.entity.Entity
  *  net.minecraft.entity.EntityLivingBase
@@ -30,7 +29,6 @@ import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import java.util.List;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiScreen;
 import net.minecraft.client.settings.KeyBinding;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLivingBase;
@@ -43,16 +41,14 @@ import net.minecraft.util.Vec3;
 import rpgInventory.RpgInventoryMod;
 import rpgInventory.handlers.packets.PacketOpenRpgInventory;
 import rpgInventory.utils.ISpecialAbility;
-import rpgInventory.utils.RpgUtility;
 
 public class RPGKeyHandler
 implements ISpecialAbility {
-    protected static KeyBinding keyInventory = new KeyBinding("RPG Inventory Key", 19, "Rpg Inventory");
-    protected static KeyBinding keySpecial = new KeyBinding("RPG Special Ability", 33, "Rpg Inventory");
+    private static final String RIFT_FLUX_CATEGORY = "RiftFlux";
+    protected static KeyBinding keyInventory = new KeyBinding("RPG Inventory Key", 19, RIFT_FLUX_CATEGORY);
 
     public RPGKeyHandler() {
         ClientRegistry.registerKeyBinding((KeyBinding)keyInventory);
-        ClientRegistry.registerKeyBinding((KeyBinding)keySpecial);
     }
 
     public EntityLivingBase isTargetingEntity(EntityPlayer player, float distance) {
@@ -99,17 +95,6 @@ implements ISpecialAbility {
     @SubscribeEvent
     public void keys(InputEvent.KeyInputEvent evt) {
         Minecraft mc = Minecraft.getMinecraft();
-        GuiScreen guiscreen = mc.currentScreen;
-        if (keySpecial.isPressed()) {
-            ItemStack item = mc.thePlayer.getCurrentEquippedItem();
-            if (guiscreen == null && item != null) {
-                Item heldItem = item.getItem();
-                ISpecialAbility ability = RpgUtility.allAbilities.get(heldItem);
-                if (ability != null && RpgUtility.canSpecial(mc.thePlayer, heldItem)) {
-                    ability.specialAbility(item);
-                }
-            }
-        }
         if (keyInventory.isPressed()) {
             RpgInventoryMod.SNW.sendToServer((IMessage)new PacketOpenRpgInventory());
         }

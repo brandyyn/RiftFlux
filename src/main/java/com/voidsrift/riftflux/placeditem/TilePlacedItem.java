@@ -18,6 +18,10 @@ public class TilePlacedItem extends TileEntity {
     private transient EntityItem renderEntity;
     @SideOnly(Side.CLIENT)
     private transient ItemStack renderStack;
+    @SideOnly(Side.CLIENT)
+    private transient int renderType;
+    @SideOnly(Side.CLIENT)
+    private transient boolean renderTypeCached;
 
     @Override
     public Packet getDescriptionPacket() {
@@ -86,8 +90,25 @@ public class TilePlacedItem extends TileEntity {
             renderEntity.rotationYaw = 0.0F;
             renderEntity.rotationPitch = 0.0F;
             renderEntity.onGround = true;
+            renderTypeCached = false;
         }
         return renderEntity;
+    }
+
+    @SideOnly(Side.CLIENT)
+    public boolean hasCachedRenderType() {
+        return renderTypeCached;
+    }
+
+    @SideOnly(Side.CLIENT)
+    public int getCachedRenderType() {
+        return renderType;
+    }
+
+    @SideOnly(Side.CLIENT)
+    public void cacheRenderType(int renderType) {
+        this.renderType = renderType;
+        this.renderTypeCached = true;
     }
 
     @SideOnly(Side.CLIENT)
@@ -110,5 +131,7 @@ public class TilePlacedItem extends TileEntity {
     private void clearRenderCache() {
         renderEntity = null;
         renderStack = null;
+        renderType = 0;
+        renderTypeCached = false;
     }
 }

@@ -1,6 +1,5 @@
 package com.voidsrift.riftflux.mixin.early;
 
-import com.gtnewhorizons.angelica.glsm.GLStateManager;
 import com.voidsrift.riftflux.client.sky.CloudTimeFadeHelper;
 import net.minecraft.client.multiplayer.WorldClient;
 import net.minecraft.client.renderer.RenderGlobal;
@@ -99,12 +98,12 @@ public abstract class MixinRenderGlobal_CloudTimeFade {
         int rawBufferIndex = state.getRawBufferIndex();
         int originalDepthFunction = GL11.glGetInteger(GL11.GL_DEPTH_FUNC);
         boolean originalDepthMask = GL11.glGetBoolean(GL11.GL_DEPTH_WRITEMASK);
-        boolean originalAlphaTest = GLStateManager.glIsEnabled(GL11.GL_ALPHA_TEST);
+        boolean originalAlphaTest = GL11.glIsEnabled(GL11.GL_ALPHA_TEST);
         int originalBlendSourceRgb = GL11.glGetInteger(GL14.GL_BLEND_SRC_RGB);
         int originalBlendDestinationRgb = GL11.glGetInteger(GL14.GL_BLEND_DST_RGB);
         int originalBlendSourceAlpha = GL11.glGetInteger(GL14.GL_BLEND_SRC_ALPHA);
         int originalBlendDestinationAlpha = GL11.glGetInteger(GL14.GL_BLEND_DST_ALPHA);
-        boolean fogEnabled = GLStateManager.glIsEnabled(GL11.GL_FOG);
+        boolean fogEnabled = GL11.glIsEnabled(GL11.GL_FOG);
 
         if (fogEnabled) {
             this.riftflux$ensureCloudFogBuffers();
@@ -118,10 +117,10 @@ public abstract class MixinRenderGlobal_CloudTimeFade {
             this.riftflux$scaleVertexAlpha(rawBuffer, rawBufferIndex, opacity);
             tessellator.setVertexState(state);
 
-            GLStateManager.glDisable(GL11.GL_ALPHA_TEST);
-            GLStateManager.glDepthMask(false);
-            GLStateManager.glDepthFunc(GL11.GL_EQUAL);
-            GLStateManager.glBlendFuncSeparate(
+            GL11.glDisable(GL11.GL_ALPHA_TEST);
+            GL11.glDepthMask(false);
+            GL11.glDepthFunc(GL11.GL_EQUAL);
+            GL14.glBlendFuncSeparate(
                     GL11.GL_ZERO,
                     GL11.GL_ONE_MINUS_SRC_ALPHA,
                     GL11.GL_ZERO,
@@ -133,9 +132,9 @@ public abstract class MixinRenderGlobal_CloudTimeFade {
             tessellator.startDrawingQuads();
             tessellator.setVertexState(state);
             if (originalAlphaTest) {
-                GLStateManager.glEnable(GL11.GL_ALPHA_TEST);
+                GL11.glEnable(GL11.GL_ALPHA_TEST);
             }
-            GLStateManager.glBlendFuncSeparate(
+            GL14.glBlendFuncSeparate(
                     GL11.GL_SRC_ALPHA,
                     GL11.GL_ONE,
                     GL11.GL_ONE,
@@ -149,27 +148,27 @@ public abstract class MixinRenderGlobal_CloudTimeFade {
         } finally {
             if (fogEnabled) {
                 this.riftflux$cloudFogColor.rewind();
-                GLStateManager.glFog(GL11.GL_FOG_COLOR, this.riftflux$cloudFogColor);
+                GL11.glFog(GL11.GL_FOG_COLOR, this.riftflux$cloudFogColor);
             }
-            GLStateManager.glBlendFuncSeparate(
+            GL14.glBlendFuncSeparate(
                     originalBlendSourceRgb,
                     originalBlendDestinationRgb,
                     originalBlendSourceAlpha,
                     originalBlendDestinationAlpha
             );
-            GLStateManager.glDepthFunc(originalDepthFunction);
-            GLStateManager.glDepthMask(originalDepthMask);
+            GL11.glDepthFunc(originalDepthFunction);
+            GL11.glDepthMask(originalDepthMask);
             if (originalAlphaTest) {
-                GLStateManager.glEnable(GL11.GL_ALPHA_TEST);
+                GL11.glEnable(GL11.GL_ALPHA_TEST);
             } else {
-                GLStateManager.glDisable(GL11.GL_ALPHA_TEST);
+                GL11.glDisable(GL11.GL_ALPHA_TEST);
             }
         }
     }
 
     @Unique
     private boolean riftflux$isCloudColorPass() {
-        return GLStateManager.glGetBoolean(GL11.GL_COLOR_WRITEMASK);
+        return GL11.glGetBoolean(GL11.GL_COLOR_WRITEMASK);
     }
 
     @Unique
@@ -223,6 +222,6 @@ public abstract class MixinRenderGlobal_CloudTimeFade {
         this.riftflux$scaledCloudFogColor.put(this.riftflux$cloudFogColor.get() * opacity);
         this.riftflux$scaledCloudFogColor.put(this.riftflux$cloudFogColor.get());
         this.riftflux$scaledCloudFogColor.flip();
-        GLStateManager.glFog(GL11.GL_FOG_COLOR, this.riftflux$scaledCloudFogColor);
+        GL11.glFog(GL11.GL_FOG_COLOR, this.riftflux$scaledCloudFogColor);
     }
 }

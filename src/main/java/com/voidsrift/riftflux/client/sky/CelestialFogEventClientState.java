@@ -9,7 +9,7 @@ import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.world.WorldEvent;
 
 public final class CelestialFogEventClientState {
-    private static final Int2ObjectOpenHashMap<State> STATES = new Int2ObjectOpenHashMap<State>();
+    private static volatile Int2ObjectOpenHashMap<State> states = new Int2ObjectOpenHashMap<State>();
     private static boolean registered;
 
     private CelestialFogEventClientState() {
@@ -25,17 +25,12 @@ public final class CelestialFogEventClientState {
         MinecraftForge.EVENT_BUS.register(events);
     }
 
-    public static void applySync(int dimensionId, boolean dayFog, boolean nightFog, boolean weatherFog) {
-        synchronized (STATES) {
-            State state = STATES.get(dimensionId);
-            if (state == null) {
-                state = new State();
-                STATES.put(dimensionId, state);
-            }
-            state.dayFog = dayFog;
-            state.nightFog = nightFog;
-            state.weatherFog = weatherFog;
-        }
+    public static synchronized void applySync(
+            int dimensionId, boolean dayFog, boolean nightFog, boolean weatherFog
+    ) {
+        Int2ObjectOpenHashMap<State> replacement = new Int2ObjectOpenHashMap<State>(states);
+        replacement.put(dimensionId, new State(dayFog, nightFog, weatherFog));
+        states = replacement;
     }
 
     public static boolean hasSync(WorldClient world) {
@@ -57,25 +52,24 @@ public final class CelestialFogEventClientState {
         return state != null && state.weatherFog;
     }
 
-    public static void clearAll() {
-        synchronized (STATES) {
-            STATES.clear();
-        }
+    public static synchronized void clearAll() {
+        states = new Int2ObjectOpenHashMap<State>();
     }
 
-    private static void clearDimension(int dimensionId) {
-        synchronized (STATES) {
-            STATES.remove(dimensionId);
+    private static synchronized void clearDimension(int dimensionId) {
+        if (!states.containsKey(dimensionId)) {
+            return;
         }
+        Int2ObjectOpenHashMap<State> replacement = new Int2ObjectOpenHashMap<State>(states);
+        replacement.remove(dimensionId);
+        states = replacement;
     }
 
     private static State getState(WorldClient world) {
         if (world == null || world.provider == null) {
             return null;
         }
-        synchronized (STATES) {
-            return STATES.get(world.provider.dimensionId);
-        }
+        return states.get(world.provider.dimensionId);
     }
 
     public static final class ClientEvents {
@@ -97,8 +91,14 @@ public final class CelestialFogEventClientState {
     }
 
     private static final class State {
-        private boolean dayFog;
-        private boolean nightFog;
-        private boolean weatherFog;
+        private final boolean dayFog;
+        private final boolean nightFog;
+        private final boolean weatherFog;
+
+        private State(boolean dayFog, boolean nightFog, boolean weatherFog) {
+            this.dayFog = dayFog;
+            this.nightFog = nightFog;
+            this.weatherFog = weatherFog;
+        }
     }
 }

@@ -27,11 +27,13 @@ import tk.nukeduck.hearts.renderer.ModelLantern;
 
 public class LanternRenderer
 extends TileEntitySpecialRenderer {
+    private static final ResourceLocation LANTERN_TEXTURE =
+            new ResourceLocation("hearts", "textures/models/lantern.png");
     private final ModelLantern model = new ModelLantern();
     private final HeartCrystalRenderer crystalRenderer = new HeartCrystalRenderer();
 
     protected ResourceLocation getLanternTexture() {
-        return new ResourceLocation("hearts", "textures/models/lantern.png");
+        return LANTERN_TEXTURE;
     }
 
     protected void renderLanternCore(TileEntity tileEntity, float partialTicks) {

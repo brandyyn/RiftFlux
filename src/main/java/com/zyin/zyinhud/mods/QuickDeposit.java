@@ -91,7 +91,6 @@ public class QuickDeposit extends ZyinHUDModBase
         }
         else    //single chest, double chest, donkey/mules, hopper, dropper, dispenser
         {
-            System.out.println("mc.currentScreen="+mc.currentScreen);
             // Always deposit only matching stacks, and always ignore hotbar.
             InventoryUtil.DepositAllMatchingItemsInContainer(true, true);
 

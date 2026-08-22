@@ -1,6 +1,5 @@
 package com.voidsrift.riftflux.mixin.early;
 
-import com.gtnewhorizons.angelica.glsm.GLStateManager;
 import invmod.common.entity.EntityIMLiving;
 import invmod.common.entity.EntityIMWolf;
 import net.minecraft.client.renderer.entity.RendererLivingEntity;
@@ -39,9 +38,9 @@ public abstract class MixinRendererLivingEntity_InvasionNormals {
         }
 
         if (this.riftflux$invasionNormalizeDepth++ == 0) {
-            this.riftflux$restoreNormalize = !GLStateManager.glIsEnabled(GL11.GL_NORMALIZE);
+            this.riftflux$restoreNormalize = !GL11.glIsEnabled(GL11.GL_NORMALIZE);
             if (this.riftflux$restoreNormalize) {
-                GLStateManager.glEnable(GL11.GL_NORMALIZE);
+                GL11.glEnable(GL11.GL_NORMALIZE);
             }
         }
     }
@@ -64,7 +63,7 @@ public abstract class MixinRendererLivingEntity_InvasionNormals {
         }
 
         if (--this.riftflux$invasionNormalizeDepth == 0 && this.riftflux$restoreNormalize) {
-            GLStateManager.glDisable(GL11.GL_NORMALIZE);
+            GL11.glDisable(GL11.GL_NORMALIZE);
         }
     }
 

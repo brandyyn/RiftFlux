@@ -94,7 +94,10 @@ public class OffLawnWorldGenerator implements IWorldGenerator {
         }
 
         int maxRadius = Math.max(16, settings.patchRadiusBlocks) + Math.max(6, settings.patchRadiusBlocks / 3);
-        int cellRadius = Math.max(1, (maxRadius + PATCH_CELL_BLOCKS - 1) / PATCH_CELL_BLOCKS + 1);
+        // A patch can only overlap the target chunk's own 512-block cell or
+        // one immediately adjacent to it. The previous extra +1 visited a
+        // redundant 5x5 cell area for every generated chunk.
+        int cellRadius = Math.max(1, (maxRadius + PATCH_CELL_BLOCKS - 1) / PATCH_CELL_BLOCKS);
         int cellX = floorDiv(chunkX, PATCH_CELL_CHUNKS);
         int cellZ = floorDiv(chunkZ, PATCH_CELL_CHUNKS);
         for (int sx = cellX - cellRadius; sx <= cellX + cellRadius; sx++) {

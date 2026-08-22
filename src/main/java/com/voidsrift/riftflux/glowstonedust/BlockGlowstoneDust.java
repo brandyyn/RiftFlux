@@ -402,6 +402,26 @@ public class BlockGlowstoneDust extends Block {
         return null;
     }
 
+    @SideOnly(Side.CLIENT)
+    public static IIcon getCrossIcon() {
+        return instance == null ? null : instance.crossIcon;
+    }
+
+    @SideOnly(Side.CLIENT)
+    public static IIcon getLineIcon() {
+        return instance == null ? null : instance.lineIcon;
+    }
+
+    @SideOnly(Side.CLIENT)
+    public static IIcon getCrossOverlayIcon() {
+        return instance == null ? null : instance.crossOverlayIcon;
+    }
+
+    @SideOnly(Side.CLIENT)
+    public static IIcon getLineOverlayIcon() {
+        return instance == null ? null : instance.lineOverlayIcon;
+    }
+
     static {
         BlockDispenser.dispenseBehaviorRegistry.putObject(Items.glowstone_dust, new BehaviorDefaultDispenseItem() {
             @Override

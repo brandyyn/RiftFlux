@@ -1,5 +1,7 @@
 package com.voidsrift.riftflux.tweaks.ladder.client;
 
+import com.gtnewhorizons.angelica.api.ThreadSafeISBRH;
+import com.voidsrift.riftflux.util.RFTessellatorCompat;
 import cpw.mods.fml.client.registry.ISimpleBlockRenderingHandler;
 import net.minecraft.block.Block;
 import net.minecraft.client.renderer.RenderBlocks;
@@ -12,6 +14,7 @@ import net.minecraft.world.IBlockAccess;
  *
  * Adapted from the provided DoubleSidedLadder.java.
  */
+@ThreadSafeISBRH(perThread = false)
 public class DoubleSidedLadderRenderer implements ISimpleBlockRenderingHandler {
 
     @Override
@@ -21,7 +24,7 @@ public class DoubleSidedLadderRenderer implements ISimpleBlockRenderingHandler {
 
     @Override
     public boolean renderWorldBlock(IBlockAccess world, int x, int y, int z, Block block, int modelId, RenderBlocks renderer) {
-        Tessellator tessellator = Tessellator.instance;
+        Tessellator tessellator = RFTessellatorCompat.current();
         IIcon iicon = renderer.getBlockIconFromSide(block, 0);
 
         if (renderer.hasOverrideBlockTexture()) {

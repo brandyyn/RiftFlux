@@ -22,13 +22,13 @@ final class SafeDestinationFinder {
             WorldServer destinationWorld
     ) {
         Anchor anchor = resolveAnchor(player, route, destinationWorld);
-        Destination destination = findNear(route, destinationWorld, anchor);
+        Destination destination = findNear(destinationWorld, anchor);
         if (destination != null || !ModConfig.dimensionTransitionFallbackToWorldSpawn || anchor.isWorldSpawn) {
             return destination;
         }
 
         ChunkCoordinates spawn = destinationWorld.getSpawnPoint();
-        return findNear(route, destinationWorld, new Anchor(spawn.posX, spawn.posY, spawn.posZ, true, true));
+        return findNear(destinationWorld, new Anchor(spawn.posX, spawn.posY, spawn.posZ, true, true));
     }
 
     private static Anchor resolveAnchor(
@@ -80,23 +80,11 @@ final class SafeDestinationFinder {
     }
 
     private static Destination findNear(
-            DimensionTransitionRoute route,
             WorldServer world,
             Anchor anchor
     ) {
-        long cacheKey = horizontalKey(anchor.x, anchor.z);
-        Destination cached = getCached(route.id, cacheKey);
-        if (cached != null && isSafe(world, cached.x, cached.y, cached.z)) {
-            return cached;
-        }
-        if (cached != null) {
-            removeCached(route.id, cacheKey);
-        }
-
         if (anchor.tryExactFirst && isSafe(world, anchor.x, anchor.y, anchor.z)) {
-            Destination exact = new Destination(anchor.x, anchor.y, anchor.z);
-            cache(route.id, cacheKey, exact);
-            return exact;
+            return new Destination(anchor.x, anchor.y, anchor.z);
         }
 
         Destination found = findInColumn(world, anchor.x, anchor.z, anchor.y);
@@ -123,9 +111,6 @@ final class SafeDestinationFinder {
             }
         }
 
-        if (found != null) {
-            cache(route.id, cacheKey, found);
-        }
         return found;
     }
 
@@ -168,41 +153,6 @@ final class SafeDestinationFinder {
                 && block != Blocks.portal
                 && block != Blocks.end_portal
                 && block.getCollisionBoundingBoxFromPool(world, x, y, z) == null;
-    }
-
-    private static Destination getCached(int routeId, long cacheKey) {
-        long packed = SafeDestinationCache.get(routeId, cacheKey);
-        return packed == SafeDestinationCache.NO_POSITION ? null : unpackPosition(packed);
-    }
-
-    private static void removeCached(int routeId, long cacheKey) {
-        SafeDestinationCache.remove(routeId, cacheKey);
-    }
-
-    private static void cache(int routeId, long cacheKey, Destination destination) {
-        SafeDestinationCache.put(
-                routeId,
-                cacheKey,
-                packPosition(destination.x, destination.y, destination.z),
-                ModConfig.dimensionTransitionSafeLocationCacheSize
-        );
-    }
-
-    private static long horizontalKey(int x, int z) {
-        return ((long) x << 32) ^ (z & 0xFFFFFFFFL);
-    }
-
-    private static long packPosition(int x, int y, int z) {
-        return ((long) x & 0x3FFFFFFL) << 38
-                | ((long) z & 0x3FFFFFFL) << 12
-                | (y & 0xFFFL);
-    }
-
-    private static Destination unpackPosition(long packed) {
-        int x = (int) (packed >> 38);
-        int z = (int) (packed << 26 >> 38);
-        int y = (int) (packed & 0xFFFL);
-        return new Destination(x, y, z);
     }
 
     static final class Destination {

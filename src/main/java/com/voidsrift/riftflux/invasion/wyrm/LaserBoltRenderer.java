@@ -2,8 +2,6 @@ package com.voidsrift.riftflux.invasion.wyrm;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
-import java.util.ArrayList;
-import java.util.List;
 import net.minecraft.client.renderer.OpenGlHelper;
 import net.minecraft.client.renderer.Tessellator;
 import net.minecraft.util.Vec3;
@@ -17,6 +15,14 @@ public class LaserBoltRenderer {
     private static final float CORE_A = 0.9f;
 
     public void render(Vec3 start, Vec3 end, float size) {
+        this.render(start.xCoord, start.yCoord, start.zCoord, end.xCoord, end.yCoord, end.zCoord, size);
+    }
+
+    /**
+     * Primitive-coordinate overload for entity renderers. Avoids temporary Vec3 objects on every laser frame.
+     */
+    public void render(double startX, double startY, double startZ,
+            double endX, double endY, double endZ, float size) {
         Tessellator tess = Tessellator.instance;
         GL11.glDisable((int)3553);
         GL11.glDisable((int)2896);
@@ -24,95 +30,126 @@ public class LaserBoltRenderer {
         GL11.glBlendFunc((int)770, (int)1);
         GL11.glDepthMask((boolean)false);
         OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, 240.0f, 0.0f);
-        this.renderBeam(tess, start, end, size, 0.1f, 0.95f, 0.3f, 0.9f);
-        this.renderBeam(tess, start, end, size * 0.4f, 0.8f, 1.0f, 0.9f, 0.95f);
+        this.renderBeam(tess, startX, startY, startZ, endX, endY, endZ, size, CORE_R, CORE_G, CORE_B, CORE_A);
+        this.renderBeam(tess, startX, startY, startZ, endX, endY, endZ, size * 0.4f, 0.8f, 1.0f, 0.9f, 0.95f);
         GL11.glDepthMask((boolean)true);
         GL11.glDisable((int)3042);
         GL11.glEnable((int)2896);
         GL11.glEnable((int)3553);
     }
 
-    private void renderBeam(Tessellator tess, Vec3 start, Vec3 end, float size, float r, float g, float b, float a) {
-        Vec3 diff = LaserBoltRenderer.subtract(end, start);
-        double len = diff.lengthVector();
-        int segs = Math.max(4, (int)(len * 3.0));
-        Object[] cache = null;
+    private void renderBeam(Tessellator tess,
+            double startX, double startY, double startZ,
+            double endX, double endY, double endZ,
+            float size, float r, float g, float b, float a) {
+        double diffX = endX - startX;
+        double diffY = endY - startY;
+        double diffZ = endZ - startZ;
+        double len = Math.sqrt(diffX * diffX + diffY * diffY + diffZ * diffZ);
+        int segs = Math.max(4, (int) (len * 3.0));
+
+        // The beam cross-section is constant along a straight bolt. Build it once,
+        // then emit every segment into one tessellator batch. The old path opened
+        // and drew four quads per segment and allocated several Vec3/list/array
+        // objects for each segment.
+        double rightX = (diffY - diffZ) * 0.5D;
+        double rightY = (diffZ - diffX) * 0.5D;
+        double rightZ = (diffX - diffY) * 0.5D;
+        double rightLength = Math.sqrt(rightX * rightX + rightY * rightY + rightZ * rightZ);
+        if (rightLength < 1.0E-10D) {
+            rightX = 0.0D;
+            rightY = size;
+            rightZ = 0.0D;
+        } else {
+            double rightScale = size / rightLength;
+            rightX *= rightScale;
+            rightY *= rightScale;
+            rightZ *= rightScale;
+        }
+
+        double backX = diffY * rightZ - diffZ * rightY;
+        double backY = diffZ * rightX - diffX * rightZ;
+        double backZ = diffX * rightY - diffY * rightX;
+        double backLength = Math.sqrt(backX * backX + backY * backY + backZ * backZ);
+        if (backLength < 1.0E-10D) {
+            backX = 0.0D;
+            backY = size;
+            backZ = 0.0D;
+        } else {
+            double backScale = size / backLength;
+            backX *= backScale;
+            backY *= backScale;
+            backZ *= backScale;
+        }
+
+        double rightSplitX = rightX * 0.5D;
+        double rightSplitY = rightY * 0.5D;
+        double rightSplitZ = rightZ * 0.5D;
+
+        double startRightX = startX + rightX;
+        double startRightY = startY + rightY;
+        double startRightZ = startZ + rightZ;
+        double startBackX = startX + rightSplitX + backX;
+        double startBackY = startY + rightSplitY + backY;
+        double startBackZ = startZ + rightSplitZ + backZ;
+        double previousRightX = startRightX;
+        double previousRightY = startRightY;
+        double previousRightZ = startRightZ;
+        double previousBackX = startBackX;
+        double previousBackY = startBackY;
+        double previousBackZ = startBackZ;
+
+        tess.startDrawingQuads();
+        tess.setColorRGBA_F(r, g, b, a);
         for (int i = 0; i < segs; ++i) {
-            double t0 = (double)i / (double)segs;
-            double t1 = (double)(i + 1) / (double)segs;
-            Vec3 s = LaserBoltRenderer.add(start, LaserBoltRenderer.scale(diff, t0));
-            Vec3 e = LaserBoltRenderer.add(start, LaserBoltRenderer.scale(diff, t1));
-            Object[] built = this.buildQuads(cache, s, e, size);
-            BoltQuads bq = (BoltQuads)built[0];
-            cache = (Object[])built[1];
-            tess.startDrawingQuads();
-            tess.setColorRGBA_F(r, g, b, a);
-            int v = 0;
-            while (v + 3 < bq.vecs.size()) {
-                Vec3 v0 = bq.vecs.get(v);
-                Vec3 v1 = bq.vecs.get(v + 1);
-                Vec3 v2 = bq.vecs.get(v + 2);
-                Vec3 v3 = bq.vecs.get(v + 3);
-                tess.addVertex(v0.xCoord, v0.yCoord, v0.zCoord);
-                tess.addVertex(v1.xCoord, v1.yCoord, v1.zCoord);
-                tess.addVertex(v2.xCoord, v2.yCoord, v2.zCoord);
-                tess.addVertex(v3.xCoord, v3.yCoord, v3.zCoord);
-                v += 4;
-            }
-            tess.draw();
+            double t0 = (double) i / (double) segs;
+            double t1 = (double) (i + 1) / (double) segs;
+            double sx = startX + diffX * t0;
+            double sy = startY + diffY * t0;
+            double sz = startZ + diffZ * t0;
+            double ex = startX + diffX * t1;
+            double ey = startY + diffY * t1;
+            double ez = startZ + diffZ * t1;
+            double endRightX = ex + rightX;
+            double endRightY = ey + rightY;
+            double endRightZ = ez + rightZ;
+            double endBackX = ex + rightSplitX + backX;
+            double endBackY = ey + rightSplitY + backY;
+            double endBackZ = ez + rightSplitZ + backZ;
+
+            addQuad(tess, sx, sy, sz, ex, ey, ez,
+                    endRightX, endRightY, endRightZ,
+                    previousRightX, previousRightY, previousRightZ);
+            addQuad(tess, previousRightX, previousRightY, previousRightZ,
+                    endRightX, endRightY, endRightZ, ex, ey, ez, sx, sy, sz);
+            addQuad(tess, previousRightX, previousRightY, previousRightZ,
+                    endRightX, endRightY, endRightZ,
+                    endBackX, endBackY, endBackZ,
+                    previousBackX, previousBackY, previousBackZ);
+            addQuad(tess, previousBackX, previousBackY, previousBackZ,
+                    endBackX, endBackY, endBackZ,
+                    endRightX, endRightY, endRightZ,
+                    previousRightX, previousRightY, previousRightZ);
+
+            previousRightX = endRightX;
+            previousRightY = endRightY;
+            previousRightZ = endRightZ;
+            previousBackX = endBackX;
+            previousBackY = endBackY;
+            previousBackZ = endBackZ;
         }
+        tess.draw();
     }
 
-    private Object[] buildQuads(Object[] cache, Vec3 startPos, Vec3 endPos, float size) {
-        Vec3 diff = LaserBoltRenderer.subtract(endPos, startPos);
-        Vec3 rightAdd = LaserBoltRenderer.scale(LaserBoltRenderer.normalize(LaserBoltRenderer.cross(diff, Vec3.createVectorHelper(0.5, 0.5, 0.5))), size);
-        Vec3 backAdd = LaserBoltRenderer.scale(LaserBoltRenderer.normalize(LaserBoltRenderer.cross(diff, rightAdd)), size);
-        Vec3 rightSplit = LaserBoltRenderer.scale(rightAdd, 0.5);
-        Vec3 s = cache != null ? (Vec3)cache[0] : startPos;
-        Vec3 sRight = cache != null ? (Vec3)cache[1] : LaserBoltRenderer.add(s, rightAdd);
-        Vec3 sBack = cache != null ? (Vec3)cache[2] : LaserBoltRenderer.add(LaserBoltRenderer.add(s, rightSplit), backAdd);
-        Vec3 eRight = LaserBoltRenderer.add(endPos, rightAdd);
-        Vec3 eBack = LaserBoltRenderer.add(LaserBoltRenderer.add(endPos, rightSplit), backAdd);
-        BoltQuads bq = new BoltQuads();
-        bq.addQuad(s, endPos, eRight, sRight);
-        bq.addQuad(sRight, eRight, endPos, s);
-        bq.addQuad(sRight, eRight, eBack, sBack);
-        bq.addQuad(sBack, eBack, eRight, sRight);
-        return new Object[]{bq, new Object[]{endPos, eRight, eBack}};
+    private static void addQuad(Tessellator tess,
+                                double x0, double y0, double z0,
+                                double x1, double y1, double z1,
+                                double x2, double y2, double z2,
+                                double x3, double y3, double z3) {
+        tess.addVertex(x0, y0, z0);
+        tess.addVertex(x1, y1, z1);
+        tess.addVertex(x2, y2, z2);
+        tess.addVertex(x3, y3, z3);
     }
 
-    private static Vec3 subtract(Vec3 a, Vec3 b) {
-        return Vec3.createVectorHelper(a.xCoord - b.xCoord, a.yCoord - b.yCoord, a.zCoord - b.zCoord);
-    }
-
-    private static Vec3 add(Vec3 a, Vec3 b) {
-        return Vec3.createVectorHelper(a.xCoord + b.xCoord, a.yCoord + b.yCoord, a.zCoord + b.zCoord);
-    }
-
-    private static Vec3 scale(Vec3 v, double s) {
-        return Vec3.createVectorHelper(v.xCoord * s, v.yCoord * s, v.zCoord * s);
-    }
-
-    private static Vec3 cross(Vec3 a, Vec3 b) {
-        return Vec3.createVectorHelper(a.yCoord * b.zCoord - a.zCoord * b.yCoord, a.zCoord * b.xCoord - a.xCoord * b.zCoord, a.xCoord * b.yCoord - a.yCoord * b.xCoord);
-    }
-
-    private static Vec3 normalize(Vec3 v) {
-        double len = v.lengthVector();
-        return len < 1.0E-10 ? Vec3.createVectorHelper(0.0, 1.0, 0.0) : LaserBoltRenderer.scale(v, 1.0 / len);
-    }
-
-    private static class BoltQuads {
-        final List<Vec3> vecs = new ArrayList<Vec3>();
-
-        private BoltQuads() {
-        }
-
-        void addQuad(Vec3 a, Vec3 b, Vec3 c, Vec3 d) {
-            this.vecs.add(a);
-            this.vecs.add(b);
-            this.vecs.add(c);
-            this.vecs.add(d);
-        }
-    }
 }

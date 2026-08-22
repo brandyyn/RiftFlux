@@ -1,6 +1,7 @@
 package com.voidsrift.riftflux.duckling;
 
 import com.voidsrift.riftflux.ModConfig;
+import com.voidsrift.riftflux.optimization.AsyncMobDecisionPlanning;
 import net.minecraft.block.material.Material;
 import net.minecraft.entity.ai.EntityAIBase;
 import net.minecraft.entity.item.EntityItem;
@@ -43,9 +44,11 @@ public class EntityAIQuacklingFishing extends EntityAIBase {
         if (!this.quackling.shouldStartFishingSessionNow()) {
             return false;
         }
-        this.hasTarget = this.findFishingSpot();
+        this.hasTarget = this.findFishingSpotOrSchedule();
         if (!this.hasTarget) {
-            this.quackling.deferFishingStartCheck();
+            if (!ModConfig.multithreadedMobDecisionPlanningEnabled) {
+                this.quackling.deferFishingStartCheck();
+            }
         }
         return this.hasTarget;
     }
@@ -103,7 +106,7 @@ public class EntityAIQuacklingFishing extends EntityAIBase {
     @Override
     public void updateTask() {
         if (!this.hasTarget || !this.isValidFishingSpot(this.targetX, this.targetY, this.targetZ)) {
-            this.hasTarget = this.findFishingSpot();
+            this.hasTarget = this.findFishingSpotOrSchedule();
             this.repathTicks = 0;
             this.quackling.setFishingActive(false);
             this.persistSession();
@@ -238,6 +241,31 @@ public class EntityAIQuacklingFishing extends EntityAIBase {
             }
         }
         return false;
+    }
+
+    private boolean findFishingSpotOrSchedule() {
+        if (ModConfig.multithreadedMobDecisionPlanningEnabled) {
+            AsyncMobDecisionPlanning.DispatchResult result =
+                    AsyncMobDecisionPlanning.requestFishingSpot(this.quackling);
+            if (result.status == AsyncMobDecisionPlanning.READY && result.spot != null) {
+                this.applyFishingSpot(result.spot);
+                return true;
+            }
+            if (result.status == AsyncMobDecisionPlanning.PENDING
+                    || result.status == AsyncMobDecisionPlanning.NO_RESULT) {
+                return false;
+            }
+        }
+        return this.findFishingSpot();
+    }
+
+    private void applyFishingSpot(AsyncMobDecisionPlanning.FishingSpot spot) {
+        this.targetX = spot.targetX;
+        this.targetY = spot.targetY;
+        this.targetZ = spot.targetZ;
+        this.waterX = spot.waterX;
+        this.waterY = spot.waterY;
+        this.waterZ = spot.waterZ;
     }
 
     private boolean isValidFishingSpot(int x, int y, int z) {

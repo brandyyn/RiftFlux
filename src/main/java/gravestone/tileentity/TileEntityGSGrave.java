@@ -21,6 +21,7 @@ public abstract class TileEntityGSGrave extends TileEntity {
    protected boolean isEnchanted = false;
    protected int customGlint = -1;
    protected byte graveType = 0;
+   protected ItemStack graveMaterial;
    protected int age = -1;
    protected String ownerName = "";
    protected String ownerUuid = "";
@@ -35,6 +36,15 @@ public abstract class TileEntityGSGrave extends TileEntity {
 
    public byte getGraveTypeNum() {
       return this.graveType;
+   }
+
+   public ItemStack getGraveMaterial() {
+      return this.graveMaterial;
+   }
+
+   public void setGraveMaterial(ItemStack material) {
+      this.graveMaterial = material == null ? null : material.copy();
+      this.markDirty();
    }
 
    protected void readType(NBTTagCompound nbtTag) {
@@ -164,6 +174,9 @@ public abstract class TileEntityGSGrave extends TileEntity {
 
       this.ownerName = nbtTag.getString("GraveOwnerName");
       this.ownerUuid = nbtTag.getString("GraveOwnerUUID");
+      if (nbtTag.hasKey("GraveMaterial", 10)) {
+         this.graveMaterial = ItemStack.loadItemStackFromNBT(nbtTag.getCompoundTag("GraveMaterial"));
+      }
 
    }
 
@@ -176,6 +189,11 @@ public abstract class TileEntityGSGrave extends TileEntity {
       if (this.hasOwner()) {
          nbtTag.setString("GraveOwnerName", this.ownerName);
          nbtTag.setString("GraveOwnerUUID", this.ownerUuid);
+      }
+      if (this.graveMaterial != null) {
+         NBTTagCompound materialTag = new NBTTagCompound();
+         this.graveMaterial.writeToNBT(materialTag);
+         nbtTag.setTag("GraveMaterial", materialTag);
       }
    }
 

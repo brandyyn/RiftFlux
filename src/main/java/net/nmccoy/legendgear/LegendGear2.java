@@ -37,7 +37,9 @@ package net.nmccoy.legendgear;
 
 import com.voidsrift.riftflux.ModConfig;
 import com.voidsrift.riftflux.util.ConfigResolver;
+import com.voidsrift.riftflux.util.CreativeTabRegistry;
 import com.voidsrift.riftflux.util.EnchantmentIdGuard;
+import com.voidsrift.riftflux.vortex.entity.EntityStarSparkle;
 import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.common.IWorldGenerator;
 import cpw.mods.fml.common.event.FMLInitializationEvent;
@@ -169,6 +171,11 @@ public class LegendGear2 {
     public static float CONFIG_PICKUP_SOUND_VOLUME = 0.3f;
     public static boolean CONFIG_FANCY_XP;
     public static int CONFIG_MAX_STARWELL_ATTEMPTS;
+    public static int CONFIG_STARWELL_GENERATION_RARITY;
+    public static int CONFIG_STARWELL_MIN_Y;
+    public static int CONFIG_STARWELL_MAX_Y;
+    public static String[] CONFIG_STARWELL_BIOME_WHITELIST;
+    public static String[] CONFIG_STARWELL_BIOME_BLACKLIST;
     public static boolean CONFIG_FALLING_STAR_DAMAGE_ENABLED = true;
     public static float CONFIG_FALLING_STAR_DAMAGE = 25.0f;
     public static float CONFIG_NIGHT_FALLING_STAR_FREQUENCY = 1.0f;
@@ -289,17 +296,25 @@ public class LegendGear2 {
     public static Fortunes fortunes;
 
     public static int scanEnchantmentID(int base) {
+        int capacity = Enchantment.enchantmentsList.length;
+        if (capacity == 0) {
+            throw new RuntimeException("No enchantment IDs are available!");
+        }
+        if (base < 0 || base >= capacity) {
+            throw new RuntimeException("Configured enchantment ID " + base
+                    + " is outside the live registry (0-" + (capacity - 1) + ")!");
+        }
         int scan = base;
-        int watchdog = 0;
-        while (Enchantment.enchantmentsList[scan] != null) {
-            ++watchdog;
-            if (++scan >= 255) {
+        for (int checked = 0; checked < capacity; checked++) {
+            if (Enchantment.enchantmentsList[scan] == null) {
+                return scan;
+            }
+            scan++;
+            if (scan == capacity) {
                 scan = 0;
             }
-            if (watchdog < 256) continue;
-            throw new RuntimeException("Out of enchantment IDs!");
         }
-        return scan;
+        throw new RuntimeException("Out of enchantment IDs!");
     }
 
     public static Potion resolveConfiguredPotion(int configuredId, Potion fallback) {
@@ -365,7 +380,7 @@ public class LegendGear2 {
     private static int[] getConfiguredPotionIdList(String key, String legacyKey, int defaultId, String comment) {
         String[] defaults = new String[]{String.valueOf(defaultId)};
         if (!config.hasKey("general", key) && config.hasKey("general", legacyKey)) {
-            defaults = new String[]{String.valueOf(config.getInt(legacyKey, "general", defaultId, 0, 255, comment))};
+            defaults = new String[]{String.valueOf(config.getInt(legacyKey, "general", defaultId, 0, 65535, comment + " EndlessIDs-compatible (0-65535)."))};
         }
         return ConfigResolver.parseIntegerList(config.getStringList(key, "general", defaults, comment));
     }
@@ -382,15 +397,20 @@ public class LegendGear2 {
     }
 
     public static void syncConfig() {
-        enchMagicProtectionID = config.getInt("magicProtectionID", "general", LegendGear2.scanEnchantmentID(110), 0, 255, "Enchantment ID for Magic Protection");
-        enchSpellReachID = config.getInt("spellReachID", "general", LegendGear2.scanEnchantmentID(111), 0, 255, "Enchantment ID for Reach");
-        enchSpellSpreadID = config.getInt("spellSpreadID", "general", LegendGear2.scanEnchantmentID(112), 0, 255, "Enchantment ID for Spread");
-        enchSpellArmoredID = config.getInt("spellArmoredID", "general", LegendGear2.scanEnchantmentID(113), 0, 255, "Enchantment ID for Fortitude");
+        enchMagicProtectionID = config.getInt("magicProtectionID", "general", LegendGear2.scanEnchantmentID(110), 0, 32767, "Enchantment ID for Magic Protection. EndlessIDs-compatible (0-32767); must be unused.");
+        enchSpellReachID = config.getInt("spellReachID", "general", LegendGear2.scanEnchantmentID(111), 0, 32767, "Enchantment ID for Reach. EndlessIDs-compatible (0-32767); must be unused.");
+        enchSpellSpreadID = config.getInt("spellSpreadID", "general", LegendGear2.scanEnchantmentID(112), 0, 32767, "Enchantment ID for Spread. EndlessIDs-compatible (0-32767); must be unused.");
+        enchSpellArmoredID = config.getInt("spellArmoredID", "general", LegendGear2.scanEnchantmentID(113), 0, 32767, "Enchantment ID for Fortitude. EndlessIDs-compatible (0-32767); must be unused.");
         CONFIG_ALLOW_EMERALD_DROPS = config.getBoolean("allowEmeraldDrops", "general", true, "allow emerald shard drops from mobs and grass");
         CONFIG_ALLOW_HEART_DROPS = config.getBoolean("allowHeartDrops", "general", true, "allow heart drops from mobs and grass");
         CONFIG_PICKUP_SOUND_VOLUME = config.getFloat("itemSoundVolume", "general", 0.3f, 0.0f, 1.0f, "volume of heart/emerald sounds");
         CONFIG_FANCY_XP = config.getBoolean("fancyExperience", "general", true, "render fancy rainbow experience orbs");
         CONFIG_MAX_STARWELL_ATTEMPTS = config.getInt("maxStarwellRetries", "general", 16, 0, 16, "Times to retry placing a starwell in a chunk if invalid");
+        CONFIG_STARWELL_GENERATION_RARITY = config.getInt("starwellGenerationRarity", "general", 200, 1, 1000000, "Average chunk rarity for Starwell generation. 1 attempts generation in every chunk; 200 preserves the original frequency");
+        CONFIG_STARWELL_MIN_Y = config.getInt("starwellMinY", "general", 2, 2, 255, "Minimum inclusive surface Y level where Starwells may generate");
+        CONFIG_STARWELL_MAX_Y = config.getInt("starwellMaxY", "general", 255, 2, 255, "Maximum inclusive surface Y level where Starwells may generate");
+        CONFIG_STARWELL_BIOME_WHITELIST = config.getStringList("starwellBiomeWhitelist", "general", new String[0], "Biomes where Starwells may generate. Accepts biome IDs, exact names, name:<name>, or dictionary types such as type:PLAINS. Empty allows every biome not blacklisted");
+        CONFIG_STARWELL_BIOME_BLACKLIST = config.getStringList("starwellBiomeBlacklist", "general", new String[0], "Biomes where Starwells must never generate. Blacklist takes precedence over whitelist");
         CONFIG_FALLING_STAR_DAMAGE_ENABLED = config.getBoolean("fallingStarDamageEnabled", "general", true, "If true, Falling Stars can deal damage on impact and while descending");
         CONFIG_FALLING_STAR_DAMAGE = config.getFloat("fallingStarDamage", "general", 25.0f, 0.0f, 2048.0f, "Damage dealt by Falling Stars to entities hit mid-air and at impact");
         CONFIG_NIGHT_FALLING_STAR_FREQUENCY = config.getFloat("nightFallingStarFrequency", "general", 1.0f, 0.0f, 64.0f, "Multiplier for natural Falling Star frequency while under open sky at night. 0 disables them, 1 keeps current behavior, 2 makes them happen about twice as often");
@@ -404,8 +424,8 @@ public class LegendGear2 {
         CONFIG_DESCENT_RING_MANA_COST = config.getFloat("descentRingManaCost", "general", 1.5f, 0.0f, 1024.0f, "Mana cost per excess fall block prevented by the Descent Ring");
         CONFIG_SPRINKLE_STARDUST_REQUIRE_SNEAK = config.getBoolean("sprinkleStardustRequireSneak", "general", false, "If true, infused stardust requires sneaking to sprinkle");
         CONFIG_SPOTTING_SCOPE_CONSUMES_MANA = config.getBoolean("spottingScopeConsumesMana", "general", true, "If false, spotting scope pings do not consume mana");
-        CONFIG_MANA_REGEN_POTION_ID = config.getInt("manaRegenPotionId", "general", 24, 0, 255, "Potion ID reserved for the LegendGear mana regeneration effect");
-        CONFIG_GROUNDED_POTION_ID = config.getInt("groundedPotionId", "general", 25, 0, 255, "Potion ID reserved for the LegendGear Grounded jump-penalty effect");
+        CONFIG_MANA_REGEN_POTION_ID = config.getInt("manaRegenPotionId", "general", 24, 0, 65535, "Potion ID reserved for the LegendGear mana regeneration effect. EndlessIDs-compatible (0-65535).");
+        CONFIG_GROUNDED_POTION_ID = config.getInt("groundedPotionId", "general", 25, 0, 65535, "Potion ID reserved for the LegendGear Grounded jump-penalty effect. EndlessIDs-compatible (0-65535).");
         CONFIG_MANA_REGEN_POTION_PER_SECOND = config.getFloat("manaRegenPotionManaPerSecond", "general", 1.0f, 0.0f, 100.0f, "Mana restored per second by the LegendGear mana regeneration potion effect at amplifier 0");
         CONFIG_STONESKIN_RESISTANCE_POTION_ID = resolveConfiguredPotionIdList(getConfiguredPotionIdList("stoneskinResistancePotionIds", "stoneskinResistancePotionId", VANILLA_POTION_ID_RESISTANCE, "Potion IDs considered for the Stoneskin ritual. The first ID in the list is used."), VANILLA_POTION_ID_RESISTANCE);
         CONFIG_CALTROPS_BREAK_ON_TRIGGER = config.getBoolean("caltropsBreakOnTrigger", "general", true, "If true, caltrops break when triggered. If false, they stay placed and can trigger again after a short cooldown");
@@ -435,7 +455,11 @@ public class LegendGear2 {
     }
 
     public static void ensureCreativeTab() {
-        if (legendgearTab != null || !ModConfig.enableLegendGearModule) {
+        if (!ModConfig.enableLegendGearModule) {
+            unregisterCreativeTab();
+            return;
+        }
+        if (legendgearTab != null) {
             return;
         }
         legendgearTab = new CreativeTabs("lgTab"){
@@ -446,8 +470,14 @@ public class LegendGear2 {
         };
     }
 
+    public static void unregisterCreativeTab() {
+        CreativeTabRegistry.unregister(legendgearTab);
+        legendgearTab = null;
+    }
+
     public void preInit(FMLPreInitializationEvent event) {
         if (ModConfig.config != null && !ModConfig.enableLegendGearModule) {
+            unregisterCreativeTab();
             return;
         }
 
@@ -464,6 +494,11 @@ public class LegendGear2 {
             CONFIG_PICKUP_SOUND_VOLUME = ModConfig.legendGearItemSoundVolume;
             CONFIG_FANCY_XP = ModConfig.legendGearFancyExperience;
             CONFIG_MAX_STARWELL_ATTEMPTS = ModConfig.legendGearMaxStarwellRetries;
+            CONFIG_STARWELL_GENERATION_RARITY = ModConfig.legendGearStarwellGenerationRarity;
+            CONFIG_STARWELL_MIN_Y = ModConfig.legendGearStarwellMinY;
+            CONFIG_STARWELL_MAX_Y = ModConfig.legendGearStarwellMaxY;
+            CONFIG_STARWELL_BIOME_WHITELIST = ModConfig.legendGearStarwellBiomeWhitelist;
+            CONFIG_STARWELL_BIOME_BLACKLIST = ModConfig.legendGearStarwellBiomeBlacklist;
             CONFIG_FALLING_STAR_DAMAGE_ENABLED = ModConfig.legendGearFallingStarDamageEnabled;
             CONFIG_FALLING_STAR_DAMAGE = ModConfig.legendGearFallingStarDamage;
             CONFIG_NIGHT_FALLING_STAR_FREQUENCY = ModConfig.legendGearNightFallingStarFrequency;
@@ -704,6 +739,7 @@ public class LegendGear2 {
                 ? com.voidsrift.riftflux.riftflux.instance
                 : this;
         com.voidsrift.riftflux.entity.RiftFluxEntityRegistry.registerModEntity(EntityFallingStar.class, "fallingStar", modEntityOwner, 128, 10, true);
+        com.voidsrift.riftflux.entity.RiftFluxEntityRegistry.registerModEntity(EntityStarSparkle.class, "starSparkle", modEntityOwner, 128, 10, true);
         com.voidsrift.riftflux.entity.RiftFluxEntityRegistry.registerModEntity(EntitySpellEffect.class, "entitySpellEffect", modEntityOwner, 128, 1, true);
         com.voidsrift.riftflux.entity.RiftFluxEntityRegistry.registerModEntity(SpellDecorator.class, "spellDecorator", modEntityOwner, 128, 1, true);
         com.voidsrift.riftflux.entity.RiftFluxEntityRegistry.registerModEntity(EntityThrownOrb.class, "thrownOrb", modEntityOwner, 128, 5, true);
@@ -712,7 +748,8 @@ public class LegendGear2 {
         com.voidsrift.riftflux.entity.RiftFluxEntityRegistry.registerModEntity(EntityPing.class, "ping", modEntityOwner, 1024, 10, true);
         GameRegistry.registerWorldGenerator((IWorldGenerator)new AzuriteGenerator(), (int)3);
         GameRegistry.registerWorldGenerator((IWorldGenerator)new CaltropsUndergroundGenerator(), (int)3);
-        GameRegistry.registerWorldGenerator((IWorldGenerator)new StarwellGenerator(), (int)3);
+        // Starwells must run after every terrain/structure generator so later passes cannot carve through them.
+        GameRegistry.registerWorldGenerator((IWorldGenerator)new StarwellGenerator(), StarwellGenerator.GENERATION_PRIORITY);
         ritualManager = new RitualManager();
     }
 
@@ -725,6 +762,11 @@ public class LegendGear2 {
 
     static {
         CONFIG_MAX_STARWELL_ATTEMPTS = 16;
+        CONFIG_STARWELL_GENERATION_RARITY = 200;
+        CONFIG_STARWELL_MIN_Y = 2;
+        CONFIG_STARWELL_MAX_Y = 255;
+        CONFIG_STARWELL_BIOME_WHITELIST = new String[0];
+        CONFIG_STARWELL_BIOME_BLACKLIST = new String[0];
         starglassMaterial = EnumHelper.addToolMaterial((String)"STARGLASS", (int)2, (int)13, (float)16.0f, (float)2.0f, (int)0);
         starsteelMaterial = EnumHelper.addToolMaterial((String)"STARSTEEL", (int)2, (int)512, (float)6.0f, (float)2.0f, (int)18);
         RITUAL_MODE = 1;

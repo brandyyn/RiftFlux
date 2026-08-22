@@ -2,9 +2,11 @@ package com.voidsrift.riftflux.mixin.early;
 
 import com.voidsrift.riftflux.client.sky.FogStateCompat;
 import com.voidsrift.riftflux.client.sky.SunriseSkyTintHelper;
+import com.voidsrift.riftflux.client.thaumcraft.ThaumcraftBiomeAtmosphere;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.WorldClient;
 import net.minecraft.client.renderer.RenderGlobal;
+import net.minecraft.util.Vec3;
 import org.lwjgl.BufferUtils;
 import org.lwjgl.opengl.GL11;
 import org.spongepowered.asm.mixin.Mixin;
@@ -33,6 +35,11 @@ public abstract class MixinRenderGlobal_SunriseTint {
             require = 0
     )
     private void riftflux$tintSkyColorPrimary(float red, float green, float blue, float partialTicks) {
+        float[] atmosphere = this.riftflux$resolveThaumcraftAtmosphereColor(partialTicks);
+        if (atmosphere != null) {
+            GL11.glColor3f(atmosphere[0], atmosphere[1], atmosphere[2]);
+            return;
+        }
         float[] tint = SunriseSkyTintHelper.blendSkyTint(this.theWorld, Minecraft.getMinecraft(), partialTicks, red, green, blue);
         GL11.glColor3f(tint[0], tint[1], tint[2]);
     }
@@ -48,6 +55,11 @@ public abstract class MixinRenderGlobal_SunriseTint {
             require = 0
     )
     private void riftflux$tintSkyColorSecondary(float red, float green, float blue, float partialTicks) {
+        float[] atmosphere = this.riftflux$resolveThaumcraftAtmosphereColor(partialTicks);
+        if (atmosphere != null) {
+            GL11.glColor3f(atmosphere[0], atmosphere[1], atmosphere[2]);
+            return;
+        }
         float[] tint = SunriseSkyTintHelper.blendSkyTint(this.theWorld, Minecraft.getMinecraft(), partialTicks, red, green, blue);
         GL11.glColor3f(tint[0], tint[1], tint[2]);
     }
@@ -63,6 +75,11 @@ public abstract class MixinRenderGlobal_SunriseTint {
             require = 0
     )
     private void riftflux$tintSkyColorLowerColored(float red, float green, float blue, float partialTicks) {
+        float[] atmosphere = this.riftflux$resolveThaumcraftAtmosphereColor(partialTicks);
+        if (atmosphere != null) {
+            GL11.glColor3f(atmosphere[0], atmosphere[1], atmosphere[2]);
+            return;
+        }
         float[] tint = SunriseSkyTintHelper.resolveSkyTintedColor(this.theWorld, Minecraft.getMinecraft(), partialTicks);
         if (tint == null || tint.length < 3) {
             tint = SunriseSkyTintHelper.blendSkyTint(this.theWorld, Minecraft.getMinecraft(), partialTicks, red, green, blue);
@@ -81,6 +98,11 @@ public abstract class MixinRenderGlobal_SunriseTint {
             require = 0
     )
     private void riftflux$tintSkyColorLowerVanilla(float red, float green, float blue, float partialTicks) {
+        float[] atmosphere = this.riftflux$resolveThaumcraftAtmosphereColor(partialTicks);
+        if (atmosphere != null) {
+            GL11.glColor3f(atmosphere[0], atmosphere[1], atmosphere[2]);
+            return;
+        }
         float[] tint = SunriseSkyTintHelper.resolveSkyTintedColor(this.theWorld, Minecraft.getMinecraft(), partialTicks);
         if (tint == null || tint.length < 3) {
             tint = SunriseSkyTintHelper.blendSkyTint(this.theWorld, Minecraft.getMinecraft(), partialTicks, red, green, blue);
@@ -140,6 +162,10 @@ public abstract class MixinRenderGlobal_SunriseTint {
         if (this.theWorld == null || mc == null) {
             return null;
         }
+        float[] atmosphere = this.riftflux$resolveThaumcraftAtmosphereColor(partialTicks);
+        if (atmosphere != null) {
+            return atmosphere;
+        }
         if (SunriseSkyTintHelper.shouldUseBetaStyleBiomeFog(this.theWorld)) {
             return SunriseSkyTintHelper.resolveEffectiveBetaStyleFogColor(this.theWorld, mc, partialTicks, null);
         }
@@ -161,10 +187,29 @@ public abstract class MixinRenderGlobal_SunriseTint {
         if (this.theWorld == null || mc == null) {
             return null;
         }
+        float[] atmosphere = this.riftflux$resolveThaumcraftAtmosphereColor(partialTicks);
+        if (atmosphere != null) {
+            return atmosphere;
+        }
         if (SunriseSkyTintHelper.shouldUseBetaStyleBiomeFog(this.theWorld)) {
             return SunriseSkyTintHelper.resolveBetaStyleClearColor(this.theWorld, mc, partialTicks);
         }
         return SunriseSkyTintHelper.resolveSkyTintedColor(this.theWorld, mc, partialTicks);
+    }
+
+    private float[] riftflux$resolveThaumcraftAtmosphereColor(float partialTicks) {
+        Minecraft mc = Minecraft.getMinecraft();
+        if (this.theWorld == null
+                || mc == null
+                || mc.renderViewEntity == null
+                || !ThaumcraftBiomeAtmosphere.isActive(this.theWorld, mc.renderViewEntity)) {
+            return null;
+        }
+        Vec3 sky = this.theWorld.getSkyColor(mc.renderViewEntity, partialTicks);
+        if (sky == null) {
+            return null;
+        }
+        return new float[] { (float) sky.xCoord, (float) sky.yCoord, (float) sky.zCoord };
     }
 
     private static void riftflux$setFogColor(float[] rgb) {

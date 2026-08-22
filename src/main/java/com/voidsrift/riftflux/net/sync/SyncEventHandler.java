@@ -73,5 +73,10 @@ public class SyncEventHandler {
         if (soulHeartProps instanceof IPlayerSyncData) {
             PlayerSyncHelper.syncTo(player, (IPlayerSyncData) soulHeartProps, target);
         }
+
+        Object zeldaHeartProps = player.getExtendedProperties(zelda.ExtendedPlayerProperties.EXT_PROP_NAME);
+        if (zeldaHeartProps instanceof IPlayerSyncData) {
+            PlayerSyncHelper.syncTo(player, (IPlayerSyncData) zeldaHeartProps, target);
+        }
     }
 }

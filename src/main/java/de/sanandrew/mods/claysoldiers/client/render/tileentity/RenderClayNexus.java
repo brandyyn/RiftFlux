@@ -42,11 +42,13 @@ extends TileEntitySpecialRenderer {
         this.bindTexture(Textures.NEXUS_TEXTURE);
         this.nexusModel.renderTileEntity();
         this.renderGlowmap(nexus);
-        if (nexus.getStackInSlot(0) != null) {
-            RenderClayNexus.renderSoldierItem(nexus, nexus.getStackInSlot(0), partTicks);
+        ItemStack soldierStack = nexus.getStackInSlot(0);
+        if (soldierStack != null) {
+            RenderClayNexus.renderSoldierItem(nexus, soldierStack, partTicks);
         }
-        if (nexus.getStackInSlot(1) != null) {
-            RenderClayNexus.renderThrowableItem(nexus, nexus.getStackInSlot(1), partTicks);
+        ItemStack throwableStack = nexus.getStackInSlot(1);
+        if (throwableStack != null) {
+            RenderClayNexus.renderThrowableItem(nexus, throwableStack, partTicks);
         }
         if ((heldItem = Minecraft.getMinecraft().thePlayer.getCurrentEquippedItem()) != null && heldItem.getItem() == RegistryItems.statDisplay) {
             RenderClayNexus.renderHealth(nexus);
@@ -55,12 +57,15 @@ extends TileEntitySpecialRenderer {
     }
 
     private void renderGlowmap(TileEntityClayNexus nexus) {
-        float[] colors = new float[]{1.0f, 1.0f, 1.0f};
-        if (nexus.getStackInSlot(0) != null) {
-            SAPUtils.RGBAValues rgba = SAPUtils.getRgbaFromColorInt(ItemClayManDoll.getTeam(nexus.getStackInSlot(0)).getIconColor());
-            colors[0] = (float)rgba.getRed() / 255.0f;
-            colors[1] = (float)rgba.getGreen() / 255.0f;
-            colors[2] = (float)rgba.getBlue() / 255.0f;
+        float red = 1.0f;
+        float green = 1.0f;
+        float blue = 1.0f;
+        ItemStack soldierStack = nexus.getStackInSlot(0);
+        if (soldierStack != null) {
+            SAPUtils.RGBAValues rgba = SAPUtils.getRgbaFromColorInt(ItemClayManDoll.getTeam(soldierStack).getIconColor());
+            red = (float)rgba.getRed() / 255.0f;
+            green = (float)rgba.getGreen() / 255.0f;
+            blue = (float)rgba.getBlue() / 255.0f;
         }
         GL11.glEnable((int)3042);
         OpenGlHelper.glBlendFunc(770, 771, 1, 0);
@@ -74,7 +79,7 @@ extends TileEntitySpecialRenderer {
             OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, brightX, brightY);
         }
         this.bindTexture(Textures.NEXUS_GLOWING);
-        GL11.glColor3f((float)colors[0], (float)colors[1], (float)colors[2]);
+        GL11.glColor3f(red, green, blue);
         this.nexusModel.renderTileEntityGlowmap();
         GL11.glColor3f((float)1.0f, (float)1.0f, (float)1.0f);
         OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, prevBrightX, prevBrightY);
@@ -83,19 +88,18 @@ extends TileEntitySpecialRenderer {
     }
 
     private static void renderSoldierItem(TileEntityClayNexus nexus, ItemStack stack, float partTicks) {
-        float[] colors = new float[]{1.0f, 1.0f, 1.0f};
         float itmAngle = nexus.prevSpinAngle + (nexus.spinAngle - nexus.prevSpinAngle) * partTicks - 45.0f;
         SAPUtils.RGBAValues rgba = SAPUtils.getRgbaFromColorInt(ItemClayManDoll.getTeam(stack).getIconColor());
-        colors[0] = (float)rgba.getRed() / 255.0f;
-        colors[1] = (float)rgba.getGreen() / 255.0f;
-        colors[2] = (float)rgba.getBlue() / 255.0f;
+        float red = (float)rgba.getRed() / 255.0f;
+        float green = (float)rgba.getGreen() / 255.0f;
+        float blue = (float)rgba.getBlue() / 255.0f;
         GL11.glPushMatrix();
         GL11.glTranslatef((float)0.0f, (float)1.225f, (float)0.0f);
         GL11.glRotatef((float)180.0f, (float)1.0f, (float)0.0f, (float)0.0f);
         GL11.glScalef((float)0.25f, (float)0.25f, (float)0.25f);
         GL11.glRotatef((float)itmAngle, (float)0.0f, (float)1.0f, (float)0.0f);
         GL11.glTranslatef((float)-0.5f, (float)0.0f, (float)0.0f);
-        GL11.glColor3f((float)colors[0], (float)colors[1], (float)colors[2]);
+        GL11.glColor3f(red, green, blue);
         ItemRenderHelper.renderItemIn3D(stack);
         GL11.glColor3f((float)1.0f, (float)1.0f, (float)1.0f);
         GL11.glPopMatrix();
@@ -156,4 +160,3 @@ extends TileEntitySpecialRenderer {
         GL11.glPopMatrix();
     }
 }
-

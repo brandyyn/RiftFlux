@@ -1,5 +1,6 @@
 package net.nmccoy.legendgear.legacy.render;
 
+import com.gtnewhorizons.angelica.api.ThreadSafeISBRH;
 import cpw.mods.fml.client.registry.ISimpleBlockRenderingHandler;
 import net.minecraft.block.Block;
 import net.minecraft.client.renderer.RenderBlocks;
@@ -8,6 +9,7 @@ import net.minecraft.world.IBlockAccess;
 import net.nmccoy.legendgear.legacy.client.ClientProxy;
 import org.lwjgl.opengl.GL11;
 
+@ThreadSafeISBRH(perThread = false)
 public class RenderSwordPedestal implements ISimpleBlockRenderingHandler {
     @Override
     public void renderInventoryBlock(Block block, int metadata, int modelID, RenderBlocks renderer) {
@@ -42,8 +44,11 @@ public class RenderSwordPedestal implements ISimpleBlockRenderingHandler {
 
     @Override
     public boolean renderWorldBlock(IBlockAccess world, int x, int y, int z, Block block, int modelId, RenderBlocks renderer) {
-        block.setBlockBoundsBasedOnState(world, x, y, z);
-        renderer.setRenderBoundsFromBlock(block);
+        if ((world.getBlockMetadata(x, y, z) & 2) != 0) {
+            renderer.setRenderBounds(0.0D, 0.0D, 0.25D, 1.0D, 0.5D, 0.75D);
+        } else {
+            renderer.setRenderBounds(0.25D, 0.0D, 0.0D, 0.75D, 0.5D, 1.0D);
+        }
         boolean rendered = renderer.renderStandardBlock(block, x, y, z);
         renderer.setRenderBounds(0.0D, 0.0D, 0.0D, 1.0D, 1.0D, 1.0D);
         return rendered;

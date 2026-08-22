@@ -1,5 +1,7 @@
 package com.voidsrift.riftflux.duckling;
 
+import com.voidsrift.riftflux.ModConfig;
+import com.voidsrift.riftflux.optimization.AsyncMobDecisionPlanning;
 import net.minecraft.entity.ai.EntityAIBase;
 import net.minecraft.entity.item.EntityItem;
 
@@ -103,6 +105,17 @@ public class EntityAISootScavenge extends EntityAIBase {
     }
 
     private EntityItem findTargetItem() {
+        if (ModConfig.multithreadedSootTargetPlanningEnabled) {
+            AsyncMobDecisionPlanning.DispatchResult result =
+                    AsyncMobDecisionPlanning.requestSootItem(this.sprite, SEARCH_HORIZONTAL, SEARCH_VERTICAL);
+            if (result.status == AsyncMobDecisionPlanning.READY) {
+                return result.item;
+            }
+            if (result.status == AsyncMobDecisionPlanning.PENDING
+                    || result.status == AsyncMobDecisionPlanning.NO_RESULT) {
+                return null;
+            }
+        }
         return SootSpriteTargetCache.findNearestItem(this.sprite, SEARCH_HORIZONTAL, SEARCH_VERTICAL);
     }
 

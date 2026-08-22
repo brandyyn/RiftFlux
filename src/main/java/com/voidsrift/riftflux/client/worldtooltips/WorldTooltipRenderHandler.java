@@ -113,6 +113,13 @@ public final class WorldTooltipRenderHandler {
             return null;
         }
 
+        // Vanilla already performed the crosshair ray trace for this frame. Reuse
+        // that result before doing any RiftFlux-specific spatial search.
+        EntityItem vanillaItem = getVanillaHoveredItem(mc, viewer);
+        if (vanillaItem != null || !ModConfig.worldTooltipsExpandedSearch) {
+            return vanillaItem;
+        }
+
         mc.mcProfiler.startSection("riftfluxWorldTooltips");
         try {
             double maxDistance = ModConfig.worldTooltipsMaxDistance;
@@ -175,6 +182,21 @@ public final class WorldTooltipRenderHandler {
         } finally {
             mc.mcProfiler.endSection();
         }
+    }
+
+    private static EntityItem getVanillaHoveredItem(Minecraft mc, EntityLivingBase viewer) {
+        MovingObjectPosition objectMouseOver = mc.objectMouseOver;
+        if (objectMouseOver == null || !(objectMouseOver.entityHit instanceof EntityItem)) {
+            return null;
+        }
+
+        EntityItem item = (EntityItem) objectMouseOver.entityHit;
+        if (item.isDead || item.getEntityItem() == null || item.getEntityItem().getItem() == null) {
+            return null;
+        }
+
+        double maxDistance = Math.max(0.0D, ModConfig.worldTooltipsMaxDistance);
+        return viewer.getDistanceSqToEntity(item) <= maxDistance * maxDistance ? item : null;
     }
 
     private static boolean isOccluded(Minecraft mc, EntityLivingBase viewer, float partialTicks, Vec3 target) {

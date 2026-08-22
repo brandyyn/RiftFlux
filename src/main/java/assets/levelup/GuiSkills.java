@@ -39,6 +39,10 @@ extends GuiScreen {
         this.parentScreen = parentScreen;
     }
 
+    public boolean isOpenedFromInventory() {
+        return this.parentScreen instanceof net.minecraft.client.gui.inventory.GuiInventory;
+    }
+
     protected void actionPerformed(GuiButton guibutton) {
         int step = isShiftKeyDown() ? 2 : 1;
         if (guibutton.id == 0) {

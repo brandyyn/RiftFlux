@@ -21,7 +21,6 @@
 package addonBasic.items.weapons;
 
 import addonBasic.RpgBaseAddon;
-import cpw.mods.fml.common.FMLLog;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import java.util.Random;
@@ -145,7 +144,6 @@ extends Item {
     public void onUsingTick(ItemStack stack, EntityPlayer player, int count) {
         player.setItemInUse(stack, count);
         this.usingItem = count;
-        FMLLog.getLogger().info((Object)count);
     }
 
     public void registerIcons(IIconRegister par1IconRegister) {

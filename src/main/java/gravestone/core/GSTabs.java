@@ -4,6 +4,7 @@ import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import gravestone.block.enums.EnumGraves;
 import gravestone.block.enums.EnumMemorials;
+import com.voidsrift.riftflux.util.CreativeTabRegistry;
 import net.minecraft.creativetab.CreativeTabs;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
@@ -15,6 +16,15 @@ public class GSTabs {
    public static CreativeTabs otherItemsTab;
 
    private GSTabs() {
+   }
+
+   public static void unregister() {
+      CreativeTabRegistry.unregister(gravesTab);
+      CreativeTabRegistry.unregister(memorialsTab);
+      CreativeTabRegistry.unregister(otherItemsTab);
+      gravesTab = null;
+      memorialsTab = null;
+      otherItemsTab = null;
    }
 
    public static void registration() {

@@ -2,6 +2,7 @@ package invmod.common.item;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import com.voidsrift.riftflux.vortex.client.texture.StarmetalTexture;
 import invmod.common.mod_Invasion;
 
 import java.util.List;
@@ -10,6 +11,7 @@ import net.minecraft.creativetab.CreativeTabs;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
+import net.minecraft.client.renderer.texture.IIconRegister;
 import net.minecraft.world.World;
 
 public class ItemRiftFlux extends ItemIM
@@ -21,6 +23,13 @@ public class ItemRiftFlux extends ItemIM
     setMaxDamage(0);
     this.setUnlocalizedName("riftFlux");
     this.setMaxStackSize(64);
+  }
+
+  @Override
+  @SideOnly(Side.CLIENT)
+  public void registerIcons(IIconRegister register)
+  {
+    itemIcon = StarmetalTexture.register(register, "invmod:" + getUnlocalizedName().substring(5));
   }
 
   @Override

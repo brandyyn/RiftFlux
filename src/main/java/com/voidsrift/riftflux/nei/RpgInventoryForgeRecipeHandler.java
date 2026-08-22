@@ -6,8 +6,6 @@ import codechicken.nei.recipe.TemplateRecipeHandler;
 import java.awt.Rectangle;
 import java.util.ArrayList;
 import java.util.List;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.ScaledResolution;
 import net.minecraft.client.gui.inventory.GuiContainer;
 import net.minecraft.init.Items;
 import net.minecraft.item.ItemStack;
@@ -58,16 +56,13 @@ public class RpgInventoryForgeRecipeHandler extends TemplateRecipeHandler {
     @Override
     public void drawBackground(int recipe) {
         int color = 0xFF000000 | ModConfig.rpgInventoryHellforgeGuiColor;
-        Minecraft minecraft = Minecraft.getMinecraft();
-        int pageHeight = new ScaledResolution(
-                minecraft, minecraft.displayWidth, minecraft.displayHeight).getScaledHeight();
-        GuiDraw.drawRect(0, 0, 166, pageHeight, color);
+        GuiDraw.drawRect(0, 0, 166, 100, color);
         GuiDraw.changeTexture(getGuiTexture());
         int tint = ModConfig.rpgInventoryHellforgeGuiColor;
         GL11.glColor4f((float)(tint >> 16 & 255) / 255.0F,
                 (float)(tint >> 8 & 255) / 255.0F,
                 (float)(tint & 255) / 255.0F, 1.0F);
-        GuiDraw.drawTexturedModalRect(0, 0, 5, 0, 166, 84);
+        GuiDraw.drawTexturedModalRect(0, 0, 5, 0, 166, 100);
         GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
     }
 

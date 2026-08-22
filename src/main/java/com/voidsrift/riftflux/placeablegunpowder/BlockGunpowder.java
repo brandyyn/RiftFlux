@@ -362,6 +362,26 @@ public class BlockGunpowder extends Block {
         return null;
     }
 
+    @SideOnly(Side.CLIENT)
+    public static IIcon getCrossIcon() {
+        return instance.crossIcon;
+    }
+
+    @SideOnly(Side.CLIENT)
+    public static IIcon getLineIcon() {
+        return instance.lineIcon;
+    }
+
+    @SideOnly(Side.CLIENT)
+    public static IIcon getCrossOverlayIcon() {
+        return instance.crossOverlayIcon;
+    }
+
+    @SideOnly(Side.CLIENT)
+    public static IIcon getLineOverlayIcon() {
+        return instance.lineOverlayIcon;
+    }
+
     static {
         BlockDispenser.dispenseBehaviorRegistry.putObject(Items.gunpowder, new BehaviorDefaultDispenseItem() {
             @Override

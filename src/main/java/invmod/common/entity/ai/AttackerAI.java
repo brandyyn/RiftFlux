@@ -15,7 +15,10 @@ import invmod.common.entity.Scaffold;
 import invmod.common.nexus.INexusAccess;
 import invmod.common.util.Distance;
 import invmod.common.util.IPosition;
+import com.voidsrift.riftflux.ModConfig;
+import com.voidsrift.riftflux.optimization.AsyncMobDecisionPlanning;
 import it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap;
+import it.unimi.dsi.fastutil.ints.Int2IntMap;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -26,7 +29,7 @@ import net.minecraft.util.MathHelper;
 import net.minecraft.world.ChunkCache;
 import net.minecraft.world.IBlockAccess;
 
-public class AttackerAI 
+public class AttackerAI implements AsyncMobDecisionPlanning.InvasionDensityHandle
 {
 	private INexusAccess nexus;
 	private IPathSource pathSource;
@@ -326,6 +329,28 @@ public class AttackerAI
 	}
 
 	private void updateDensityData() {
+		if (ModConfig.multithreadedInvasionDensityPlanningEnabled) {
+			AsyncMobDecisionPlanning.InvasionDensityDispatchResult result =
+					AsyncMobDecisionPlanning.requestInvasionDensity(
+							this,
+							this.nexus.getWorld(),
+							this.nexus.getMobList()
+						);
+			if (result.status == AsyncMobDecisionPlanning.READY && result.density != null) {
+				this.entityDensityData.clear();
+				for (Int2IntMap.Entry entry : result.density.int2IntEntrySet()) {
+					this.entityDensityData.put(entry.getIntKey(), entry.getIntValue());
+				}
+				return;
+			}
+			if (result.status == AsyncMobDecisionPlanning.PENDING) {
+				return;
+			}
+		}
+		updateDensityDataSynchronously();
+	}
+
+	private void updateDensityDataSynchronously() {
 		this.entityDensityData.clear();
 		List<EntityIMLiving> mobs = this.nexus.getMobList();
 		for (EntityIMLiving mob : mobs) {

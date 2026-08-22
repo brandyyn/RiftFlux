@@ -196,13 +196,13 @@ public class ItemPetOcarina extends Item {
         }
         PetRosterData data = PetRosterData.get(player.worldObj);
         PetRosterEntry entry = data == null ? null : data.get(petUuid);
-        boolean success = false;
+        PetRosterService.TeleportResult result = PetRosterService.TeleportResult.FAILED;
         if (ACTION_SUMMON.equals(action)) {
-            success = PetRosterService.summon((EntityPlayerMP) player, entry);
+            result = PetRosterService.summon((EntityPlayerMP) player, entry);
         } else if (ACTION_HOME.equals(action)) {
-            success = PetRosterService.sendHome((EntityPlayerMP) player, entry);
+            result = PetRosterService.sendHome((EntityPlayerMP) player, entry);
         }
-        if (!success) {
+        if (result == PetRosterService.TeleportResult.FAILED) {
             player.addChatMessage(new ChatComponentText("Unable to teleport " + getLinkedPetName(stack) + "."));
         }
         clearUseAction(stack);

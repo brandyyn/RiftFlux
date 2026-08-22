@@ -9,6 +9,7 @@ import net.minecraft.item.ItemDye;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.IIcon;
 import com.voidsrift.riftflux.vortex.lib.helper.EnchantHelper;
+import com.voidsrift.riftflux.vortex.client.StarSparkleOverlayRenderer;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL14;
 import org.spongepowered.asm.mixin.Mixin;
@@ -31,6 +32,8 @@ public abstract class MixinRenderItem {
    private static float[] customColorsDroppedStack = new float[3];
    private static boolean doSubtractDroppedStack;
    private static boolean doNullDroppedStack;
+   private static ItemStack starSparkleGuiStack;
+   private static ItemStack starSparkleDroppedStack;
 
    @Inject(
       method = {"renderItemIntoGUI(Lnet/minecraft/client/gui/FontRenderer;Lnet/minecraft/client/renderer/texture/TextureManager;Lnet/minecraft/item/ItemStack;IIZ)V"},
@@ -38,6 +41,7 @@ public abstract class MixinRenderItem {
       remap = false
    )
    public void onRenderItemIntoGUI(FontRenderer fontRenderer, TextureManager textureManager, ItemStack itemStack, int p_77015_4_, int p_77015_5_, boolean renderEffect, CallbackInfo ci) {
+      starSparkleGuiStack = itemStack;
       hasCustomGlintGuiStack = false;
       doSubtractGuiStack = false;
       doNullGuiStack = false;
@@ -135,6 +139,16 @@ public abstract class MixinRenderItem {
    }
 
    @Inject(
+      method = {"renderItemIntoGUI(Lnet/minecraft/client/gui/FontRenderer;Lnet/minecraft/client/renderer/texture/TextureManager;Lnet/minecraft/item/ItemStack;IIZ)V"},
+      at = {@At("RETURN")},
+      remap = false
+   )
+   public void onRenderStarSparkleOverlay(FontRenderer fontRenderer, TextureManager textureManager, ItemStack itemStack, int x, int y, boolean renderEffect, CallbackInfo ci) {
+      StarSparkleOverlayRenderer.renderInventoryOverlay((RenderItem) (Object) this, textureManager, starSparkleGuiStack, x, y);
+      starSparkleGuiStack = null;
+   }
+
+   @Inject(
       method = {"renderDroppedItem(Lnet/minecraft/entity/item/EntityItem;Lnet/minecraft/util/IIcon;IFFFFI)V"},
       at = {@At(
    value = "INVOKE",
@@ -145,6 +159,7 @@ public abstract class MixinRenderItem {
       remap = false
    )
    public void onRenderDroppedItem(EntityItem p_77020_1_, IIcon p_77020_2_, int p_77020_3_, float p_77020_4_, float p_77020_5_, float p_77020_6_, float p_77020_7_, int pass, CallbackInfo ci, Tessellator tessellator, float f14, float f15, float f4, float f5, float f6, float f7, float f8, float f10, float f9, ItemStack itemStack) {
+      starSparkleDroppedStack = itemStack;
       hasCustomGlintDroppedStack = false;
       doSubtractDroppedStack = false;
       doNullDroppedStack = false;
@@ -227,12 +242,19 @@ public abstract class MixinRenderItem {
          if (!doNullDroppedStack) {
             beginCustomGlintPass(doSubtractDroppedStack);
             GL11.glColor4f(customColorsDroppedStack[0], customColorsDroppedStack[1], customColorsDroppedStack[2], 1.0F);
-            ItemRenderer.renderItemIn2D(p_78439_0_, p_78439_1_, p_78439_2_, p_78439_3_, p_78439_4_, p_78439_5_, p_78439_6_, p_78439_7_);
-            endCustomGlintPass(doSubtractDroppedStack);
+         ItemRenderer.renderItemIn2D(p_78439_0_, p_78439_1_, p_78439_2_, p_78439_3_, p_78439_4_, p_78439_5_, p_78439_6_, p_78439_7_);
+         endCustomGlintPass(doSubtractDroppedStack);
          }
       } else {
          ItemRenderer.renderItemIn2D(p_78439_0_, p_78439_1_, p_78439_2_, p_78439_3_, p_78439_4_, p_78439_5_, p_78439_6_, p_78439_7_);
       }
+      StarSparkleOverlayRenderer.renderHeldOverlay(
+            p_78439_0_,
+            p_78439_5_,
+            p_78439_6_,
+            p_78439_7_,
+            starSparkleDroppedStack
+      );
 
    }
 

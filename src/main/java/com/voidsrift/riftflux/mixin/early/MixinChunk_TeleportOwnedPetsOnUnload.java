@@ -43,7 +43,9 @@ public abstract class MixinChunk_TeleportOwnedPetsOnUnload {
             List entityList = self.entityLists[listIndex];
             for (int entityIndex = entityList.size() - 1; entityIndex >= 0; --entityIndex) {
                 Object entry = entityList.get(entityIndex);
-                if (ModConfig.enablePetRosterSystem && entry instanceof EntityLivingBase) {
+                if (ModConfig.enablePetRosterSystem
+                        && entry instanceof EntityLivingBase
+                        && PetRosterService.isPotentiallyOwnedPet((EntityLivingBase) entry)) {
                     PetRosterService.captureForChunkUnload((EntityLivingBase) entry);
                     PetRosterService.releaseLoadedPet((EntityLivingBase) entry);
                 }

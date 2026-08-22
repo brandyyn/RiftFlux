@@ -23,6 +23,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class MixinEntityRenderer_BetaStyleFogDistance {
     private static final int GL_FOG_DISTANCE_MODE_NV = 34138;
     private static final int GL_EYE_RADIAL_NV = 34139;
+    private static final ThreadLocal<float[]> PROJECTION_SCALE = new ThreadLocal<float[]>();
 
     @Shadow
     private Minecraft mc;
@@ -125,6 +126,13 @@ public abstract class MixinEntityRenderer_BetaStyleFogDistance {
         }
         float scaleY = (float) (1.0D / Math.tan(Math.toRadians(fov) * 0.5D));
         float scaleX = scaleY / aspect;
-        return new float[] { scaleX, scaleY };
+        float[] projectionScale = PROJECTION_SCALE.get();
+        if (projectionScale == null) {
+            projectionScale = new float[2];
+            PROJECTION_SCALE.set(projectionScale);
+        }
+        projectionScale[0] = scaleX;
+        projectionScale[1] = scaleY;
+        return projectionScale;
     }
 }

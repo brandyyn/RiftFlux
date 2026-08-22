@@ -1,9 +1,7 @@
 package com.voidsrift.riftflux.client;
 
 import com.voidsrift.riftflux.ModConfig;
-import com.gtnewhorizon.gtnhlib.eventbus.EventBusSubscriber;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
-import cpw.mods.fml.relauncher.Side;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
@@ -12,14 +10,10 @@ import net.minecraftforge.event.entity.player.ItemTooltipEvent;
 
 import java.util.List;
 
-@EventBusSubscriber(side = Side.CLIENT)
-public final class UniversalDurabilityTooltipHandler {
-
-    private UniversalDurabilityTooltipHandler() {
-    }
+public class UniversalDurabilityTooltipHandler {
 
     @SubscribeEvent
-    public static void onTooltip(ItemTooltipEvent event) {
+    public void onTooltip(ItemTooltipEvent event) {
         if (event == null || !ModConfig.enableUniversalDurabilityTooltip) {
             return;
         }

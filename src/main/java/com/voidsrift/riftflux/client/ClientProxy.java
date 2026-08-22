@@ -5,6 +5,8 @@ import com.voidsrift.riftflux.CommonProxy;
 import com.voidsrift.riftflux.combat.torohealth.client.particle.DamageParticles;
 import com.voidsrift.riftflux.combat.torohealth.mixins.EntityLivingBaseExt;
 import com.voidsrift.riftflux.chester.ChesterContent;
+import com.voidsrift.riftflux.baubles.BaubleTooltipHandler;
+import com.voidsrift.riftflux.baubles.BaublesAlwaysVisibleOverlay;
 import com.voidsrift.riftflux.compat.hats.HatsKeybinds;
 import com.voidsrift.riftflux.compat.chromaticraft.ChromatiCraftItemFabricatorTooltipHandler;
 import com.voidsrift.riftflux.dualhotbar.DualHotbarClient;
@@ -23,6 +25,7 @@ import com.voidsrift.riftflux.client.worldtooltips.WorldTooltipClient;
 import com.voidsrift.riftflux.terramine.EyeOfCthulhuMusicHandler;
 import com.voidsrift.riftflux.terramine.IceRodPlacementPreviewRenderer;
 import com.voidsrift.riftflux.terramine.TerrariaContent;
+import terraWorld.terraArts.Network.Proxy.ClientProxy.TerraArtsClient;
 import com.voidsrift.riftflux.asgardshield.AsgardShieldContent;
 import com.voidsrift.riftflux.painting.GuiPaintingSelector;
 import com.voidsrift.riftflux.palaria.client.NimatinJumpHud;
@@ -31,6 +34,7 @@ import com.voidsrift.riftflux.axolotl.AxolotlContent;
 import com.voidsrift.riftflux.blessings.BlessingContent;
 import com.voidsrift.riftflux.bubblewand.BubbleWandContent;
 import com.voidsrift.riftflux.bookpile.BookPileContent;
+import com.voidsrift.riftflux.bubblewand.client.EntityBubblePopFX;
 import com.voidsrift.riftflux.bubblewand.client.EntityBubbleSudsFX;
 import com.voidsrift.riftflux.furniture.FurnitureContent;
 import com.voidsrift.riftflux.offlawn.OffLawnContent;
@@ -43,6 +47,8 @@ import com.voidsrift.riftflux.tweaks.ladder.client.DoubleSidedLadderRenderer;
 import com.voidsrift.riftflux.tweaks.ladder.client.RFRenderIds;
 import com.voidsrift.riftflux.wheatfield.WheatfieldContent;
 import com.voidsrift.riftflux.sparklestone.SparklestoneContent;
+import com.voidsrift.riftflux.legendgear.client.ClientStarryBlockState;
+import com.voidsrift.riftflux.legendgear.client.StarryOverlayRenderer;
 import cpw.mods.fml.common.Loader;
 import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.client.registry.RenderingRegistry;
@@ -53,6 +59,8 @@ import net.minecraft.world.World;
 import net.minecraftforge.common.MinecraftForge;
 
 public class ClientProxy extends CommonProxy {
+    private final terraWorld.terraArts.Network.Proxy.ClientProxy terraArtsGuiProxy =
+            new terraWorld.terraArts.Network.Proxy.ClientProxy();
     private static boolean clientPreInitFeaturesInitialized;
     private static boolean clientFeaturesInitialized;
 
@@ -75,6 +83,12 @@ public class ClientProxy extends CommonProxy {
     public boolean isJumpKeyDown() {
         // Client-side: read the jump keybinding directly (no reflection).
         return Minecraft.getMinecraft().gameSettings.keyBindJump.getIsKeyPressed();
+    }
+
+    @Override
+    public Object getTerraArtsClientGui(int id, net.minecraft.entity.player.EntityPlayer player,
+            net.minecraft.world.World world, int x, int y, int z) {
+        return terraArtsGuiProxy.getClientGuiElement(id, player, world, x, y, z);
     }
 
     @Override
@@ -158,6 +172,29 @@ public class ClientProxy extends CommonProxy {
     }
 
     @Override
+    public void applyStarryBlockSync(
+            boolean fullChunk,
+            int dimensionId,
+            int chunkX,
+            int chunkZ,
+            boolean enabled,
+            int[] coordinates,
+            int[] tintCoordinates
+    ) {
+        ClientStarryBlockState.applySync(
+                fullChunk, dimensionId, chunkX, chunkZ, enabled, coordinates, tintCoordinates
+        );
+    }
+
+    @Override
+    public void applySparkleBlockSync(boolean fullChunk, int dimensionId, int chunkX, int chunkZ,
+            boolean enabled, int[] coordinates, int[] tintCoordinates, int[] seedCoordinates) {
+        com.voidsrift.riftflux.legendgear.client.ClientStarryBlockState.applySparkleSync(
+                fullChunk, dimensionId, chunkX, chunkZ, enabled, coordinates, tintCoordinates, seedCoordinates
+        );
+    }
+
+    @Override
     public void spawnBubbleWandSuds(
             World world,
             double x,
@@ -169,6 +206,21 @@ public class ClientProxy extends CommonProxy {
     ) {
         Minecraft.getMinecraft().effectRenderer.addEffect(
                 new EntityBubbleSudsFX(world, x, y, z, velocityX, velocityY, velocityZ)
+        );
+    }
+
+    @Override
+    public void spawnBubbleBlockParticle(
+            World world,
+            double x,
+            double y,
+            double z,
+            double velocityX,
+            double velocityY,
+            double velocityZ
+    ) {
+        Minecraft.getMinecraft().effectRenderer.addEffect(
+                new EntityBubblePopFX(world, x, y, z, velocityX, velocityY, velocityZ)
         );
     }
 
@@ -237,6 +289,7 @@ public class ClientProxy extends CommonProxy {
         com.voidsrift.riftflux.vortex.vortexContent.initClient();
         com.voidsrift.riftflux.avatar.AvatarTLBContent.initClient();
         TerrariaContent.initClient();
+        TerraArtsClient.init();
         SpecialArmorContent.initClient();
         InventoryPetsContent.initClient();
         AsgardShieldContent.initClient();
@@ -266,15 +319,19 @@ public class ClientProxy extends CommonProxy {
             MinecraftForge.EVENT_BUS.register(new FogDistanceGradientRenderer());
         }
         MinecraftForge.EVENT_BUS.register(new LegendGearManaTooltipHandler());
+        MinecraftForge.EVENT_BUS.register(new BaubleTooltipHandler());
+        BaublesAlwaysVisibleOverlay.bootstrap();
         if (ModConfig.disableChromatiCraftItemFabricator && Loader.isModLoaded("ChromatiCraft")) {
             MinecraftForge.EVENT_BUS.register(new ChromatiCraftItemFabricatorTooltipHandler());
         }
         PetKnockdownTimeoutRenderer.bootstrap();
         PetKnockdownDizzyStarRenderer.bootstrap();
         PetTeleportEffectRenderer.bootstrap();
+        MinecraftForge.EVENT_BUS.register(new UniversalDurabilityTooltipHandler());
         MinecraftForge.EVENT_BUS.register(new IceRodPlacementPreviewRenderer());
         com.voidsrift.riftflux.geostrata.client.GeoStrataDecoGenTextureEvents.bootstrap();
         SparklestoneContent.initClient();
+        StarryOverlayRenderer.bootstrap();
         FMLCommonHandler.instance().bus().register(new EyeOfCthulhuMusicHandler());
 
     }

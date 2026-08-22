@@ -84,10 +84,8 @@ extends GuiContainer {
     }
 
     protected void drawGuiContainerForegroundLayer(int par1, int par2) {
-        String inventory = StatCollector.translateToLocal((String)"container.inventory");
         String title = StatCollector.translateToLocal(this.forgeInventory.getInventoryName());
-        this.fontRendererObj.drawString(inventory, 8, this.ySize - 94, 0xFFFFFF);
-        this.fontRendererObj.drawString(title, (this.xSize - this.fontRendererObj.getStringWidth(title)) / 2, 4, 0xFFFFFF);
+        this.fontRendererObj.drawString(title, (this.xSize - this.fontRendererObj.getStringWidth(title)) / 2, 3, 0xFFFFFF);
     }
 
     private static void setHellforgeColor() {

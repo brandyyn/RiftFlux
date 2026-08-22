@@ -1,11 +1,13 @@
 package net.nmccoy.legendgear.legacy.render;
 
+import com.gtnewhorizons.angelica.api.ThreadSafeISBRH;
 import cpw.mods.fml.client.registry.ISimpleBlockRenderingHandler;
 import net.minecraft.block.Block;
 import net.minecraft.client.renderer.RenderBlocks;
 import net.minecraft.world.IBlockAccess;
 import net.nmccoy.legendgear.legacy.client.ClientProxy;
 
+@ThreadSafeISBRH(perThread = false)
 public class RenderJar implements ISimpleBlockRenderingHandler {
     @Override
     public void renderInventoryBlock(Block block, int metadata, int modelID, RenderBlocks renderer) {

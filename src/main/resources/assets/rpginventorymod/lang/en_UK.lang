@@ -122,8 +122,8 @@ item.forestAxe.name=Beastmaster Axe
 item.dagger.name=Rogue Dagger
 
 item.staffFire.name=Firestaff
-item.staffIce.name=Icestaff
-item.staffEarth.name=EarthStaff
+item.staffIce.name=Ice Staff
+item.staffEarth.name=Earth Staff
 item.staffWind.name=Windstaff
 item.staffElemental.name=Staff Of Elements
 

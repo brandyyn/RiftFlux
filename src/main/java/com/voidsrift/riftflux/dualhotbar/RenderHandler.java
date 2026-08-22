@@ -39,6 +39,7 @@ public class RenderHandler {
     private static final int SELECTOR_Y_OFFSET = 1;
     private static final int BATTLEGEAR_SLOT_MIN = 150;
     private static final int BATTLEGEAR_SLOT_MAX = 156;
+    private final RenderItem itemRenderer = new RenderItem();
 
     private boolean recievedPost = true;
 
@@ -174,8 +175,6 @@ public class RenderHandler {
             GL11.glDisable(GL11.GL_BLEND);
             GL11.glEnable(GL12.GL_RESCALE_NORMAL);
             RenderHelper.enableGUIStandardItemLighting();
-            RenderItem itemRenderer = new RenderItem();
-
             for (int i = 0; i < 9 * DualHotbarConfig.numHotbars; ++i) {
                 if (DualHotbarConfig.twoLayerRendering) {
                     int x = width / 2 - 90 + (i % 9) * 20 + 2;
@@ -183,14 +182,14 @@ public class RenderHandler {
                     if (!DualHotbarState.installedOnServer) {
                         GL11.glColor4f(1.0f, 1.0f, 1.0f, 0.5f);
                     }
-                    renderInventorySlotItem(itemRenderer, i, x, z, 1f);
+                    renderInventorySlotItem(this.itemRenderer, i, x, z, 1f);
                     if (!DualHotbarState.installedOnServer) {
                         GL11.glColor4f(1.0f, 1.0f, 1.0f, 1f);
                     }
                 } else {
                     int x = width / 2 - 90 + (i % 18) * 20 + 2 - 90;
                     int z = height - 16 - 3 - ((i / 18) * offset);
-                    renderInventorySlotItem(itemRenderer, i, x, z, 1f);
+                    renderInventorySlotItem(this.itemRenderer, i, x, z, 1f);
                 }
             }
 
@@ -205,14 +204,14 @@ public class RenderHandler {
                     if (!DualHotbarState.installedOnServer) {
                         GL11.glColor4f(1.0f, 1.0f, 1.0f, 0.5f);
                     }
-                    renderInventorySlotOverlay(itemRenderer, i, x, z);
+                    renderInventorySlotOverlay(this.itemRenderer, i, x, z);
                     if (!DualHotbarState.installedOnServer) {
                         GL11.glColor4f(1.0f, 1.0f, 1.0f, 1f);
                     }
                 } else {
                     int x = width / 2 - 90 + (i % 18) * 20 + 2 - 90;
                     int z = height - 16 - 3 - ((i / 18) * offset);
-                    renderInventorySlotOverlay(itemRenderer, i, x, z);
+                    renderInventorySlotOverlay(this.itemRenderer, i, x, z);
                 }
             }
 

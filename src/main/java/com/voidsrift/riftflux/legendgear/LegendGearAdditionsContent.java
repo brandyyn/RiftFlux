@@ -1,5 +1,6 @@
 package com.voidsrift.riftflux.legendgear;
 
+import com.voidsrift.riftflux.ModConfig;
 import com.voidsrift.riftflux.util.LegacyRegistryAliasHelper;
 import cpw.mods.fml.common.event.FMLInitializationEvent;
 import cpw.mods.fml.common.event.FMLPreInitializationEvent;
@@ -15,6 +16,7 @@ import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.IIcon;
 import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.common.util.EnumHelper;
 import net.nmccoy.legendgear.LegendGear2;
 import net.nmccoy.legendgear.item.StarglassSword;
 
@@ -112,8 +114,18 @@ public final class LegendGearAdditionsContent {
     }
 
     private static void registerItems() {
+        LegendGear2.starglassMaterial = EnumHelper.addToolMaterial(
+                "STARGLASS",
+                2,
+                Math.max(1, ModConfig.starglassSwordDurability),
+                16.0F,
+                Math.max(0.0F, ModConfig.starglassSwordDamage - 4.0F),
+                0
+        );
+        LegendGear2.starglassMaterial.customCraftingMaterial = LegendGear2.starglassIngot;
         starglassSword = new StarglassSword();
         starglassSword.setUnlocalizedName("starglass_sword");
+        starglassSword.setMaxDamage(Math.max(1, ModConfig.starglassSwordDurability));
         GameRegistry.registerItem(starglassSword, "starglass_sword");
     }
 
@@ -123,6 +135,7 @@ public final class LegendGearAdditionsContent {
     }
 
     private static void addRecipes() {
+        GameRegistry.addRecipe(new RecipeStarryBlock());
         ItemStack chargedDust = new ItemStack(LegendGear2.starDust, 1, 3);
         GameRegistry.addShapelessRecipe(new ItemStack(starrySand), new ItemStack(LegendGear2.starSandBlock));
         GameRegistry.addShapelessRecipe(new ItemStack(redStarrySand), new ItemStack(Blocks.sand, 1, 1), chargedDust);

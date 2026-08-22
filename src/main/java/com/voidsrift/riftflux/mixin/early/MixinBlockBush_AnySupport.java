@@ -36,7 +36,7 @@ public abstract class MixinBlockBush_AnySupport {
      *
      * - Only when allowPlantsOnAnyBlock is enabled.
      * - Only when the call is coming from ItemBlock (player placement).
-     * - Allows placement if the block below is any solid block and the target
+     * - Allows placement if the block below is any non-air block and the target
      *   position is replaceable.
      *
      * Worldgen / bonemeal / custom generators that don't use ItemBlock
@@ -70,10 +70,7 @@ public abstract class MixinBlockBush_AnySupport {
             return;
         }
 
-        // Any solid block underneath counts as valid support for player placements
-        if (ground.getMaterial().isSolid()) {
-            cir.setReturnValue(true);
-        }
+        cir.setReturnValue(true);
     }
 
     /**
@@ -110,10 +107,6 @@ public abstract class MixinBlockBush_AnySupport {
             return;
         }
 
-        // If the block below is solid, we allow the plant to stay.
-        if (ground.getMaterial().isSolid()) {
-            cir.setReturnValue(true);
-        }
-        // Non-solid (water, leaves, etc.) fall back to vanilla by not touching cir.
+        cir.setReturnValue(true);
     }
 }

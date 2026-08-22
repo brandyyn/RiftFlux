@@ -23,6 +23,8 @@ package net.nmccoy.legendgear.item;
 import com.google.common.collect.Multimap;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.common.registry.GameRegistry;
+import com.voidsrift.riftflux.vortex.enchantment.StarSparkleContent;
+import com.voidsrift.riftflux.vortex.client.texture.StarmetalTexture;
 import java.util.List;
 import java.util.UUID;
 import net.minecraft.entity.Entity;
@@ -34,8 +36,11 @@ import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.ItemSword;
 import net.minecraft.item.ItemTool;
+import net.minecraft.creativetab.CreativeTabs;
+import net.minecraft.client.renderer.texture.IIconRegister;
 import net.minecraft.potion.Potion;
 import net.minecraft.util.EnumChatFormatting;
+import net.minecraft.world.World;
 import net.minecraftforge.event.entity.living.LivingHurtEvent;
 import net.nmccoy.legendgear.CustomAttributes;
 import net.nmccoy.legendgear.LegendGear2;
@@ -62,6 +67,30 @@ extends ItemSword {
         list.add(EnumChatFormatting.RED + "Breaks on critical hit");
     }
 
+    @Override
+    @cpw.mods.fml.relauncher.SideOnly(cpw.mods.fml.relauncher.Side.CLIENT)
+    public void registerIcons(IIconRegister register) {
+        this.itemIcon = StarmetalTexture.register(register, getIconString());
+    }
+
+    @Override
+    public void onCreated(ItemStack stack, World world, EntityPlayer player) {
+        if (StarSparkleContent.starSparkle != null
+                && !StarSparkleContent.has(stack)) {
+            stack.addEnchantment(StarSparkleContent.starSparkle, 1);
+        }
+    }
+
+    @Override
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public void getSubItems(Item item, CreativeTabs tab, List list) {
+        ItemStack stack = new ItemStack(this);
+        if (StarSparkleContent.starSparkle != null) {
+            stack.addEnchantment(StarSparkleContent.starSparkle, 1);
+        }
+        list.add(stack);
+    }
+
     public void addRecipes() {
         GameRegistry.addShapedRecipe((ItemStack)new ItemStack((Item)this), (Object[])new Object[]{"I", "I", "S", Character.valueOf('S'), Items.stick, Character.valueOf('I'), LegendGear2.starglassIngot});
     }
@@ -79,7 +108,6 @@ extends ItemSword {
                 if (flag) {
                     lhe.ammount = (float)((double)lhe.ammount + critBonus);
                 }
-                System.out.println(weapon.getItem());
                 boolean isStarglass = false;
                 if (weapon.getItem() instanceof ItemTool && ((ItemTool)weapon.getItem()).getToolMaterialName().equals(LegendGear2.starglassMaterial.name())) {
                     isStarglass = true;

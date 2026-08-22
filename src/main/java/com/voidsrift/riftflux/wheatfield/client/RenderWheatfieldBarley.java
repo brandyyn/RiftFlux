@@ -1,11 +1,14 @@
 package com.voidsrift.riftflux.wheatfield.client;
 
+import com.gtnewhorizons.angelica.api.ThreadSafeISBRH;
+import com.voidsrift.riftflux.util.RFTessellatorCompat;
 import cpw.mods.fml.client.registry.ISimpleBlockRenderingHandler;
 import net.minecraft.block.Block;
 import net.minecraft.client.renderer.RenderBlocks;
 import net.minecraft.client.renderer.Tessellator;
 import net.minecraft.world.IBlockAccess;
 
+@ThreadSafeISBRH(perThread = false)
 public class RenderWheatfieldBarley implements ISimpleBlockRenderingHandler {
     private final int renderId;
 
@@ -19,7 +22,7 @@ public class RenderWheatfieldBarley implements ISimpleBlockRenderingHandler {
 
     @Override
     public boolean renderWorldBlock(IBlockAccess world, int x, int y, int z, Block block, int modelId, RenderBlocks renderer) {
-        Tessellator tessellator = Tessellator.instance;
+        Tessellator tessellator = RFTessellatorCompat.current();
         tessellator.setBrightness(block.getMixedBrightnessForBlock(world, x, y, z));
         tessellator.setColorOpaque_F(1.0F, 1.0F, 1.0F);
 

@@ -63,9 +63,11 @@ import invmod.common.util.spawneggs.ItemSpawnEgg;
 import invmod.common.util.spawneggs.SpawnEggInfo;
 import invmod.common.util.spawneggs.SpawnEggRegistry;
 import com.voidsrift.riftflux.riftflux;
+import com.voidsrift.riftflux.ModConfig;
 import com.voidsrift.riftflux.entity.RiftFluxEntityRegistry;
 import com.voidsrift.riftflux.invasion.TwilightForestRecipeCompat;
 import com.voidsrift.riftflux.morebows.MoreBowsContent;
+import com.voidsrift.riftflux.util.CreativeTabRegistry;
 
 import java.io.BufferedWriter;
 import java.io.ByteArrayInputStream;
@@ -254,6 +256,10 @@ public class mod_Invasion
 	
 	public void preInit(FMLPreInitializationEvent event) 
 	{
+		if (!ModConfig.enableInvasionModule) {
+			unregisterCreativeTab();
+			return;
+		}
 
 		//First up, we check for the config file, write it if it doesn't exist; or capture and return an error to the log
 
@@ -385,6 +391,12 @@ public class mod_Invasion
 		{
 			((CommandHandler) commandManager).registerCommand(new InvasionCommand());
 		}
+	}
+
+	public static void unregisterCreativeTab()
+	{
+		CreativeTabRegistry.unregister(tabInvmod);
+		tabInvmod = null;
 	}
 
 	@SubscribeEvent

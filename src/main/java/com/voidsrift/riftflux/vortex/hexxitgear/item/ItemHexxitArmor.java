@@ -1,6 +1,5 @@
 package com.voidsrift.riftflux.vortex.hexxitgear.item;
 
-import com.voidsrift.riftflux.vortex.hexxitgear.HexxitGearTab;
 import com.voidsrift.riftflux.vortex.hexxitgear.client.model.ModelHoodHelmet;
 import com.voidsrift.riftflux.vortex.hexxitgear.client.model.ModelSageHood;
 import com.voidsrift.riftflux.vortex.hexxitgear.client.model.ModelScaleHelmet;
@@ -9,6 +8,7 @@ import com.voidsrift.riftflux.vortex.hexxitgear.core.HexxitGearSet;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import net.minecraft.client.model.ModelBiped;
+import net.minecraft.creativetab.CreativeTabs;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.player.EntityPlayer;
@@ -31,7 +31,7 @@ public final class ItemHexxitArmor extends ItemArmor implements ISpecialArmor {
     public ItemHexxitArmor(HexxitGearSet set, int armorType) {
         super(ArmorMaterial.DIAMOND, 0, armorType);
         this.set = set;
-        setCreativeTab(HexxitGearTab.INSTANCE);
+        setCreativeTab(CreativeTabs.tabCombat);
     }
 
     public HexxitGearSet getSet() {
@@ -95,6 +95,19 @@ public final class ItemHexxitArmor extends ItemArmor implements ISpecialArmor {
     @SuppressWarnings({"rawtypes", "unchecked"})
     public void addInformation(ItemStack stack, EntityPlayer player, List info, boolean advanced) {
         info.add(EnumChatFormatting.BLUE + StatCollector.translateToLocal(set.getTooltipKey()));
+        info.add(EnumChatFormatting.DARK_AQUA
+                + StatCollector.translateToLocal("tooltip.hexxitgear.set.requirement"));
+        info.add(EnumChatFormatting.AQUA + StatCollector.translateToLocal("tooltip.hexxitgear.set.passive"));
+        for (String bonusKey : set.getBonusKeys()) {
+            info.add(EnumChatFormatting.GRAY + "- " + StatCollector.translateToLocal(bonusKey));
+        }
+        info.add(EnumChatFormatting.LIGHT_PURPLE
+                + StatCollector.translateToLocal("tooltip.hexxitgear.set.ability"));
+        info.add(EnumChatFormatting.GRAY + "- "
+                + StatCollector.translateToLocal(set.getAbilityKey()) + ": "
+                + StatCollector.translateToLocal(set.getAbilityDescriptionKey()));
+        info.add(EnumChatFormatting.DARK_GRAY
+                + StatCollector.translateToLocal("tooltip.hexxitgear.set.activation"));
     }
 
     @Override

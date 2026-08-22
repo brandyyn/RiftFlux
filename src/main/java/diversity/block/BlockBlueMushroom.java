@@ -127,7 +127,7 @@ implements IGrowable {
     public boolean canPlaceBlockAt(World world, int x, int y, int z) {
         if (ModConfig.allowPlantsOnAnyBlock
                 && RFPlantContext.isItemBlockPlacementCall()
-                && RFPlantContext.hasSolidSupportBelow(world, x, y, z)
+                && RFPlantContext.hasNonAirSupportBelow(world, x, y, z)
                 && world.getBlock(x, y, z).isReplaceable(world, x, y, z)) {
             return true;
         }
@@ -137,7 +137,7 @@ implements IGrowable {
     public boolean canBlockStay(World world, int x, int y, int z) {
         if (ModConfig.allowPlantsOnAnyBlock
                 && RFPlantContext.isPlayerPlaced(world, x, y, z)
-                && RFPlantContext.hasSolidSupportBelow(world, x, y, z)) {
+                && RFPlantContext.hasNonAirSupportBelow(world, x, y, z)) {
             return true;
         }
         if (y >= 0 && y < 256) {

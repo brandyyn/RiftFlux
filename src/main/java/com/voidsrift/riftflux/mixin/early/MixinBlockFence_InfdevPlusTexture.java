@@ -3,12 +3,13 @@ package com.voidsrift.riftflux.mixin.early;
 import com.voidsrift.riftflux.fence.FenceOverrideClientState;
 import com.voidsrift.riftflux.fence.FenceRenderSupport;
 import com.voidsrift.riftflux.fence.client.FenceItemRenderHelper;
+import com.voidsrift.riftflux.util.RFBlockAccessWorldResolver;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockFence;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.RenderBlocks;
 import net.minecraft.util.IIcon;
 import net.minecraft.world.IBlockAccess;
+import net.minecraft.world.World;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
@@ -102,7 +103,6 @@ public abstract class MixinBlockFence_InfdevPlusTexture {
 
         this.clearOverrideBlockTexture();
         this.field_152631_f = false;
-        block.setBlockBoundsBasedOnState(this.blockAccess, x, y, z);
         cir.setReturnValue(rendered);
     }
 
@@ -119,10 +119,10 @@ public abstract class MixinBlockFence_InfdevPlusTexture {
     }
 
     private boolean riftflux$shouldUseOriginalFenceTexture(int x, int y, int z) {
-        Minecraft minecraft = Minecraft.getMinecraft();
-        if (minecraft == null || minecraft.theWorld == null || minecraft.theWorld.provider == null) {
+        World world = RFBlockAccessWorldResolver.resolve(this.blockAccess);
+        if (world == null || world.provider == null) {
             return false;
         }
-        return FenceOverrideClientState.isOriginalFence(minecraft.theWorld.provider.dimensionId, x, y, z);
+        return FenceOverrideClientState.isOriginalFence(world.provider.dimensionId, x, y, z);
     }
 }

@@ -1,0 +1,172 @@
+package terraWorld.terraArts.Client.GUI;
+
+import com.voidsrift.riftflux.net.RFNetwork;
+import net.minecraft.client.gui.FontRenderer;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiButton;
+import net.minecraft.client.gui.inventory.GuiContainer;
+import net.minecraft.client.renderer.RenderHelper;
+import net.minecraft.client.renderer.Tessellator;
+import net.minecraft.inventory.Container;
+import net.minecraft.inventory.Slot;
+import net.minecraft.item.ItemStack;
+import net.minecraft.tileentity.TileEntity;
+import net.minecraft.util.MathHelper;
+import net.minecraft.util.ResourceLocation;
+import org.lwjgl.opengl.GL11;
+import terraWorld.terraArts.API.CombineryRecipe;
+import terraWorld.terraArts.API.TAApi;
+import terraWorld.terraArts.Common.Tile.TileEntityTACombiner;
+import terraWorld.terraArts.Network.TAPacketIMSG;
+
+/** TerraArts' original Tinker's Table screen, with the combine action routed through RiftFlux. */
+public final class GuiCombinery extends GuiContainer {
+    private static final ResourceLocation DISPENSER_TEXTURE =
+            new ResourceLocation("minecraft", "textures/gui/container/dispenser.png");
+    private static final ResourceLocation FURNACE_TEXTURE =
+            new ResourceLocation("minecraft", "textures/gui/container/furnace.png");
+    private static final ResourceLocation EXPERIENCE_ORB_TEXTURE =
+            new ResourceLocation("minecraft", "textures/entity/experience_orb.png");
+    private final TileEntityTACombiner combiner;
+
+    public GuiCombinery(Container container, TileEntity tile) {
+        super(container);
+        this.combiner = (TileEntityTACombiner) tile;
+    }
+
+    @Override
+    public void initGui() {
+        super.initGui();
+        buttonList.add(new GuiButton(0, guiLeft + 48, guiTop + 42, 80, 20, "Combine"));
+    }
+
+    @Override
+    public void drawScreen(int mouseX, int mouseY, float partialTicks) {
+        boolean canCombine = canCombine();
+        int k = guiLeft;
+        int l = guiTop;
+        zLevel = 1.0F;
+
+        GL11.glPushMatrix();
+        GL11.glTranslatef(0.0F, 0.0F, 1.0F);
+        fontRendererObj.drawString("Tinker's Table", k + 52, l + 4, 0x404040);
+
+        mc.getTextureManager().bindTexture(EXPERIENCE_ORB_TEXTURE);
+        GL11.glPushMatrix();
+        GL11.glScalef(0.25F, 0.25F, 0.25F);
+        float max = 255.0F;
+        float phase = (mc.thePlayer.ticksExisted + partialTicks) / 2.0F;
+        float red = (int) ((MathHelper.sin(phase) + 1.0F) * 0.5F * max);
+        float green = max;
+        float blue = (int) ((MathHelper.sin(phase + 4.1887903F) + 1.0F) * 0.1F * max);
+        if (canCombine) {
+            GL11.glColor3f(red / 256.0F, green / 256.0F, blue / 256.0F);
+        } else {
+            GL11.glColor3f(red / 896.0F, green / 896.0F, blue / 896.0F);
+        }
+        drawTexturedModalRect((k + 50) * 4, (l + 64) * 4, 0, 64, 64, 64);
+        GL11.glPopMatrix();
+        GL11.glPopMatrix();
+
+        // TerraArts uses the furnace arrow artwork between the three table
+        // slots; the output-side arrow is intentionally mirrored.
+        mc.getTextureManager().bindTexture(FURNACE_TEXTURE);
+        GL11.glColor3f(1.0F, 1.0F, 1.0F);
+        drawTexturedModalRect(k + 56, l + 22, 176, 14, 24, 17);
+        drawMirroredArrow(k + 98, l + 22);
+
+        GL11.glColor3f(1.0F, 1.0F, 1.0F);
+        if (!buttonList.isEmpty()) {
+            ((GuiButton) buttonList.get(0)).enabled = canCombine;
+        }
+
+        CombineryRecipe recipe = recipe();
+        if (recipe != null) {
+            boolean blendEnabled = GL11.glIsEnabled(GL11.GL_BLEND);
+            GL11.glEnable(GL11.GL_BLEND);
+            GL11.glBlendFunc(GL11.GL_ONE, GL11.GL_ONE_MINUS_SRC_ALPHA);
+            float timeIndex = (float) (mc.theWorld.getWorldTime() % 20L);
+            if (timeIndex >= 10.0F) {
+                timeIndex = 10.0F - (float) (mc.theWorld.getWorldTime() % 20L - 10L);
+            }
+            float pulse = timeIndex / 10.0F;
+            GL11.glColor4f(pulse, pulse, pulse, 1.0F);
+            drawItemStack(recipe.result, k + 81, l + 23, "");
+            if (!blendEnabled) {
+                GL11.glDisable(GL11.GL_BLEND);
+            }
+            int costColor = canCombine
+                    ? ((int) red << 16) | ((int) green << 8) | (int) blue
+                    : 0xFF8080;
+            fontRendererObj.drawStringWithShadow(recipe.recCost + " Levels", k + 70, l + 68, costColor);
+        }
+        GL11.glColor3f(1.0F, 1.0F, 1.0F);
+        zLevel = 0.0F;
+
+        super.drawScreen(mouseX, mouseY, partialTicks);
+        RenderHelper.enableStandardItemLighting();
+    }
+
+    @Override
+    protected void actionPerformed(GuiButton button) {
+        if (button.id == 0 && canCombine()) {
+            RFNetwork.CH.sendToServer(new TAPacketIMSG(TAPacketIMSG.COMBINE));
+        }
+    }
+
+    @Override
+    protected void drawGuiContainerBackgroundLayer(float partialTicks, int mouseX, int mouseY) {
+        GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
+        mc.getTextureManager().bindTexture(DISPENSER_TEXTURE);
+        drawTexturedModalRect(guiLeft, guiTop, 0, 0, xSize, ySize);
+
+        // DummyCore's GuiCommon draws dispenser slot frames at every container slot.
+        for (Object value : inventorySlots.inventorySlots) {
+            if (!(value instanceof Slot)) {
+                continue;
+            }
+            Slot slot = (Slot) value;
+            if (slot.xDisplayPosition < 0 || slot.yDisplayPosition < 0
+                    || slot.xDisplayPosition + 18 > xSize
+                    || slot.yDisplayPosition + 18 > ySize) {
+                continue;
+            }
+            drawTexturedModalRect(guiLeft + slot.xDisplayPosition - 1,
+                    guiTop + slot.yDisplayPosition - 1, 7, 83, 18, 18);
+        }
+    }
+
+    private CombineryRecipe recipe() {
+        return combiner.getStackInSlot(2) == null
+                ? TAApi.getRecipeByCP(combiner.getStackInSlot(0), combiner.getStackInSlot(1))
+                : null;
+    }
+
+    private boolean canCombine() {
+        CombineryRecipe recipe = recipe();
+        return recipe != null && (mc.thePlayer.capabilities.isCreativeMode
+                || mc.thePlayer.experienceLevel >= recipe.recCost);
+    }
+
+    private void drawItemStack(ItemStack stack, int x, int y, String text) {
+        FontRenderer font = stack == null ? null : stack.getItem().getFontRenderer(stack);
+        if (font == null) {
+            font = fontRendererObj;
+        }
+        itemRender.renderWithColor = false;
+        itemRender.renderItemAndEffectIntoGUI(font, mc.getTextureManager(), stack, x, y);
+        itemRender.renderItemOverlayIntoGUI(font, mc.getTextureManager(), stack, x, y, text);
+        itemRender.renderWithColor = true;
+    }
+
+    private void drawMirroredArrow(int x, int y) {
+        final float scale = 1.0F / 256.0F;
+        Tessellator tessellator = Tessellator.instance;
+        tessellator.startDrawingQuads();
+        tessellator.addVertexWithUV(x, y + 17, zLevel, 200.0F * scale, 31.0F * scale);
+        tessellator.addVertexWithUV(x + 24, y + 17, zLevel, 176.0F * scale, 31.0F * scale);
+        tessellator.addVertexWithUV(x + 24, y, zLevel, 176.0F * scale, 14.0F * scale);
+        tessellator.addVertexWithUV(x, y, zLevel, 200.0F * scale, 14.0F * scale);
+        tessellator.draw();
+    }
+}

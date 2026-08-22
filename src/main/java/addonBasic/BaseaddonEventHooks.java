@@ -20,6 +20,7 @@
 package addonBasic;
 
 import addonBasic.RpgBaseAddon;
+import com.voidsrift.riftflux.ModConfig;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import java.util.Map;
 import net.minecraft.enchantment.Enchantment;
@@ -64,6 +65,10 @@ public class BaseaddonEventHooks {
                 }
             } else if (RpgInventoryMod.playerHasClass(attacker, RpgBaseAddon.CLASSBERSERKER) && !RpgInventoryMod.playerHasClass(attacker, RpgBaseAddon.CLASSBERSERKERSHIELD)) {
                 evt.ammount += 2.0f;
+            }
+            if (!evt.source.isProjectile()
+                    && RpgInventoryMod.playerHasClass(attacker, RpgBaseAddon.CLASSBERSERKER)) {
+                evt.ammount += getBerserkerLowHealthDamage(attacker);
             }
         }
         if (evt.entityLiving != null && evt.entityLiving instanceof EntityPlayer) {
@@ -122,6 +127,30 @@ public class BaseaddonEventHooks {
                 }
             }
         }
+    }
+
+    private static float getBerserkerLowHealthDamage(EntityPlayer player) {
+        float maxHealth = player.getMaxHealth();
+        if (maxHealth <= 0.0F) {
+            return 0.0F;
+        }
+        float healthPercent = player.getHealth() * 100.0F / maxHealth;
+        if (healthPercent < ModConfig.rpgInventoryBerserkerLowHealthThreshold5Percent) {
+            return ModConfig.rpgInventoryBerserkerLowHealthDamage5;
+        }
+        if (healthPercent < ModConfig.rpgInventoryBerserkerLowHealthThreshold10Percent) {
+            return ModConfig.rpgInventoryBerserkerLowHealthDamage10;
+        }
+        if (healthPercent < ModConfig.rpgInventoryBerserkerLowHealthThreshold15Percent) {
+            return ModConfig.rpgInventoryBerserkerLowHealthDamage15;
+        }
+        if (healthPercent < ModConfig.rpgInventoryBerserkerLowHealthThreshold20Percent) {
+            return ModConfig.rpgInventoryBerserkerLowHealthDamage20;
+        }
+        if (healthPercent < ModConfig.rpgInventoryBerserkerLowHealthThreshold25Percent) {
+            return ModConfig.rpgInventoryBerserkerLowHealthDamage25;
+        }
+        return 0.0F;
     }
 
     @SubscribeEvent

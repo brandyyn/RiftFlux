@@ -6,6 +6,7 @@ import addonMasters.RpgMastersAddon;
 import addonDread.RpgDreadAddon;
 import com.voidsrift.riftflux.ModConfig;
 import com.voidsrift.riftflux.riftflux;
+import com.voidsrift.riftflux.util.CreativeTabRegistry;
 import cpw.mods.fml.common.event.FMLInitializationEvent;
 import cpw.mods.fml.common.event.FMLPostInitializationEvent;
 import cpw.mods.fml.common.event.FMLPreInitializationEvent;
@@ -33,7 +34,11 @@ public final class RPGInventoryContent {
     }
 
     public static void preInit(FMLPreInitializationEvent event) {
-        if (!isEnabled() || preInited) {
+        if (!isEnabled()) {
+            unregisterCreativeTabs();
+            return;
+        }
+        if (preInited) {
             return;
         }
         preInited = true;
@@ -46,6 +51,11 @@ public final class RPGInventoryContent {
         dreadAddon = new RpgDreadAddon();
         vanillaShields = new RpgVanillaShields();
 
+        // Register distinct RPGInventory storage types before Baubles' item
+        // icons are stitched. BaubleSlotTypeMappings controls cross-family
+        // item acceptance without merging slot identities.
+        RpgInventoryBaubleBridge.ensureDedicatedSlotTypes();
+
         core.preInit(event);
         baseAddon.preInit(event);
         archmageAddon.preInit(event);
@@ -55,12 +65,32 @@ public final class RPGInventoryContent {
         RpgItemTuning.applyConfiguredValues();
     }
 
+    public static void unregisterCreativeTabs() {
+        CreativeTabRegistry.unregister(RpgInventoryMod.tab);
+        CreativeTabRegistry.unregister(RpgBaseAddon.tab);
+        CreativeTabRegistry.unregister(RpgArchmageAddon.tab);
+        CreativeTabRegistry.unregister(RpgMastersAddon.tab);
+        CreativeTabRegistry.unregister(RpgDreadAddon.tab);
+        CreativeTabRegistry.unregister(RpgVanillaShields.tab);
+        RpgInventoryMod.tab = null;
+        RpgBaseAddon.tab = null;
+        RpgArchmageAddon.tab = null;
+        RpgMastersAddon.tab = null;
+        RpgDreadAddon.tab = null;
+        RpgVanillaShields.tab = null;
+    }
+
     public static void init(FMLInitializationEvent event) {
         if (!isEnabled() || initialized) {
             return;
         }
         initialized = true;
         core.load(event);
+        // Baubles may apply its saved/configured assignment list during
+        // initialization. Re-assert private RPG slots before resolving their
+        // canonical indexes so they cannot disappear from the live registry.
+        RpgInventoryBaubleBridge.ensureDedicatedSlotTypes();
+        RpgInventoryBaubleBridge.refreshSlotIndexes();
         baseAddon.load(event);
         archmageAddon.load(event);
         mastersAddon.load(event);
@@ -73,6 +103,8 @@ public final class RPGInventoryContent {
             return;
         }
         postInited = true;
+        RpgInventoryBaubleBridge.ensureDedicatedSlotTypes();
+        RpgInventoryBaubleBridge.refreshSlotIndexes();
         core.postInit(event);
         dreadAddon.postInit(event);
     }

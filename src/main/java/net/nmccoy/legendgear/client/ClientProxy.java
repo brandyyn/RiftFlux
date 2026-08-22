@@ -18,6 +18,7 @@ package net.nmccoy.legendgear.client;
 import cpw.mods.fml.client.FMLClientHandler;
 import cpw.mods.fml.client.registry.ClientRegistry;
 import cpw.mods.fml.client.registry.RenderingRegistry;
+import com.voidsrift.riftflux.vortex.entity.EntityStarSparkle;
 import net.minecraft.client.particle.EntityFX;
 import net.minecraft.client.renderer.entity.Render;
 import net.minecraft.client.renderer.tileentity.TileEntitySpecialRenderer;
@@ -61,6 +62,7 @@ extends CommonProxy {
     @Override
     public void registerRenderers() {
         RenderingRegistry.registerEntityRenderingHandler(EntityFallingStar.class, (Render)new RenderFallingStar());
+        RenderingRegistry.registerEntityRenderingHandler(EntityStarSparkle.class, (Render)new RenderFallingStar());
         RenderingRegistry.registerEntityRenderingHandler(SpellDecorator.class, (Render)new RenderSpellDecoration());
         RenderingRegistry.registerEntityRenderingHandler(EntityThrownOrb.class, (Render)new RenderThrownOrb(LegendGear2.emptyOrb));
         RenderingRegistry.registerEntityRenderingHandler(EntityHeart.class, (Render)new RenderHeart());

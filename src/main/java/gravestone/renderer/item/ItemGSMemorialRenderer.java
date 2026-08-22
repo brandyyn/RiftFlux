@@ -3,6 +3,7 @@ package gravestone.renderer.item;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import gravestone.block.enums.EnumHangedMobs;
+import gravestone.block.GraveStoneMaterialHelper;
 import gravestone.tileentity.TileEntityGSMemorial;
 import net.minecraft.client.renderer.tileentity.TileEntityRendererDispatcher;
 import net.minecraft.item.ItemStack;
@@ -24,6 +25,7 @@ public class ItemGSMemorialRenderer implements IItemRenderer {
       TileEntityGSMemorial te = new TileEntityGSMemorial();
       if (item.stackTagCompound != null) {
          te.setGraveType(item.stackTagCompound.getByte("GraveType"));
+         GraveStoneMaterialHelper.copyFromItemTag(te, item.stackTagCompound);
          if (item.stackTagCompound.hasKey("Enchanted")) {
             te.setEnchanted(item.stackTagCompound.getBoolean("Enchanted"));
          }

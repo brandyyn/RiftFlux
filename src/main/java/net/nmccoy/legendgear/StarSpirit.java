@@ -360,9 +360,6 @@ public class StarSpirit {
         } else {
             success = false;
         }
-        int favor = StarSpirit.getSpiritFavor(spirit, player);
-        int budget = (int)((float)favor * cap);
-        System.out.println("requested boon of value " + price + " with favor " + favor + " (budget " + budget + "), success = " + success);
         return success;
     }
 
@@ -389,7 +386,6 @@ public class StarSpirit {
         favorTag.setInteger("recentDonationCharge", donationCharge += offeringValue);
         favorTag.setInteger("lastDonationWorldSeconds", (int)(player.worldObj.getTotalWorldTime() / 20L));
         favorTag.setInteger("favor", currentFavor += offeringValue);
-        System.out.println("Donation of " + offeringValue + ", total favor " + currentFavor);
         return offeringValue;
     }
 

@@ -8,6 +8,7 @@ import net.minecraftforge.event.world.BlockEvent;
 
 @EventBusSubscriber
 public final class SootSpriteEvents {
+    private static final int MAX_SPAWN_LIGHT = 7;
 
     private SootSpriteEvents() {
     }
@@ -19,6 +20,7 @@ public final class SootSpriteEvents {
                 || event.world == null
                 || event.world.isRemote
                 || event.block != Blocks.coal_ore
+                || !isDarkAfterCoalBreak(event)
                 || ModConfig.ghibliSootSpriteCoalOreSpawnChancePercent <= 0.0F
                 || event.world.rand.nextFloat() * 100.0F >= ModConfig.ghibliSootSpriteCoalOreSpawnChancePercent) {
             return;
@@ -38,6 +40,18 @@ public final class SootSpriteEvents {
             sprite.setLocationAndAngles(event.x + offsetX, event.y, event.z + offsetZ, event.world.rand.nextFloat() * 360.0F, 0.0F);
             event.world.spawnEntityInWorld(sprite);
         }
+    }
+
+    private static boolean isDarkAfterCoalBreak(BlockEvent.BreakEvent event) {
+        // BreakEvent fires while coal still occupies this position. Estimate light in the air block
+        // it leaves behind from adjacent light, including unattenuated skylight from directly above.
+        return event.world.getBlockLightValue(event.x, event.y, event.z) <= MAX_SPAWN_LIGHT
+                && event.world.getBlockLightValue(event.x, event.y + 1, event.z) <= MAX_SPAWN_LIGHT
+                && event.world.getBlockLightValue(event.x, event.y - 1, event.z) <= MAX_SPAWN_LIGHT + 1
+                && event.world.getBlockLightValue(event.x + 1, event.y, event.z) <= MAX_SPAWN_LIGHT + 1
+                && event.world.getBlockLightValue(event.x - 1, event.y, event.z) <= MAX_SPAWN_LIGHT + 1
+                && event.world.getBlockLightValue(event.x, event.y, event.z + 1) <= MAX_SPAWN_LIGHT + 1
+                && event.world.getBlockLightValue(event.x, event.y, event.z - 1) <= MAX_SPAWN_LIGHT + 1;
     }
 
     @EventBusSubscriber.Condition

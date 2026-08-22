@@ -1,20 +1,27 @@
 package com.voidsrift.riftflux.bookpile.client;
 
+import com.gtnewhorizon.gtnhlib.client.renderer.vertex.DefaultVertexFormat;
+import com.gtnewhorizons.angelica.api.tesr.TesrMaterial;
+import com.gtnewhorizons.angelica.api.tesr.TesrMeshProvider;
+import com.gtnewhorizons.angelica.api.tesr.TesrMeshSink;
 import com.voidsrift.riftflux.bookpile.TileEntityBookPile;
+import cpw.mods.fml.common.Optional;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.Tessellator;
 import net.minecraft.client.renderer.tileentity.TileEntitySpecialRenderer;
-import net.minecraft.init.Items;
-import net.minecraft.item.ItemStack;
 import net.minecraft.tileentity.TileEntity;
+import net.minecraft.util.ResourceLocation;
 import org.lwjgl.opengl.GL11;
 
-public final class RenderBookPile extends TileEntitySpecialRenderer {
-    private static final int[] PLAIN_COLORS = {
-            0x6E3F24, 0xB85C27, 0xC89B32, 0x963A32, 0x476A3B,
-            0x75A842, 0x3F8B8A, 0x3D5F9B, 0x76508C
+/** 1.7.10 port of Supplementaries' BookPileBlockTileRenderer and book model JSON. */
+@Optional.Interface(iface = "com.gtnewhorizons.angelica.api.tesr.TesrMeshProvider", modid = "angelica")
+public final class RenderBookPile extends TileEntitySpecialRenderer implements TesrMeshProvider {
+    private static final ResourceLocation[] TEXTURES = {
+            texture("brown"), texture("orange"), texture("yellow"),
+            texture("red"), texture("green"), texture("lime"),
+            texture("cyan"), texture("blue"), texture("purple"),
+            texture("enchanted"), texture("and_quill"), texture("written")
     };
-    private static final int[] COLOR_STEPS = {1, 2, 4, 5, 7, 8};
-    private static final int PAGE_COLOR = 0xE8D7B1;
 
     @Override
     public void renderTileEntityAt(TileEntity tile, double x, double y, double z, float partialTicks) {
@@ -27,24 +34,40 @@ public final class RenderBookPile extends TileEntitySpecialRenderer {
             return;
         }
 
+        int brightness = pile.getWorldObj().getLightBrightnessForSkyBlocks(
+                pile.xCoord,
+                pile.yCoord,
+                pile.zCoord,
+                0
+        );
+        Minecraft minecraft = Minecraft.getMinecraft();
+        net.minecraft.client.renderer.texture.TextureManager textureManager = minecraft.getTextureManager();
         GL11.glPushMatrix();
         GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_COLOR_BUFFER_BIT | GL11.GL_LIGHTING_BIT);
         try {
-            GL11.glTranslated(x + 0.5D, y, z + 0.5D);
-            GL11.glDisable(GL11.GL_TEXTURE_2D);
-            GL11.glDisable(GL11.GL_CULL_FACE);
-            int brightness = pile.getWorldObj().getLightBrightnessForSkyBlocks(
-                    pile.xCoord,
-                    pile.yCoord,
-                    pile.zCoord,
-                    0
-            );
+            GL11.glTranslated(x, y, z);
+            GL11.glTranslatef(0.0F, -0.375F, 0.0F);
+            GL11.glEnable(GL11.GL_TEXTURE_2D);
+            GL11.glEnable(GL11.GL_ALPHA_TEST);
+            GL11.glAlphaFunc(GL11.GL_GREATER, 0.1F);
+            GL11.glEnable(GL11.GL_CULL_FACE);
+            GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
+
+            int boundType = -1;
             for (int i = 0; i < count; i++) {
+                int type = pile.getVisualType(i);
+                if (type != boundType) {
+                    textureManager.bindTexture(TEXTURES[type]);
+                    boundType = type;
+                }
                 GL11.glPushMatrix();
-                GL11.glTranslatef(0.0F, i * 0.25F, 0.0F);
-                GL11.glRotatef(getRotation(pile, i), 0.0F, 1.0F, 0.0F);
-                renderClosedBook(getCoverColor(pile, pile.getBook(i), i), brightness);
+                GL11.glTranslatef(0.5F, 0.5F, 0.5F);
+                GL11.glRotatef(-90.0F, 0.0F, 0.0F, 1.0F);
+                GL11.glRotatef(pile.getVisualAngle(i), 1.0F, 0.0F, 0.0F);
+                GL11.glTranslatef(-0.5F, -0.3125F, -0.5F);
+                renderSupplementariesBook(brightness, type != 10);
                 GL11.glPopMatrix();
+                GL11.glTranslatef(0.0F, 0.25F, 0.0F);
             }
         } finally {
             GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
@@ -53,102 +76,192 @@ public final class RenderBookPile extends TileEntitySpecialRenderer {
         }
     }
 
-    private static void renderClosedBook(int coverColor, int brightness) {
-        int darkCover = shade(coverColor, 0.68F);
-        int pageEdge = shade(PAGE_COLOR, 0.88F);
-
-        // Bottom and top covers.
-        drawBox(-0.32D, 0.00D, -0.25D, 0.32D, 0.035D, 0.25D, darkCover, coverColor, brightness);
-        drawBox(-0.32D, 0.215D, -0.25D, 0.32D, 0.25D, 0.25D, darkCover, coverColor, brightness);
-
-        // Recessed page block and rounded-looking spine strip.
-        drawBox(-0.27D, 0.035D, -0.225D, 0.29D, 0.215D, 0.225D, pageEdge, PAGE_COLOR, brightness);
-        drawBox(-0.32D, 0.035D, -0.25D, -0.265D, 0.215D, 0.25D, darkCover, coverColor, brightness);
-
-        // Two narrow cover bands give readable book detail without foreign item decals.
-        int band = shade(coverColor, 0.80F);
-        drawBox(-0.18D, 0.251D, -0.251D, -0.145D, 0.257D, 0.251D, band, band, brightness);
-        drawBox(0.145D, 0.251D, -0.251D, 0.18D, 0.257D, 0.251D, band, band, brightness);
+    @Override
+    public Object angelica$meshKey(TileEntity tile) {
+        return tile instanceof TileEntityBookPile && ((TileEntityBookPile)tile).getBookCount() > 0 ? tile : null;
     }
 
-    private static int getCoverColor(TileEntityBookPile pile, ItemStack stack, int index) {
-        if (stack != null) {
-            if (stack.getItem() == Items.enchanted_book) {
-                return 0x684083;
+    @Override
+    public boolean angelica$meshDirty(TileEntity tile) {
+        TileEntityBookPile pile = (TileEntityBookPile)tile;
+        return pile.isRenderMeshDirty(getBrightness(pile));
+    }
+
+    @Override
+    @Optional.Method(modid = "angelica")
+    public void angelica$build(TesrMeshSink sink, TileEntity tile) {
+        TileEntityBookPile pile = (TileEntityBookPile)tile;
+        int brightness = getBrightness(pile);
+        TesrMaterial material = TesrMaterial.builder()
+                .color(1.0F, 1.0F, 1.0F, 1.0F)
+                .lightmap(brightness & 65535, brightness >>> 16)
+                .cutout(0.1F)
+                .build();
+        int count = pile.getBookCount();
+        Tessellator[] buckets = new Tessellator[TEXTURES.length];
+        for (int i = 0; i < count; i++) {
+            int type = pile.getVisualType(i);
+            Tessellator tessellator = buckets[type];
+            if (tessellator == null) {
+                tessellator = sink.angelica$bucket(
+                        DefaultVertexFormat.POSITION_TEXTURE_NORMAL,
+                        TEXTURES[type],
+                        material
+                );
+                buckets[type] = tessellator;
             }
-            if (stack.getItem() == Items.writable_book) {
-                return 0x765034;
-            }
-            if (stack.getItem() == Items.written_book) {
-                return 0x9C3F3F;
-            }
+            renderSupplementariesBook(tessellator, type != 10, new BookTransform(pile.getVisualAngle(i), i));
         }
-        int hash = visualHash(pile, 0);
-        int start = (hash & Integer.MAX_VALUE) % PLAIN_COLORS.length;
-        int step = COLOR_STEPS[(hash >>> 12 & Integer.MAX_VALUE) % COLOR_STEPS.length];
-        return PLAIN_COLORS[(start + index * step) % PLAIN_COLORS.length];
+        pile.markRenderMeshBuilt(brightness);
     }
 
-    private static float getRotation(TileEntityBookPile pile, int index) {
-        int value = (visualHash(pile, index) >>> 8) & 15;
-        return (value - 7.5F) * 1.5F;
+    private static int getBrightness(TileEntityBookPile pile) {
+        return pile.getWorldObj().getLightBrightnessForSkyBlocks(pile.xCoord, pile.yCoord, pile.zCoord, 0);
     }
 
-    private static int visualHash(TileEntityBookPile pile, int index) {
-        int hash = pile.xCoord * 73428767 ^ pile.yCoord * 912931 ^ pile.zCoord * 43828933;
-        hash ^= index * 0x9E3779B9;
-        hash ^= hash >>> 16;
-        hash *= 0x7FEB352D;
-        return hash ^ hash >>> 15;
-    }
-
-    private static int shade(int color, float factor) {
-        int red = Math.min(255, Math.round((color >> 16 & 255) * factor));
-        int green = Math.min(255, Math.round((color >> 8 & 255) * factor));
-        int blue = Math.min(255, Math.round((color & 255) * factor));
-        return red << 16 | green << 8 | blue;
-    }
-
-    private static void drawBox(
-            double minX, double minY, double minZ,
-            double maxX, double maxY, double maxZ,
-            int sideColor, int topColor, int brightness
-    ) {
+    private static void renderSupplementariesBook(int brightness, boolean clasp) {
         Tessellator t = Tessellator.instance;
         t.startDrawingQuads();
         t.setBrightness(brightness);
+        t.setColorOpaque_F(1.0F, 1.0F, 1.0F);
 
-        color(t, topColor);
-        t.setNormal(0, 1, 0);
-        face(t, minX, maxY, maxZ, maxX, maxY, maxZ, maxX, maxY, minZ, minX, maxY, minZ);
-        color(t, sideColor);
-        t.setNormal(0, -1, 0);
-        face(t, minX, minY, minZ, maxX, minY, minZ, maxX, minY, maxZ, minX, minY, maxZ);
-        t.setNormal(0, 0, -1);
-        face(t, maxX, minY, minZ, minX, minY, minZ, minX, maxY, minZ, maxX, maxY, minZ);
-        t.setNormal(0, 0, 1);
-        face(t, minX, minY, maxZ, maxX, minY, maxZ, maxX, maxY, maxZ, minX, maxY, maxZ);
-        t.setNormal(-1, 0, 0);
-        face(t, minX, minY, minZ, minX, minY, maxZ, minX, maxY, maxZ, minX, maxY, minZ);
-        t.setNormal(1, 0, 0);
-        face(t, maxX, minY, maxZ, maxX, minY, minZ, maxX, maxY, minZ, maxX, maxY, maxZ);
+        renderSupplementariesBook(t, clasp, null);
         t.draw();
     }
 
-    private static void color(Tessellator t, int color) {
-        t.setColorOpaque_I(color);
+    private static void renderSupplementariesBook(Tessellator t, boolean clasp, BookTransform transform) {
+
+        north(t, 6, 0, 4, 10, 10, 4, 6, 6, 16, 0, transform);
+        south(t, 6, 0, 11, 10, 10, 10.5, 6, 12.5, 16, 0, transform);
+
+        east(t, 10, 0, 4, 10, 12, 0, 6, 4, 16, 0, transform);
+        west(t, 6, 0, 4, 10, 12, 6, 6, 10, 16, 0, transform);
+        up(t, 6, 10, 4, 10, 12, 6, 2, 10, 6, 90, transform);
+        down(t, 6, 0, 4, 10, 12, 0, 2, 4, 6, 90, transform);
+
+        east(t, 7, 0, 11, 10, 12, 10, 6, 10.5, 16, 0, transform);
+        south(t, 6, 0, 12, 7, 10, 10.5, 6, 11, 16, 0, transform);
+        north(t, 9, 0, 11, 10, 10, 0, 0, 0.5, 10, 0, transform);
+        south(t, 9, 0, 12, 10, 10, 12, 6, 12.5, 16, 0, transform);
+        west(t, 9, 0, 11, 10, 12, 12.5, 6, 13, 16, 0, transform);
+
+        if (clasp) {
+            south(t, 7, 4, 12, 9, 6, 14, 3, 15, 5, 0, transform);
+            up(t, 7, 6, 11, 9, 12, 12.5, 2, 13.5, 3, 0, transform);
+            down(t, 7, 4, 11, 9, 12, 13.5, 2, 14.5, 3, 0, transform);
+        }
     }
 
-    private static void face(
-            Tessellator t,
-            double x0, double y0, double z0,
-            double x1, double y1, double z1,
-            double x2, double y2, double z2,
-            double x3, double y3, double z3
-    ) {
-        t.addVertex(x0, y0, z0);
-        t.addVertex(x1, y1, z1);
-        t.addVertex(x2, y2, z2);
-        t.addVertex(x3, y3, z3);
+    private static void north(Tessellator t, double x0, double y0, double z, double x1, double y1,
+                              double u0, double v0, double u1, double v1, int rotation, BookTransform transform) {
+        normal(t, 0, 0, -1, transform);
+        face(t, x0, y0, z, x0, y1, z, x1, y1, z, x1, y0, z, u0, v0, u1, v1, rotation, transform);
+    }
+
+    private static void south(Tessellator t, double x0, double y0, double z, double x1, double y1,
+                              double u0, double v0, double u1, double v1, int rotation, BookTransform transform) {
+        normal(t, 0, 0, 1, transform);
+        face(t, x0, y0, z, x1, y0, z, x1, y1, z, x0, y1, z, u0, v0, u1, v1, rotation, transform);
+    }
+
+    private static void east(Tessellator t, double x, double y0, double z0, double y1, double z1,
+                             double u0, double v0, double u1, double v1, int rotation, BookTransform transform) {
+        normal(t, 1, 0, 0, transform);
+        face(t, x, y0, z0, x, y1, z0, x, y1, z1, x, y0, z1, u0, v0, u1, v1, rotation, transform);
+    }
+
+    private static void west(Tessellator t, double x, double y0, double z0, double y1, double z1,
+                             double u0, double v0, double u1, double v1, int rotation, BookTransform transform) {
+        normal(t, -1, 0, 0, transform);
+        face(t, x, y0, z1, x, y1, z1, x, y1, z0, x, y0, z0, u0, v0, u1, v1, rotation, transform);
+    }
+
+    private static void up(Tessellator t, double x0, double y, double z0, double x1, double z1,
+                           double u0, double v0, double u1, double v1, int rotation, BookTransform transform) {
+        normal(t, 0, 1, 0, transform);
+        face(t, x0, y, z0, x0, y, z1, x1, y, z1, x1, y, z0, u0, v0, u1, v1, rotation, transform);
+    }
+
+    private static void down(Tessellator t, double x0, double y, double z0, double x1, double z1,
+                             double u0, double v0, double u1, double v1, int rotation, BookTransform transform) {
+        normal(t, 0, -1, 0, transform);
+        face(t, x0, y, z1, x0, y, z0, x1, y, z0, x1, y, z1, u0, v0, u1, v1, rotation, transform);
+    }
+
+    private static void face(Tessellator t,
+                             double x0, double y0, double z0, double x1, double y1, double z1,
+                             double x2, double y2, double z2, double x3, double y3, double z3,
+                             double u0, double v0, double u1, double v1, int rotation, BookTransform transform) {
+        switch ((rotation / 90) & 3) {
+            case 1:
+                vertex(t, x0, y0, z0, u0, v0, transform);
+                vertex(t, x1, y1, z1, u1, v0, transform);
+                vertex(t, x2, y2, z2, u1, v1, transform);
+                vertex(t, x3, y3, z3, u0, v1, transform);
+                return;
+            case 2:
+                vertex(t, x0, y0, z0, u1, v0, transform);
+                vertex(t, x1, y1, z1, u1, v1, transform);
+                vertex(t, x2, y2, z2, u0, v1, transform);
+                vertex(t, x3, y3, z3, u0, v0, transform);
+                return;
+            case 3:
+                vertex(t, x0, y0, z0, u1, v1, transform);
+                vertex(t, x1, y1, z1, u0, v1, transform);
+                vertex(t, x2, y2, z2, u0, v0, transform);
+                vertex(t, x3, y3, z3, u1, v0, transform);
+                return;
+            default:
+                vertex(t, x0, y0, z0, u0, v1, transform);
+                vertex(t, x1, y1, z1, u0, v0, transform);
+                vertex(t, x2, y2, z2, u1, v0, transform);
+                vertex(t, x3, y3, z3, u1, v1, transform);
+        }
+    }
+
+    private static void vertex(Tessellator t, double x, double y, double z, double u, double v,
+                               BookTransform transform) {
+        // Minecraft JSON face UVs always use a normalized 0..16 grid. Blockbench's
+        // texture_size field describes source pixels; vanilla's model loader does not divide U by it.
+        double modelX = x / 16.0D;
+        double modelY = y / 16.0D;
+        double modelZ = z / 16.0D;
+        if (transform != null) {
+            double centeredY = modelY - 0.3125D;
+            double centeredZ = modelZ - 0.5D;
+            double rotatedY = centeredY * transform.cos - centeredZ * transform.sin;
+            double rotatedZ = centeredY * transform.sin + centeredZ * transform.cos;
+            modelY = 1.0D - modelX + transform.yOffset;
+            modelX = rotatedY + 0.5D;
+            modelZ = rotatedZ + 0.5D;
+        }
+        t.addVertexWithUV(modelX, modelY, modelZ, u / 16.0D, v / 16.0D);
+    }
+
+    private static void normal(Tessellator t, double x, double y, double z, BookTransform transform) {
+        if (transform == null) {
+            t.setNormal((float)x, (float)y, (float)z);
+            return;
+        }
+        double rotatedY = y * transform.cos - z * transform.sin;
+        double rotatedZ = y * transform.sin + z * transform.cos;
+        t.setNormal((float)rotatedY, (float)-x, (float)rotatedZ);
+    }
+
+    private static final class BookTransform {
+        final double cos;
+        final double sin;
+        final double yOffset;
+
+        BookTransform(float angleDegrees, int index) {
+            double radians = Math.toRadians(angleDegrees);
+            this.cos = Math.cos(radians);
+            this.sin = Math.sin(radians);
+            this.yOffset = -0.375D + index * 0.25D;
+        }
+    }
+
+    private static ResourceLocation texture(String name) {
+        return new ResourceLocation("riftflux", "textures/blocks/books/book_" + name + ".png");
     }
 }

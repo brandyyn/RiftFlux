@@ -1,7 +1,10 @@
 package com.voidsrift.riftflux.client.pets;
 
 import com.voidsrift.riftflux.pets.GhostPetState;
-import com.voidsrift.riftflux.vortex.lib.helper.EnchantHelper;
+import com.voidsrift.riftflux.vortex.lib.helper.GlintRuneColors;
+import gravestone.config.GraveStoneConfig;
+import java.util.ArrayDeque;
+import java.util.Deque;
 import net.minecraft.client.model.ModelBase;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLivingBase;
@@ -9,14 +12,15 @@ import org.lwjgl.opengl.GL11;
 
 public final class GhostPetRenderer {
     private static final float SHELL_SCALE = 1.10F;
-    private static final float BODY_ALPHA = 0.30F;
     private static final float SHELL_ALPHA = 0.18F;
     private static final float MODEL_GROUND_Y = 1.5078125F;
     private static final float[] DEFAULT_GLOW_COLOR = new float[]{0.0F, 0.88F, 1.0F};
     private static final float[][] RUNE_GLOW_COLORS = createRuneGlowColors();
     private static int shellRenderDepth;
     private static int shellModelPartDepth;
+    private static int depthWritingPreviewDepth;
     private static float shellCenterY;
+    private static final Deque<PendingInnerRender> PENDING_INNER_RENDERS = new ArrayDeque<PendingInnerRender>();
 
     private GhostPetRenderer() {
     }
@@ -28,16 +32,18 @@ public final class GhostPetRenderer {
             return;
         }
 
+        PENDING_INNER_RENDERS.push(new PendingInnerRender(
+                (EntityLivingBase)entity,
+                model,
+                GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D),
+                limbSwing,
+                limbSwingAmount,
+                ageInTicks,
+                netHeadYaw,
+                headPitch,
+                scale
+        ));
         GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
-        GL11.glEnable(GL11.GL_BLEND);
-        GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
-        // Keep depth writes for the textured body. Without them, rear limbs and faces
-        // blend through the front and appear to move as the camera angle changes.
-        GL11.glDepthMask(true);
-        GL11.glAlphaFunc(GL11.GL_GREATER, 1.0F / 255.0F);
-        GL11.glColor4f(0.52F, 0.88F, 1.0F, BODY_ALPHA);
-        model.render(entity, limbSwing, limbSwingAmount, ageInTicks, netHeadYaw, headPitch, scale);
-
         GL11.glPushMatrix();
         EntityLivingBase living = (EntityLivingBase)entity;
         float centerY = MODEL_GROUND_Y - living.height * 0.5F;
@@ -46,6 +52,7 @@ public final class GhostPetRenderer {
         GL11.glTranslatef(0.0F, -centerY, 0.0F);
         GL11.glDisable(GL11.GL_TEXTURE_2D);
         GL11.glDisable(GL11.GL_LIGHTING);
+        GL11.glEnable(GL11.GL_BLEND);
         GL11.glEnable(GL11.GL_CULL_FACE);
         GL11.glCullFace(GL11.GL_FRONT);
         GL11.glDepthMask(false);
@@ -64,6 +71,55 @@ public final class GhostPetRenderer {
         }
         GL11.glPopMatrix();
         GL11.glPopAttrib();
+    }
+
+    public static boolean hasPendingInnerRender(EntityLivingBase entity) {
+        return !PENDING_INNER_RENDERS.isEmpty() && PENDING_INNER_RENDERS.peek().entity == entity;
+    }
+
+    public static void renderPendingInner(EntityLivingBase entity) {
+        if (!hasPendingInnerRender(entity)) {
+            return;
+        }
+        PendingInnerRender pending = PENDING_INNER_RENDERS.pop();
+        int tint = GraveStoneConfig.ghostPetInnerTint;
+        int runeColor = GhostPetState.getGlowColor(entity);
+        float red = (float)(tint >> 16 & 255) / 255.0F;
+        float green = (float)(tint >> 8 & 255) / 255.0F;
+        float blue = (float)(tint & 255) / 255.0F;
+        if (GraveStoneConfig.ghostPetInnerTintMatchesGlowColor
+                && runeColor >= 0 && runeColor < RUNE_GLOW_COLORS.length) {
+            red = RUNE_GLOW_COLORS[runeColor][0];
+            green = RUNE_GLOW_COLORS[runeColor][1];
+            blue = RUNE_GLOW_COLORS[runeColor][2];
+        }
+
+        GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
+        GL11.glEnable(GL11.GL_TEXTURE_2D);
+        GL11.glBindTexture(GL11.GL_TEXTURE_2D, pending.textureId);
+        GL11.glEnable(GL11.GL_BLEND);
+        GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+        GL11.glDepthMask(depthWritingPreviewDepth > 0);
+        GL11.glAlphaFunc(GL11.GL_GREATER, 1.0F / 255.0F);
+        GL11.glColor4f(red, green, blue, (float)GraveStoneConfig.ghostPetInnerOpacity);
+        pending.model.render(
+                entity,
+                pending.limbSwing,
+                pending.limbSwingAmount,
+                pending.ageInTicks,
+                pending.netHeadYaw,
+                pending.headPitch,
+                pending.scale
+        );
+        GL11.glPopAttrib();
+    }
+
+    public static void beginDepthWritingPreview() {
+        depthWritingPreviewDepth++;
+    }
+
+    public static void endDepthWritingPreview() {
+        depthWritingPreviewDepth--;
     }
 
     public static boolean beginShellModelPart() {
@@ -93,11 +149,35 @@ public final class GhostPetRenderer {
     private static float[][] createRuneGlowColors() {
         float[][] colors = new float[16][3];
         for (int metadata = 0; metadata < colors.length; ++metadata) {
-            EnchantHelper.GlintColor color = EnchantHelper.resolveGlintColor(metadata);
-            colors[metadata][0] = color.red;
-            colors[metadata][1] = color.green;
-            colors[metadata][2] = color.blue;
+            colors[metadata][0] = GlintRuneColors.getRed(metadata);
+            colors[metadata][1] = GlintRuneColors.getGreen(metadata);
+            colors[metadata][2] = GlintRuneColors.getBlue(metadata);
         }
         return colors;
+    }
+
+    private static final class PendingInnerRender {
+        private final EntityLivingBase entity;
+        private final ModelBase model;
+        private final int textureId;
+        private final float limbSwing;
+        private final float limbSwingAmount;
+        private final float ageInTicks;
+        private final float netHeadYaw;
+        private final float headPitch;
+        private final float scale;
+
+        private PendingInnerRender(EntityLivingBase entity, ModelBase model, int textureId, float limbSwing,
+                float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch, float scale) {
+            this.entity = entity;
+            this.model = model;
+            this.textureId = textureId;
+            this.limbSwing = limbSwing;
+            this.limbSwingAmount = limbSwingAmount;
+            this.ageInTicks = ageInTicks;
+            this.netHeadYaw = netHeadYaw;
+            this.headPitch = headPitch;
+            this.scale = scale;
+        }
     }
 }

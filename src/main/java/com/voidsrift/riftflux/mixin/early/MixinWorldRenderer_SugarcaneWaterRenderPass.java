@@ -1,16 +1,35 @@
 package com.voidsrift.riftflux.mixin.early;
 
 import com.voidsrift.riftflux.ModConfig;
+import com.voidsrift.riftflux.legendgear.client.StarryOverlayRenderer;
 import gravestone.block.BlockGSGraveStone;
 import net.minecraft.block.Block;
 import net.minecraft.client.renderer.WorldRenderer;
 import net.minecraft.init.Blocks;
+import net.minecraft.world.ChunkCache;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Redirect;
 
 @Mixin(WorldRenderer.class)
 public abstract class MixinWorldRenderer_SugarcaneWaterRenderPass {
+    @Unique
+    private boolean riftflux$appliedWorldOverlay;
+
+    @Redirect(
+            method = "updateRenderer",
+            at = @At(
+                    value = "INVOKE",
+                    target = "Lnet/minecraft/world/ChunkCache;getBlock(III)Lnet/minecraft/block/Block;"
+            ),
+            require = 0
+    )
+    private Block riftflux$captureOverlayCoordinates(ChunkCache cache, int x, int y, int z) {
+        this.riftflux$appliedWorldOverlay = StarryOverlayRenderer.hasAppliedSparkleOverlay(cache, x, y, z);
+        return cache.getBlock(x, y, z);
+    }
+
     @Redirect(
             method = "updateRenderer",
             at = @At(
@@ -20,7 +39,7 @@ public abstract class MixinWorldRenderer_SugarcaneWaterRenderPass {
             require = 0
     )
     private int riftflux$getSugarcaneRenderBlockPass(Block block) {
-        if (riftflux$usesWaterRenderPass(block)) {
+        if (this.riftflux$appliedWorldOverlay || riftflux$usesWaterRenderPass(block)) {
             return 1;
         }
         return block.getRenderBlockPass();
@@ -36,10 +55,12 @@ public abstract class MixinWorldRenderer_SugarcaneWaterRenderPass {
             require = 0
     )
     private boolean riftflux$canRenderSugarcaneInWaterPass(Block block, int pass) {
-        if (riftflux$usesWaterRenderPass(block)) {
-            return pass == 0 || pass == 1;
-        }
-        return block.canRenderInPass(pass);
+        boolean nativePass = riftflux$usesWaterRenderPass(block)
+                ? pass == 0 || pass == 1
+                : block.canRenderInPass(pass);
+        boolean forcedOverlayPass = this.riftflux$appliedWorldOverlay && pass == 1 && !nativePass;
+        StarryOverlayRenderer.setForcedWorldOverlayPass(forcedOverlayPass);
+        return nativePass || this.riftflux$appliedWorldOverlay && pass == 1;
     }
 
     private static boolean riftflux$usesWaterRenderPass(Block block) {

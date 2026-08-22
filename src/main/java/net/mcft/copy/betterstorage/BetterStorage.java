@@ -1,5 +1,7 @@
 package net.mcft.copy.betterstorage;
 
+import com.voidsrift.riftflux.ModConfig;
+import com.voidsrift.riftflux.util.CreativeTabRegistry;
 import net.mcft.copy.betterstorage.addon.Addon;
 import net.mcft.copy.betterstorage.config.Config;
 import net.mcft.copy.betterstorage.config.GlobalConfig;
@@ -36,8 +38,17 @@ public final class BetterStorage {
 	
 	private BetterStorage() { }
 
+	public static void unregisterCreativeTab() {
+		CreativeTabRegistry.unregister(creativeTab);
+		creativeTab = null;
+	}
+
 	public static void preInit(FMLPreInitializationEvent event, CommonProxy moduleProxy,
 	                           Configuration riftFluxConfig) {
+		if (!ModConfig.enableBetterStorageModule) {
+			unregisterCreativeTab();
+			return;
+		}
 		
 		proxy = moduleProxy;
 		networkChannel = new ChannelHandler();

@@ -3,6 +3,7 @@ package com.voidsrift.riftflux.sparklestone;
 import cpw.mods.fml.client.registry.RenderingRegistry;
 import cpw.mods.fml.common.registry.GameRegistry;
 import net.minecraft.block.Block;
+import net.minecraftforge.common.MinecraftForge;
 
 public final class SparklestoneContent {
     public static Block sparklestone;
@@ -43,6 +44,7 @@ public final class SparklestoneContent {
         GameRegistry.registerBlock(sparklestoneTile, "sparklestone_tile");
         GameRegistry.registerBlock(sparklestoneBricks, "sparklestone_bricks");
         GameRegistry.registerBlock(sparklestoneShingles, "sparklestone_shingles");
+        MinecraftForge.EVENT_BUS.register(new SparklestoneEvents());
     }
 
     public static void initClient() {

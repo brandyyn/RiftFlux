@@ -1,6 +1,7 @@
 package com.voidsrift.riftflux.chronos;
 
 import com.voidsrift.riftflux.ModConfig;
+import com.voidsrift.riftflux.optimization.LowTpsCompensator;
 import com.voidsrift.riftflux.net.MsgSyncChronosScale;
 import com.voidsrift.riftflux.net.RFNetwork;
 import net.minecraft.entity.player.EntityPlayer;
@@ -38,13 +39,19 @@ public final class ChronosClock {
         sampleSleepTarget(world, state);
         state.sleepMultiplier = rampSleepMultiplier(state.sleepMultiplier, state.sleepTargetMultiplier);
 
-        boolean firstDay = isFirstDay(world, state, currentTime);
-        double phaseScale = phaseScale(currentTime, firstDay);
+        int dimensionId = world.provider.dimensionId;
+        ChronosDimensionSettings settings = ModConfig.chronosDimensionSettings.get(dimensionId);
+        int nightStartTick = nightStartTick(settings);
+        boolean firstDay = isFirstDay(world, state, currentTime, dimensionId, settings, nightStartTick);
+        double phaseScale = phaseScale(currentTime, firstDay, settings, nightStartTick);
         double effectiveScale = phaseScale * state.sleepMultiplier;
-        state.accumulatedTime += effectiveScale;
+        int elapsedTicks = ModConfig.lowTpsTimerCompensationEnabled && ModConfig.lowTpsWorldTime
+                ? 1 + LowTpsCompensator.extraTicks()
+                : 1;
+        state.accumulatedTime += effectiveScale * elapsedTicks;
 
-        if (firstDay && !isWithinFirstDaytime((long) state.accumulatedTime)) {
-            state.savedData.completeFirstDay();
+        if (firstDay && !isWithinFirstDaytime((long) state.accumulatedTime, nightStartTick)) {
+            state.savedData.completeFirstDay(dimensionId);
         }
 
         updateEffectiveScale(world, state, effectiveScale);
@@ -84,11 +91,21 @@ public final class ChronosClock {
     }
 
     private static boolean isConfiguredDimension(int dimensionId) {
+        if (contains(ModConfig.chronosDimensionBlacklist, dimensionId)) {
+            return false;
+        }
         int[] whitelist = ModConfig.chronosDimensionWhitelist;
         if (whitelist == null || whitelist.length == 0) {
             return true;
         }
-        for (int configuredId : whitelist) {
+        return contains(whitelist, dimensionId);
+    }
+
+    private static boolean contains(int[] dimensions, int dimensionId) {
+        if (dimensions == null) {
+            return false;
+        }
+        for (int configuredId : dimensions) {
             if (configuredId == dimensionId) {
                 return true;
             }
@@ -145,42 +162,71 @@ public final class ChronosClock {
         return target > current ? Math.min(target, current + step) : Math.max(target, current - step);
     }
 
-    private static boolean isFirstDay(WorldServer world, ChronosState state, long currentTime) {
-        if (ModConfig.chronosFirstDayDurationMinutes <= 0.0D) {
+    private static boolean isFirstDay(
+            WorldServer world,
+            ChronosState state,
+            long currentTime,
+            int dimensionId,
+            ChronosDimensionSettings settings,
+            int nightStartTick
+    ) {
+        if (firstDayDurationMinutes(settings) <= 0.0D) {
             return false;
         }
         if (state.savedData == null) {
             state.savedData = ChronosSavedData.get(world);
         }
-        if (state.savedData.isFirstDayComplete()) {
+        if (state.savedData.isFirstDayComplete(dimensionId)) {
             return false;
         }
-        if (!isWithinFirstDaytime(currentTime)) {
-            state.savedData.completeFirstDay();
+        if (!isWithinFirstDaytime(currentTime, nightStartTick)) {
+            state.savedData.completeFirstDay(dimensionId);
             return false;
         }
         return true;
     }
 
-    private static boolean isWithinFirstDaytime(long worldTime) {
+    private static boolean isWithinFirstDaytime(long worldTime, int nightStartTick) {
         return Math.floorDiv(worldTime, DAY_TICKS) == 0L
-                && Math.floorMod(worldTime, DAY_TICKS) < ModConfig.chronosNightStartTick;
+                && Math.floorMod(worldTime, DAY_TICKS) < nightStartTick;
     }
 
-    private static double phaseScale(long worldTime, boolean firstDay) {
-        int nightStart = ModConfig.chronosNightStartTick;
+    private static double phaseScale(
+            long worldTime,
+            boolean firstDay,
+            ChronosDimensionSettings settings,
+            int nightStart
+    ) {
         if (firstDay) {
-            return durationScale(nightStart, ModConfig.chronosFirstDayDurationMinutes);
+            return durationScale(nightStart, firstDayDurationMinutes(settings));
         }
 
         long timeOfDay = Math.floorMod(worldTime, DAY_TICKS);
-        if (timeOfDay < nightStart && ModConfig.chronosDayDurationMinutes > 0.0D) {
-            return durationScale(nightStart, ModConfig.chronosDayDurationMinutes);
+        double dayDurationMinutes = dayDurationMinutes(settings);
+        if (timeOfDay < nightStart && dayDurationMinutes > 0.0D) {
+            return durationScale(nightStart, dayDurationMinutes);
         }
-        if (timeOfDay >= nightStart && ModConfig.chronosNightDurationMinutes > 0.0D) {
-            return durationScale(DAY_TICKS - nightStart, ModConfig.chronosNightDurationMinutes);
+        double nightDurationMinutes = nightDurationMinutes(settings);
+        if (timeOfDay >= nightStart && nightDurationMinutes > 0.0D) {
+            return durationScale(DAY_TICKS - nightStart, nightDurationMinutes);
         }
-        return ModConfig.chronosBaseTimescale;
+        return settings == null ? ModConfig.chronosBaseTimescale : settings.baseTimescale;
+    }
+
+    private static int nightStartTick(ChronosDimensionSettings settings) {
+        return settings == null ? ModConfig.chronosNightStartTick : settings.nightStartTick;
+    }
+
+    private static double dayDurationMinutes(ChronosDimensionSettings settings) {
+        return settings == null ? ModConfig.chronosDayDurationMinutes : settings.dayDurationMinutes;
+    }
+
+    private static double nightDurationMinutes(ChronosDimensionSettings settings) {
+        return settings == null ? ModConfig.chronosNightDurationMinutes : settings.nightDurationMinutes;
+    }
+
+    private static double firstDayDurationMinutes(ChronosDimensionSettings settings) {
+        return settings == null ? ModConfig.chronosFirstDayDurationMinutes : settings.firstDayDurationMinutes;
     }
 
     private static double durationScale(long calendarTicks, double realMinutes) {

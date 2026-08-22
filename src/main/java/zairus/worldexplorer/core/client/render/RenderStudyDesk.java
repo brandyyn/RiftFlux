@@ -28,8 +28,9 @@ import zairus.worldexplorer.core.model.ModelStudyDesk;
 public class RenderStudyDesk
 extends TileEntitySpecialRenderer
 implements ISimpleBlockRenderingHandler {
-    ResourceLocation texture = new ResourceLocation("worldexplorer", "textures/model/StudyDesk.png");
-    private ModelStudyDesk model = new ModelStudyDesk();
+    private static final ResourceLocation TEXTURE =
+            new ResourceLocation("worldexplorer", "textures/model/StudyDesk.png");
+    private final ModelStudyDesk model = new ModelStudyDesk();
 
     public void renderTileEntityAt(TileEntity entity, double x, double y, double z, float f) {
         this.renderDesk(x, y, z, 0.5f, 1.5f, 0.5f, entity);
@@ -61,7 +62,7 @@ implements ISimpleBlockRenderingHandler {
         } else {
             GL11.glRotatef((float)180.0f, (float)1.0f, (float)800.0f, (float)1.0f);
         }
-        this.bindTexture(this.texture);
+        this.bindTexture(TEXTURE);
         GL11.glPushMatrix();
         this.model.renderModel(0.0625f);
         GL11.glPopMatrix();
@@ -80,4 +81,3 @@ implements ISimpleBlockRenderingHandler {
         return ((BlockStudyDesk)WorldExplorerBlocks.studydesk).getRenderType();
     }
 }
-

@@ -76,7 +76,6 @@ public class EntityAIPickUpEntity extends EntityAIBase
     {
       EntityLivingBase target = this.theEntity.getAttackTarget();
       double dY = target.prevPosY - this.theEntity.prevPosY;
-      System.out.println(dY);
       if (Math.abs(dY - this.pickupPointY) < this.pickupRangeY)
       {
         double dAngle = this.theEntity.prevRotationYaw / 180.0F * 3.141592653589793D;
@@ -88,7 +87,6 @@ public class EntityAIPickUpEntity extends EntityAIBase
         double dX = target.prevPosX - (x + this.theEntity.prevPosX);
         double dZ = target.prevPosZ - (z + this.theEntity.prevPosZ);
         double dXZ = Math.sqrt(dX * dX + dZ * dZ);
-        System.out.println(dXZ);
         if (dXZ < this.pickupRangeXZ)
         {
           target.mountEntity(this.theEntity);

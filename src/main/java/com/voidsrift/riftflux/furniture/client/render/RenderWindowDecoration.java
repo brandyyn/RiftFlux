@@ -1,5 +1,6 @@
 package com.voidsrift.riftflux.furniture.client.render;
 
+import com.gtnewhorizons.angelica.api.ThreadSafeISBRH;
 import com.voidsrift.riftflux.furniture.block.BlockFurnitureWindowDecoration;
 import com.voidsrift.riftflux.furniture.util.FurnitureRenderHelper;
 import cpw.mods.fml.client.registry.ISimpleBlockRenderingHandler;
@@ -8,6 +9,7 @@ import net.minecraft.client.renderer.RenderBlocks;
 import net.minecraft.init.Blocks;
 import net.minecraft.world.IBlockAccess;
 
+@ThreadSafeISBRH(perThread = false)
 public class RenderWindowDecoration implements ISimpleBlockRenderingHandler {
     private final int renderId;
 

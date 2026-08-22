@@ -9,23 +9,37 @@ import net.minecraft.client.multiplayer.WorldClient;
 import net.minecraft.init.Blocks;
 import net.minecraft.item.Item;
 import net.minecraft.util.MathHelper;
+import net.minecraft.world.World;
 import org.lwjgl.input.Keyboard;
 
 public class SpecialArmorClientEvents {
     private static boolean jumpKeyDown;
     private int canJump = 0;
+    private World lastWorld;
 
     @SubscribeEvent
     public void onClientTick(TickEvent.ClientTickEvent event) {
+        if (event.phase != TickEvent.Phase.END) {
+            return;
+        }
         Minecraft minecraft = Minecraft.getMinecraft();
         EntityClientPlayerMP player = minecraft.thePlayer;
-        if (player == null) {
+        if (player == null || minecraft.theWorld == null) {
+            lastWorld = null;
+            canJump = 0;
+            jumpKeyDown = false;
             return;
+        }
+        if (lastWorld != minecraft.theWorld) {
+            lastWorld = minecraft.theWorld;
+            canJump = 0;
+            jumpKeyDown = false;
         }
 
         if (player.inventory.armorItemInSlot(0) != null) {
             this.handleBoots(player.inventory.armorItemInSlot(0).getItem());
         } else {
+            canJump = 0;
             Blocks.ice.slipperiness = 0.98F;
         }
 

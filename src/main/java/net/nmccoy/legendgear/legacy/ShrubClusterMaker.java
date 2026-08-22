@@ -78,7 +78,7 @@ public class ShrubClusterMaker extends WorldGenerator {
 			if((x >= 0) && (x < 256) && (z >= 0) && (z < 256))
 			{
 				//var1.setBlockWithNotify(x, y+5, z, Block.glowStone.blockID);
-				System.out.println("Shrub clusters made:" + ++LegendGear.shrubcount);
+				++LegendGear.shrubcount;
 			}
 		}
 		

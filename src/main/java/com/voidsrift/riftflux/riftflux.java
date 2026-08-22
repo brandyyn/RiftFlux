@@ -40,9 +40,12 @@ import com.voidsrift.riftflux.server.CelestialFogEventServerEvents;
 import com.voidsrift.riftflux.spawning.ConfiguredMobSpawns;
 import com.voidsrift.riftflux.spawning.SpawnTypeMobCapHandler;
 import com.voidsrift.riftflux.terramine.TerrariaContent;
+import com.voidsrift.riftflux.terraarts.TerraArtsContent;
+import com.voidsrift.riftflux.terraarts.TerraArtsGoblinTinkererContent;
 import com.voidsrift.riftflux.vortex.vortexContent;
 import com.voidsrift.riftflux.vortex.item.ModItems;
 import com.voidsrift.riftflux.blessings.BlessingContent;
+import com.voidsrift.riftflux.baubles.BaublesContainerEvents;
 import com.voidsrift.riftflux.bubblewand.BubbleWandContent;
 import com.voidsrift.riftflux.bookpile.BookPileContent;
 import com.voidsrift.riftflux.furniture.FurnitureContent;
@@ -72,6 +75,10 @@ import cpw.mods.fml.common.event.FMLPostInitializationEvent;
 import cpw.mods.fml.common.event.FMLPreInitializationEvent;
 import cpw.mods.fml.common.event.FMLServerStartingEvent;
 import cpw.mods.fml.common.event.FMLServerStoppingEvent;
+import com.voidsrift.riftflux.optimization.AsyncMobPathfinding;
+import com.voidsrift.riftflux.optimization.AsyncMobDecisionPlanning;
+import com.voidsrift.riftflux.optimization.LowTpsCompensator;
+import com.voidsrift.riftflux.optimization.ServerOptimizationEvents;
 import cpw.mods.fml.common.network.NetworkCheckHandler;
 import cpw.mods.fml.common.registry.GameRegistry;
 import cpw.mods.fml.relauncher.Side;
@@ -109,6 +116,8 @@ public class riftflux {
                     proxy.createBetterStorageProxy(),
                     ModConfig.config
             );
+        } else {
+            net.mcft.copy.betterstorage.BetterStorage.unregisterCreativeTab();
         }
         DiversityContent.preInit(event);
         SparklestoneContent.preInit();
@@ -135,6 +144,8 @@ public class riftflux {
         AxolotlContent.preInit(event);
         DucklingContent.preInit(event);
         TerrariaContent.preInit(event);
+        TerraArtsContent.preInit(event);
+        TerraArtsGoblinTinkererContent.preInit();
         HotSpringsContent.preInit(event);
         WheatfieldContent.preInit(event);
         WAMContent.preInit(event);
@@ -161,6 +172,14 @@ public class riftflux {
 
     @EventHandler
     public void init(FMLInitializationEvent event) {
+        if (ModConfig.lowTpsTimerCompensationEnabled
+                || ModConfig.multithreadedMobPathfindingEnabled
+                || ModConfig.multithreadedMobDecisionPlanningEnabled
+                || ModConfig.multithreadedSootTargetPlanningEnabled
+                || ModConfig.multithreadedInvasionDensityPlanningEnabled
+                || ModConfig.multithreadedMobTargetSelectionEnabled) {
+            FMLCommonHandler.instance().bus().register(new ServerOptimizationEvents());
+        }
         if (ModConfig.enableBetterStorageModule) {
             net.mcft.copy.betterstorage.BetterStorage.load(event);
         }
@@ -205,6 +224,9 @@ public class riftflux {
                 ModConfig.protectedEntityDamageSourceBlacklist,
                 ModConfig.protectedEntityDamageSourceWhitelist));
         ChatBubbleColorManager.bootstrapServer();
+        if (ModConfig.baublesSlotsInInventoryEnabled) {
+            MinecraftForge.EVENT_BUS.register(new BaublesContainerEvents());
+        }
         final com.voidsrift.riftflux.server.ChestLaunchEvents chestLaunchEvents =
                 new com.voidsrift.riftflux.server.ChestLaunchEvents();
         MinecraftForge.EVENT_BUS.register(chestLaunchEvents);
@@ -234,6 +256,8 @@ public class riftflux {
 
         proxy.initClientFeatures();
         TerrariaContent.init(event);
+        TerraArtsContent.init(event);
+        TerraArtsGoblinTinkererContent.init();
         LushTreeCavesContent.init();
         HotSpringsContent.init(event);
         WheatfieldContent.init(event);
@@ -289,6 +313,9 @@ public class riftflux {
 
     @EventHandler
     public void serverStopping(FMLServerStoppingEvent event) {
+        AsyncMobPathfinding.stop();
+        AsyncMobDecisionPlanning.stop();
+        LowTpsCompensator.reset();
         DimensionTransitionContent.serverStopping();
         RPGInventoryContent.serverStopping(event);
     }
@@ -305,6 +332,9 @@ public class riftflux {
 
     @EventHandler
     public void serverStarting(FMLServerStartingEvent event) {
+        LowTpsCompensator.reset();
+        AsyncMobPathfinding.start();
+        AsyncMobDecisionPlanning.start();
         if (FMLCommonHandler.instance().getSide() == Side.CLIENT) {
             ZyinHUD.serverStarting(event);
         }
@@ -352,6 +382,9 @@ public class riftflux {
                     target = resolveInventoryPetsItemAlias(mapping.name);
                 }
                 if (target == null) {
+                    target = TerraArtsContent.resolveLegacyItemAlias(mapping.name);
+                }
+                if (target == null) {
                     target = resolveGhibliItemAlias(mapping.name);
                 }
                 if (target == null && DiversityContent.isEnabled()) {
@@ -370,6 +403,9 @@ public class riftflux {
                 }
                 if (target == null && DiversityContent.isEnabled()) {
                     target = resolveDiversityBlockAlias(mapping.name);
+                }
+                if (target == null) {
+                    target = TerraArtsContent.resolveLegacyBlockAlias(mapping.name);
                 }
                 if (target != null) {
                     mapping.remap(target);
@@ -737,6 +773,7 @@ public class riftflux {
         registerItemAliasVariants(ModItems.rucksack, "riftflux:rucksack");
         InventoryPetsContent.registerLegacyItemAliases();
         DucklingContent.registerLegacyAliases();
+        TerraArtsContent.registerLegacyAliases();
     }
 
     private static void registerLevelUpLegacyAliases() {

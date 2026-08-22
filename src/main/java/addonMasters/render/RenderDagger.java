@@ -20,6 +20,8 @@ import rpgInventory.renderer.RpgItemRenderer;
 
 public class RenderDagger
 extends RpgItemRenderer {
+    private static final ResourceLocation TEXTURE_DAY = new ResourceLocation("subaraki:weapons/dagger.png");
+    private static final ResourceLocation TEXTURE_NIGHT = new ResourceLocation("subaraki:weapons/daggerNight.png");
     ModelDaggerR daggerModel = new ModelDaggerR();
 
     @Override
@@ -30,9 +32,9 @@ extends RpgItemRenderer {
                 this.scale = 0.9f;
                 GL11.glScalef((float)this.scale, (float)this.scale, (float)this.scale);
                 if (((Entity)data[1]).worldObj.isDaytime()) {
-                    RenderDagger.mc.renderEngine.bindTexture(new ResourceLocation("subaraki:weapons/dagger.png"));
+                    RenderDagger.mc.renderEngine.bindTexture(TEXTURE_DAY);
                 } else {
-                    RenderDagger.mc.renderEngine.bindTexture(new ResourceLocation("subaraki:weapons/daggerNight.png"));
+                    RenderDagger.mc.renderEngine.bindTexture(TEXTURE_NIGHT);
                 }
                 GL11.glRotatef((float)-150.0f, (float)1.0f, (float)0.0f, (float)0.0f);
                 GL11.glRotatef((float)-100.0f, (float)0.0f, (float)1.0f, (float)0.0f);
@@ -47,9 +49,9 @@ extends RpgItemRenderer {
                 float scale = 0.6f;
                 GL11.glScalef((float)scale, (float)scale, (float)scale);
                 if ((Entity)data[1] != null && ((Entity)data[1]).worldObj.isDaytime()) {
-                    RenderDagger.mc.renderEngine.bindTexture(new ResourceLocation("subaraki:weapons/dagger.png"));
+                    RenderDagger.mc.renderEngine.bindTexture(TEXTURE_DAY);
                 } else {
-                    RenderDagger.mc.renderEngine.bindTexture(new ResourceLocation("subaraki:weapons/daggerNight.png"));
+                    RenderDagger.mc.renderEngine.bindTexture(TEXTURE_NIGHT);
                 }
                 GL11.glRotatef((float)180.0f, (float)1.0f, (float)0.0f, (float)0.0f);
                 GL11.glRotatef((float)0.0f, (float)0.0f, (float)1.0f, (float)0.0f);
@@ -64,9 +66,9 @@ extends RpgItemRenderer {
                 float scale = 1.0f;
                 GL11.glScalef((float)scale, (float)scale, (float)scale);
                 if (((Entity)data[1]).worldObj.isDaytime()) {
-                    RenderDagger.mc.renderEngine.bindTexture(new ResourceLocation("subaraki:weapons/dagger.png"));
+                    RenderDagger.mc.renderEngine.bindTexture(TEXTURE_DAY);
                 } else {
-                    RenderDagger.mc.renderEngine.bindTexture(new ResourceLocation("subaraki:weapons/daggerNight.png"));
+                    RenderDagger.mc.renderEngine.bindTexture(TEXTURE_NIGHT);
                 }
                 GL11.glRotatef((float)90.0f, (float)1.0f, (float)0.0f, (float)0.0f);
                 GL11.glRotatef((float)0.0f, (float)0.0f, (float)1.0f, (float)0.0f);
@@ -78,7 +80,7 @@ extends RpgItemRenderer {
             }
             case INVENTORY: {
                 GL11.glPushMatrix();
-                RenderDagger.mc.renderEngine.bindTexture(new ResourceLocation("subaraki:weapons/dagger.png"));
+                RenderDagger.mc.renderEngine.bindTexture(TEXTURE_DAY);
                 float scale = 0.8f;
                 GL11.glScalef((float)scale, (float)scale, (float)scale);
                 GL11.glRotatef((float)160.0f, (float)1.0f, (float)0.0f, (float)0.0f);
@@ -92,4 +94,3 @@ extends RpgItemRenderer {
         }
     }
 }
-

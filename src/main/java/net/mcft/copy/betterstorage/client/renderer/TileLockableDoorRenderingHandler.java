@@ -1,5 +1,6 @@
 package net.mcft.copy.betterstorage.client.renderer;
 
+import com.gtnewhorizons.angelica.api.ThreadSafeISBRH;
 import net.mcft.copy.betterstorage.proxy.ClientProxy;
 import net.minecraft.block.Block;
 import net.minecraft.client.renderer.RenderBlocks;
@@ -9,6 +10,7 @@ import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 
 @SideOnly(Side.CLIENT)
+@ThreadSafeISBRH(perThread = false)
 public class TileLockableDoorRenderingHandler implements ISimpleBlockRenderingHandler {
 
 	public static TileLockableDoorRenderingHandler instance = new TileLockableDoorRenderingHandler();

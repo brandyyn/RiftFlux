@@ -7,6 +7,8 @@
  */
 package de.sanandrew.core.manpack.util.client;
 
+import com.gtnewhorizons.angelica.api.ThreadSafeISBRH;
+import com.voidsrift.riftflux.util.RFTessellatorCompat;
 import cpw.mods.fml.client.registry.ISimpleBlockRenderingHandler;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
@@ -19,12 +21,13 @@ import net.minecraft.world.IBlockAccess;
 import org.lwjgl.opengl.GL11;
 
 @SideOnly(value=Side.CLIENT)
+@ThreadSafeISBRH(perThread = false)
 public class RenderBlockGlowOverlay
 implements ISimpleBlockRenderingHandler {
     public static int renderID = 0;
 
     public void renderInventoryBlock(Block block, int metadata, int modelID, RenderBlocks renderer) {
-        Tessellator tessellator = Tessellator.instance;
+        Tessellator tessellator = RFTessellatorCompat.current();
         IGlowBlockOverlay blockOverlay = block instanceof IGlowBlockOverlay ? (IGlowBlockOverlay)((Object)block) : null;
         block.setBlockBoundsForItemRender();
         renderer.setRenderBoundsFromBlock(block);
@@ -94,15 +97,16 @@ implements ISimpleBlockRenderingHandler {
         renderer.renderStandardBlockWithColorMultiplier(block, x, y, z, 1.0f, 1.0f, 1.0f);
         if (block instanceof IGlowBlockOverlay) {
             IGlowBlockOverlay icn = (IGlowBlockOverlay)((Object)block);
-            Tessellator.instance.setBrightness(240);
-            Tessellator.instance.setColorOpaque(255, 255, 255);
+            Tessellator tessellator = RFTessellatorCompat.current();
+            tessellator.setBrightness(240);
+            tessellator.setColorOpaque(255, 255, 255);
             renderer.renderFaceYNeg(block, x, y, z, icn.getOverlayTexture(world, x, y, z, 0));
             renderer.renderFaceYPos(block, x, y, z, icn.getOverlayTexture(world, x, y, z, 1));
             renderer.renderFaceZNeg(block, x, y, z, icn.getOverlayTexture(world, x, y, z, 2));
             renderer.renderFaceZPos(block, x, y, z, icn.getOverlayTexture(world, x, y, z, 3));
             renderer.renderFaceXNeg(block, x, y, z, icn.getOverlayTexture(world, x, y, z, 4));
             renderer.renderFaceXPos(block, x, y, z, icn.getOverlayTexture(world, x, y, z, 5));
-            Tessellator.instance.setBrightness(block.getMixedBrightnessForBlock(world, x, y, z));
+            tessellator.setBrightness(block.getMixedBrightnessForBlock(world, x, y, z));
         }
         return true;
     }
@@ -115,4 +119,3 @@ implements ISimpleBlockRenderingHandler {
         return 0;
     }
 }
-

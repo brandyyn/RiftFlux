@@ -5,16 +5,22 @@ import assets.levelup.GuiSkills;
 import assets.levelup.LevelUpHUD;
 import assets.levelup.LevelUpTuning;
 import com.voidsrift.riftflux.ModConfig;
+import com.voidsrift.riftflux.client.pets.ClientPetRoster;
 import com.voidsrift.riftflux.client.photomode.IsometricPhotoModeController;
 import com.voidsrift.riftflux.gokistats.GokiStatsContent;
 import com.voidsrift.riftflux.levelup.LevelUpContent;
 import com.voidsrift.riftflux.client.pets.GuiPetRoster;
+import com.voidsrift.riftflux.net.MsgPetRosterRequest;
+import com.voidsrift.riftflux.net.RFNetwork;
 import com.voidsrift.riftflux.mixin.accessor.GuiContainerAccessor;
 import com.voidsrift.riftflux.mixin.accessor.GuiScreenAccessor;
+import com.voidsrift.riftflux.vortex.lib.event.GuiKeyboardInputEvent;
 import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.common.Loader;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.common.gameevent.TickEvent;
+import cpw.mods.fml.common.gameevent.InputEvent;
+import cpw.mods.fml.client.registry.ClientRegistry;
 import goki.stats.client.gui.GuiStats;
 import java.io.File;
 import java.util.Iterator;
@@ -22,10 +28,12 @@ import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiScreen;
 import net.minecraft.client.gui.inventory.GuiInventory;
+import net.minecraft.client.settings.KeyBinding;
 import net.minecraft.util.StatCollector;
 import net.minecraftforge.client.event.GuiScreenEvent;
 import net.minecraftforge.common.MinecraftForge;
 import org.lwjgl.opengl.GL11;
+import org.lwjgl.input.Keyboard;
 
 public final class InventoryShortcutHandler {
     private static final File CONFIG_FILE = new File("config/riftflux.cfg");
@@ -35,6 +43,11 @@ public final class InventoryShortcutHandler {
     private static final int LEVEL_UP_BUTTON_ID = 0x524602;
     private static final int WAYPOINTS_BUTTON_ID = 0x524603;
     private static final int PET_ROSTER_BUTTON_ID = 0x524604;
+    private static final KeyBinding PET_ROSTER_KEY = new KeyBinding(
+            "key.riftflux.petRoster",
+            Keyboard.KEY_O,
+            "RiftFlux"
+    );
     private static boolean bootstrapped;
     private long lastConfigCheckMillis;
     private long lastConfigModified = CONFIG_FILE.lastModified();
@@ -47,6 +60,7 @@ public final class InventoryShortcutHandler {
             return;
         }
         bootstrapped = true;
+        ClientRegistry.registerKeyBinding(PET_ROSTER_KEY);
         MinecraftForge.EVENT_BUS.register(INSTANCE);
         FMLCommonHandler.instance().bus().register(INSTANCE);
     }
@@ -57,7 +71,47 @@ public final class InventoryShortcutHandler {
             return;
         }
 
+        if (ModConfig.enablePetRosterSystem && ModConfig.inventoryPetRosterIconHideWhenEmpty
+                && RFNetwork.CH != null) {
+            RFNetwork.CH.sendToServer(new MsgPetRosterRequest());
+        }
         syncButtons(event.gui, event.buttonList);
+    }
+
+    @SubscribeEvent
+    public void onKeyInput(InputEvent.KeyInputEvent event) {
+        if (!PET_ROSTER_KEY.isPressed() || !ModConfig.enablePetRosterSystem) {
+            return;
+        }
+        Minecraft mc = Minecraft.getMinecraft();
+        if (mc.thePlayer == null) {
+            return;
+        }
+        if (mc.currentScreen instanceof GuiPetRoster) {
+            mc.displayGuiScreen(null);
+        } else if (mc.currentScreen == null || mc.currentScreen instanceof GuiInventory) {
+            mc.displayGuiScreen(new GuiPetRoster(mc.currentScreen));
+        }
+    }
+
+    @SubscribeEvent
+    public void onGuiKeyboardInput(GuiKeyboardInputEvent.Pre event) {
+        Minecraft mc = Minecraft.getMinecraft();
+        if (!Keyboard.getEventKeyState()
+                || Keyboard.getEventKey() != mc.gameSettings.keyBindInventory.getKeyCode()) {
+            return;
+        }
+
+        GuiScreen screen = event.gui;
+        if (screen instanceof GuiSkills && ((GuiSkills) screen).isOpenedFromInventory()) {
+            mc.displayGuiScreen(new GuiInventory(mc.thePlayer));
+            event.setCanceled(true);
+        } else if (screen instanceof GuiClasses && ((GuiClasses) screen).isOpenedFromInventory()) {
+            mc.displayGuiScreen(new GuiInventory(mc.thePlayer));
+            event.setCanceled(true);
+        } else if (XaeroWaypointsShortcut.returnToInventory(screen)) {
+            event.setCanceled(true);
+        }
     }
 
     @SubscribeEvent
@@ -224,7 +278,10 @@ public final class InventoryShortcutHandler {
                 PET_ROSTER_BUTTON_ID,
                 inventory.getGuiLeft() + inventory.getXSize() - InventoryShortcutButton.PET_ROSTER_SIZE - 21,
                 inventory.getGuiTop() + 5,
-                ModConfig.inventoryPetRosterIconEnabled && ModConfig.enablePetRosterSystem,
+                ModConfig.inventoryPetRosterIconEnabled
+                        && ModConfig.enablePetRosterSystem
+                        && (!ModConfig.inventoryPetRosterIconHideWhenEmpty
+                        || !ClientPetRoster.getPets().isEmpty()),
                 InventoryShortcutButton.Shortcut.PET_ROSTER
         );
     }

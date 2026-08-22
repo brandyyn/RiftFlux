@@ -75,6 +75,7 @@ extends ItemSword {
         double spawnZ = player.posZ + lookDz * 0.5;
         EntityMiniWorm head = new EntityMiniWorm(world);
         head.initSegNumber(0);
+        head.setShooter(player);
         head.horizAngle = Math.atan2(lookDz, lookDx);
         head.velocity = Vec3.createVectorHelper(lookDx * 0.7, lookDy * 0.7, lookDz * 0.7);
         head.contactDamage = this.swordDamage / 2.0f;

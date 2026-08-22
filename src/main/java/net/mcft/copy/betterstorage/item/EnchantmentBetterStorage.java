@@ -5,6 +5,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 
+import com.voidsrift.riftflux.util.EnchantmentIdGuard;
 import net.mcft.copy.betterstorage.BetterStorage;
 import net.mcft.copy.betterstorage.api.BetterStorageEnchantment;
 import net.mcft.copy.betterstorage.api.lock.IKey;
@@ -72,6 +73,8 @@ public class EnchantmentBetterStorage extends Enchantment {
 	                                                     int minBase, int minScaling, int maxBase, int maxScaling) {
 		int id = BetterStorage.globalConfig.getInteger(configName);
 		if (id <= 0) return null;
+		EnchantmentIdGuard.requireFree(id, "BetterStorage " + name,
+				"BetterStorage.enchantment." + configName);
 		return new EnchantmentBetterStorage(name, type, id, weight, maxLevel, minBase, minScaling, maxBase, maxScaling);
 	}
 	

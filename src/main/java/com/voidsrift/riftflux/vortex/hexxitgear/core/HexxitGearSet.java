@@ -8,20 +8,46 @@ import net.minecraft.potion.Potion;
 import net.minecraft.potion.PotionEffect;
 
 public enum HexxitGearSet {
-    TRIBAL("gui.hexxitgear.set.tribal", "ability.hexxitgear.knockback", "brownrags.png", 0, 200),
-    THIEF("gui.hexxitgear.set.thief", "ability.hexxitgear.invisibility", "redcape.png", 200, 100),
-    SCALE("gui.hexxitgear.set.scale", "ability.hexxitgear.shield", "purplecape.png", 100, 200),
-    MAGICIAN("gui.hexxitgear.set.magician", "ability.hexxitgear.regeneration", "magiccape.png", 200, 100);
+    TRIBAL("gui.hexxitgear.set.tribal", "ability.hexxitgear.knockback",
+            new String[]{
+                    "tooltip.hexxitgear.set.tribal.strength",
+                    "tooltip.hexxitgear.set.tribal.nightVision",
+                    "tooltip.hexxitgear.set.tribal.jumpBoost"
+            }, "tooltip.hexxitgear.ability.knockback", "brownrags.png", 0, 200),
+    THIEF("gui.hexxitgear.set.thief", "ability.hexxitgear.invisibility",
+            new String[]{
+                    "tooltip.hexxitgear.set.thief.strength",
+                    "tooltip.hexxitgear.set.thief.nightVision",
+                    "tooltip.hexxitgear.set.thief.speed",
+                    "tooltip.hexxitgear.set.thief.movement"
+            }, "tooltip.hexxitgear.ability.invisibility", "redcape.png", 200, 100),
+    SCALE("gui.hexxitgear.set.scale", "ability.hexxitgear.shield",
+            new String[]{
+                    "tooltip.hexxitgear.set.scale.strength",
+                    "tooltip.hexxitgear.set.scale.fireResistance",
+                    "tooltip.hexxitgear.set.scale.resistance"
+            }, "tooltip.hexxitgear.ability.shield", "purplecape.png", 100, 200),
+    MAGICIAN("gui.hexxitgear.set.magician", "ability.hexxitgear.regeneration",
+            new String[]{
+                    "tooltip.hexxitgear.set.magician.fireResistance",
+                    "tooltip.hexxitgear.set.magician.nightVision"
+            }, "tooltip.hexxitgear.ability.regeneration", "magiccape.png", 200, 100);
 
     private final String tooltipKey;
     private final String abilityKey;
+    private final String[] bonusKeys;
+    private final String abilityDescriptionKey;
     private final String capeFile;
     private final int activeTicks;
     private final int cooldownTicks;
 
-    HexxitGearSet(String tooltipKey, String abilityKey, String capeFile, int activeTicks, int cooldownTicks) {
+    HexxitGearSet(String tooltipKey, String abilityKey, String[] bonusKeys,
+                  String abilityDescriptionKey, String capeFile,
+                  int activeTicks, int cooldownTicks) {
         this.tooltipKey = tooltipKey;
         this.abilityKey = abilityKey;
+        this.bonusKeys = bonusKeys;
+        this.abilityDescriptionKey = abilityDescriptionKey;
         this.capeFile = capeFile;
         this.activeTicks = activeTicks;
         this.cooldownTicks = cooldownTicks;
@@ -31,8 +57,16 @@ public enum HexxitGearSet {
         return tooltipKey;
     }
 
+    public String[] getBonusKeys() {
+        return bonusKeys;
+    }
+
     public String getAbilityKey() {
         return abilityKey;
+    }
+
+    public String getAbilityDescriptionKey() {
+        return abilityDescriptionKey;
     }
 
     public String getCapeFile() {

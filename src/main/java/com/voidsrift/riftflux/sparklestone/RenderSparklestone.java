@@ -1,6 +1,11 @@
 package com.voidsrift.riftflux.sparklestone;
 
+import com.gtnewhorizons.angelica.api.ThreadSafeISBRH;
 import com.voidsrift.riftflux.ModConfig;
+import com.voidsrift.riftflux.legendgear.client.ClientStarryBlockState;
+import com.voidsrift.riftflux.legendgear.client.StarryOverlayRenderer;
+import com.voidsrift.riftflux.util.RFBlockAccessWorldResolver;
+import com.voidsrift.riftflux.util.RFTessellatorCompat;
 import cpw.mods.fml.client.registry.ISimpleBlockRenderingHandler;
 import net.minecraft.block.Block;
 import net.minecraft.client.renderer.RenderBlocks;
@@ -8,14 +13,22 @@ import net.minecraft.client.renderer.Tessellator;
 import net.minecraft.util.IIcon;
 import net.minecraft.world.ChunkCoordIntPair;
 import net.minecraft.world.IBlockAccess;
+import net.minecraft.world.World;
 import org.lwjgl.opengl.GL11;
 
 import java.util.Random;
 
+@ThreadSafeISBRH(perThread = false)
 public class RenderSparklestone implements ISimpleBlockRenderingHandler {
     private static final double OVERLAY_OFFSET = 0.001D;
     private static final double OVERLAY_LAYER_OFFSET = 0.00025D;
     private static final int GLOW_PATTERN_COUNT = 8;
+    private static final ThreadLocal<RenderScratch> RENDER_SCRATCH = new ThreadLocal<RenderScratch>() {
+        @Override
+        protected RenderScratch initialValue() {
+            return new RenderScratch();
+        }
+    };
 
     private final int renderId;
 
@@ -28,17 +41,23 @@ public class RenderSparklestone implements ISimpleBlockRenderingHandler {
         GL11.glRotatef(90.0F, 0.0F, 1.0F, 0.0F);
         GL11.glTranslatef(-0.5F, -0.5F, -0.5F);
         this.renderInventoryCube(block, renderer, block.getIcon(0, 0), false);
+        int tint = StarryOverlayRenderer.getActiveInventorySparkleTint();
+        if (tint >= 0) {
+            GL11.glColor4f((tint >> 16 & 255) / 255.0F,
+                    (tint >> 8 & 255) / 255.0F, (tint & 255) / 255.0F, 1.0F);
+        }
         this.renderInventoryCube(
                 block,
                 renderer,
                 ((BlockSparklestone) block).getInventoryOverlayIcon(),
                 true
         );
+        GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
         GL11.glTranslatef(0.5F, 0.5F, 0.5F);
     }
 
     private void renderInventoryCube(Block block, RenderBlocks renderer, IIcon icon, boolean fullBright) {
-        Tessellator tessellator = Tessellator.instance;
+        Tessellator tessellator = RFTessellatorCompat.current();
 
         tessellator.startDrawingQuads();
         if (fullBright) tessellator.setBrightness(240);
@@ -92,16 +111,22 @@ public class RenderSparklestone implements ISimpleBlockRenderingHandler {
             return renderer.renderStandardBlock(block, x, y, z);
         }
 
-        Tessellator tessellator = Tessellator.instance;
+        Tessellator tessellator = RFTessellatorCompat.current();
         tessellator.setBrightness(240);
-        tessellator.setColorOpaque_F(1.0F, 1.0F, 1.0F);
+        World renderWorld = RFBlockAccessWorldResolver.resolve(world);
+        int tint = renderWorld != null && renderWorld.provider != null
+                ? ClientStarryBlockState.getSparkleTint(renderWorld.provider.dimensionId, x, y, z)
+                : ClientStarryBlockState.NO_TINT;
+        if (tint < 0) tessellator.setColorOpaque_F(1.0F, 1.0F, 1.0F);
+        else tessellator.setColorOpaque_F((tint >> 16 & 255) / 255.0F,
+                (tint >> 8 & 255) / 255.0F, (tint & 255) / 255.0F);
 
         int visualSeed = world.getBlockMetadata(x, y, z) & 15;
-        Random random = new Random(
-                ChunkCoordIntPair.chunkXZ2Int(x, z)
-                        ^ (long) y
-                        ^ (long) visualSeed * 0x9E3779B9L
-        );
+        RenderScratch scratch = RENDER_SCRATCH.get();
+        Random random = scratch.random;
+        random.setSeed(ChunkCoordIntPair.chunkXZ2Int(x, z)
+                ^ (long) y
+                ^ (long) visualSeed * 0x9E3779B9L);
         int rotation = ModConfig.randomizeSparklestoneRotationOnPlacement
                 ? visualSeed & 3
                 : 0;
@@ -109,7 +134,7 @@ public class RenderSparklestone implements ISimpleBlockRenderingHandler {
         if (ModConfig.sparklestoneMaxGlowLayers > layerCount) {
             layerCount += random.nextInt(ModConfig.sparklestoneMaxGlowLayers - layerCount + 1);
         }
-        int[] patterns = createShuffledPatterns(random);
+        int[] patterns = createShuffledPatterns(random, scratch.patterns);
 
         int oldEast = renderer.uvRotateEast;
         int oldWest = renderer.uvRotateWest;
@@ -144,11 +169,11 @@ public class RenderSparklestone implements ISimpleBlockRenderingHandler {
         renderer.uvRotateNorth = oldNorth;
         renderer.uvRotateTop = oldTop;
         renderer.uvRotateBottom = oldBottom;
+        tessellator.setColorOpaque_F(1.0F, 1.0F, 1.0F);
         return true;
     }
 
-    private static int[] createShuffledPatterns(Random random) {
-        int[] patterns = new int[GLOW_PATTERN_COUNT];
+    private static int[] createShuffledPatterns(Random random, int[] patterns) {
         for (int i = 0; i < patterns.length; ++i) {
             patterns[i] = i;
         }
@@ -159,6 +184,11 @@ public class RenderSparklestone implements ISimpleBlockRenderingHandler {
             patterns[swapIndex] = swap;
         }
         return patterns;
+    }
+
+    private static final class RenderScratch {
+        final Random random = new Random();
+        final int[] patterns = new int[GLOW_PATTERN_COUNT];
     }
 
     private void renderOverlayLayer(

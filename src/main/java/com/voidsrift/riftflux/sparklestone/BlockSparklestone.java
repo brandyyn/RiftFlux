@@ -24,7 +24,12 @@ public class BlockSparklestone extends Block {
     private final String textureName;
     private final IIcon[][][] overlayIcons = new IIcon[2][2][2];
     private IIcon inventoryOverlayIcon;
-    private int renderPass;
+    private final ThreadLocal<Integer> renderPass = new ThreadLocal<Integer>() {
+        @Override
+        protected Integer initialValue() {
+            return 0;
+        }
+    };
 
     public BlockSparklestone(String blockName, String textureName) {
         super(Material.rock);
@@ -109,7 +114,7 @@ public class BlockSparklestone extends Block {
     @Override
     @SideOnly(Side.CLIENT)
     public boolean canRenderInPass(int pass) {
-        this.renderPass = pass;
+        this.renderPass.set(pass);
         return pass <= 1;
     }
 
@@ -121,7 +126,7 @@ public class BlockSparklestone extends Block {
 
     @SideOnly(Side.CLIENT)
     public int getCurrentRenderPass() {
-        return this.renderPass;
+        return this.renderPass.get();
     }
 
     @Override

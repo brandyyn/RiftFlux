@@ -27,6 +27,7 @@ extends ModelBiped {
     ModelRenderer Shape9;
     ModelRenderer Shape10;
     ModelRenderer Shape11;
+    ModelRenderer Shape12;
 
     public ModelBerserkerArmor(float par1) {
         super(par1, 0.0f, 65, 64);
@@ -62,6 +63,12 @@ extends ModelBiped {
         this.Shape5.setTextureSize(65, 64);
         this.Shape5.mirror = true;
         this.setRotation(this.Shape5, 0.0f, 0.0f, 0.0f);
+        this.Shape12 = new ModelRenderer((ModelBase)this, 0, 36);
+        this.Shape12.addBox(-7.0f, -10.0f, 0.0f, 1, 3, 1, par1 / 2.0f);
+        this.Shape12.setRotationPoint(0.0f, 0.0f, 0.0f);
+        this.Shape12.setTextureSize(65, 64);
+        this.Shape12.mirror = true;
+        this.setRotation(this.Shape12, 0.0f, 0.0f, 0.0f);
         this.Shape6 = new ModelRenderer((ModelBase)this, 8, 39);
         this.Shape6.addBox(-1.0f, -3.0f, -2.5f, 5, 2, 5, par1);
         this.Shape6.setRotationPoint(0.0f, 0.0f, 0.0f);
@@ -109,6 +116,7 @@ extends ModelBiped {
         this.bipedHead.addChild(this.Shape3);
         this.bipedHead.addChild(this.Shape4);
         this.bipedHead.addChild(this.Shape5);
+        this.bipedHead.addChild(this.Shape12);
     }
 
     @Deprecated
@@ -128,7 +136,7 @@ extends ModelBiped {
     }
 
     public void showHorns(boolean show) {
-        this.Shape4.showModel = this.Shape5.showModel = show;
+        this.Shape4.showModel = this.Shape5.showModel = this.Shape12.showModel = show;
         this.Shape3.showModel = this.Shape5.showModel;
         this.Shape2.showModel = this.Shape5.showModel;
         this.Shape1.showModel = this.Shape5.showModel;
@@ -142,4 +150,3 @@ extends ModelBiped {
         this.Shape6.showModel = this.Shape11.showModel;
     }
 }
-

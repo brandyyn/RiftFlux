@@ -30,11 +30,17 @@ public class RFLateMixins implements ILateMixinLoader {
         if(loadedMods.contains("GeoStrata") && loadedMods.contains("DragonAPI")) {
             mixins.add("late.MixinGeoOptions");
             mixins.add("late.MixinRetroGenController");
+            if (ModConfig.disableGeoStrataArcticSpiresFreezing) {
+                mixins.add("late.geostrata.MixinGeoEvents_DisableArcticSpiresFreezing");
+            }
             mixins.add("late.geostrata.MixinBlockDecoGen_CrystalSpikeOrientation");
             mixins.add("late.geostrata.MixinMetadataItemBlock_DecoGenItems");
             if (FMLLaunchHandler.side() == Side.CLIENT) {
                 if (ModConfig.stabilizeGeoStrataDecoGenShapes) {
                     mixins.add("late.geostrata.MixinDecoGenRenderer_DeterministicShapes");
+                }
+                if (ModConfig.disableGeoStrataArcticSpiresFreezing) {
+                    mixins.add("late.geostrata.MixinGeoEvents_DisableArcticSpiresAirOverlay");
                 }
                 mixins.add("late.geostrata.MixinDecoGenRenderer_CrystalSpikeWater");
                 mixins.add("late.geostrata.MixinGeoClient_DecoGenItemRenderer");
@@ -143,6 +149,10 @@ public class RFLateMixins implements ILateMixinLoader {
             if (hasAnyMod(loadedMods, "OpenBlocks", "openblocks")) {
                 mixins.add("late.openblocks.MixinItemHangGlider_NoElytra");
             }
+        }
+        if (ModConfig.enableLushTreeCaves
+                && hasAnyMod(loadedMods, "etfuturum", "EtFuturum", "etfuturumrequiem", "EtFuturumRequiem")) {
+            mixins.add("late.etfuturum.MixinDeepslateOreRegistry_ProtectLushCaveWalls");
         }
 
         if (loadedMods.contains("ThermalDynamics") && ModConfig.disableThermalDynamicsFacades) {

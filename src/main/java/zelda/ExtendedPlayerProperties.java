@@ -15,6 +15,8 @@
 package zelda;
 
 import com.voidsrift.riftflux.util.ConfigResolver;
+import com.voidsrift.riftflux.net.sync.IPlayerSyncData;
+import com.voidsrift.riftflux.net.sync.PlayerSyncHelper;
 import java.util.LinkedHashSet;
 import java.util.Set;
 import net.minecraft.entity.Entity;
@@ -28,7 +30,7 @@ import net.minecraftforge.common.IExtendedEntityProperties;
 import zelda.Config;
 
 public class ExtendedPlayerProperties
-implements IExtendedEntityProperties {
+implements IExtendedEntityProperties, IPlayerSyncData {
     public static final String EXT_PROP_NAME = "RiftFluxZeldaExtendedPlayer";
     private static final String LEGACY_EXT_PROP_NAME = "ExtendedPlayer";
     private static final String PERSIST_TAG = "ForgeData";
@@ -38,12 +40,14 @@ implements IExtendedEntityProperties {
     private final EntityPlayer player;
     private double hearts;
     private boolean fresh;
+    private boolean clientHeartSyncReceived;
     private final Set<String> heartContainerKills;
 
     public ExtendedPlayerProperties(EntityPlayer player) {
         this.player = player;
         this.hearts = Config.STARTING_HEARTS;
         this.fresh = true;
+        this.clientHeartSyncReceived = false;
         this.heartContainerKills = new LinkedHashSet<String>();
     }
 
@@ -97,11 +101,15 @@ implements IExtendedEntityProperties {
         }
         this.hearts += 1.0;
         this.applyHearts(true);
+        PlayerSyncHelper.sync(this.player, this);
     }
 
     public void setBaseHearts(double hearts) {
         this.hearts = hearts;
         this.applyHearts(false);
+        if (this.player.worldObj != null && this.player.worldObj.isRemote) {
+            this.clientHeartSyncReceived = true;
+        }
         if (this.fresh) {
             this.fresh = false;
         }
@@ -117,6 +125,10 @@ implements IExtendedEntityProperties {
 
     public boolean isFresh() {
         return this.fresh;
+    }
+
+    public boolean hasReceivedClientHeartSync() {
+        return this.clientHeartSyncReceived;
     }
 
     public boolean hasKilledHeartContainerMob(String mobId) {
@@ -250,5 +262,26 @@ implements IExtendedEntityProperties {
                 this.heartContainerKills.add(normalizedEntry);
             }
         }
+    }
+
+    @Override
+    public String rf$getSyncKey() {
+        return EXT_PROP_NAME;
+    }
+
+    @Override
+    public void rf$writeSyncData(NBTTagCompound tag) {
+        tag.setDouble("Hearts", this.getMaxHearts());
+    }
+
+    @Override
+    public void rf$readSyncData(NBTTagCompound tag) {
+        if (tag == null || !tag.hasKey("Hearts")) {
+            return;
+        }
+        this.hearts = tag.getDouble("Hearts");
+        this.clampHearts();
+        this.fresh = false;
+        this.clientHeartSyncReceived = true;
     }
 }

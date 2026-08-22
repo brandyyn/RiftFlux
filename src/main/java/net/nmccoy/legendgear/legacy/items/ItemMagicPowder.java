@@ -138,6 +138,9 @@ public class ItemMagicPowder extends Item {
 
     @SubscribeEvent
     public void handleSprinkleOnEntity(EntityInteractEvent event) {
+        if (event.isCanceled()) {
+            return;
+        }
         ItemStack item = event.entityPlayer.getCurrentEquippedItem();
         if (item == null || item.getItem() != this) {
             return;

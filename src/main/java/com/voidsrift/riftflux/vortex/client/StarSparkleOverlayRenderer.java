@@ -1,0 +1,122 @@
+package com.voidsrift.riftflux.vortex.client;
+
+import com.voidsrift.riftflux.vortex.client.texture.StarmetalTexture;
+import com.voidsrift.riftflux.vortex.enchantment.StarSparkleContent;
+import cpw.mods.fml.common.eventhandler.SubscribeEvent;
+import cpw.mods.fml.relauncher.Side;
+import cpw.mods.fml.relauncher.SideOnly;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.ItemRenderer;
+import net.minecraft.client.renderer.Tessellator;
+import net.minecraft.client.renderer.entity.RenderItem;
+import net.minecraft.client.renderer.texture.TextureManager;
+import net.minecraft.client.renderer.texture.TextureMap;
+import net.minecraft.item.ItemStack;
+import net.minecraft.util.IIcon;
+import net.minecraftforge.client.event.TextureStitchEvent;
+import net.minecraftforge.common.MinecraftForge;
+import org.lwjgl.opengl.GL11;
+
+@SideOnly(Side.CLIENT)
+public final class StarSparkleOverlayRenderer {
+    private static final String OVERLAY_NAME = "riftflux:star_sparkle_overlay";
+    private static boolean bootstrapped;
+    private static volatile IIcon overlayIcon;
+
+    private StarSparkleOverlayRenderer() {
+    }
+
+    public static void bootstrap() {
+        if (bootstrapped) {
+            return;
+        }
+        bootstrapped = true;
+        MinecraftForge.EVENT_BUS.register(new StarSparkleOverlayRenderer());
+    }
+
+    @SubscribeEvent
+    public void registerOverlay(TextureStitchEvent.Pre event) {
+        if (event.map.getTextureType() == 1) {
+            overlayIcon = StarmetalTexture.registerOverlay(event.map, OVERLAY_NAME);
+        }
+    }
+
+    public static boolean hasOverlay(ItemStack stack) {
+        if (stack == null) {
+            return false;
+        }
+        IIcon baseIcon = stack.getIconIndex();
+        return overlayIcon != null
+                && StarSparkleContent.has(stack)
+                && baseIcon != null
+                && !StarmetalTexture.isCompositeIcon(baseIcon);
+    }
+
+    public static void renderInventoryOverlay(
+            RenderItem renderer,
+            TextureManager textureManager,
+            ItemStack stack,
+            int x,
+            int y
+    ) {
+        if (!hasOverlay(stack)) {
+            return;
+        }
+        textureManager.bindTexture(TextureMap.locationItemsTexture);
+        GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_COLOR_BUFFER_BIT | GL11.GL_DEPTH_BUFFER_BIT);
+        GL11.glDisable(GL11.GL_LIGHTING);
+        GL11.glDisable(GL11.GL_DEPTH_TEST);
+        GL11.glDisable(GL11.GL_ALPHA_TEST);
+        GL11.glDisable(GL11.GL_BLEND);
+        GL11.glColorMask(false, false, false, true);
+        GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
+        renderer.renderIcon(x, y, stack.getIconIndex(), 16, 16);
+        GL11.glColorMask(true, true, true, false);
+        GL11.glEnable(GL11.GL_BLEND);
+        GL11.glBlendFunc(GL11.GL_DST_ALPHA, GL11.GL_ONE);
+        renderer.renderIcon(x, y, overlayIcon, 16, 16);
+        GL11.glColorMask(true, true, true, true);
+        GL11.glPopAttrib();
+    }
+
+    public static void renderHeldOverlay(Tessellator tessellator, int width, int height, float thickness, ItemStack stack) {
+        if (!hasOverlay(stack)) {
+            return;
+        }
+        Minecraft.getMinecraft().getTextureManager().bindTexture(TextureMap.locationItemsTexture);
+        GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_COLOR_BUFFER_BIT | GL11.GL_DEPTH_BUFFER_BIT);
+        GL11.glDisable(GL11.GL_LIGHTING);
+        GL11.glDisable(GL11.GL_DEPTH_TEST);
+        GL11.glDisable(GL11.GL_ALPHA_TEST);
+        GL11.glDisable(GL11.GL_BLEND);
+        GL11.glColorMask(false, false, false, true);
+        GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
+        IIcon baseIcon = stack.getIconIndex();
+        ItemRenderer.renderItemIn2D(
+                tessellator,
+                baseIcon.getMinU(),
+                baseIcon.getMaxU(),
+                baseIcon.getMinV(),
+                baseIcon.getMaxV(),
+                width,
+                height,
+                thickness
+        );
+        GL11.glColorMask(true, true, true, false);
+        GL11.glEnable(GL11.GL_BLEND);
+        GL11.glBlendFunc(GL11.GL_DST_ALPHA, GL11.GL_ONE);
+        GL11.glDepthMask(false);
+        ItemRenderer.renderItemIn2D(
+                tessellator,
+                overlayIcon.getMinU(),
+                overlayIcon.getMaxU(),
+                overlayIcon.getMinV(),
+                overlayIcon.getMaxV(),
+                width,
+                height,
+                thickness
+        );
+        GL11.glColorMask(true, true, true, true);
+        GL11.glPopAttrib();
+    }
+}

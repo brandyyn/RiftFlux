@@ -21,8 +21,22 @@ public final class FurnitureRenderHelper {
                                        double x2,
                                        double y2,
                                        double z2) {
-        double[] bounds = fixRotation(blockMetadata & 3, x1, z1, x2, z2);
-        renderer.setRenderBounds(bounds[0], y1, bounds[1], bounds[2], y2, bounds[3]);
+        // Keep this hot render path allocation-free. fixRotation remains public
+        // for callers that need an array, but block rendering only needs the
+        // four transformed horizontal bounds.
+        switch (blockMetadata & 3) {
+            case 0:
+                renderer.setRenderBounds(1.0D - z2, y1, x1, 1.0D - z1, y2, x2);
+                return;
+            case 1:
+                renderer.setRenderBounds(1.0D - x2, y1, 1.0D - z2, 1.0D - x1, y2, 1.0D - z1);
+                return;
+            case 2:
+                renderer.setRenderBounds(z1, y1, 1.0D - x2, z2, y2, 1.0D - x1);
+                return;
+            default:
+                renderer.setRenderBounds(x1, y1, z1, x2, y2, z2);
+        }
     }
 
     public static void renderBlock(RenderBlocks renderer, Block block, int x, int y, int z) {

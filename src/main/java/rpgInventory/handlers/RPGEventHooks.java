@@ -133,13 +133,9 @@ public class RPGEventHooks {
     public void dropJewels(EntityPlayer player) {
         if (FMLCommonHandler.instance().getEffectiveSide().isServer()) {
             PlayerRpgInventory rpg = PlayerRpgInventory.get(player);
-            player.inventory.dropAllItems();
-            for (int var1 = 0; var1 < rpg.armorSlots.length; ++var1) {
-                if (rpg.getStackInSlot(var1) == null) continue;
-                player.inventory.setInventorySlotContents(player.inventory.getFirstEmptyStack(), rpg.getStackInSlot(var1));
-                rpg.setInventorySlotContents(var1, null);
+            if (rpg != null) {
+                rpg.dropJewels(player);
             }
-            player.inventory.dropAllItems();
         }
     }
 
@@ -214,7 +210,6 @@ public class RPGEventHooks {
         EntityPlayer p;
         if (evt.entityLiving instanceof EntityPlayer && (p = (EntityPlayer)evt.entityLiving) != null) {
             PlayerRpgInventory inv = PlayerRpgInventory.get(p);
-            PlayerRpgInventory.get((EntityPlayer)evt.entityLiving).markDirty();
             ItemStack neck = inv.getNecklace();
             ItemStack ringa = inv.getRing1();
             ItemStack ringb = inv.getRing2();

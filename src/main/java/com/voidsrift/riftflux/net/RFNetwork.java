@@ -5,6 +5,8 @@ import com.voidsrift.riftflux.combat.torohealth.net.MsgToroHealthDamage;
 import cpw.mods.fml.common.network.NetworkRegistry;
 import cpw.mods.fml.common.network.simpleimpl.SimpleNetworkWrapper;
 import cpw.mods.fml.relauncher.Side;
+import terraWorld.terraArts.Network.TAPacketHandler;
+import terraWorld.terraArts.Network.TAPacketIMSG;
 
 import java.lang.reflect.Method;
 
@@ -125,6 +127,14 @@ public final class RFNetwork {
 
         // Integrated Chronos effective calendar scale (ID 37)
         CH.registerMessage(MsgSyncChronosScale.Handler.class, MsgSyncChronosScale.class, 37, Side.CLIENT);
+
+        // Persistent animated stardust overlays (ID 38)
+        CH.registerMessage(MsgSyncStarryBlocks.Handler.class, MsgSyncStarryBlocks.class, 38, Side.CLIENT);
+
+        CH.registerMessage(TAPacketHandler.class, TAPacketIMSG.class, 39, Side.SERVER);
+
+        // Persistent Sparklestone overlays (ID 41)
+        CH.registerMessage(MsgSyncSparkleBlocks.Handler.class, MsgSyncSparkleBlocks.class, 41, Side.CLIENT);
 
     }
 }

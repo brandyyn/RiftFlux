@@ -4,6 +4,7 @@ import com.google.common.collect.ImmutableMap;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import gravestone.block.enums.EnumMemorials;
+import gravestone.block.GraveStoneMaterialHelper;
 import gravestone.models.block.ModelMemorial;
 import gravestone.models.block.memorials.ModelAngelStatueMemorial;
 import gravestone.models.block.memorials.ModelBurningStake;
@@ -19,6 +20,10 @@ import gravestone.models.block.memorials.ModelVillagerMemorial;
 import gravestone.tileentity.TileEntityGSMemorial;
 import java.util.Map;
 import net.minecraft.tileentity.TileEntity;
+import net.minecraft.block.Block;
+import net.minecraft.item.ItemStack;
+import net.minecraft.util.IIcon;
+import net.minecraft.util.ResourceLocation;
 import org.lwjgl.opengl.GL11;
 
 @SideOnly(Side.CLIENT)
@@ -36,6 +41,7 @@ public class TileEntityGSMemorialRenderer extends TileEntityGSRenderer {
    public static ModelMemorial burningStake = new ModelBurningStake();
    private final Map<EnumMemorials, ModelMemorial> MODELS_MAP = ImmutableMap.<EnumMemorials, ModelMemorial>builder().put(EnumMemorials.STONE_CROSS, cross).put(EnumMemorials.QUARTZ_OBELISK, obelisk).put(EnumMemorials.STONE_STEVE_STATUE, steveStatue).put(EnumMemorials.STONE_VILLAGER_STATUE, villagerStatue).put(EnumMemorials.STONE_ANGEL_STATUE, angelStatue).put(EnumMemorials.STONE_DOG_STATUE, dogStatue).put(EnumMemorials.STONE_CAT_STATUE, catStatue).put(EnumMemorials.STONE_CREEPER_STATUE, creeperStatue).put(EnumMemorials.WOODEN_CROSS, cross).put(EnumMemorials.SANDSTONE_CROSS, cross).put(EnumMemorials.MOSSY_CROSS, cross).put(EnumMemorials.IRON_CROSS, cross).put(EnumMemorials.GOLDEN_CROSS, cross).put(EnumMemorials.DIAMOND_CROSS, cross).put(EnumMemorials.EMERALD_CROSS, cross).put(EnumMemorials.LAPIS_CROSS, cross).put(EnumMemorials.REDSTONE_CROSS, cross).put(EnumMemorials.OBSIDIAN_CROSS, cross).put(EnumMemorials.QUARTZ_CROSS, cross).put(EnumMemorials.ICE_CROSS, cross).put(EnumMemorials.WOODEN_OBELISK, obelisk).put(EnumMemorials.SANDSTONE_OBELISK, obelisk).put(EnumMemorials.STONE_OBELISK, obelisk).put(EnumMemorials.MOSSY_OBELISK, obelisk).put(EnumMemorials.IRON_OBELISK, obelisk).put(EnumMemorials.GOLDEN_OBELISK, obelisk).put(EnumMemorials.DIAMOND_OBELISK, obelisk).put(EnumMemorials.EMERALD_OBELISK, obelisk).put(EnumMemorials.LAPIS_OBELISK, obelisk).put(EnumMemorials.REDSTONE_OBELISK, obelisk).put(EnumMemorials.OBSIDIAN_OBELISK, obelisk).put(EnumMemorials.ICE_OBELISK, obelisk).put(EnumMemorials.WOODEN_STEVE_STATUE, steveStatue).put(EnumMemorials.SANDSTONE_STEVE_STATUE, steveStatue).put(EnumMemorials.MOSSY_STEVE_STATUE, steveStatue).put(EnumMemorials.IRON_STEVE_STATUE, steveStatue).put(EnumMemorials.GOLDEN_STEVE_STATUE, steveStatue).put(EnumMemorials.DIAMOND_STEVE_STATUE, steveStatue).put(EnumMemorials.EMERALD_STEVE_STATUE, steveStatue).put(EnumMemorials.LAPIS_STEVE_STATUE, steveStatue).put(EnumMemorials.REDSTONE_STEVE_STATUE, steveStatue).put(EnumMemorials.OBSIDIAN_STEVE_STATUE, steveStatue).put(EnumMemorials.QUARTZ_STEVE_STATUE, steveStatue).put(EnumMemorials.ICE_STEVE_STATUE, steveStatue).put(EnumMemorials.WOODEN_VILLAGER_STATUE, villagerStatue).put(EnumMemorials.SANDSTONE_VILLAGER_STATUE, villagerStatue).put(EnumMemorials.MOSSY_VILLAGER_STATUE, villagerStatue).put(EnumMemorials.IRON_VILLAGER_STATUE, villagerStatue).put(EnumMemorials.GOLDEN_VILLAGER_STATUE, villagerStatue).put(EnumMemorials.DIAMOND_VILLAGER_STATUE, villagerStatue).put(EnumMemorials.EMERALD_VILLAGER_STATUE, villagerStatue).put(EnumMemorials.LAPIS_VILLAGER_STATUE, villagerStatue).put(EnumMemorials.REDSTONE_VILLAGER_STATUE, villagerStatue).put(EnumMemorials.OBSIDIAN_VILLAGER_STATUE, villagerStatue).put(EnumMemorials.QUARTZ_VILLAGER_STATUE, villagerStatue).put(EnumMemorials.ICE_VILLAGER_STATUE, villagerStatue).put(EnumMemorials.WOODEN_ANGEL_STATUE, angelStatue).put(EnumMemorials.SANDSTONE_ANGEL_STATUE, angelStatue).put(EnumMemorials.MOSSY_ANGEL_STATUE, angelStatue).put(EnumMemorials.IRON_ANGEL_STATUE, angelStatue).put(EnumMemorials.GOLDEN_ANGEL_STATUE, angelStatue).put(EnumMemorials.DIAMOND_ANGEL_STATUE, angelStatue).put(EnumMemorials.EMERALD_ANGEL_STATUE, angelStatue).put(EnumMemorials.LAPIS_ANGEL_STATUE, angelStatue).put(EnumMemorials.REDSTONE_ANGEL_STATUE, angelStatue).put(EnumMemorials.OBSIDIAN_ANGEL_STATUE, angelStatue).put(EnumMemorials.QUARTZ_ANGEL_STATUE, angelStatue).put(EnumMemorials.ICE_ANGEL_STATUE, angelStatue).put(EnumMemorials.WOODEN_DOG_STATUE, dogStatue).put(EnumMemorials.SANDSTONE_DOG_STATUE, dogStatue).put(EnumMemorials.MOSSY_DOG_STATUE, dogStatue).put(EnumMemorials.IRON_DOG_STATUE, dogStatue).put(EnumMemorials.GOLDEN_DOG_STATUE, dogStatue).put(EnumMemorials.DIAMOND_DOG_STATUE, dogStatue).put(EnumMemorials.EMERALD_DOG_STATUE, dogStatue).put(EnumMemorials.LAPIS_DOG_STATUE, dogStatue).put(EnumMemorials.REDSTONE_DOG_STATUE, dogStatue).put(EnumMemorials.OBSIDIAN_DOG_STATUE, dogStatue).put(EnumMemorials.QUARTZ_DOG_STATUE, dogStatue).put(EnumMemorials.ICE_DOG_STATUE, dogStatue).put(EnumMemorials.WOODEN_CAT_STATUE, catStatue).put(EnumMemorials.SANDSTONE_CAT_STATUE, catStatue).put(EnumMemorials.MOSSY_CAT_STATUE, catStatue).put(EnumMemorials.IRON_CAT_STATUE, catStatue).put(EnumMemorials.GOLDEN_CAT_STATUE, catStatue).put(EnumMemorials.DIAMOND_CAT_STATUE, catStatue).put(EnumMemorials.EMERALD_CAT_STATUE, catStatue).put(EnumMemorials.LAPIS_CAT_STATUE, catStatue).put(EnumMemorials.REDSTONE_CAT_STATUE, catStatue).put(EnumMemorials.OBSIDIAN_CAT_STATUE, catStatue).put(EnumMemorials.QUARTZ_CAT_STATUE, catStatue).put(EnumMemorials.ICE_CAT_STATUE, catStatue).put(EnumMemorials.WOODEN_CREEPER_STATUE, creeperStatue).put(EnumMemorials.SANDSTONE_CREEPER_STATUE, creeperStatue).put(EnumMemorials.MOSSY_CREEPER_STATUE, creeperStatue).put(EnumMemorials.IRON_CREEPER_STATUE, creeperStatue).put(EnumMemorials.GOLDEN_CREEPER_STATUE, creeperStatue).put(EnumMemorials.DIAMOND_CREEPER_STATUE, creeperStatue).put(EnumMemorials.EMERALD_CREEPER_STATUE, creeperStatue).put(EnumMemorials.LAPIS_CREEPER_STATUE, creeperStatue).put(EnumMemorials.REDSTONE_CREEPER_STATUE, creeperStatue).put(EnumMemorials.OBSIDIAN_CREEPER_STATUE, creeperStatue).put(EnumMemorials.QUARTZ_CREEPER_STATUE, creeperStatue).put(EnumMemorials.ICE_CREEPER_STATUE, creeperStatue).put(EnumMemorials.GIBBET, gibbet).put(EnumMemorials.STOCKS, stocks).put(EnumMemorials.BURNING_STAKE, burningStake).build();
    public static TileEntityGSMemorialRenderer instance;
+   private static boolean materialTextureActive;
 
    public TileEntityGSMemorialRenderer() {
       instance = this;
@@ -51,7 +57,14 @@ public class TileEntityGSMemorialRenderer extends TileEntityGSRenderer {
          meta = 0;
       }
 
-      this.bindTextureByName(memorialType.getTexture());
+      IIcon materialIcon = supportsMaterialTexture(memorialType) ? getMaterialIcon(tileEntity) : null;
+      ResourceLocation materialTexture = materialIcon == null ? null : GraveStoneMaterialTexture.getTexture(materialIcon);
+      ModelMemorial model = this.MODELS_MAP.get(memorialType);
+      if (materialTexture == null) {
+         this.bindTextureByName(memorialType.getTexture());
+      } else {
+         this.bindTextureByName(materialTexture);
+      }
       GL11.glPushMatrix();
       if (tileEntity.getWorldObj() != null) {
          GL11.glTranslatef((float)x + 0.5F, (float)y + 1.5F, (float)z + 0.5F);
@@ -107,53 +120,132 @@ public class TileEntityGSMemorialRenderer extends TileEntityGSRenderer {
          GL11.glRotatef(270.0F, 0.0F, 1.0F, 0.0F);
       }
 
-      ModelMemorial model = this.MODELS_MAP.get(memorialType);
-      model.setPedestalTexture(memorialType.getPedestalTexture());
-      switch(memorialType) {
-      case WOODEN_CREEPER_STATUE:
-      case SANDSTONE_CREEPER_STATUE:
-      case STONE_CREEPER_STATUE:
-      case MOSSY_CREEPER_STATUE:
-      case IRON_CREEPER_STATUE:
-      case GOLDEN_CREEPER_STATUE:
-      case DIAMOND_CREEPER_STATUE:
-      case EMERALD_CREEPER_STATUE:
-      case LAPIS_CREEPER_STATUE:
-      case REDSTONE_CREEPER_STATUE:
-      case OBSIDIAN_CREEPER_STATUE:
-      case QUARTZ_CREEPER_STATUE:
-      case ICE_CREEPER_STATUE:
-         model.customRender(tileEntity.isEnchanted());
-         break;
-      case WOODEN_STEVE_STATUE:
-      case SANDSTONE_STEVE_STATUE:
-      case STONE_STEVE_STATUE:
-      case MOSSY_STEVE_STATUE:
-      case IRON_STEVE_STATUE:
-      case GOLDEN_STEVE_STATUE:
-      case DIAMOND_STEVE_STATUE:
-      case EMERALD_STEVE_STATUE:
-      case LAPIS_STEVE_STATUE:
-      case REDSTONE_STEVE_STATUE:
-      case OBSIDIAN_STEVE_STATUE:
-      case QUARTZ_STEVE_STATUE:
-      case ICE_STEVE_STATUE:
-         model.customRender(memorialType, tileEntity.isEnchanted());
-         break;
+      if (materialTexture != null) {
+         GraveStoneMaterialTexture.begin(getMaterialTextureWidth(memorialType, model),
+                 getMaterialTextureHeight(memorialType, model));
+         materialTextureActive = true;
+      }
+      try {
+         model.setPedestalTexture(memorialType.getPedestalTexture());
+         switch(memorialType) {
+         case WOODEN_CREEPER_STATUE:
+         case SANDSTONE_CREEPER_STATUE:
+         case STONE_CREEPER_STATUE:
+         case MOSSY_CREEPER_STATUE:
+         case IRON_CREEPER_STATUE:
+         case GOLDEN_CREEPER_STATUE:
+         case DIAMOND_CREEPER_STATUE:
+         case EMERALD_CREEPER_STATUE:
+         case LAPIS_CREEPER_STATUE:
+         case REDSTONE_CREEPER_STATUE:
+         case OBSIDIAN_CREEPER_STATUE:
+         case QUARTZ_CREEPER_STATUE:
+         case ICE_CREEPER_STATUE:
+            model.customRender(tileEntity.isEnchanted());
+            break;
+         case WOODEN_STEVE_STATUE:
+         case SANDSTONE_STEVE_STATUE:
+         case STONE_STEVE_STATUE:
+         case MOSSY_STEVE_STATUE:
+         case IRON_STEVE_STATUE:
+         case GOLDEN_STEVE_STATUE:
+         case DIAMOND_STEVE_STATUE:
+         case EMERALD_STEVE_STATUE:
+         case LAPIS_STEVE_STATUE:
+         case REDSTONE_STEVE_STATUE:
+         case OBSIDIAN_STEVE_STATUE:
+         case QUARTZ_STEVE_STATUE:
+         case ICE_STEVE_STATUE:
+            model.customRender(memorialType, tileEntity.isEnchanted());
+            break;
+         case GIBBET:
+         case STOCKS:
+         case BURNING_STAKE:
+            model.customRender(memorialType, tileEntity.getHangedMob(), tileEntity.getHangedVillagerProfession());
+            break;
+         default:
+            if (tileEntity.isEnchanted()) {
+               model.renderEnchanted();
+            } else {
+               model.renderAll();
+            }
+         }
+      } finally {
+         materialTextureActive = false;
+         if (materialTexture != null) {
+            GraveStoneMaterialTexture.end();
+         }
+         GL11.glPopMatrix();
+      }
+   }
+
+   public static boolean isMaterialTextureActive() {
+      return materialTextureActive;
+   }
+
+   private static boolean supportsMaterialTexture(EnumMemorials type) {
+      switch (type) {
       case GIBBET:
       case STOCKS:
       case BURNING_STAKE:
-         model.customRender(memorialType, tileEntity.getHangedMob(), tileEntity.getHangedVillagerProfession());
-         break;
+         return false;
       default:
-         if (tileEntity.isEnchanted()) {
-            model.renderEnchanted();
-         } else {
-            model.renderAll();
-         }
+         return true;
       }
+   }
 
-      GL11.glPopMatrix();
+   private static IIcon getMaterialIcon(TileEntityGSMemorial tileEntity) {
+      ItemStack material = GraveStoneMaterialHelper.getMaterial(tileEntity);
+      if (!GraveStoneMaterialHelper.isOrdinaryBlockMaterial(material)
+              || GraveStoneMaterialHelper.isBuiltInMemorialMaterial(tileEntity.getMemorialType(), material)) {
+         return null;
+      }
+      Block block = Block.getBlockFromItem(material.getItem());
+      return block.getIcon(2, material.getItemDamage());
+   }
+
+   private static int getMaterialTextureWidth(EnumMemorials type, ModelMemorial model) {
+      switch (type) {
+      case WOODEN_CROSS:
+      case SANDSTONE_CROSS:
+      case STONE_CROSS:
+      case MOSSY_CROSS:
+      case IRON_CROSS:
+      case GOLDEN_CROSS:
+      case DIAMOND_CROSS:
+      case EMERALD_CROSS:
+      case LAPIS_CROSS:
+      case REDSTONE_CROSS:
+      case OBSIDIAN_CROSS:
+      case QUARTZ_CROSS:
+      case ICE_CROSS:
+         // ModelMemorialCross uses 64x32 texture coordinates for each part,
+         // even though its native texture sheet is 256x128.
+         return 64;
+      default:
+         return model.textureWidth;
+      }
+   }
+
+   private static int getMaterialTextureHeight(EnumMemorials type, ModelMemorial model) {
+      switch (type) {
+      case WOODEN_CROSS:
+      case SANDSTONE_CROSS:
+      case STONE_CROSS:
+      case MOSSY_CROSS:
+      case IRON_CROSS:
+      case GOLDEN_CROSS:
+      case DIAMOND_CROSS:
+      case EMERALD_CROSS:
+      case LAPIS_CROSS:
+      case REDSTONE_CROSS:
+      case OBSIDIAN_CROSS:
+      case QUARTZ_CROSS:
+      case ICE_CROSS:
+         return 32;
+      default:
+         return model.textureHeight;
+      }
    }
 
    private static int getMemorialDirection(int meta) {

@@ -1,9 +1,11 @@
 package com.voidsrift.riftflux.offlawn.client;
 
+import com.gtnewhorizons.angelica.api.ThreadSafeISBRH;
 import com.voidsrift.riftflux.ModConfig;
 import com.voidsrift.riftflux.offlawn.OffLawnRenderIds;
 import com.voidsrift.riftflux.util.RFBlockAccessWorldResolver;
 import com.voidsrift.riftflux.util.RFPlantContext;
+import com.voidsrift.riftflux.util.RFTessellatorCompat;
 import cpw.mods.fml.client.registry.ISimpleBlockRenderingHandler;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockDoublePlant;
@@ -13,6 +15,7 @@ import net.minecraft.util.IIcon;
 import net.minecraft.world.IBlockAccess;
 import net.minecraft.world.World;
 
+@ThreadSafeISBRH(perThread = false)
 public class RenderOffLawnSunflowerBush implements ISimpleBlockRenderingHandler {
     @Override
     public void renderInventoryBlock(Block block, int metadata, int modelId, RenderBlocks renderer) {
@@ -23,7 +26,7 @@ public class RenderOffLawnSunflowerBush implements ISimpleBlockRenderingHandler 
         if (modelId != OffLawnRenderIds.sunflowerBushRenderId) {
             return false;
         }
-        Tessellator tessellator = Tessellator.instance;
+        Tessellator tessellator = RFTessellatorCompat.current();
         int brightness = block.getMixedBrightnessForBlock(world, x, y, z);
         int color = block.colorMultiplier(world, x, y, z);
         float red = ((color >> 16) & 255) / 255.0F;

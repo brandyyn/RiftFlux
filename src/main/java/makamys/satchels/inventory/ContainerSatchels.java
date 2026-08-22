@@ -65,8 +65,13 @@ public class ContainerSatchels extends ContainerPlayerExtended {
         EntityPropertiesSatchels satchelProps = getSatchelProps();
         
         if(enableExtra) {
-            List<Slot> moddedSlots = inventorySlots.size() > 45 ? new ArrayList<>(inventorySlots.subList(45, inventorySlots.size())) : new ArrayList<>();
-            inventorySlots.removeAll(moddedSlots);
+            List<Slot> moddedSlots = new ArrayList<>();
+            List<ItemStack> moddedSlotStacks = new ArrayList<>();
+            for (int i = inventorySlots.size() - 1; i >= 45; i--) {
+                moddedSlots.add(0, (Slot) inventorySlots.remove(i));
+                moddedSlotStacks.add(0, i < inventoryItemStacks.size()
+                        ? (ItemStack) inventoryItemStacks.remove(i) : null);
+            }
             // we move modded slots (e.g. TrashSlot) after ours, to keep our slot number always the same
             
             int bottomY = 138-18;
@@ -115,6 +120,7 @@ public class ContainerSatchels extends ContainerPlayerExtended {
             }
             
             inventorySlots.addAll(moddedSlots);
+            inventoryItemStacks.addAll(moddedSlotStacks);
         }
         
         for(Object slotObj : this.inventorySlots) {

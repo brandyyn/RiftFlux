@@ -1,6 +1,10 @@
 package com.voidsrift.riftflux.invasion.wyrm;
 
+import com.voidsrift.riftflux.ModConfig;
+import com.voidsrift.riftflux.pets.PetRosterService;
+import com.voidsrift.riftflux.util.CaseInsensitiveString;
 import java.util.List;
+import java.util.UUID;
 import cpw.mods.fml.common.registry.IEntityAdditionalSpawnData;
 import io.netty.buffer.ByteBuf;
 import it.unimi.dsi.fastutil.ints.Int2IntMap;
@@ -8,10 +12,10 @@ import it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap;
 import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 import it.unimi.dsi.fastutil.objects.ObjectIterator;
 import net.minecraft.entity.Entity;
+import net.minecraft.entity.EntityList;
 import net.minecraft.entity.EntityLiving;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.SharedMonsterAttributes;
-import net.minecraft.entity.passive.EntityTameable;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.network.play.server.S18PacketEntityTeleport;
@@ -59,6 +63,7 @@ implements IEntityAdditionalSpawnData {
     public int launchTicks = 0;
     private static final int DEATH_TICKS_PER_SEG = 3;
     private int scheduledDeathTick = -1;
+    private UUID shooterUuid;
 
     public int getSegNumber() {
         return this.segNumber;
@@ -66,6 +71,10 @@ implements IEntityAdditionalSpawnData {
 
     public void initSegNumber(int n) {
         this.segNumber = n;
+    }
+
+    public void setShooter(EntityPlayer shooter) {
+        this.shooterUuid = shooter.getUniqueID();
     }
 
     public EntityMiniWorm(World world) {
@@ -297,6 +306,7 @@ implements IEntityAdditionalSpawnData {
                 this.child = new EntityMiniWorm(this.worldObj);
                 this.child.initSegNumber(this.segNumber + 1);
                 this.child.headEntityId = this.segNumber == 0 ? this.getEntityId() : this.headEntityId;
+                this.child.shooterUuid = this.shooterUuid;
                 for (int i = 0; i < 6; ++i) {
                     this.child.positions[i] = Vec3.createVectorHelper(spawnPos.xCoord, spawnPos.yCoord, spawnPos.zCoord);
                 }
@@ -383,7 +393,6 @@ implements IEntityAdditionalSpawnData {
     }
 
     private boolean isValidTarget(Entity e) {
-        EntityTameable tameable;
         if (!(e instanceof EntityLivingBase)) {
             return false;
         }
@@ -396,7 +405,40 @@ implements IEntityAdditionalSpawnData {
         if (e instanceof EntityMiniWorm) {
             return false;
         }
-        return !(e instanceof EntityTameable) || !(tameable = (EntityTameable)e).isTamed();
+        return !this.isProtectedOwnedPet((EntityLivingBase)e);
+    }
+
+    private boolean isProtectedOwnedPet(EntityLivingBase entity) {
+        if (!PetRosterService.isOwnedPet(entity)) {
+            return false;
+        }
+        if (matchesEntityFilter(entity, ModConfig.invasionVoidSpitPetProtectionBlacklist)) {
+            return false;
+        }
+        if (ModConfig.invasionVoidSpitPetProtectionWhitelist.length > 0
+                && !matchesEntityFilter(entity, ModConfig.invasionVoidSpitPetProtectionWhitelist)) {
+            return false;
+        }
+        if (ModConfig.invasionVoidSpitIgnoresAllOwnedPets) {
+            return true;
+        }
+        return ModConfig.invasionVoidSpitIgnoresOwnerPets
+                && this.shooterUuid != null
+                && this.shooterUuid.equals(PetRosterService.getOwnerUuid(entity));
+    }
+
+    private static boolean matchesEntityFilter(Entity entity, String[] entries) {
+        String registeredId = EntityList.getEntityString(entity);
+        String simpleClassName = entity.getClass().getSimpleName();
+        String fullClassName = entity.getClass().getName();
+        for (String entry : entries) {
+            if (CaseInsensitiveString.equals(entry, registeredId)
+                    || CaseInsensitiveString.equals(entry, simpleClassName)
+                    || CaseInsensitiveString.equals(entry, fullClassName)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     @Override
@@ -450,6 +492,9 @@ implements IEntityAdditionalSpawnData {
         tag.setFloat("contactDamage", this.contactDamage);
         tag.setInteger("pierceCount", this.pierceCount);
         tag.setDouble("horizAngle", this.horizAngle);
+        if (this.shooterUuid != null) {
+            tag.setString("shooterUuid", this.shooterUuid.toString());
+        }
         if (this.velocity != null) {
             tag.setDouble("velX", this.velocity.xCoord);
             tag.setDouble("velY", this.velocity.yCoord);
@@ -467,6 +512,13 @@ implements IEntityAdditionalSpawnData {
         this.contactDamage = tag.getFloat("contactDamage");
         this.pierceCount = tag.getInteger("pierceCount");
         this.horizAngle = tag.getDouble("horizAngle");
+        if (tag.hasKey("shooterUuid")) {
+            try {
+                this.shooterUuid = UUID.fromString(tag.getString("shooterUuid"));
+            } catch (IllegalArgumentException ignored) {
+                this.shooterUuid = null;
+            }
+        }
         if (tag.hasKey("velX")) {
             this.velocity = Vec3.createVectorHelper(tag.getDouble("velX"), tag.getDouble("velY"), tag.getDouble("velZ"));
         }

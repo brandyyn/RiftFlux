@@ -80,12 +80,14 @@ public final class MsgPetRosterAction implements IMessage {
             }
             switch (message.action) {
                 case SUMMON:
-                    ItemPetOcarina.playTeleportSound(player);
-                    PetRosterService.summon(player, entry);
+                    if (PetRosterService.summon(player, entry) == PetRosterService.TeleportResult.SUCCESS) {
+                        ItemPetOcarina.playTeleportSound(player);
+                    }
                     break;
                 case SEND_HOME:
-                    ItemPetOcarina.playTeleportSound(player);
-                    PetRosterService.sendHome(player, entry);
+                    if (PetRosterService.sendHome(player, entry) == PetRosterService.TeleportResult.SUCCESS) {
+                        ItemPetOcarina.playTeleportSound(player);
+                    }
                     break;
                 case SET_MODE:
                     PetRosterService.setMode(player, entry, PetBehaviorMode.fromOrdinal(message.value));

@@ -6,11 +6,10 @@ import net.minecraft.init.Blocks;
 import net.minecraft.util.IIcon;
 import net.minecraft.world.IBlockAccess;
 
-import java.lang.reflect.Method;
-import java.util.HashMap;
-import java.util.IdentityHashMap;
 import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentMap;
 
 public final class FenceRenderSupport {
     private static final String ETF_WOOD_FENCE = "ganymedes01.etfuturum.blocks.BlockWoodFence";
@@ -25,15 +24,15 @@ public final class FenceRenderSupport {
     private static final String NETHERLICIOUS_FUNGI_LOGS_2 = "DelirusCrux.Netherlicious.Common.Blocks.FungiLogs2";
     private static final String FORESTRY_ARB_FENCE = "forestry.arboriculture.blocks.BlockArbFence";
 
-    private static final Map<Block, FenceStyle> STYLE_CACHE = new IdentityHashMap<Block, FenceStyle>();
-    private static final Map<String, Block> BLOCK_CACHE = new HashMap<String, Block>();
-
-    private static boolean forestryReflectionResolved;
-    private static Method forestryGetWoodTile;
-    private static Method forestryGetWoodType;
-    private static Method forestryGetBarkIcon;
-    private static Method forestryGetPlankIcon;
-    private static Object[] forestryWoodTypes;
+    private static final ConcurrentMap<Block, FenceStyle> STYLE_CACHE =
+            new ConcurrentHashMap<Block, FenceStyle>();
+    private static final Map<String, Block> BLOCK_CACHE = new ConcurrentHashMap<String, Block>();
+    private static final ThreadLocal<FenceRenderTextures> TEXTURE_RESULT = new ThreadLocal<FenceRenderTextures>() {
+        @Override
+        protected FenceRenderTextures initialValue() {
+            return new FenceRenderTextures();
+        }
+    };
 
     private FenceRenderSupport() {
     }
@@ -55,7 +54,7 @@ public final class FenceRenderSupport {
             return null;
         }
 
-        return new FenceRenderTextures(railIcon, postIcon);
+        return TEXTURE_RESULT.get().set(railIcon, postIcon);
     }
 
     public static FenceRenderTextures getItemTextures(BlockFence fence, int metadata) {
@@ -70,7 +69,7 @@ public final class FenceRenderSupport {
             return null;
         }
 
-        return new FenceRenderTextures(railIcon, postIcon);
+        return TEXTURE_RESULT.get().set(railIcon, postIcon);
     }
 
     private static IIcon getItemRailIcon(FenceStyle style, BlockFence fence, int metadata) {
@@ -171,13 +170,16 @@ public final class FenceRenderSupport {
             return null;
         }
 
-        if (STYLE_CACHE.containsKey(block)) {
-            return STYLE_CACHE.get(block);
+        FenceStyle cached = STYLE_CACHE.get(block);
+        if (cached != null) {
+            return cached == FenceStyle.UNSUPPORTED ? null : cached;
         }
 
         FenceStyle resolved = resolveStyle(block);
-        STYLE_CACHE.put(block, resolved);
-        return resolved;
+        FenceStyle stored = resolved == null ? FenceStyle.UNSUPPORTED : resolved;
+        FenceStyle raced = STYLE_CACHE.putIfAbsent(block, stored);
+        FenceStyle result = raced == null ? stored : raced;
+        return result == FenceStyle.UNSUPPORTED ? null : result;
     }
 
     private static FenceStyle resolveStyle(Block block) {
@@ -226,8 +228,9 @@ public final class FenceRenderSupport {
 
     private static Block findFirstBlockByClassName(String className) {
         String cacheKey = className + "#*";
-        if (BLOCK_CACHE.containsKey(cacheKey)) {
-            return BLOCK_CACHE.get(cacheKey);
+        Block cached = BLOCK_CACHE.get(cacheKey);
+        if (cached != null) {
+            return cached == Blocks.air ? null : cached;
         }
 
         for (Object obj : Block.blockRegistry) {
@@ -236,19 +239,20 @@ public final class FenceRenderSupport {
             }
             Block block = (Block) obj;
             if (className.equals(block.getClass().getName())) {
-                BLOCK_CACHE.put(cacheKey, block);
-                return block;
+                Block raced = BLOCK_CACHE.putIfAbsent(cacheKey, block);
+                return raced == null ? block : raced;
             }
         }
 
-        BLOCK_CACHE.put(cacheKey, null);
+        BLOCK_CACHE.putIfAbsent(cacheKey, Blocks.air);
         return null;
     }
 
     private static Block findBlockByClassAndName(String className, String normalizedName) {
         String cacheKey = className + "#" + normalizedName;
-        if (BLOCK_CACHE.containsKey(cacheKey)) {
-            return BLOCK_CACHE.get(cacheKey);
+        Block cached = BLOCK_CACHE.get(cacheKey);
+        if (cached != null) {
+            return cached == Blocks.air ? null : cached;
         }
 
         for (Object obj : Block.blockRegistry) {
@@ -262,11 +266,11 @@ public final class FenceRenderSupport {
             if (!normalizedName.equals(normalizeName(block.getUnlocalizedName()))) {
                 continue;
             }
-            BLOCK_CACHE.put(cacheKey, block);
-            return block;
+            Block raced = BLOCK_CACHE.putIfAbsent(cacheKey, block);
+            return raced == null ? block : raced;
         }
 
-        BLOCK_CACHE.put(cacheKey, null);
+        BLOCK_CACHE.putIfAbsent(cacheKey, Blocks.air);
         return null;
     }
 
@@ -306,90 +310,24 @@ public final class FenceRenderSupport {
         if (woodType == null) {
             return fallback;
         }
-
-        ensureForestryReflection();
-        if (forestryGetBarkIcon == null) {
-            return fallback;
-        }
-
-        try {
-            Object icon = forestryGetBarkIcon.invoke(null, woodType);
-            return icon instanceof IIcon ? (IIcon) icon : fallback;
-        } catch (Throwable ignored) {
-            return fallback;
-        }
+        IIcon icon = ForestryFenceCompat.getBarkIcon(woodType);
+        return icon == null ? fallback : icon;
     }
 
     private static IIcon getForestryPlankIcon(Object woodType, IIcon fallback) {
         if (woodType == null) {
             return fallback;
         }
-
-        ensureForestryReflection();
-        if (forestryGetPlankIcon == null) {
-            return fallback;
-        }
-
-        try {
-            Object icon = forestryGetPlankIcon.invoke(null, woodType);
-            return icon instanceof IIcon ? (IIcon) icon : fallback;
-        } catch (Throwable ignored) {
-            return fallback;
-        }
+        IIcon icon = ForestryFenceCompat.getPlankIcon(woodType);
+        return icon == null ? fallback : icon;
     }
 
     private static Object getForestryWoodType(IBlockAccess blockAccess, int x, int y, int z) {
-        ensureForestryReflection();
-        if (forestryGetWoodTile == null || forestryGetWoodType == null) {
-            return null;
-        }
-
-        try {
-            Object tile = forestryGetWoodTile.invoke(null, blockAccess, Integer.valueOf(x), Integer.valueOf(y), Integer.valueOf(z));
-            if (tile == null) {
-                return null;
-            }
-            return forestryGetWoodType.invoke(tile);
-        } catch (Throwable ignored) {
-            return null;
-        }
+        return ForestryFenceCompat.getWoodType(blockAccess, x, y, z);
     }
 
     private static Object getForestryWoodType(int metadata) {
-        ensureForestryReflection();
-        if (forestryWoodTypes == null || forestryWoodTypes.length == 0) {
-            return null;
-        }
-
-        int clamped = metadata;
-        if (clamped < 0 || clamped >= forestryWoodTypes.length) {
-            clamped = 0;
-        }
-        return forestryWoodTypes[clamped];
-    }
-
-    private static synchronized void ensureForestryReflection() {
-        if (forestryReflectionResolved) {
-            return;
-        }
-        forestryReflectionResolved = true;
-
-        try {
-            Class<?> tileWoodClass = Class.forName("forestry.arboriculture.tiles.TileWood");
-            Class<?> enumWoodTypeClass = Class.forName("forestry.api.arboriculture.EnumWoodType");
-            Class<?> iconProviderClass = Class.forName("forestry.arboriculture.render.IconProviderWood");
-            forestryGetWoodTile = tileWoodClass.getMethod("getWoodTile", IBlockAccess.class, Integer.TYPE, Integer.TYPE, Integer.TYPE);
-            forestryGetWoodType = tileWoodClass.getMethod("getWoodType");
-            forestryGetBarkIcon = iconProviderClass.getMethod("getBarkIcon", enumWoodTypeClass);
-            forestryGetPlankIcon = iconProviderClass.getMethod("getPlankIcon", enumWoodTypeClass);
-            forestryWoodTypes = (Object[]) enumWoodTypeClass.getField("VALUES").get(null);
-        } catch (Throwable ignored) {
-            forestryGetWoodTile = null;
-            forestryGetWoodType = null;
-            forestryGetBarkIcon = null;
-            forestryGetPlankIcon = null;
-            forestryWoodTypes = null;
-        }
+        return ForestryFenceCompat.getWoodType(metadata);
     }
 
     private enum FenceStyle {
@@ -403,16 +341,21 @@ public final class FenceRenderSupport {
         NETHERLICIOUS_CRIMSON,
         NETHERLICIOUS_WARPED,
         NETHERLICIOUS_FOXFIRE,
-        FORESTRY
+        FORESTRY,
+        UNSUPPORTED
     }
 
     public static final class FenceRenderTextures {
-        public final IIcon railIcon;
-        public final IIcon postIcon;
+        public IIcon railIcon;
+        public IIcon postIcon;
 
-        public FenceRenderTextures(IIcon railIcon, IIcon postIcon) {
+        private FenceRenderTextures() {
+        }
+
+        private FenceRenderTextures set(IIcon railIcon, IIcon postIcon) {
             this.railIcon = railIcon;
             this.postIcon = postIcon;
+            return this;
         }
     }
 }

@@ -21,6 +21,7 @@
 package theoldone822.ArmorOverlay;
 
 import com.voidsrift.riftflux.dualhotbar.DualHotbarConfig;
+import com.voidsrift.riftflux.client.hud.HudHealthRowHelper;
 import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.common.Loader;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
@@ -31,8 +32,6 @@ import net.minecraft.client.entity.EntityClientPlayerMP;
 import net.minecraft.client.gui.Gui;
 import net.minecraft.client.gui.ScaledResolution;
 import net.minecraft.entity.EntityLivingBase;
-import net.minecraft.entity.SharedMonsterAttributes;
-import net.minecraft.util.MathHelper;
 import net.minecraft.util.ResourceLocation;
 import net.minecraftforge.client.event.RenderGameOverlayEvent;
 import net.minecraftforge.common.ForgeHooks;
@@ -83,12 +82,7 @@ public class HUDOverlayHandler {
     }
 
     private static int getArmorOverlayTop(ScaledResolution scale, EntityClientPlayerMP player) {
-        int maxHealth = MathHelper.ceiling_float_int((float)player.getEntityAttribute(SharedMonsterAttributes.maxHealth).getAttributeValue());
-        int absorption = MathHelper.ceiling_float_int((float)player.getAbsorptionAmount());
-        int healthRows = MathHelper.ceiling_float_int((float)((float)(maxHealth + absorption) / 4.0f / 10.0f));
-        if (healthRows < 1) {
-            healthRows = 1;
-        }
+        int healthRows = HudHealthRowHelper.getHealthRows(player);
         int y = scale.getScaledHeight() - 39 - healthRows * 10;
         return y - HUDOverlayHandler.getDualHotbarYOffset();
     }

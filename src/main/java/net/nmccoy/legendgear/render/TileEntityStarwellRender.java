@@ -40,9 +40,10 @@ extends TileEntitySpecialRenderer {
         GL11.glDepthMask((boolean)false);
         GL11.glDisable((int)2884);
         TileEntityStarwell beam = (TileEntityStarwell)var1;
-        float phase = (float)(Minecraft.getSystemTime() % 30000L) / 30000.0f;
+        long now = Minecraft.getSystemTime();
+        float phase = (float)(now % 30000L) / 30000.0f;
         if (beam.blockmode == LegendGear2.skylensBlock) {
-            phase = (float)(Minecraft.getSystemTime() % 3000L) / 3000.0f;
+            phase = (float)(now % 3000L) / 3000.0f;
         }
         float t = phase;
         float power = 1.0f;
@@ -81,10 +82,10 @@ extends TileEntitySpecialRenderer {
                 GL11.glPopMatrix();
             }
         }
-        if (var1.getWorldObj().getBlock(var1.xCoord, var1.yCoord + 1, var1.zCoord) == LegendGear2.skylensBlock) {
+        if (beam.getWorldObj().getBlock(beam.xCoord, beam.yCoord + 1, beam.zCoord) == LegendGear2.skylensBlock) {
             GL11.glDisable((int)3553);
             GL11.glLineWidth((float)2.0f);
-            phase = (float)(Minecraft.getSystemTime() % 500L) / 500.0f;
+            phase = (float)(now % 500L) / 500.0f;
             for (i = 0; i < 4; ++i) {
                 float fadestep = 0.25f * (float)i + phase * 0.25f;
                 GL11.glColor4d((double)(1.0f - fadestep), (double)(1.0 - (double)fadestep * 0.5), (double)1.0, (double)(Math.sin((double)fadestep * Math.PI) * 0.15));
@@ -100,7 +101,7 @@ extends TileEntitySpecialRenderer {
             GL11.glTranslatef((float)0.0f, (float)(beam.beamHeight / 1.5f - 2.5f), (float)0.0f);
             GL11.glRotatef((float)(180.0f - this.field_147501_a.field_147562_h), (float)0.0f, (float)1.0f, (float)0.0f);
             GL11.glRotatef((float)(-this.field_147501_a.field_147563_i), (float)1.0f, (float)0.0f, (float)0.0f);
-            phase = (float)(Minecraft.getSystemTime() % 2000L) / 2000.0f;
+            phase = (float)(now % 2000L) / 2000.0f;
             GL11.glRotatef((float)(phase * 180.0f), (float)0.0f, (float)0.0f, (float)1.0f);
             float scale = (float)Math.sin((double)phase * Math.PI * 2.0) + 5.0f;
             GL11.glScalef((float)scale, (float)scale, (float)scale);
@@ -134,4 +135,3 @@ extends TileEntitySpecialRenderer {
         GL11.glPopMatrix();
     }
 }
-

@@ -51,6 +51,8 @@ import rpgInventory.handlers.packets.PacketOpenRpgInventory;
 
 public class PetGui
 extends GuiScreen {
+    private static final ResourceLocation PET_GUI_TEXTURE =
+        new ResourceLocation("rpginventorymod:textures/gui/petgui.png");
     BeastMasterPet thePet;
     int petType;
     EntityPlayer p;
@@ -126,7 +128,7 @@ extends GuiScreen {
         GL11.glColor4f((float)1.0f, (float)1.0f, (float)1.0f, (float)1.0f);
         this.drawDefaultBackground();
         try {
-            this.mc.renderEngine.bindTexture(new ResourceLocation("rpginventorymod:textures/gui/petgui.png"));
+            this.mc.renderEngine.bindTexture(PET_GUI_TEXTURE);
             int posX = (this.width - this.xSizeOfTexture) / 2;
             int posY = (this.height - this.ySizeOfTexture) / 2;
             this.drawTexturedModalRect(posX, posY, 0, 0, this.xSizeOfTexture, this.ySizeOfTexture);
@@ -173,7 +175,7 @@ extends GuiScreen {
         }
         this.petType = this.petCrystal.getItemDamage();
         GL11.glColor4f((float)1.0f, (float)1.0f, (float)1.0f, (float)1.0f);
-        this.mc.renderEngine.bindTexture(new ResourceLocation("rpginventorymod:textures/gui/petgui.png"));
+        this.mc.renderEngine.bindTexture(PET_GUI_TEXTURE);
         int posX = (this.width - this.xSizeOfTexture) / 2;
         int posY = (this.height - this.ySizeOfTexture) / 2;
         this.buttonList.clear();
@@ -263,4 +265,3 @@ extends GuiScreen {
         RpgMastersAddon.SNW.sendToServer((IMessage)new PacketPetGui(this.PetName, this.PetLevel, this.currentHP, this.totalHP, this.petAtk, this.playerLevelsLost));
     }
 }
-

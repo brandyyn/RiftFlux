@@ -46,7 +46,7 @@ public class ShrubGenerator implements IWorldGenerator {
 		{
 			if((x >= 0) && (x < 256) && (z >= 0) && (z < 256))
 			{
-				System.out.println("Shrub clusters made:" + ++LegendGear.shrubcount);
+				++LegendGear.shrubcount;
 			}
 		}
 

@@ -1,15 +1,18 @@
 package com.voidsrift.riftflux.vortex.hexxitgear.item;
 
-import com.voidsrift.riftflux.vortex.hexxitgear.HexxitGearTab;
 import com.voidsrift.riftflux.vortex.hexxitgear.core.HexxitGearSet;
 import cpw.mods.fml.common.registry.GameRegistry;
 import net.minecraft.init.Blocks;
 import net.minecraft.init.Items;
+import net.minecraft.creativetab.CreativeTabs;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraftforge.oredict.ShapedOreRecipe;
 
 public final class HexxitGearItems {
+    public static Item voidEssence;
+    public static Item voidDiamond;
+    /** Compatibility aliases for code that referenced the pre-RiftFlux names. */
     public static Item hexicalEssence;
     public static Item hexicalDiamond;
     public static Item tribalHelmet;
@@ -28,21 +31,27 @@ public final class HexxitGearItems {
     public static Item magicChest;
     public static Item magicLeggings;
     public static Item magicBoots;
+    public static Item tribalCape;
+    public static Item thiefCape;
+    public static Item scaleCape;
+    public static Item magicCape;
 
     private HexxitGearItems() {
     }
 
     public static void init() {
-        hexicalEssence = register(new Item()
-                        .setCreativeTab(HexxitGearTab.INSTANCE)
-                        .setUnlocalizedName("hexxitgear.hexicalessence")
+        voidEssence = register(new ItemVoidMaterial()
+                        .setCreativeTab(CreativeTabs.tabMaterials)
+                        .setUnlocalizedName("hexxitgear.voidessence")
                         .setTextureName("riftflux:hexxitgear/hexicalEssence"),
-                "hexxicalEssence");
-        hexicalDiamond = register(new Item()
-                        .setCreativeTab(HexxitGearTab.INSTANCE)
-                        .setUnlocalizedName("hexxitgear.hexicaldiamond")
+                "void_essence");
+        voidDiamond = register(new ItemVoidMaterial()
+                        .setCreativeTab(CreativeTabs.tabMaterials)
+                        .setUnlocalizedName("hexxitgear.voiddiamond")
                         .setTextureName("riftflux:hexxitgear/hexicalDiamond"),
-                "hexxicalDiamond");
+                "void_diamond");
+        hexicalEssence = voidEssence;
+        hexicalDiamond = voidDiamond;
 
         tribalHelmet = armor(HexxitGearSet.TRIBAL, 0, "tribalHelmet", "tribal.helmet");
         tribalChest = armor(HexxitGearSet.TRIBAL, 1, "tribalChest", "tribal.chest");
@@ -60,6 +69,11 @@ public final class HexxitGearItems {
         magicChest = armor(HexxitGearSet.MAGICIAN, 1, "magicChest", "sage.chest");
         magicLeggings = armor(HexxitGearSet.MAGICIAN, 2, "magicLeggings", "sage.leggings");
         magicBoots = armor(HexxitGearSet.MAGICIAN, 3, "magicBoots", "sage.boots");
+
+        tribalCape = cape("tribal_cape", "brownrags.png", "item.hexxitgear.tribalCape");
+        thiefCape = cape("thief_cape", "redcape.png", "item.hexxitgear.thiefCape");
+        scaleCape = cape("scale_cape", "purplecape.png", "item.hexxitgear.scaleCape");
+        magicCape = cape("magic_cape", "magiccape.png", "item.hexxitgear.magicCape");
     }
 
     public static void registerRecipes() {
@@ -109,6 +123,11 @@ public final class HexxitGearItems {
 
         GameRegistry.addShapelessRecipe(new ItemStack(tribalHelmet),
                 new ItemStack(tribalHelmet, 1, Short.MAX_VALUE), hexicalEssence);
+
+        capeRecipe(tribalCape, 12);
+        capeRecipe(thiefCape, 14);
+        capeRecipe(scaleCape, 10);
+        capeRecipe(magicCape, 2);
     }
 
     private static Item armor(HexxitGearSet set, int armorType, String registryName, String texture) {
@@ -116,6 +135,19 @@ public final class HexxitGearItems {
                         .setUnlocalizedName("hexxitgear." + texture.replace("sage", "magic"))
                         .setTextureName("riftflux:hexxitgear/" + texture),
                 registryName);
+    }
+
+    private static Item cape(String registryName, String capeFile, String unlocalizedName) {
+        return register(new ItemHexxitCape("riftflux:hexxitgear/cloaks/" + capeFile, unlocalizedName)
+                        .setTextureName("riftflux:hexxitgear/capes/" + capeFile.replace(".png", "")), registryName);
+    }
+
+    private static void capeRecipe(Item cape, int woolColor) {
+        GameRegistry.addRecipe(new ShapedOreRecipe(new ItemStack(cape),
+                "WWW", "WVW", " S ",
+                'W', new ItemStack(Blocks.wool, 1, woolColor),
+                'V', voidDiamond,
+                'S', Items.string));
     }
 
     private static Item register(Item item, String name) {

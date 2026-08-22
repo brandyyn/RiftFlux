@@ -25,6 +25,7 @@ import com.voidsrift.riftflux.combat.RangedAttackHelper;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import goki.stats.GokiStats;
 import goki.stats.handlers.PacketStatAlter;
+import goki.stats.handlers.PacketStatSync;
 import goki.stats.handlers.PacketSyncStatConfig;
 import goki.stats.lib.Helper;
 import goki.stats.lib.IDMDTuple;
@@ -116,6 +117,11 @@ public class Events {
             EntityPlayer player = (EntityPlayer)event.entity;
             if (!player.worldObj.isRemote) {
                 GokiStats.packetPipeline.sendTo(new PacketSyncStatConfig(Stat.loseStatsOnDeath, Stat.globalBonusMultiplier, Stat.globalCostMultiplier, Stat.globalLimitMultiplier), (EntityPlayerMP)player);
+                // PlayerPersisted is client-side entity state.  Send the
+                // authoritative levels on every world/entity join so a
+                // previous world cannot leave Leaper bonuses affecting the
+                // first jumps in a new world.
+                GokiStats.packetPipeline.sendTo(new PacketStatSync(player), (EntityPlayerMP)player);
             } else {
                 GokiStats.packetPipeline.sendToServer(new PacketStatAlter(0, 0));
             }

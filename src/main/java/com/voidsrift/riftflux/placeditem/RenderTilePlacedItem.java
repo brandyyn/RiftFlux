@@ -72,7 +72,7 @@ public class RenderTilePlacedItem extends TileEntitySpecialRenderer {
             return;
         }
         ItemStack stack = entity.getEntityItem();
-        renderStack(tile.getWorldObj(), stack, entity, partialTicks);
+        renderStack(tile, tile.getWorldObj(), stack, entity, partialTicks);
     }
 
     private static int getRenderTypeFromStack(ItemStack stack) {
@@ -109,7 +109,7 @@ public class RenderTilePlacedItem extends TileEntitySpecialRenderer {
         return 0;
     }
 
-    private void renderStack(World world, ItemStack stack, EntityItem entity, float partialTicks) {
+    private void renderStack(TilePlacedItem tile, World world, ItemStack stack, EntityItem entity, float partialTicks) {
         ItemStack entityStack = entity.getEntityItem();
         if (entityStack == null) {
             return;
@@ -127,7 +127,13 @@ public class RenderTilePlacedItem extends TileEntitySpecialRenderer {
             entity.rotationPitch = 0.0F;
             entity.onGround = true;
 
-            int renderType = getRenderTypeFromStack(stack);
+            int renderType;
+            if (tile.hasCachedRenderType()) {
+                renderType = tile.getCachedRenderType();
+            } else {
+                renderType = getRenderTypeFromStack(stack);
+                tile.cacheRenderType(renderType);
+            }
             boolean onGround = true;
 
             if (renderType == 1) {

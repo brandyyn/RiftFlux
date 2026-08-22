@@ -1,5 +1,7 @@
 package com.voidsrift.riftflux.bookpile;
 
+import java.util.Random;
+import net.minecraft.init.Items;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
@@ -12,6 +14,10 @@ public final class TileEntityBookPile extends TileEntity {
     private static final int CAPACITY = 4;
 
     private final ItemStack[] books = new ItemStack[CAPACITY];
+    private final int[] visualTypes = new int[CAPACITY];
+    private final float[] visualAngles = new float[CAPACITY];
+    private boolean visualsDirty = true;
+    private int cachedRenderBrightness = Integer.MIN_VALUE;
 
     public int getBookCount() {
         int count = 0;
@@ -32,6 +38,7 @@ public final class TileEntityBookPile extends TileEntity {
         }
         this.books[index] = source.copy();
         this.books[index].stackSize = 1;
+        this.visualsDirty = true;
         this.syncState();
         return true;
     }
@@ -43,6 +50,7 @@ public final class TileEntityBookPile extends TileEntity {
         }
         ItemStack removed = this.books[index];
         this.books[index] = null;
+        this.visualsDirty = true;
         this.syncState();
         return removed;
     }
@@ -51,6 +59,64 @@ public final class TileEntityBookPile extends TileEntity {
         for (int i = 0; i < this.books.length; i++) {
             this.books[i] = null;
         }
+        this.visualsDirty = true;
+    }
+
+    public int getVisualType(int index) {
+        this.ensureVisuals();
+        return index >= 0 && index < CAPACITY ? this.visualTypes[index] : 0;
+    }
+
+    public float getVisualAngle(int index) {
+        this.ensureVisuals();
+        return index >= 0 && index < CAPACITY ? this.visualAngles[index] : 0.0F;
+    }
+
+    public boolean isRenderMeshDirty(int brightness) {
+        return this.visualsDirty || this.cachedRenderBrightness != brightness;
+    }
+
+    public void markRenderMeshBuilt(int brightness) {
+        this.cachedRenderBrightness = brightness;
+    }
+
+    /** Mirrors Supplementaries VisualBook's position-seeded per-slot randomization. */
+    private void ensureVisuals() {
+        if (!this.visualsDirty) {
+            return;
+        }
+        this.visualsDirty = false;
+        int[] remainingColors = {0, 1, 2, 3, 4, 5, 6, 7, 8};
+        int remainingCount = remainingColors.length;
+        long seed = packBlockPos(this.xCoord, this.yCoord - 2, this.zCoord);
+        Random random = new Random(seed);
+        for (int index = 0; index < CAPACITY; index++) {
+            random.setSeed(seed);
+            for (int skipped = 0; skipped < index; skipped++) {
+                random.nextInt();
+            }
+            this.visualAngles[index] = random.nextInt(32) * 11.25F;
+            ItemStack stack = this.books[index];
+            if (stack != null && stack.getItem() == Items.enchanted_book) {
+                this.visualTypes[index] = 9;
+            } else if (stack != null && stack.getItem() == Items.writable_book) {
+                this.visualTypes[index] = 10;
+            } else if (stack != null && stack.getItem() == Items.written_book) {
+                this.visualTypes[index] = 11;
+            } else if (remainingCount > 0) {
+                int selected = random.nextInt(remainingCount);
+                this.visualTypes[index] = remainingColors[selected];
+                remainingColors[selected] = remainingColors[--remainingCount];
+            } else {
+                this.visualTypes[index] = 0;
+            }
+        }
+    }
+
+    private static long packBlockPos(int x, int y, int z) {
+        return ((long)x & 0x3FFFFFFL) << 38
+                | ((long)z & 0x3FFFFFFL) << 12
+                | (long)y & 0xFFFL;
     }
 
     private void syncState() {

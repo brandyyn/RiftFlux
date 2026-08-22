@@ -1,5 +1,7 @@
 package com.voidsrift.riftflux.duckling;
 
+import com.voidsrift.riftflux.ModConfig;
+import com.voidsrift.riftflux.optimization.AsyncMobDecisionPlanning;
 import net.minecraft.entity.ai.EntityAIBase;
 import net.minecraft.inventory.IInventory;
 import net.minecraft.item.ItemStack;
@@ -85,6 +87,24 @@ public class EntityAISootStoreItem extends EntityAIBase implements SootSpriteTar
         if (this.hasKnownTarget && this.isValid(this.sprite.worldObj.getTileEntity(this.targetX, this.targetY, this.targetZ))) {
             this.hasTarget = true;
             return true;
+        }
+
+        if (ModConfig.multithreadedSootTargetPlanningEnabled) {
+            AsyncMobDecisionPlanning.DispatchResult result =
+                    AsyncMobDecisionPlanning.requestSootInventory(this.sprite, SEARCH_HORIZONTAL, SEARCH_VERTICAL, this);
+            if (result.status == AsyncMobDecisionPlanning.READY) {
+                this.targetX = result.targetX;
+                this.targetY = result.targetY;
+                this.targetZ = result.targetZ;
+                this.hasTarget = true;
+                this.hasKnownTarget = true;
+                return true;
+            }
+            if (result.status == AsyncMobDecisionPlanning.PENDING
+                    || result.status == AsyncMobDecisionPlanning.NO_RESULT) {
+                this.hasTarget = false;
+                return false;
+            }
         }
 
         TileEntity target = SootSpriteTargetCache.findNearestTile(this.sprite, SEARCH_HORIZONTAL, SEARCH_VERTICAL, this);

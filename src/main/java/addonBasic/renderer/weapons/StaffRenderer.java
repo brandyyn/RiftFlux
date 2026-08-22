@@ -44,10 +44,18 @@ extends RpgItemRenderer {
     public Color getColor(double d, double e, double f, int phase1, int phase2, int phase3, float i) {
         int center = 128;
         int width = 127;
-        int red = (int)(Math.sin(d * (double)i + (double)phase1) * (double)width + (double)center);
-        int grn = (int)(Math.sin(e * (double)i + (double)phase2) * (double)width + (double)center);
-        int blu = (int)(Math.sin(f * (double)i + (double)phase3) * (double)width + (double)center);
+        int red = colorComponent(d, phase1, i);
+        int grn = colorComponent(e, phase2, i);
+        int blu = colorComponent(f, phase3, i);
         return new Color(red, grn, blu);
+    }
+
+    protected static int colorComponent(double value, int phase, float scale) {
+        return (int) (Math.sin(value * (double) scale + (double) phase) * 127.0D + 128.0D);
+    }
+
+    protected static float colorPercent(int value) {
+        return (float) (value * 100 / 255) / 100.0F;
     }
 
     @Override
@@ -110,4 +118,3 @@ extends RpgItemRenderer {
         }
     }
 }
-

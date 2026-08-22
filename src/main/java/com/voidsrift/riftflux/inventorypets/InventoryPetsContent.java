@@ -240,6 +240,17 @@ public final class InventoryPetsContent {
         return Arrays.toString(getDefaultLootPetKeys());
     }
 
+    public static Item[] getRegisteredPetItems() {
+        Item[] registered = new Item[PETS.length];
+        int count = 0;
+        for (PetDefinition definition : PETS) {
+            if (definition.item != null) {
+                registered[count++] = definition.item;
+            }
+        }
+        return Arrays.copyOf(registered, count);
+    }
+
     public static Item resolveLegacyItemAlias(String fullName) {
         if (fullName == null) {
             return null;

@@ -4,7 +4,7 @@ import com.voidsrift.riftflux.ModConfig;
 import com.voidsrift.riftflux.client.photomode.IsometricPhotoModeController;
 import com.voidsrift.riftflux.client.photomode.PhotoModeBlockRenderContext;
 import com.voidsrift.riftflux.mixin.accessor.ChunkCacheAccessor;
-import com.voidsrift.riftflux.mixin.accessor.angelica.WorldSliceAccessor;
+import com.voidsrift.riftflux.util.RFWorldSliceAccess;
 import com.voidsrift.riftflux.util.RFTessellatorCompat;
 import com.voidsrift.riftflux.waterlogging.RiftFluxFluidloggedLookup;
 import net.minecraft.block.Block;
@@ -263,7 +263,7 @@ public abstract class MixinRenderBlocks_NetherHideBlocks_PhotoMode {
                     && (world.provider.isHellWorld || world.provider.dimensionId == -1);
         }
 
-        if (access instanceof WorldSliceAccessor) {
+        if (access instanceof RFWorldSliceAccess) {
             World world = this.riftflux$getWorldSliceWorld(access);
             return world != null
                     && world.provider != null
@@ -552,7 +552,7 @@ public abstract class MixinRenderBlocks_NetherHideBlocks_PhotoMode {
             return this.riftflux$isChunkCacheCutoff((ChunkCache) access, x, y, z);
         }
 
-        if (access instanceof WorldSliceAccessor) {
+        if (access instanceof RFWorldSliceAccess) {
             return this.riftflux$isWorldSliceCutoff(access, x, y, z);
         }
 
@@ -588,11 +588,11 @@ public abstract class MixinRenderBlocks_NetherHideBlocks_PhotoMode {
     }
 
     private World riftflux$getWorldSliceWorld(IBlockAccess access) {
-        return ((WorldSliceAccessor) access).riftflux$getWorld();
+        return ((RFWorldSliceAccess) access).riftflux$getWorld();
     }
 
     private boolean riftflux$isWorldSliceCutoff(IBlockAccess access, int x, int y, int z) {
-        StructureBoundingBox volume = ((WorldSliceAccessor) access).riftflux$getVolume();
+        StructureBoundingBox volume = ((RFWorldSliceAccess) access).riftflux$getVolume();
         if (volume == null || !volume.isVecInside(x, y, z)) {
             return true;
         }

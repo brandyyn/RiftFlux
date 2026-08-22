@@ -146,18 +146,7 @@ public class RenderSootSprite extends GeoEntityRenderer<EntitySootSprite> {
         DucklingRenderState.pushRenderMatrices();
         DucklingRenderState.prepareForRender();
         try {
-            GeoBone[] path = this.getPathFromRoot(body.get());
-            for (int i = 0; i < path.length; i++) {
-                GeoBone bone = path[i];
-                float unit = 16.0F;
-                GL11.glTranslatef(-bone.getPositionX() / unit, bone.getPositionY() / unit, bone.getPositionZ() / unit);
-                GL11.glTranslatef(bone.getPivotX() / unit, bone.getPivotY() / unit, bone.getPivotZ() / unit);
-                GL11.glRotatef((float)Math.toDegrees(bone.getRotationZ()), 0.0F, 0.0F, 1.0F);
-                GL11.glRotatef((float)Math.toDegrees(bone.getRotationY()), 0.0F, 1.0F, 0.0F);
-                GL11.glRotatef((float)Math.toDegrees(bone.getRotationX()), 1.0F, 0.0F, 0.0F);
-                GL11.glScalef(bone.getScaleX(), bone.getScaleY(), bone.getScaleZ());
-                GL11.glTranslatef(-bone.getPivotX() / unit, -bone.getPivotY() / unit, -bone.getPivotZ() / unit);
-            }
+            applyBoneTransforms(body.get());
 
             boolean blockModel = this.shouldRenderHeldBlockModel(held);
             GL11.glTranslatef(0.0F, 0.48F, 0.0F);
@@ -191,6 +180,20 @@ public class RenderSootSprite extends GeoEntityRenderer<EntitySootSprite> {
             DucklingRenderState.popRenderAttribs();
             DucklingRenderState.restoreAfterRender(snapshot);
         }
+    }
+
+    private static void applyBoneTransforms(GeoBone bone) {
+        if (bone.parent != null) {
+            applyBoneTransforms(bone.parent);
+        }
+        float unit = 16.0F;
+        GL11.glTranslatef(-bone.getPositionX() / unit, bone.getPositionY() / unit, bone.getPositionZ() / unit);
+        GL11.glTranslatef(bone.getPivotX() / unit, bone.getPivotY() / unit, bone.getPivotZ() / unit);
+        GL11.glRotatef((float) Math.toDegrees(bone.getRotationZ()), 0.0F, 0.0F, 1.0F);
+        GL11.glRotatef((float) Math.toDegrees(bone.getRotationY()), 0.0F, 1.0F, 0.0F);
+        GL11.glRotatef((float) Math.toDegrees(bone.getRotationX()), 1.0F, 0.0F, 0.0F);
+        GL11.glScalef(bone.getScaleX(), bone.getScaleY(), bone.getScaleZ());
+        GL11.glTranslatef(-bone.getPivotX() / unit, -bone.getPivotY() / unit, -bone.getPivotZ() / unit);
     }
 
     private boolean shouldRenderHeldBlockModel(ItemStack held) {

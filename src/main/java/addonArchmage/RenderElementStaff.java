@@ -14,7 +14,6 @@ import addonBasic.renderer.weapons.StaffRenderer;
 import net.minecraft.entity.Entity;
 import net.minecraft.item.ItemStack;
 import org.lwjgl.opengl.GL11;
-import org.lwjgl.util.Color;
 
 public class RenderElementStaff
 extends StaffRenderer {
@@ -26,33 +25,37 @@ extends StaffRenderer {
                 if (item.getItem() instanceof ItemElementalStaff) {
                     switch (((ItemElementalStaff)item.getItem()).type) {
                         case 1: {
-                            Color clr = this.getColor(2.0, 0.0, 0.0, 3, 0, 0, (float)this.step / 50.0f);
+                            int red = colorComponent(2.0, 3, (float) this.step / 50.0F);
                             ++this.step;
-                            GL11.glColor4f((float)((float)(clr.getRed() * 100 / 255) / 100.0f), (float)0.0f, (float)0.0f, (float)1.0f);
+                            GL11.glColor4f(colorPercent(red), 0.0F, 0.0F, 1.0F);
                             break;
                         }
                         case 2: {
-                            Color clr = this.getColor(2.0, 0.0, 0.0, 3, 0, 0, (float)this.step / 50.0f);
+                            int red = colorComponent(2.0, 3, (float) this.step / 50.0F);
                             ++this.step;
-                            GL11.glColor4f((float)0.0f, (float)0.0f, (float)((float)(clr.getRed() * 100 / 255) / 100.0f), (float)1.0f);
+                            GL11.glColor4f(0.0F, 0.0F, colorPercent(red), 1.0F);
                             break;
                         }
                         case 3: {
-                            Color clr = this.getColor(2.0, 0.0, 0.0, 3, 0, 0, (float)this.step / 50.0f);
+                            int red = colorComponent(2.0, 3, (float) this.step / 50.0F);
                             ++this.step;
-                            GL11.glColor4f((float)0.0f, (float)((float)(clr.getRed() * 100 / 255) / 100.0f), (float)0.0f, (float)1.0f);
+                            GL11.glColor4f(0.0F, colorPercent(red), 0.0F, 1.0F);
                             break;
                         }
                         case 4: {
-                            Color clr = this.getColor(2.0, 0.0, 0.0, 3, 0, 0, (float)this.step / 50.0f);
+                            int red = colorComponent(2.0, 3, (float) this.step / 50.0F);
                             ++this.step;
-                            GL11.glColor4f((float)((float)(clr.getRed() * 100 / 255) / 100.0f), (float)((float)(clr.getRed() * 100 / 255) / 100.0f), (float)((float)(clr.getRed() * 100 / 255) / 100.0f), (float)1.0f);
+                            float component = colorPercent(red);
+                            GL11.glColor4f(component, component, component, 1.0F);
                             break;
                         }
                         case 5: {
-                            Color clr = this.getColor(0.1, 0.2, 0.3, 0, 0, 0, (float)this.step / 10.0f);
+                            float scale = (float) this.step / 10.0F;
+                            int red = colorComponent(0.1, 0, scale);
+                            int green = colorComponent(0.2, 0, scale);
+                            int blue = colorComponent(0.3, 0, scale);
                             ++this.step;
-                            GL11.glColor4f((float)((float)(clr.getRed() * 100 / 255) / 100.0f), (float)((float)(clr.getGreen() * 100 / 255) / 100.0f), (float)((float)(clr.getBlue() * 100 / 255) / 100.0f), (float)1.0f);
+                            GL11.glColor4f(colorPercent(red), colorPercent(green), colorPercent(blue), 1.0F);
                             break;
                         }
                         default: {
@@ -79,4 +82,3 @@ extends StaffRenderer {
         }
     }
 }
-

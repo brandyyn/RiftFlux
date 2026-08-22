@@ -34,15 +34,23 @@ public final class MobSeatDismount {
             DamageSource source,
             float amount
     ) {
+        if (amount <= 0.0F || source == null || !(source.getEntity() instanceof EntityPlayer)) {
+            return false;
+        }
+        return dismountWhenAttackedByPlayer(passenger, (EntityPlayer) source.getEntity());
+    }
+
+    public static boolean dismountWhenAttackedByPlayer(
+            EntityLivingBase passenger,
+            EntityPlayer attacker
+    ) {
         if (!ModConfig.dismountMobsWhenAttackedByPlayer
-                || amount <= 0.0F
                 || passenger == null
+                || attacker == null
                 || passenger.worldObj == null
                 || passenger.worldObj.isRemote
                 || passenger instanceof EntityPlayer
                 || passenger.ridingEntity == null
-                || source == null
-                || !(source.getEntity() instanceof EntityPlayer)
                 || ConfigResolver.matchesConfiguredEntity(
                         passenger,
                         ModConfig.playerAttackDismountMobBlacklist

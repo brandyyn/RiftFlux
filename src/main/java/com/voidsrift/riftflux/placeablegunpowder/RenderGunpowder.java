@@ -1,6 +1,8 @@
 package com.voidsrift.riftflux.placeablegunpowder;
 
+import com.gtnewhorizons.angelica.api.ThreadSafeISBRH;
 import com.voidsrift.riftflux.tweaks.ladder.client.RFRenderIds;
+import com.voidsrift.riftflux.util.RFTessellatorCompat;
 import cpw.mods.fml.client.registry.ISimpleBlockRenderingHandler;
 import net.minecraft.block.Block;
 import net.minecraft.client.renderer.RenderBlocks;
@@ -8,6 +10,7 @@ import net.minecraft.client.renderer.Tessellator;
 import net.minecraft.util.IIcon;
 import net.minecraft.world.IBlockAccess;
 
+@ThreadSafeISBRH(perThread = false)
 public class RenderGunpowder implements ISimpleBlockRenderingHandler {
 
     @Override
@@ -20,12 +23,12 @@ public class RenderGunpowder implements ISimpleBlockRenderingHandler {
             return false;
         }
 
-        Tessellator tessellator = Tessellator.instance;
+        Tessellator tessellator = RFTessellatorCompat.current();
         int meta = world.getBlockMetadata(x, y, z);
-        IIcon cross = BlockGunpowder.getGunpowderIcon("cross");
-        IIcon line = BlockGunpowder.getGunpowderIcon("line");
-        IIcon crossOverlay = BlockGunpowder.getGunpowderIcon("cross_overlay");
-        IIcon lineOverlay = BlockGunpowder.getGunpowderIcon("line_overlay");
+        IIcon cross = BlockGunpowder.getCrossIcon();
+        IIcon line = BlockGunpowder.getLineIcon();
+        IIcon crossOverlay = BlockGunpowder.getCrossOverlayIcon();
+        IIcon lineOverlay = BlockGunpowder.getLineOverlayIcon();
         tessellator.setBrightness(block.getMixedBrightnessForBlock(world, x, y, z));
 
         float litAmount = (float) meta / 7.0F;
@@ -37,30 +40,43 @@ public class RenderGunpowder implements ISimpleBlockRenderingHandler {
         }
         tessellator.setColorOpaque_F(red, green, blue);
 
-        boolean west = BlockGunpowder.canConnect(world, x - 1, y, z, 1)
-                || !world.getBlock(x - 1, y, z).isBlockNormalCube()
-                && BlockGunpowder.canConnect(world, x - 1, y - 1, z, -1);
-        boolean east = BlockGunpowder.canConnect(world, x + 1, y, z, 3)
-                || !world.getBlock(x + 1, y, z).isBlockNormalCube()
-                && BlockGunpowder.canConnect(world, x + 1, y - 1, z, -1);
-        boolean north = BlockGunpowder.canConnect(world, x, y, z - 1, 2)
-                || !world.getBlock(x, y, z - 1).isBlockNormalCube()
-                && BlockGunpowder.canConnect(world, x, y - 1, z - 1, -1);
-        boolean south = BlockGunpowder.canConnect(world, x, y, z + 1, 0)
-                || !world.getBlock(x, y, z + 1).isBlockNormalCube()
-                && BlockGunpowder.canConnect(world, x, y - 1, z + 1, -1);
+        Block westBlock = world.getBlock(x - 1, y, z);
+        Block eastBlock = world.getBlock(x + 1, y, z);
+        Block northBlock = world.getBlock(x, y, z - 1);
+        Block southBlock = world.getBlock(x, y, z + 1);
+        Block aboveBlock = world.getBlock(x, y + 1, z);
+        Block westAbove = null;
+        Block eastAbove = null;
+        Block northAbove = null;
+        Block southAbove = null;
+        boolean west = westBlock == BlockGunpowder.instance
+                || !westBlock.isBlockNormalCube()
+                && world.getBlock(x - 1, y - 1, z) == BlockGunpowder.instance;
+        boolean east = eastBlock == BlockGunpowder.instance
+                || !eastBlock.isBlockNormalCube()
+                && world.getBlock(x + 1, y - 1, z) == BlockGunpowder.instance;
+        boolean north = northBlock == BlockGunpowder.instance
+                || !northBlock.isBlockNormalCube()
+                && world.getBlock(x, y - 1, z - 1) == BlockGunpowder.instance;
+        boolean south = southBlock == BlockGunpowder.instance
+                || !southBlock.isBlockNormalCube()
+                && world.getBlock(x, y - 1, z + 1) == BlockGunpowder.instance;
 
-        if (!world.getBlock(x, y + 1, z).isBlockNormalCube()) {
-            if (world.getBlock(x - 1, y, z).isBlockNormalCube() && BlockGunpowder.canConnect(world, x - 1, y + 1, z, -1)) {
+        if (!aboveBlock.isBlockNormalCube()) {
+            westAbove = world.getBlock(x - 1, y + 1, z);
+            eastAbove = world.getBlock(x + 1, y + 1, z);
+            northAbove = world.getBlock(x, y + 1, z - 1);
+            southAbove = world.getBlock(x, y + 1, z + 1);
+            if (westBlock.isBlockNormalCube() && westAbove == BlockGunpowder.instance) {
                 west = true;
             }
-            if (world.getBlock(x + 1, y, z).isBlockNormalCube() && BlockGunpowder.canConnect(world, x + 1, y + 1, z, -1)) {
+            if (eastBlock.isBlockNormalCube() && eastAbove == BlockGunpowder.instance) {
                 east = true;
             }
-            if (world.getBlock(x, y, z - 1).isBlockNormalCube() && BlockGunpowder.canConnect(world, x, y + 1, z - 1, -1)) {
+            if (northBlock.isBlockNormalCube() && northAbove == BlockGunpowder.instance) {
                 north = true;
             }
-            if (world.getBlock(x, y, z + 1).isBlockNormalCube() && BlockGunpowder.canConnect(world, x, y + 1, z + 1, -1)) {
+            if (southBlock.isBlockNormalCube() && southAbove == BlockGunpowder.instance) {
                 south = true;
             }
         }
@@ -133,8 +149,8 @@ public class RenderGunpowder implements ISimpleBlockRenderingHandler {
             tessellator.addVertexWithUV(minX, y + 0.015625D, maxZ, lineOverlay.getMaxU(), lineOverlay.getMinV());
         }
 
-        if (!world.getBlock(x, y + 1, z).isBlockNormalCube()) {
-            if (world.getBlock(x - 1, y, z).isBlockNormalCube() && world.getBlock(x - 1, y + 1, z) == BlockGunpowder.instance) {
+        if (!aboveBlock.isBlockNormalCube()) {
+            if (westBlock.isBlockNormalCube() && westAbove == BlockGunpowder.instance) {
                 tessellator.setColorOpaque_F(red, green, blue);
                 tessellator.addVertexWithUV(x + 0.015625D, y + 1.021875D, z + 1, line.getMaxU(), line.getMinV());
                 tessellator.addVertexWithUV(x + 0.015625D, y, z + 1, line.getMinU(), line.getMinV());
@@ -147,7 +163,7 @@ public class RenderGunpowder implements ISimpleBlockRenderingHandler {
                 tessellator.addVertexWithUV(x + 0.015625D, y, z, lineOverlay.getMinU(), lineOverlay.getMaxV());
                 tessellator.addVertexWithUV(x + 0.015625D, y + 1.021875D, z, lineOverlay.getMaxU(), lineOverlay.getMaxV());
             }
-            if (world.getBlock(x + 1, y, z).isBlockNormalCube() && world.getBlock(x + 1, y + 1, z) == BlockGunpowder.instance) {
+            if (eastBlock.isBlockNormalCube() && eastAbove == BlockGunpowder.instance) {
                 tessellator.setColorOpaque_F(red, green, blue);
                 tessellator.addVertexWithUV(x + 0.984375D, y, z + 1, line.getMinU(), line.getMaxV());
                 tessellator.addVertexWithUV(x + 0.984375D, y + 1.021875D, z + 1, line.getMaxU(), line.getMaxV());
@@ -160,7 +176,7 @@ public class RenderGunpowder implements ISimpleBlockRenderingHandler {
                 tessellator.addVertexWithUV(x + 0.984375D, y + 1.021875D, z, lineOverlay.getMaxU(), lineOverlay.getMinV());
                 tessellator.addVertexWithUV(x + 0.984375D, y, z, lineOverlay.getMinU(), lineOverlay.getMinV());
             }
-            if (world.getBlock(x, y, z - 1).isBlockNormalCube() && world.getBlock(x, y + 1, z - 1) == BlockGunpowder.instance) {
+            if (northBlock.isBlockNormalCube() && northAbove == BlockGunpowder.instance) {
                 tessellator.setColorOpaque_F(red, green, blue);
                 tessellator.addVertexWithUV(x + 1, y, z + 0.015625D, line.getMinU(), line.getMaxV());
                 tessellator.addVertexWithUV(x + 1, y + 1.021875D, z + 0.015625D, line.getMaxU(), line.getMaxV());
@@ -173,7 +189,7 @@ public class RenderGunpowder implements ISimpleBlockRenderingHandler {
                 tessellator.addVertexWithUV(x, y + 1.021875D, z + 0.015625D, lineOverlay.getMaxU(), lineOverlay.getMinV());
                 tessellator.addVertexWithUV(x, y, z + 0.015625D, lineOverlay.getMinU(), lineOverlay.getMinV());
             }
-            if (world.getBlock(x, y, z + 1).isBlockNormalCube() && world.getBlock(x, y + 1, z + 1) == BlockGunpowder.instance) {
+            if (southBlock.isBlockNormalCube() && southAbove == BlockGunpowder.instance) {
                 tessellator.setColorOpaque_F(red, green, blue);
                 tessellator.addVertexWithUV(x + 1, y + 1.021875D, z + 0.984375D, line.getMaxU(), line.getMinV());
                 tessellator.addVertexWithUV(x + 1, y, z + 0.984375D, line.getMinU(), line.getMinV());

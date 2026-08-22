@@ -1,5 +1,6 @@
 package gravestone.renderer.item;
 
+import com.voidsrift.riftflux.client.pets.GhostPetRenderer;
 import com.voidsrift.riftflux.client.pets.PetPreviewRenderHelper;
 import com.voidsrift.riftflux.pets.GhostPetState;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
@@ -57,13 +58,38 @@ public class ItemGSCorpseRenderer implements IItemRenderer {
       if (minecraft.thePlayer != null) {
          entity.setPosition(minecraft.thePlayer.posX, minecraft.thePlayer.posY, minecraft.thePlayer.posZ);
       }
+      setPreviewRotation(entity, type == ItemRenderType.EQUIPPED_FIRST_PERSON ? 180.0F : 0.0F);
 
       float scale = PetPreviewRenderHelper.getNormalizedWorldScale(entity);
       GL11.glPushMatrix();
-      GL11.glScalef(scale, scale, scale);
-      GL11.glTranslatef(0.0F, -entity.height * 0.5F, 0.0F);
-      RenderManager.instance.renderEntityWithPosYaw(entity, 0.0D, 0.0D, 0.0D, 0.0F, 0.0F);
-      GL11.glPopMatrix();
+      GL11.glPushAttrib(GL11.GL_DEPTH_BUFFER_BIT | GL11.GL_ENABLE_BIT);
+      GhostPetRenderer.beginDepthWritingPreview();
+      try {
+         GL11.glEnable(GL11.GL_DEPTH_TEST);
+         GL11.glDepthFunc(GL11.GL_LEQUAL);
+         GL11.glDepthMask(true);
+         if (type == ItemRenderType.EQUIPPED_FIRST_PERSON) {
+            GL11.glTranslatef(0.0F, 0.75F, 0.0F);
+         }
+         GL11.glScalef(scale, scale, scale);
+         GL11.glTranslatef(0.0F, -entity.height * 0.5F, 0.0F);
+         RenderManager.instance.renderEntityWithPosYaw(entity, 0.0D, 0.0D, 0.0D, 0.0F, 0.0F);
+      } finally {
+         GhostPetRenderer.endDepthWritingPreview();
+         GL11.glPopAttrib();
+         GL11.glPopMatrix();
+      }
+   }
+
+   private static void setPreviewRotation(EntityLivingBase entity, float yaw) {
+      entity.prevRenderYawOffset = yaw;
+      entity.renderYawOffset = yaw;
+      entity.prevRotationYawHead = yaw;
+      entity.rotationYawHead = yaw;
+      entity.prevRotationYaw = yaw;
+      entity.rotationYaw = yaw;
+      entity.prevRotationPitch = 0.0F;
+      entity.rotationPitch = 0.0F;
    }
 
    private static CorpsePreview createPreview(ItemStack corpse, World world) {

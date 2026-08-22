@@ -83,6 +83,7 @@ public final class ItemBubbleBlower extends ItemIceRod {
         int y = placePos[1];
         int z = placePos[2];
         if (world.setBlock(x, y, z, BubbleWandContent.bubbleBlock, 0, 3)) {
+            BlockBubble.playPlacementParticles(world, x, y, z);
             world.playSoundEffect(
                     x + 0.5D,
                     y + 0.5D,

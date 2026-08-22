@@ -25,7 +25,9 @@ implements IGuiHandler {
 
     public Object getClientGuiElement(int ID, EntityPlayer player, World world, int x, int y, int z) {
         if (ID == RPG_INVENTORY_ID) {
-            return new RpgGui(player, new PlayerRpgInventory(player));
+            // Use the registered player properties so the RPG screen and the
+            // Baubles-backed inventory view operate on the same seven slots.
+            return new RpgGui(player, PlayerRpgInventory.get(player));
         }
         if (ID == MOLD_FORGE_ID) {
             return new GuiMF(player.inventory, (TEMold)world.getTileEntity(x, y, z));

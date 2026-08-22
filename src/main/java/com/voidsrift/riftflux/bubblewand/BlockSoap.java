@@ -23,14 +23,6 @@ public final class BlockSoap extends Block {
     }
 
     @Override
-    public void onBlockAdded(World world, int x, int y, int z) {
-        super.onBlockAdded(world, x, y, z);
-        if (world.isRemote) {
-            spawnBubbleParticles(world, x, y, z);
-        }
-    }
-
-    @Override
     @SideOnly(Side.CLIENT)
     public boolean addDestroyEffects(World world, int x, int y, int z, int metadata, EffectRenderer renderer) {
         spawnBubbleParticles(world, x, y, z);

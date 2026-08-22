@@ -33,7 +33,7 @@ public abstract class MixinBlockDoublePlant_AnySupport {
         }
 
         Block ground = world.getBlock(x, y - 1, z);
-        if (ground == null || ground == Blocks.air || !ground.getMaterial().isSolid()) {
+        if (ground == null || ground == Blocks.air) {
             return;
         }
 
@@ -69,9 +69,7 @@ public abstract class MixinBlockDoublePlant_AnySupport {
                 return;
             }
 
-            if (ground.getMaterial().isSolid()) {
-                cir.setReturnValue(true);
-            }
+            cir.setReturnValue(true);
             return;
         }
 
@@ -86,9 +84,7 @@ public abstract class MixinBlockDoublePlant_AnySupport {
             return;
         }
 
-        if (ground.getMaterial().isSolid()) {
-            cir.setReturnValue(true);
-        }
+        cir.setReturnValue(true);
     }
 
     @Inject(method = "onBlockPlacedBy", at = @At("TAIL"))

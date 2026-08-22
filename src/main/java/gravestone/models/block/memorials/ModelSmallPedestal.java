@@ -33,7 +33,9 @@ public class ModelSmallPedestal extends ModelGraveStone {
    public void renderAll() {
       unshiftModel();
       float par7 = 0.0625F;
-      TileEntityGSMemorialRenderer.instance.bindTextureByName(Resources.SMALL_PEDESTAL);
+      if (!TileEntityGSMemorialRenderer.isMaterialTextureActive()) {
+         TileEntityGSMemorialRenderer.instance.bindTextureByName(Resources.SMALL_PEDESTAL);
+      }
       this.Pedestal.render(par7);
       this.Pedestal2.render(par7);
    }

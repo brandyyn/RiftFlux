@@ -12,6 +12,7 @@ import com.voidsrift.riftflux.furniture.tileentity.TileEntityBedsideCabinet;
 import com.voidsrift.riftflux.furniture.tileentity.TileEntityCabinet;
 import com.voidsrift.riftflux.riftexplorer.RiftExplorerGuiIds;
 import com.voidsrift.riftflux.wolfarmor.WolfArmourStorageContent;
+import com.voidsrift.riftflux.terraarts.TerraArtsContent;
 import com.attributestudios.wolfarmor.client.gui.GuiWolfInventory;
 import com.attributestudios.wolfarmor.common.inventory.ContainerWolfInventory;
 import com.attributestudios.wolfarmor.entity.passive.WolfArmorCarrier;
@@ -49,6 +50,8 @@ public class GuiProxy implements IGuiHandler {
    private static final invmod.common.GuiHandler INVASION_GUI_HANDLER = new invmod.common.GuiHandler();
    private static final rpgInventory.handlers.GuiHandler RPG_INVENTORY_GUI_HANDLER =
            new rpgInventory.handlers.GuiHandler();
+   private static final terraWorld.terraArts.Network.Proxy.CommonProxy TERRA_ARTS_GUI_HANDLER =
+           new terraWorld.terraArts.Network.Proxy.CommonProxy();
 
    static {
       Int2ObjectMap<String> claimedIds = new Int2ObjectOpenHashMap<String>();
@@ -73,6 +76,9 @@ public class GuiProxy implements IGuiHandler {
       if (InvasionContent.isEnabled()) {
          claimGuiId(claimedIds, mod_Invasion.getGuiIdNexus(), "Invasion nexus");
       }
+      if (TerraArtsContent.isEnabled()) {
+         claimGuiId(claimedIds, TerraArtsContent.BLOCK_GUI_ID, "TerraArts blocks");
+      }
    }
 
    private static void claimGuiId(Int2ObjectMap<String> claimedIds, int id, String owner) {
@@ -83,6 +89,9 @@ public class GuiProxy implements IGuiHandler {
    }
 
    public Object getServerGuiElement(int id, EntityPlayer player, World world, int x, int y, int z) {
+      if (TerraArtsContent.isEnabled() && id == TerraArtsContent.BLOCK_GUI_ID) {
+         return TERRA_ARTS_GUI_HANDLER.getServerGuiElement(id, player, world, x, y, z);
+      }
       if (com.voidsrift.riftflux.ModConfig.enableRpgInventoryModule
               && (id == rpgInventory.handlers.GuiHandler.RPG_INVENTORY_ID
               || id == rpgInventory.handlers.GuiHandler.MOLD_FORGE_ID)) {
@@ -147,6 +156,9 @@ public class GuiProxy implements IGuiHandler {
    }
 
    public Object getClientGuiElement(int id, EntityPlayer player, World world, int x, int y, int z) {
+      if (TerraArtsContent.isEnabled() && id == TerraArtsContent.BLOCK_GUI_ID) {
+         return com.voidsrift.riftflux.riftflux.proxy.getTerraArtsClientGui(id, player, world, x, y, z);
+      }
       if (com.voidsrift.riftflux.ModConfig.enableRpgInventoryModule
               && (id == rpgInventory.handlers.GuiHandler.RPG_INVENTORY_ID
               || id == rpgInventory.handlers.GuiHandler.MOLD_FORGE_ID)) {

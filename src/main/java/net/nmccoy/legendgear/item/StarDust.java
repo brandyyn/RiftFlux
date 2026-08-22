@@ -24,6 +24,7 @@
 package net.nmccoy.legendgear.item;
 
 import com.voidsrift.riftflux.ModConfig;
+import com.voidsrift.riftflux.legendgear.StarryBlockHelper;
 import cpw.mods.fml.common.registry.GameRegistry;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
@@ -169,11 +170,24 @@ extends LGItem {
     }
 
     public boolean onItemUse(ItemStack par1ItemStack, EntityPlayer par2EntityPlayer, World par3World, int par4, int par5, int par6, int par7, float par8, float par9, float par10) {
+        int meta = par1ItemStack.getItemDamage();
+        if ((meta == 0 || meta == 3)
+                && par2EntityPlayer.canPlayerEdit(par4, par5, par6, par7, par1ItemStack)
+                && StarryBlockHelper.canDecorate(par3World, par4, par5, par6)) {
+            if (!par3World.isRemote && StarryBlockHelper.decorate(par3World, par4, par5, par6)) {
+                par3World.playSoundEffect(par4 + 0.5D, par5 + 0.5D, par6 + 0.5D,
+                        "legendgear:sprinkle", 0.2F, 1.0F);
+                if (!par2EntityPlayer.capabilities.isCreativeMode) {
+                    --par1ItemStack.stackSize;
+                }
+            }
+            par2EntityPlayer.swingItem();
+            return true;
+        }
         if (par2EntityPlayer.capabilities.isCreativeMode && !par3World.isRemote && par1ItemStack.getItemDamage() == 0) {
             par3World.spawnEntityInWorld((Entity)new EntityFallingStar(par2EntityPlayer));
             return true;
         }
-        int meta = par1ItemStack.getItemDamage();
         if (meta == 1 && ModConfig.legendGearPlaceableStarPieces) {
             if (par2EntityPlayer.capabilities.allowEdit) {
                 Block placeBlock = LegendGear2.starPieceBlock;

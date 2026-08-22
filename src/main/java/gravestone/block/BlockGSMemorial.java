@@ -334,6 +334,7 @@ public class BlockGSMemorial extends BlockContainer {
          } else {
             tileEntity.setGraveType((byte)0);
          }
+         GraveStoneMaterialHelper.copyFromItemTag(tileEntity, itemStack.stackTagCompound);
 
          if (itemStack.stackTagCompound.hasKey("HangedMob")) {
             tileEntity.setHangedMob(EnumHangedMobs.getByID(itemStack.stackTagCompound.getByte("HangedMob")));
@@ -968,6 +969,7 @@ public class BlockGSMemorial extends BlockContainer {
 
          nbt.setString("DeathText", tileEntity.getDeathTextComponent().getDeathText());
          nbt.setByte("GraveType", tileEntity.getGraveTypeNum());
+         GraveStoneMaterialHelper.writeToItemTag(tileEntity, nbt);
          nbt.setBoolean("Enchanted", tileEntity.isEnchanted());
          nbt.setByte("HangedMob", (byte)tileEntity.getHangedMob().ordinal());
          nbt.setInteger("HangedVillagerProfession", tileEntity.getHangedVillagerProfession());
@@ -983,6 +985,7 @@ public class BlockGSMemorial extends BlockContainer {
       if (tileEntity != null) {
          NBTTagCompound nbt = new NBTTagCompound();
          nbt.setByte("GraveType", tileEntity.getGraveTypeNum());
+         GraveStoneMaterialHelper.writeToItemTag(tileEntity, nbt);
          itemStack.setTagCompound(nbt);
       }
 
@@ -1007,6 +1010,7 @@ public class BlockGSMemorial extends BlockContainer {
       if (tileEntity != null && itemStack != null) {
          NBTTagCompound nbt = new NBTTagCompound();
          nbt.setByte("GraveType", tileEntity.getGraveTypeNum());
+         GraveStoneMaterialHelper.writeToItemTag(tileEntity, nbt);
          nbt.setByte("HangedMob", (byte)tileEntity.getHangedMob().ordinal());
          nbt.setInteger("HangedVillagerProfession", tileEntity.getHangedVillagerProfession());
          itemStack.setTagCompound(nbt);

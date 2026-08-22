@@ -15,6 +15,8 @@ import net.nmccoy.legendgear.legacy.blocks.TileEntityPedestal;
 public class TileEntityPedestalRender extends TileEntitySpecialRenderer {
     private static final String WDMLA_ROOT = "com.gtnewhorizons.wdmla.";
     private static final String WAILA_ROOT = "mcp.mobius.waila.";
+    private static final ResourceLocation ENCHANTED_ITEM_GLINT =
+            new ResourceLocation("textures/misc/enchanted_item_glint.png");
 
 	public TileEntityPedestalRender() {
 		// TODO Auto-generated constructor stub
@@ -64,7 +66,7 @@ public class TileEntityPedestalRender extends TileEntitySpecialRenderer {
             {
                 GL11.glDepthFunc(GL11.GL_EQUAL);
                 GL11.glDisable(GL11.GL_LIGHTING);
-                Minecraft.getMinecraft().getTextureManager().bindTexture(new ResourceLocation("textures/misc/enchanted_item_glint.png"));
+                Minecraft.getMinecraft().getTextureManager().bindTexture(ENCHANTED_ITEM_GLINT);
                 GL11.glEnable(GL11.GL_BLEND);
                 GL11.glBlendFunc(GL11.GL_SRC_COLOR, GL11.GL_ONE);
                 float var14 = 0.76F;
@@ -73,14 +75,15 @@ public class TileEntityPedestalRender extends TileEntitySpecialRenderer {
                 GL11.glPushMatrix();
                 float var15 = 0.125F;
                 GL11.glScalef(var15, var15, var15);
-                float var16 = (float)(Minecraft.getSystemTime() % 3000L) / 3000.0F * 8.0F;
+                long now = Minecraft.getSystemTime();
+                float var16 = (float)(now % 3000L) / 3000.0F * 8.0F;
                 GL11.glTranslatef(var16, 0.0F, 0.0F);
                 GL11.glRotatef(-50.0F, 0.0F, 0.0F, 1.0F);
                 ItemRenderer.renderItemIn2D(Tessellator.instance, 0.0F, 0.0F, 1.0F, 1.0F, 256, 256, 0.0625F);
                 GL11.glPopMatrix();
                 GL11.glPushMatrix();
                 GL11.glScalef(var15, var15, var15);
-                var16 = (float)(Minecraft.getSystemTime() % 4873L) / 4873.0F * 8.0F;
+                var16 = (float)(now % 4873L) / 4873.0F * 8.0F;
                 GL11.glTranslatef(-var16, 0.0F, 0.0F);
                 GL11.glRotatef(10.0F, 0.0F, 0.0F, 1.0F);
                 ItemRenderer.renderItemIn2D(Tessellator.instance, 0.0F, 0.0F, 1.0F, 1.0F, 256, 256, 0.0625F);

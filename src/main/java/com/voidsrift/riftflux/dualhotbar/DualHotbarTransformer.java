@@ -21,7 +21,6 @@ public class DualHotbarTransformer implements IClassTransformer {
         boolean isObfuscated = !className.equals(newClassName);
 
         if (newClassName.equals("net.minecraft.entity.player.InventoryPlayer")) {
-            System.out.println("********* INSIDE InventoryPlayer TRANSFORMER ABOUT TO PATCH: " + className);
 
             if (!isObfuscated) {
                 data = patchBipush(className, "getCurrentItem", "()Lnet/minecraft/item/ItemStack;", data);
@@ -42,7 +41,6 @@ public class DualHotbarTransformer implements IClassTransformer {
         }
 
         if (newClassName.equals("net.minecraft.network.NetHandlerPlayServer")) {
-            System.out.println("********* INSIDE NetHandlerPlayServer TRANSFORMER ABOUT TO PATCH: " + className);
 
             if (!isObfuscated) {
                 return patchBipush2(className, "processCreativeInventoryAction",
@@ -62,12 +60,10 @@ public class DualHotbarTransformer implements IClassTransformer {
             if (!ModConfig.dualHotbarEnable || !ModConfig.dualHotbarEnablePickBlockImplementation) {
                 return data;
             }
-            System.out.println("********* INSIDE ForgeHooks TRANSFORMER ABOUT TO PATCH: " + className);
             return patchBipush(className, "onPickBlock", null, data);
         }
 
         if (className.equals("net.minecraftforge.client.GuiIngameForge")) {
-            System.out.println("********* INSIDE GuiIngameForge TRANSFORMER ABOUT TO PATCH: " + className);
             return patchShift(className, "renderToolHightlight", null, data);
         }
 
@@ -84,15 +80,11 @@ public class DualHotbarTransformer implements IClassTransformer {
             MethodNode methodNode = iter.next();
 
             if (methodNode.name.equals(methodName) && (methodDesc == null || methodNode.desc.equals(methodDesc))) {
-                System.out.println("In " + methodName);
-
                 Iterator<AbstractInsnNode> insnIter = methodNode.instructions.iterator();
                 AbstractInsnNode insnNode = insnIter.next();
 
                 while (insnIter.hasNext()) {
                     if (insnNode.getOpcode() == Opcodes.BIPUSH) {
-                        System.out.println("found instruction to replace");
-
                         AbstractInsnNode newInstruction = new IntInsnNode(Opcodes.BIPUSH, 18);
 
                         newInstruction = new FieldInsnNode(
@@ -125,23 +117,12 @@ public class DualHotbarTransformer implements IClassTransformer {
             MethodNode methodNode = iter.next();
 
             if (methodNode.name.equals(methodName) && methodNode.desc.equals(methodDesc)) {
-                System.out.println("In " + methodName);
-
                 Iterator<AbstractInsnNode> insnIter = methodNode.instructions.iterator();
-
-                System.out.println("Number of instructions " + methodNode.instructions.size());
 
                 while (insnIter.hasNext()) {
                     AbstractInsnNode insnNode = insnIter.next();
 
-                    System.out.println(insnNode);
-                    if (insnNode instanceof IntInsnNode) {
-                        System.out.println(((IntInsnNode) insnNode).operand);
-                    }
-
                     if (insnNode.getOpcode() == Opcodes.BIPUSH) {
-                        System.out.println("found instruction to replace");
-
                         AbstractInsnNode newInstruction = new IntInsnNode(Opcodes.BIPUSH, 27);
 
                         newInstruction = new FieldInsnNode(
@@ -174,8 +155,6 @@ public class DualHotbarTransformer implements IClassTransformer {
             MethodNode methodNode = iter.next();
 
             if (methodNode.name.equals(methodName) && (methodNode.desc.equals(methodDesc) || methodDesc == null)) {
-                System.out.println("In " + methodName);
-
                 Iterator<AbstractInsnNode> insnIter = methodNode.instructions.iterator();
 
                 AbstractInsnNode insnNode = insnIter.next();

@@ -20,8 +20,7 @@ package addonArchmage.weapons;
 import addonArchmage.EntityElementalBlock;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
-import java.util.Random;
-import net.minecraft.block.Block;
+import java.util.concurrent.ThreadLocalRandom;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.RenderBlocks;
 import net.minecraft.client.renderer.Tessellator;
@@ -35,6 +34,9 @@ import org.lwjgl.util.Color;
 @SideOnly(value=Side.CLIENT)
 public class RenderElementalBlock
 extends Render {
+    private static final ResourceLocation ELEMENTUM_TEXTURE = new ResourceLocation("rpginventorymod:weapons/elementum.png");
+    private static final AxisAlignedBB UNIT_RENDER_BOX =
+            AxisAlignedBB.getBoundingBox(-0.5D, -0.5D, -0.5D, 0.5D, 0.5D, 0.5D);
     private RenderBlocks blockRenderer = new RenderBlocks();
 
     public void doRender(Entity theEntity, double par2, double par4, double par6, float par8, float par9) {
@@ -44,14 +46,22 @@ extends Render {
     public Color getColor(double d, double e, double f, int phase1, int phase2, int phase3, float g) {
         int center = 128;
         int width = 127;
-        int red = (int)(Math.sin(d * (double)g + (double)phase1) * (double)width + (double)center);
-        int grn = (int)(Math.sin(e * (double)g + (double)phase2) * (double)width + (double)center);
-        int blu = (int)(Math.sin(f * (double)g + (double)phase3) * (double)width + (double)center);
+        int red = colorComponent(d, phase1, g, width, center);
+        int grn = colorComponent(e, phase2, g, width, center);
+        int blu = colorComponent(f, phase3, g, width, center);
         return new Color(red, grn, blu);
     }
 
+    private static int colorComponent(double value, int phase, float scale, int width, int center) {
+        return (int) (Math.sin(value * (double) scale + (double) phase) * (double) width + (double) center);
+    }
+
+    private static float colorPercent(int value) {
+        return (float) (value * 100 / 255) / 100.0F;
+    }
+
     protected ResourceLocation getEntityTexture(Entity entity) {
-        return new ResourceLocation("rpginventorymod:weapons/elementum.png");
+        return ELEMENTUM_TEXTURE;
     }
 
     public void renderAABBwithUV(AxisAlignedBB par0AxisAlignedBB) {
@@ -85,35 +95,34 @@ extends Render {
     }
 
     public void renderBlockEntity(EntityElementalBlock theEntity, double par2, double par4, double par6, float par8, float par9) {
-        Block.getBlockById((int)(new Random().nextInt(2) + 1));
         GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
         GL11.glPushMatrix();
         try {
             GL11.glTranslatef((float)((float)par2), (float)((float)par4), (float)((float)par6));
-            GL11.glRotatef((float)new Random().nextInt(360), (float)1.0f, (float)1.0f, (float)1.0f);
+            GL11.glRotatef((float)ThreadLocalRandom.current().nextInt(360), (float)1.0f, (float)1.0f, (float)1.0f);
             int size = theEntity.size;
             GL11.glScalef((float)(0.0f + (float)size * 0.3f), (float)(0.0f + (float)size * 0.3f), (float)(0.0f + (float)size * 0.3f));
-            Minecraft.getMinecraft().renderEngine.bindTexture(new ResourceLocation("subaraki:weapons/elementum.png"));
+            Minecraft.getMinecraft().renderEngine.bindTexture(ELEMENTUM_TEXTURE);
             GL11.glEnable(GL11.GL_BLEND);
             GL11.glDisable(GL11.GL_LIGHTING);
             GL11.glBlendFunc(GL11.GL_ONE, GL11.GL_ONE_MINUS_SRC_ALPHA);
             switch (theEntity.type) {
                 case 1: {
-                    Color clr = this.getColor(2.0, 0.0, 0.0, 3, 0, 0, (float)theEntity.step / 5.0f);
+                    int red = colorComponent(2.0, 3, (float) theEntity.step / 5.0F, 127, 128);
                     ++theEntity.step;
-                    GL11.glColor4f((float)((float)(clr.getRed() * 100 / 255) / 100.0f), (float)0.0f, (float)0.0f, (float)0.5f);
+                    GL11.glColor4f(colorPercent(red), 0.0F, 0.0F, 0.5F);
                     break;
                 }
                 case 2: {
-                    Color clr = this.getColor(2.0, 0.0, 0.0, 3, 0, 0, (float)theEntity.step / 5.0f);
+                    int red = colorComponent(2.0, 3, (float) theEntity.step / 5.0F, 127, 128);
                     ++theEntity.step;
-                    GL11.glColor4f((float)0.0f, (float)0.0f, (float)((float)(clr.getRed() * 100 / 255) / 100.0f), (float)0.5f);
+                    GL11.glColor4f(0.0F, 0.0F, colorPercent(red), 0.5F);
                     break;
                 }
                 case 3: {
-                    Color clr = this.getColor(2.0, 0.0, 0.0, 3, 0, 0, (float)theEntity.step / 5.0f);
+                    int red = colorComponent(2.0, 3, (float) theEntity.step / 5.0F, 127, 128);
                     ++theEntity.step;
-                    GL11.glColor4f((float)0.0f, (float)((float)(clr.getRed() * 100 / 255) / 100.0f), (float)0.0f, (float)0.5f);
+                    GL11.glColor4f(0.0F, colorPercent(red), 0.0F, 0.5F);
                     break;
                 }
                 case 4: {
@@ -121,16 +130,19 @@ extends Render {
                     break;
                 }
                 case 5: {
-                    Color clr = this.getColor(0.3, 0.2, 0.1, 1, 2, 1, (float)theEntity.step / 2.0f);
+                    float scale = (float) theEntity.step / 2.0F;
+                    int red = colorComponent(0.3, 1, scale, 127, 128);
+                    int green = colorComponent(0.2, 2, scale, 127, 128);
+                    int blue = colorComponent(0.1, 1, scale, 127, 128);
                     ++theEntity.step;
-                    GL11.glColor4f((float)((float)(clr.getRed() * 100 / 255) / 100.0f), (float)((float)(clr.getGreen() * 100 / 255) / 100.0f), (float)((float)(clr.getBlue() * 100 / 255) / 100.0f), (float)0.5f);
+                    GL11.glColor4f(colorPercent(red), colorPercent(green), colorPercent(blue), 0.5F);
                     break;
                 }
             }
             if (theEntity.step > 1000) {
                 theEntity.step = 0;
             }
-            Render.renderAABB((AxisAlignedBB)AxisAlignedBB.getBoundingBox((double)-0.5, (double)-0.5, (double)-0.5, (double)0.5, (double)0.5, (double)0.5));
+            Render.renderAABB(UNIT_RENDER_BOX);
         } finally {
             GL11.glPopMatrix();
             GL11.glPopAttrib();

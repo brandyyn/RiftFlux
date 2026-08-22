@@ -24,7 +24,11 @@ public final class InvasionContent {
     }
 
     public static void preInit(FMLPreInitializationEvent event) {
-        if (preInitialized || !isEnabled()) {
+        if (!isEnabled()) {
+            mod_Invasion.unregisterCreativeTab();
+            return;
+        }
+        if (preInitialized) {
             return;
         }
         preInitialized = true;

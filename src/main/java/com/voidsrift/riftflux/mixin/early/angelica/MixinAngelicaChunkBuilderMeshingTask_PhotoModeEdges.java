@@ -3,9 +3,11 @@ package com.voidsrift.riftflux.mixin.early.angelica;
 import com.voidsrift.riftflux.client.photomode.AngelicaPhotoModeRenderGrid;
 import com.voidsrift.riftflux.client.photomode.IsometricPhotoModeController;
 import com.voidsrift.riftflux.client.photomode.PhotoModeBlockRenderContext;
+import com.voidsrift.riftflux.legendgear.client.StarryOverlayRenderer;
 import net.minecraft.block.Block;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.RenderBlocks;
+import net.minecraft.world.IBlockAccess;
 import net.minecraft.world.World;
 import org.embeddedt.embeddium.impl.render.chunk.RenderSection;
 import org.embeddedt.embeddium.impl.render.chunk.compile.ChunkBuildOutput;
@@ -47,6 +49,42 @@ public abstract class MixinAngelicaChunkBuilderMeshingTask_PhotoModeEdges {
 
     @Unique
     private AngelicaPhotoModeRenderGrid.Bounds riftflux$horizontalGridBounds;
+
+    @Unique
+    private boolean riftflux$appliedWorldOverlay;
+
+    @Redirect(
+            method = "execute(Lorg/embeddedt/embeddium/impl/render/chunk/compile/ChunkBuildContext;"
+                    + "Lorg/embeddedt/embeddium/impl/util/task/CancellationToken;)"
+                    + "Lorg/embeddedt/embeddium/impl/render/chunk/compile/ChunkBuildOutput;",
+            at = @At(
+                    value = "INVOKE",
+                    target = "Lnet/minecraft/world/IBlockAccess;getBlock(III)Lnet/minecraft/block/Block;",
+                    remap = true
+            ),
+            require = 1
+    )
+    private Block riftflux$captureAppliedOverlay(IBlockAccess access, int x, int y, int z) {
+        this.riftflux$appliedWorldOverlay = StarryOverlayRenderer.hasAppliedSparkleOverlay(access, x, y, z);
+        return access.getBlock(x, y, z);
+    }
+
+    @Redirect(
+            method = "execute(Lorg/embeddedt/embeddium/impl/render/chunk/compile/ChunkBuildContext;"
+                    + "Lorg/embeddedt/embeddium/impl/util/task/CancellationToken;)"
+                    + "Lorg/embeddedt/embeddium/impl/render/chunk/compile/ChunkBuildOutput;",
+            at = @At(
+                    value = "INVOKE",
+                    target = "Lnet/minecraft/block/Block;canRenderInPass(I)Z"
+            ),
+            require = 1
+    )
+    private boolean riftflux$renderAppliedOverlayPass(Block block, int pass) {
+        boolean nativePass = block.canRenderInPass(pass);
+        boolean forcedOverlayPass = this.riftflux$appliedWorldOverlay && pass == 1 && !nativePass;
+        StarryOverlayRenderer.setForcedWorldOverlayPass(forcedOverlayPass);
+        return nativePass || this.riftflux$appliedWorldOverlay && pass == 1;
+    }
 
     @Inject(
             method = "execute(Lorg/embeddedt/embeddium/impl/render/chunk/compile/ChunkBuildContext;"

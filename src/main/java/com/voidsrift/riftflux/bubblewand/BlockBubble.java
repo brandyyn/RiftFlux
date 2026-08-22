@@ -1,7 +1,7 @@
 package com.voidsrift.riftflux.bubblewand;
 
 import com.voidsrift.riftflux.ModConfig;
-import com.voidsrift.riftflux.bubblewand.client.EntityBubblePopFX;
+import com.voidsrift.riftflux.riftflux;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import java.util.List;
@@ -150,6 +150,7 @@ public final class BlockBubble extends Block {
         if (!world.isRemote) {
             // Item-placed bubbles are permanent; wand placement bypasses this hook and stays metadata 0.
             world.setBlockMetadataWithNotify(x, y, z, 1, 2);
+            playPlacementParticles(world, x, y, z);
             world.playSoundEffect(x + 0.5D, y + 0.5D, z + 0.5D, "riftflux:bubble_place", 1.0F, 0.8F);
         }
         super.onBlockPlacedBy(world, x, y, z, placer, stack);
@@ -204,8 +205,36 @@ public final class BlockBubble extends Block {
     @Override
     @SideOnly(Side.CLIENT)
     public boolean addDestroyEffects(World world, int x, int y, int z, int metadata, EffectRenderer effectRenderer) {
-        effectRenderer.addEffect(new EntityBubblePopFX(world, x + 0.5D, y + 0.5D, z + 0.5D));
+        spawnBubbleBlockParticles(world, x, y, z);
         return true;
+    }
+
+    private static void spawnBubbleBlockParticles(World world, int x, int y, int z) {
+        final int subdivisions = 4;
+        for (int px = 0; px < subdivisions; px++) {
+            for (int py = 0; py < subdivisions; py++) {
+                for (int pz = 0; pz < subdivisions; pz++) {
+                    double particleX = x + (px + 0.5D) / subdivisions;
+                    double particleY = y + (py + 0.5D) / subdivisions;
+                    double particleZ = z + (pz + 0.5D) / subdivisions;
+                    riftflux.proxy.spawnBubbleBlockParticle(
+                            world,
+                            particleX,
+                            particleY,
+                            particleZ,
+                            (particleX - x - 0.5D) * 0.18D,
+                            (particleY - y - 0.5D) * 0.18D,
+                            (particleZ - z - 0.5D) * 0.18D
+                    );
+                }
+            }
+        }
+    }
+
+    public static void playPlacementParticles(World world, int x, int y, int z) {
+        int data = Block.getIdFromBlock(BubbleWandContent.bubbleBlock)
+                | world.getBlockMetadata(x, y, z) << 12;
+        world.playAuxSFX(2001, x, y, z, data);
     }
 
     public static void breakBubble(World world, int x, int y, int z) {

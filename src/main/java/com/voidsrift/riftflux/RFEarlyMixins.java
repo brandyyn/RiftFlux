@@ -55,8 +55,43 @@ public class RFEarlyMixins implements IFMLLoadingPlugin, IEarlyMixinLoader {
     @Override
     public List<String> getMixins(Set<String> loadedCoreMods) {
         List<String> mixins = new ArrayList<String>();
+        if (ModConfig.disableGeoStrataArcticSpiresFreezing
+                && hasClass("Reika.GeoStrata.GeoEvents")) {
+            mixins.add("early.geostrata.MixinEventBus_DisableArcticSpiresTick");
+            mixins.add("early.geostrata.MixinEntityLivingBase_DisableArcticSpiresAirDrain");
+        }
+        if (ModConfig.replaceWindowIcon
+                && cpw.mods.fml.relauncher.FMLLaunchHandler.side() == cpw.mods.fml.relauncher.Side.CLIENT) {
+            mixins.add("early.MixinMinecraft_WindowIcon");
+            if (hasClass("dk.zlepper.itlt.Itlt")) {
+                mixins.add("early.itlt.MixinItlt_WindowIcon");
+            }
+        }
+        if (ModConfig.lowTpsTimerCompensationEnabled) {
+            mixins.add("early.MixinEntityLivingBase_LowTpsTimers");
+            mixins.add("early.MixinBlock_LowTpsBreakSpeed");
+            mixins.add("early.MixinEntityAgeable_LowTpsTimers");
+            mixins.add("early.MixinEntityItem_LowTpsTimers");
+            mixins.add("early.MixinEntityPlayer_LowTpsTimers");
+            mixins.add("early.MixinEntity_LowTpsPortalTimers");
+            mixins.add("early.MixinEntityTNTPrimed_LowTpsFuse");
+            if (!ModConfig.enableChronosModule) {
+                mixins.add("early.MixinWorldServer_LowTpsTime");
+            }
+        }
+        if (ModConfig.multithreadedMobPathfindingEnabled && !hasOptimizationsAndTweaks()) {
+            mixins.add("early.MixinPathFinder_AsyncMobPathfinding");
+            mixins.add("early.MixinPathNavigate_AsyncMobPathfinding");
+        }
+        if (ModConfig.multithreadedMobTargetSelectionEnabled) {
+            mixins.add("early.MixinEntityAITarget_AsyncAccess");
+            mixins.add("early.MixinEntityAINearestAttackableTarget_AsyncSelection");
+        }
         mixins.add("early.MixinEntityPlayer_AlwaysEat");
         mixins.add("early.MixinWorld_ProtectGravestones");
+        if (hasLegendGearClass()) {
+            mixins.add("early.legendgear.MixinEntityFallingBlock_StarryOverlay");
+        }
         if (ModConfig.enableBookPiles) {
             mixins.add("early.MixinItem_BookPilePlacement");
         }
@@ -88,7 +123,6 @@ public class RFEarlyMixins implements IFMLLoadingPlugin, IEarlyMixinLoader {
             mixins.add("early.nei.MixinGuiRecipe_HellforgeTheme");
             mixins.add("early.nei.MixinGuiRecipeTab_HellforgeTheme");
             mixins.add("early.nei.MixinGuiRecipeCatalyst_HellforgeTheme");
-            mixins.add("early.nei.MixinGuiButton_HellforgeTheme");
         }
         if (ModConfig.enableClaySoldiersModule
                 && cpw.mods.fml.relauncher.FMLLaunchHandler.side() == cpw.mods.fml.relauncher.Side.CLIENT
@@ -165,6 +199,7 @@ public class RFEarlyMixins implements IFMLLoadingPlugin, IEarlyMixinLoader {
         }
         if (ModConfig.allowPlantsOnAnyBlock) {
             mixins.add("early.MixinBlockBush_AnySupport");
+            mixins.add("early.MixinNetherliciousBush_AnySupport");
             mixins.add("early.MixinBiomeGenBase_WorldGenContext");
         }
         if (ModConfig.allowPumpkinsOnAnyBlock) {
@@ -192,6 +227,7 @@ public class RFEarlyMixins implements IFMLLoadingPlugin, IEarlyMixinLoader {
             mixins.add("early.MixinEntityLivingBase_PetInvincibility");
         }
         mixins.add("early.MixinEntity_PetKnockdownMovement");
+        mixins.add("early.MixinEntityPlayer_AttackDismount");
         mixins.add("early.MixinEntityLivingBase_PlayerAttackDismount");
         mixins.add("early.MixinEntity_TntCarry");
         mixins.add("early.MixinEntityTNTPrimed_TntCarryInteraction");
@@ -464,7 +500,6 @@ public class RFEarlyMixins implements IFMLLoadingPlugin, IEarlyMixinLoader {
             if (ModConfig.enableFenceTextureModule) {
                 mixins.add("early.MixinBlockFence_InfdevPlusTexture");
             }
-            mixins.add("early.MixinCreativeTabs_DisabledModuleItems");
             if (ModConfig.directionalCrossedPlantRenderingByPlacement) {
                 mixins.add("early.MixinRenderBlocks_DirectionalCrossedPlants");
             }
@@ -512,7 +547,6 @@ public class RFEarlyMixins implements IFMLLoadingPlugin, IEarlyMixinLoader {
                 mixins.add("early.angelica.MixinAngelicaCloudRenderer_CloudTimeFade");
             }
             if (hasClass("com.gtnewhorizons.angelica.hudcaching.HUDCaching")) {
-                mixins.add("accessor.angelica.DisplayListManagerInvoker");
                 mixins.add("early.angelica.MixinAngelicaHUDCaching_DisplayListSafety");
             }
             if (hasClass(ANGELICA_FOG_SERVICE)) {
@@ -533,6 +567,7 @@ public class RFEarlyMixins implements IFMLLoadingPlugin, IEarlyMixinLoader {
             if (ModConfig.enableBubbleWand) {
                 mixins.add("early.MixinEntityPlayerSP_BubbleBlowerMovement");
                 mixins.add("early.MixinModelBiped_BubbleBlowerPose");
+                mixins.add("early.MixinEntityPlayer_SoapEatParticles");
             }
             if (ModConfig.enableIsometricPhotoMode) {
                 mixins.add("early.MixinEntityRenderer_IsometricPhotoMode");
@@ -687,6 +722,9 @@ public class RFEarlyMixins implements IFMLLoadingPlugin, IEarlyMixinLoader {
             }
             if (hasLegendGearClass()) {
                 mixins.add("early.legendgear.MixinGuiManaBar");
+                mixins.add("early.legendgear.MixinRenderBlocks_StarryOverlay");
+                mixins.add("early.legendgear.MixinRenderItem_StarryOverlay");
+                mixins.add("early.legendgear.MixinItemRenderer_StarryOverlay");
             }
             if (ModConfig.dualHotbarEnable && ModConfig.dualHotbarEnablePickBlockImplementation) {
                 mixins.add("early.dualhotbar.MixinMinecraft_PickBlock");
@@ -704,6 +742,29 @@ public class RFEarlyMixins implements IFMLLoadingPlugin, IEarlyMixinLoader {
         mixins.add("early.baubles.MixinContainerPlayerExpanded_RucksackShiftClick");
         mixins.add("early.baubles.MixinInventoryBaubles_UniversalSlotOnly");
         mixins.add("early.baubles.MixinSlotBauble_UniversalSlotOnly");
+        if (hasClass("baubles.api.expanded.BaubleExpandedSlots")) {
+            mixins.add("early.baubles.MixinBaubleExpandedSlots_DynamicCapacity");
+            mixins.add("early.baubles.MixinInventoryBaubles_DynamicCapacity");
+            mixins.add("early.baubles.MixinContainerPlayerExpanded_DynamicSlots");
+        }
+        if (ModConfig.baublesSlotsInInventoryEnabled && hasClass("baubles.common.container.ContainerPlayerExpanded")) {
+            mixins.add("early.baubles.MixinContainerPlayer_BaublesSlots");
+            if (hasClass("makamys.satchels.inventory.ContainerSatchels")) {
+                mixins.add("early.baubles.MixinContainerSatchels_BaublesSlots");
+            }
+            mixins.add("early.baubles.MixinEventHandlerEntity_BaublesInventoryRebind");
+            mixins.add("early.baubles.MixinPacketSyncBauble_BaublesInventoryRebind");
+            mixins.add("early.baubles.MixinPlayerHandler_BaublesInventoryRebind");
+            mixins.add("accessor.baubles.PacketSyncBaubleAccessor");
+            if (cpw.mods.fml.relauncher.FMLLaunchHandler.side() == cpw.mods.fml.relauncher.Side.CLIENT) {
+                mixins.add("early.baubles.MixinGuiInventory_BaublesSlots");
+                mixins.add("early.baubles.MixinGuiContainerCreative_BaublesSlots");
+                mixins.add("early.baubles.MixinContainerCreative_BaublesSlots");
+                mixins.add("early.baubles.MixinGuiContainer_BaublesSlotClickBounds");
+                mixins.add("early.baubles.MixinGuiEvents_HideBaublesGuiButton");
+                mixins.add("early.baubles.MixinKeyHandler_DisableBaublesGuiKey");
+            }
+        }
 
         // vortex mixins (always enabled)
         mixins.add("early.vortex.MixinArmorProperties");

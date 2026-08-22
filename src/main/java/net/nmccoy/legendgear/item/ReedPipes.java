@@ -49,7 +49,6 @@ extends LGItem {
                 note = ReedPipes.getNoteFromSpan((180.0f - (par3EntityPlayer.rotationPitch + 90.0f)) / 180.0f, altnotes);
             }
             ++note;
-            System.out.println(par3EntityPlayer.rotationPitch);
             if (!par2World.isRemote) {
                 par2World.playSoundAtEntity((Entity)par3EntityPlayer, "legendgear:fluteattack", 1.0f, ReedPipes.getNotePitch(note));
             }
@@ -112,4 +111,3 @@ extends LGItem {
         return 72000;
     }
 }
-

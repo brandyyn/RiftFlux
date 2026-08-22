@@ -17,6 +17,7 @@ import com.voidsrift.riftflux.bookpile.BookPileContent;
 import com.voidsrift.riftflux.placeablegunpowder.PlaceableGunpowderContent;
 import com.voidsrift.riftflux.glowstonedust.GlowstoneDustContent;
 import com.voidsrift.riftflux.gravestone.GravestoneTypeGrouping;
+import com.voidsrift.riftflux.inventorypets.InventoryPetsContent;
 import com.voidsrift.riftflux.placeditem.PlacedItemContent;
 import com.voidsrift.riftflux.terramine.TerrariaContent;
 import com.voidsrift.riftflux.vortex.block.ModBlocks;
@@ -112,9 +113,25 @@ public class NEIRiftFluxConfig implements IConfigureNEI {
         } catch (Throwable t) {
             FMLLog.severe("[RiftFlux] Failed to register NEI module-name search provider: %s", t);
         }
+        if (com.voidsrift.riftflux.ModConfig.inventoryPetsHideFromNEI
+                || com.voidsrift.riftflux.ModConfig.inventoryPetsNEIBlacklist.length > 0) {
+            try {
+                for (Item item : InventoryPetsContent.getRegisteredPetItems()) {
+                    if (isInventoryPetBlacklisted(item)
+                            || (com.voidsrift.riftflux.ModConfig.inventoryPetsHideFromNEI
+                            && !isInventoryPetWhitelisted(item))) {
+                        API.hideItem(new ItemStack(item));
+                    }
+                }
+                FMLLog.info("[RiftFlux] Inventory Pets NEI whitelist/blacklist applied.");
+            } catch (Throwable t) {
+                FMLLog.severe("[RiftFlux] Failed to apply Inventory Pets NEI visibility config: %s", t);
+            }
+        }
         if (com.voidsrift.riftflux.ModConfig.enableRpgInventoryModule) {
             try {
                 HellforgeNeiTheme.registerHandlerInfoListener();
+                HellforgeNeiTheme.installHandlerInfo();
                 RpgInventoryForgeRecipeHandler handler = new RpgInventoryForgeRecipeHandler();
                 API.registerRecipeHandler(handler);
                 API.registerUsageHandler(handler);
@@ -220,6 +237,26 @@ public class NEIRiftFluxConfig implements IConfigureNEI {
         if (com.voidsrift.riftflux.ModConfig.enableGravestoneModule) {
             hideRedundantGravestoneVariants();
         }
+    }
+
+    private static boolean isInventoryPetWhitelisted(Item item) {
+        return isInventoryPetListed(item, com.voidsrift.riftflux.ModConfig.inventoryPetsNEIWhitelist);
+    }
+
+    private static boolean isInventoryPetBlacklisted(Item item) {
+        return isInventoryPetListed(item, com.voidsrift.riftflux.ModConfig.inventoryPetsNEIBlacklist);
+    }
+
+    private static boolean isInventoryPetListed(Item item, String[] configuredKeys) {
+        if (item == null || configuredKeys == null) {
+            return false;
+        }
+        for (String key : configuredKeys) {
+            if (InventoryPetsContent.getItemByKey(key) == item) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static void hideRedundantGravestoneVariants() {

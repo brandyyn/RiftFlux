@@ -21,6 +21,8 @@ public class RenderGliderInHand implements IItemRenderer {
     private final ModelAirStaffClosed model = new ModelAirStaffClosed();
     private static final ResourceLocation RES_ITEM_GLINT =
             new ResourceLocation("textures/misc/enchanted_item_glint.png");
+    private static final ResourceLocation AIR_STAFF_CLOSED =
+            new ResourceLocation(FileLocation.ENTITYTEXTURE + "Airbending staff closed.png");
 
     @Override
     public boolean handleRenderType(ItemStack item, ItemRenderType type) {
@@ -69,8 +71,7 @@ public class RenderGliderInHand implements IItemRenderer {
             GL11.glRotatef(-15.0f, 2.0f, 3.0f, -5.0f);
             GL11.glTranslatef(0.3f, -0.3f, -0.1f);
             GL11.glScalef(2.0f, 2.0f, 1.0f);
-            Minecraft.getMinecraft().renderEngine.bindTexture(
-                    new ResourceLocation(FileLocation.ENTITYTEXTURE + "Airbending staff closed.png"));
+            Minecraft.getMinecraft().renderEngine.bindTexture(AIR_STAFF_CLOSED);
             this.model.render((Entity) data[1], 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0625f);
         } finally {
             GL11.glMatrixMode(GL11.GL_MODELVIEW);

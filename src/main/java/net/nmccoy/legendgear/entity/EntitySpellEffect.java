@@ -535,12 +535,8 @@ implements IEntityAdditionalSpawnData {
             if (this.element == Spell.Element.Fire && (block == Blocks.ice || block == LegendGear2.thawingIceBlock)) {
                 spell.worldObj.setBlock(x, y, z, Blocks.water);
             }
-            if (this.element == Spell.Element.Star && block == Blocks.sand) {
-                if (meta == 1 && LegendGearAdditionsContent.redStarrySand != null) {
-                    spell.worldObj.setBlock(x, y, z, LegendGearAdditionsContent.redStarrySand);
-                } else {
-                    spell.worldObj.setBlock(x, y, z, (Block)LegendGear2.starSandBlock);
-                }
+            if (this.element == Spell.Element.Star) {
+                com.voidsrift.riftflux.legendgear.StarryBlockHelper.decorate(spell.worldObj, x, y, z);
             }
             return false;
         }

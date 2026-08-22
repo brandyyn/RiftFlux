@@ -27,6 +27,7 @@ import net.minecraft.client.gui.GuiScreen;
 import net.minecraft.client.model.ModelBiped;
 import net.minecraft.client.model.ModelRenderer;
 import net.minecraft.client.renderer.OpenGlHelper;
+import net.minecraft.client.renderer.Tessellator;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
@@ -38,6 +39,7 @@ import org.lwjgl.opengl.GL11;
 import rpgInventory.RpgInventoryMod;
 import rpgInventory.gui.rpginv.PlayerRpgInventory;
 import rpgInventory.item.armor.ItemRpgInvArmor;
+import com.voidsrift.riftflux.vortex.hexxitgear.item.ItemHexxitCape;
 import rpgInventory.models.GloveLeft;
 import rpgInventory.models.GloveRight;
 import rpgInventory.models.ModelNecklace;
@@ -159,14 +161,75 @@ public class RenderRpgPlayer {
             GL11.glRotatef((float)(var18 / 2.0f), (float)0.0f, (float)0.0f, (float)1.0f);
             GL11.glRotatef((float)(-var18 / 2.0f), (float)0.0f, (float)1.0f, (float)0.0f);
             GL11.glRotatef((float)180.0f, (float)0.0f, (float)1.0f, (float)0.0f);
-            int color = ((ItemRpgInvArmor)cloak.getItem()).getRenderColor();
-            GL11.glColor4f((float)(color >> 16 & 255) / 255.0F,
-                    (float)(color >> 8 & 255) / 255.0F,
-                    (float)(color & 255) / 255.0F, 1.0F);
-            playerModel.renderCloak(0.0625f);
+            GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
+            if (cloak.getItem() == RpgInventoryMod.cloakI || cloak.getItem() instanceof ItemHexxitCape) {
+                playerModel.renderCloak(0.0625f);
+            } else {
+                renderWoolCape(0.0625f);
+            }
             GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
             GL11.glPopMatrix();
         }
+    }
+
+    /** Renders legacy 16x16 RPG wool capes at their native pixel aspect. */
+    private static void renderWoolCape(float scale) {
+        float left = -5.0F * scale;
+        float right = 5.0F * scale;
+        float top = 0.0F;
+        float bottom = 16.0F * scale;
+        float front = -1.0F * scale;
+        float back = 0.0F;
+        double uLeft = 3.0D / 16.0D;
+        double uRight = 13.0D / 16.0D;
+        // Keep one-pixel texture strips for the four exposed edges. The old
+        // mesh only emitted front/back quads, so capes vanished when viewed
+        // edge-on.
+        double uLeftEdge = 2.0D / 16.0D;
+        double uRightEdge = 12.0D / 16.0D;
+        double vTopEdge = 1.0D / 16.0D;
+        double vBottomEdge = 15.0D / 16.0D;
+        Tessellator tessellator = Tessellator.instance;
+
+        tessellator.startDrawingQuads();
+        tessellator.setNormal(0.0F, 0.0F, -1.0F);
+        tessellator.addVertexWithUV(left, bottom, front, uLeft, 1.0D);
+        tessellator.addVertexWithUV(right, bottom, front, uRight, 1.0D);
+        tessellator.addVertexWithUV(right, top, front, uRight, 0.0D);
+        tessellator.addVertexWithUV(left, top, front, uLeft, 0.0D);
+        tessellator.setNormal(0.0F, 0.0F, 1.0F);
+        tessellator.addVertexWithUV(right, bottom, back, uLeft, 1.0D);
+        tessellator.addVertexWithUV(left, bottom, back, uRight, 1.0D);
+        tessellator.addVertexWithUV(left, top, back, uRight, 0.0D);
+        tessellator.addVertexWithUV(right, top, back, uLeft, 0.0D);
+
+        // Left edge, facing outward on -X.
+        tessellator.setNormal(-1.0F, 0.0F, 0.0F);
+        tessellator.addVertexWithUV(left, bottom, back, uLeftEdge, 1.0D);
+        tessellator.addVertexWithUV(left, bottom, front, uLeft, 1.0D);
+        tessellator.addVertexWithUV(left, top, front, uLeft, 0.0D);
+        tessellator.addVertexWithUV(left, top, back, uLeftEdge, 0.0D);
+
+        // Right edge, facing outward on +X.
+        tessellator.setNormal(1.0F, 0.0F, 0.0F);
+        tessellator.addVertexWithUV(right, bottom, front, uRight, 1.0D);
+        tessellator.addVertexWithUV(right, bottom, back, uRightEdge, 1.0D);
+        tessellator.addVertexWithUV(right, top, back, uRightEdge, 0.0D);
+        tessellator.addVertexWithUV(right, top, front, uRight, 0.0D);
+
+        // Top and bottom edges use one-pixel horizontal texture strips.
+        tessellator.setNormal(0.0F, -1.0F, 0.0F);
+        tessellator.addVertexWithUV(left, top, front, uLeft, 0.0D);
+        tessellator.addVertexWithUV(right, top, front, uRight, 0.0D);
+        tessellator.addVertexWithUV(right, top, back, uRight, vTopEdge);
+        tessellator.addVertexWithUV(left, top, back, uLeft, vTopEdge);
+
+        tessellator.setNormal(0.0F, 1.0F, 0.0F);
+        tessellator.addVertexWithUV(left, bottom, back, uLeft, vBottomEdge);
+        tessellator.addVertexWithUV(right, bottom, back, uRight, vBottomEdge);
+        tessellator.addVertexWithUV(right, bottom, front, uRight, 1.0D);
+        tessellator.addVertexWithUV(left, bottom, front, uLeft, 1.0D);
+        tessellator.draw();
     }
 
     private void renderFPShield(ItemStack stack, float par1) {

@@ -48,7 +48,6 @@ public class InventoryChangeHandler {
             if (swapkey != null && Keyboard.isKeyDown(swapkey.getKeyCode()) && Math.abs(mousePrev - Mouse.getDWheel()) > 0) {
                 if (swapKeyDown == false) {
                     swapKeyDown = true;
-                    System.out.println(Mouse.getX() + " " + Mouse.getY());
                     PlayerControllerMP controller = mc.playerController;
                     EntityClientPlayerMP player = mc.thePlayer;
 
@@ -56,7 +55,6 @@ public class InventoryChangeHandler {
 
                     controller.updateController();
 
-                    System.out.println(mousePrev);
                     if (mousePrev < 0) {
                         if (DualHotbarConfig.twoLayerRendering) {
                             for (int i = 9; i < 18; i++) {
@@ -81,7 +79,6 @@ public class InventoryChangeHandler {
                         }
                     } else {
                         if (DualHotbarConfig.twoLayerRendering) {
-                            System.out.println("test");
                             for (int i = 9; i < 18; i++) {
                                 controller.windowClick(window, i, 0, 0, player);
                                 if (DualHotbarConfig.numHotbars > 3) {

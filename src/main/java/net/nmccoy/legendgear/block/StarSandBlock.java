@@ -64,4 +64,3 @@ extends BlockFalling {
         return true;
     }
 }
-

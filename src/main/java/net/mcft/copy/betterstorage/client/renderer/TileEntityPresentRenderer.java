@@ -27,6 +27,9 @@ public class TileEntityPresentRenderer extends TileEntitySpecialRenderer {
 	
 	private static final double NAMETAG_RENDER_RANGE = 3.0;
 	private static final double NAMETAG_RENDER_RANGE_SQ = NAMETAG_RENDER_RANGE * NAMETAG_RENDER_RANGE;
+	private static final int[] INNER_PRESENT_LAYERS = { 1 };
+	private static final int[] PRESENT_LAYERS = { 2 };
+	private static final int[] SKOJANZA_PRESENT_LAYERS = { 2, 3 };
 	
 	private ModelPresent model = new ModelPresent();
 	
@@ -49,9 +52,9 @@ public class TileEntityPresentRenderer extends TileEntitySpecialRenderer {
 		
 		texMan.bindTexture(texMan.getResourceLocation(0));
 		
-		renderSome(present.colorInner, 1);
-		renderSome(present.colorOuter, (present.skojanzaMode
-				? new int[]{ 2, 3 } : new int[]{ 2 }));
+		renderSome(present.colorInner, INNER_PRESENT_LAYERS);
+		renderSome(present.colorOuter, present.skojanzaMode
+				? SKOJANZA_PRESENT_LAYERS : PRESENT_LAYERS);
 		
 		GL11.glEnable(GL11.GL_BLEND);
 		GL11.glDepthFunc(GL11.GL_EQUAL);

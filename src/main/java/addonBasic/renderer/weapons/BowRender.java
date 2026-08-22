@@ -24,9 +24,9 @@ import rpgInventory.renderer.RpgItemRenderer;
 public class BowRender
 extends RpgItemRenderer {
     ModelBow model;
-    private ResourceLocation bow_pull_1 = new ResourceLocation("subaraki:weapons/bow.png");
-    private ResourceLocation bow_pull_2 = new ResourceLocation("subaraki:weapons/bow2.png");
-    private ResourceLocation bow_pull_3 = new ResourceLocation("subaraki:weapons/bow3.png");
+    private static final ResourceLocation BOW_PULL_1 = new ResourceLocation("subaraki:weapons/bow.png");
+    private static final ResourceLocation BOW_PULL_2 = new ResourceLocation("subaraki:weapons/bow2.png");
+    private static final ResourceLocation BOW_PULL_3 = new ResourceLocation("subaraki:weapons/bow3.png");
 
     public BowRender() {
         this.model = new ModelBow();
@@ -40,14 +40,14 @@ extends RpgItemRenderer {
                 GL11.glPushMatrix();
                 if ((Entity)data[1] instanceof EntityPlayer && ((EntityPlayer)data[1]).getCurrentEquippedItem() != null) {
                     if (usingItem < 5) {
-                        BowRender.mc.renderEngine.bindTexture(this.bow_pull_1);
+                        BowRender.mc.renderEngine.bindTexture(BOW_PULL_1);
                     } else if (usingItem >= 5 && usingItem < 25) {
-                        BowRender.mc.renderEngine.bindTexture(this.bow_pull_2);
+                        BowRender.mc.renderEngine.bindTexture(BOW_PULL_2);
                     } else if (usingItem >= 25) {
-                        BowRender.mc.renderEngine.bindTexture(this.bow_pull_3);
+                        BowRender.mc.renderEngine.bindTexture(BOW_PULL_3);
                     }
                 } else {
-                    BowRender.mc.renderEngine.bindTexture(this.bow_pull_1);
+                    BowRender.mc.renderEngine.bindTexture(BOW_PULL_1);
                 }
                 GL11.glRotatef((float)90.0f, (float)0.0f, (float)1.0f, (float)0.0f);
                 GL11.glRotatef((float)150.0f, (float)1.0f, (float)0.0f, (float)0.0f);
@@ -61,14 +61,14 @@ extends RpgItemRenderer {
                 GL11.glPushMatrix();
                 if (((EntityPlayer)data[1]).getCurrentEquippedItem() != null) {
                     if (usingItem < 5) {
-                        BowRender.mc.renderEngine.bindTexture(this.bow_pull_1);
+                        BowRender.mc.renderEngine.bindTexture(BOW_PULL_1);
                     } else if (usingItem >= 5 && usingItem < 25) {
-                        BowRender.mc.renderEngine.bindTexture(this.bow_pull_2);
+                        BowRender.mc.renderEngine.bindTexture(BOW_PULL_2);
                     } else if (usingItem >= 25) {
-                        BowRender.mc.renderEngine.bindTexture(this.bow_pull_3);
+                        BowRender.mc.renderEngine.bindTexture(BOW_PULL_3);
                     }
                 } else {
-                    BowRender.mc.renderEngine.bindTexture(this.bow_pull_1);
+                    BowRender.mc.renderEngine.bindTexture(BOW_PULL_1);
                 }
                 GL11.glRotatef((float)90.0f, (float)0.0f, (float)1.0f, (float)0.0f);
                 GL11.glRotatef((float)140.0f, (float)1.0f, (float)0.0f, (float)0.0f);
@@ -81,7 +81,7 @@ extends RpgItemRenderer {
                 GL11.glPushMatrix();
                 this.scale = 1.5f;
                 GL11.glScalef((float)this.scale, (float)this.scale, (float)this.scale);
-                BowRender.mc.renderEngine.bindTexture(this.bow_pull_1);
+                BowRender.mc.renderEngine.bindTexture(BOW_PULL_1);
                 GL11.glRotatef((float)0.0f, (float)1.0f, (float)0.0f, (float)0.0f);
                 GL11.glRotatef((float)0.0f, (float)0.0f, (float)1.0f, (float)0.0f);
                 GL11.glRotatef((float)90.0f, (float)0.0f, (float)0.0f, (float)1.0f);
@@ -92,7 +92,7 @@ extends RpgItemRenderer {
             }
             case INVENTORY: {
                 GL11.glPushMatrix();
-                BowRender.mc.renderEngine.bindTexture(this.bow_pull_1);
+                BowRender.mc.renderEngine.bindTexture(BOW_PULL_1);
                 this.scale = 1.0f;
                 GL11.glScalef((float)this.scale, (float)this.scale, (float)this.scale);
                 GL11.glRotatef((float)200.0f, (float)1.0f, (float)0.0f, (float)0.0f);
@@ -104,4 +104,3 @@ extends RpgItemRenderer {
         }
     }
 }
-

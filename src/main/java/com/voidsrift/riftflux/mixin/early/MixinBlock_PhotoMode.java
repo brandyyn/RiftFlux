@@ -3,7 +3,7 @@ package com.voidsrift.riftflux.mixin.early;
 import com.voidsrift.riftflux.client.photomode.IsometricPhotoModeController;
 import com.voidsrift.riftflux.client.photomode.PhotoModeBlockRenderContext;
 import com.voidsrift.riftflux.mixin.accessor.ChunkCacheAccessor;
-import com.voidsrift.riftflux.mixin.accessor.angelica.WorldSliceAccessor;
+import com.voidsrift.riftflux.util.RFWorldSliceAccess;
 import net.minecraft.block.Block;
 import net.minecraft.world.ChunkCache;
 import net.minecraft.world.IBlockAccess;
@@ -179,7 +179,7 @@ public abstract class MixinBlock_PhotoMode {
             return this.riftflux$isChunkCacheCutoff((ChunkCache) access, x, y, z);
         }
 
-        if (access instanceof WorldSliceAccessor) {
+        if (access instanceof RFWorldSliceAccess) {
             return this.riftflux$isWorldSliceCutoff(access, x, y, z);
         }
 
@@ -215,7 +215,7 @@ public abstract class MixinBlock_PhotoMode {
     }
 
     private boolean riftflux$isWorldSliceCutoff(IBlockAccess access, int x, int y, int z) {
-        WorldSliceAccessor accessor = (WorldSliceAccessor) access;
+        RFWorldSliceAccess accessor = (RFWorldSliceAccess) access;
         StructureBoundingBox volume = accessor.riftflux$getVolume();
         if (volume == null || !volume.isVecInside(x, y, z)) {
             return true;

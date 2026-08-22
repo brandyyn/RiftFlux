@@ -9,6 +9,7 @@ import gravestone.block.enums.EnumSpawner;
 import gravestone.config.GraveStoneConfig;
 import gravestone.core.recipe.SwordGravestoneRecipe;
 import gravestone.core.recipe.GSChiselRegistry;
+import gravestone.core.recipe.GraveStoneMaterialRecipe;
 import java.util.LinkedHashSet;
 import java.util.Set;
 import net.minecraft.block.Block;
@@ -21,10 +22,26 @@ import net.minecraft.nbt.NBTTagCompound;
 import net.minecraftforge.oredict.ShapedOreRecipe;
 
 public class GSRecipes {
+   private static boolean verticalGravestoneRecipeRegistered;
+   private static boolean crossGravestoneRecipeRegistered;
+   private static boolean horizontalGravestoneRecipeRegistered;
+   private static boolean dogGravestoneRecipeRegistered;
+   private static boolean catGravestoneRecipeRegistered;
+   private static boolean horseGravestoneRecipeRegistered;
+   private static boolean crossMemorialRecipeRegistered;
+   private static boolean obeliskMemorialRecipeRegistered;
+   private static boolean steveMemorialRecipeRegistered;
+   private static boolean villagerMemorialRecipeRegistered;
+   private static boolean angelMemorialRecipeRegistered;
+   private static boolean dogMemorialRecipeRegistered;
+   private static boolean catMemorialRecipeRegistered;
+   private static boolean creeperMemorialRecipeRegistered;
+
    private GSRecipes() {
    }
 
    public static void registration() {
+      GraveStoneMaterialRecipe.registerOrdinaryBlockMaterials();
       if (GSChiselRegistry.isBuiltInChiselEnabled()) {
          GameRegistry.addRecipe(new ItemStack(GSItem.chisel), "   ", "s  ", " i ", 's', Items.stick, 'i', Items.iron_ingot);
       }
@@ -234,6 +251,7 @@ public class GSRecipes {
    }
 
    public static void registerSwordGravestoneRecipes() {
+      GraveStoneMaterialRecipe.registerOrdinaryBlockMaterials();
       Set<Item> swords = new LinkedHashSet<Item>();
       for (Item configuredSword : GraveStoneHelper.swordsList) {
          if (configuredSword instanceof ItemSword) {
@@ -262,59 +280,129 @@ public class GSRecipes {
    }
 
    private static void addVerticalPlateGravestoneRecipe(ItemStack gravestone, Block material) {
-      GameRegistry.addRecipe(new ShapedOreRecipe(gravestone, "mc", 'm', material, 'c', GSChiselRegistry.ORE_NAME));
+      if (!verticalGravestoneRecipeRegistered) {
+         verticalGravestoneRecipeRegistered = true;
+         GameRegistry.addRecipe(new GraveStoneMaterialRecipe(
+                 getStackWithNTB(GSBlock.graveStone, (byte)EnumGraves.STONE_VERTICAL_PLATE.ordinal(), "GraveType"),
+                 "mc", 'm', GraveStoneMaterialRecipe.MATERIAL_ORE_NAME, 'c', GSChiselRegistry.ORE_NAME));
+      }
    }
 
    private static void addCrossGravestoneRecipe(ItemStack gravestone, Block material) {
-      GameRegistry.addRecipe(new ShapedOreRecipe(gravestone, " c", "m ", 'm', material, 'c', GSChiselRegistry.ORE_NAME));
+      if (!crossGravestoneRecipeRegistered) {
+         crossGravestoneRecipeRegistered = true;
+         GameRegistry.addRecipe(new GraveStoneMaterialRecipe(
+                 getStackWithNTB(GSBlock.graveStone, (byte)EnumGraves.STONE_CROSS.ordinal(), "GraveType"),
+                 " c", "m ", 'm', GraveStoneMaterialRecipe.MATERIAL_ORE_NAME, 'c', GSChiselRegistry.ORE_NAME));
+      }
    }
 
    private static void addHorisontalPlateGravestoneRecipe(ItemStack gravestone, Block material) {
-      GameRegistry.addRecipe(new ShapedOreRecipe(gravestone, "c", "m", 'm', material, 'c', GSChiselRegistry.ORE_NAME));
+      if (!horizontalGravestoneRecipeRegistered) {
+         horizontalGravestoneRecipeRegistered = true;
+         GameRegistry.addRecipe(new GraveStoneMaterialRecipe(
+                 getStackWithNTB(GSBlock.graveStone, (byte)EnumGraves.STONE_HORISONTAL_PLATE.ordinal(), "GraveType"),
+                 "c", "m", 'm', GraveStoneMaterialRecipe.MATERIAL_ORE_NAME, 'c', GSChiselRegistry.ORE_NAME));
+      }
    }
 
    private static void addDogGravestoneRecipe(ItemStack gravestone, Block material) {
-      GameRegistry.addRecipe(new ShapedOreRecipe(gravestone, " c", "  ", "m ", 'm', material, 'c', GSChiselRegistry.ORE_NAME));
+      if (!dogGravestoneRecipeRegistered) {
+         dogGravestoneRecipeRegistered = true;
+         GameRegistry.addRecipe(new GraveStoneMaterialRecipe(
+                 getStackWithNTB(GSBlock.graveStone, (byte)EnumGraves.STONE_DOG_STATUE.ordinal(), "GraveType"),
+                 " c", "  ", "m ", 'm', GraveStoneMaterialRecipe.MATERIAL_ORE_NAME, 'c', GSChiselRegistry.ORE_NAME));
+      }
    }
 
    private static void addCatGravestoneRecipe(ItemStack gravestone, Block material) {
-      GameRegistry.addRecipe(new ShapedOreRecipe(gravestone, " c", "  ", " m", 'm', material, 'c', GSChiselRegistry.ORE_NAME));
+      if (!catGravestoneRecipeRegistered) {
+         catGravestoneRecipeRegistered = true;
+         GameRegistry.addRecipe(new GraveStoneMaterialRecipe(
+                 getStackWithNTB(GSBlock.graveStone, (byte)EnumGraves.STONE_CAT_STATUE.ordinal(), "GraveType"),
+                 " c", "  ", " m", 'm', GraveStoneMaterialRecipe.MATERIAL_ORE_NAME, 'c', GSChiselRegistry.ORE_NAME));
+      }
    }
 
    private static void addHorseGravestoneRecipe(ItemStack gravestone, Block material) {
-      GameRegistry.addRecipe(new ShapedOreRecipe(gravestone, "  c", "   ", "m  ", 'm', material, 'c', GSChiselRegistry.ORE_NAME));
+      if (!horseGravestoneRecipeRegistered) {
+         horseGravestoneRecipeRegistered = true;
+         GameRegistry.addRecipe(new GraveStoneMaterialRecipe(
+                 getStackWithNTB(GSBlock.graveStone, (byte)EnumGraves.STONE_HORSE_STATUE.ordinal(), "GraveType"),
+                 "  c", "   ", "m  ", 'm', GraveStoneMaterialRecipe.MATERIAL_ORE_NAME, 'c', GSChiselRegistry.ORE_NAME));
+      }
    }
 
    private static void addCrossMemorialRecipe(ItemStack memorial, Block material) {
-      GameRegistry.addRecipe(new ShapedOreRecipe(memorial, " mc", "mmm", " m ", 'm', material, 'c', GSChiselRegistry.ORE_NAME));
+      if (!crossMemorialRecipeRegistered) {
+         crossMemorialRecipeRegistered = true;
+         GameRegistry.addRecipe(new GraveStoneMaterialRecipe(
+                 getStackWithNTB(GSBlock.memorial, (byte)EnumMemorials.STONE_CROSS.ordinal(), "GraveType"),
+                 " mc", "mmm", " m ", 'm', GraveStoneMaterialRecipe.MATERIAL_ORE_NAME, 'c', GSChiselRegistry.ORE_NAME));
+      }
    }
 
    private static void addObeliskMemorialRecipe(ItemStack memorial, Block material) {
-      GameRegistry.addRecipe(new ShapedOreRecipe(memorial, " mc", " m ", "mmm", 'm', material, 'c', GSChiselRegistry.ORE_NAME));
+      if (!obeliskMemorialRecipeRegistered) {
+         obeliskMemorialRecipeRegistered = true;
+         GameRegistry.addRecipe(new GraveStoneMaterialRecipe(
+                 getStackWithNTB(GSBlock.memorial, (byte)EnumMemorials.STONE_OBELISK.ordinal(), "GraveType"),
+                 " mc", " m ", "mmm", 'm', GraveStoneMaterialRecipe.MATERIAL_ORE_NAME, 'c', GSChiselRegistry.ORE_NAME));
+      }
    }
 
    private static void addSteveMemorialRecipe(ItemStack memorial, Block material) {
-      GameRegistry.addRecipe(new ShapedOreRecipe(memorial, "mc", "m ", "m ", 'm', material, 'c', GSChiselRegistry.ORE_NAME));
+      if (!steveMemorialRecipeRegistered) {
+         steveMemorialRecipeRegistered = true;
+         GameRegistry.addRecipe(new GraveStoneMaterialRecipe(
+                 getStackWithNTB(GSBlock.memorial, (byte)EnumMemorials.STONE_STEVE_STATUE.ordinal(), "GraveType"),
+                 "mc", "m ", "m ", 'm', GraveStoneMaterialRecipe.MATERIAL_ORE_NAME, 'c', GSChiselRegistry.ORE_NAME));
+      }
    }
 
    private static void addVillagerMemorialRecipe(ItemStack memorial, Block material) {
-      GameRegistry.addRecipe(new ShapedOreRecipe(memorial, "m ", "mc", "m ", 'm', material, 'c', GSChiselRegistry.ORE_NAME));
+      if (!villagerMemorialRecipeRegistered) {
+         villagerMemorialRecipeRegistered = true;
+         GameRegistry.addRecipe(new GraveStoneMaterialRecipe(
+                 getStackWithNTB(GSBlock.memorial, (byte)EnumMemorials.STONE_VILLAGER_STATUE.ordinal(), "GraveType"),
+                 "m ", "mc", "m ", 'm', GraveStoneMaterialRecipe.MATERIAL_ORE_NAME, 'c', GSChiselRegistry.ORE_NAME));
+      }
    }
 
    private static void addAngelMemorialRecipe(ItemStack memorial, Block material) {
-      GameRegistry.addRecipe(new ShapedOreRecipe(memorial, "m ", "m ", "mc", 'm', material, 'c', GSChiselRegistry.ORE_NAME));
+      if (!angelMemorialRecipeRegistered) {
+         angelMemorialRecipeRegistered = true;
+         GameRegistry.addRecipe(new GraveStoneMaterialRecipe(
+                 getStackWithNTB(GSBlock.memorial, (byte)EnumMemorials.STONE_ANGEL_STATUE.ordinal(), "GraveType"),
+                 "m ", "m ", "mc", 'm', GraveStoneMaterialRecipe.MATERIAL_ORE_NAME, 'c', GSChiselRegistry.ORE_NAME));
+      }
    }
 
    private static void addDogMemorialRecipe(ItemStack memorial, Block material) {
-      GameRegistry.addRecipe(new ShapedOreRecipe(memorial, "mc", "m ", 'm', material, 'c', GSChiselRegistry.ORE_NAME));
+      if (!dogMemorialRecipeRegistered) {
+         dogMemorialRecipeRegistered = true;
+         GameRegistry.addRecipe(new GraveStoneMaterialRecipe(
+                 getStackWithNTB(GSBlock.memorial, (byte)EnumMemorials.STONE_DOG_STATUE.ordinal(), "GraveType"),
+                 "mc", "m ", 'm', GraveStoneMaterialRecipe.MATERIAL_ORE_NAME, 'c', GSChiselRegistry.ORE_NAME));
+      }
    }
 
    private static void addCatMemorialRecipe(ItemStack memorial, Block material) {
-      GameRegistry.addRecipe(new ShapedOreRecipe(memorial, "m ", "mc", 'm', material, 'c', GSChiselRegistry.ORE_NAME));
+      if (!catMemorialRecipeRegistered) {
+         catMemorialRecipeRegistered = true;
+         GameRegistry.addRecipe(new GraveStoneMaterialRecipe(
+                 getStackWithNTB(GSBlock.memorial, (byte)EnumMemorials.STONE_CAT_STATUE.ordinal(), "GraveType"),
+                 "m ", "mc", 'm', GraveStoneMaterialRecipe.MATERIAL_ORE_NAME, 'c', GSChiselRegistry.ORE_NAME));
+      }
    }
 
    private static void addCreeperMemorialRecipe(ItemStack memorial, Block material) {
-      GameRegistry.addRecipe(new ShapedOreRecipe(memorial, "m  ", "m c", "m  ", 'm', material, 'c', GSChiselRegistry.ORE_NAME));
+      if (!creeperMemorialRecipeRegistered) {
+         creeperMemorialRecipeRegistered = true;
+         GameRegistry.addRecipe(new GraveStoneMaterialRecipe(
+                 getStackWithNTB(GSBlock.memorial, (byte)EnumMemorials.STONE_CREEPER_STATUE.ordinal(), "GraveType"),
+                 "m  ", "m c", "m  ", 'm', GraveStoneMaterialRecipe.MATERIAL_ORE_NAME, 'c', GSChiselRegistry.ORE_NAME));
+      }
    }
 
    public static void addSkullCandleReciepes(ItemStack candle) {

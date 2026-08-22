@@ -28,6 +28,10 @@ public final class GuiClasses extends GuiScreen {
         this.parentScreen = parentScreen;
     }
 
+    public boolean isOpenedFromInventory() {
+        return this.parentScreen instanceof net.minecraft.client.gui.inventory.GuiInventory;
+    }
+
     public boolean doesGuiPauseGame() {
         return false;
     }

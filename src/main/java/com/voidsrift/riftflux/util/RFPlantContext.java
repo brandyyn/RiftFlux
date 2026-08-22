@@ -64,16 +64,16 @@ public class RFPlantContext {
         return ITEM_BLOCK_PLACEMENT_DEPTH.get()[0] > 0;
     }
 
-    public static boolean hasSolidSupportBelow(World world, int x, int y, int z) {
+    public static boolean hasNonAirSupportBelow(World world, int x, int y, int z) {
         if (world == null || y <= 0) {
             return false;
         }
         Block ground = world.getBlock(x, y - 1, z);
-        return ground != null && ground != Blocks.air && ground.getMaterial().isSolid();
+        return ground != null && ground != Blocks.air;
     }
 
     // ------------------------------------------------------------------------
-    // Player-placed bush tracking (for survival checks)
+    // Player-placed position tracking (used by plant and harvest checks)
     // ------------------------------------------------------------------------
 
     private static final Map<World, HashSet3D> PLAYER_PLACED =
@@ -82,7 +82,7 @@ public class RFPlantContext {
             new WeakHashMap<World, Long2ByteOpenHashMap>();
     private static volatile boolean hasAnyCrossedPlantFacing;
 
-    /** Mark a bush at the given position as being placed by a player. */
+    /** Mark a block position as being placed by a player. */
     public static void markPlayerPlaced(World world, int x, int y, int z) {
         if (world == null) return;
         synchronized (PLAYER_PLACED) {

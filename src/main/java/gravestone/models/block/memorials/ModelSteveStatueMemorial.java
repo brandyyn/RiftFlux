@@ -159,7 +159,9 @@ public class ModelSteveStatueMemorial extends ModelMemorial {
       if (texture != null) {
          float scale = 1.1F;
          GL11.glScalef(scale, scale, scale);
-         TileEntityGSMemorialRenderer.instance.bindTextureByName(texture);
+         if (!TileEntityGSMemorialRenderer.isMaterialTextureActive()) {
+            TileEntityGSMemorialRenderer.instance.bindTextureByName(texture);
+         }
          this.renderSteve();
       }
 

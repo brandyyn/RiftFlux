@@ -1,21 +1,44 @@
 package com.voidsrift.riftflux.blessings;
 
 import com.voidsrift.riftflux.ModConfig;
+import com.voidsrift.riftflux.util.ConfigResolver;
 import cpw.mods.fml.common.IWorldGenerator;
+import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
+import it.unimi.dsi.fastutil.ints.IntSet;
 import net.minecraft.block.Block;
 import net.minecraft.init.Blocks;
 import net.minecraft.world.World;
+import net.minecraft.world.biome.BiomeGenBase;
 import net.minecraft.world.chunk.IChunkProvider;
+import net.minecraftforge.common.BiomeDictionary;
 
 import java.util.Random;
 
 public class BlessingPillarGen implements IWorldGenerator {
     private static final int CHUNK_BORDER = 1;
     private static final int CHUNK_SAFE_SPAN = 16 - CHUNK_BORDER * 2;
-    private static final int MIN_GROUND_Y = 30;
     private static final int ATTEMPTS_PER_PILLAR = 24;
     private static final int UNDERGROUND_SEARCH_TRIES = 10;
-    private static final int CHANCE_MULTIPLIER = 32;
+
+    private final IntSet biomeWhitelist = new IntOpenHashSet();
+    private final IntSet biomeBlacklist = new IntOpenHashSet();
+    private final boolean hasBiomeWhitelist;
+
+    public BlessingPillarGen() {
+        boolean hasNameWhitelist = hasEntries(ModConfig.alienArtifactBiomeNameWhitelist);
+        boolean hasTypeWhitelist = hasEntries(ModConfig.alienArtifactBiomeTypeWhitelist);
+        this.hasBiomeWhitelist = hasNameWhitelist || hasTypeWhitelist;
+        resolveBiomeIds(
+                this.biomeWhitelist,
+                ModConfig.alienArtifactBiomeNameWhitelist,
+                ModConfig.alienArtifactBiomeTypeWhitelist
+        );
+        resolveBiomeIds(
+                this.biomeBlacklist,
+                ModConfig.alienArtifactBiomeNameBlacklist,
+                ModConfig.alienArtifactBiomeTypeBlacklist
+        );
+    }
 
     @Override
     public void generate(Random random, int chunkX, int chunkZ, World world,
@@ -32,8 +55,7 @@ public class BlessingPillarGen implements IWorldGenerator {
         if (ModConfig.blessingsPillarGenChance <= 0) {
             return;
         }
-        int effectiveChance = Math.max(1, ModConfig.blessingsPillarGenChance * CHANCE_MULTIPLIER);
-        if (random.nextInt(effectiveChance) != 0) {
+        if (random.nextInt(ModConfig.blessingsPillarGenChance) != 0) {
             return;
         }
 
@@ -42,52 +64,56 @@ public class BlessingPillarGen implements IWorldGenerator {
             return;
         }
 
-        int max = Math.max(1, ModConfig.blessingsPillarMaxPerChunk);
-        int toPlace = random.nextInt(max) + 1;
-        int added = 0;
         int originX = chunkX * 16;
         int originZ = chunkZ * 16;
-
-        for (int n = 0; n < toPlace; n++) {
-            for (int attempt = 0; attempt < ATTEMPTS_PER_PILLAR; attempt++) {
-                int x = originX + CHUNK_BORDER + random.nextInt(CHUNK_SAFE_SPAN);
-                int z = originZ + CHUNK_BORDER + random.nextInt(CHUNK_SAFE_SPAN);
-                int y = random.nextBoolean() ? findSurfacePlacementY(world, x, z) : findUndergroundPlacementY(world, random, x, z);
-                if (y < MIN_GROUND_Y) {
-                    y = findSurfacePlacementY(world, x, z);
-                }
-                if (y < MIN_GROUND_Y) {
-                    y = findUndergroundPlacementY(world, random, x, z);
-                }
-                if (y < MIN_GROUND_Y || !canPlacePillarAt(world, pillar, x, y, z)) {
-                    continue;
-                }
-
-                world.setBlock(x, y + 1, z, pillar, 0, 2);
-                world.setBlock(x, y + 2, z, pillar, 1, 2);
-                added++;
-                break;
-            }
+        int configuredMinY = Math.min(ModConfig.alienArtifactMinYLevel, ModConfig.alienArtifactMaxYLevel);
+        int configuredMaxY = Math.max(ModConfig.alienArtifactMinYLevel, ModConfig.alienArtifactMaxYLevel);
+        int minY = Math.max(1, configuredMinY);
+        int maxY = Math.min(world.getActualHeight() - 2, configuredMaxY);
+        if (maxY < minY) {
+            return;
         }
-    }
 
-    private static int findSurfacePlacementY(World world, int x, int z) {
-        int y = world.getHeightValue(x, z) - 1;
-        return y > MIN_GROUND_Y ? y : -1;
-    }
-
-    private static int findUndergroundPlacementY(World world, Random random, int x, int z) {
-        int surfaceY = world.getHeightValue(x, z) - 1;
-        if (surfaceY <= MIN_GROUND_Y + 2) {
-            return -1;
-        }
-        int maxY = surfaceY - 2;
-        for (int i = 0; i < UNDERGROUND_SEARCH_TRIES; i++) {
-            int y = MIN_GROUND_Y + random.nextInt(Math.max(1, maxY - MIN_GROUND_Y + 1));
-            if (y >= surfaceY - 1) {
+        for (int attempt = 0; attempt < ATTEMPTS_PER_PILLAR; attempt++) {
+            int x = originX + CHUNK_BORDER + random.nextInt(CHUNK_SAFE_SPAN);
+            int z = originZ + CHUNK_BORDER + random.nextInt(CHUNK_SAFE_SPAN);
+            if (!isBiomeAllowed(world.getBiomeGenForCoords(x, z))) {
                 continue;
             }
-            if (world.canBlockSeeTheSky(x, y + 1, z)) {
+            int y = random.nextBoolean()
+                    ? findSurfacePlacementY(world, x, z, minY, maxY)
+                    : findUndergroundPlacementY(world, random, x, z, minY, maxY);
+            if (y < minY) {
+                y = findSurfacePlacementY(world, x, z, minY, maxY);
+            }
+            if (y < minY) {
+                y = findUndergroundPlacementY(world, random, x, z, minY, maxY);
+            }
+            if (y < minY || !canPlacePillarAt(world, pillar, x, y, z)) {
+                continue;
+            }
+
+            world.setBlock(x, y, z, pillar, 0, 2);
+            world.setBlock(x, y + 1, z, pillar, 1, 2);
+            return;
+        }
+    }
+
+    private static int findSurfacePlacementY(World world, int x, int z, int minY, int maxY) {
+        int y = world.getHeightValue(x, z) - 1;
+        int artifactY = y + 1;
+        return artifactY >= minY && artifactY <= maxY ? artifactY : -1;
+    }
+
+    private static int findUndergroundPlacementY(World world, Random random, int x, int z, int minY, int maxY) {
+        int surfaceArtifactY = world.getHeightValue(x, z);
+        int undergroundMaxY = Math.min(maxY, surfaceArtifactY - 2);
+        if (undergroundMaxY < minY) {
+            return -1;
+        }
+        for (int i = 0; i < UNDERGROUND_SEARCH_TRIES; i++) {
+            int y = minY + random.nextInt(undergroundMaxY - minY + 1);
+            if (world.canBlockSeeTheSky(x, y, z)) {
                 continue;
             }
             if (canPlacePillarAt(world, BlessingContent.blessingPillar, x, y, z)) {
@@ -98,16 +124,81 @@ public class BlessingPillarGen implements IWorldGenerator {
     }
 
     private static boolean canPlacePillarAt(World world, Block pillar, int x, int y, int z) {
-        if (world == null || pillar == null || y <= MIN_GROUND_Y || world.isAirBlock(x, y, z)) {
+        if (world == null || pillar == null || y <= 0 || world.isAirBlock(x, y - 1, z)) {
             return false;
         }
-        Block ground = world.getBlock(x, y, z);
-        if (ground == null || ground.isReplaceable(world, x, y, z) || ground == Blocks.leaves) {
+        Block ground = world.getBlock(x, y - 1, z);
+        if (ground == null || ground.isReplaceable(world, x, y - 1, z) || ground == Blocks.leaves) {
             return false;
         }
-        if (!world.isAirBlock(x, y + 1, z) || !world.isAirBlock(x, y + 2, z)) {
+        if (!world.isAirBlock(x, y, z) || !world.isAirBlock(x, y + 1, z)) {
             return false;
         }
-        return pillar.canPlaceBlockAt(world, x, y + 1, z);
+        return pillar.canPlaceBlockAt(world, x, y, z);
+    }
+
+    private boolean isBiomeAllowed(BiomeGenBase biome) {
+        if (biome == null || this.biomeBlacklist.contains(biome.biomeID)) {
+            return false;
+        }
+        return !this.hasBiomeWhitelist || this.biomeWhitelist.contains(biome.biomeID);
+    }
+
+    private static void resolveBiomeIds(IntSet resolved, String[] biomeNames, String[] biomeTypes) {
+        BiomeGenBase[] biomes = BiomeGenBase.getBiomeGenArray();
+        if (biomes == null) {
+            return;
+        }
+        for (BiomeGenBase biome : biomes) {
+            if (biome != null && (matchesBiomeName(biome, biomeNames) || matchesBiomeType(biome, biomeTypes))) {
+                resolved.add(biome.biomeID);
+            }
+        }
+    }
+
+    private static boolean matchesBiomeName(BiomeGenBase biome, String[] entries) {
+        if (!hasEntries(entries)) {
+            return false;
+        }
+        String normalizedBiomeName = ConfigResolver.normalizeToken(biome.biomeName);
+        for (String entry : entries) {
+            if (entry != null && normalizedBiomeName.equals(ConfigResolver.normalizeToken(entry))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean matchesBiomeType(BiomeGenBase biome, String[] entries) {
+        if (!hasEntries(entries)) {
+            return false;
+        }
+        for (String entry : entries) {
+            if (entry == null) {
+                continue;
+            }
+            String typeName = entry.trim();
+            if (typeName.regionMatches(true, 0, "type:", 0, 5)) {
+                typeName = typeName.substring(5).trim();
+            }
+            for (BiomeDictionary.Type type : BiomeDictionary.getTypesForBiome(biome)) {
+                if (type.name().equalsIgnoreCase(typeName)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private static boolean hasEntries(String[] entries) {
+        if (entries == null) {
+            return false;
+        }
+        for (String entry : entries) {
+            if (entry != null && !entry.trim().isEmpty()) {
+                return true;
+            }
+        }
+        return false;
     }
 }

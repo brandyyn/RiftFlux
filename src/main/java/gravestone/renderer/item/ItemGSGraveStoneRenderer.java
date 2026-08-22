@@ -3,6 +3,7 @@ package gravestone.renderer.item;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import gravestone.block.GraveStoneHelper;
+import gravestone.block.GraveStoneMaterialHelper;
 import gravestone.tileentity.TileEntityGSGraveStone;
 import net.minecraft.client.renderer.tileentity.TileEntityRendererDispatcher;
 import net.minecraft.item.ItemStack;
@@ -27,9 +28,11 @@ public class ItemGSGraveStoneRenderer implements IItemRenderer {
       TileEntityGSGraveStone te = this.tileEntity;
       te.setGraveType((byte)0);
       te.setSword(null);
+      te.setGraveMaterial(null);
       te.setEnchanted(false);
       if (item.stackTagCompound != null) {
          te.setGraveType(item.stackTagCompound.getByte("GraveType"));
+         GraveStoneMaterialHelper.copyFromItemTag(te, item.stackTagCompound);
          if (sword != null) {
             te.setSword(sword);
          }

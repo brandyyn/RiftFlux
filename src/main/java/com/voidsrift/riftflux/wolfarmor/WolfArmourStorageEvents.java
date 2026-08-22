@@ -31,7 +31,9 @@ public final class WolfArmourStorageEvents {
         EntityPlayer player = event.entityPlayer;
         ItemStack held = player.getHeldItem();
         if (GhostPetEvents.ownsInteraction(wolf, held)) {
-            // GhostPetEvents owns rune recoloring and transformation interactions.
+            // Cancel here too: this handler shares HIGHEST priority with GhostPetEvents,
+            // so registration order must never allow Wolf Armour GUI to win.
+            event.setCanceled(true);
             return;
         }
         if (!wolf.isTamed() || !wolf.func_152114_e(player) || wolf.isChild()) {

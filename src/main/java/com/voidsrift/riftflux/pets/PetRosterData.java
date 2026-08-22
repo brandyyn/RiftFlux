@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.UUID;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.WeakHashMap;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
 import net.minecraft.server.MinecraftServer;
@@ -15,6 +16,8 @@ import net.minecraft.world.storage.MapStorage;
 
 public final class PetRosterData extends WorldSavedData {
     private static final String DATA_NAME = "riftflux_pet_roster";
+    /** Main-thread cache; WorldSavedData is stable for each server world lifetime. */
+    private static final Map<World, PetRosterData> CACHE = new WeakHashMap<World, PetRosterData>();
     private final Map<UUID, PetRosterEntry> pets = new HashMap<UUID, PetRosterEntry>();
     private long nextTameOrder = 1L;
 
@@ -31,12 +34,17 @@ public final class PetRosterData extends WorldSavedData {
         if (server != null && server.worldServerForDimension(0) != null) {
             storageWorld = server.worldServerForDimension(0);
         }
+        PetRosterData cached = CACHE.get(storageWorld);
+        if (cached != null) {
+            return cached;
+        }
         MapStorage storage = storageWorld.mapStorage;
         PetRosterData data = (PetRosterData) storage.loadData(PetRosterData.class, DATA_NAME);
         if (data == null) {
             data = new PetRosterData(DATA_NAME);
             storage.setData(DATA_NAME, data);
         }
+        CACHE.put(storageWorld, data);
         return data;
     }
 

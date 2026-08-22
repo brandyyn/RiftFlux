@@ -33,7 +33,6 @@ public final class GuiPetRoster extends GuiScreen {
     private static final ResourceLocation COMMANDS = new ResourceLocation(Constants.MODID, "textures/gui/pets/command_buttons.png");
     private static final ResourceLocation CLOSE = new ResourceLocation(Constants.MODID, "textures/gui/pets/close_button.png");
     private static final ResourceLocation FAVORITE_STAR = new ResourceLocation(Constants.MODID, "textures/gui/pets/favorite_star.png");
-    private static final ResourceLocation PAW_PRINT = new ResourceLocation(Constants.MODID, "textures/gui/pets/paw_print.png");
     private static final int GUI_WIDTH = 296;
     private static final int GUI_HEIGHT = 180;
     private static final int VISIBLE_ROWS = 12;
@@ -45,13 +44,6 @@ public final class GuiPetRoster extends GuiScreen {
             0xAA0000, 0xAA00AA, 0xFFAA00, 0xAAAAAA,
             0x555555, 0x5555FF, 0x55FF55, 0x55FFFF,
             0xFF5555, 0xFF55FF, 0xFFFF55, 0xFFFFFF
-    };
-    private static final int[][] EXTRA_PAWS = {
-            {62, 53, 12, 11}, {73, 64, 9, 8}, {113, 78, 11, 10},
-            {47, 113, 11, 10}, {58, 124, 9, 8}, {111, 141, 12, 11},
-            {143, 101, 9, 8}, {143, 148, 10, 9},
-            {275, 70, 11, 10}, {266, 81, 9, 8}, {275, 108, 12, 11},
-            {245, 113, 9, 8}
     };
     private final GuiScreen parent;
     private UUID selectedUuid;
@@ -249,7 +241,6 @@ public final class GuiPetRoster extends GuiScreen {
         GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
         this.mc.getTextureManager().bindTexture(BOOK);
         drawTexturedRect(left, top, 0, 0, GUI_WIDTH, GUI_HEIGHT, GUI_WIDTH, GUI_HEIGHT);
-        drawExtraPaws(left, top);
         drawPetList(left, top, mouseX, mouseY);
         drawSelectedPet(left, top, mouseX, mouseY);
         drawBookField(left + 225, top + 149, 28, 16, this.radiusField.isFocused(), getSelected() != null);
@@ -270,7 +261,12 @@ public final class GuiPetRoster extends GuiScreen {
                 0x5A2D1B
         );
         if (pets.isEmpty()) {
-            this.fontRendererObj.drawSplitString("No living tamed pets found.", left + 25, top + 40, 105, 0x5A2D1B);
+            String emptyText = StatCollector.translateToLocal("gui.riftflux.petRoster.empty");
+            int listLeft = left + 25;
+            int listWidth = 107;
+            int textX = listLeft + (listWidth - this.fontRendererObj.getStringWidth(emptyText)) / 2;
+            int textY = top + LIST_TOP + (LIST_HEIGHT - this.fontRendererObj.FONT_HEIGHT) / 2;
+            this.fontRendererObj.drawString(emptyText, textX, textY, 0x5A2D1B);
             return;
         }
         int end = Math.min(pets.size(), this.scrollOffset + VISIBLE_ROWS);
@@ -298,6 +294,7 @@ public final class GuiPetRoster extends GuiScreen {
     }
 
     private void drawSelectedPet(int left, int top, int mouseX, int mouseY) {
+        this.fontRendererObj.drawString("Roam Radius:", left + 155, top + 153, 0x4B2517);
         PetRosterEntry entry = getSelected();
         if (entry == null) {
             return;
@@ -305,10 +302,10 @@ public final class GuiPetRoster extends GuiScreen {
         if (this.previewEntity != null) {
             int scale = PetPreviewRenderHelper.getGuiScale(this.previewEntity);
             GuiInventory.func_147046_a(
-                    left + 190,
-                    top + 79,
+                    left + 194,
+                    top + 78,
                     scale,
-                    (float) (left + 190 - mouseX),
+                    (float) (left + 194 - mouseX),
                     (float) (top + 58 - mouseY),
                     this.previewEntity
             );
@@ -330,7 +327,6 @@ public final class GuiPetRoster extends GuiScreen {
                 top + 119,
                 0x4B2517
         );
-        this.fontRendererObj.drawString("Roam Radius:", left + 155, top + 153, 0x4B2517);
     }
 
     private void updateSelectedState() {
@@ -416,8 +412,8 @@ public final class GuiPetRoster extends GuiScreen {
 
     private boolean handleNameColorClick(int left, int top, int mouseX, int mouseY) {
         PetRosterEntry entry = getSelected();
-        int buttonX = left + 251;
-        int buttonY = top + 20;
+        int buttonX = left + 253;
+        int buttonY = top + 19;
         if (isInside(mouseX, mouseY, buttonX, buttonY, 12, 10)) {
             if (entry != null && ClientPetRoster.allowRenaming()) {
                 submitRename();
@@ -450,13 +446,11 @@ public final class GuiPetRoster extends GuiScreen {
 
     private void drawNameColorControl(int left, int top, int mouseX, int mouseY) {
         PetRosterEntry entry = getSelected();
-        int buttonX = left + 251;
-        int buttonY = top + 20;
+        int buttonX = left + 253;
+        int buttonY = top + 19;
         boolean enabled = entry != null && ClientPetRoster.allowRenaming();
         boolean hovered = isInside(mouseX, mouseY, buttonX, buttonY, 12, 10);
-        int swatch = entry != null && entry.nameColor >= 0
-                ? NAME_COLORS[entry.nameColor]
-                : 0x4B2517;
+        int swatch = getCustomNameColor(entry, 0xFFFFFF);
         if (!enabled) {
             swatch = 0x765B49;
         }
@@ -500,10 +494,13 @@ public final class GuiPetRoster extends GuiScreen {
     }
 
     private static int getListNameColor(PetRosterEntry entry) {
-        if (entry.nameColor >= 0 && entry.nameColor < NAME_COLORS.length) {
-            return NAME_COLORS[entry.nameColor];
-        }
-        return entry.pinned ? 0xFFF04A : 0x4B2517;
+        return getCustomNameColor(entry, entry.pinned ? 0xFFF04A : 0x4B2517);
+    }
+
+    private static int getCustomNameColor(PetRosterEntry entry, int defaultColor) {
+        return entry != null && entry.nameColor >= 0 && entry.nameColor < NAME_COLORS.length
+                ? NAME_COLORS[entry.nameColor]
+                : defaultColor;
     }
 
     private void drawCenteredFieldText(GuiTextField field, int x, int baselineY, int width) {
@@ -517,7 +514,8 @@ public final class GuiPetRoster extends GuiScreen {
     }
 
     private void drawPortraitName() {
-        if (getSelected() == null || this.nameField == null) {
+        PetRosterEntry entry = getSelected();
+        if (entry == null || this.nameField == null) {
             return;
         }
         String text = this.nameField.getText();
@@ -526,7 +524,7 @@ public final class GuiPetRoster extends GuiScreen {
                 visible,
                 this.nameField.xPosition,
                 this.nameField.yPosition,
-                0xFFFFFF
+                getCustomNameColor(entry, 0xFFFFFF)
         );
         if (this.nameField.isFocused()
                 && Minecraft.getSystemTime() / 300L % 2L == 0L) {
@@ -547,23 +545,6 @@ public final class GuiPetRoster extends GuiScreen {
         return mouseX >= x && mouseY >= y && mouseX < x + width && mouseY < y + height;
     }
 
-    private void drawExtraPaws(int left, int top) {
-        GL11.glEnable(GL11.GL_BLEND);
-        GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
-        GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
-        this.mc.getTextureManager().bindTexture(PAW_PRINT);
-        for (int[] position : EXTRA_PAWS) {
-            drawFullTexture(
-                    left + position[0],
-                    top + position[1],
-                    position[2],
-                    position[3]
-            );
-        }
-        GL11.glDisable(GL11.GL_BLEND);
-        GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
-    }
-
     private void drawStarIcon(int x, int y, boolean pinned, boolean hovered) {
         this.mc.getTextureManager().bindTexture(FAVORITE_STAR);
         if (pinned) {
@@ -573,7 +554,7 @@ public final class GuiPetRoster extends GuiScreen {
         } else {
             GL11.glColor4f(0.55F, 0.42F, 0.32F, 1.0F);
         }
-        drawFullTexture(x, y, 9, 9);
+        drawFullTexture(x + 2, y + 2, 6, 5);
         GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
     }
 

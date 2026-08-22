@@ -88,11 +88,6 @@ public class RitualGrid {
         while (this.edges.size() < 6) {
             this.edges.add(legitEdges.get(rand.nextInt(legitEdges.size())));
         }
-        System.out.print("Edges: ");
-        for (Edge e : this.edges) {
-            System.out.print(e.toString() + " ");
-        }
-        System.out.println();
     }
 
     public List<Integer> pointsConnectedTo(int point) {

@@ -33,7 +33,6 @@ extends Item {
 
     @SideOnly(value=Side.CLIENT)
     public boolean hasEffect(ItemStack par1ItemStack) {
-        return par1ItemStack.getItem() == RpgBaseAddon.alchemistcloth;
+        return super.hasEffect(par1ItemStack);
     }
 }
-

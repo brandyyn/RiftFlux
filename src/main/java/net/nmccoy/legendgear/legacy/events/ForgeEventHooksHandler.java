@@ -391,7 +391,7 @@ public class ForgeEventHooksHandler {
         } else if (item == LegendGear.itemKey) {
             this.addTooltip(event, "Consumable key item for legacy locks.");
         } else if (item == LegendGear.itemMagicPowder) {
-            this.addTooltip(event, "Sprinkles transformation magic on many blocks and creatures.");
+            this.addTooltip(event, "Sprinkles transformation magic.");
         } else if (item == LegendGear.itemSlimeSword) {
             this.addTooltip(event, "Confuses targets on hit.");
         } else if (item == LegendGear.itemHeadband) {

@@ -235,7 +235,6 @@ implements IEntityAdditionalSpawnData {
                     }
                 }
                 if (p == null || !(p instanceof EntityPlayer) || !((pl = (EntityPlayer)p).getDistanceToEntity((Entity)this) < 3.0f) || !(pl.rotationPitch > 70.0f) || !(pl.rotationPitch < 110.0f)) break;
-                System.out.println("wee");
                 double ydir = pl.posY - this.posY;
                 pl.motionX *= 5.0;
                 pl.motionY = ydir * 0.5;

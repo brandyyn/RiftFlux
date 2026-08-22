@@ -1,5 +1,6 @@
 package gravestone;
 
+import com.voidsrift.riftflux.ModConfig;
 import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.common.event.FMLInitializationEvent;
 import cpw.mods.fml.common.event.FMLPostInitializationEvent;
@@ -37,6 +38,10 @@ public class ModGraveStone {
    }
 
    public void load(FMLInitializationEvent event) {
+      if (!ModConfig.enableGravestoneModule) {
+         GSTabs.unregister();
+         return;
+      }
       MinecraftForge.EVENT_BUS.register(new GSEventsHandler());
       FMLCommonHandler.instance().bus().register(new GSEventHandlerNetwork());
       proxy.registerHandlers();

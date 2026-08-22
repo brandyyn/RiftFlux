@@ -46,6 +46,7 @@ import org.lwjgl.opengl.GL11;
 @SideOnly(value=Side.CLIENT)
 public class RenderBlowgun
 implements IItemRenderer {
+    private static final ResourceLocation ITEM_GLINT = new ResourceLocation("textures/misc/enchanted_item_glint.png");
     private RenderManager renderManager = RenderManager.instance;
     private Minecraft mc = Minecraft.getMinecraft();
 
@@ -164,7 +165,7 @@ implements IItemRenderer {
         if (stack.hasEffect(pass)) {
             GL11.glDepthFunc((int)514);
             GL11.glDisable((int)2896);
-            texturemanager.bindTexture(new ResourceLocation("textures/misc/enchanted_item_glint.png"));
+            texturemanager.bindTexture(ITEM_GLINT);
             GL11.glEnable((int)3042);
             OpenGlHelper.glBlendFunc((int)768, (int)1, (int)1, (int)0);
             float f7 = 0.76f;
@@ -195,4 +196,3 @@ implements IItemRenderer {
         TextureUtil.func_147945_b();
     }
 }
-

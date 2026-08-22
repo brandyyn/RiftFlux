@@ -111,7 +111,6 @@ public final class DimensionTransitionEvents {
 
     static void clear() {
         COOLDOWN_UNTIL_TICK.clear();
-        SafeDestinationCache.clear();
     }
 
     private static void attemptTransition(

@@ -19,6 +19,7 @@ import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import java.util.List;
 import net.minecraft.creativetab.CreativeTabs;
+import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemDye;
@@ -26,14 +27,18 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.util.ResourceLocation;
 import net.minecraft.util.StatCollector;
 import net.minecraft.world.World;
+import baubles.api.BaubleType;
+import baubles.api.expanded.IBaubleExpanded;
+import com.voidsrift.riftflux.baubles.BaubleSlotCompatibility;
 import rpgInventory.RpgInventoryMod;
 import rpgInventory.accessory.AccessoryRegistry;
 import rpgInventory.gui.rpginv.PlayerRpgInventory;
 import rpgInventory.item.RpgInventoryTooltips;
 import rpgInventory.models.MainShield;
+import com.voidsrift.riftflux.rpginventory.RpgInventoryBaubleBridge;
 
 public class ItemRpgInvArmor
-extends Item {
+extends Item implements IBaubleExpanded {
     private final int[] maxDamageArray = new int[]{30, 20, 50, 20, 30, 30};
     public static final int NECKLACE = 0;
     public static final int SHIELD = 1;
@@ -129,5 +134,71 @@ extends Item {
 
     public String shieldClass() {
         return "none";
+    }
+
+    /** RPGInventory items can live in the matching canonical Baubles slot. */
+    @Override
+    public String[] getBaubleTypes(ItemStack stack) {
+        String type;
+        switch (this.armorType) {
+            case NECKLACE:
+                type = RpgInventoryBaubleBridge.TYPE_AMULET;
+                break;
+            case SHIELD:
+                type = RpgInventoryBaubleBridge.TYPE_SHIELD;
+                break;
+            case CLOAK:
+                type = RpgInventoryBaubleBridge.TYPE_CAPE;
+                break;
+            case GLOVES:
+                type = RpgInventoryBaubleBridge.TYPE_GAUNTLET;
+                break;
+            case RING:
+                type = RpgInventoryBaubleBridge.TYPE_RING;
+                break;
+            case 5:
+                type = RpgInventoryBaubleBridge.TYPE_CHARM;
+                break;
+            default:
+                return new String[0];
+        }
+        return BaubleSlotCompatibility.expandCompatibleTypes(new String[]{type});
+    }
+
+    @Override
+    public BaubleType getBaubleType(ItemStack stack) {
+        switch (this.armorType) {
+            case NECKLACE:
+                return BaubleType.AMULET;
+            case RING:
+                return BaubleType.RING;
+            default:
+                return BaubleType.UNIVERSAL;
+        }
+    }
+
+    @Override
+    public void onWornTick(ItemStack stack, EntityLivingBase player) {
+        // RPGInventoryEventHooks owns RPG effects; this callback is only the
+        // Baubles compatibility contract and must not apply them twice.
+    }
+
+    @Override
+    public void onEquipped(ItemStack stack, EntityLivingBase player) {
+    }
+
+    @Override
+    public void onUnequipped(ItemStack stack, EntityLivingBase player) {
+    }
+
+    @Override
+    public boolean canEquip(ItemStack stack, EntityLivingBase player) {
+        return stack != null && stack.getItem() == this
+                && (this.armorType != 5 || stack.getItemDamage() > 0);
+    }
+
+    @Override
+    public boolean canUnequip(ItemStack stack, EntityLivingBase player) {
+        return true;
     }
 }

@@ -7,7 +7,8 @@ import net.minecraft.util.ResourceLocation;
 import org.lwjgl.opengl.GL11;
 
 public class RenderGliderActive extends Render {
-    private ModelGlider2 model = new ModelGlider2();
+    private static final ResourceLocation[] TEXTURES = createTextures();
+    private final ModelGlider2 model = new ModelGlider2();
 
     @Override
     public void doRender(Entity ent, double d0, double d1, double d2, float f, float f1) {
@@ -58,7 +59,7 @@ public class RenderGliderActive extends Render {
         GL11.glTranslatef(errr, -0.4f, 0.4f);
         GL11.glScalef(1.2f, 1.2f, 1.2f);
         try {
-            mc.renderEngine.bindTexture(new ResourceLocation(((EntityGlider) ent).getTextureFile()));
+            mc.renderEngine.bindTexture(textureFor(entity.getColor()));
             this.model.render(entity, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0625f);
         } catch (Throwable ex) {
             // ignore
@@ -80,5 +81,17 @@ public class RenderGliderActive extends Render {
             delta -= 360.0f;
         }
         return prev + partial * delta;
+    }
+
+    private static ResourceLocation textureFor(int color) {
+        return TEXTURES[color >= 0 && color < TEXTURES.length ? color : 1];
+    }
+
+    private static ResourceLocation[] createTextures() {
+        ResourceLocation[] textures = new ResourceLocation[16];
+        for (int color = 0; color < textures.length; color++) {
+            textures[color] = new ResourceLocation(EntityGlider.getOpenTexture(color));
+        }
+        return textures;
     }
 }

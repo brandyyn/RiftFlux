@@ -2,7 +2,6 @@ package com.voidsrift.riftflux.mixin.early.angelica;
 
 import com.gtnewhorizons.angelica.glsm.DisplayListManager;
 import com.gtnewhorizons.angelica.glsm.recording.CommandRecorder;
-import com.voidsrift.riftflux.mixin.accessor.angelica.DisplayListManagerInvoker;
 import net.minecraft.client.gui.GuiIngame;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Pseudo;
@@ -34,7 +33,9 @@ public abstract class MixinAngelicaHUDCaching_DisplayListSafety {
             return;
         }
 
-        DisplayListManagerInvoker.riftflux$flushAll();
+        // Balanced no-op commands force Angelica to emit pending draws and matrices before recording pauses.
+        DisplayListManager.recordPushMatrix();
+        DisplayListManager.recordPopMatrix();
         CommandRecorder recorder = DisplayListManager.pauseRecording();
         try {
             gui.renderGameOverlay(partialTicks, hasScreen, mouseX, mouseY);

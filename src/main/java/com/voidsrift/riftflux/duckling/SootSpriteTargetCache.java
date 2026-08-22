@@ -1,5 +1,6 @@
 package com.voidsrift.riftflux.duckling;
 
+import com.voidsrift.riftflux.optimization.AsyncMobDecisionPlanning;
 import com.gtnewhorizon.gtnhlib.datastructs.space.HashMap2D;
 import com.gtnewhorizon.gtnhlib.datastructs.space.HashMap3D;
 import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
@@ -17,7 +18,7 @@ import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.world.World;
 import net.minecraft.world.chunk.Chunk;
 
-final class SootSpriteTargetCache {
+public final class SootSpriteTargetCache {
     private static final int ITEM_CACHE_TICKS = 4;
     private static final int INVENTORY_CHUNK_CACHE_TICKS = 60;
     private static final int PRUNE_INTERVAL_TICKS = 40;
@@ -54,8 +55,41 @@ final class SootSpriteTargetCache {
         return cache;
     }
 
-    interface TileValidator {
+    public interface TileValidator {
         boolean isValid(TileEntity tile);
+    }
+
+    /**
+     * Captures item candidates on the server thread for immutable worker-side nearest-target selection.
+     * The returned data contains no EntityItem or ItemStack references.
+     */
+    public static AsyncMobDecisionPlanning.SootItemCandidate[] captureItemCandidates(
+            EntitySootSprite sprite,
+            double horizontalRange,
+            double verticalRange
+    ) {
+        World world = sprite == null ? null : sprite.worldObj;
+        if (world == null || sprite == null || world.isRemote) {
+            return new AsyncMobDecisionPlanning.SootItemCandidate[0];
+        }
+        return getWorldCache(world).captureItemCandidates(world, sprite, horizontalRange, verticalRange);
+    }
+
+    /**
+     * Captures inventory targets and runs the task-specific validity predicate on the server thread.
+     * Workers only receive immutable coordinates for already-valid candidates.
+     */
+    public static AsyncMobDecisionPlanning.SootInventoryCandidate[] captureInventoryCandidates(
+            EntitySootSprite sprite,
+            int horizontalRange,
+            int verticalRange,
+            TileValidator validator
+    ) {
+        World world = sprite == null ? null : sprite.worldObj;
+        if (world == null || sprite == null || world.isRemote || validator == null) {
+            return new AsyncMobDecisionPlanning.SootInventoryCandidate[0];
+        }
+        return getWorldCache(world).captureInventoryCandidates(world, sprite, horizontalRange, verticalRange, validator);
     }
 
     private static final class WorldCache {
@@ -117,6 +151,63 @@ final class SootSpriteTargetCache {
             return best;
         }
 
+        AsyncMobDecisionPlanning.SootItemCandidate[] captureItemCandidates(
+                World world,
+                EntitySootSprite sprite,
+                double horizontalRange,
+                double verticalRange
+        ) {
+            int horizontal = (int)Math.ceil(horizontalRange);
+            int vertical = (int)Math.ceil(verticalRange);
+            int blockX = (int)Math.floor(sprite.posX);
+            int blockY = (int)Math.floor(sprite.posY);
+            int blockZ = (int)Math.floor(sprite.posZ);
+            int chunkX = blockX >> 4;
+            int chunkZ = blockZ >> 4;
+            int yBucket = blockY >> 4;
+            long now = world.getTotalWorldTime();
+            TimedItemRefs cached = this.itemScans.get(chunkX, yBucket, chunkZ);
+            if (cached == null
+                    || cached.horizontalRange != horizontal
+                    || cached.verticalRange != vertical
+                    || now - cached.tick > ITEM_CACHE_TICKS) {
+                cached = new TimedItemRefs(
+                        now,
+                        horizontal,
+                        vertical,
+                        this.collectItemRefs(world, createItemScanBounds(chunkX, yBucket, chunkZ, horizontal, vertical))
+                );
+                this.itemScans.put(chunkX, yBucket, chunkZ, cached);
+            }
+
+            ArrayList<AsyncMobDecisionPlanning.SootItemCandidate> result =
+                    new ArrayList<AsyncMobDecisionPlanning.SootItemCandidate>(cached.entries.size());
+            for (int i = 0; i < cached.entries.size(); i++) {
+                EntityItem item = cached.entries.get(i).get();
+                if (item == null || item.isDead) {
+                    continue;
+                }
+
+                ItemStack stack = item.getEntityItem();
+                if (stack == null || stack.stackSize <= 0 || !sprite.canAcceptItem(stack)) {
+                    continue;
+                }
+
+                double dx = item.posX - sprite.posX;
+                double dy = item.posY - sprite.posY;
+                double dz = item.posZ - sprite.posZ;
+                if (Math.abs(dx) > horizontalRange || Math.abs(dy) > verticalRange || Math.abs(dz) > horizontalRange) {
+                    continue;
+                }
+
+                result.add(new AsyncMobDecisionPlanning.SootItemCandidate(
+                        item.getEntityId(), item.posX, item.posY, item.posZ
+                ));
+            }
+            this.pruneIfNeeded(now);
+            return result.toArray(new AsyncMobDecisionPlanning.SootItemCandidate[result.size()]);
+        }
+
         TileEntity findNearestTile(World world, EntitySootSprite sprite, int horizontalRange, int verticalRange, TileValidator validator) {
             int minX = (int)Math.floor(sprite.posX - horizontalRange);
             int maxX = (int)Math.floor(sprite.posX + horizontalRange);
@@ -154,6 +245,46 @@ final class SootSpriteTargetCache {
             }
             this.pruneIfNeeded(now);
             return best;
+        }
+
+        AsyncMobDecisionPlanning.SootInventoryCandidate[] captureInventoryCandidates(
+                World world,
+                EntitySootSprite sprite,
+                int horizontalRange,
+                int verticalRange,
+                TileValidator validator
+        ) {
+            int minX = (int)Math.floor(sprite.posX - horizontalRange);
+            int maxX = (int)Math.floor(sprite.posX + horizontalRange);
+            int minZ = (int)Math.floor(sprite.posZ - horizontalRange);
+            int maxZ = (int)Math.floor(sprite.posZ + horizontalRange);
+            int minChunkX = minX >> 4;
+            int maxChunkX = maxX >> 4;
+            int minChunkZ = minZ >> 4;
+            int maxChunkZ = maxZ >> 4;
+            long now = world.getTotalWorldTime();
+            ArrayList<AsyncMobDecisionPlanning.SootInventoryCandidate> result =
+                    new ArrayList<AsyncMobDecisionPlanning.SootInventoryCandidate>();
+
+            for (int chunkX = minChunkX; chunkX <= maxChunkX; chunkX++) {
+                for (int chunkZ = minChunkZ; chunkZ <= maxChunkZ; chunkZ++) {
+                    List<TilePos> positions = this.getInventoryChunk(world, chunkX, chunkZ, now);
+                    for (int i = 0; i < positions.size(); i++) {
+                        TilePos pos = positions.get(i);
+                        if (!pos.isInside(sprite, horizontalRange, verticalRange)) {
+                            continue;
+                        }
+
+                        TileEntity tile = pos.getTile(world);
+                        if (tile == null || tile.isInvalid() || !(tile instanceof IInventory) || !validator.isValid(tile)) {
+                            continue;
+                        }
+                        result.add(new AsyncMobDecisionPlanning.SootInventoryCandidate(pos.x, pos.y, pos.z));
+                    }
+                }
+            }
+            this.pruneIfNeeded(now);
+            return result.toArray(new AsyncMobDecisionPlanning.SootInventoryCandidate[result.size()]);
         }
 
         private List<WeakReference<EntityItem>> collectItemRefs(World world, AxisAlignedBB bounds) {

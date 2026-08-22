@@ -8,6 +8,8 @@ import cpw.mods.fml.common.registry.GameRegistry;
 import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 import it.unimi.dsi.fastutil.ints.IntSet;
 import it.unimi.dsi.fastutil.longs.LongArrayList;
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
+import it.unimi.dsi.fastutil.longs.LongSet;
 import net.minecraft.block.Block;
 import net.minecraft.init.Blocks;
 import net.minecraft.tileentity.TileEntity;
@@ -29,6 +31,12 @@ public final class LushTreeCaveWorldGenerator implements IWorldGenerator {
     private static final long CAVE_RANDOM_SALT = 0x969CE69DL;
     private static final int SAFE_REGION_SIZE = 32;
     private static final int TREE_REGION_INSET = 8;
+    private static final int[][] ADJACENT_OFFSETS = {
+            {1, 0, 0}, {-1, 0, 0},
+            {0, 1, 0}, {0, -1, 0},
+            {0, 0, 1}, {0, 0, -1}
+    };
+    private static final IntSet PROTECTED_WALL_STATES = new IntOpenHashSet();
 
     private final IntSet dimensionWhitelist;
     private final IntSet dimensionBlacklist;
@@ -47,6 +55,9 @@ public final class LushTreeCaveWorldGenerator implements IWorldGenerator {
         this.biomeBlacklist = resolveBiomeIds(ModConfig.lushTreeCaveBiomeBlacklist);
         this.hasBiomeWhitelist = hasEntries(ModConfig.lushTreeCaveBiomeWhitelist);
         this.wallBlocks = resolveWallBlocks(ModConfig.lushTreeCaveWallBlocks);
+        for (ConfiguredBlock configured : this.wallBlocks) {
+            PROTECTED_WALL_STATES.add(packBlockState(configured.block, configured.metadata));
+        }
     }
 
     @Override
@@ -228,47 +239,137 @@ public final class LushTreeCaveWorldGenerator implements IWorldGenerator {
             int centerZ,
             int maxRadius,
             Region region) {
-        if (ModConfig.lushTreeCaveWallBlocksPerCave <= 0 || this.wallBlocks.length == 0) {
+        if (this.wallBlocks.length == 0
+                || (ModConfig.lushTreeCaveWallBlocksPerCave <= 0
+                && ModConfig.lushTreeCaveCeilingCoveragePercent <= 0
+                && ModConfig.lushTreeCaveWallCoveragePercent <= 0)) {
             return;
         }
 
         int horizontalReach = maxRadius + 5;
         int verticalReach = maxRadius + 3;
-        LongArrayList wallDecorations = new LongArrayList();
+        LongArrayList ceilingSurfaces = new LongArrayList();
+        LongSet availableCeilings = new LongOpenHashSet();
+        LongArrayList wallSurfaces = new LongArrayList();
+        LongSet availableWalls = new LongOpenHashSet();
         for (int x = centerX - horizontalReach; x <= centerX + horizontalReach; x++) {
             for (int y = centerY - verticalReach; y <= centerY + verticalReach; y++) {
                 for (int z = centerZ - horizontalReach; z <= centerZ + horizontalReach; z++) {
-                    if (!region.contains(x, y, z)
-                            || !world.isAirBlock(x, y, z)
-                            || !hasWallOrCeilingSupport(world, x, y, z)) {
+                    if (!region.contains(x, y, z) || !isReplaceableSurface(world, x, y, z)) {
                         continue;
                     }
-                    wallDecorations.add(packPosition(x, y, z));
+                    long packed = packPosition(x, y, z);
+                    if (world.isAirBlock(x, y - 1, z)) {
+                        ceilingSurfaces.add(packed);
+                        availableCeilings.add(packed);
+                    } else if (hasHorizontalAir(world, x, y, z)) {
+                        wallSurfaces.add(packed);
+                        availableWalls.add(packed);
+                    }
                 }
             }
         }
 
-        int amount = Math.min(ModConfig.lushTreeCaveWallBlocksPerCave, wallDecorations.size());
-        for (int i = 0; i < amount; i++) {
-            int index = random.nextInt(wallDecorations.size());
-            long packed = wallDecorations.removeLong(index);
+        int minimumCeilings = (ModConfig.lushTreeCaveWallBlocksPerCave * 2 + 2) / 3;
+        int ceilingAmount = Math.min(
+                ceilingSurfaces.size(),
+                Math.max(
+                        percentageAmount(ceilingSurfaces.size(), ModConfig.lushTreeCaveCeilingCoveragePercent),
+                        minimumCeilings));
+        int wallAmount = Math.min(
+                wallSurfaces.size(),
+                Math.max(
+                        percentageAmount(wallSurfaces.size(), ModConfig.lushTreeCaveWallCoveragePercent),
+                        Math.max(0, ModConfig.lushTreeCaveWallBlocksPerCave - ceilingAmount)));
+        placeSurfacePatches(world, random, ceilingSurfaces, availableCeilings, ceilingAmount);
+        placeSurfacePatches(world, random, wallSurfaces, availableWalls, wallAmount);
+    }
+
+    private void placeSurfacePatches(
+            World world,
+            Random random,
+            LongArrayList surfaces,
+            LongSet availableSurfaces,
+            int amount) {
+        int placed = 0;
+        while (placed < amount && !surfaces.isEmpty()) {
+            long packed = surfaces.removeLong(random.nextInt(surfaces.size()));
+            if (!availableSurfaces.remove(packed)) {
+                continue;
+            }
+
             ConfiguredBlock configured = this.wallBlocks[random.nextInt(this.wallBlocks.length)];
-            world.setBlock(
-                    unpackX(packed),
-                    unpackY(packed),
-                    unpackZ(packed),
-                    configured.block,
-                    configured.metadata,
-                    2);
+            placeConfiguredBlock(world, packed, configured);
+            placed++;
+
+            int veinSize = 10 + random.nextInt(15);
+            long current = packed;
+            for (int segment = 1; segment < veinSize && placed < amount; segment++) {
+                long next = findConnectedSurface(current, availableSurfaces, random);
+                if (next == Long.MIN_VALUE) {
+                    break;
+                }
+                availableSurfaces.remove(next);
+                placeConfiguredBlock(world, next, configured);
+                current = next;
+                placed++;
+            }
         }
     }
 
-    private static boolean hasWallOrCeilingSupport(World world, int x, int y, int z) {
-        return isSolidSupport(world, x + 1, y, z)
-                || isSolidSupport(world, x - 1, y, z)
-                || isSolidSupport(world, x, y + 1, z)
-                || isSolidSupport(world, x, y, z + 1)
-                || isSolidSupport(world, x, y, z - 1);
+    private static boolean isReplaceableSurface(World world, int x, int y, int z) {
+        if (world.getBlock(x, y, z) == Blocks.grass
+                || isIndestructible(world, x, y, z)
+                || !isSolidSupport(world, x, y, z)) {
+            return false;
+        }
+
+        // Air below exposes a ceiling; horizontal air exposes a wall. Air only above is a floor.
+        return world.isAirBlock(x, y - 1, z) || hasHorizontalAir(world, x, y, z);
+    }
+
+    private static boolean hasHorizontalAir(World world, int x, int y, int z) {
+        return world.isAirBlock(x + 1, y, z)
+                || world.isAirBlock(x - 1, y, z)
+                || world.isAirBlock(x, y, z + 1)
+                || world.isAirBlock(x, y, z - 1);
+    }
+
+    private static int percentageAmount(int size, int percent) {
+        return (size * percent + 99) / 100;
+    }
+
+    public static boolean isConfiguredWallBlock(Block block, int metadata) {
+        return block != null && PROTECTED_WALL_STATES.contains(packBlockState(block, metadata));
+    }
+
+    private static int packBlockState(Block block, int metadata) {
+        return Block.getIdFromBlock(block) << 4 | metadata & 15;
+    }
+
+    private static long findConnectedSurface(long current, LongSet availableSurfaces, Random random) {
+        int x = unpackX(current);
+        int y = unpackY(current);
+        int z = unpackZ(current);
+        int firstDirection = random.nextInt(ADJACENT_OFFSETS.length);
+        for (int i = 0; i < ADJACENT_OFFSETS.length; i++) {
+            int[] offset = ADJACENT_OFFSETS[(firstDirection + i) % ADJACENT_OFFSETS.length];
+            long candidate = packPosition(x + offset[0], y + offset[1], z + offset[2]);
+            if (availableSurfaces.contains(candidate)) {
+                return candidate;
+            }
+        }
+        return Long.MIN_VALUE;
+    }
+
+    private static void placeConfiguredBlock(World world, long packed, ConfiguredBlock configured) {
+        world.setBlock(
+                unpackX(packed),
+                unpackY(packed),
+                unpackZ(packed),
+                configured.block,
+                configured.metadata,
+                2);
     }
 
     private static boolean isSolidSupport(World world, int x, int y, int z) {

@@ -19,6 +19,7 @@ import de.sanandrew.mods.claysoldiers.util.soldier.effect.SoldierEffects;
 import de.sanandrew.mods.claysoldiers.util.soldier.upgrade.SoldierUpgrades;
 import de.sanandrew.mods.claysoldiers.util.soldier.upgrade.misc.UpgradeFood;
 import de.sanandrew.mods.claysoldiers.world.gen.WorldGenerator;
+import com.voidsrift.riftflux.util.CreativeTabRegistry;
 import net.minecraft.block.BlockDispenser;
 import net.minecraft.creativetab.CreativeTabs;
 import net.minecraft.init.Items;
@@ -45,8 +46,14 @@ public final class ClaySoldiersMod {
     private ClaySoldiersMod() {
     }
 
+    public static void unregisterCreativeTab() {
+        CreativeTabRegistry.unregister(clayTab);
+        clayTab = null;
+    }
+
     public static void preInit(FMLPreInitializationEvent event) {
         if (!com.voidsrift.riftflux.ModConfig.enableClaySoldiersModule) {
+            unregisterCreativeTab();
             return;
         }
 

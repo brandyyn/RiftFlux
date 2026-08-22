@@ -121,7 +121,6 @@ public class RpgArchmageAddon {
                 GameRegistry.registerItem((Item)this.allItems[i], (String)this.allItems[i].getUnlocalizedName(), (String)name);
                 continue;
             }
-            System.out.println("Item is null !" + i);
         }
     }
 

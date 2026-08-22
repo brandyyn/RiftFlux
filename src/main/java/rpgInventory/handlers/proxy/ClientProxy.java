@@ -40,7 +40,6 @@ import net.minecraft.world.World;
 import net.minecraftforge.common.MinecraftForge;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.util.glu.Sphere;
-import rpgInventory.handlers.ClientTickHandler;
 import rpgInventory.handlers.RPGKeyHandler;
 import rpgInventory.handlers.proxy.CommonProxy;
 import rpgInventory.renderer.RenderRpgPlayer;
@@ -63,7 +62,6 @@ extends CommonProxy {
 
     @Override
     public void load() {
-        FMLCommonHandler.instance().bus().register((Object)new ClientTickHandler());
         FMLCommonHandler.instance().bus().register((Object)new RPGKeyHandler());
     }
 
@@ -132,4 +130,3 @@ extends CommonProxy {
         firstUpdate = false;
     }
 }
-

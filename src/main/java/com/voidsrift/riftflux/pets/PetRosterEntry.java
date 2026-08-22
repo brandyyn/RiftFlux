@@ -30,6 +30,13 @@ public final class PetRosterEntry {
     public int nameColor = -1;
     public NBTTagCompound entitySnapshot = new NBTTagCompound();
 
+    /** Runtime-only path request state; deliberately excluded from roster NBT. */
+    public transient long lastPathRequestTick = Long.MIN_VALUE;
+    public transient double lastPathTargetX;
+    public transient double lastPathTargetY;
+    public transient double lastPathTargetZ;
+    public transient PetBehaviorMode lastPathMode;
+
     public NBTTagCompound writeToNBT(boolean includeSnapshot) {
         NBTTagCompound tag = new NBTTagCompound();
         writeUuid(tag, "Pet", this.petUuid);

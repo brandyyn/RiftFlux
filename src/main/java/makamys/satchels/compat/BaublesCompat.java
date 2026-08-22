@@ -29,7 +29,6 @@ public final class BaublesCompat {
     public static final String ITEM_SATCHEL = "riftflux:satchel";
     public static final String ITEM_POUCH = "riftflux:pouch";
     private static final String[] RUCKSACK_COMPAT_TYPES = {TYPE_RUCKSACK, "backpack"};
-
     private static boolean slotsRegistered = false;
     private static Map<String, String[]> itemSlotMappings;
 
@@ -55,6 +54,17 @@ public final class BaublesCompat {
             if (TYPE_RUCKSACK.equals(definition.type) && !ModConfig.rucksackBaubleEnabled) {
                 continue;
             }
+            if ("accessories".equals(definition.type) && !ModConfig.enableTerraArtsModule) {
+                continue;
+            }
+            // These canonical names are the RPGInventory slot definitions in
+            // Rift Flux's default list. Keep them out when that module is
+            // disabled; ordinary Baubles' built-in ring/amulet slots remain
+            // untouched.
+            if (isRpgInventorySlotType(definition.type)
+                    && !ModConfig.enableRpgInventoryModule) {
+                continue;
+            }
             tryRegister(definition.type, definition.count);
         }
     }
@@ -69,6 +79,14 @@ public final class BaublesCompat {
         return ITEM_RUCKSACK.equals(normalizeItemId(itemId)) && contains(defaults, TYPE_RUCKSACK)
                 ? RUCKSACK_COMPAT_TYPES
                 : defaults;
+    }
+
+    /** Returns explicit mapping, preserving null versus an intentional empty mapping. */
+    public static String[] getConfiguredTypes(String itemId) {
+        if (itemSlotMappings == null) {
+            parseItemSlotMappings();
+        }
+        return itemSlotMappings.get(normalizeItemId(itemId));
     }
 
     public static boolean equipToFirstEmpty(EntityPlayer player, ItemStack stack, String[] types) {
@@ -202,12 +220,27 @@ public final class BaublesCompat {
 
     private static String normalizeItemId(String value) {
         String normalized = normalize(value);
+        // TerraArts was a standalone mod before being integrated into Rift
+        // Flux.  Accept both registry namespaces in the shared mapping so
+        // old TerraArts-facing configs can target the migrated items.
+        if (normalized.startsWith("terraarts:")) {
+            normalized = "riftflux:" + normalized.substring("terraarts:".length());
+        }
         return "riftflux:backpack".equals(normalized) ? ITEM_RUCKSACK : normalized;
     }
 
     private static String normalizeType(String value) {
         String normalized = normalize(value);
         return "backpack".equals(normalized) ? TYPE_RUCKSACK : normalized;
+    }
+
+    private static boolean isRpgInventorySlotType(String type) {
+        return "amulet".equals(type)
+                || "ring".equals(type)
+                || "shield".equals(type)
+                || "cape".equals(type)
+                || "gauntlet".equals(type)
+                || "charm".equals(type);
     }
 
     private static boolean contains(String[] values, String expected) {

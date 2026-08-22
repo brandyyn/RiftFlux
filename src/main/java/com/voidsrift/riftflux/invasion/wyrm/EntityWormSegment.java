@@ -138,6 +138,13 @@ implements IBossDisplayData, IEntityAdditionalSpawnData {
     }
 
     public Vec3 getEyeSocketOffset(boolean positiveZEye, float yawDeg, float pitchDeg, float rollDeg) {
+        double[] offset = new double[3];
+        this.getEyeSocketOffset(positiveZEye, yawDeg, pitchDeg, rollDeg, offset);
+        return Vec3.createVectorHelper(offset[0], offset[1], offset[2]);
+    }
+
+    /** Fills a caller-owned buffer so renderers can avoid a Vec3 allocation per laser frame. */
+    public void getEyeSocketOffset(boolean positiveZEye, float yawDeg, float pitchDeg, float rollDeg, double[] output) {
         double s = 0.0625 * (double)this.width;
         double px = 0.0 * s;
         double py = 16.0 * s;
@@ -160,7 +167,9 @@ implements IBossDisplayData, IEntityAdditionalSpawnData {
         double x3 = x2 * cosA + z2 * sinA;
         double y3 = y2;
         double z3 = -x2 * sinA + z2 * cosA;
-        return Vec3.createVectorHelper(x3, y3 - 5.0, z3);
+        output[0] = x3;
+        output[1] = y3 - 5.0;
+        output[2] = z3;
     }
 
     public void setBlinking(boolean val) {

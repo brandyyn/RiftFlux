@@ -1,5 +1,6 @@
 package com.voidsrift.riftflux.vortex.hexxitgear.network;
 
+import com.voidsrift.riftflux.vortex.hexxitgear.HexxitGearContent;
 import com.voidsrift.riftflux.vortex.hexxitgear.event.HexxitGearEvents;
 import cpw.mods.fml.common.network.simpleimpl.IMessage;
 import cpw.mods.fml.common.network.simpleimpl.IMessageHandler;
@@ -19,6 +20,9 @@ public final class PacketActivateHexxitArmor implements IMessage,
 
     @Override
     public IMessage onMessage(PacketActivateHexxitArmor message, MessageContext ctx) {
+        if (!HexxitGearContent.isEnabled()) {
+            return null;
+        }
         EntityPlayerMP player = ctx.getServerHandler().playerEntity;
         if (player != null) {
             HexxitGearEvents.activateAbility(player);

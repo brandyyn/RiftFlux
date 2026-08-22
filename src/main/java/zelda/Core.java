@@ -15,6 +15,7 @@ import zelda.blocks.ZBlocks;
 import zelda.items.ZItems;
 import zelda.proxy.ClientProxy;
 import zelda.proxy.CommonProxy;
+import com.voidsrift.riftflux.util.CreativeTabRegistry;
 
 public class Core {
     public static final String MOD_ID = "zelda";
@@ -23,9 +24,15 @@ public class Core {
     public static CommonProxy proxy;
     public static CreativeTabs tab;
 
+    public static void unregisterCreativeTab() {
+        CreativeTabRegistry.unregister(tab);
+        tab = null;
+    }
+
     public static void preInit(FMLPreInitializationEvent e) {
         Config.syncFromModConfig();
         if (!Config.HEARTS_ENABLED) {
+            unregisterCreativeTab();
             return;
         }
         if (tab == null) {

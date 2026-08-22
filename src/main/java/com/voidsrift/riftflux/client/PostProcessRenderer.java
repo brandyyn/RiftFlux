@@ -2,6 +2,7 @@ package com.voidsrift.riftflux.client;
 
 import com.gtnewhorizons.angelica.glsm.DisplayListManager;
 import com.voidsrift.riftflux.ModConfig;
+import cpw.mods.fml.common.Loader;
 import cpw.mods.fml.common.FMLLog;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.common.network.FMLNetworkEvent;
@@ -9,14 +10,17 @@ import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import java.io.File;
 import java.nio.ByteBuffer;
+import java.nio.FloatBuffer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.OpenGlHelper;
 import net.minecraftforge.client.MinecraftForgeClient;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.world.WorldEvent;
+import org.lwjgl.BufferUtils;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL12;
 import org.lwjgl.opengl.GL13;
+import org.lwjgl.opengl.GL15;
 import org.lwjgl.opengl.GL20;
 import org.lwjgl.opengl.GLContext;
 
@@ -24,6 +28,7 @@ import org.lwjgl.opengl.GLContext;
 public final class PostProcessRenderer {
     private static final File CONFIG_FILE = new File("config/riftflux.cfg");
     private static final PostProcessRenderer INSTANCE = new PostProcessRenderer();
+    private static final boolean ANGELICA_LOADED = Loader.isModLoaded("angelica");
     private static final int GL_FRAMEBUFFER_BINDING = 36006;
     private static final int GL_COLOR_ATTACHMENT0 = 36064;
     private static final int GL_FRAMEBUFFER_COMPLETE = 36053;
@@ -38,6 +43,8 @@ public final class PostProcessRenderer {
     private int sceneTexture = -1;
     private int bloomTexture = -1;
     private int bloomFramebuffer = -1;
+    private int fullscreenQuadBuffer = -1;
+    private boolean fullscreenQuadInitAttempted;
     private int worldFramebuffer = -1;
     private final int[] worldColorTextures = new int[]{-1, -1};
     private int worldDepthTexture = -1;
@@ -497,6 +504,11 @@ public final class PostProcessRenderer {
             GL11.glDeleteTextures(depthTexture);
             depthTexture = -1;
         }
+        if (fullscreenQuadBuffer > 0) {
+            GL15.glDeleteBuffers(fullscreenQuadBuffer);
+            fullscreenQuadBuffer = -1;
+        }
+        fullscreenQuadInitAttempted = false;
         textureWidth = -1;
         textureHeight = -1;
     }
@@ -718,10 +730,17 @@ public final class PostProcessRenderer {
     }
 
     private static boolean isDisplayListRecording() {
-        try {
+        return ANGELICA_LOADED && AngelicaDisplayListState.isRecording();
+    }
+
+    /** This nested class is never loaded when Angelica is absent. */
+    private static final class AngelicaDisplayListState {
+
+        private AngelicaDisplayListState() {
+        }
+
+        private static boolean isRecording() {
             return DisplayListManager.isRecording();
-        } catch (LinkageError ignored) {
-            return false;
         }
     }
 
@@ -832,16 +851,21 @@ public final class PostProcessRenderer {
             cachedBloomPass = uploadUniformIfChanged(uniformBloomPass, bloomPass ? 1.0F : 0.0F, cachedBloomPass);
 
             GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
-            GL11.glBegin(GL11.GL_QUADS);
-            GL11.glTexCoord2f(0.0F, 0.0F);
-            GL11.glVertex2f(0.0F, 0.0F);
-            GL11.glTexCoord2f(1.0F, 0.0F);
-            GL11.glVertex2f(1.0F, 0.0F);
-            GL11.glTexCoord2f(1.0F, 1.0F);
-            GL11.glVertex2f(1.0F, 1.0F);
-            GL11.glTexCoord2f(0.0F, 1.0F);
-            GL11.glVertex2f(0.0F, 1.0F);
-            GL11.glEnd();
+            if (ANGELICA_LOADED && renderFullscreenQuadVbo()) {
+                // Angelica's GLSM can feed this static quad through its VBO path instead of
+                // recording four immediate-mode vertices on every post-process pass.
+            } else {
+                GL11.glBegin(GL11.GL_QUADS);
+                GL11.glTexCoord2f(0.0F, 0.0F);
+                GL11.glVertex2f(0.0F, 0.0F);
+                GL11.glTexCoord2f(1.0F, 0.0F);
+                GL11.glVertex2f(1.0F, 0.0F);
+                GL11.glTexCoord2f(1.0F, 1.0F);
+                GL11.glVertex2f(1.0F, 1.0F);
+                GL11.glTexCoord2f(0.0F, 1.0F);
+                GL11.glVertex2f(0.0F, 1.0F);
+                GL11.glEnd();
+            }
         } finally {
             GL20.glUseProgram(previousProgram);
             if (useBloomTexture) {
@@ -864,6 +888,65 @@ public final class PostProcessRenderer {
             GL11.glMatrixMode(previousMatrixMode);
             GL11.glPopAttrib();
         }
+    }
+
+    /**
+     * Draws the fixed post-process quad from a persistent VBO. This path is Angelica-only;
+     * vanilla keeps the original immediate-mode path so the optional integration cannot alter
+     * its GL state or compatibility requirements.
+     */
+    private boolean renderFullscreenQuadVbo() {
+        if (!ensureFullscreenQuadBuffer()) {
+            return false;
+        }
+
+        int previousArrayBuffer = GL11.glGetInteger(GL15.GL_ARRAY_BUFFER_BINDING);
+        int previousClientTexture = GL11.glGetInteger(GL13.GL_CLIENT_ACTIVE_TEXTURE);
+        GL11.glPushClientAttrib(GL11.GL_CLIENT_VERTEX_ARRAY_BIT);
+        try {
+            GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, fullscreenQuadBuffer);
+            GL11.glEnableClientState(GL11.GL_VERTEX_ARRAY);
+            GL13.glClientActiveTexture(OpenGlHelper.defaultTexUnit);
+            GL11.glEnableClientState(GL11.GL_TEXTURE_COORD_ARRAY);
+            GL11.glVertexPointer(3, GL11.GL_FLOAT, 20, 0L);
+            GL11.glTexCoordPointer(2, GL11.GL_FLOAT, 20, 12L);
+            GL11.glDrawArrays(GL11.GL_TRIANGLE_STRIP, 0, 4);
+            return true;
+        } finally {
+            GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, previousArrayBuffer);
+            GL13.glClientActiveTexture(previousClientTexture);
+            GL11.glPopClientAttrib();
+        }
+    }
+
+    private boolean ensureFullscreenQuadBuffer() {
+        if (fullscreenQuadBuffer > 0) {
+            return true;
+        }
+        if (fullscreenQuadInitAttempted || !GLContext.getCapabilities().OpenGL15) {
+            return false;
+        }
+        fullscreenQuadInitAttempted = true;
+        fullscreenQuadBuffer = GL15.glGenBuffers();
+        if (fullscreenQuadBuffer <= 0) {
+            return false;
+        }
+
+        FloatBuffer vertices = BufferUtils.createFloatBuffer(20);
+        vertices.put(new float[]{
+                0.0F, 0.0F, 0.0F, 0.0F, 0.0F,
+                1.0F, 0.0F, 0.0F, 1.0F, 0.0F,
+                0.0F, 1.0F, 0.0F, 0.0F, 1.0F,
+                1.0F, 1.0F, 0.0F, 1.0F, 1.0F
+        }).flip();
+        int previousArrayBuffer = GL11.glGetInteger(GL15.GL_ARRAY_BUFFER_BINDING);
+        try {
+            GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, fullscreenQuadBuffer);
+            GL15.glBufferData(GL15.GL_ARRAY_BUFFER, vertices, GL15.GL_STATIC_DRAW);
+        } finally {
+            GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, previousArrayBuffer);
+        }
+        return true;
     }
 
     private float uploadUniformIfChanged(int location, float value, float cachedValue) {

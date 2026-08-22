@@ -3,6 +3,7 @@ package com.voidsrift.riftflux.wheatfield.world;
 import com.voidsrift.riftflux.wheatfield.WheatfieldContent;
 import net.minecraft.world.World;
 import net.minecraft.world.biome.BiomeGenBase;
+import net.minecraft.world.chunk.Chunk;
 
 public final class WheatfieldTerrainUtil {
     private static final float PREDOMINANT_WHEATFIELD_THRESHOLD = 0.6F;
@@ -58,7 +59,21 @@ public final class WheatfieldTerrainUtil {
     }
 
     public static boolean chunkHasWheatfield(World world, int chunkX, int chunkZ) {
-        return chunkHasWheatfield(loadChunkBiomes(world, chunkX, chunkZ));
+        if (!isActive() || world == null) {
+            return false;
+        }
+
+        // Populate/decorate events run after the chunk has been created. Reuse
+        // its stored 16x16 biome IDs instead of rebuilding the biome GenLayer
+        // for every decoration event (which can fire many times per chunk).
+        // Structure-generation hooks can ask about a not-yet-loaded candidate
+        // chunk, so never force-load one here; retain the generator fallback
+        // for that boundary instead.
+        if (!world.getChunkProvider().chunkExists(chunkX, chunkZ)) {
+            return chunkHasWheatfield(loadChunkBiomes(world, chunkX, chunkZ));
+        }
+        Chunk chunk = world.getChunkFromChunkCoords(chunkX, chunkZ);
+        return chunk != null && chunkHasWheatfield(chunk.getBiomeArray());
     }
 
     public static boolean chunkIsPredominantlyWheatfield(BiomeGenBase[] biomeArray) {

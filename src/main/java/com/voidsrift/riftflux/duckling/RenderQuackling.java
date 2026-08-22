@@ -22,6 +22,7 @@ public class RenderQuackling extends GeoEntityRenderer<EntityQuackling> {
             hasClass("com.ventooth.beddium.modules.TerrainRendering.CeleritasWorldRenderer");
 
     private final ModelQuackling quacklingModel;
+    private final ItemStack fishingRod = new ItemStack(Items.fishing_rod);
     private int riftflux$currentBeddiumBrightness = -1;
 
     public RenderQuackling() {
@@ -107,10 +108,9 @@ public class RenderQuackling extends GeoEntityRenderer<EntityQuackling> {
         if (!quackling.isFishing() || DucklingRenderState.isTooltipPreviewRender()) {
             return;
         }
-        ItemStack rod = new ItemStack(Items.fishing_rod);
         Optional<GeoBone> rodBone = model.getBone("rod");
         if (rodBone.isPresent()) {
-            this.renderFishingRod(quackling, rodBone.get(), rod, partialTicks);
+            this.renderFishingRod(quackling, rodBone.get(), this.fishingRod, partialTicks);
         }
     }
 
@@ -121,18 +121,7 @@ public class RenderQuackling extends GeoEntityRenderer<EntityQuackling> {
         DucklingRenderState.pushRenderMatrices();
         DucklingRenderState.prepareForRender();
         try {
-            GeoBone[] path = this.getPathFromRoot(rodBone);
-            for (int i = 0; i < path.length; i++) {
-                GeoBone bone = path[i];
-                float unit = 16.0F;
-                GL11.glTranslatef(-bone.getPositionX() / unit, bone.getPositionY() / unit, bone.getPositionZ() / unit);
-                GL11.glTranslatef(bone.getPivotX() / unit, bone.getPivotY() / unit, bone.getPivotZ() / unit);
-                GL11.glRotatef((float)Math.toDegrees(bone.getRotationZ()), 0.0F, 0.0F, 1.0F);
-                GL11.glRotatef((float)Math.toDegrees(bone.getRotationY()), 0.0F, 1.0F, 0.0F);
-                GL11.glRotatef((float)Math.toDegrees(bone.getRotationX()), 1.0F, 0.0F, 0.0F);
-                GL11.glScalef(bone.getScaleX(), bone.getScaleY(), bone.getScaleZ());
-                GL11.glTranslatef(-bone.getPivotX() / unit, -bone.getPivotY() / unit, -bone.getPivotZ() / unit);
-            }
+            applyBoneTransforms(rodBone);
 
             GL11.glRotatef(180.0F, 1.0F, 0.0F, 0.0F);
             GL11.glTranslatef(0.0F, 0.45F, -0.3375F);
@@ -150,6 +139,20 @@ public class RenderQuackling extends GeoEntityRenderer<EntityQuackling> {
             DucklingRenderState.popRenderAttribs();
             DucklingRenderState.restoreAfterRender(snapshot);
         }
+    }
+
+    private static void applyBoneTransforms(GeoBone bone) {
+        if (bone.parent != null) {
+            applyBoneTransforms(bone.parent);
+        }
+        float unit = 16.0F;
+        GL11.glTranslatef(-bone.getPositionX() / unit, bone.getPositionY() / unit, bone.getPositionZ() / unit);
+        GL11.glTranslatef(bone.getPivotX() / unit, bone.getPivotY() / unit, bone.getPivotZ() / unit);
+        GL11.glRotatef((float) Math.toDegrees(bone.getRotationZ()), 0.0F, 0.0F, 1.0F);
+        GL11.glRotatef((float) Math.toDegrees(bone.getRotationY()), 0.0F, 1.0F, 0.0F);
+        GL11.glRotatef((float) Math.toDegrees(bone.getRotationX()), 1.0F, 0.0F, 0.0F);
+        GL11.glScalef(bone.getScaleX(), bone.getScaleY(), bone.getScaleZ());
+        GL11.glTranslatef(-bone.getPivotX() / unit, -bone.getPivotY() / unit, -bone.getPivotZ() / unit);
     }
 
     @Override

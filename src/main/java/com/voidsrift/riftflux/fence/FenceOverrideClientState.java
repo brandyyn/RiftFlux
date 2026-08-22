@@ -5,24 +5,28 @@ import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 
 public final class FenceOverrideClientState {
-    private static final Int2ObjectOpenHashMap<LongOpenHashSet> OVERRIDES = new Int2ObjectOpenHashMap<LongOpenHashSet>();
+    private static volatile Int2ObjectOpenHashMap<LongOpenHashSet> overrides =
+            new Int2ObjectOpenHashMap<LongOpenHashSet>();
 
     private FenceOverrideClientState() {
     }
 
     public static synchronized void clearAll() {
-        OVERRIDES.clear();
+        overrides = new Int2ObjectOpenHashMap<LongOpenHashSet>();
     }
 
     public static synchronized void applySync(boolean fullSync, int dim, boolean enabled, int[] coordinates) {
+        Int2ObjectOpenHashMap<LongOpenHashSet> replacement =
+                new Int2ObjectOpenHashMap<LongOpenHashSet>(overrides);
         if (fullSync) {
             LongOpenHashSet entries = new LongOpenHashSet();
             addCoordinates(entries, coordinates);
             if (entries.isEmpty()) {
-                OVERRIDES.remove(dim);
+                replacement.remove(dim);
             } else {
-                OVERRIDES.put(dim, entries);
+                replacement.put(dim, entries);
             }
+            overrides = replacement;
             return;
         }
 
@@ -30,23 +34,27 @@ public final class FenceOverrideClientState {
             return;
         }
 
-        LongOpenHashSet entries = OVERRIDES.get(dim);
+        LongOpenHashSet current = overrides.get(dim);
+        LongOpenHashSet entries = current == null ? null : new LongOpenHashSet(current);
         if (enabled) {
             if (entries == null) {
                 entries = new LongOpenHashSet();
-                OVERRIDES.put(dim, entries);
             }
             entries.add(key(coordinates[0], coordinates[1], coordinates[2]));
+            replacement.put(dim, entries);
         } else if (entries != null) {
             entries.remove(key(coordinates[0], coordinates[1], coordinates[2]));
             if (entries.isEmpty()) {
-                OVERRIDES.remove(dim);
+                replacement.remove(dim);
+            } else {
+                replacement.put(dim, entries);
             }
         }
+        overrides = replacement;
     }
 
-    public static synchronized boolean isOriginalFence(int dim, int x, int y, int z) {
-        LongOpenHashSet entries = OVERRIDES.get(dim);
+    public static boolean isOriginalFence(int dim, int x, int y, int z) {
+        LongOpenHashSet entries = overrides.get(dim);
         return entries != null && entries.contains(key(x, y, z));
     }
 

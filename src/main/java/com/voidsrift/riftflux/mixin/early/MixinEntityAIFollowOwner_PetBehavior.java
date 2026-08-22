@@ -22,6 +22,11 @@ public abstract class MixinEntityAIFollowOwner_PetBehavior {
         if (this.thePet == null || this.thePet.worldObj == null || this.thePet.worldObj.isRemote) {
             return;
         }
+        // Vanilla creates this AI for untamed wolves/cats too. They can never
+        // be roster pets, so skip the persistent-data lookup entirely.
+        if (!this.thePet.isTamed()) {
+            return;
+        }
         PetRosterEntry entry = PetRosterService.getOrLoadRuntimeEntry(this.thePet);
         if (entry != null && entry.mode != PetBehaviorMode.FOLLOWING) {
             cir.setReturnValue(false);

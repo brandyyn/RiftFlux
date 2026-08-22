@@ -52,6 +52,9 @@ public class GraveStoneConfig {
    public static boolean generateVillagerGraves;
    public static boolean generatePetGraves;
    public static double ghostPetRevivalChance;
+   public static double ghostPetInnerOpacity;
+   public static int ghostPetInnerTint;
+   public static boolean ghostPetInnerTintMatchesGlowColor;
    public static String[] ghostPetTransformationItems;
    public static boolean renderGravesFlowers;
    public static boolean convertGrassToDirtBelowGraves;
@@ -212,6 +215,9 @@ public class GraveStoneConfig {
       generateVillagerGraves = config.get(CATEGORY_GRAVESTONE, "GenerateVillagerGraves", false, "Enable or disable grave generation when villagers die.").getBoolean(false);
       generatePetGraves = config.get(CATEGORY_GRAVESTONE, "GeneratePetGraves", true, "Enable or disable grave generation when pets such as dogs, cats, and horses die.").getBoolean(true);
       ghostPetRevivalChance = config.get(CATEGORY_GRAVESTONE, "GhostPetRevivalChance", 33.0D, "Chance in percent that a pet revived at a Necromancy or Demon Altar returns as a translucent light-blue ghost with a configurable model-shaped glow. Set to 0 to disable new ghost pets.", 0.0D, 100.0D).getDouble(33.0D);
+      ghostPetInnerOpacity = config.get(CATEGORY_GRAVESTONE, "GhostPetInnerOpacity", 0.5D, "Opacity of a ghost pet's original inner textured model. Valid range: 0.0 fully invisible to 1.0 fully opaque. The separately coloured outer glow is unaffected.", 0.0D, 1.0D).getDouble(0.5D);
+      ghostPetInnerTint = ModConfig.parseRgbColor(config.get(CATEGORY_GRAVESTONE, "GhostPetInnerTint", "FFFFFF", "Default RGB tint for a ghost pet's inner textured model. Accepts #RRGGBB, 0xRRGGBB, RRGGBB, or a named colour. FFFFFF preserves the original texture colours.").getString(), 0xFFFFFF);
+      ghostPetInnerTintMatchesGlowColor = config.get(CATEGORY_GRAVESTONE, "GhostPetInnerTintMatchesGlowColor", false, "When enabled, a Glint Rune colours both the outer glow and inner textured model. Pets without a rune continue using GhostPetInnerTint.").getBoolean(false);
       ghostPetTransformationItems = config.get(CATEGORY_GRAVESTONE, "GhostPetTransformationItems", new String[]{"riftflux:itemMagicPowder"}, "Registry names of items that turn a ghost pet back into its normal non-ghost form when right-clicked. One item is consumed outside creative mode. Empty disables transformation.").getStringList();
       generateGravesInLava = config.get(CATEGORY_GRAVESTONE, "GenerateGravesInLava", true, "Enable or disable grave generation when an entity dies in lava.").getBoolean(true);
       generateSwordGraves = config.get(CATEGORY_GRAVESTONE, "GenerateSwordGraves", true, "Allows one sword from the player's inventory to be used as their gravestone when they die.").getBoolean(true);

@@ -8,6 +8,7 @@ import cpw.mods.fml.common.event.FMLPreInitializationEvent;
 import cpw.mods.fml.common.event.FMLServerStartingEvent;
 import cpw.mods.fml.relauncher.Side;
 import gravestone.ModGraveStone;
+import gravestone.core.GSTabs;
 import gravestone.core.proxy.CommonProxy;
 import net.minecraftforge.common.MinecraftForge;
 
@@ -25,7 +26,11 @@ public final class GravestoneContent {
     }
 
     public static void preInit(FMLPreInitializationEvent event) {
-        if (!isEnabled() || preInited) {
+        if (!isEnabled()) {
+            GSTabs.unregister();
+            return;
+        }
+        if (preInited) {
             return;
         }
         preInited = true;

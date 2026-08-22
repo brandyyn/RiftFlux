@@ -11,6 +11,8 @@ import org.lwjgl.opengl.GL11;
 
 public class StarLanternRenderer
 extends LanternRenderer {
+    private static final ResourceLocation STAR_LANTERN_TEXTURE =
+            new ResourceLocation("hearts", "textures/models/star_lantern.png");
     private static final float STAR_Y_OFFSET = -1.27f;
     private static final float STAR_SCALE = 0.336f;
     private EntityFallingStar displayStar;
@@ -23,7 +25,7 @@ extends LanternRenderer {
 
     @Override
     protected ResourceLocation getLanternTexture() {
-        return new ResourceLocation("hearts", "textures/models/star_lantern.png");
+        return STAR_LANTERN_TEXTURE;
     }
 
     @Override

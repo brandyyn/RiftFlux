@@ -6,9 +6,6 @@ import net.minecraft.world.IBlockAccess;
 import net.minecraft.world.World;
 
 public final class RFBlockAccessWorldResolver {
-    private static final String ANGELICA_WORLD_SLICE_CLASS =
-            "com.gtnewhorizons.angelica.rendering.celeritas.world.WorldSlice";
-
     private RFBlockAccessWorldResolver() {
     }
 
@@ -16,19 +13,11 @@ public final class RFBlockAccessWorldResolver {
         if (access instanceof World) {
             return (World) access;
         }
-        if (access != null && ANGELICA_WORLD_SLICE_CLASS.equals(access.getClass().getName())) {
-            try {
-                return AngelicaWorldSliceBridge.getWorld(access);
-            } catch (Throwable ignored) {
-                return null;
-            }
+        if (access instanceof RFWorldSliceAccess) {
+            return ((RFWorldSliceAccess) access).riftflux$getWorld();
         }
         if (access instanceof ChunkCache) {
-            try {
-                return ((ChunkCacheAccessor) access).riftflux$getWorldObj();
-            } catch (Throwable ignored) {
-                return null;
-            }
+            return ((ChunkCacheAccessor) access).riftflux$getWorldObj();
         }
         return null;
     }

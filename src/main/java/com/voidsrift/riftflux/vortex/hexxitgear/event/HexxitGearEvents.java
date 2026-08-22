@@ -1,5 +1,6 @@
 package com.voidsrift.riftflux.vortex.hexxitgear.event;
 
+import com.voidsrift.riftflux.vortex.hexxitgear.HexxitGearContent;
 import com.voidsrift.riftflux.vortex.hexxitgear.core.HexxitGearSet;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import net.minecraft.entity.EntityLiving;
@@ -61,7 +62,7 @@ public final class HexxitGearEvents {
     }
 
     public static void activateAbility(EntityPlayer player) {
-        if (player == null || player.worldObj.isRemote) {
+        if (!HexxitGearContent.isEnabled() || player == null || player.worldObj.isRemote) {
             return;
         }
         NBTTagCompound data = player.getEntityData();

@@ -6,6 +6,7 @@ import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.item.ItemDye;
 import net.minecraft.item.ItemStack;
 import com.voidsrift.riftflux.vortex.lib.helper.EnchantHelper;
+import com.voidsrift.riftflux.vortex.client.StarSparkleOverlayRenderer;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL14;
 import org.spongepowered.asm.mixin.Mixin;
@@ -24,6 +25,7 @@ public abstract class MixinItemRendererOF {
    private static float[] customColors = new float[3];
    private static boolean doSubtract;
    private static boolean doNull;
+   private static ItemStack starSparkleStack;
 
    @Inject(
       method = {"ItemRendererOF.renderItem(Lnet/minecraft/entity/EntityLivingBase;Lnet/minecraft/item/ItemStack;I)V", "func_78443_a"},
@@ -31,6 +33,7 @@ public abstract class MixinItemRendererOF {
       remap = false
    )
    public void onRenderItem(EntityLivingBase par1EntityLivingBase, ItemStack par2ItemStack, int par3, CallbackInfo ci) {
+      starSparkleStack = par2ItemStack;
       hasCustomGlint = false;
       doSubtract = false;
       doNull = false;
@@ -125,6 +128,13 @@ public abstract class MixinItemRendererOF {
       } else {
          ItemRenderer.renderItemIn2D(p_78439_0_, p_78439_1_, p_78439_2_, p_78439_3_, p_78439_4_, p_78439_5_, p_78439_6_, p_78439_7_);
       }
+      StarSparkleOverlayRenderer.renderHeldOverlay(
+            p_78439_0_,
+            p_78439_5_,
+            p_78439_6_,
+            p_78439_7_,
+            starSparkleStack
+      );
 
    }
 }

@@ -1,11 +1,13 @@
 package com.voidsrift.riftflux.furniture.client.render;
 
+import com.gtnewhorizons.angelica.api.ThreadSafeISBRH;
 import cpw.mods.fml.client.registry.ISimpleBlockRenderingHandler;
 import net.minecraft.block.Block;
 import net.minecraft.client.renderer.RenderBlocks;
 import net.minecraft.init.Blocks;
 import net.minecraft.world.IBlockAccess;
 
+@ThreadSafeISBRH(perThread = false)
 public class RenderStonePath implements ISimpleBlockRenderingHandler {
     private final int renderId;
 

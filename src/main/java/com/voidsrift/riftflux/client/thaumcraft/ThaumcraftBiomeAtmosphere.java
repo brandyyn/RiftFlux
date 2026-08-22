@@ -15,21 +15,21 @@ public final class ThaumcraftBiomeAtmosphere {
     private static final float EERIE_SKY_RED = 0.14F;
     private static final float EERIE_SKY_GREEN = 0.145F;
     private static final float EERIE_SKY_BLUE = 0.15F;
-    private static final float TAINT_SKY_RED = 0.095F;
-    private static final float TAINT_SKY_GREEN = 0.09F;
-    private static final float TAINT_SKY_BLUE = 0.10F;
+    private static final float TAINT_SKY_RED = 0.055F;
+    private static final float TAINT_SKY_GREEN = 0.018F;
+    private static final float TAINT_SKY_BLUE = 0.085F;
 
-    private static final float EERIE_FOG_RED = 0.12F;
-    private static final float EERIE_FOG_GREEN = 0.125F;
-    private static final float EERIE_FOG_BLUE = 0.13F;
-    private static final float TAINT_FOG_RED = 0.045F;
-    private static final float TAINT_FOG_GREEN = 0.025F;
-    private static final float TAINT_FOG_BLUE = 0.065F;
+    private static final float EERIE_FOG_RED = EERIE_SKY_RED;
+    private static final float EERIE_FOG_GREEN = EERIE_SKY_GREEN;
+    private static final float EERIE_FOG_BLUE = EERIE_SKY_BLUE;
+    private static final float TAINT_FOG_RED = TAINT_SKY_RED;
+    private static final float TAINT_FOG_GREEN = TAINT_SKY_GREEN;
+    private static final float TAINT_FOG_BLUE = TAINT_SKY_BLUE;
 
     private static final float EERIE_FOG_START = 2.0F;
     private static final float EERIE_FOG_END = 48.0F;
     private static final float TAINT_FOG_START = 0.0F;
-    private static final float TAINT_FOG_END = 26.0F;
+    private static final float TAINT_FOG_END = 14.0F;
 
     private static int eerieBiomeId = -1;
     private static int taintBiomeId = -1;
@@ -130,24 +130,25 @@ public final class ThaumcraftBiomeAtmosphere {
             return null;
         }
 
-        float distanceStrength = clamp01(
-                eerie * clamp01(ModConfig.thaumcraftEerieBiomeFogThicknessPercent / 100.0F)
-                        + taint * clamp01(ModConfig.thaumcraftTaintedLandFogThicknessPercent / 100.0F)
-        );
-        if (distanceStrength <= 0.001F) {
+        float eerieThickness = clamp01(ModConfig.thaumcraftEerieBiomeFogThicknessPercent / 100.0F);
+        float taintThickness = clamp01(ModConfig.thaumcraftTaintedLandFogThicknessPercent / 100.0F);
+        if (eerie * eerieThickness + taint * taintThickness <= 0.001F) {
             return null;
         }
 
         float weight = eerie + taint;
-        float targetStart = (EERIE_FOG_START * eerie + TAINT_FOG_START * taint) / weight;
-        float targetEnd = (EERIE_FOG_END * eerie + TAINT_FOG_END * taint) / weight;
-        targetEnd = Math.max(targetStart + 1.0F, Math.min(farPlaneDistance, targetEnd));
-
         float vanillaStart = negativeFogMode ? 0.0F : farPlaneDistance * 0.75F;
         float vanillaEnd = negativeFogMode ? farPlaneDistance * 0.8F : farPlaneDistance;
+        float eerieStart = eerieThickness <= 0.0F ? vanillaStart : EERIE_FOG_START;
+        float taintStart = taintThickness <= 0.0F ? vanillaStart : TAINT_FOG_START;
+        float eerieEnd = resolveConfiguredFogEnd(farPlaneDistance, EERIE_FOG_END, eerieThickness, vanillaEnd);
+        float taintEnd = resolveConfiguredFogEnd(farPlaneDistance, TAINT_FOG_END, taintThickness, vanillaEnd);
+        float targetStart = (eerieStart * eerie + taintStart * taint) / weight;
+        float targetEnd = (eerieEnd * eerie + taintEnd * taint) / weight;
+        targetEnd = Math.max(targetStart + 1.0F, targetEnd);
         return new float[] {
-                mix(vanillaStart, targetStart, distanceStrength),
-                mix(vanillaEnd, targetEnd, distanceStrength)
+                mix(vanillaStart, targetStart, total),
+                mix(vanillaEnd, targetEnd, total)
         };
     }
 
@@ -205,6 +206,18 @@ public final class ThaumcraftBiomeAtmosphere {
 
     private static float mix(float from, float to, float strength) {
         return from * (1.0F - strength) + to * strength;
+    }
+
+    private static float resolveConfiguredFogEnd(
+            float farPlaneDistance,
+            float fullThicknessEnd,
+            float thickness,
+            float vanillaEnd
+    ) {
+        if (thickness <= 0.0F) {
+            return vanillaEnd;
+        }
+        return Math.min(farPlaneDistance, fullThicknessEnd / thickness);
     }
 
     private static float clamp01(float value) {

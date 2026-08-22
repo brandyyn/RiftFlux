@@ -1,6 +1,7 @@
 package com.voidsrift.riftflux;
 
 import net.minecraft.world.World;
+import net.minecraft.entity.player.EntityPlayer;
 
 public class CommonProxy {
     public void configureRpgInventoryProxies() {
@@ -19,7 +20,11 @@ public class CommonProxy {
     public void preInitClientFeatures() { /* no-op on server */ }
 
     public void initClientFeatures() { /* no-op on server */ }
-    
+
+    public Object getTerraArtsClientGui(int id, EntityPlayer player, World world, int x, int y, int z) {
+        return null;
+    }
+
     public boolean isJumpKeyDown() {
         return false;
     }
@@ -52,7 +57,36 @@ public class CommonProxy {
         // no-op on server
     }
 
+    public void applyStarryBlockSync(
+            boolean fullChunk,
+            int dimensionId,
+            int chunkX,
+            int chunkZ,
+            boolean enabled,
+            int[] coordinates,
+            int[] tintCoordinates
+    ) {
+        // no-op on server
+    }
+
+    public void applySparkleBlockSync(boolean fullChunk, int dimensionId, int chunkX, int chunkZ,
+            boolean enabled, int[] coordinates, int[] tintCoordinates, int[] seedCoordinates) {
+        // no-op on server
+    }
+
     public void spawnBubbleWandSuds(
+            World world,
+            double x,
+            double y,
+            double z,
+            double velocityX,
+            double velocityY,
+            double velocityZ
+    ) {
+        // no-op on server
+    }
+
+    public void spawnBubbleBlockParticle(
             World world,
             double x,
             double y,

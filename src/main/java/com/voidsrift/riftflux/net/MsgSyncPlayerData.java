@@ -43,22 +43,32 @@ public class MsgSyncPlayerData implements IMessage {
     public static class Handler implements IMessageHandler<MsgSyncPlayerData, IMessage> {
         @Override
         public IMessage onMessage(MsgSyncPlayerData message, MessageContext ctx) {
-            Minecraft mc = Minecraft.getMinecraft();
+            final Minecraft mc = Minecraft.getMinecraft();
             if (mc == null) {
                 return null;
             }
-            World world = mc.theWorld;
-            if (world == null) {
-                return null;
-            }
-            Entity entity = world.getEntityByID(message.playerEntityId);
-            if (!(entity instanceof EntityPlayer) || message.syncKey == null || message.syncKey.isEmpty()) {
-                return null;
-            }
-            Object properties = ((EntityPlayer) entity).getExtendedProperties(message.syncKey);
-            if (properties instanceof IPlayerSyncData && message.tag != null) {
-                ((IPlayerSyncData) properties).rf$readSyncData(message.tag);
-            }
+            final int playerEntityId = message.playerEntityId;
+            final String syncKey = message.syncKey;
+            final NBTTagCompound tag = message.tag == null
+                    ? null
+                    : (NBTTagCompound) message.tag.copy();
+            mc.func_152344_a(new Runnable() {
+                @Override
+                public void run() {
+                    World world = mc.theWorld;
+                    if (world == null || syncKey == null || syncKey.isEmpty()) {
+                        return;
+                    }
+                    Entity entity = world.getEntityByID(playerEntityId);
+                    if (!(entity instanceof EntityPlayer) || tag == null) {
+                        return;
+                    }
+                    Object properties = ((EntityPlayer) entity).getExtendedProperties(syncKey);
+                    if (properties instanceof IPlayerSyncData) {
+                        ((IPlayerSyncData) properties).rf$readSyncData(tag);
+                    }
+                }
+            });
             return null;
         }
     }
