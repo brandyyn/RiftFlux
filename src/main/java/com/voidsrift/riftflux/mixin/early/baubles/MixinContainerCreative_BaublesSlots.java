@@ -14,7 +14,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Adds client-side Creative copies whose clicks are routed to the real player container. */
+/** Adds client-side Creative copies bound to the canonical Baubles inventory. */
 @Mixin(targets = "net.minecraft.client.gui.inventory.GuiContainerCreative$ContainerCreative")
 public abstract class MixinContainerCreative_BaublesSlots extends Container {
     @Inject(method = "<init>(Lnet/minecraft/entity/player/EntityPlayer;)V", at = @At("RETURN"))

@@ -42,6 +42,8 @@ import com.voidsrift.riftflux.spawning.SpawnTypeMobCapHandler;
 import com.voidsrift.riftflux.terramine.TerrariaContent;
 import com.voidsrift.riftflux.terraarts.TerraArtsContent;
 import com.voidsrift.riftflux.terraarts.TerraArtsGoblinTinkererContent;
+import com.voidsrift.riftflux.earthworks.EarthworksContent;
+import com.voidsrift.riftflux.ferrets.FerretsContent;
 import com.voidsrift.riftflux.vortex.vortexContent;
 import com.voidsrift.riftflux.vortex.item.ModItems;
 import com.voidsrift.riftflux.blessings.BlessingContent;
@@ -145,6 +147,8 @@ public class riftflux {
         DucklingContent.preInit(event);
         TerrariaContent.preInit(event);
         TerraArtsContent.preInit(event);
+        EarthworksContent.preInit(event);
+        FerretsContent.preInit(event);
         TerraArtsGoblinTinkererContent.preInit();
         HotSpringsContent.preInit(event);
         WheatfieldContent.preInit(event);
@@ -257,6 +261,8 @@ public class riftflux {
         proxy.initClientFeatures();
         TerrariaContent.init(event);
         TerraArtsContent.init(event);
+        EarthworksContent.init();
+        FerretsContent.init(event);
         TerraArtsGoblinTinkererContent.init();
         LushTreeCavesContent.init();
         HotSpringsContent.init(event);

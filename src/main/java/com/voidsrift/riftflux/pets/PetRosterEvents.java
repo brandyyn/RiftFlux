@@ -1,6 +1,8 @@
 package com.voidsrift.riftflux.pets;
 
 import com.voidsrift.riftflux.ModConfig;
+import com.voidsrift.riftflux.ferrets.EntityFerret;
+import com.voidsrift.riftflux.ferrets.ItemFerret;
 import com.voidsrift.riftflux.entity.MobSeatDismount;
 import cpw.mods.fml.common.eventhandler.EventPriority;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
@@ -80,6 +82,11 @@ public final class PetRosterEvents {
         }
         EntityPlayer player = event.entityPlayer;
         EntityLivingBase pet = (EntityLivingBase) event.target;
+        if (pet instanceof EntityFerret
+                && ItemFerret.isPickupInteraction((EntityFerret) pet, player)) {
+            // Let EntityFerret consume empty-hand pickup before roster mode cycling.
+            return;
+        }
         if (player.isSneaking()
                 && pet.ridingEntity != null
                 && PetRosterService.isOwnedBy(pet, player)) {

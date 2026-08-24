@@ -42,6 +42,10 @@ public class ModConfig {
     private static final String TERRA_ARTS_CATEGORY = "TerraArts";
     private static final String TERRA_ARTS_WORLD_CATEGORY = "TerraArts.world";
     private static final String TERRA_ARTS_ACCESSORIES_CATEGORY = "TerraArts.accessories";
+    private static final String EARTHWORKS_CATEGORY = "Earthworks";
+    private static final String EARTHWORKS_WORLD_CATEGORY = "Earthworks.world";
+    private static final String EARTHWORKS_COMPAT_CATEGORY = "Earthworks.compat";
+    private static final String FERRETS_CATEGORY = "Ferrets";
     private static final String ISOMETRIC_PHOTO_MODE_CATEGORY = "Isometric Photo Mode";
     private static final String CHRONOS_CATEGORY = "chronos";
     private static final String DIMENSION_TRANSITIONS_CATEGORY = "dimension transitions";
@@ -1286,6 +1290,9 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
     public static float axolotlPerryNaturalVariantChancePercent;
     public static String[] axolotlPerryNames;
 
+    // Ferrets module
+    public static boolean enableFerretsModule;
+
     // Ghibli module
     public static boolean enableDucklingModule;
     public static boolean ghibliStarCandyRecipeEnabled;
@@ -1921,6 +1928,18 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
     public static float betterStorageFriendermanEnderBackpackDropChancePercent;
     public static boolean enableRpgInventoryModule;
     public static boolean enableTerraArtsModule;
+    public static boolean enableEarthworksModule;
+    public static int earthworksChalkSpawnRate;
+    public static int earthworksChalkMinSpawn;
+    public static int earthworksChalkMaxSpawn;
+    public static int earthworksChalkVeinSize;
+    public static int earthworksSlateSpawnRate;
+    public static int earthworksSlateMinSpawn;
+    public static int earthworksSlateMaxSpawn;
+    public static int earthworksSlateVeinSize;
+    public static boolean earthworksQuark;
+    public static boolean earthworksPersistentPlanks;
+    public static boolean earthworksBetterWithMods;
     public static int terraArtsFallingStarEntityId;
     public static int terraArtsChestGenerationAttempts;
     public static int[] terraArtsChestExtractionSlots;
@@ -2407,6 +2426,56 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
         terraArtsRocketParticles = config.getBoolean(
                 "RocketParticles", TERRA_ARTS_ACCESSORIES_CATEGORY, true,
                 "Render one lightweight rocket/fluffy-boots particle every other flight tick."
+        );
+        enableEarthworksModule = config.getBoolean(
+                "EnableModule", EARTHWORKS_CATEGORY, true,
+                "Enables RiftFlux's native Earthworks module. Requires restart."
+        );
+        config.addCustomCategoryComment(EARTHWORKS_WORLD_CATEGORY, "World Gen Configs");
+        config.addCustomCategoryComment(EARTHWORKS_COMPAT_CATEGORY, "Mod Compatibility Configs");
+        earthworksChalkSpawnRate = config.getInt(
+                "chalk_spawn_rate", EARTHWORKS_WORLD_CATEGORY, 3, 0, 42,
+                "Attempts the world generator will make to spawn a CHALK vein per chunk.  Set to 0 to turn off CHALK."
+        );
+        earthworksChalkMinSpawn = config.getInt(
+                "chalk_min_spawn", EARTHWORKS_WORLD_CATEGORY, 48, 0, 256,
+                "Minimum Y level at which CHALK can spawn."
+        );
+        earthworksChalkMaxSpawn = config.getInt(
+                "chalk_max_spawn", EARTHWORKS_WORLD_CATEGORY, 256, 0, 256,
+                "Maximum Y level at which CHALK can spawn."
+        );
+        earthworksChalkVeinSize = config.getInt(
+                "chalk_vein_size", EARTHWORKS_WORLD_CATEGORY, 33, 0, 33,
+                "Vein size that CHALK can spawn in."
+        );
+        earthworksSlateSpawnRate = config.getInt(
+                "slate_spawn_rate", EARTHWORKS_WORLD_CATEGORY, 10, 0, 42,
+                "Attempts the world generator will make to spawn a SLATE vein per chunk.  Set to 0 to turn off SLATE."
+        );
+        earthworksSlateMinSpawn = config.getInt(
+                "slate_min_spawn", EARTHWORKS_WORLD_CATEGORY, 0, 0, 256,
+                "Minimum Y level at which SLATE can spawn."
+        );
+        earthworksSlateMaxSpawn = config.getInt(
+                "slate_max_spawn", EARTHWORKS_WORLD_CATEGORY, 256, 0, 256,
+                "Maximum Y level at which SLATE can spawn."
+        );
+        earthworksSlateVeinSize = config.getInt(
+                "slate_vein_size", EARTHWORKS_WORLD_CATEGORY, 33, 0, 33,
+                "Vein size that SLATE can spawn in."
+        );
+        earthworksQuark = config.getBoolean(
+                "quark", EARTHWORKS_COMPAT_CATEGORY, true,
+                "Set this to FALSE to DISABLE Earthworks blocks that Quark also adds.  Currently includes: Thatch, and Reed Blocks."
+        );
+        earthworksPersistentPlanks = config.getBoolean(
+                "persistant_planks", EARTHWORKS_COMPAT_CATEGORY, false,
+                "Set this to true to force Earthworks VERTICAL PLANKS to register when Quark is also installed. This is for cases where you've already started a world with Earthworks, and are adding Quark after the fact.  Of if you just like redundant blocks."
+        );
+        earthworksBetterWithMods = config.getBoolean(
+                "betterwithmods", EARTHWORKS_COMPAT_CATEGORY, true,
+                "Set this to FALSE to DISABLE Earthworks blocks and items that Better with Mods also adds.  Currently this includes: Dirt and Sand Items."
         );
         enableBetterStorageModule = config.getBoolean(
                 "EnableModule",
@@ -10030,6 +10099,13 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 "Custom names that make an axolotl render with the Perry skin. Matching ignores case and surrounding whitespace. Leave empty to disable name-based Perry skins."
         );
 
+        enableFerretsModule = config.getBoolean(
+                "EnableModule",
+                FERRETS_CATEGORY,
+                true,
+                "Enables RiftFlux's native Ferrets module. Requires restart."
+        );
+
         enableDucklingModule = config.getBoolean(
                 "EnableGhibliModule",
                 "ghibli",
@@ -12477,7 +12553,7 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
         config.get(category, "night-mob-sense-range", 12, "Natural Invasion mob through-wall sense range.");
         config.get(category, "night-mob-spawn-chance", 240, "Natural Invasion mob spawn weight.");
         config.get(category, "night-mob-max-group-size", 3, "Maximum natural Invasion mob group size.");
-        config.get(category, "mob-limit-override", 70, "Global monster creature cap used when natural Invasion spawning is enabled.");
+        config.get(category, "mob-limit-override", 70, "Maximum number of natural night Invasion mobs. Does not change the global monster cap.");
         invasionNightMobsBurnInDay = config.getBoolean(
                 "night-mobs-burn-in-day", category, true,
                 "Make the separate natural night-spawn Invasion mobs burn in direct daylight.");

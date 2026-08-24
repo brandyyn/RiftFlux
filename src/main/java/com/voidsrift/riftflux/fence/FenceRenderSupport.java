@@ -49,7 +49,7 @@ public final class FenceRenderSupport {
 
         int metadata = blockAccess == null ? 0 : blockAccess.getBlockMetadata(x, y, z);
         IIcon railIcon = getWorldRailIcon(style, fence, blockAccess, x, y, z, metadata);
-        IIcon postIcon = getWorldPostIcon(style, blockAccess, x, y, z, metadata, railIcon);
+        IIcon postIcon = getWorldPostIcon(style, fence, blockAccess, x, y, z, metadata, railIcon);
         if (railIcon == null || postIcon == null) {
             return null;
         }
@@ -64,7 +64,7 @@ public final class FenceRenderSupport {
         }
 
         IIcon railIcon = getItemRailIcon(style, fence, metadata);
-        IIcon postIcon = getItemPostIcon(style, metadata, railIcon);
+        IIcon postIcon = getItemPostIcon(style, fence, metadata, railIcon);
         if (railIcon == null || postIcon == null) {
             return null;
         }
@@ -73,6 +73,9 @@ public final class FenceRenderSupport {
     }
 
     private static IIcon getItemRailIcon(FenceStyle style, BlockFence fence, int metadata) {
+        if (style.earthworksWoodMetadata >= 0) {
+            return getBlockIcon(Blocks.planks, 2, style.earthworksWoodMetadata, fence.getIcon(2, metadata));
+        }
         if (style == FenceStyle.FORESTRY) {
             return getForestryPlankIcon(getForestryWoodType(metadata), fence.getIcon(2, metadata));
         }
@@ -84,13 +87,19 @@ public final class FenceRenderSupport {
         if (railIcon == null) {
             railIcon = fence.getIcon(2, metadata);
         }
+        if (style.earthworksWoodMetadata >= 0) {
+            return getBlockIcon(Blocks.planks, 2, style.earthworksWoodMetadata, railIcon);
+        }
         if (railIcon == null && style == FenceStyle.FORESTRY) {
             railIcon = getForestryPlankIcon(blockAccess, x, y, z, null);
         }
         return railIcon;
     }
 
-    private static IIcon getWorldPostIcon(FenceStyle style, IBlockAccess blockAccess, int x, int y, int z, int metadata, IIcon fallback) {
+    private static IIcon getWorldPostIcon(FenceStyle style, BlockFence fence, IBlockAccess blockAccess, int x, int y, int z, int metadata, IIcon fallback) {
+        if (style.earthworksWoodMetadata >= 0) {
+            return getWorldFenceIcon(fence, blockAccess, x, y, z, metadata, fallback);
+        }
         switch (style) {
             case VANILLA_OAK:
                 return getBlockIcon(Blocks.log, 2, 0, fallback);
@@ -119,7 +128,11 @@ public final class FenceRenderSupport {
         }
     }
 
-    private static IIcon getItemPostIcon(FenceStyle style, int metadata, IIcon fallback) {
+    private static IIcon getItemPostIcon(FenceStyle style, BlockFence fence, int metadata, IIcon fallback) {
+        if (style.earthworksWoodMetadata >= 0) {
+            IIcon icon = fence.getIcon(2, metadata);
+            return icon == null ? fallback : icon;
+        }
         switch (style) {
             case VANILLA_OAK:
                 return getBlockIcon(Blocks.log, 2, 0, fallback);
@@ -223,6 +236,26 @@ public final class FenceRenderSupport {
             return FenceStyle.FORESTRY;
         }
 
+        String name = normalizeName(block.getUnlocalizedName());
+        if ("fence_planks_vert_oak".equals(name)) {
+            return FenceStyle.EARTHWORKS_OAK;
+        }
+        if ("fence_planks_vert_spruce".equals(name)) {
+            return FenceStyle.EARTHWORKS_SPRUCE;
+        }
+        if ("fence_planks_vert_birch".equals(name)) {
+            return FenceStyle.EARTHWORKS_BIRCH;
+        }
+        if ("fence_planks_vert_jungle".equals(name)) {
+            return FenceStyle.EARTHWORKS_JUNGLE;
+        }
+        if ("fence_planks_vert_acacia".equals(name)) {
+            return FenceStyle.EARTHWORKS_ACACIA;
+        }
+        if ("fence_planks_vert_dark_oak".equals(name)) {
+            return FenceStyle.EARTHWORKS_DARK_OAK;
+        }
+
         return null;
     }
 
@@ -280,6 +313,15 @@ public final class FenceRenderSupport {
         }
         IIcon icon = block.getIcon(side, metadata);
         return icon != null ? icon : fallback;
+    }
+
+    private static IIcon getWorldFenceIcon(BlockFence fence, IBlockAccess blockAccess,
+                                           int x, int y, int z, int metadata, IIcon fallback) {
+        IIcon icon = blockAccess == null ? null : fence.getIcon(blockAccess, x, y, z, 2);
+        if (icon == null) {
+            icon = fence.getIcon(2, metadata);
+        }
+        return icon == null ? fallback : icon;
     }
 
     private static String normalizeName(String name) {
@@ -342,7 +384,23 @@ public final class FenceRenderSupport {
         NETHERLICIOUS_WARPED,
         NETHERLICIOUS_FOXFIRE,
         FORESTRY,
-        UNSUPPORTED
+        EARTHWORKS_OAK(0),
+        EARTHWORKS_SPRUCE(1),
+        EARTHWORKS_BIRCH(2),
+        EARTHWORKS_JUNGLE(3),
+        EARTHWORKS_ACACIA(4),
+        EARTHWORKS_DARK_OAK(5),
+        UNSUPPORTED;
+
+        private final int earthworksWoodMetadata;
+
+        FenceStyle() {
+            this(-1);
+        }
+
+        FenceStyle(int earthworksWoodMetadata) {
+            this.earthworksWoodMetadata = earthworksWoodMetadata;
+        }
     }
 
     public static final class FenceRenderTextures {

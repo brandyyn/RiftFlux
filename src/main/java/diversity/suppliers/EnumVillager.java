@@ -138,4 +138,3 @@ public enum EnumVillager implements VillagerRegistry.IVillageTradeHandler
         }
     }
 }
-

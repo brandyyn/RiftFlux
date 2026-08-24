@@ -40,6 +40,10 @@ public abstract class MixinGuiContainer_BaublesSlotClickBounds {
     private int rf$baubleMouseButton;
     @Unique
     private boolean rf$baubleClickHandled;
+    @Unique
+    private Container rf$baubleAttachedContainer;
+    @Unique
+    private int rf$baubleAttachedLayoutVersion = Integer.MIN_VALUE;
 
     @Inject(method = "initGui", at = @At("RETURN"))
     private void rf$attachBaubleSlotsToContainer(CallbackInfo ci) {
@@ -50,6 +54,8 @@ public abstract class MixinGuiContainer_BaublesSlotClickBounds {
         EntityPlayer player = Minecraft.getMinecraft().thePlayer;
         if (player != null) {
             BaublesInventoryBridge.install(gui.inventorySlots, player);
+            rf$baubleAttachedContainer = gui.inventorySlots;
+            rf$baubleAttachedLayoutVersion = BaublesInventoryLayout.getSlotLayoutVersion();
             rf$layoutAttachedBaubleSlots(gui);
         }
     }
@@ -60,8 +66,14 @@ public abstract class MixinGuiContainer_BaublesSlotClickBounds {
         if (!(gui instanceof GuiContainerCreative)) {
             EntityPlayer player = Minecraft.getMinecraft().thePlayer;
             if (player != null && gui.inventorySlots != null) {
-                BaublesInventoryBridge.install(gui.inventorySlots, player);
-                rf$layoutAttachedBaubleSlots(gui);
+                int layoutVersion = BaublesInventoryLayout.getSlotLayoutVersion();
+                if (rf$baubleAttachedContainer != gui.inventorySlots
+                        || rf$baubleAttachedLayoutVersion != layoutVersion) {
+                    BaublesInventoryBridge.install(gui.inventorySlots, player);
+                    rf$baubleAttachedContainer = gui.inventorySlots;
+                    rf$baubleAttachedLayoutVersion = layoutVersion;
+                    rf$layoutAttachedBaubleSlots(gui);
+                }
             }
         }
     }
@@ -131,7 +143,7 @@ public abstract class MixinGuiContainer_BaublesSlotClickBounds {
         if (BaublesAlwaysVisibleOverlay.drawTooltip(gui, mouseX, mouseY)) {
             return;
         }
-        RiftFluxBaubleSlot slot = rf$getHoveredBaubleSlot(gui, mouseX, mouseY);
+        RiftFluxBaubleSlot slot = rf$getDisplayedBaubleSlot(gui, mouseX, mouseY);
         if (slot == null) {
             return;
         }
@@ -172,26 +184,39 @@ public abstract class MixinGuiContainer_BaublesSlotClickBounds {
         }
         GuiContainer gui = (GuiContainer) (Object) this;
         EntityPlayer player = Minecraft.getMinecraft().thePlayer;
-        RiftFluxBaubleSlot slot = rf$getHoveredBaubleSlot(gui, mouseX, mouseY);
+        RiftFluxBaubleSlot slot = rf$getDisplayedBaubleSlot(gui, mouseX, mouseY);
         if (player == null || slot == null || Minecraft.getMinecraft().playerController == null) {
             return;
         }
-        Container target = gui instanceof GuiContainerCreative ? player.inventoryContainer : gui.inventorySlots;
-        if (target == null) {
-            return;
-        }
-        int slotNumber = target.inventorySlots.indexOf(slot);
-        if (slotNumber < 0) {
-            return;
-        }
-        // A container can be rebuilt by another inventory integration. Keep
-        // the Slot's container index in sync before invoking vanilla's click
-        // handler, rather than relying on a stale number from the old list.
-        slot.slotNumber = slotNumber;
         int mode = (Keyboard.isKeyDown(42) || Keyboard.isKeyDown(54))
                 ? 1 : (mouseButton == 1 ? 1 : 0);
-        ((GuiContainerAccessor) (Object) gui).callHandleMouseClick(
-                slot, slotNumber, mouseButton, mode);
+        if (gui instanceof GuiContainerCreative) {
+            // Creative draws a separate ContainerCreative.  Its vanilla
+            // handler indexes that fake container in most tabs and the
+            // player's real container in the inventory tab.  Neither path
+            // can safely use the displayed copy after Rift Flux appends its
+            // slots.  Send one normal click against the canonical player
+            // container instead; Baubles sync then updates every mirror.
+            if (!rf$clickCreativeBauble(player, slot, mouseButton, mode)) {
+                rf$baublePointer = false;
+                return;
+            }
+        } else {
+            Container target = gui.inventorySlots;
+            if (target == null) {
+                return;
+            }
+            int slotNumber = target.inventorySlots.indexOf(slot);
+            if (slotNumber < 0) {
+                return;
+            }
+            // A container can be rebuilt by another inventory integration.
+            // Keep Slot's container index in sync before invoking vanilla's
+            // click handler, rather than relying on stale index.
+            slot.slotNumber = slotNumber;
+            ((GuiContainerAccessor) (Object) gui).callHandleMouseClick(
+                    slot, slotNumber, mouseButton, mode);
+        }
         rf$baubleClickHandled = true;
         rf$baublePointer = false;
         ci.cancel();
@@ -202,13 +227,14 @@ public abstract class MixinGuiContainer_BaublesSlotClickBounds {
         rf$baublePointer = false;
     }
 
-    @Inject(method = "mouseMovedOrUp(III)V", at = @At("HEAD"))
+    @Inject(method = "mouseMovedOrUp(III)V", at = @At("HEAD"), cancellable = true)
     private void rf$rememberBaubleRelease(int mouseX, int mouseY, int mouseButton, CallbackInfo ci) {
         if (rf$baubleClickHandled && mouseButton >= 0) {
             // The click was already sent from mouseClicked. Do not let the
             // release/drag state submit a second click and put the stack back.
             rf$baubleClickHandled = false;
             rf$baublePointer = false;
+            ci.cancel();
             return;
         }
         rf$baublePointer = rf$isBaubleAt(mouseX, mouseY);
@@ -267,17 +293,55 @@ public abstract class MixinGuiContainer_BaublesSlotClickBounds {
         }
 
         List creativeSlots = gui.inventorySlots.inventorySlots;
-        for (Object value : creativeSlots) {
-            if (!(value instanceof RiftFluxBaubleSlot)) {
+        for (int displayedIndex = 0; displayedIndex < creativeSlots.size(); displayedIndex++) {
+            Object value = creativeSlots.get(displayedIndex);
+            if (!(value instanceof Slot)) {
                 continue;
             }
-            RiftFluxBaubleSlot creativeSlot = (RiftFluxBaubleSlot) value;
-            RiftFluxBaubleSlot sourceSlot = rf$findSourceBaubleSlot(player, creativeSlot.getBaubleIndex());
+            Slot creativeSlot = (Slot) value;
+            RiftFluxBaubleSlot sourceSlot = rf$getCreativeSourceBaubleSlot(gui, creativeSlot, displayedIndex);
             if (sourceSlot == null) {
                 continue;
             }
             if (rf$isInsideSlot(creativeSlot, guiLeft, guiTop, mouseX, mouseY)) {
                 return sourceSlot;
+            }
+        }
+        return null;
+    }
+
+    /** Slot owned by displayed GUI container; Creative must not use source slot. */
+    @Unique
+    private RiftFluxBaubleSlot rf$getDisplayedBaubleSlot(GuiContainer gui, int mouseX, int mouseY) {
+        GuiContainerAccessor accessor = (GuiContainerAccessor) (Object) gui;
+        int guiLeft = accessor.getGuiLeft();
+        int guiTop = accessor.getGuiTop();
+        if (gui.inventorySlots == null || gui.inventorySlots.inventorySlots == null) {
+            return null;
+        }
+        if (gui instanceof GuiContainerCreative) {
+            List displayedSlots = gui.inventorySlots.inventorySlots;
+            for (int displayedIndex = 0; displayedIndex < displayedSlots.size(); displayedIndex++) {
+                Object value = displayedSlots.get(displayedIndex);
+                if (!(value instanceof Slot)) {
+                    continue;
+                }
+                Slot displayed = (Slot) value;
+                RiftFluxBaubleSlot source = rf$getCreativeSourceBaubleSlot(
+                        gui, displayed, displayedIndex);
+                if (source != null && rf$isInsideSlot(displayed, guiLeft, guiTop, mouseX, mouseY)) {
+                    return source;
+                }
+            }
+            return null;
+        }
+        for (Object value : gui.inventorySlots.inventorySlots) {
+            if (!(value instanceof RiftFluxBaubleSlot)) {
+                continue;
+            }
+            RiftFluxBaubleSlot slot = (RiftFluxBaubleSlot) value;
+            if (rf$isInsideSlot(slot, guiLeft, guiTop, mouseX, mouseY)) {
+                return slot;
             }
         }
         return null;
@@ -328,12 +392,13 @@ public abstract class MixinGuiContainer_BaublesSlotClickBounds {
             return false;
         }
         List creativeSlots = gui.inventorySlots.inventorySlots;
-        for (Object value : creativeSlots) {
-            if (!(value instanceof RiftFluxBaubleSlot)) {
+        for (int displayedIndex = 0; displayedIndex < creativeSlots.size(); displayedIndex++) {
+            Object value = creativeSlots.get(displayedIndex);
+            if (!(value instanceof Slot)) {
                 continue;
             }
-            RiftFluxBaubleSlot creativeSlot = (RiftFluxBaubleSlot) value;
-            if (rf$findSourceBaubleSlot(player, creativeSlot.getBaubleIndex()) == null) {
+            Slot creativeSlot = (Slot) value;
+            if (rf$getCreativeSourceBaubleSlot(gui, creativeSlot, displayedIndex) == null) {
                 continue;
             }
             int left = guiLeft + creativeSlot.xDisplayPosition;
@@ -344,6 +409,24 @@ public abstract class MixinGuiContainer_BaublesSlotClickBounds {
             }
         }
         return false;
+    }
+
+    /** Resolves a Creative inventory-tab wrapper to its canonical source slot. */
+    @Unique
+    private RiftFluxBaubleSlot rf$getCreativeSourceBaubleSlot(GuiContainer gui, Slot displayed,
+                                                               int displayedIndex) {
+        if (displayed instanceof RiftFluxBaubleSlot) {
+            return (RiftFluxBaubleSlot) displayed;
+        }
+        EntityPlayer player = Minecraft.getMinecraft().thePlayer;
+        if (player == null || player.inventoryContainer == null
+                || displayedIndex < 0
+                || displayedIndex >= player.inventoryContainer.inventorySlots.size()) {
+            return null;
+        }
+        Object source = player.inventoryContainer.inventorySlots.get(displayedIndex);
+        return source instanceof RiftFluxBaubleSlot
+                ? (RiftFluxBaubleSlot) source : null;
     }
 
     @Unique
@@ -358,6 +441,40 @@ public abstract class MixinGuiContainer_BaublesSlotClickBounds {
             }
         }
         return null;
+    }
+
+    @Unique
+    private boolean rf$clickCreativeBauble(EntityPlayer player, RiftFluxBaubleSlot displayed,
+                                            int mouseButton, int mode) {
+        Container source = player.inventoryContainer;
+        if (source == null || Minecraft.getMinecraft().playerController == null) {
+            return false;
+        }
+        BaublesInventoryBridge.install(source, player);
+        RiftFluxBaubleSlot sourceSlot = rf$findSourceBaubleSlot(player, displayed.getBaubleIndex());
+        if (sourceSlot == null) {
+            return false;
+        }
+        int sourceSlotNumber = source.inventorySlots.indexOf(sourceSlot);
+        if (sourceSlotNumber < 0) {
+            return false;
+        }
+
+        sourceSlot.slotNumber = sourceSlotNumber;
+        Container previousContainer = player.openContainer;
+        player.openContainer = source;
+        try {
+            Minecraft.getMinecraft().playerController.windowClick(
+                    source.windowId,
+                    sourceSlotNumber,
+                    mouseButton,
+                    mode,
+                    player
+            );
+        } finally {
+            player.openContainer = previousContainer;
+        }
+        return true;
     }
 
     @Unique

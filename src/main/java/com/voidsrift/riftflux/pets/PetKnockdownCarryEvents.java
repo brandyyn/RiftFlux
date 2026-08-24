@@ -1,6 +1,8 @@
 package com.voidsrift.riftflux.pets;
 
 import com.voidsrift.riftflux.ModConfig;
+import com.voidsrift.riftflux.ferrets.EntityFerret;
+import com.voidsrift.riftflux.ferrets.ItemFerret;
 import com.gtnewhorizon.gtnhlib.eventbus.EventBusSubscriber;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import net.minecraft.entity.Entity;
@@ -29,6 +31,12 @@ public final class PetKnockdownCarryEvents {
         }
 
         EntityPlayer player = event.entityPlayer;
+        if (event.target instanceof EntityFerret
+                && ItemFerret.isPickupInteraction((EntityFerret) event.target, player)) {
+            // Ferret's empty-hand interaction stores it as an item; generic knockdown
+            // carry must not consume that same interaction first.
+            return;
+        }
         EntityLivingBase carried = getCarriedKnockedDownMob(player);
         if (carried != null) {
             if (getCarryTicks(player) > THROW_GRACE_TICKS) {

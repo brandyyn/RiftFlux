@@ -1,0 +1,35 @@
+{
+  "group": "ferretmod",
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " 1 ",
+    "345",
+    " 7 "
+  ],
+  "key": {
+    "1": {
+      "item": "minecraft:coal",
+      "data": 0
+    },
+    "3": {
+      "item": "minecraft:coal",
+      "data": 0
+    },
+    "4": {
+      "item": "minecraft:golden_apple",
+      "data": 0
+    },
+    "5": {
+      "item": "minecraft:coal",
+      "data": 0
+    },
+    "7": {
+      "item": "minecraft:coal",
+      "data": 0
+    }
+  },
+  "result": {
+    "item": "ferretmod:buttercupmusicdisc",
+    "count": 1
+  }
+}

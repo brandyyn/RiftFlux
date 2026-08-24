@@ -3,6 +3,7 @@ package com.voidsrift.riftflux.wheatfield.world;
 import com.voidsrift.riftflux.wheatfield.WheatfieldContent;
 import net.minecraft.world.World;
 import net.minecraft.world.biome.BiomeGenBase;
+import net.minecraft.world.biome.WorldChunkManager;
 import net.minecraft.world.chunk.Chunk;
 
 public final class WheatfieldTerrainUtil {
@@ -73,7 +74,22 @@ public final class WheatfieldTerrainUtil {
             return chunkHasWheatfield(loadChunkBiomes(world, chunkX, chunkZ));
         }
         Chunk chunk = world.getChunkFromChunkCoords(chunkX, chunkZ);
-        return chunk != null && chunkHasWheatfield(chunk.getBiomeArray());
+        return chunk != null && chunkHasWheatfield(chunk, world.getWorldChunkManager());
+    }
+
+    private static boolean chunkHasWheatfield(Chunk chunk, WorldChunkManager chunkManager) {
+        // EndlessIDs replaces Chunk's vanilla byte biome array with a short
+        // array and deliberately crashes getBiomeArray() callers. The
+        // per-cell accessor is the supported vanilla boundary and is
+        // overridden by EndlessIDs to read its expanded biome storage.
+        for (int localZ = 0; localZ < 16; localZ++) {
+            for (int localX = 0; localX < 16; localX++) {
+                if (isWheatfieldBiome(chunk.getBiomeGenForWorldCoords(localX, localZ, chunkManager))) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     public static boolean chunkIsPredominantlyWheatfield(BiomeGenBase[] biomeArray) {

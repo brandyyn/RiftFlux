@@ -217,6 +217,9 @@ public class RFEarlyMixins implements IFMLLoadingPlugin, IEarlyMixinLoader {
         }
         mixins.add("early.MixinWorldProvider_InitialMoonPhase");
         mixins.add("early.MixinWorldServer_ConfiguredMobDimensions");
+        if (hasClass("invmod.common.mod_Invasion")) {
+            mixins.add("early.MixinSpawnerAnimals_NaturalInvasionSpawn");
+        }
         if (ModConfig.useSpawnTypeForMobCap) {
             mixins.add("early.MixinEntity_SpawnTypeMobCap");
         }
@@ -500,6 +503,9 @@ public class RFEarlyMixins implements IFMLLoadingPlugin, IEarlyMixinLoader {
             if (ModConfig.enableFenceTextureModule) {
                 mixins.add("early.MixinBlockFence_InfdevPlusTexture");
             }
+            if (ModConfig.enableEarthworksModule) {
+                mixins.add("early.MixinRenderBlocks_EarthworksWall");
+            }
             if (ModConfig.directionalCrossedPlantRenderingByPlacement) {
                 mixins.add("early.MixinRenderBlocks_DirectionalCrossedPlants");
             }
@@ -748,6 +754,7 @@ public class RFEarlyMixins implements IFMLLoadingPlugin, IEarlyMixinLoader {
             mixins.add("early.baubles.MixinContainerPlayerExpanded_DynamicSlots");
         }
         if (ModConfig.baublesSlotsInInventoryEnabled && hasClass("baubles.common.container.ContainerPlayerExpanded")) {
+            mixins.add("early.baubles.MixinContainer_BaublesSlotBridge");
             mixins.add("early.baubles.MixinContainerPlayer_BaublesSlots");
             if (hasClass("makamys.satchels.inventory.ContainerSatchels")) {
                 mixins.add("early.baubles.MixinContainerSatchels_BaublesSlots");

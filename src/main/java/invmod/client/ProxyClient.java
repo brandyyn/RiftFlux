@@ -46,7 +46,6 @@ import invmod.common.entity.EntityIMGiantBird;
 import invmod.common.entity.EntityIMImp;
 import invmod.common.entity.EntityIMPigEngy;
 import invmod.common.entity.EntityIMSkeleton;
-import invmod.common.entity.EntityIMSpawnProxy;
 import invmod.common.entity.EntityIMSpider;
 import invmod.common.entity.EntityIMThrower;
 import invmod.common.entity.EntityIMTrap;
@@ -111,7 +110,6 @@ public class ProxyClient extends ProxyCommon {
 		RenderingRegistry.registerEntityRenderingHandler(EntityIMTrap.class, new RenderTrap(new ModelTrap()));
 		RenderingRegistry.registerEntityRenderingHandler(EntityIMBolt.class, new RenderBolt());
 		RenderingRegistry.registerEntityRenderingHandler(EntitySFX.class, new RenderInvis());
-		RenderingRegistry.registerEntityRenderingHandler(EntityIMSpawnProxy.class, new RenderInvis());
 		RenderingRegistry.registerEntityRenderingHandler(EntityIMEgg.class, new RenderEgg());
 
 		RenderingRegistry.registerEntityRenderingHandler(EntityIMCreeper.class, new RenderIMCreeper());

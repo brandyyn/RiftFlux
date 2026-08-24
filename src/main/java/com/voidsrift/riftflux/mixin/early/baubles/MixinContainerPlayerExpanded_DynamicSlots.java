@@ -5,6 +5,8 @@ import baubles.common.container.ContainerPlayerExpanded;
 import baubles.common.container.InventoryBaubles;
 import baubles.common.container.SlotBauble;
 import com.voidsrift.riftflux.baubles.BaubleSlotRegistry;
+import com.voidsrift.riftflux.baubles.BaublesInventoryBridge;
+import com.voidsrift.riftflux.ModConfig;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.InventoryPlayer;
 import net.minecraft.inventory.Container;
@@ -31,6 +33,12 @@ public abstract class MixinContainerPlayerExpanded_DynamicSlots extends Containe
             }
             addSlotToContainer(new SlotBauble(baubles, type, index, -18, 12 + index * 18));
             ++baubleSlotCount;
+        }
+        // Install Rift Flux's visible mirror while both client and server
+        // build their player container.  Late click-time insertion leaves
+        // Creative and normal windows with different slot indexes.
+        if (ModConfig.baublesSlotsInInventoryEnabled) {
+            BaublesInventoryBridge.install(this, player);
         }
     }
 }

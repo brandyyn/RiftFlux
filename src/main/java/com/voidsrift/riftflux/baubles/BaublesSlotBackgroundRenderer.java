@@ -55,11 +55,23 @@ public final class BaublesSlotBackgroundRenderer {
         }
 
         List creativeSlots = gui.inventorySlots.inventorySlots;
-        for (Object value : creativeSlots) {
-            if (!(value instanceof RiftFluxBaubleSlot)) {
+        for (int displayedIndex = 0; displayedIndex < creativeSlots.size(); displayedIndex++) {
+            Object value = creativeSlots.get(displayedIndex);
+            if (!(value instanceof Slot)) {
                 continue;
             }
-            drawSlotBackground((Slot) value, accessor, color);
+            Slot displayed = (Slot) value;
+            if (displayed instanceof RiftFluxBaubleSlot) {
+                drawSlotBackground(displayed, accessor, color);
+                continue;
+            }
+            if (displayedIndex >= player.inventoryContainer.inventorySlots.size()) {
+                continue;
+            }
+            Object source = player.inventoryContainer.inventorySlots.get(displayedIndex);
+            if (source instanceof RiftFluxBaubleSlot) {
+                drawSlotBackground(displayed, accessor, color);
+            }
         }
     }
 

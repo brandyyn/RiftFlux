@@ -1,0 +1,29 @@
+{
+  "entity.ferret.ambi": {
+    "category": "neutral",
+    "sounds": [
+      {
+        "name": "ferretmod:entity.ferret.ambi",
+        "stream": false
+      }
+    ]
+  },
+  "entity.ferret.hurt": {
+    "category": "neutral",
+    "sounds": [
+      {
+        "name": "ferretmod:entity.ferret.hurt",
+        "stream": false
+      }
+    ]
+  },
+  "ferret.buttercup": {
+    "category": "record",
+    "sounds": [
+      {
+        "name": "ferretmod:uttercup",
+        "stream": true
+      }
+    ]
+  }
+}

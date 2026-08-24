@@ -290,6 +290,8 @@ public class ClientProxy extends CommonProxy {
         com.voidsrift.riftflux.avatar.AvatarTLBContent.initClient();
         TerrariaContent.initClient();
         TerraArtsClient.init();
+        com.voidsrift.riftflux.earthworks.EarthworksContent.initClient();
+        com.voidsrift.riftflux.ferrets.FerretsContent.initClient();
         SpecialArmorContent.initClient();
         InventoryPetsContent.initClient();
         AsgardShieldContent.initClient();

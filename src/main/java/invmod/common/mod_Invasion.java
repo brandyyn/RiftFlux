@@ -16,7 +16,6 @@ import invmod.common.entity.EntityIMLiving;
 import invmod.common.entity.EntityIMPigEngy;
 import invmod.common.entity.EntityIMPrimedTNT;
 import invmod.common.entity.EntityIMSkeleton;
-import invmod.common.entity.EntityIMSpawnProxy;
 import invmod.common.entity.EntityIMSpider;
 import invmod.common.entity.EntityIMThrower;
 import invmod.common.entity.EntityIMTrap;
@@ -32,6 +31,7 @@ import invmod.common.entity.night.EntityNightIMSpider;
 import invmod.common.entity.night.EntityNightIMThrower;
 import invmod.common.entity.night.EntityNightIMZombie;
 import invmod.common.entity.night.EntityNightIMZombiePigman;
+import invmod.common.entity.night.INightInvasionMob;
 import invmod.common.item.ItemCatalystMixture;
 import invmod.common.item.ItemDampingAgent;
 import invmod.common.item.ItemDebugWand;
@@ -74,7 +74,7 @@ import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.FileWriter;
 import java.io.IOException;
-import java.lang.reflect.Field;
+import java.util.List;
 import it.unimi.dsi.fastutil.ints.Int2FloatOpenHashMap;
 import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
 import it.unimi.dsi.fastutil.objects.Object2LongOpenHashMap;
@@ -111,7 +111,13 @@ import net.minecraft.util.ChatStyle;
 import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.util.StringTranslate;
 import net.minecraft.world.World;
+import net.minecraft.world.WorldServer;
+import net.minecraft.world.ChunkCoordIntPair;
+import net.minecraft.world.SpawnerAnimals;
+import net.minecraft.util.ChunkCoordinates;
+import net.minecraft.world.EnumSkyBlock;
 import net.minecraft.world.biome.BiomeGenBase;
+import net.minecraft.world.chunk.Chunk;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.entity.living.LivingHurtEvent;
 import net.minecraftforge.oredict.OreDictionary;
@@ -342,27 +348,9 @@ public class mod_Invasion
 		if (nightSpawnsEnabled) 
 		{
 			BiomeGenBase[] biomes = { BiomeGenBase.plains, BiomeGenBase.extremeHills, BiomeGenBase.forest, BiomeGenBase.taiga, BiomeGenBase.swampland, BiomeGenBase.forestHills, BiomeGenBase.taigaHills, BiomeGenBase.extremeHillsEdge, BiomeGenBase.jungle, BiomeGenBase.jungleHills };
-			EntityRegistry.addSpawn(EntityIMSpawnProxy.class, nightMobSpawnChance, 1, 1, EnumCreatureType.monster, biomes);
 			EntityRegistry.addSpawn(EntityZombie.class, 1, 1, 1, EnumCreatureType.monster, biomes);
 			EntityRegistry.addSpawn(EntitySpider.class, 1, 1, 1, EnumCreatureType.monster, biomes);
 			EntityRegistry.addSpawn(EntitySkeleton.class, 1, 1, 1, EnumCreatureType.monster, biomes);
-		}
-
-		if (maxNightMobs != 70) 
-		{
-			try 
-			{
-				Class c = EnumCreatureType.class;
-				Object[] consts = c.getEnumConstants();
-				Class sub = consts[0].getClass();
-				Field field = sub.getDeclaredField("maxNumberOfCreature");
-				field.setAccessible(true);
-				field.set(EnumCreatureType.monster, Integer.valueOf(maxNightMobs));
-			} 
-			catch (Exception e) 
-			{
-				log(e.getMessage());
-			}
 		}
 
 	}
@@ -734,7 +722,7 @@ public class mod_Invasion
 		nightMobSightRange = configInvasion.getPropertyValueInt("night-mob-sight-range", 20);
 		nightMobSenseRange = configInvasion.getPropertyValueInt("night-mob-sense-range", 12);
 		nightMobSpawnChance = configInvasion.getPropertyValueInt("night-mob-spawn-chance", DEFAULT_NIGHT_MOB_SPAWN_CHANCE);
-		nightMobMaxGroupSize = configInvasion.getPropertyValueInt("night-mob-max-group-size", 3);
+		nightMobMaxGroupSize = Math.max(1, configInvasion.getPropertyValueInt("night-mob-max-group-size", 3));
 		maxNightMobs = configInvasion.getPropertyValueInt("mob-limit-override", 70);
 		nightMobsBurnInDay = configInvasion.getPropertyValueBoolean("night-mobs-burn-in-day", true);
 		
@@ -994,21 +982,129 @@ public class mod_Invasion
 		return focusNexus;
 	}
 
-	public static Entity[] getNightMobSpawns1(World world) 
-	{
+	public static int spawnNightMobsAt(World world, double x, double y, double z, float yaw, float pitch) {
 		ISelect mobPool = getMobSpawnPool();
 		int numberOfMobs = world.rand.nextInt(nightMobMaxGroupSize) + 1;
-		Entity[] entities = new Entity[numberOfMobs];
 		for (int i = 0; i < numberOfMobs; i++) {
-			EntityIMLiving mob = getMobBuilder().createNightMobFromConstruct(((IEntityIMPattern) mobPool.selectNext()).generateEntityConstruct(), world);
+			EntityIMLiving mob = getMobBuilder().createNightMobFromConstruct(
+					((IEntityIMPattern) mobPool.selectNext()).generateEntityConstruct(), world);
 			mob.setEntityIndependent();
-			//also set in entityLiving constructor, is needed for AI to function properly, I believe
+			// Also set in entity living constructor; needed for AI behavior.
 			mob.setAggroRange(getNightMobSightRange());
 			mob.setSenseRange(getNightMobSenseRange());
 			mob.setBurnsInDay(getNightMobsBurnInDay());
-			entities[i] = mob;
+			mob.setLocationAndAngles(x, y, z, yaw, pitch);
+			world.spawnEntityInWorld(mob);
 		}
-		return entities;
+		return numberOfMobs;
+	}
+
+	public static void spawnNaturalNightMobs(WorldServer world, Map eligibleChunks) {
+		if (!nightSpawnsEnabled || world == null || eligibleChunks == null || eligibleChunks.isEmpty()
+				|| maxNightMobs <= 0) {
+			return;
+		}
+
+		int naturalNightMobCap = maxNightMobs * eligibleChunks.size() / 256;
+		if (naturalNightMobCap <= 0) {
+			return;
+		}
+		int naturalNightMobCount = countNaturalNightMobs(world);
+		if (naturalNightMobCount >= naturalNightMobCap) {
+			return;
+		}
+
+		ChunkCoordinates spawnPoint = world.getSpawnPoint();
+		for (Object object : eligibleChunks.entrySet()) {
+			Map.Entry entry = (Map.Entry) object;
+			if (Boolean.TRUE.equals(entry.getValue()) || !(entry.getKey() instanceof ChunkCoordIntPair)) {
+				continue;
+			}
+
+			ChunkCoordIntPair chunkPosition = (ChunkCoordIntPair) entry.getKey();
+			Chunk chunk = world.getChunkFromChunkCoords(chunkPosition.chunkXPos, chunkPosition.chunkZPos);
+			int maxY = chunk == null
+					? world.getActualHeight()
+					: chunk.getTopFilledSegment() + 16 - 1;
+			if (maxY <= 0) {
+				continue;
+			}
+
+			int x = chunkPosition.chunkXPos * 16 + world.rand.nextInt(16);
+			int y = world.rand.nextInt(maxY);
+			int z = chunkPosition.chunkZPos * 16 + world.rand.nextInt(16);
+			for (int attempt = 0; attempt < 3 && naturalNightMobCount < naturalNightMobCap; ++attempt) {
+				int candidateX = x;
+				int candidateY = y;
+				int candidateZ = z;
+				for (int offset = 0; offset < 4; ++offset) {
+					candidateX += world.rand.nextInt(6) - world.rand.nextInt(6);
+					candidateY += world.rand.nextInt(1) - world.rand.nextInt(1);
+					candidateZ += world.rand.nextInt(6) - world.rand.nextInt(6);
+					if (!canSpawnNaturalNightMobAt(world, candidateX, candidateY, candidateZ, spawnPoint)) {
+						continue;
+					}
+					if (!naturalNightMobSpawnRoll(world, candidateX, candidateZ)) {
+						continue;
+					}
+
+					naturalNightMobCount += spawnNightMobsAt(
+							world,
+							candidateX + 0.5D,
+							candidateY,
+							candidateZ + 0.5D,
+							world.rand.nextFloat() * 360.0F,
+							0.0F);
+					break;
+				}
+			}
+		}
+	}
+
+	private static boolean canSpawnNaturalNightMobAt(WorldServer world, int x, int y, int z, ChunkCoordinates spawnPoint) {
+		if (!isNightSpawnMoonPhaseAllowed(world)
+				|| !SpawnerAnimals.canCreatureTypeSpawnAtLocation(EnumCreatureType.monster, world, x, y, z)
+				|| world.getClosestPlayer(x + 0.5D, y, z + 0.5D, 24.0D) != null) {
+			return false;
+		}
+
+		float dx = x + 0.5F - spawnPoint.posX;
+		float dy = y - spawnPoint.posY;
+		float dz = z + 0.5F - spawnPoint.posZ;
+		if (dx * dx + dy * dy + dz * dz < 576.0F) {
+			return false;
+		}
+		if (world.getSavedLightValue(EnumSkyBlock.Sky, x, y, z) > world.rand.nextInt(32)) {
+			return false;
+		}
+		return world.getBlockLightValue(x, y, z) <= world.rand.nextInt(8)
+				&& 0.5F - world.getLightBrightness(x, y, z) >= 0.0F;
+	}
+
+	private static boolean naturalNightMobSpawnRoll(WorldServer world, int x, int z) {
+		if (nightMobSpawnChance <= 0) {
+			return false;
+		}
+
+		List spawnList = world.getBiomeGenForCoords(x, z).getSpawnableList(EnumCreatureType.monster);
+		int vanillaWeight = 0;
+		for (Object object : spawnList) {
+			if (object instanceof BiomeGenBase.SpawnListEntry) {
+				vanillaWeight += Math.max(0, ((BiomeGenBase.SpawnListEntry) object).itemWeight);
+			}
+		}
+		int totalWeight = vanillaWeight + nightMobSpawnChance;
+		return totalWeight > 0 && world.rand.nextInt(totalWeight) < nightMobSpawnChance;
+	}
+
+	private static int countNaturalNightMobs(World world) {
+		int count = 0;
+		for (Object object : world.loadedEntityList) {
+			if (object instanceof INightInvasionMob && object instanceof Entity && !((Entity) object).isDead) {
+				++count;
+			}
+		}
+		return count;
 	}
 
 	public static MobBuilder getMobBuilder() 

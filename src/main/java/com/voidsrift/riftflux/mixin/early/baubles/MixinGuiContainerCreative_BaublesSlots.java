@@ -61,29 +61,61 @@ public abstract class MixinGuiContainerCreative_BaublesSlots {
         }
 
         GuiContainerAccessor guiAccessor = (GuiContainerAccessor) (Object) gui;
-        int desiredGridTop = BaublesInventoryLayout.getGridTopOnScreen(gui.height, slotCount);
+        int columns = BaublesInventoryLayout.getColumns(slotCount);
+        int actualRows = Math.max(1, (slotCount + columns - 1) / columns);
         int rowOffset = BaublesInventoryLayout.getRowOffset(slotCount);
-        int desiredActualTop = desiredGridTop + rowOffset * 18;
-        int minimumActualTop = guiAccessor.getGuiTop() + guiAccessor.getYSize() + 4;
-        int actualTop = Math.max(desiredActualTop, minimumActualTop);
+        // Creative's panel is centered. Bottom-aligning against screen puts
+        // this grid over the in-game hotbar, so anchor it below panel instead.
+        int actualTop = guiAccessor.getGuiTop() + guiAccessor.getYSize() + 4
+                - ModConfig.baublesSlotsY;
+        int availableBottom = gui.height - 22;
+        if (actualTop + actualRows * 18 > availableBottom) {
+            actualTop = availableBottom - actualRows * 18;
+        }
         int gridTop = actualTop - rowOffset * 18;
         int guiCenterOffset = Math.max(0, (guiAccessor.getXSize() - 176) / 2);
 
         List creativeSlots = gui.inventorySlots.inventorySlots;
         int order = 0;
-        for (Object creativeValue : creativeSlots) {
-            if (!(creativeValue instanceof RiftFluxBaubleSlot)) {
+        for (int displayedIndex = 0; displayedIndex < creativeSlots.size(); displayedIndex++) {
+            Object creativeValue = creativeSlots.get(displayedIndex);
+            if (!(creativeValue instanceof Slot)
+                    || rf$getSourceBaubleSlot(gui, (Slot) creativeValue, displayedIndex) == null) {
                 continue;
             }
             Slot creativeSlot = (Slot) creativeValue;
             creativeSlot.xDisplayPosition = BaublesInventoryLayout.getSlotX(order, slotCount) + guiCenterOffset;
             creativeSlot.yDisplayPosition = gridTop - guiAccessor.getGuiTop()
-                    + (rowOffset + order / BaublesInventoryLayout.getColumns(slotCount)) * 18;
+                    + (rowOffset + order / columns) * 18;
             order++;
             if (order >= slotCount) {
                 break;
             }
         }
         rf$lastBaubleLayoutVersion = BaublesInventoryLayout.getSlotLayoutVersion();
+    }
+
+    /**
+     * Creative's inventory tab replaces every source Slot with a private
+     * CreativeSlot wrapper.  The wrapper is still backed by the real source
+     * slot, but is no longer an instanceof RiftFluxBaubleSlot.  Resolve it by
+     * the source-container index so the visible copy receives the same layout
+     * as the other Creative tabs.
+     */
+    @Unique
+    private RiftFluxBaubleSlot rf$getSourceBaubleSlot(GuiContainerCreative gui,
+                                                       Slot displayed, int displayedIndex) {
+        if (displayed instanceof RiftFluxBaubleSlot) {
+            return (RiftFluxBaubleSlot) displayed;
+        }
+        EntityPlayer player = Minecraft.getMinecraft().thePlayer;
+        if (player == null || player.inventoryContainer == null
+                || displayedIndex < 0
+                || displayedIndex >= player.inventoryContainer.inventorySlots.size()) {
+            return null;
+        }
+        Object source = player.inventoryContainer.inventorySlots.get(displayedIndex);
+        return source instanceof RiftFluxBaubleSlot
+                ? (RiftFluxBaubleSlot) source : null;
     }
 }

@@ -1,8 +1,8 @@
 package com.voidsrift.riftflux.mixin.early.baubles;
 
-import baubles.common.container.SlotBauble;
 import com.voidsrift.riftflux.ModConfig;
 import com.voidsrift.riftflux.baubles.BaublesInventoryLayout;
+import com.voidsrift.riftflux.baubles.RiftFluxBaubleSlot;
 import com.voidsrift.riftflux.mixin.accessor.GuiContainerAccessor;
 import net.minecraft.client.gui.GuiScreen;
 import net.minecraft.client.gui.inventory.GuiContainer;
@@ -63,7 +63,10 @@ public abstract class MixinGuiInventory_BaublesSlots {
         int order = 0;
         List slots = gui.inventorySlots.inventorySlots;
         for (Object value : slots) {
-            if (!(value instanceof SlotBauble)) {
+            // Baubles Expanded keeps its original slots in this container
+            // for compatibility.  They stay off-screen; only Rift Flux's
+            // mirror slots belong in vanilla inventory layout.
+            if (!(value instanceof RiftFluxBaubleSlot)) {
                 continue;
             }
             if (order >= slotCount) {
