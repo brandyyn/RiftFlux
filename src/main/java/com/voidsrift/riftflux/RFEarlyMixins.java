@@ -88,6 +88,7 @@ public class RFEarlyMixins implements IFMLLoadingPlugin, IEarlyMixinLoader {
             mixins.add("early.MixinEntityAINearestAttackableTarget_AsyncSelection");
         }
         mixins.add("early.MixinEntityPlayer_AlwaysEat");
+        mixins.add("early.MixinEntityPlayer_HeartEatParticles");
         mixins.add("early.MixinWorld_ProtectGravestones");
         if (hasLegendGearClass()) {
             mixins.add("early.legendgear.MixinEntityFallingBlock_StarryOverlay");
@@ -194,24 +195,19 @@ public class RFEarlyMixins implements IFMLLoadingPlugin, IEarlyMixinLoader {
         if (ModConfig.disableBonemeal) {
             mixins.add("early.MixinItemDye_DisableBonemeal");
         }
-        if (ModConfig.allowPlantsOnAnyBlock || ModConfig.directionalCrossedPlantRenderingByPlacement) {
-            mixins.add("early.MixinBlockDoublePlant_AnySupport");
-        }
-        if (ModConfig.allowPlantsOnAnyBlock) {
-            mixins.add("early.MixinBlockBush_AnySupport");
-            mixins.add("early.MixinNetherliciousBush_AnySupport");
-            mixins.add("early.MixinBiomeGenBase_WorldGenContext");
-        }
+        // Always apply these small mixins. Their runtime config checks keep
+        // them inert when disabled and avoid selecting them before the normal
+        // mod config has finished loading.
+        mixins.add("early.MixinBlockDoublePlant_AnySupport");
+        mixins.add("early.MixinBlockBush_AnySupport");
+        mixins.add("early.MixinNetherliciousBush_AnySupport");
+        mixins.add("early.MixinBiomeGenBase_WorldGenContext");
         if (ModConfig.allowPumpkinsOnAnyBlock) {
             mixins.add("early.MixinBlockPumpkin_AnySupport");
         }
-        if (ModConfig.allowPlantsOnAnyBlock || ModConfig.directionalCrossedPlantRenderingByPlacement) {
-            mixins.add("early.MixinBlock_PlayerPlacedBushMarker");
-            mixins.add("early.MixinItemBlock_PlayerPlacedBushMarker");
-        }
-        if (ModConfig.allowTorchesOnAnyBlock) {
-            mixins.add("early.MixinBlockTorch_AnySupport");
-        }
+        mixins.add("early.MixinBlock_PlayerPlacedBushMarker");
+        mixins.add("early.MixinItemBlock_PlayerPlacedBushMarker");
+        mixins.add("early.MixinBlockTorch_AnySupport");
         if (ModConfig.deathRespawnDelaySeconds > 0) {
             mixins.add("early.MixinNetHandlerPlayServer_RespawnDelay");
         }
@@ -309,6 +305,9 @@ public class RFEarlyMixins implements IFMLLoadingPlugin, IEarlyMixinLoader {
             if (hasClass("Reika.DragonAPI.Instantiable.Event.Client.EntityRenderingLoopEvent")
                     && ModConfig.optimizeDragonAPIEntityRenderLoopFastPaths) {
                 mixins.add("early.dragonapi.MixinEntityRenderingLoopEvent_FastPath");
+            }
+            if (hasClass("Reika.DragonAPI.Extras.ThrottleableEffectRenderer")) {
+                mixins.add("early.dragonapi.MixinThrottleableEffectRenderer_ClientThread");
             }
             if (hasClass("Reika.DragonAPI.Extras.ThrottleableEffectRenderer")
                     && ModConfig.optimizeDragonAPIParticleRenderFastPaths) {
@@ -455,7 +454,7 @@ public class RFEarlyMixins implements IFMLLoadingPlugin, IEarlyMixinLoader {
                 mixins.add("early.MixinEntityLivingBase_CustomPlayerHurtSound");
             }
         }
-        if (ModConfig.enableCustomPaintings) {
+        if (ModConfig.enableCustomPaintings || (com.voidsrift.riftflux.mist.MistConfig.enabled && com.voidsrift.riftflux.mist.MistConfig.paintings)) {
             mixins.add("early.MixinEntityPainting_ExtraArt");
             mixins.add("early.MixinS10PacketSpawnPainting_TitleLength");
         }
@@ -492,6 +491,7 @@ public class RFEarlyMixins implements IFMLLoadingPlugin, IEarlyMixinLoader {
             mixins.add("accessor.GuiNewChatAccessor");
             mixins.add("accessor.GuiScreenAccessor");
             mixins.add("accessor.GuiContainerAccessor");
+            mixins.add("accessor.GuiContainerCreativeSlotAccessor");
             mixins.add("accessor.GuiYesNoAccessor");
             mixins.add("accessor.ModelBoxAccessor");
             mixins.add("accessor.PlayerControllerMPAccessor");
@@ -648,7 +648,7 @@ public class RFEarlyMixins implements IFMLLoadingPlugin, IEarlyMixinLoader {
             if (ModConfig.enableToroHealthModule && ModConfig.toroHealthShowDamageParticles) {
                 mixins.add("early.torohealth.MixinEntityLivingBase_ToroHealth");
             }
-            if (ModConfig.enableCustomPaintings) {
+            if (ModConfig.enableCustomPaintings || (com.voidsrift.riftflux.mist.MistConfig.enabled && com.voidsrift.riftflux.mist.MistConfig.paintings)) {
                 mixins.add("early.MixinRenderPainting_CustomTexture");
             }
             if (ModConfig.enablePaintingSelection) {

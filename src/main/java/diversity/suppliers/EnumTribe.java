@@ -6,7 +6,7 @@
  */
 package diversity.suppliers;
 
-import cpw.mods.fml.common.registry.EntityRegistry;
+import com.voidsrift.riftflux.entity.RiftFluxEntityRegistry;
 import diversity.Diversity;
 import diversity.entity.EntityApache;
 import diversity.entity.EntityAztec;
@@ -23,6 +23,7 @@ import diversity.utils.ResourceTools;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
+import net.minecraft.entity.EntityList;
 
 public enum EnumTribe {
     APACHE(10, "apache", EntityApache.class),
@@ -69,10 +70,15 @@ public enum EnumTribe {
 
     public static void register() {
         for (EnumTribe tribe : EnumTribe.values()) {
-            int id = EntityRegistry.findGlobalUniqueEntityId();
-            Integer[] eggcolor = Diversity.proxy.searchEggColor(tribe);
-            EntityRegistry.registerGlobalEntityID((Class)tribe.entityClass, (String)("diversity." + tribe.name().toLowerCase()), (int)id, (int)eggcolor[0], (int)eggcolor[1]);
+            RiftFluxEntityRegistry.registerModEntity(
+                    tribe.entityClass,
+                    "diversity." + tribe.name().toLowerCase(),
+                    Diversity.instance,
+                    64,
+                    3,
+                    true
+            );
+            EntityList.stringToClassMapping.put("diversity." + tribe.name().toLowerCase(), tribe.entityClass);
         }
     }
 }
-

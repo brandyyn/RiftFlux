@@ -23,7 +23,7 @@ public abstract class MixinItemBlock_PlayerPlacedBushMarker {
                                          int x, int y, int z, int side,
                                          float hitX, float hitY, float hitZ,
                                          CallbackInfoReturnable<Boolean> cir) {
-        if (ModConfig.allowPlantsOnAnyBlock) {
+        if (ModConfig.allowPlantsOnAnyBlock || ModConfig.allowTorchesOnAnyBlock) {
             RFPlantContext.beginItemBlockPlacement();
         }
     }
@@ -33,7 +33,7 @@ public abstract class MixinItemBlock_PlayerPlacedBushMarker {
                                          int x, int y, int z, int side,
                                          float hitX, float hitY, float hitZ,
                                          CallbackInfoReturnable<Boolean> cir) {
-        if (ModConfig.allowPlantsOnAnyBlock) {
+        if (ModConfig.allowPlantsOnAnyBlock || ModConfig.allowTorchesOnAnyBlock) {
             RFPlantContext.endItemBlockPlacement();
         }
         if (!Boolean.TRUE.equals(cir.getReturnValue())) {

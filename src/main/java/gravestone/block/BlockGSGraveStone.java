@@ -3,6 +3,7 @@ package gravestone.block;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import com.voidsrift.riftflux.riftflux;
+import com.voidsrift.riftflux.ferrets.EntityFerret;
 import com.voidsrift.riftflux.net.MsgGravestoneLocation;
 import com.voidsrift.riftflux.net.RFNetwork;
 import com.voidsrift.riftflux.vortex.item.ModItems;
@@ -134,6 +135,9 @@ public class BlockGSGraveStone extends BlockContainer {
             tileEntity.setGraveType(itemStack.stackTagCompound.getByte("GraveType"));
          } else {
             tileEntity.setGraveType((byte)0);
+         }
+         if (itemStack.stackTagCompound.hasKey("FerretStatue")) {
+            tileEntity.setFerretStatue(itemStack.stackTagCompound.getBoolean("FerretStatue"));
          }
          GraveStoneMaterialHelper.copyFromItemTag(tileEntity, itemStack.stackTagCompound);
 
@@ -620,6 +624,9 @@ public class BlockGSGraveStone extends BlockContainer {
          } else if (itemStack != null) {
             NBTTagCompound nbt = new NBTTagCompound();
             nbt.setByte("GraveType", tileEntity.getGraveTypeNum());
+            if (tileEntity.isFerretStatue()) {
+               nbt.setBoolean("FerretStatue", true);
+            }
             GraveStoneMaterialHelper.writeToItemTag(tileEntity, nbt);
             itemStack.setTagCompound(nbt);
             this.dropBlockAsItem(world, x, y, z, itemStack);
@@ -634,6 +641,9 @@ public class BlockGSGraveStone extends BlockContainer {
       if (tileEntity != null) {
          NBTTagCompound nbt = new NBTTagCompound();
          nbt.setByte("GraveType", tileEntity.getGraveTypeNum());
+         if (tileEntity.isFerretStatue()) {
+            nbt.setBoolean("FerretStatue", true);
+         }
          GraveStoneMaterialHelper.writeToItemTag(tileEntity, nbt);
          if (tileEntity.getDeathTextComponent().isLocalized()) {
             nbt.setBoolean("isLocalized", true);
@@ -724,6 +734,7 @@ public class BlockGSGraveStone extends BlockContainer {
             tileEntity.getDeathTextComponent().setKillerName(deathInfo.getKillerName());
             tileEntity.setItems(items);
             tileEntity.setGraveType(graveType);
+            tileEntity.setFerretStatue(entity instanceof EntityFerret);
             tileEntity.setAge(age);
             tileEntity.setEnchanted(isMagic);
             if (entity instanceof EntityPlayer) {
@@ -750,6 +761,9 @@ public class BlockGSGraveStone extends BlockContainer {
          ItemStack itemStack = this.createStackedBlock(0);
          NBTTagCompound nbt = new NBTTagCompound();
          nbt.setByte("GraveType", graveType);
+         if (entity instanceof EntityFerret) {
+            nbt.setBoolean("FerretStatue", true);
+         }
          nbt.setBoolean("isLocalized", true);
          nbt.setString("name", deathInfo.getName());
          nbt.setString("DeathText", deathInfo.getDeathMessage());
@@ -790,6 +804,9 @@ public class BlockGSGraveStone extends BlockContainer {
       if (tileEntity != null && itemStack != null) {
          NBTTagCompound nbt = new NBTTagCompound();
          nbt.setByte("GraveType", tileEntity.getGraveTypeNum());
+         if (tileEntity.isFerretStatue()) {
+            nbt.setBoolean("FerretStatue", true);
+         }
          GraveStoneMaterialHelper.writeToItemTag(tileEntity, nbt);
          itemStack.setTagCompound(nbt);
          if (tileEntity.isSwordGrave()) {

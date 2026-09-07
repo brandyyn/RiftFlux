@@ -24,7 +24,7 @@ public class ItemFerret extends Item {
     }
 
     @Override
-    public boolean onItemUseFirst(
+    public boolean onItemUse(
             ItemStack stack,
             EntityPlayer player,
             World world,
@@ -36,8 +36,6 @@ public class ItemFerret extends Item {
             float hitY,
             float hitZ
     ) {
-        boolean result = super.onItemUseFirst(stack, player, world, x, y, z, side, hitX, hitY, hitZ);
-
         double offsetX = 0.0D;
         double offsetY = 0.0D;
         double offsetZ = 0.0D;
@@ -96,6 +94,7 @@ public class ItemFerret extends Item {
                 && player != null
                 && !ferret.isDead
                 && ferret.isTamed()
+                && !player.isSneaking()
                 && player.getCurrentEquippedItem() == null;
     }
 
@@ -126,9 +125,9 @@ public class ItemFerret extends Item {
             captured.setStackDisplayName(ferret.getCustomNameTag());
         }
 
-        if (!player.inventory.addItemStackToInventory(captured)) {
-            player.dropPlayerItemWithRandomChoice(captured, false);
-        }
+        // Pickup requires the active hand to be empty, so place the captured
+        // ferret directly into that same hotbar slot.
+        player.inventory.setInventorySlotContents(player.inventory.currentItem, captured);
         ferret.setDead();
         player.inventory.markDirty();
         player.swingItem();

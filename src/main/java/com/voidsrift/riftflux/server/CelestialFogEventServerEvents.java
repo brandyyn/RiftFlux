@@ -23,7 +23,7 @@ public final class CelestialFogEventServerEvents {
     private static final long UPDATE_INTERVAL_TICKS = 20L;
     private static final long RESYNC_INTERVAL_TICKS = 200L;
 
-    private final Int2ObjectOpenHashMap<DimensionState> states = new Int2ObjectOpenHashMap<DimensionState>();
+    private static final Int2ObjectOpenHashMap<DimensionState> states = new Int2ObjectOpenHashMap<DimensionState>();
 
     @SubscribeEvent
     public void onWorldTick(TickEvent.WorldTickEvent event) {
@@ -80,14 +80,14 @@ public final class CelestialFogEventServerEvents {
         long totalTime = world.getTotalWorldTime();
 
         if (target != null) {
-            RFNetwork.CH.sendTo(new MsgSyncCelestialFogEvents(dimensionId, state.dayFog, state.nightFog, state.weatherFog), target);
+            RFNetwork.CH.sendTo(new MsgSyncCelestialFogEvents(dimensionId, state.dayFog, state.nightFog, state.weatherFog, state.dayMist, state.nightMist, state.mistHeight, world.getSeed()), target);
             return;
         }
 
         if (force || changed || totalTime - state.lastSyncTick >= RESYNC_INTERVAL_TICKS) {
             state.lastSyncTick = totalTime;
             RFNetwork.CH.sendToDimension(
-                    new MsgSyncCelestialFogEvents(dimensionId, state.dayFog, state.nightFog, state.weatherFog),
+                    new MsgSyncCelestialFogEvents(dimensionId, state.dayFog, state.nightFog, state.weatherFog, state.dayMist, state.nightMist, state.mistHeight, world.getSeed()),
                     dimensionId
             );
         }
@@ -126,7 +126,22 @@ public final class CelestialFogEventServerEvents {
         );
         boolean weatherFog = hasSky && updateWeatherEvent(world, state);
 
-        boolean changed = state.dayFog != dayFog || state.nightFog != nightFog || state.weatherFog != weatherFog;
+        boolean mistAllowed = com.voidsrift.riftflux.mist.MistConfig.enabled && dimensionId == 0
+                && (com.voidsrift.riftflux.mist.MistConfig.allowFogOverlap || !(dayFog || nightFog || weatherFog));
+        boolean dayMist = mistAllowed && isTimedEventEnabled(world, 0, 12000, 0x4D157,
+                com.voidsrift.riftflux.mist.MistConfig.dayChance);
+        boolean nightMist = mistAllowed && isTimedEventEnabled(world, 12000, 24000, 0x4D158,
+                com.voidsrift.riftflux.mist.MistConfig.nightChance);
+        int[] heights = com.voidsrift.riftflux.mist.MistConfig.heights;
+        long period = Math.floorDiv(world.getWorldTime(), 12000L);
+        java.util.Random heightRoll = new java.util.Random(world.getSeed() ^ period * 341873128712L ^ 0x4D159L);
+        int height = heights.length == 0 ? com.voidsrift.riftflux.mist.MistConfig.maxHeight
+                : heights[heightRoll.nextInt(heights.length)];
+        boolean changed = state.dayFog != dayFog || state.nightFog != nightFog || state.weatherFog != weatherFog
+                || state.dayMist != dayMist || state.nightMist != nightMist || state.mistHeight != height;
+        state.dayMist = dayMist;
+        state.nightMist = nightMist;
+        state.mistHeight = height;
         state.dayFog = dayFog;
         state.nightFog = nightFog;
         state.weatherFog = weatherFog;
@@ -219,7 +234,19 @@ public final class CelestialFogEventServerEvents {
         return value;
     }
 
+    /** Server-authoritative event flags shared by natural spawn rules. */
+    public static int getActiveEventFlags(World world) {
+        DimensionState state = states.get(getDimensionId(world));
+        if (state == null) return com.voidsrift.riftflux.mist.CelestialSpawnEvents.flags(world);
+        return (state.dayFog ? 1 : 0) | (state.nightFog ? 2 : 0) | (state.weatherFog ? 4 : 0)
+                | (state.dayMist ? 8 : 0) | (state.nightMist ? 16 : 0)
+                | com.voidsrift.riftflux.mist.CelestialSpawnEvents.flags(world);
+    }
+
     private static final class DimensionState {
+        private boolean dayMist;
+        private boolean nightMist;
+        private int mistHeight;
         private boolean dayFog;
         private boolean nightFog;
         private boolean weatherFog;

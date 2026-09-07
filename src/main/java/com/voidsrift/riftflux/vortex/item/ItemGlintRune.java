@@ -12,6 +12,8 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.util.IIcon;
 import net.minecraft.util.StatCollector;
+import net.minecraft.world.World;
+import tk.nukeduck.hearts.HeartColorInteraction;
 
 public class ItemGlintRune extends Item {
    public IIcon[] icons = new IIcon[17];
@@ -45,6 +47,14 @@ public class ItemGlintRune extends Item {
 
    public String getUnlocalizedName(ItemStack itemStack) {
       return super.getUnlocalizedName() + "_" + itemStack.getItemDamage();
+   }
+
+   @Override
+   public boolean onItemUseFirst(ItemStack stack, EntityPlayer player, World world, int x, int y, int z,
+         int side, float hitX, float hitY, float hitZ) {
+      // Client must continue through block activation so Forge sends the placement
+      // packet. Returning true client-side would consume the click locally only.
+      return !world.isRemote && HeartColorInteraction.applyToBlock(world, x, y, z, player, stack);
    }
 
    public EnumRarity getRarity(ItemStack p_77613_1_) {

@@ -23,12 +23,17 @@ import net.minecraft.block.Block;
 import net.minecraft.block.ITileEntityProvider;
 import net.minecraft.block.material.Material;
 import net.minecraft.client.renderer.texture.IIconRegister;
+import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.item.EntityItem;
+import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.world.IBlockAccess;
 import net.minecraft.world.World;
+import net.minecraft.util.MovingObjectPosition;
+import java.util.ArrayList;
+import tk.nukeduck.hearts.HeartColorData;
 import tk.nukeduck.hearts.HeartCrystal;
 import tk.nukeduck.hearts.block.TileEntityHeartCrystal;
 import tk.nukeduck.hearts.network.ClientProxy;
@@ -52,11 +57,48 @@ implements ITileEntityProvider {
         double xRand = (double)x + random.nextDouble();
         double yRand = (double)y + random.nextDouble();
         double zRand = (double)z + random.nextDouble();
-        world.spawnParticle(this.getParticle(), xRand, yRand, zRand, random.nextDouble() * 0.7 + 0.3, 0.0, 0.0);
+        TileEntity tileEntity = world.getTileEntity(x, y, z);
+        int color = tileEntity instanceof TileEntityHeartCrystal
+                ? ((TileEntityHeartCrystal)tileEntity).getHeartColor()
+                : HeartColorData.NO_TINT;
+        int particleColor = HeartColorData.getParticleColor(color);
+        double brightness = random.nextDouble() * 0.7D + 0.3D;
+        world.spawnParticle(this.getParticle(), xRand, yRand, zRand,
+                ((particleColor >> 16 & 255) / 255.0D) * brightness,
+                ((particleColor >> 8 & 255) / 255.0D) * brightness,
+                ((particleColor & 255) / 255.0D) * brightness);
     }
 
     public TileEntity createNewTileEntity(World world, int metadata) {
         return new TileEntityHeartCrystal();
+    }
+
+    @Override
+    public boolean onBlockActivated(World world, int x, int y, int z,
+            net.minecraft.entity.player.EntityPlayer player, int side,
+            float hitX, float hitY, float hitZ) {
+        return tk.nukeduck.hearts.HeartColorInteraction.applyToBlock(world, x, y, z, player);
+    }
+
+    public void onBlockPlacedBy(World world, int x, int y, int z, EntityLivingBase placer, ItemStack stack) {
+        TileEntity tileEntity = world.getTileEntity(x, y, z);
+        if (tileEntity instanceof TileEntityHeartCrystal) {
+            ((TileEntityHeartCrystal)tileEntity).setHeartColor(HeartColorData.getColor(stack));
+            tileEntity.markDirty();
+            world.markBlockForUpdate(x, y, z);
+        }
+    }
+
+    @Override
+    public ItemStack getPickBlock(MovingObjectPosition target, World world, int x, int y, int z,
+            EntityPlayer player) {
+        return this.getColoredStack(world, x, y, z);
+    }
+
+    @Override
+    @Deprecated
+    public ItemStack getPickBlock(MovingObjectPosition target, World world, int x, int y, int z) {
+        return this.getColoredStack(world, x, y, z);
     }
 
     @SideOnly(value=Side.CLIENT)
@@ -76,9 +118,33 @@ implements ITileEntityProvider {
         return true;
     }
 
+    @Override
+    public ArrayList<ItemStack> getDrops(World world, int x, int y, int z, int metadata, int fortune) {
+        ArrayList<ItemStack> drops = super.getDrops(world, x, y, z, metadata, fortune);
+        TileEntity tileEntity = world.getTileEntity(x, y, z);
+        if (tileEntity instanceof TileEntityHeartCrystal) {
+            int color = ((TileEntityHeartCrystal)tileEntity).getHeartColor();
+            for (ItemStack drop : drops) {
+                if (drop != null && drop.getItem() == Item.getItemFromBlock(this)) {
+                    HeartColorData.setColor(drop, color);
+                    break;
+                }
+            }
+        }
+        return drops;
+    }
+
     public void breakBlock(World world, int x, int y, int z, Block block, int metadata) {
         super.breakBlock(world, x, y, z, block, metadata);
         world.removeTileEntity(x, y, z);
+    }
+
+    @Override
+    public boolean removedByPlayer(World world, EntityPlayer player, int x, int y, int z, boolean willHarvest) {
+        if (willHarvest) {
+            return true;
+        }
+        return super.removedByPlayer(world, player, x, y, z, willHarvest);
     }
 
     public void harvestBlock(World world, net.minecraft.entity.player.EntityPlayer player, int x, int y, int z, int metadata) {
@@ -88,30 +154,42 @@ implements ITileEntityProvider {
 
         super.harvestBlock(world, player, x, y, z, metadata);
 
-        if (world.isRemote || !naturallyGenerated) {
+        if (world.isRemote) {
             return;
         }
 
-        float chance = Math.max(0.0F, Math.min(1.0F, ModConfig.heartCrystalHeartPetDropChance));
-        if (chance <= 0.0F || world.rand.nextFloat() >= chance) {
-            return;
+        if (naturallyGenerated) {
+            float chance = Math.max(0.0F, Math.min(1.0F, ModConfig.heartCrystalHeartPetDropChance));
+            if (chance > 0.0F && world.rand.nextFloat() < chance) {
+                Item heartPet = InventoryPetsContent.getItemByKey("heart");
+                if (heartPet != null) {
+                    double offset = 0.35D;
+                    EntityItem entity = new EntityItem(
+                            world,
+                            x + 0.5D + (world.rand.nextDouble() - 0.5D) * offset,
+                            y + 0.5D,
+                            z + 0.5D + (world.rand.nextDouble() - 0.5D) * offset,
+                            new ItemStack(heartPet)
+                    );
+                    entity.delayBeforeCanPickup = 10;
+                    world.spawnEntityInWorld(entity);
+                }
+            }
         }
+        world.setBlockToAir(x, y, z);
+    }
 
-        Item heartPet = InventoryPetsContent.getItemByKey("heart");
-        if (heartPet == null) {
-            return;
+    private ItemStack getColoredStack(World world, int x, int y, int z) {
+        Item item = Item.getItemFromBlock(this);
+        if (item == null) {
+            return null;
         }
-
-        double offset = 0.35D;
-        EntityItem entity = new EntityItem(
-                world,
-                x + 0.5D + (world.rand.nextDouble() - 0.5D) * offset,
-                y + 0.5D,
-                z + 0.5D + (world.rand.nextDouble() - 0.5D) * offset,
-                new ItemStack(heartPet)
-        );
-        entity.delayBeforeCanPickup = 10;
-        world.spawnEntityInWorld(entity);
+        ItemStack stack = new ItemStack(item, 1, this.damageDropped(world.getBlockMetadata(x, y, z)));
+        TileEntity tileEntity = world.getTileEntity(x, y, z);
+        if (tileEntity instanceof TileEntityHeartCrystal) {
+            HeartColorData.setColor(stack, ((TileEntityHeartCrystal)tileEntity).getHeartColor());
+        }
+        return stack;
     }
 
     @SideOnly(value=Side.CLIENT)

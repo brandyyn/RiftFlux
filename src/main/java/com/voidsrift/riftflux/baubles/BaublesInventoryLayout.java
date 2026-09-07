@@ -81,6 +81,31 @@ public final class BaublesInventoryLayout {
                 - getRows(slotCount) * SLOT_SIZE;
     }
 
+    /**
+     * Absolute top of the first visible row using the same anchor as the
+     * survival GuiInventory. Creative wraps these slots but must not move
+     * their grid with its shorter, wider panel.
+     */
+    public static int getActualGridTopOnScreen(int screenHeight, int slotCount) {
+        int desiredGridTop = getGridTopOnScreen(screenHeight, slotCount);
+        int desiredActualTop = desiredGridTop + getRowOffset(slotCount) * SLOT_SIZE;
+        int survivalGuiTop = (screenHeight - VANILLA_INVENTORY_HEIGHT) / 2;
+        int minimumActualTop = survivalGuiTop + VANILLA_INVENTORY_HEIGHT + 4;
+        return Math.max(desiredActualTop, minimumActualTop);
+    }
+
+    /** Absolute screen X for a slot in the centered vanilla inventory grid. */
+    public static int getSlotXOnScreen(int screenWidth, int order, int slotCount) {
+        return (screenWidth - VANILLA_INVENTORY_WIDTH) / 2
+                + getSlotX(order, slotCount);
+    }
+
+    /** Absolute screen Y for a slot in the shared vanilla inventory grid. */
+    public static int getSlotYOnScreen(int screenHeight, int order, int slotCount) {
+        return getActualGridTopOnScreen(screenHeight, slotCount)
+                + (order / getColumns(slotCount)) * SLOT_SIZE;
+    }
+
     public static int getColumns(int slotCount) {
         return Math.max(1, Math.min(Math.max(1, slotCount), ModConfig.baublesSlotsColumns));
     }

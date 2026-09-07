@@ -73,7 +73,9 @@ implements IWorldGenerator {
             world.setBlock(x, candidateY, z, (Block)HeartsBlocks.crystal, 0, 3);
             TileEntity tileEntity = world.getTileEntity(x, candidateY, z);
             if (tileEntity instanceof TileEntityHeartCrystal) {
-                ((TileEntityHeartCrystal) tileEntity).setNaturallyGenerated(true);
+                TileEntityHeartCrystal crystal = (TileEntityHeartCrystal) tileEntity;
+                crystal.setNaturallyGenerated(true);
+                crystal.setHeartColor(HeartCrystal.config.getGeneratedHeartColor(random));
                 tileEntity.markDirty();
             }
         }

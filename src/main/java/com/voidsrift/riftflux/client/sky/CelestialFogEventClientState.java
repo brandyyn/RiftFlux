@@ -26,11 +26,26 @@ public final class CelestialFogEventClientState {
     }
 
     public static synchronized void applySync(
-            int dimensionId, boolean dayFog, boolean nightFog, boolean weatherFog
+            int dimensionId, boolean dayFog, boolean nightFog, boolean weatherFog, boolean dayMist, boolean nightMist, int mistHeight, long eventSeed
     ) {
         Int2ObjectOpenHashMap<State> replacement = new Int2ObjectOpenHashMap<State>(states);
-        replacement.put(dimensionId, new State(dayFog, nightFog, weatherFog));
+        replacement.put(dimensionId, new State(dayFog, nightFog, weatherFog, dayMist, nightMist, mistHeight, eventSeed));
         states = replacement;
+    }
+
+    public static long getEventSeed(WorldClient world) {
+        State state = getState(world);
+        return state == null ? 0 : state.eventSeed;
+    }
+
+    public static boolean isMistActive(WorldClient world) {
+        State state = getState(world);
+        return state != null && (state.dayMist || state.nightMist);
+    }
+
+    public static int getMistHeight(WorldClient world) {
+        State state = getState(world);
+        return state == null ? 0 : state.mistHeight;
     }
 
     public static boolean hasSync(WorldClient world) {
@@ -91,11 +106,19 @@ public final class CelestialFogEventClientState {
     }
 
     private static final class State {
+        private final boolean dayMist;
+        private final boolean nightMist;
+        private final int mistHeight;
+        private final long eventSeed;
         private final boolean dayFog;
         private final boolean nightFog;
         private final boolean weatherFog;
 
-        private State(boolean dayFog, boolean nightFog, boolean weatherFog) {
+        private State(boolean dayFog, boolean nightFog, boolean weatherFog, boolean dayMist, boolean nightMist, int mistHeight, long eventSeed) {
+            this.dayMist = dayMist;
+            this.nightMist = nightMist;
+            this.mistHeight = mistHeight;
+            this.eventSeed = eventSeed;
             this.dayFog = dayFog;
             this.nightFog = nightFog;
             this.weatherFog = weatherFog;

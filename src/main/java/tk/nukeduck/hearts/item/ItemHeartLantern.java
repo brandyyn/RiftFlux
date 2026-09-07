@@ -15,17 +15,56 @@ package tk.nukeduck.hearts.item;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import com.voidsrift.riftflux.vortex.lib.helper.GlintRuneColors;
 import java.util.List;
 import net.minecraft.block.Block;
+import net.minecraft.client.renderer.texture.IIconRegister;
+import net.minecraft.creativetab.CreativeTabs;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.EnumChatFormatting;
+import net.minecraft.util.IIcon;
+import tk.nukeduck.hearts.HeartColorData;
 import tk.nukeduck.hearts.block.ItemBlock16;
 
 public class ItemHeartLantern
 extends ItemBlock16 {
     public ItemHeartLantern(Block block) {
         super(block);
+        this.setHasSubtypes(true);
+    }
+
+    @SideOnly(value=Side.CLIENT)
+    @Override
+    public void registerIcons(IIconRegister iconRegister) {
+        this.itemIcon = iconRegister.registerIcon("hearts:lantern");
+    }
+
+    @SideOnly(value=Side.CLIENT)
+    @Override
+    public IIcon getIconFromDamage(int damage) {
+        Block block = Block.getBlockFromItem(this);
+        return block != null ? block.getIcon(1, 0) : this.itemIcon;
+    }
+
+    @Override
+    public int getMetadata(int damage) {
+        return HeartColorData.DEFAULT_ITEM_METADATA;
+    }
+
+    @SideOnly(value=Side.CLIENT)
+    public int getColorFromItemStack(ItemStack stack, int pass) {
+        return HeartColorData.getRenderColor(HeartColorData.getColor(stack));
+    }
+
+    @SideOnly(value=Side.CLIENT)
+    public void getSubItems(net.minecraft.item.Item item, CreativeTabs tab, List list) {
+        list.add(new ItemStack(item, 1, HeartColorData.DEFAULT_ITEM_METADATA));
+        for (int runeMetadata = 0; runeMetadata < GlintRuneColors.BLANK_RUNE_METADATA; ++runeMetadata) {
+            ItemStack stack = new ItemStack(item, 1, HeartColorData.DEFAULT_ITEM_METADATA);
+            HeartColorData.setColor(stack, HeartColorData.getHeartColorForRuneMetadata(runeMetadata));
+            list.add(stack);
+        }
     }
 
     @SideOnly(value=Side.CLIENT)

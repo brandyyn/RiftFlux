@@ -22,6 +22,47 @@ public final class CustomPaintingRegistry {
 
     private CustomPaintingRegistry() {}
 
+    private static boolean mistRegistered;
+
+    private static void registerMistPaintings() {
+        if (mistRegistered || !com.voidsrift.riftflux.mist.MistConfig.enabled
+                || !com.voidsrift.riftflux.mist.MistConfig.paintings) return;
+        mistRegistered = true;
+        ResourceLocation texture = new ResourceLocation("mist:textures/painting/mist_paintings.png");
+        EnumHelper.addArt("MIST_CLIFF", "Mist_cliff", 16, 16, 0, 0);
+        CUSTOM_TEXTURES_BY_TITLE.put("Mist_cliff", texture);
+        EnumHelper.addArt("MIST_BUSHES", "Mist_bushes", 16, 16, 16, 0);
+        CUSTOM_TEXTURES_BY_TITLE.put("Mist_bushes", texture);
+        EnumHelper.addArt("MIST_FOG_OCEAN", "Mist_fog_ocean", 16, 16, 32, 0);
+        CUSTOM_TEXTURES_BY_TITLE.put("Mist_fog_ocean", texture);
+        EnumHelper.addArt("MIST_MORNING", "Mist_morning", 16, 16, 48, 0);
+        CUSTOM_TEXTURES_BY_TITLE.put("Mist_morning", texture);
+        EnumHelper.addArt("MIST_WATERING_PLACE", "Mist_watering_place", 16, 16, 64, 0);
+        CUSTOM_TEXTURES_BY_TITLE.put("Mist_watering_place", texture);
+        EnumHelper.addArt("MIST_EARLY_SPRING", "Mist_early_spring", 16, 16, 80, 0);
+        CUSTOM_TEXTURES_BY_TITLE.put("Mist_early_spring", texture);
+        EnumHelper.addArt("MIST_HOT_DAY", "Mist_hot_day", 16, 16, 96, 0);
+        CUSTOM_TEXTURES_BY_TITLE.put("Mist_hot_day", texture);
+        EnumHelper.addArt("MIST_ETUDE", "Mist_etude", 16, 16, 112, 0);
+        CUSTOM_TEXTURES_BY_TITLE.put("Mist_etude", texture);
+        EnumHelper.addArt("MIST_OAKS", "Mist_oaks", 32, 16, 0, 32);
+        CUSTOM_TEXTURES_BY_TITLE.put("Mist_oaks", texture);
+        EnumHelper.addArt("MIST_SOMEWHERE", "Mist_somewhere", 32, 16, 32, 32);
+        CUSTOM_TEXTURES_BY_TITLE.put("Mist_somewhere", texture);
+        EnumHelper.addArt("MIST_EDGE", "Mist_edge", 32, 16, 64, 32);
+        CUSTOM_TEXTURES_BY_TITLE.put("Mist_edge", texture);
+        EnumHelper.addArt("MIST_SWAMP", "Mist_swamp", 16, 32, 0, 64);
+        CUSTOM_TEXTURES_BY_TITLE.put("Mist_swamp", texture);
+        EnumHelper.addArt("MIST_MEADOW", "Mist_meadow", 16, 16, 128, 0);
+        CUSTOM_TEXTURES_BY_TITLE.put("Mist_meadow", texture);
+        EnumHelper.addArt("MIST_FALL", "Mist_fall", 16, 32, 16, 64);
+        CUSTOM_TEXTURES_BY_TITLE.put("Mist_fall", texture);
+        EnumHelper.addArt("MIST_POPLARS", "Mist_poplars", 16, 16, 144, 0);
+        CUSTOM_TEXTURES_BY_TITLE.put("Mist_poplars", texture);
+        EnumHelper.addArt("MIST_WANDERER", "Mist_wanderer", 16, 32, 32, 64);
+        CUSTOM_TEXTURES_BY_TITLE.put("Mist_wanderer", texture);
+    }
+
     public static synchronized void registerFromConfig() {
         if (registered) {
             return;
@@ -31,6 +72,8 @@ public final class CustomPaintingRegistry {
         if (ModConfig.config == null) {
             return;
         }
+
+        registerMistPaintings();
 
         if (!ModConfig.enableCustomPaintings) {
             registered = true;

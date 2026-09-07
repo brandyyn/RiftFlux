@@ -63,14 +63,11 @@ implements IItemRenderer {
         float f3 = iicon.getMaxV();
         GL11.glEnable((int)32826);
         if (type == IItemRenderer.ItemRenderType.EQUIPPED_FIRST_PERSON) {
-            GL11.glRotatef((float)45.0f, (float)0.0f, (float)0.0f, (float)1.0f);
-            GL11.glScalef((float)1.0f, (float)2.0f, (float)1.0f);
-            GL11.glRotatef((float)-45.0f, (float)0.0f, (float)0.0f, (float)1.0f);
-            GL11.glTranslatef((float)0.15f, (float)0.0f, (float)0.0f);
+            GL11.glTranslatef(-0.375f, -0.375f, 0.0f);
+            GL11.glScalef(1.75f, 1.75f, 1.0f);
         } else if (type == IItemRenderer.ItemRenderType.EQUIPPED) {
-            GL11.glRotatef((float)45.0f, (float)0.0f, (float)0.0f, (float)1.0f);
-            GL11.glScalef((float)1.0f, (float)2.0f, (float)1.0f);
-            GL11.glRotatef((float)-45.0f, (float)0.0f, (float)0.0f, (float)1.0f);
+            GL11.glTranslatef(-0.375f, -0.375f, 0.0f);
+            GL11.glScalef(1.75f, 1.75f, 1.0f);
         }
         ItemRenderer.renderItemIn2D((Tessellator)tessellator, (float)f1, (float)f2, (float)f, (float)f3, (int)iicon.getIconWidth(), (int)iicon.getIconHeight(), (float)0.0625f);
         GL11.glDisable((int)32826);
@@ -78,4 +75,3 @@ implements IItemRenderer {
         TextureUtil.func_147945_b();
     }
 }
-

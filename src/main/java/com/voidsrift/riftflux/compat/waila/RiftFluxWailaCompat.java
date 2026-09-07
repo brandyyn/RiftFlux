@@ -6,10 +6,15 @@ import mcp.mobius.waila.api.IWailaRegistrar;
 import net.nmccoy.legendgear.legacy.blocks.TileEntityJar;
 import com.voidsrift.riftflux.bookpile.BlockBookPile;
 import com.voidsrift.riftflux.bookpile.TileEntityBookPile;
+import tk.nukeduck.hearts.block.BlockHeartCrystal;
+import tk.nukeduck.hearts.block.BlockLantern;
+import tk.nukeduck.hearts.block.TileEntityHeartCrystal;
+import tk.nukeduck.hearts.block.TileEntityHeartLantern;
 
 public final class RiftFluxWailaCompat {
     private static final ClayJarWailaProvider CLAY_JAR_PROVIDER = new ClayJarWailaProvider();
     private static final BookPileWailaProvider BOOK_PILE_PROVIDER = new BookPileWailaProvider();
+    private static final HeartWailaProvider HEART_PROVIDER = new HeartWailaProvider();
 
     private RiftFluxWailaCompat() {
     }
@@ -25,5 +30,9 @@ public final class RiftFluxWailaCompat {
         registrar.registerBodyProvider(CLAY_JAR_PROVIDER, TileEntityJar.class);
         registrar.registerNBTProvider(CLAY_JAR_PROVIDER, TileEntityJar.class);
         registrar.registerStackProvider(BOOK_PILE_PROVIDER, BlockBookPile.class);
+        registrar.registerStackProvider(HEART_PROVIDER, BlockHeartCrystal.class);
+        registrar.registerStackProvider(HEART_PROVIDER, BlockLantern.class);
+        registrar.registerNBTProvider(HEART_PROVIDER, TileEntityHeartCrystal.class);
+        registrar.registerNBTProvider(HEART_PROVIDER, TileEntityHeartLantern.class);
     }
 }

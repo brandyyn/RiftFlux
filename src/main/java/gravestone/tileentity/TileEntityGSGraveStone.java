@@ -22,6 +22,7 @@ public class TileEntityGSGraveStone extends TileEntityGSGrave {
    protected ItemStack sword = null;
    protected ItemStack flower = null;
    private boolean playerPlaced = false;
+   private boolean ferretStatue = false;
    private boolean preserveDirtBelow;
    private long lastMobSpawnNight = Long.MIN_VALUE;
    public static final int FOG_RANGE = 30;
@@ -84,6 +85,7 @@ public class TileEntityGSGraveStone extends TileEntityGSGrave {
       }
 
       this.playerPlaced = nbtTag.getBoolean("PlayerPlaced");
+      this.ferretStatue = nbtTag.getBoolean("FerretStatue");
       this.preserveDirtBelow = nbtTag.getBoolean("PreserveDirtBelow");
       if (nbtTag.hasKey("LastMobSpawnNight")) {
          this.lastMobSpawnNight = nbtTag.getLong("LastMobSpawnNight");
@@ -100,6 +102,7 @@ public class TileEntityGSGraveStone extends TileEntityGSGrave {
       this.gSDeathText.saveText(nbtTag);
       nbtTag.setInteger("Age", this.age);
       nbtTag.setBoolean("PlayerPlaced", this.playerPlaced);
+      nbtTag.setBoolean("FerretStatue", this.ferretStatue);
       nbtTag.setBoolean("PreserveDirtBelow", this.preserveDirtBelow);
       if (this.lastMobSpawnNight != Long.MIN_VALUE) {
          nbtTag.setLong("LastMobSpawnNight", this.lastMobSpawnNight);
@@ -194,6 +197,15 @@ public class TileEntityGSGraveStone extends TileEntityGSGrave {
 
    public void setPlayerPlaced(boolean playerPlaced) {
       this.playerPlaced = playerPlaced;
+      this.markDirty();
+   }
+
+   public boolean isFerretStatue() {
+      return this.ferretStatue;
+   }
+
+   public void setFerretStatue(boolean ferretStatue) {
+      this.ferretStatue = ferretStatue;
       this.markDirty();
    }
 

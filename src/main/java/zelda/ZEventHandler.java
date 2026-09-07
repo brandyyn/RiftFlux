@@ -122,6 +122,7 @@ public class ZEventHandler {
         }
         if (props != null) {
             props.setBaseHearts(originalProps.getMaxHearts());
+            props.copyHeartCrystalColorsFrom(originalProps);
             if (event.wasDeath) {
                 props.setBaseHeartsMax();
             }

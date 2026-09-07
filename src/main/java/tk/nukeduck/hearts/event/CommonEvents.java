@@ -30,7 +30,9 @@ import net.minecraft.nbt.NBTBase;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraftforge.event.entity.living.LivingDeathEvent;
 import net.minecraftforge.event.entity.living.LivingDropsEvent;
+import tk.nukeduck.hearts.HeartColorData;
 import tk.nukeduck.hearts.HeartCrystal;
+import zelda.ExtendedPlayerProperties;
 
 public class CommonEvents {
     public static final UUID BOOST_UUID = UUID.nameUUIDFromBytes(new byte[]{98, 117, 109});
@@ -74,10 +76,22 @@ public class CommonEvents {
     }
 
     public void onEat(EntityPlayer player) {
-        this.onEat(player, this.getBonusPerCrystal());
+        this.onEat(player, this.getBonusPerCrystal(), HeartColorData.NO_TINT);
     }
 
     public void onEat(EntityPlayer player, double value) {
+        this.applyBonus(player, value, HeartColorData.NO_TINT, false);
+    }
+
+    public void onEat(EntityPlayer player, int color) {
+        this.applyBonus(player, this.getBonusPerCrystal(), color, true);
+    }
+
+    private void onEat(EntityPlayer player, double value, int color) {
+        this.applyBonus(player, value, color, true);
+    }
+
+    private void applyBonus(EntityPlayer player, double value, int color, boolean recordColor) {
         IAttributeInstance attr = player.getEntityAttribute(SharedMonsterAttributes.maxHealth);
         AttributeModifier modifier = attr.getModifier(BOOST_UUID);
         double current = 0.0;
@@ -96,6 +110,13 @@ public class CommonEvents {
         if (next > 0.0) {
             AttributeModifier modifierNew = new AttributeModifier(BOOST_UUID, "Heart Crystal", next, 0);
             attr.applyModifier(modifierNew);
+        }
+        if (recordColor && next > current) {
+            ExtendedPlayerProperties properties = ExtendedPlayerProperties.get(player);
+            if (properties != null) {
+                int addedHeartUnits = Math.max(0, (int)Math.round((next - current) / 2.0));
+                properties.addHeartCrystalColorUnits(addedHeartUnits, color);
+            }
         }
     }
 

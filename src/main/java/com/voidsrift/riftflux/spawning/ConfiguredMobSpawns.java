@@ -112,19 +112,20 @@ public final class ConfiguredMobSpawns {
         int x = MathHelper.floor_double(event.x);
         int y = MathHelper.floor_double(event.entityLiving.boundingBox.minY);
         int z = MathHelper.floor_double(event.z);
+        RuleSet ruleSet = ACTIVE_RULES.get(event.entityLiving.getClass());
+        BiomeGenBase biome = world.getBiomeGenForCoords(x, z);
+        boolean ownTime = ruleSet != null && ruleSet.overridesTime(world, y, biome);
         if (HostileSpawnRules.isHostile(event.entityLiving)
-                && (!HostileSpawnRules.allowsNaturalHostileSpawnAt(world, x, y, z)
-                || isBrightDaylightSurface(world, x, y, z))) {
+                && (!HostileSpawnRules.allowsNaturalHostileSpawnAt(world, x, y, z, ownTime)
+                || !ownTime && isBrightDaylightSurface(world, x, y, z))) {
             event.setResult(Event.Result.DENY);
             return;
         }
 
-        RuleSet ruleSet = ACTIVE_RULES.get(event.entityLiving.getClass());
         if (ruleSet == null && WHITELIST_ONLY_BIOME_IDS.isEmpty()) {
             return;
         }
 
-        BiomeGenBase biome = world.getBiomeGenForCoords(x, z);
         int dimension = world.provider == null ? 0 : world.provider.dimensionId;
         boolean whitelistOnlyBiome = biome != null && isWhitelistOnlyBiome(biome.biomeID);
         if (ruleSet == null) {
@@ -133,12 +134,12 @@ public final class ConfiguredMobSpawns {
             }
             return;
         }
-        if (!ruleSet.allows(dimension, biome)) {
+        if (!ruleSet.allows(world, y, biome)) {
             event.setResult(Event.Result.DENY);
         }
     }
 
-    public static boolean allowsNaturalSpawn(Class entityClass, World world, int x, int z) {
+    public static boolean allowsNaturalSpawn(Class entityClass, World world, int x, int y, int z) {
         if (entityClass == null || world == null) {
             return true;
         }
@@ -151,7 +152,7 @@ public final class ConfiguredMobSpawns {
         RuleSet ruleSet = ACTIVE_RULES.get(entityClass);
         if (ruleSet != null) {
             int dimension = world.provider == null ? 0 : world.provider.dimensionId;
-            return ruleSet.allows(dimension, biome);
+            return ruleSet.allows(world, y, biome);
         }
         return biome == null || !isWhitelistOnlyBiome(biome.biomeID);
     }
@@ -173,6 +174,46 @@ public final class ConfiguredMobSpawns {
                 );
             }
         }
+    }
+
+    /** Filter before the weighted roll; inactive events must not consume spawn attempts. */
+    public static BiomeGenBase.SpawnListEntry selectSpawn(
+            World world, List<BiomeGenBase.SpawnListEntry> candidates, int x, int y, int z) {
+        BiomeGenBase biome = world.getBiomeGenForCoords(x, z);
+        long total = 0;
+        for (BiomeGenBase.SpawnListEntry candidate : candidates) {
+            total += activeWeight(candidate, world, biome, x, y, z);
+        }
+        if (total == 0) return null;
+        long roll = (long) (world.rand.nextDouble() * total);
+        for (BiomeGenBase.SpawnListEntry candidate : candidates) {
+            long weight = activeWeight(candidate, world, biome, x, y, z);
+            if (roll >= weight) { roll -= weight; continue; }
+            RuleSet rules = ACTIVE_RULES.get(candidate.entityClass);
+            if (rules == null) return candidate;
+            for (SpawnRule rule : rules.whitelist) {
+                if (!rule.matches(world.provider.dimensionId, biome) || !rule.conditions.matches(world, y)) continue;
+                int ruleWeight = rule.getRegistrationWeight(biome);
+                if (roll < ruleWeight) return new BiomeGenBase.SpawnListEntry(
+                        candidate.entityClass, ruleWeight, rule.minGroup, rule.maxGroup);
+                roll -= ruleWeight;
+            }
+        }
+        return null;
+    }
+
+    private static long activeWeight(BiomeGenBase.SpawnListEntry candidate, World world,
+            BiomeGenBase biome, int x, int y, int z) {
+        if (!allowsNaturalSpawn(candidate.entityClass, world, x, y, z)) return 0;
+        RuleSet rules = ACTIVE_RULES.get(candidate.entityClass);
+        if (rules == null) return Math.max(0, candidate.itemWeight);
+        long weight = 0;
+        for (SpawnRule rule : rules.whitelist) {
+            if (rule.matches(world.provider.dimensionId, biome) && rule.conditions.matches(world, y)) {
+                weight += rule.getRegistrationWeight(biome);
+            }
+        }
+        return weight;
     }
 
     private static Int2ObjectLinkedOpenHashMap<List<BiomeGenBase>> collectRegistrationBiomesByWeight(SpawnRule rule) {
@@ -270,9 +311,12 @@ public final class ConfiguredMobSpawns {
         }
 
         for (String raw : entries) {
-            SpawnRule rule = SpawnRule.parse(raw, whitelist);
-            if (rule != null) {
-                rules.add(rule);
+            try {
+                SpawnRule rule = SpawnRule.parse(raw, whitelist);
+                if (rule != null) rules.add(rule);
+            } catch (IllegalArgumentException error) {
+                // Config is an external boundary: reject the entire malformed rule, never broaden it.
+                FMLLog.warning("[RiftFlux] Invalid spawn rule '%s': %s", raw, error.getMessage());
             }
         }
         return rules;
@@ -440,14 +484,24 @@ public final class ConfiguredMobSpawns {
             this.creatureType = creatureType;
         }
 
-        private boolean allows(int dimension, BiomeGenBase biome) {
+        private boolean overridesTime(World world, int y, BiomeGenBase biome) {
+            int dimension = world.provider.dimensionId;
+            for (SpawnRule rule : whitelist) {
+                if (rule.matches(dimension, biome) && rule.conditions.hasTimeWindow()
+                        && rule.conditions.matches(world, y)) return true;
+            }
+            return false;
+        }
+
+        private boolean allows(World world, int y, BiomeGenBase biome) {
+            int dimension = world.provider.dimensionId;
             for (SpawnRule rule : blacklist) {
-                if (rule.matches(dimension, biome)) {
+                if (rule.matches(dimension, biome) && rule.conditions.matches(world, y)) {
                     return false;
                 }
             }
             for (SpawnRule rule : whitelist) {
-                if (rule.matches(dimension, biome)) {
+                if (rule.matches(dimension, biome) && rule.conditions.matches(world, y)) {
                     return true;
                 }
             }
@@ -456,7 +510,7 @@ public final class ConfiguredMobSpawns {
 
         private boolean allowsBiomeIgnoringDimension(BiomeGenBase biome) {
             for (SpawnRule rule : blacklist) {
-                if (rule.matchesBiome(biome)) {
+                if (rule.conditions.isUnconditional() && rule.matchesBiome(biome)) {
                     return false;
                 }
             }
@@ -470,6 +524,7 @@ public final class ConfiguredMobSpawns {
     }
 
     private static final class SpawnRule {
+        private final SpawnConditions conditions;
         private final String mobName;
         private final int weight;
         private final int minGroup;
@@ -488,8 +543,10 @@ public final class ConfiguredMobSpawns {
                 IntSet dimensions,
                 Set<BiomeDictionary.Type> biomeTypes,
                 IntSet biomeIds,
-                Int2IntMap biomeWeights
+                Int2IntMap biomeWeights,
+                SpawnConditions conditions
         ) {
+            this.conditions = conditions;
             this.mobName = mobName;
             this.weight = weight;
             this.minGroup = minGroup;
@@ -533,7 +590,8 @@ public final class ConfiguredMobSpawns {
                     parseIntegerSet(getPart(parts, 3)),
                     parseBiomeTypeSet(getPart(parts, 4)),
                     biomeSelectors.biomeIds,
-                    biomeSelectors.biomeWeights
+                    biomeSelectors.biomeWeights,
+                    SpawnConditions.parse(parts)
             );
         }
 

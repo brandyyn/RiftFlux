@@ -13,17 +13,20 @@ import net.minecraft.block.BlockStairs;
 import net.minecraft.block.BlockWall;
 import net.minecraft.block.material.Material;
 import net.minecraft.client.renderer.texture.IIconRegister;
+import net.minecraft.creativetab.CreativeTabs;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.item.EntityFallingBlock;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
+import net.minecraft.init.Blocks;
 import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.util.IIcon;
 import net.minecraft.util.MathHelper;
 import net.minecraft.world.IBlockAccess;
 import net.minecraft.world.World;
+import net.minecraftforge.common.util.ForgeDirection;
 
 /** 1.7.10 block implementations used by the Earthworks module. */
 public final class EarthworksBlockTypes {
@@ -87,6 +90,10 @@ public final class EarthworksBlockTypes {
     }
 
     public static class FacingBlock extends TexturedBlock {
+        private static final ForgeDirection[] HORIZONTAL_ROTATION_AXES = {
+                ForgeDirection.UP, ForgeDirection.DOWN
+        };
+
         public FacingBlock(
                 String name,
                 Material material,
@@ -99,6 +106,26 @@ public final class EarthworksBlockTypes {
         }
 
         @Override
+        public int onBlockPlaced(
+                World world,
+                int x,
+                int y,
+                int z,
+                int side,
+                float hitX,
+                float hitY,
+                float hitZ,
+                int metadata
+        ) {
+            // A horizontal click identifies the face toward which the block
+            // is placed. Top/bottom clicks have no horizontal facing; return
+            // the neutral value so onBlockPlacedBy can derive all four
+            // horizontal directions from the placer instead of inheriting a
+            // stale item metadata value.
+            return side >= 2 && side <= 5 ? side : 0;
+        }
+
+        @Override
         public void onBlockPlacedBy(
                 World world,
                 int x,
@@ -106,6 +133,21 @@ public final class EarthworksBlockTypes {
                 int z,
                 EntityLivingBase placer,
                 ItemStack stack
+        ) {
+            // Top/bottom placement has no horizontal clicked face, so use the
+            // player's horizontal direction only for that fallback case.
+            int metadata = world.getBlockMetadata(x, y, z);
+            if (metadata < 2 || metadata > 5) {
+                setFacingFromPlacer(world, x, y, z, placer);
+            }
+        }
+
+        protected void setFacingFromPlacer(
+                World world,
+                int x,
+                int y,
+                int z,
+                EntityLivingBase placer
         ) {
             int rotation = MathHelper.floor_double((double) (placer.rotationYaw * 4.0F / 360.0F) + 0.5D) & 3;
             int metadata;
@@ -124,6 +166,58 @@ public final class EarthworksBlockTypes {
                     break;
             }
             world.setBlockMetadataWithNotify(x, y, z, metadata, 2);
+        }
+
+        @Override
+        public boolean rotateBlock(World world, int x, int y, int z, ForgeDirection axis) {
+            if (world.isRemote || (axis != ForgeDirection.UP && axis != ForgeDirection.DOWN)) {
+                return false;
+            }
+
+            int metadata = world.getBlockMetadata(x, y, z);
+            if (metadata < 2 || metadata > 5) {
+                metadata = 3;
+            }
+
+            int rotated;
+            if (axis == ForgeDirection.UP) {
+                switch (metadata) {
+                    case 2:
+                        rotated = 5;
+                        break;
+                    case 5:
+                        rotated = 3;
+                        break;
+                    case 3:
+                        rotated = 4;
+                        break;
+                    default:
+                        rotated = 2;
+                        break;
+                }
+            } else {
+                switch (metadata) {
+                    case 2:
+                        rotated = 4;
+                        break;
+                    case 4:
+                        rotated = 3;
+                        break;
+                    case 3:
+                        rotated = 5;
+                        break;
+                    default:
+                        rotated = 2;
+                        break;
+                }
+            }
+            world.setBlockMetadataWithNotify(x, y, z, rotated, 3);
+            return true;
+        }
+
+        @Override
+        public ForgeDirection[] getValidRotations(World world, int x, int y, int z) {
+            return HORIZONTAL_ROTATION_AXES;
         }
     }
 
@@ -417,6 +511,8 @@ public final class EarthworksBlockTypes {
         private final boolean daub;
         private final int id;
         private final String tooltip;
+        private final String[] patternIconNames;
+        private IIcon[] patternIcons;
 
         public PatternBlock(
                 String name,
@@ -431,10 +527,74 @@ public final class EarthworksBlockTypes {
             this.daub = daub;
             this.id = id;
             this.tooltip = tooltip;
+            this.patternIconNames = new String[6];
+            for (int face = 0; face < patternIconNames.length; face++) {
+                patternIconNames[face] = EarthworksContent.patternIcon(daub, id, face);
+            }
         }
 
-        public Block getToolRotationTarget() {
-            return EarthworksContent.getPatternBlock(daub, EarthworksContent.ROTATION_TARGETS[id]);
+        @Override
+        @SideOnly(Side.CLIENT)
+        public void registerBlockIcons(IIconRegister register) {
+            patternIcons = new IIcon[patternIconNames.length];
+            for (int i = 0; i < patternIconNames.length; i++) {
+                patternIcons[i] = register.registerIcon(patternIconNames[i]);
+            }
+        }
+
+        @Override
+        @SideOnly(Side.CLIENT)
+        public IIcon getIcon(int side, int metadata) {
+            if (patternIcons == null) {
+                return super.getIcon(side, metadata);
+            }
+            return patternIcons[getPatternModelSide(side, metadata)];
+        }
+
+        private static int getPatternModelSide(int side, int metadata) {
+            switch (metadata) {
+                case 2: // north, model rotated 180 degrees
+                    switch (side) {
+                        case 2:
+                            return 3;
+                        case 3:
+                            return 2;
+                        case 4:
+                            return 5;
+                        case 5:
+                            return 4;
+                        default:
+                            return side;
+                    }
+                case 4: // west, model rotated 90 degrees
+                    switch (side) {
+                        case 2:
+                            return 4;
+                        case 3:
+                            return 5;
+                        case 4:
+                            return 3;
+                        case 5:
+                            return 2;
+                        default:
+                            return side;
+                    }
+                case 5: // east, model rotated 270 degrees
+                    switch (side) {
+                        case 2:
+                            return 5;
+                        case 3:
+                            return 4;
+                        case 4:
+                            return 2;
+                        case 5:
+                            return 3;
+                        default:
+                            return side;
+                    }
+                default: // south and inventory metadata 0 use the unrotated model
+                    return side;
+            }
         }
 
         public int getPatternId() {
@@ -664,7 +824,11 @@ public final class EarthworksBlockTypes {
                 String textureVariant = "dark_oak".equals(variant) ? "big_oak" : variant;
                 IIcon top = registerEarthworksIcon(register, "wall_" + textureVariant);
                 IIcon post = registerEarthworksIcon(register, "post_" + textureVariant);
-                IIcon side = register.registerIcon("minecraft:log_" + textureVariant);
+                // The connector must use the same live, pack-resolved side icon
+                // as the timber block that this wall wraps. Looking up
+                // Blocks.log here hardwires vanilla log_oak/log_* and bypasses
+                // packs that replace Earthworks' timber texture.
+                IIcon side = modelBlock.getIcon(2, 0);
                 setWorldIcons(post, top, top, side, top, top);
                 setItemIcons(side, top, top);
                 return;
@@ -728,6 +892,19 @@ public final class EarthworksBlockTypes {
         @Override
         public boolean canPlaceTorchOnTop(World world, int x, int y, int z) {
             return true;
+        }
+
+        @Override
+        @SuppressWarnings("rawtypes")
+        public void getSubBlocks(Item item, CreativeTabs tab, List list) {
+            // Earthworks walls are single-variant blocks. BlockWall's default
+            // implementation also exposes the vanilla mossy metadata entry.
+            list.add(new ItemStack(item, 1, 0));
+        }
+
+        @Override
+        public int damageDropped(int metadata) {
+            return 0;
         }
 
         public void beginPostRender() {

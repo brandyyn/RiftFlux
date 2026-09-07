@@ -47,6 +47,8 @@ public abstract class MixinRenderGlobal_CelestialEventTextures {
     @Unique
     private long rf$textureSelectionDay = Long.MIN_VALUE;
     @Unique
+    private long rf$textureSelectionSeed = Long.MIN_VALUE;
+    @Unique
     private ResourceLocation rf$selectedSunTexture;
     @Unique
     private ResourceLocation rf$selectedMoonTexture;
@@ -129,7 +131,9 @@ public abstract class MixinRenderGlobal_CelestialEventTextures {
     @Unique
     private void rf$refreshTextureSelection() {
         long day = this.rf$getDayIndex();
-        if (this.rf$textureSelectionWorld == this.theWorld
+        long eventSeed = com.voidsrift.riftflux.client.sky.CelestialFogEventClientState.getEventSeed(this.theWorld);
+        if (this.rf$textureSelectionSeed == eventSeed
+                && this.rf$textureSelectionWorld == this.theWorld
                 && this.rf$textureSelectionDay == day
                 && this.rf$selectedSunTexture != null
                 && this.rf$selectedMoonTexture != null) {
@@ -138,6 +142,7 @@ public abstract class MixinRenderGlobal_CelestialEventTextures {
 
         this.rf$textureSelectionWorld = this.theWorld;
         this.rf$textureSelectionDay = day;
+        this.rf$textureSelectionSeed = eventSeed;
         this.rf$selectedSunTexture = rf$defaultSun;
         this.rf$selectedMoonTexture = rf$defaultMoon;
         if (!ModConfig.enableCelestialEventTextures) {
@@ -207,7 +212,7 @@ public abstract class MixinRenderGlobal_CelestialEventTextures {
         }
 
         long day = rf$getDayIndex();
-        long seed = this.theWorld.getSeed();
+        long seed = com.voidsrift.riftflux.client.sky.CelestialFogEventClientState.getEventSeed(this.theWorld);
         long mixed = rf$mix64(seed ^ (day * 341873128712L) ^ salt);
         double random01 = (double) (mixed >>> 11) * 0x1.0p-53;
         return random01 < (double) chance;
@@ -239,7 +244,7 @@ public abstract class MixinRenderGlobal_CelestialEventTextures {
             return 0;
         }
         long day = rf$getDayIndex();
-        long seed = this.theWorld.getSeed();
+        long seed = com.voidsrift.riftflux.client.sky.CelestialFogEventClientState.getEventSeed(this.theWorld);
         long mixed = rf$mix64(seed ^ (day * 132897987541L) ^ salt);
         long nonNegative = mixed & Long.MAX_VALUE;
         return (int) (nonNegative % (long) bound);

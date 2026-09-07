@@ -10,6 +10,7 @@
  */
 package diversity.suppliers;
 
+import com.voidsrift.riftflux.entity.RiftFluxEntityRegistry;
 import cpw.mods.fml.common.registry.EntityRegistry;
 import diversity.Diversity;
 import diversity.configurations.ConfigBiomeGroup;
@@ -19,7 +20,6 @@ import diversity.entity.EntityTzitzimime;
 import diversity.entity.EntityWarriorSkeleton;
 import diversity.entity.EntityWorshipper;
 import diversity.entity.EntityYeti;
-import net.minecraft.entity.EntityList;
 import net.minecraft.entity.EnumCreatureType;
 import net.minecraft.world.biome.BiomeGenBase;
 
@@ -39,8 +39,6 @@ public enum EnumEntity {
     public final EnumCreatureType spawnList;
     public final BiomeGenBase[] biomes;
     public final ConfigBiomeGroup config;
-    static int startEntityId;
-
     private EnumEntity(Class entityClass) {
         this(entityClass, 0, 0, 0, (EnumCreatureType)null, (ConfigBiomeGroup)null, (BiomeGenBase[])null);
     }
@@ -67,18 +65,15 @@ public enum EnumEntity {
     public static void register() {
         for (EnumEntity entity : EnumEntity.values()) {
             Diversity.proxy.registerEntityResource(entity);
-            int id = EnumEntity.getUniqueEntityId();
-            Integer[] eggcolor = Diversity.proxy.searchEggColor(entity);
-            EntityRegistry.registerModEntity((Class)entity.entityClass, (String)entity.name().toLowerCase(), (int)id, (Object)Diversity.instance, (int)64, (int)3, (boolean)true);
-            EntityList.IDtoClassMapping.put(id, entity.entityClass);
-            EntityList.entityEggs.put(id, new EntityList.EntityEggInfo(id, eggcolor[0].intValue(), eggcolor[1].intValue()));
+            RiftFluxEntityRegistry.registerModEntity(
+                    entity.entityClass,
+                    entity.name().toLowerCase(),
+                    Diversity.instance,
+                    64,
+                    3,
+                    true
+            );
         }
-    }
-
-    public static int getUniqueEntityId() {
-        while (EntityList.getStringFromID((int)(++startEntityId)) != null) {
-        }
-        return startEntityId;
     }
 
     public static void load() {
@@ -90,9 +85,5 @@ public enum EnumEntity {
             if (entity.config == null) continue;
             EntityRegistry.addSpawn((Class)entity.entityClass, (int)entity.weight, (int)entity.min, (int)entity.max, (EnumCreatureType)entity.spawnList, (BiomeGenBase[])entity.config.getBiomes());
         }
-    }
-
-    static {
-        startEntityId = 300;
     }
 }

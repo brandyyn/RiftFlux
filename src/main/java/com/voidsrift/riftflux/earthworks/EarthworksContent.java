@@ -33,12 +33,19 @@ public final class EarthworksContent {
             "xbottom", "xdoor0", "xdoor1", "xdoor2", "xdoor3",
             "xleft", "x", "xright", "xtop"
     };
-    public static final int[] ROTATION_TARGETS = {
-            2, 0, 3, 1,
-            8, 6, 5, 11, 4, 10, 9, 7,
-            14, 18, 24, 13, 17, 16, 24, 20, 19,
-            22, 36, 12, 15, 23, 28, 26, 29, 27,
-            37, 34, 33, 32, 31, 30, 21, 38, 35
+    private static final int[] PATTERN_DOWN_VARIANTS = {
+            1, 0, 3, 2,
+            11, 9, 10, 8, 7, 5, 6, 4,
+            23, 24, 25, 15, 16, 17, 18, 20, 19,
+            12, 21, 22, 12, 13, 14, 27, 26, 29, 28,
+            38, 34, 32, 33, 31, 35, 36, 37, 30
+    };
+    private static final int[] PATTERN_SIDE_VARIANTS = {
+            2, 3, 0, 1,
+            8, 10, 9, 11, 4, 6, 5, 7,
+            14, 13, 12, 18, 16, 17, 15, 20, 19,
+            21, 22, 23, 25, 24, 23, 28, 29, 26, 27,
+            30, 31, 33, 32, 34, 37, 36, 35, 38
     };
 
     public static final CreativeTabs CREATIVE_TAB = new CreativeTabs("earthworks") {
@@ -265,19 +272,6 @@ public final class EarthworksContent {
         registerItem("item_quicklime", new EarthworksItems.SimpleItem("item_quicklime", itemIcon("quicklime")));
         registerItem("item_slaked_lime", new EarthworksItems.SimpleItem("item_slaked_lime", itemIcon("slaked_lime")));
         registerItem("item_timber", new EarthworksItems.SimpleItem("item_timber", itemIcon("timber")));
-        registerTool("tool_square", "square", "tool_square", 60);
-        registerTool("tool_hand_axe", "hand_axe", "tool_handaxe", 132);
-        registerTool("tool_adz", "adz", "tool_adz", 251);
-        registerTool("tool_compass", "compass", "tool_compass", 251);
-        registerTool("tool_froe", "froe", "tool_froe", 251);
-        registerTool("tool_hand_planer", "hand_planer", "tool_planer", 251);
-        registerTool("tool_level", "level", "tool_level", 33);
-        registerTool("tool_saw", "saw", "tool_saw", 1562);
-        registerTool("tool_wood_hammer", "wood_hammer", "wood_hammer", 60);
-        registerTool("tool_stone_hammer", "stone_hammer", "stone_hammer", 132);
-        registerTool("tool_iron_hammer", "iron_hammer", "iron_hammer", 251);
-        registerTool("tool_gold_hammer", "gold_hammer", "gold_hammer", 33);
-        registerTool("tool_diamond_hammer", "diamond_hammer", "diamond_hammer", 1562);
         if (ModConfig.earthworksBetterWithMods) {
             registerItem("item_dirt", new EarthworksItems.SimpleItem("item_dirt", itemIcon("item_dirt")));
             registerItem("item_sand", new EarthworksItems.SimpleItem("item_sand", itemIcon("sand")));
@@ -491,10 +485,6 @@ public final class EarthworksContent {
         return item;
     }
 
-    private static Item registerTool(String registryName, String itemName, String iconName, int durability) {
-        return registerItem(registryName, new EarthworksItems.ToolItem(itemName, itemIcon(iconName), durability));
-    }
-
     private static void registerOreDictionary() {
         if (ModConfig.earthworksBetterWithMods) {
             OreDictionary.registerOre("pileDirt", getItem("item_dirt"));
@@ -522,6 +512,18 @@ public final class EarthworksContent {
     private static String icon(String path) {
         // 1.7.10's block TextureMap already prefixes textures/blocks.
         return ORIGINAL_NAMESPACE + ":" + path;
+    }
+
+    static String patternIcon(boolean daub, int patternId, int face) {
+        int textureId = patternId;
+        if (face == 0) {
+            // Preserve the upstream plaster_arrow3 resource typo for 1.12 parity.
+            textureId = !daub && patternId == 3 ? 3 : PATTERN_DOWN_VARIANTS[patternId];
+        } else if (face == 2 || face == 5) {
+            textureId = PATTERN_SIDE_VARIANTS[patternId];
+        }
+        String prefix = daub ? "daub_cob/daub_cob_" : "plaster/plaster_";
+        return icon(prefix + PATTERN_VARIANTS[textureId]);
     }
 
     private static String itemIcon(String path) {

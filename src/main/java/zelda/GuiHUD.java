@@ -35,7 +35,8 @@ import net.minecraftforge.client.GuiIngameForge;
 import net.minecraftforge.client.event.RenderGameOverlayEvent;
 import net.minecraftforge.common.ForgeHooks;
 import org.lwjgl.opengl.GL11;
-import org.lwjgl.opengl.GL13;
+import tk.nukeduck.hearts.HeartColorData;
+import tk.nukeduck.hearts.renderer.HeartTintRenderer;
 import zelda.Config;
 
 public class GuiHUD
@@ -43,7 +44,8 @@ extends Gui {
     private static final int[] HEART_STAGE_TEXTURE_X = new int[]{200, 27, 18, 9, 0};
     private static final int HEALTH_PER_STEP = 1;
     private static final int STEPS_PER_HEART = 4;
-    private static final float HEART_COLOR_OVERLAY_ALPHA = 0.85F;
+    private static final int NO_STORED_HEART_COLOR = Integer.MIN_VALUE;
+    private static final ResourceLocation VANILLA_ICONS = new ResourceLocation("textures/gui/icons.png");
     private Minecraft mc;
     protected final Random rand = new Random();
     public static final ResourceLocation hearts = new ResourceLocation("zelda", "textures/gui/icons.png");
@@ -125,8 +127,10 @@ extends Gui {
             int baseHearts = MathHelper.ceiling_float_int((float)(healthMax / 4.0f));
             int totalHearts = baseHearts + MathHelper.ceiling_float_int((float)absorb / 4.0f);
             boolean compactHearts = Config.HEART_COLOR_TIERS_ENABLED;
+            int overlayRows = compactHearts ? Math.max(1, Config.HEART_COLOR_OVERLAY_ROWS) : 1;
             int healthRows = compactHearts
-                    ? 1
+                    ? Math.max(1, Math.min(overlayRows,
+                            MathHelper.ceiling_float_int((float)totalHearts / 10.0f)))
                     : MathHelper.ceiling_float_int((float)((float)totalHearts / 10.0f));
             int rowHeight = 10;
             this.rand.setSeed(this.mc.ingameGUI.getUpdateCounter() * 312871);
@@ -140,7 +144,9 @@ extends Gui {
             left_height += healthRows * rowHeight;
             int regen = -1;
             if (this.mc.thePlayer.isPotionActive(Potion.regeneration)) {
-                regen = this.mc.ingameGUI.getUpdateCounter() % 25;
+                regen = compactHearts
+                        ? this.getCompactRegenerationHeartIndex(health)
+                        : this.mc.ingameGUI.getUpdateCounter() % 25;
             }
             int TOP = 9 * (this.mc.theWorld.getWorldInfo().isHardcoreModeEnabled() ? 5 : 0);
             int BACKGROUND = highlight ? 25 : 16;
@@ -152,47 +158,66 @@ extends Gui {
             }
             int absorbRemaining = absorb;
             int myRow = this.mc.thePlayer.isPotionActive(Potion.wither) ? 4 : (this.mc.thePlayer.isPotionActive(Potion.poison) ? 2 : 0);
-            for (int i = totalHearts - 1; i >= 0; --i) {
-                int row = compactHearts
-                        ? 0
-                        : MathHelper.ceiling_float_int((float)((float)(i + 1) / 10.0f)) - 1;
-                int x = compactHearts ? left + i * 8 : left + i % 10 * 8;
-                int y = top - row * rowHeight;
-                if (health <= 4) {
-                    y += this.rand.nextInt(2);
-                }
-                if (i == regen) {
-                    y -= 2;
-                }
-                this.bind(icons);
-                GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
-                this.drawTexturedModalRect(x, y, BACKGROUND, TOP, 9, 9);
-                this.bind(hearts);
-                if (highlight) {
-                    if (i * 2 + 1 < healthLast) {
-                        this.drawTexturedModalRect(x, y, 0, 0, 9, 9);
-                    } else if (i * 2 + 1 == healthLast) {
-                        this.drawTexturedModalRect(x, y, 0, 0, 9, 9);
+            if (compactHearts) {
+                this.renderCompactHearts(
+                        left,
+                        top,
+                        totalHearts,
+                        baseHearts,
+                        health,
+                        healthLast,
+                        absorb,
+                        regen,
+                        highlight,
+                        BACKGROUND,
+                        TOP,
+                        myRow,
+                        overlayRows
+                );
+            } else {
+                for (int i = totalHearts - 1; i >= 0; --i) {
+                    int row = MathHelper.ceiling_float_int((float)((float)(i + 1) / 10.0f)) - 1;
+                    int x = left + i % 10 * 8;
+                    int y = top - row * rowHeight;
+                    if (health <= 4) {
+                        y += this.rand.nextInt(2);
                     }
-                }
-                if ((float)absorbRemaining > 0.0f) {
+                    if (i == regen) {
+                        y -= 2;
+                    }
+                    boolean absorptionSlot = (float)absorbRemaining > 0.0f;
+                    int heartColor = absorptionSlot
+                            ? HeartColorData.NO_TINT
+                            : this.getStoredOrTierHeartColor(i);
+                    this.drawHeartBackground(x, y, BACKGROUND, TOP, heartColor);
+                    if (highlight) {
+                        this.bind(hearts);
+                        if (i * 2 + 1 < healthLast) {
+                            this.drawTexturedModalRect(x, y, 0, 0, 9, 9);
+                        } else if (i * 2 + 1 == healthLast) {
+                            this.drawTexturedModalRect(x, y, 0, 0, 9, 9);
+                        }
+                    }
+                    if (absorptionSlot) {
+                        this.bind(hearts);
+                        int heartStage = HEART_STAGE_TEXTURE_X[MathHelper.clamp_int(
+                                MathHelper.ceiling_float_int((float)absorbRemaining / (float)HEALTH_PER_STEP),
+                                0,
+                                STEPS_PER_HEART
+                        )];
+                        // Absorption slots are rendered from right to left. Use amount left for current
+                        // absorption slot; total-heart index belongs only to normal-health slots.
+                        this.drawHeartAt(x, y, heartStage, 6);
+                        absorbRemaining -= HEALTH_PER_STEP * STEPS_PER_HEART;
+                        continue;
+                    }
                     int heartStage = HEART_STAGE_TEXTURE_X[MathHelper.clamp_int(
-                            MathHelper.ceiling_float_int((float)absorbRemaining / (float)HEALTH_PER_STEP),
+                            MathHelper.ceiling_float_int((float)health / (float)HEALTH_PER_STEP) - i * STEPS_PER_HEART,
                             0,
                             STEPS_PER_HEART
                     )];
-                    // Absorption slots are rendered from right to left. Use amount left for current
-                    // absorption slot; total-heart index belongs only to normal-health slots.
-                    this.drawHeartAt(x, y, heartStage, 6);
-                    absorbRemaining -= HEALTH_PER_STEP * STEPS_PER_HEART;
-                    continue;
+                    this.drawHeartWithColor(x, y, heartStage, myRow, heartColor);
                 }
-                int heartStage = HEART_STAGE_TEXTURE_X[MathHelper.clamp_int(
-                        MathHelper.ceiling_float_int((float)health / (float)HEALTH_PER_STEP) - i * STEPS_PER_HEART,
-                        0,
-                        STEPS_PER_HEART
-                )];
-                this.drawHeartWithTierColor(x, y, heartStage, myRow, i);
             }
             GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
             GL11.glDisable((int)3042);
@@ -201,43 +226,182 @@ extends Gui {
         }
     }
 
-    private void drawHeartWithTierColor(int x, int y, int heartStageImage, int row, int heartIndex) {
-        if (!Config.HEART_COLOR_TIERS_ENABLED || heartStageImage == HEART_STAGE_TEXTURE_X[0]) {
-            GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
-            this.drawHeartAt(x, y, heartStageImage, row);
-            return;
+    /**
+     * Render the compact mode as ten TConstruct-style overlay slots. Each logical
+     * heart keeps its own tier/color, but rows after the configured overlay limit
+     * reuse the same screen slots instead of extending the HUD off-screen.
+     * Backgrounds are drawn first, then fills from low to high so a newly reached
+     * tier overlays the old tier without hiding still-filled lower hearts.
+     */
+    private void renderCompactHearts(
+            int left,
+            int top,
+            int totalHearts,
+            int baseHearts,
+            int health,
+            int healthLast,
+            int absorb,
+            int regen,
+            boolean highlight,
+            int background,
+            int topTexture,
+            int row,
+            int overlayRows
+    ) {
+        int jitter = health <= 4 ? this.rand.nextInt(2) : 0;
+        int slotsPerOverlay = Math.max(1, overlayRows) * 10;
+        for (int i = 0; i < totalHearts; ++i) {
+            int x = left + i % 10 * 8;
+            int rowInOverlay = i / 10 % Math.max(1, overlayRows);
+            int y = top - rowInOverlay * 10 + jitter - (i == regen ? 2 : 0);
+            int heartColor = i >= baseHearts
+                    ? HeartColorData.NO_TINT
+                    : this.getCompactHeartColor(i, i >= slotsPerOverlay);
+            this.drawHeartBackground(x, y, background, topTexture, heartColor);
         }
 
-        int color = Config.getHeartColorForIndex(heartIndex);
-        if (color == 0xFFFFFF) {
-            GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
-            this.drawHeartAt(x, y, heartStageImage, row);
-            return;
+        for (int i = 0; i < baseHearts; ++i) {
+            int x = left + i % 10 * 8;
+            int rowInOverlay = i / 10 % Math.max(1, overlayRows);
+            int y = top - rowInOverlay * 10 + jitter - (i == regen ? 2 : 0);
+            int heartColor = this.getCompactHeartColor(i, i >= slotsPerOverlay);
+            if (highlight) {
+                this.bind(hearts);
+                if (i * 2 + 1 < healthLast || i * 2 + 1 == healthLast) {
+                    this.drawTexturedModalRect(x, y, 0, 0, 9, 9);
+                }
+            }
+            int heartStage = HEART_STAGE_TEXTURE_X[MathHelper.clamp_int(
+                    MathHelper.ceiling_float_int((float)health / (float)HEALTH_PER_STEP) - i * STEPS_PER_HEART,
+                    0,
+                    STEPS_PER_HEART
+            )];
+            this.drawHeartWithColor(x, y, heartStage, row, heartColor);
         }
 
-        // First preserve texture-pack shading and pixel shape, then add solid tier colour
-        // from the texture's alpha channel so red source textures can become blue or green.
-        GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
-        this.drawHeartAt(x, y, heartStageImage, row);
-        GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
-        GL11.glTexEnvi(GL11.GL_TEXTURE_ENV, GL11.GL_TEXTURE_ENV_MODE, GL13.GL_COMBINE);
-        GL11.glTexEnvi(GL11.GL_TEXTURE_ENV, GL13.GL_COMBINE_RGB, GL11.GL_REPLACE);
-        GL11.glTexEnvi(GL11.GL_TEXTURE_ENV, GL13.GL_SOURCE0_RGB, GL13.GL_PRIMARY_COLOR);
-        GL11.glTexEnvi(GL11.GL_TEXTURE_ENV, GL13.GL_OPERAND0_RGB, GL11.GL_SRC_COLOR);
-        GL11.glTexEnvi(GL11.GL_TEXTURE_ENV, GL13.GL_COMBINE_ALPHA, GL11.GL_MODULATE);
-        GL11.glTexEnvi(GL11.GL_TEXTURE_ENV, GL13.GL_SOURCE0_ALPHA, GL11.GL_TEXTURE);
-        GL11.glTexEnvi(GL11.GL_TEXTURE_ENV, GL13.GL_SOURCE1_ALPHA, GL13.GL_PRIMARY_COLOR);
-        GL11.glTexEnvi(GL11.GL_TEXTURE_ENV, GL13.GL_OPERAND0_ALPHA, GL11.GL_SRC_ALPHA);
-        GL11.glTexEnvi(GL11.GL_TEXTURE_ENV, GL13.GL_OPERAND1_ALPHA, GL11.GL_SRC_ALPHA);
-        GL11.glColor4f(
-                ((color >> 16) & 0xFF) / 255.0F,
-                ((color >> 8) & 0xFF) / 255.0F,
-                (color & 0xFF) / 255.0F,
-                HEART_COLOR_OVERLAY_ALPHA
+        int absorptionSlots = totalHearts - baseHearts;
+        for (int i = baseHearts; i < totalHearts; ++i) {
+            int x = left + i % 10 * 8;
+            int rowInOverlay = i / 10 % Math.max(1, overlayRows);
+            int y = top - rowInOverlay * 10 + jitter - (i == regen ? 2 : 0);
+            int absorptionPoints = absorb - (absorptionSlots - 1 - (i - baseHearts)) * STEPS_PER_HEART;
+            int heartStage = HEART_STAGE_TEXTURE_X[MathHelper.clamp_int(
+                    MathHelper.ceiling_float_int((float)absorptionPoints / (float)HEALTH_PER_STEP),
+                    0,
+                    STEPS_PER_HEART
+            )];
+            this.bind(hearts);
+            this.drawHeartAt(x, y, heartStage, 6);
+        }
+    }
+
+    private int getCompactRegenerationHeartIndex(int health) {
+        if (health <= 0) {
+            return -1;
+        }
+
+        int visibleHeartCount = MathHelper.ceiling_float_int(
+                (float)health / (float)(HEALTH_PER_STEP * STEPS_PER_HEART)
         );
-        this.drawHeartAt(x, y, heartStageImage, row);
-        GL11.glTexEnvi(GL11.GL_TEXTURE_ENV, GL11.GL_TEXTURE_ENV_MODE, GL11.GL_MODULATE);
+        int topLayerStart = (visibleHeartCount - 1) / 10 * 10;
+        int topLayerSize = visibleHeartCount - topLayerStart;
+        return topLayerStart + this.mc.ingameGUI.getUpdateCounter() % Math.max(1, topLayerSize);
+    }
+
+    private int getCompactHeartColor(int heartIndex, boolean overlapping) {
+        if (overlapping) {
+            int overlayColor = this.getConfiguredTierHeartColor(heartIndex);
+            if (overlayColor != HeartColorData.NO_TINT) {
+                return overlayColor;
+            }
+        }
+        return this.getStoredOrTierHeartColor(heartIndex);
+    }
+
+    private int getStoredOrTierHeartColor(int heartIndex) {
+        int storedColor = this.getStoredHeartColor(heartIndex);
+        if (storedColor != NO_STORED_HEART_COLOR) {
+            return storedColor;
+        }
+        return this.getConfiguredTierHeartColor(heartIndex);
+    }
+
+    private void drawHeartBackground(int x, int y, int u, int v, int color) {
+        if (color == HeartColorData.NO_TINT) {
+            this.bind(icons);
+            GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
+            this.drawTexturedModalRect(x, y, u, v, 9, 9);
+            return;
+        }
+
+        HeartTintRenderer.renderTintedHudShape(
+                this.mc.getTextureManager(),
+                VANILLA_ICONS,
+                x,
+                y,
+                u,
+                v,
+                9,
+                9,
+                this.zLevel,
+                color
+        );
+    }
+
+    private void drawHeartWithColor(int x, int y, int heartStageImage, int row, int color) {
+        if (color == HeartColorData.NO_TINT) {
+            this.bind(hearts);
+            GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
+            this.drawHeartAt(x, y, heartStageImage, row);
+            return;
+        }
+
+        HeartTintRenderer.renderHudIcon(
+                this.mc.getTextureManager(),
+                hearts,
+                x,
+                y,
+                heartStageImage,
+                row * 9,
+                9,
+                9,
+                this.zLevel,
+                color
+        );
         GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
+    }
+
+    private int getConfiguredTierHeartColor(int heartIndex) {
+        if (!Config.HEART_COLOR_TIERS_ENABLED || heartIndex < 0
+                || Config.HEART_COLOR_TIER_THRESHOLDS == null
+                || Config.HEART_COLOR_TIER_COLORS == null) {
+            return HeartColorData.NO_TINT;
+        }
+
+        int tierCount = Math.min(
+                Config.HEART_COLOR_TIER_THRESHOLDS.length,
+                Config.HEART_COLOR_TIER_COLORS.length
+        );
+        int color = HeartColorData.NO_TINT;
+        for (int i = 0; i < tierCount; ++i) {
+            if (Config.HEART_COLOR_TIER_THRESHOLDS[i] > heartIndex) {
+                break;
+            }
+            color = Config.HEART_COLOR_TIER_COLORS[i] & 0xFFFFFF;
+        }
+        return color;
+    }
+
+    private int getStoredHeartColor(int heartIndex) {
+        if (this.mc.thePlayer == null || heartIndex < 0) {
+            return NO_STORED_HEART_COLOR;
+        }
+        ExtendedPlayerProperties properties = ExtendedPlayerProperties.get(this.mc.thePlayer);
+        if (properties == null) {
+            return NO_STORED_HEART_COLOR;
+        }
+        int baseHeartCount = Math.max(0, Config.STARTING_HEARTS);
+        return properties.getHeartCrystalColorForBonusVisualIndex(heartIndex - baseHeartCount);
     }
 
     public void drawHeartAt(int x, int y, int heartStageImage, int row) {

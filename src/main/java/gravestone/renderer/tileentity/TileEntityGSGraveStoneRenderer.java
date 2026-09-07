@@ -12,6 +12,7 @@ import gravestone.models.block.ModelGraveStone;
 import gravestone.models.block.graves.ModelCatStatueGraveStone;
 import gravestone.models.block.graves.ModelCrossGraveStone;
 import gravestone.models.block.graves.ModelDogStatueGraveStone;
+import gravestone.models.block.graves.ModelFerretStatueGraveStone;
 import gravestone.models.block.graves.ModelHorisontalPlateGraveStone;
 import gravestone.models.block.graves.ModelHorseGraveStone;
 import gravestone.models.block.graves.ModelSwordGrave;
@@ -60,6 +61,7 @@ public class TileEntityGSGraveStoneRenderer extends TileEntityGSRenderer {
    public static ModelGraveStone cross = new ModelCrossGraveStone();
    public static ModelGraveStone horisontalPlate = new ModelHorisontalPlateGraveStone();
    public static ModelGraveStone dogStatue = new ModelDogStatueGraveStone();
+   public static ModelGraveStone ferretStatue = new ModelFerretStatueGraveStone();
    public static ModelGraveStone catStatue = new ModelCatStatueGraveStone();
    public static ModelGraveStone horseStatue = new ModelHorseGraveStone();
    public static ModelGraveStone swordGrave = new ModelSwordGrave();
@@ -87,7 +89,9 @@ public class TileEntityGSGraveStoneRenderer extends TileEntityGSRenderer {
 
       IIcon materialIcon = graveType == EnumGraves.SWORD ? null : getMaterialIcon(tileEntity);
       ResourceLocation materialTexture = materialIcon == null ? null : GraveStoneMaterialTexture.getTexture(materialIcon);
-      ModelGraveStone model = MODELS_MAP.get(graveType);
+      ModelGraveStone model = tileEntity.isFerretStatue()
+              ? ferretStatue
+              : MODELS_MAP.get(graveType);
       if (materialTexture == null && graveType != EnumGraves.SWORD) {
          this.bindTextureByName(graveType.getTexture());
       } else if (materialTexture != null) {

@@ -22,46 +22,6 @@ public final class EarthworksItems {
         }
     }
 
-    public static class ToolItem extends Item {
-        public ToolItem(String name, String iconName, int durability) {
-            setUnlocalizedName("earthworks.tool_" + name);
-            setTextureName(iconName);
-            setMaxDamage(durability);
-            setMaxStackSize(1);
-            setCreativeTab(EarthworksContent.CREATIVE_TAB);
-        }
-
-        @Override
-        public boolean onItemUse(
-                ItemStack stack,
-                EntityPlayer player,
-                World world,
-                int x,
-                int y,
-                int z,
-                int side,
-                float hitX,
-                float hitY,
-                float hitZ
-        ) {
-            if (!player.isSneaking()) {
-                return false;
-            }
-            Block block = world.getBlock(x, y, z);
-            if (!(block instanceof EarthworksBlockTypes.PatternBlock)) {
-                return false;
-            }
-            EarthworksBlockTypes.PatternBlock pattern = (EarthworksBlockTypes.PatternBlock) block;
-            if (!player.canPlayerEdit(x, y, z, side, stack)) {
-                return false;
-            }
-            Block target = pattern.getToolRotationTarget();
-            world.setBlock(x, y, z, target, 2, 3);
-            stack.damageItem(1, player);
-            return true;
-        }
-    }
-
     public static class MetadataBlockItem extends ItemBlock {
         private static final String[] VARIANTS = {"oak", "spruce", "birch", "jungle", "acacia", "dark_oak"};
 

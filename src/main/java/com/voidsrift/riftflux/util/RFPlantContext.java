@@ -61,7 +61,19 @@ public class RFPlantContext {
 
     /** True while ItemBlock or ItemDoublePlant is handling a placement. */
     public static boolean isItemBlockPlacementCall() {
-        return ITEM_BLOCK_PLACEMENT_DEPTH.get()[0] > 0;
+        // Placement validation is a rare boundary call. Stack inspection here
+        // is intentional: it covers ItemBlock subclasses/custom placement
+        // paths that do not enter the vanilla ItemBlock callback wrapper.
+        StackTraceElement[] stack = Thread.currentThread().getStackTrace();
+        for (int i = 3; i < stack.length; i++) {
+            String className = stack[i].getClassName();
+            if (className.startsWith("net.minecraft.item.ItemBlock")
+                    || className.endsWith(".ItemBlock")
+                    || className.contains("ItemBlock")) {
+                return true;
+            }
+        }
+        return false;
     }
 
     public static boolean hasNonAirSupportBelow(World world, int x, int y, int z) {

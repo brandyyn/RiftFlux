@@ -48,6 +48,17 @@ public abstract class MixinEntityRenderer_BlackNightFog {
     )
     private void riftflux$applyFinalFogOverride(float partialTicks, CallbackInfo ci) {
         WorldClient world = this.mc == null ? null : this.mc.theWorld;
+        if (this.mc != null && !this.cloudFog) {
+            float[] mistColor = com.voidsrift.riftflux.mist.MistRenderer.color(world, this.mc.renderViewEntity,
+                    partialTicks, this.fogColorRed, this.fogColorGreen, this.fogColorBlue);
+            if (mistColor != null) {
+                this.fogColorRed = mistColor[0];
+                this.fogColorGreen = mistColor[1];
+                this.fogColorBlue = mistColor[2];
+                riftflux$storeDistanceGradientFogColor(world, partialTicks);
+                return;
+            }
+        }
         if (this.mc != null
                 && this.mc.renderViewEntity instanceof EntityLivingBase
                 && !this.cloudFog) {
@@ -143,6 +154,11 @@ public abstract class MixinEntityRenderer_BlackNightFog {
             )
     )
     private void riftflux$applyFogClearColor(float red, float green, float blue, float alpha, float partialTicks) {
+        if (this.mc != null && !this.cloudFog && com.voidsrift.riftflux.mist.MistRenderer.density(
+                this.mc.theWorld, this.mc.renderViewEntity, partialTicks) > 0) {
+            GL11.glClearColor(red, green, blue, alpha);
+            return;
+        }
         float finalRed = red;
         float finalGreen = green;
         float finalBlue = blue;

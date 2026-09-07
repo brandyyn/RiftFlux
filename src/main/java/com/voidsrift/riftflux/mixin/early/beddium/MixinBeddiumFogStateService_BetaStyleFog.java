@@ -25,6 +25,10 @@ public abstract class MixinBeddiumFogStateService_BetaStyleFog {
         Minecraft mc = Minecraft.getMinecraft();
         WorldClient world = mc == null ? null : mc.theWorld;
         float partialTicks = 0.0F;
+        if (mc != null && com.voidsrift.riftflux.mist.MistRenderer.density(world, mc.renderViewEntity, partialTicks) > 0) {
+            // Keep the exponential Mist state established by EntityRenderer.
+            return;
+        }
         float[] fogTint = null;
         boolean processed = false;
         if (SunriseSkyTintHelper.shouldUseBetaStyleBiomeFog(world)) {
@@ -86,6 +90,7 @@ public abstract class MixinBeddiumFogStateService_BetaStyleFog {
         Minecraft mc = Minecraft.getMinecraft();
         WorldClient world = mc == null ? null : mc.theWorld;
         float partialTicks = 0.0F;
+        if (mc != null && com.voidsrift.riftflux.mist.MistRenderer.density(world, mc.renderViewEntity, partialTicks) > 0) return null;
         if (!SunriseSkyTintHelper.shouldUseDenseFogDistance(world, partialTicks)
                 || mc == null
                 || !(mc.renderViewEntity instanceof EntityLivingBase)) {

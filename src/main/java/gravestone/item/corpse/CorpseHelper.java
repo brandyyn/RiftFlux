@@ -15,6 +15,7 @@ import net.minecraft.entity.EntityList;
 import net.minecraft.entity.EntityLiving;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.passive.EntityHorse;
+import net.minecraft.entity.passive.EntityTameable;
 import net.minecraft.entity.passive.EntityVillager;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
@@ -140,6 +141,7 @@ public abstract class CorpseHelper {
       }
 
       EntityLivingBase pet = (EntityLivingBase)restored;
+      restoreTameableOwnership(pet, entityData);
       pet.isDead = false;
       pet.deathTime = 0;
       pet.hurtTime = 0;
@@ -177,6 +179,24 @@ public abstract class CorpseHelper {
          }
       }
       return true;
+   }
+
+   /**
+    * EntityTameable normally restores this from OwnerUUID, but altar revival can
+    * construct the entity through another registry path before the tameable NBT
+    * hook runs. Reapply the saved owner before spawning so death graves and the
+    * pet roster still see the revived pet as owned.
+    */
+   private static void restoreTameableOwnership(EntityLivingBase entity, NBTTagCompound entityData) {
+      if (!(entity instanceof EntityTameable) || entityData == null) {
+         return;
+      }
+      String ownerUuid = entityData.getString("OwnerUUID");
+      if (ownerUuid != null && ownerUuid.length() != 0) {
+         EntityTameable tameable = (EntityTameable)entity;
+         tameable.func_152115_b(ownerUuid);
+         tameable.setTamed(true);
+      }
    }
 
    public static boolean isVillagerCorpse(ItemStack corpse) {

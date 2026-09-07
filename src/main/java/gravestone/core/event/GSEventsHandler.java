@@ -27,6 +27,7 @@ import net.minecraft.entity.monster.EntityZombie;
 import net.minecraft.entity.passive.EntityVillager;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
+import net.minecraft.item.Item;
 import net.minecraftforge.event.entity.EntityJoinWorldEvent;
 import net.minecraftforge.event.entity.living.LivingDeathEvent;
 import net.minecraftforge.event.entity.living.LivingDropsEvent;
@@ -89,6 +90,24 @@ public class GSEventsHandler {
       if (FMLCommonHandler.instance().getEffectiveSide().isServer()
             && CorpseHelper.wasCaptured(event.entityLiving)) {
          event.drops.clear();
+      }
+   }
+
+   /** Witching Gadgets adds its wolf-pelt subtype to every EntityWolf subclass. */
+   @SubscribeEvent(priority = EventPriority.LOWEST)
+   public void removeWolfPeltFromFerrets(LivingDropsEvent event) {
+      if (FMLCommonHandler.instance().getEffectiveSide().isServer()
+            && event.entityLiving instanceof com.voidsrift.riftflux.ferrets.EntityFerret) {
+         Item wolfMaterial = (Item)Item.itemRegistry.getObject("witchinggadgets:WG_Material");
+         if (wolfMaterial != null) {
+            for (int index = event.drops.size() - 1; index >= 0; --index) {
+               EntityItem drop = event.drops.get(index);
+               ItemStack stack = drop == null ? null : drop.getEntityItem();
+               if (stack != null && stack.getItem() == wolfMaterial && stack.getItemDamage() == 6) {
+                  event.drops.remove(index);
+               }
+            }
+         }
       }
    }
 

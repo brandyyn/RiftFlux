@@ -21,6 +21,7 @@ package tk.nukeduck.hearts.block;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import java.util.ArrayList;
 import java.util.Random;
 import net.minecraft.block.Block;
 import net.minecraft.block.ITileEntityProvider;
@@ -29,12 +30,15 @@ import net.minecraft.client.renderer.texture.IIconRegister;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.init.Items;
+import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.MathHelper;
+import net.minecraft.util.MovingObjectPosition;
 import net.minecraft.world.IBlockAccess;
 import net.minecraft.world.World;
 import net.minecraftforge.common.util.ForgeDirection;
+import tk.nukeduck.hearts.HeartColorData;
 import tk.nukeduck.hearts.HeartCrystal;
 import tk.nukeduck.hearts.block.TileEntityHeartLantern;
 import tk.nukeduck.hearts.network.ClientProxy;
@@ -56,6 +60,9 @@ implements ITileEntityProvider {
     }
 
     public boolean onBlockActivated(World world, int x, int y, int z, EntityPlayer player, int p_149727_6_, float p_149727_7_, float p_149727_8_, float p_149727_9_) {
+        if (tk.nukeduck.hearts.HeartColorInteraction.applyToBlock(world, x, y, z, player)) {
+            return true;
+        }
         TileEntity tileEntity = world.getTileEntity(x, y, z);
         if (!(tileEntity instanceof TileEntityHeartLantern)) {
             return false;
@@ -120,6 +127,56 @@ implements ITileEntityProvider {
     public void onBlockPlacedBy(World p_149689_1_, int p_149689_2_, int p_149689_3_, int p_149689_4_, EntityLivingBase p_149689_5_, ItemStack p_149689_6_) {
         int l = MathHelper.floor_double((double)((double)(p_149689_5_.rotationYaw * 4.0f / 360.0f) + 0.5)) & 3;
         p_149689_1_.setBlockMetadataWithNotify(p_149689_2_, p_149689_3_, p_149689_4_, p_149689_1_.getBlockMetadata(p_149689_2_, p_149689_3_, p_149689_4_) + l, 2);
+        TileEntity tileEntity = p_149689_1_.getTileEntity(p_149689_2_, p_149689_3_, p_149689_4_);
+        if (this == HeartsBlocks.lantern && tileEntity != null && tileEntity.getClass() == TileEntityHeartLantern.class) {
+            ((TileEntityHeartLantern)tileEntity).setHeartColor(HeartColorData.getColor(p_149689_6_));
+            tileEntity.markDirty();
+            p_149689_1_.markBlockForUpdate(p_149689_2_, p_149689_3_, p_149689_4_);
+        }
+    }
+
+    @Override
+    public ItemStack getPickBlock(MovingObjectPosition target, World world, int x, int y, int z,
+            EntityPlayer player) {
+        return this.getColoredStack(world, x, y, z);
+    }
+
+    @Override
+    @Deprecated
+    public ItemStack getPickBlock(MovingObjectPosition target, World world, int x, int y, int z) {
+        return this.getColoredStack(world, x, y, z);
+    }
+
+    @Override
+    public ArrayList<ItemStack> getDrops(World world, int x, int y, int z, int metadata, int fortune) {
+        ArrayList<ItemStack> drops = super.getDrops(world, x, y, z, metadata, fortune);
+        TileEntity tileEntity = world.getTileEntity(x, y, z);
+        if (this == HeartsBlocks.lantern && tileEntity != null && tileEntity.getClass() == TileEntityHeartLantern.class) {
+            int color = ((TileEntityHeartLantern)tileEntity).getHeartColor();
+            for (ItemStack drop : drops) {
+                if (drop != null && drop.getItem() == Item.getItemFromBlock(this)) {
+                    HeartColorData.setColor(drop, color);
+                    break;
+                }
+            }
+        }
+        return drops;
+    }
+
+    @Override
+    public boolean removedByPlayer(World world, EntityPlayer player, int x, int y, int z, boolean willHarvest) {
+        if (willHarvest) {
+            return true;
+        }
+        return super.removedByPlayer(world, player, x, y, z, willHarvest);
+    }
+
+    @Override
+    public void harvestBlock(World world, EntityPlayer player, int x, int y, int z, int metadata) {
+        super.harvestBlock(world, player, x, y, z, metadata);
+        if (!world.isRemote) {
+            world.setBlockToAir(x, y, z);
+        }
     }
 
     public boolean canPlaceBlockOnSide(World world, int x, int y, int z, int side) {
@@ -168,5 +225,18 @@ implements ITileEntityProvider {
 
     public TileEntity createNewTileEntity(World p_149915_1_, int p_149915_2_) {
         return new TileEntityHeartLantern();
+    }
+
+    private ItemStack getColoredStack(World world, int x, int y, int z) {
+        Item item = Item.getItemFromBlock(this);
+        if (item == null) {
+            return null;
+        }
+        ItemStack stack = new ItemStack(item, 1, this.damageDropped(world.getBlockMetadata(x, y, z)));
+        TileEntity tileEntity = world.getTileEntity(x, y, z);
+        if (tileEntity instanceof TileEntityHeartLantern) {
+            HeartColorData.setColor(stack, ((TileEntityHeartLantern)tileEntity).getHeartColor());
+        }
+        return stack;
     }
 }

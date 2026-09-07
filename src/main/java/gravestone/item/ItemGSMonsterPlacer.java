@@ -32,13 +32,11 @@ public class ItemGSMonsterPlacer extends ItemMonsterPlacer {
    }
 
    public String getItemStackDisplayName(ItemStack p_77653_1_) {
-      String s = ("" + StatCollector.translateToLocal(this.getUnlocalizedName() + ".name")).trim();
       int metadata = p_77653_1_.getItemDamage();
       if (metadata >= 0 && metadata < eggs.length) {
-         s = s + " " + StatCollector.translateToLocal("entity.riftflux." + eggs[metadata] + ".name");
+         return StatCollector.translateToLocal("entity.riftflux." + eggs[metadata] + ".name") + " Spawn Egg";
       }
-
-      return s;
+      return "Spawn Egg";
    }
 
    public int getColorFromItemStack(ItemStack item, int colorID) {

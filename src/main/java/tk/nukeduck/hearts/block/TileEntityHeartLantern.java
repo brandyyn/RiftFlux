@@ -26,6 +26,7 @@ import net.minecraft.potion.PotionEffect;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.AxisAlignedBB;
 import tk.nukeduck.hearts.HeartCrystal;
+import tk.nukeduck.hearts.HeartColorData;
 import tk.nukeduck.hearts.HeartsConfig;
 
 public class TileEntityHeartLantern
@@ -42,6 +43,7 @@ extends TileEntity {
     private static final String AURA_EFFECT_DURATION_KEY = "Duration";
     float chargeLevel;
     public static final String CHARGE_KEY = "ChargeLevel";
+    private int heartColor = HeartColorData.NO_TINT;
     private final List<HeartsConfig.LanternAuraEffect> infusedAuraEffects = new ArrayList<HeartsConfig.LanternAuraEffect>();
 
     @Override
@@ -76,6 +78,9 @@ extends TileEntity {
     public void readFromNBT(NBTTagCompound compound) {
         super.readFromNBT(compound);
         this.chargeLevel = compound.getFloat(CHARGE_KEY);
+        this.heartColor = compound.hasKey(HeartColorData.COLOR_TAG, 3)
+                ? compound.getInteger(HeartColorData.COLOR_TAG) & 0xFFFFFF
+                : HeartColorData.NO_TINT;
         this.infusedAuraEffects.clear();
         NBTTagList effectList = compound.getTagList(AURA_EFFECTS_KEY, 10);
         for (int i = 0; i < effectList.tagCount(); ++i) {
@@ -96,6 +101,9 @@ extends TileEntity {
     public void writeToNBT(NBTTagCompound compound) {
         super.writeToNBT(compound);
         compound.setFloat(CHARGE_KEY, this.chargeLevel);
+        if (this.heartColor != HeartColorData.NO_TINT) {
+            compound.setInteger(HeartColorData.COLOR_TAG, this.heartColor);
+        }
         NBTTagList effectList = new NBTTagList();
         for (HeartsConfig.LanternAuraEffect effect : this.infusedAuraEffects) {
             if (effect == null) {
@@ -108,6 +116,16 @@ extends TileEntity {
             effectList.appendTag(effectTag);
         }
         compound.setTag(AURA_EFFECTS_KEY, effectList);
+    }
+
+    public int getHeartColor() {
+        return this.heartColor;
+    }
+
+    public void setHeartColor(int heartColor) {
+        this.heartColor = heartColor == HeartColorData.NO_TINT
+                ? HeartColorData.NO_TINT
+                : heartColor & 0xFFFFFF;
     }
 
     @Override

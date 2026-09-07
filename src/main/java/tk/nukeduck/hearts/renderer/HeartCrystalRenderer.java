@@ -17,25 +17,21 @@
  */
 package tk.nukeduck.hearts.renderer;
 
-import net.minecraft.block.Block;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.ItemRenderer;
 import net.minecraft.client.renderer.OpenGlHelper;
 import net.minecraft.client.renderer.Tessellator;
-import net.minecraft.client.renderer.entity.RenderItem;
-import net.minecraft.client.renderer.entity.RenderManager;
 import net.minecraft.client.renderer.texture.TextureManager;
 import net.minecraft.client.renderer.tileentity.TileEntitySpecialRenderer;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.item.EntityItem;
 import net.minecraft.item.ItemStack;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.IIcon;
 import net.minecraft.util.ResourceLocation;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL12;
-import net.minecraft.world.World;
+import tk.nukeduck.hearts.HeartColorData;
 import tk.nukeduck.hearts.HeartCrystal;
+import tk.nukeduck.hearts.block.TileEntityHeartLantern;
 import tk.nukeduck.hearts.block.TileEntityHeartCrystal;
 import tk.nukeduck.hearts.registry.HeartsBlocks;
 
@@ -51,8 +47,6 @@ extends TileEntitySpecialRenderer {
     private static final float FRAME_ITEM_HALF_WIDTH = 0.5f;
     private static final float FRAME_ITEM_BASE_Y = 0.25f;
     private static final float FRAME_ITEM_DEPTH = 0.0625f;
-    private static final float FRAME_ITEM_SPACING = 0.021875f;
-    private static final float FRAME_ITEM_RENDER_OFFSET_Z = (FRAME_ITEM_DEPTH + FRAME_ITEM_SPACING) * 0.5f;
     private static final float FRAME_ITEM_BOB_Y = 0.1f;
     private static final float MODERN_CRYSTAL_Y_OFFSET = 0.1125f;
     private static final float MODERN_CRYSTAL_Z_OFFSET = 0.03125f;
@@ -64,14 +58,11 @@ extends TileEntitySpecialRenderer {
     private static final float LANTERN_MODERN_CRYSTAL_Z_SCALE = 5.0f;
     protected static final ResourceLocation oldTexture = new ResourceLocation("hearts", "textures/models/heart_crystal.png");
     private static final ResourceLocation ENCHANTED_ITEM_GLINT = new ResourceLocation("textures/misc/enchanted_item_glint.png");
-    private final EntityItem item;
     private final ItemStack crystalStack;
     private final ModelHeart model;
 
     public HeartCrystalRenderer() {
-        this.item = new EntityItem((World)Minecraft.getMinecraft().theWorld, 0.0, 0.0, 0.0, new ItemStack((Block)HeartsBlocks.crystal));
-        this.item.hoverStart = 0.0f;
-        this.crystalStack = new ItemStack((Block)HeartsBlocks.crystal);
+        this.crystalStack = new ItemStack(HeartsBlocks.crystal);
         this.model = new ModelHeart();
     }
 
@@ -95,8 +86,9 @@ extends TileEntitySpecialRenderer {
         GL11.glRotatef((float)this.getRotation(tileentity, partialTicks), (float)0.0f, (float)1.0f, (float)0.0f);
         GL11.glTranslatef((float)0.0f, (float)0.0f, (float)MODERN_CRYSTAL_Z_OFFSET);
         GL11.glScalef((float)MODERN_CRYSTAL_XY_SCALE, (float)MODERN_CRYSTAL_XY_SCALE, (float)MODERN_CRYSTAL_Z_SCALE);
-        this.renderModernCrystalGeometry(this.crystalStack, FRAME_ITEM_DEPTH * 0.5f);
+        this.renderModernCrystalGeometry(this.getTileRenderStack(tileentity), FRAME_ITEM_DEPTH * 0.5f);
         GL11.glPopMatrix();
+        GL11.glColor4f(1.0f, 1.0f, 1.0f, 1.0f);
     }
 
     protected void renderModernCrystalInLantern(TileEntity tileentity, float partialTicks) {
@@ -104,7 +96,7 @@ extends TileEntitySpecialRenderer {
         GL11.glTranslatef((float)0.0f, (float)LANTERN_MODERN_CRYSTAL_Y_OFFSET, (float)LANTERN_MODERN_CRYSTAL_Z_OFFSET);
         GL11.glRotatef((float)this.getRotation(tileentity, partialTicks), (float)0.0f, (float)1.0f, (float)0.0f);
         GL11.glScalef((float)LANTERN_MODERN_CRYSTAL_XY_SCALE, (float)LANTERN_MODERN_CRYSTAL_XY_SCALE, (float)LANTERN_MODERN_CRYSTAL_Z_SCALE);
-        this.renderModernCrystalGeometry(this.crystalStack, FRAME_ITEM_DEPTH * 0.5f);
+        this.renderModernCrystalGeometry(this.getTileRenderStack(tileentity), FRAME_ITEM_DEPTH * 0.5f);
         GL11.glPopMatrix();
     }
 
@@ -117,39 +109,10 @@ extends TileEntitySpecialRenderer {
         GL11.glScaled((double)0.4, (double)0.4, (double)0.4);
         GL11.glRotatef((float)180.0f, (float)0.0f, (float)0.0f, (float)1.0f);
         GL11.glRotatef((float)this.getRotation(tileentity, partialTicks), (float)0.0f, (float)1.0f, (float)0.0f);
-        this.renderOldCrystalGeometry();
+        this.renderOldCrystalGeometry(this.getTileHeartColor(tileentity), 0.5f);
         GL11.glDisable((int)3042);
         GL11.glPopMatrix();
-    }
-
-    public void renderCrystalItemModel(ItemStack stack, float rotation) {
-        if (HeartCrystal.config.getOldModel()) {
-            this.renderOldCrystalItem(rotation);
-            return;
-        }
-        GL11.glPushMatrix();
-        GL11.glRotatef((float)rotation, (float)0.0f, (float)1.0f, (float)0.0f);
-        GL11.glTranslatef((float)0.0f, (float)0.0f, (float)MODERN_CRYSTAL_Z_OFFSET);
-        GL11.glScalef((float)MODERN_CRYSTAL_XY_SCALE, (float)MODERN_CRYSTAL_XY_SCALE, (float)MODERN_CRYSTAL_Z_SCALE);
-        this.renderModernCrystalItem(stack);
-        GL11.glPopMatrix();
-    }
-
-    public void renderLanternCrystalItem(float rotation) {
-        if (HeartCrystal.config.getOldModel()) {
-            this.renderOldLanternCrystalItem(rotation);
-            return;
-        }
-        GL11.glPushMatrix();
-        GL11.glTranslatef((float)0.0f, (float)LANTERN_MODERN_CRYSTAL_Y_OFFSET, (float)LANTERN_MODERN_CRYSTAL_Z_OFFSET);
-        GL11.glRotatef((float)rotation, (float)0.0f, (float)1.0f, (float)0.0f);
-        GL11.glScalef((float)LANTERN_MODERN_CRYSTAL_XY_SCALE, (float)LANTERN_MODERN_CRYSTAL_XY_SCALE, (float)LANTERN_MODERN_CRYSTAL_Z_SCALE);
-        this.renderModernCrystalGeometry(this.crystalStack, FRAME_ITEM_DEPTH * 0.5f);
-        GL11.glPopMatrix();
-    }
-
-    public float getItemRotation() {
-        return (float)(Minecraft.getSystemTime() / 20L % 360L);
+        GL11.glColor4f(1.0f, 1.0f, 1.0f, 1.0f);
     }
 
     private void renderOldCrystal(TileEntity tileentity, double x, double y, double z, float partialTicks) {
@@ -163,53 +126,10 @@ extends TileEntitySpecialRenderer {
         }
         GL11.glRotatef((float)180.0f, (float)0.0f, (float)0.0f, (float)1.0f);
         GL11.glRotatef((float)this.getRotation(tileentity, partialTicks), (float)0.0f, (float)1.0f, (float)0.0f);
-        this.renderOldCrystalGeometry();
+        this.renderOldCrystalGeometry(this.getTileHeartColor(tileentity), 0.5f);
         GL11.glDisable((int)3042);
         GL11.glPopMatrix();
-    }
-
-    private void renderOldCrystalItem(float rotation) {
-        GL11.glPushMatrix();
-        GL11.glEnable((int)3042);
-        GL11.glBlendFunc((int)770, (int)771);
-        GL11.glColor4f((float)1.0f, (float)1.0f, (float)1.0f, (float)0.5f);
-        GL11.glTranslatef((float)0.0f, (float)0.6f, (float)0.0f);
-        GL11.glRotatef((float)180.0f, (float)0.0f, (float)0.0f, (float)1.0f);
-        GL11.glRotatef((float)rotation, (float)0.0f, (float)1.0f, (float)0.0f);
-        this.renderOldCrystalGeometry();
-        GL11.glDisable((int)3042);
-        GL11.glPopMatrix();
-    }
-
-    private void renderOldLanternCrystalItem(float rotation) {
-        GL11.glPushMatrix();
-        GL11.glEnable((int)3042);
-        GL11.glBlendFunc((int)770, (int)771);
-        GL11.glColor4f((float)1.0f, (float)1.0f, (float)1.0f, (float)0.5f);
-        GL11.glTranslated((double)0.0, (double)-0.85, (double)0.0);
-        GL11.glScaled((double)0.4, (double)0.4, (double)0.4);
-        GL11.glRotatef((float)180.0f, (float)0.0f, (float)0.0f, (float)1.0f);
-        GL11.glRotatef((float)rotation, (float)0.0f, (float)1.0f, (float)0.0f);
-        this.renderOldCrystalGeometry();
-        GL11.glDisable((int)3042);
-        GL11.glPopMatrix();
-    }
-
-    private void renderModernCrystalItem(ItemStack stack) {
-        ItemStack renderStack = this.getRenderStack(stack).copy();
-        renderStack.stackSize = 1;
-        this.item.setEntityItemStack(renderStack);
-        boolean disableCull = !Minecraft.getMinecraft().gameSettings.fancyGraphics;
-        if (disableCull) {
-            GL11.glDisable((int)2884);
-        }
-        boolean previousRenderInFrame = RenderItem.renderInFrame;
-        RenderItem.renderInFrame = true;
-        RenderManager.instance.renderEntityWithPosYaw((Entity)this.item, 0.0, 0.0, 0.0, 0.0f, 0.0f);
-        RenderItem.renderInFrame = previousRenderInFrame;
-        if (disableCull) {
-            GL11.glEnable((int)2884);
-        }
+        GL11.glColor4f(1.0f, 1.0f, 1.0f, 1.0f);
     }
 
     private void renderModernCrystalGeometry(ItemStack stack, float zOffset) {
@@ -222,20 +142,37 @@ extends TileEntitySpecialRenderer {
             return;
         }
         TextureManager textureManager = Minecraft.getMinecraft().getTextureManager();
-        textureManager.bindTexture(textureManager.getResourceLocation(renderStack.getItemSpriteNumber()));
-        int color = renderStack.getItem().getColorFromItemStack(renderStack, 0);
-        float red = (float)(color >> 16 & 255) / 255.0f;
-        float green = (float)(color >> 8 & 255) / 255.0f;
-        float blue = (float)(color & 255) / 255.0f;
+        ResourceLocation itemTexture = textureManager.getResourceLocation(renderStack.getItemSpriteNumber());
+        textureManager.bindTexture(itemTexture);
+        int heartColor = HeartColorData.getColor(renderStack);
         GL11.glPushMatrix();
         GL11.glEnable((int)GL12.GL_RESCALE_NORMAL);
-        GL11.glColor4f((float)red, (float)green, (float)blue, (float)1.0f);
         GL11.glTranslatef((float)0.0f, (float)FRAME_ITEM_BOB_Y, (float)0.0f);
         GL11.glScalef((float)FRAME_ITEM_SCALE, (float)FRAME_ITEM_SCALE, (float)FRAME_ITEM_SCALE);
         GL11.glTranslatef((float)0.0f, (float)FRAME_ITEM_Y_OFFSET, (float)0.0f);
         GL11.glRotatef((float)180.0f, (float)0.0f, (float)1.0f, (float)0.0f);
         GL11.glTranslatef((float)(0.0f - FRAME_ITEM_HALF_WIDTH), (float)(0.0f - FRAME_ITEM_BASE_Y), (float)zOffset);
-        ItemRenderer.renderItemIn2D((Tessellator)Tessellator.instance, (float)icon.getMaxU(), (float)icon.getMinV(), (float)icon.getMinU(), (float)icon.getMaxV(), (int)icon.getIconWidth(), (int)icon.getIconHeight(), (float)FRAME_ITEM_DEPTH);
+        if (heartColor == HeartColorData.NO_TINT) {
+            GL11.glColor4f(1.0f, 1.0f, 1.0f, 1.0f);
+            ItemRenderer.renderItemIn2D(
+                    (Tessellator)Tessellator.instance,
+                    (float)icon.getMaxU(),
+                    (float)icon.getMinV(),
+                    (float)icon.getMinU(),
+                    (float)icon.getMaxV(),
+                    (int)icon.getIconWidth(),
+                    (int)icon.getIconHeight(),
+                    (float)FRAME_ITEM_DEPTH
+            );
+        } else {
+            HeartTintRenderer.renderItemIn2D(
+                    textureManager,
+                    itemTexture,
+                    icon,
+                    heartColor,
+                    FRAME_ITEM_DEPTH
+            );
+        }
         if (this.shouldRenderEnchantmentGlint()) {
             this.renderModernCrystalGlint(textureManager);
         }
@@ -271,9 +208,14 @@ extends TileEntitySpecialRenderer {
         GL11.glMatrixMode(GL11.GL_MODELVIEW);
     }
 
-    private void renderOldCrystalGeometry() {
+    private void renderOldCrystalGeometry(int color, float alpha) {
         this.bindOldCrystalTexture();
-        this.model.render(null, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0625f);
+        if (color == HeartColorData.NO_TINT) {
+            GL11.glColor4f(1.0f, 1.0f, 1.0f, alpha);
+            this.model.render(null, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0625f);
+        } else {
+            this.renderOldHeartTint(color, alpha);
+        }
         if (!this.shouldRenderEnchantmentGlint()) {
             return;
         }
@@ -289,6 +231,16 @@ extends TileEntitySpecialRenderer {
         this.renderOldGlintPass(10.0f, 4873L, -1.0f);
         GL11.glMatrixMode(GL11.GL_MODELVIEW);
         GL11.glPopAttrib();
+    }
+
+    private void renderOldHeartTint(int color, float alpha) {
+        HeartTintRenderer.renderModel(
+                Minecraft.getMinecraft().getTextureManager(),
+                oldTexture,
+                this.model,
+                color,
+                alpha
+        );
     }
 
     private void renderOldGlintPass(float rotation, long period, float direction) {
@@ -311,6 +263,26 @@ extends TileEntitySpecialRenderer {
 
     private ItemStack getRenderStack(ItemStack stack) {
         return stack != null ? stack : this.crystalStack;
+    }
+
+    private ItemStack getTileRenderStack(TileEntity tileEntity) {
+        return this.getCrystalStackForColor(this.getTileHeartColor(tileEntity));
+    }
+
+    private ItemStack getCrystalStackForColor(int color) {
+        ItemStack stack = this.crystalStack.copy();
+        HeartColorData.setColor(stack, color);
+        return stack;
+    }
+
+    private int getTileHeartColor(TileEntity tileEntity) {
+        if (tileEntity instanceof TileEntityHeartCrystal) {
+            return ((TileEntityHeartCrystal)tileEntity).getHeartColor();
+        }
+        if (tileEntity instanceof TileEntityHeartLantern) {
+            return ((TileEntityHeartLantern)tileEntity).getHeartColor();
+        }
+        return HeartColorData.NO_TINT;
     }
 
     private void bindOldCrystalTexture() {

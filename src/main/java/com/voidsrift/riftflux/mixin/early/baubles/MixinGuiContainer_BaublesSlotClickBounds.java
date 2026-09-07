@@ -8,6 +8,7 @@ import com.voidsrift.riftflux.baubles.BaublesInventoryBridge;
 import com.voidsrift.riftflux.baubles.BaublesInventoryLayout;
 import com.voidsrift.riftflux.baubles.BaubleSlotDisplayNames;
 import com.voidsrift.riftflux.baubles.BaubleSlotCompatibility;
+import com.voidsrift.riftflux.baubles.CreativeBaubleSlotResolver;
 import com.voidsrift.riftflux.baubles.RiftFluxBaubleSlot;
 import com.voidsrift.riftflux.mixin.accessor.GuiContainerAccessor;
 import com.voidsrift.riftflux.mixin.accessor.GuiScreenAccessor;
@@ -299,7 +300,7 @@ public abstract class MixinGuiContainer_BaublesSlotClickBounds {
                 continue;
             }
             Slot creativeSlot = (Slot) value;
-            RiftFluxBaubleSlot sourceSlot = rf$getCreativeSourceBaubleSlot(gui, creativeSlot, displayedIndex);
+            RiftFluxBaubleSlot sourceSlot = CreativeBaubleSlotResolver.resolve(creativeSlot);
             if (sourceSlot == null) {
                 continue;
             }
@@ -327,8 +328,7 @@ public abstract class MixinGuiContainer_BaublesSlotClickBounds {
                     continue;
                 }
                 Slot displayed = (Slot) value;
-                RiftFluxBaubleSlot source = rf$getCreativeSourceBaubleSlot(
-                        gui, displayed, displayedIndex);
+                RiftFluxBaubleSlot source = CreativeBaubleSlotResolver.resolve(displayed);
                 if (source != null && rf$isInsideSlot(displayed, guiLeft, guiTop, mouseX, mouseY)) {
                     return source;
                 }
@@ -398,7 +398,7 @@ public abstract class MixinGuiContainer_BaublesSlotClickBounds {
                 continue;
             }
             Slot creativeSlot = (Slot) value;
-            if (rf$getCreativeSourceBaubleSlot(gui, creativeSlot, displayedIndex) == null) {
+            if (CreativeBaubleSlotResolver.resolve(creativeSlot) == null) {
                 continue;
             }
             int left = guiLeft + creativeSlot.xDisplayPosition;
@@ -409,24 +409,6 @@ public abstract class MixinGuiContainer_BaublesSlotClickBounds {
             }
         }
         return false;
-    }
-
-    /** Resolves a Creative inventory-tab wrapper to its canonical source slot. */
-    @Unique
-    private RiftFluxBaubleSlot rf$getCreativeSourceBaubleSlot(GuiContainer gui, Slot displayed,
-                                                               int displayedIndex) {
-        if (displayed instanceof RiftFluxBaubleSlot) {
-            return (RiftFluxBaubleSlot) displayed;
-        }
-        EntityPlayer player = Minecraft.getMinecraft().thePlayer;
-        if (player == null || player.inventoryContainer == null
-                || displayedIndex < 0
-                || displayedIndex >= player.inventoryContainer.inventorySlots.size()) {
-            return null;
-        }
-        Object source = player.inventoryContainer.inventorySlots.get(displayedIndex);
-        return source instanceof RiftFluxBaubleSlot
-                ? (RiftFluxBaubleSlot) source : null;
     }
 
     @Unique

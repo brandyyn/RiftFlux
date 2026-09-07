@@ -53,6 +53,11 @@ public abstract class MixinBlockDoublePlant_AnySupport {
             return;
         }
 
+        if (!RFPlantContext.isPlayerPlaced(world, x, y, z)
+                && !RFPlantContext.isItemBlockPlacementCall()) {
+            return;
+        }
+
         Block self = (Block) (Object) this;
         int meta = world.getBlockMetadata(x, y, z);
         boolean topHalf = (meta & 8) != 0;

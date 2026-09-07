@@ -17,7 +17,12 @@ public final class HudHealthRowHelper {
         }
 
         if (Config.HEARTS_ENABLED && Config.HEART_COLOR_TIERS_ENABLED) {
-            return 1;
+            int configuredRows = Math.max(1, Config.HEART_COLOR_OVERLAY_ROWS);
+            int maxHealth = getHudMaxHealth(player);
+            int absorption = MathHelper.ceiling_float_int(player.getAbsorptionAmount());
+            float healthPerRow = 40.0F;
+            int healthRows = MathHelper.ceiling_float_int((maxHealth + absorption) / healthPerRow);
+            return Math.max(1, Math.min(configuredRows, healthRows));
         }
 
         int maxHealth = getHudMaxHealth(player);

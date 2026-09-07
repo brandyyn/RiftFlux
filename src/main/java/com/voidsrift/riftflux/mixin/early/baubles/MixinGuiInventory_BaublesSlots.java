@@ -48,18 +48,12 @@ public abstract class MixinGuiInventory_BaublesSlots {
             return;
         }
 
-        int desiredGridTop = BaublesInventoryLayout.getGridTopOnScreen(
-                ((GuiScreen) (Object) this).height,
-                slotCount
-        );
         GuiContainerAccessor guiAccessor = (GuiContainerAccessor) (Object) this;
+        int guiLeft = guiAccessor.getGuiLeft();
         int guiTop = guiAccessor.getGuiTop();
-        int rowOffset = BaublesInventoryLayout.getRowOffset(slotCount);
-        int desiredActualTop = desiredGridTop + rowOffset * 18;
-        int minimumActualTop = guiTop + guiAccessor.getYSize() + 4;
-        int actualTop = Math.max(desiredActualTop, minimumActualTop);
-        int gridTop = actualTop - rowOffset * 18;
-        int guiCenterOffset = Math.max(0, (guiAccessor.getXSize() - 176) / 2);
+        GuiScreen screen = (GuiScreen) (Object) this;
+        int screenWidth = screen.width;
+        int screenHeight = screen.height;
         int order = 0;
         List slots = gui.inventorySlots.inventorySlots;
         for (Object value : slots) {
@@ -73,10 +67,10 @@ public abstract class MixinGuiInventory_BaublesSlots {
                 break;
             }
             Slot slot = (Slot) value;
-            slot.xDisplayPosition = BaublesInventoryLayout.getSlotX(order, slotCount) + guiCenterOffset;
-            slot.yDisplayPosition = gridTop - guiTop
-                    + (rowOffset
-                    + order / BaublesInventoryLayout.getColumns(slotCount)) * 18;
+            slot.xDisplayPosition = BaublesInventoryLayout.getSlotXOnScreen(
+                    screenWidth, order, slotCount) - guiLeft;
+            slot.yDisplayPosition = BaublesInventoryLayout.getSlotYOnScreen(
+                    screenHeight, order, slotCount) - guiTop;
             order++;
         }
         rf$lastBaubleLayoutVersion = BaublesInventoryLayout.getSlotLayoutVersion();

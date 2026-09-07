@@ -14,6 +14,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
+import it.unimi.dsi.fastutil.floats.FloatArrayList;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
 import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
@@ -112,6 +113,20 @@ public class ModConfig {
             "80=FBD78B",
             "90=03EFEC",
             "100=B7E7FD"
+    };
+    private static final String[] DEFAULT_HEART_CRYSTAL_GENERATION_COLOR_CHANCES = new String[]{
+            "BLUE=0.001",
+            "GREEN=0.001",
+            "PURPLE=0.001",
+            "ORANGE=0.001",
+            "YELLOW=0.001",
+            "CYAN=0.001",
+            "MAGENTA=0.001",
+            "WHITE=0.001",
+            "BLACK=0.001",
+            "GRAY=0.001",
+            "LIME=0.001",
+            "GOLD=0.001"
     };
 
     public static Configuration config;
@@ -398,6 +413,7 @@ public class ModConfig {
     // Zelda
     public static boolean zeldaHeartsEnabled;
     public static boolean zeldaHeartColorTiersEnabled;
+    public static int zeldaHeartColorOverlayRows;
     public static String[] zeldaHeartColorTierEntries;
     public static int[] zeldaHeartColorTierThresholds;
     public static int[] zeldaHeartColorTierColors;
@@ -1497,6 +1513,9 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
     public static boolean heartCrystalOldModel;
     public static boolean heartCrystalEnchantmentGlint;
     public static float heartCrystalHeartPetDropChance;
+    public static String[] heartCrystalGenerationColorChanceEntries;
+    public static int[] heartCrystalGenerationColors;
+    public static float[] heartCrystalGenerationColorChances;
     public static boolean heartLanternAuraEnabled;
     public static float heartLanternAuraRadius;
     public static String[] heartLanternAuraEffects;
@@ -2293,6 +2312,7 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
     }
 
     public static void syncConfig(){
+        com.voidsrift.riftflux.mist.MistConfig.load(config);
         syncServersideOptimizationsConfig();
         DiversityConfig.sync(config);
         syncDimensionTransitionConfig();
@@ -4683,7 +4703,17 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 "EnableHeartColorTiers",
                 "zelda",
                 true,
-                "If true, Zelda heart slots stay on one HUD row and filled or partial hearts change colour at configured visual-heart thresholds."
+                "If true, filled or partial hearts change colour at configured visual-heart thresholds. "
+                        + "HeartColorOverlayRows controls how many rows remain separate before later rows overlap."
+        );
+
+        zeldaHeartColorOverlayRows = config.getInt(
+                "HeartColorOverlayRows",
+                "zelda",
+                2,
+                1,
+                64,
+                "Number of ten-heart rows shown separately before later rows overlap them in the compact tier HUD."
         );
 
         zeldaHeartColorTierEntries = config.getStringList(
@@ -5671,13 +5701,16 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 MOB_SPAWNING_CATEGORY,
                 DEFAULT_MOB_SPAWN_WHITELIST,
                 "Natural mob spawn whitelist. RiftFlux mobs only spawn naturally when listed here; vanilla/other mod mobs listed here have their natural biome spawn entries overwritten per mob.\n"
-                        + "Format: mobname|spawnweight|min-max group size|dimension ids|biome types|biome names or ids\n"
+                        + "Format: mobname|spawnweight|min-max group size|dimension ids|biome types|biome names or ids|events|spawn ticks|min Y|max Y\n"
                         + "Spawn weight is relative to other entries in the same biome and creature type: higher = more common, lower = rarer. A whitelist entry with weight 0 is ignored.\n"
                         + "A biome name/id may override the entry weight with biome(weight), for example Jungle(60), Desert(40), Taiga(500). Higher per-biome weight = more common in that biome.\n"
                         + "Leave dimension ids empty for every dimension. Leave biome types and biome names/ids empty for every biome in the matched dimensions.\n"
                         + "Separate dimensions, biome types, or biome names/ids with commas. Biome types are Forge BiomeDictionary tags such as forest, magic, dry, river, swamp. The aliases ice and icy map to the snowy tag.\n"
                         + "Biome names/ids accept exact biome display names, numeric ids, id:123, name:Biome Name, or the special token wheatfield. Names are resolved to numeric biome ids once at startup; spawn checks do not perform string matching.\n"
                         + "Use the Forge 1.7.10 entity id for RiftFlux mobs, for example riftflux.BlackWidow or riftflux.quackling, to avoid matching another mod's entity with the same simple name. riftflux: still resolves as an alias.\n"
+                        + "Optional events (OR, comma separated): mist, day_mist, night_mist, fog, day_fog, night_fog, weather_fog, sun, moon, clear. Empty = any event.\n"
+                        + "Optional spawn ticks: start:end (start inclusive, end exclusive), night (13000:23000), or all (whole day). Wraps at midnight; equal ticks means no spawning. Empty = no per-mob time limit. Explicit time windows replace the global surface hostile time/daylight restriction; grace period, moon restrictions and block light rules still apply.\n"
+                        + "Optional min/max Y are inclusive, 0..255. Empty defaults to 0/255. All fields in one row must match; separate rows are alternatives.\n"
                         + "Structure and manual mob spawning are not configured here."
         );
         mobSpawnWhitelist = sanitizeMobSpawnRules(mobSpawnWhitelist);
@@ -7913,6 +7946,15 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 "Chance for a naturally generated Heart Crystal to also drop a Heart pet when broken.\n" +
                         "1.0 = 100%, 0.01 = 1%."
         );
+
+        heartCrystalGenerationColorChanceEntries = config.getStringList(
+                "GenerationColorChances",
+                "heartcrystal",
+                DEFAULT_HEART_CRYSTAL_GENERATION_COLOR_CHANCES,
+                "Alternate Heart Crystal colours for natural generation. Format: colour=chance, where colour accepts a name or RRGGBB and chance is 0.0-1.0. "
+                        + "Chances are cumulative probabilities; any remaining chance generates the normal red crystal."
+        );
+        parseHeartCrystalGenerationColorChances(heartCrystalGenerationColorChanceEntries);
 
         heartLanternAuraEnabled = config.getBoolean(
                 "HeartLanternAuraEnabled",
@@ -13216,6 +13258,50 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
 
         zeldaHeartColorTierThresholds = thresholds.toIntArray();
         zeldaHeartColorTierColors = colors.toIntArray();
+    }
+
+    private static void parseHeartCrystalGenerationColorChances(String[] entries) {
+        IntArrayList colors = new IntArrayList();
+        FloatArrayList chances = new FloatArrayList();
+        float totalChance = 0.0F;
+
+        if (entries != null) {
+            for (String raw : entries) {
+                if (raw == null) {
+                    continue;
+                }
+
+                int separator = raw.lastIndexOf('=');
+                if (separator <= 0 || separator >= raw.length() - 1) {
+                    continue;
+                }
+
+                Integer color = parseRgbColorOrNull(raw.substring(0, separator));
+                float chance;
+                try {
+                    chance = Float.parseFloat(raw.substring(separator + 1).trim());
+                } catch (NumberFormatException ignored) {
+                    continue;
+                }
+                if (color == null || Float.isNaN(chance) || Float.isInfinite(chance) || chance <= 0.0F) {
+                    continue;
+                }
+
+                chance = Math.min(1.0F, chance);
+                colors.add(color.intValue() & 0xFFFFFF);
+                chances.add(chance);
+                totalChance += chance;
+            }
+        }
+
+        if (totalChance > 1.0F) {
+            for (int i = 0; i < chances.size(); i++) {
+                chances.set(i, chances.getFloat(i) / totalChance);
+            }
+        }
+
+        heartCrystalGenerationColors = colors.toIntArray();
+        heartCrystalGenerationColorChances = chances.toFloatArray();
     }
 
     private static int parseToroHealthColor(String color, int fallback) {

@@ -12,21 +12,24 @@
  */
 package diversity.suppliers;
 
-import cpw.mods.fml.common.registry.EntityRegistry;
+import com.voidsrift.riftflux.entity.RiftFluxEntityRegistry;
 import cpw.mods.fml.common.registry.GameRegistry;
 import diversity.Diversity;
 import diversity.entity.EntityDart;
 import diversity.item.ItemBlowgun;
+import diversity.item.ItemDiversitySpawnEgg;
 import diversity.item.ItemSpear;
 import diversity.suppliers.EnumBlock;
 import net.minecraft.creativetab.CreativeTabs;
 import net.minecraft.init.Items;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemBucket;
+import net.minecraft.entity.EntityList;
 
 public enum EnumItem {
     blowgun(new ItemBlowgun().setUnlocalizedName("blowgun").setCreativeTab(CreativeTabs.tabCombat).setTextureName("diversity:blowgun")),
     dart(new Item().setUnlocalizedName("dart").setCreativeTab(CreativeTabs.tabCombat).setTextureName("diversity:dart"), EntityDart.class),
+    diversity_spawn_egg(new ItemDiversitySpawnEgg()),
     iron_spear(new ItemSpear(Item.ToolMaterial.IRON).setUnlocalizedName("iron_spear").setTextureName("diversity:iron_spear")),
     wooden_spear(new ItemSpear(Item.ToolMaterial.WOOD).setUnlocalizedName("wooden_spear").setTextureName("diversity:wooden_spear")),
     stone_spear(new ItemSpear(Item.ToolMaterial.STONE).setUnlocalizedName("stone_spear").setTextureName("diversity:stone_spear")),
@@ -51,12 +54,17 @@ public enum EnumItem {
         for (EnumItem item : EnumItem.values()) {
             GameRegistry.registerItem((Item)item.item, (String)item.name());
             if (item.entityClass != null) {
-                int id = EntityRegistry.findGlobalUniqueEntityId();
-                EntityRegistry.registerGlobalEntityID((Class)item.entityClass, (String)("diversity." + item.name()), (int)id);
-                EntityRegistry.registerModEntity((Class)item.entityClass, (String)("diversity." + item.name()), (int)id, (Object)Diversity.instance, (int)64, (int)1, (boolean)true);
+                RiftFluxEntityRegistry.registerModEntity(
+                        item.entityClass,
+                        "diversity." + item.name(),
+                        Diversity.instance,
+                        64,
+                        1,
+                        true
+                );
+                EntityList.stringToClassMapping.put("diversity." + item.name(), item.entityClass);
             }
             Diversity.proxy.registerItemRenderer(item);
         }
     }
 }
-

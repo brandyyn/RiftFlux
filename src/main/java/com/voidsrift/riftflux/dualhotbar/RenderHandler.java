@@ -671,11 +671,9 @@ public class RenderHandler {
 
         ScaledResolution res = ScaledResolutionCache.get(mc);
         int topY = res.getScaledHeight() - 72;
-        if (isHeldItemTooltipVisible(mc)) {
-            int tooltipTopY = getHeldItemTooltipTopY(mc, player);
-            if (tooltipTopY != Integer.MIN_VALUE) {
-                topY = Math.min(topY, tooltipTopY - 12);
-            }
+        int tooltipTopY = getHeldItemTooltipTopY(mc, player);
+        if (tooltipTopY != Integer.MIN_VALUE) {
+            topY = Math.min(topY, tooltipTopY - 12);
         }
         return topY;
     }
@@ -688,8 +686,22 @@ public class RenderHandler {
         return (float) topY + 4.0F;
     }
 
-    public static boolean isHeldItemTooltipVisible(Minecraft mc) {
-        return getRemainingHighlightTicks(mc) > 0;
+    public static void shiftRecordOverlayUp() {
+        Minecraft mc = Minecraft.getMinecraft();
+        GL11.glPushMatrix();
+        if (mc == null || mc.thePlayer == null) {
+            return;
+        }
+
+        int defaultY = ScaledResolutionCache.get(mc).getScaledHeight() - 48;
+        float targetY = getCenteredOverlayTranslateY(mc, mc.thePlayer, defaultY);
+        if (targetY != defaultY) {
+            GL11.glTranslatef(0.0F, targetY - defaultY, 0.0F);
+        }
+    }
+
+    public static void shiftRecordOverlayDown() {
+        GL11.glPopMatrix();
     }
 
     public static int getOverlayMessageTicks(Minecraft mc) {
@@ -742,17 +754,10 @@ public class RenderHandler {
 
     private static int getAdditionalHotbarTooltipTopY(Minecraft mc, EntityPlayer player, int screenHeight) {
         int tooltipTopY = Integer.MAX_VALUE;
-        if (isOverlayMessageVisible(mc) && !isMountOnboardOverlayVisible(mc, player)) {
-            tooltipTopY = Math.min(tooltipTopY, screenHeight - 68);
-        }
         if (isBotaniaWandModeDisplayVisible(mc, player)) {
             tooltipTopY = Math.min(tooltipTopY, screenHeight - 70);
         }
         return tooltipTopY;
-    }
-
-    private static boolean isOverlayMessageVisible(Minecraft mc) {
-        return getOverlayMessageTicks(mc) > 0;
     }
 
     private static String getOverlayMessageText(Minecraft mc) {

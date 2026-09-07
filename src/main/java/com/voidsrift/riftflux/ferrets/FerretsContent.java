@@ -17,8 +17,6 @@ import net.minecraft.world.biome.BiomeGenBase;
 public final class FerretsContent {
     /** Keep original Ferret Mod registry/resource namespace for item and sound compatibility. */
     public static final String MODID = "ferretmod";
-    private static final int FERRET_EGG_PRIMARY = 0x4D493F;
-    private static final int FERRET_EGG_SECONDARY = 0xA39987;
 
     public static Item ferretItem;
     public static Item ferretSpawnEgg;
@@ -52,14 +50,13 @@ public final class FerretsContent {
         GameRegistry.registerItem(ferretSpawnEgg, "ferret_spawn_egg", MODID);
         GameRegistry.registerItem(buttercupMusicDisc, "buttercupmusicdisc", MODID);
 
-        // Equivalent to the 1.12 EntityEntryBuilder.egg(...) registration.
+        // Keep the global entity name/ID for NBT and ghost respawns without creating
+        // a vanilla ItemMonsterPlacer egg entry in EntityList.entityEggs.
         int globalEntityId = EntityRegistry.findGlobalUniqueEntityId();
         EntityRegistry.registerGlobalEntityID(
                 EntityFerret.class,
                 MODID + ".Ferret",
-                globalEntityId,
-                FERRET_EGG_PRIMARY,
-                FERRET_EGG_SECONDARY
+                globalEntityId
         );
         RiftFluxEntityRegistry.registerModEntity(
                 EntityFerret.class,

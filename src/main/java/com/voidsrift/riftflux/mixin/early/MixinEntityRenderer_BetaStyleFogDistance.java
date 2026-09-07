@@ -63,6 +63,11 @@ public abstract class MixinEntityRenderer_BetaStyleFogDistance {
 
         FogStateCompat.fogi(GL_FOG_DISTANCE_MODE_NV, GL_EYE_RADIAL_NV);
 
+        if (com.voidsrift.riftflux.mist.MistRenderer.applyFog(world, view, partialTicks)) {
+            FogDistanceGradientState.invalidate(world);
+            return;
+        }
+
         float[] fogDistance = ThaumcraftBiomeAtmosphere.resolveFogDistance(
                 world,
                 view,

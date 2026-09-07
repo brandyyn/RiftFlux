@@ -21,8 +21,8 @@ import tk.nukeduck.hearts.registry.HeartsItems;
 public class HeartsCrafting {
     public static void init() {
         GameRegistry.addShapelessRecipe((ItemStack)new ItemStack(HeartsItems.shard, 3), (Object[])new Object[]{HeartsBlocks.crystal});
-        GameRegistry.addRecipe((ItemStack)new ItemStack((Block)HeartsBlocks.lantern), (Object[])new Object[]{"GCG", "GHG", "GGG", Character.valueOf('G'), Blocks.glass, Character.valueOf('C'), Blocks.hardened_clay, Character.valueOf('H'), HeartsBlocks.crystal});
-        GameRegistry.addRecipe((ItemStack)new ItemStack((Block)HeartsBlocks.lantern), (Object[])new Object[]{"GCG", "GHG", "GGG", Character.valueOf('G'), Blocks.glass, Character.valueOf('C'), Blocks.stained_hardened_clay, Character.valueOf('H'), HeartsBlocks.crystal});
+        GameRegistry.addRecipe(new RecipeHeartLantern(false));
+        GameRegistry.addRecipe(new RecipeHeartLantern(true));
         if (LegendGear2.starDust != null) {
             GameRegistry.addRecipe((ItemStack)new ItemStack((Block)HeartsBlocks.starLantern), (Object[])new Object[]{"GGG", "GSG", "GGG", Character.valueOf('G'), Blocks.glass, Character.valueOf('S'), new ItemStack((Item)LegendGear2.starDust, 1, 1)});
         }

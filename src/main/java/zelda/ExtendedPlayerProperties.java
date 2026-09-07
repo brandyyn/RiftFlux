@@ -17,6 +17,7 @@ package zelda;
 import com.voidsrift.riftflux.util.ConfigResolver;
 import com.voidsrift.riftflux.net.sync.IPlayerSyncData;
 import com.voidsrift.riftflux.net.sync.PlayerSyncHelper;
+import it.unimi.dsi.fastutil.ints.IntArrayList;
 import java.util.LinkedHashSet;
 import java.util.Set;
 import net.minecraft.entity.Entity;
@@ -27,6 +28,7 @@ import net.minecraft.nbt.NBTBase;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.world.World;
 import net.minecraftforge.common.IExtendedEntityProperties;
+import tk.nukeduck.hearts.HeartColorData;
 import zelda.Config;
 
 public class ExtendedPlayerProperties
@@ -37,11 +39,13 @@ implements IExtendedEntityProperties, IPlayerSyncData {
     private static final String HEARTS_TAG = "RiftFluxZeldaHearts";
     private static final String FRESH_TAG = "RiftFluxZeldaFresh";
     private static final String HEART_CONTAINER_KILLS_TAG = "RiftFluxZeldaHeartContainerKills";
+    private static final String HEART_CRYSTAL_COLORS_TAG = "RiftFluxHeartCrystalColors";
     private final EntityPlayer player;
     private double hearts;
     private boolean fresh;
     private boolean clientHeartSyncReceived;
     private final Set<String> heartContainerKills;
+    private final IntArrayList heartCrystalColors;
 
     public ExtendedPlayerProperties(EntityPlayer player) {
         this.player = player;
@@ -49,6 +53,7 @@ implements IExtendedEntityProperties, IPlayerSyncData {
         this.fresh = true;
         this.clientHeartSyncReceived = false;
         this.heartContainerKills = new LinkedHashSet<String>();
+        this.heartCrystalColors = new IntArrayList();
     }
 
     public static final void register(EntityPlayer player) {
@@ -68,6 +73,7 @@ implements IExtendedEntityProperties, IPlayerSyncData {
         props.setDouble("Hearts", this.hearts);
         props.setBoolean("Fresh", this.fresh);
         props.setString("HeartContainerKills", this.serializeHeartContainerKills());
+        props.setIntArray(HEART_CRYSTAL_COLORS_TAG, this.heartCrystalColors.toIntArray());
         compound.setTag(EXT_PROP_NAME, (NBTBase)props);
         this.saveToPersistedData();
     }
@@ -81,6 +87,7 @@ implements IExtendedEntityProperties, IPlayerSyncData {
             this.hearts = props.getDouble("Hearts");
             this.fresh = props.getBoolean("Fresh");
             this.deserializeHeartContainerKills(props.getString("HeartContainerKills"));
+            this.loadHeartCrystalColors(props);
             if (this.heartContainerKills.isEmpty()) {
                 this.loadHeartContainerKillsFromPersistedData();
             }
@@ -129,6 +136,52 @@ implements IExtendedEntityProperties, IPlayerSyncData {
 
     public boolean hasReceivedClientHeartSync() {
         return this.clientHeartSyncReceived;
+    }
+
+    public void addHeartCrystalColorUnits(int count, int color) {
+        if (count <= 0 || (this.player.worldObj != null && this.player.worldObj.isRemote)) {
+            return;
+        }
+        int normalizedColor = color == HeartColorData.NO_TINT
+                ? HeartColorData.NO_TINT
+                : color & 0xFFFFFF;
+        for (int i = 0; i < count; i++) {
+            this.heartCrystalColors.add(normalizedColor);
+        }
+        this.saveToPersistedData();
+        PlayerSyncHelper.sync(this.player, this);
+    }
+
+    public int getHeartCrystalColorForBonusVisualIndex(int visualIndex) {
+        if (visualIndex < 0) {
+            return Integer.MIN_VALUE;
+        }
+        int unitIndex = visualIndex * 2;
+        if (unitIndex < 0 || unitIndex >= this.heartCrystalColors.size()) {
+            return Integer.MIN_VALUE;
+        }
+        int firstColor = this.heartCrystalColors.getInt(unitIndex);
+        if (firstColor != HeartColorData.NO_TINT) {
+            return firstColor;
+        }
+        if (unitIndex + 1 < this.heartCrystalColors.size()) {
+            int secondColor = this.heartCrystalColors.getInt(unitIndex + 1);
+            if (secondColor != HeartColorData.NO_TINT) {
+                return secondColor;
+            }
+        }
+        return HeartColorData.NO_TINT;
+    }
+
+    public void copyHeartCrystalColorsFrom(ExtendedPlayerProperties source) {
+        this.heartCrystalColors.clear();
+        if (source == null) {
+            return;
+        }
+        for (int i = 0; i < source.heartCrystalColors.size(); i++) {
+            this.heartCrystalColors.add(source.heartCrystalColors.getInt(i));
+        }
+        this.saveToPersistedData();
     }
 
     public boolean hasKilledHeartContainerMob(String mobId) {
@@ -196,6 +249,7 @@ implements IExtendedEntityProperties, IPlayerSyncData {
         persisted.setDouble(HEARTS_TAG, this.hearts);
         persisted.setBoolean(FRESH_TAG, this.fresh);
         persisted.setString(HEART_CONTAINER_KILLS_TAG, this.serializeHeartContainerKills());
+        persisted.setIntArray(HEART_CRYSTAL_COLORS_TAG, this.heartCrystalColors.toIntArray());
         root.setTag(PERSIST_TAG, persisted);
     }
 
@@ -208,11 +262,25 @@ implements IExtendedEntityProperties, IPlayerSyncData {
         if (persisted.hasKey(HEARTS_TAG)) {
             this.hearts = persisted.getDouble(HEARTS_TAG);
         }
+        this.loadHeartCrystalColors(persisted);
         if (persisted.hasKey(FRESH_TAG)) {
             this.fresh = persisted.getBoolean(FRESH_TAG);
         }
         if (persisted.hasKey(HEART_CONTAINER_KILLS_TAG)) {
             this.deserializeHeartContainerKills(persisted.getString(HEART_CONTAINER_KILLS_TAG));
+        }
+    }
+
+    private void loadHeartCrystalColors(NBTTagCompound source) {
+        this.heartCrystalColors.clear();
+        if (source == null || !source.hasKey(HEART_CRYSTAL_COLORS_TAG, 11)) {
+            return;
+        }
+        int[] colors = source.getIntArray(HEART_CRYSTAL_COLORS_TAG);
+        for (int color : colors) {
+            this.heartCrystalColors.add(color == HeartColorData.NO_TINT
+                    ? HeartColorData.NO_TINT
+                    : color & 0xFFFFFF);
         }
     }
 
@@ -272,6 +340,7 @@ implements IExtendedEntityProperties, IPlayerSyncData {
     @Override
     public void rf$writeSyncData(NBTTagCompound tag) {
         tag.setDouble("Hearts", this.getMaxHearts());
+        tag.setIntArray(HEART_CRYSTAL_COLORS_TAG, this.heartCrystalColors.toIntArray());
     }
 
     @Override
@@ -280,6 +349,7 @@ implements IExtendedEntityProperties, IPlayerSyncData {
             return;
         }
         this.hearts = tag.getDouble("Hearts");
+        this.loadHeartCrystalColors(tag);
         this.clampHearts();
         this.fresh = false;
         this.clientHeartSyncReceived = true;

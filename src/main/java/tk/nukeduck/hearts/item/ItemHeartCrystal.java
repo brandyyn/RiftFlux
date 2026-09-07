@@ -19,6 +19,8 @@ package tk.nukeduck.hearts.item;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import com.voidsrift.riftflux.vortex.lib.helper.GlintRuneColors;
+import java.util.List;
 import net.minecraft.block.Block;
 import net.minecraft.client.renderer.texture.IIconRegister;
 import net.minecraft.creativetab.CreativeTabs;
@@ -28,19 +30,32 @@ import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.EnumAction;
 import net.minecraft.item.ItemBlock;
 import net.minecraft.item.ItemStack;
+import net.minecraft.util.IIcon;
 import net.minecraft.world.World;
+import tk.nukeduck.hearts.HeartColorData;
 import tk.nukeduck.hearts.HeartCrystal;
 
 public class ItemHeartCrystal
 extends ItemBlock {
     public ItemHeartCrystal(Block block) {
         super(block);
+        this.setHasSubtypes(true);
         this.setCreativeTab(CreativeTabs.tabMisc);
     }
 
     @SideOnly(value=Side.CLIENT)
+    @Override
     public void registerIcons(IIconRegister par1IconRegister) {
+        // ItemBlock's inherited icon path is not reliable for this legacy
+        // block item. Keep an explicit item icon for inventory/held renders.
         this.itemIcon = par1IconRegister.registerIcon("hearts:heart_crystal");
+    }
+
+    @SideOnly(value=Side.CLIENT)
+    @Override
+    public IIcon getIconFromDamage(int damage) {
+        Block block = Block.getBlockFromItem(this);
+        return block != null ? block.getIcon(1, 0) : this.itemIcon;
     }
 
     @SideOnly(value=Side.CLIENT)
@@ -48,10 +63,31 @@ extends ItemBlock {
         return HeartCrystal.config != null && HeartCrystal.config.isEnchantmentGlintEnabled();
     }
 
+    @SideOnly(value=Side.CLIENT)
+    public void getSubItems(net.minecraft.item.Item item, CreativeTabs tab, List list) {
+        list.add(new ItemStack(item, 1, HeartColorData.DEFAULT_ITEM_METADATA));
+        for (int runeMetadata = 0; runeMetadata < GlintRuneColors.BLANK_RUNE_METADATA; ++runeMetadata) {
+            ItemStack stack = new ItemStack(item, 1, HeartColorData.DEFAULT_ITEM_METADATA);
+            HeartColorData.setColor(stack, HeartColorData.getHeartColorForRuneMetadata(runeMetadata));
+            list.add(stack);
+        }
+    }
+
+    @Override
+    public int getMetadata(int damage) {
+        return HeartColorData.DEFAULT_ITEM_METADATA;
+    }
+
+    @SideOnly(value=Side.CLIENT)
+    public int getColorFromItemStack(ItemStack stack, int pass) {
+        return HeartColorData.getRenderColor(HeartColorData.getColor(stack));
+    }
+
     public ItemStack onEaten(ItemStack stack, World world, EntityPlayer player) {
+        int color = HeartColorData.getColor(stack);
         --stack.stackSize;
         world.playSoundAtEntity((Entity)player, "random.burp", 0.5f, world.rand.nextFloat() * 0.1f + 0.9f);
-        HeartCrystal.events.onEat(player);
+        HeartCrystal.events.onEat(player, color);
         return stack;
     }
 

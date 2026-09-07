@@ -29,6 +29,7 @@ import tk.nukeduck.hearts.block.TileEntityHeartCrystal;
 import tk.nukeduck.hearts.block.TileEntityHeartLantern;
 import tk.nukeduck.hearts.block.TileEntityStarLantern;
 import tk.nukeduck.hearts.event.CommonEvents;
+import tk.nukeduck.hearts.event.HeartColorEvents;
 import tk.nukeduck.hearts.event.WorldGeneratorHearts;
 import tk.nukeduck.hearts.network.IProxy;
 import tk.nukeduck.hearts.registry.HeartsBlocks;
@@ -57,6 +58,7 @@ public class HeartCrystal {
         GameRegistry.registerWorldGenerator((IWorldGenerator)new WorldGeneratorHearts(), (int)1);
         events = new CommonEvents();
         MinecraftForge.EVENT_BUS.register((Object)events);
+        MinecraftForge.EVENT_BUS.register((Object)new HeartColorEvents());
         FMLCommonHandler.instance().bus().register((Object)events);
     }
 

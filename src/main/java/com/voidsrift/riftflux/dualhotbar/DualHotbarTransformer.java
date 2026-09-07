@@ -64,7 +64,15 @@ public class DualHotbarTransformer implements IClassTransformer {
         }
 
         if (className.equals("net.minecraftforge.client.GuiIngameForge")) {
-            return patchShift(className, "renderToolHightlight", null, data);
+            data = patchShift(className, "renderToolHightlight", null, data);
+            return patchShift(
+                    className,
+                    "renderRecordOverlay",
+                    null,
+                    data,
+                    "shiftRecordOverlayUp",
+                    "shiftRecordOverlayDown"
+            );
         }
 
         return data;
@@ -146,6 +154,17 @@ public class DualHotbarTransformer implements IClassTransformer {
     }
 
     private byte[] patchShift(String className, String methodName, String methodDesc, byte[] data) {
+        return patchShift(className, methodName, methodDesc, data, "shiftUp", "shiftDown");
+    }
+
+    private byte[] patchShift(
+            String className,
+            String methodName,
+            String methodDesc,
+            byte[] data,
+            String shiftUpMethod,
+            String shiftDownMethod
+    ) {
         ClassNode classNode = new ClassNode();
         ClassReader classReader = new ClassReader(data);
         classReader.accept(classNode, 0);
@@ -162,7 +181,7 @@ public class DualHotbarTransformer implements IClassTransformer {
                 AbstractInsnNode newInstruction = new MethodInsnNode(
                         Opcodes.INVOKESTATIC,
                         "com/voidsrift/riftflux/dualhotbar/RenderHandler",
-                        "shiftUp",
+                        shiftUpMethod,
                         "()V"
                 );
                 methodNode.instructions.insertBefore(insnNode, newInstruction);
@@ -174,7 +193,7 @@ public class DualHotbarTransformer implements IClassTransformer {
                 newInstruction = new MethodInsnNode(
                         Opcodes.INVOKESTATIC,
                         "com/voidsrift/riftflux/dualhotbar/RenderHandler",
-                        "shiftDown",
+                        shiftDownMethod,
                         "()V"
                 );
                 methodNode.instructions.insertBefore(insnNode, newInstruction);

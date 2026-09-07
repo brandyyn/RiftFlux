@@ -49,10 +49,6 @@ public abstract class MixinBlockBush_AnySupport {
             return;
         }
 
-        if (((Object) this) instanceof BlockDoublePlant) {
-            return;
-        }
-
         // Only relax placement for ItemBlock-based (i.e. player) placement
         if (!RFPlantContext.isItemBlockPlacementCall()) {
             return;
@@ -67,6 +63,24 @@ public abstract class MixinBlockBush_AnySupport {
         // Target block must be replaceable (air, tall grass, etc.)
         Block target = world.getBlock(x, y, z);
         if (!target.isReplaceable(world, x, y, z)) {
+            return;
+        }
+
+        cir.setReturnValue(true);
+    }
+
+    /**
+     * Vanilla support validation reaches this protected hook from
+     * Block.canSustainPlant during normal ItemBlock placement.  The
+     * canPlaceBlockAt hook above is not on that placement path.
+     */
+    @Inject(method = "canPlaceBlockOn", at = @At("HEAD"), cancellable = true)
+    private void riftflux$allowPlacementSupportOnAnySolid(Block ground,
+                                                           CallbackInfoReturnable<Boolean> cir) {
+        if (!ModConfig.allowPlantsOnAnyBlock
+                || !RFPlantContext.isItemBlockPlacementCall()
+                || ground == null
+                || ground == Blocks.air) {
             return;
         }
 
@@ -90,12 +104,9 @@ public abstract class MixinBlockBush_AnySupport {
             return;
         }
 
-        if (((Object) this) instanceof BlockDoublePlant) {
-            return;
-        }
-
         // Only relax survival for *player-placed* bushes
-        if (!RFPlantContext.isPlayerPlaced(world, x, y, z)) {
+        if (!RFPlantContext.isPlayerPlaced(world, x, y, z)
+                && !RFPlantContext.isItemBlockPlacementCall()) {
             return;
         }
 

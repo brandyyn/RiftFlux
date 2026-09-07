@@ -2,6 +2,7 @@ package com.voidsrift.riftflux;
 
 import net.minecraft.world.World;
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.item.Item;
 
 public class CommonProxy {
     public void configureRpgInventoryProxies() {
@@ -53,7 +54,7 @@ public class CommonProxy {
         // no-op on server
     }
 
-    public void applyCelestialFogEventSync(int dimensionId, boolean dayFog, boolean nightFog, boolean weatherFog) {
+    public void applyCelestialFogEventSync(int dimensionId, boolean dayFog, boolean nightFog, boolean weatherFog, boolean dayMist, boolean nightMist, int mistHeight, long eventSeed) {
         // no-op on server
     }
 
@@ -82,6 +83,21 @@ public class CommonProxy {
             double velocityX,
             double velocityY,
             double velocityZ
+    ) {
+        // no-op on server
+    }
+
+    public void spawnColoredHeartItemParticle(
+            World world,
+            double x,
+            double y,
+            double z,
+            double velocityX,
+            double velocityY,
+            double velocityZ,
+            Item item,
+            int metadata,
+            int color
     ) {
         // no-op on server
     }

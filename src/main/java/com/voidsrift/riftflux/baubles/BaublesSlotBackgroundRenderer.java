@@ -2,11 +2,9 @@ package com.voidsrift.riftflux.baubles;
 
 import com.voidsrift.riftflux.ModConfig;
 import com.voidsrift.riftflux.mixin.accessor.GuiContainerAccessor;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Gui;
 import net.minecraft.client.gui.inventory.GuiContainer;
 import net.minecraft.client.gui.inventory.GuiContainerCreative;
-import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.inventory.Slot;
 import org.lwjgl.opengl.GL11;
 
@@ -48,12 +46,6 @@ public final class BaublesSlotBackgroundRenderer {
             GuiContainerAccessor accessor,
             int color
     ) {
-        Minecraft minecraft = Minecraft.getMinecraft();
-        EntityPlayer player = minecraft.thePlayer;
-        if (player == null) {
-            return;
-        }
-
         List creativeSlots = gui.inventorySlots.inventorySlots;
         for (int displayedIndex = 0; displayedIndex < creativeSlots.size(); displayedIndex++) {
             Object value = creativeSlots.get(displayedIndex);
@@ -65,11 +57,7 @@ public final class BaublesSlotBackgroundRenderer {
                 drawSlotBackground(displayed, accessor, color);
                 continue;
             }
-            if (displayedIndex >= player.inventoryContainer.inventorySlots.size()) {
-                continue;
-            }
-            Object source = player.inventoryContainer.inventorySlots.get(displayedIndex);
-            if (source instanceof RiftFluxBaubleSlot) {
+            if (CreativeBaubleSlotResolver.resolve(displayed) != null) {
                 drawSlotBackground(displayed, accessor, color);
             }
         }

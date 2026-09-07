@@ -16,6 +16,7 @@ import com.voidsrift.riftflux.client.chatcopy.ChatSelectionManager;
 import com.voidsrift.riftflux.client.chatbubbles.ChatBubblesClient;
 import com.voidsrift.riftflux.client.photomode.IsometricPhotoModeHandler;
 import com.voidsrift.riftflux.client.inventory.InventoryShortcutHandler;
+import com.voidsrift.riftflux.client.particle.EntityColoredBreakingFX;
 import com.voidsrift.riftflux.client.sky.CelestialFogEventClientState;
 import com.voidsrift.riftflux.client.sky.FogDistanceGradientRenderer;
 import com.voidsrift.riftflux.glowstonedust.GlowstoneDustContent;
@@ -55,6 +56,7 @@ import cpw.mods.fml.client.registry.RenderingRegistry;
 import net.minecraft.client.Minecraft;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLivingBase;
+import net.minecraft.item.Item;
 import net.minecraft.world.World;
 import net.minecraftforge.common.MinecraftForge;
 
@@ -167,8 +169,8 @@ public class ClientProxy extends CommonProxy {
     }
 
     @Override
-    public void applyCelestialFogEventSync(int dimensionId, boolean dayFog, boolean nightFog, boolean weatherFog) {
-        CelestialFogEventClientState.applySync(dimensionId, dayFog, nightFog, weatherFog);
+    public void applyCelestialFogEventSync(int dimensionId, boolean dayFog, boolean nightFog, boolean weatherFog, boolean dayMist, boolean nightMist, int mistHeight, long eventSeed) {
+        CelestialFogEventClientState.applySync(dimensionId, dayFog, nightFog, weatherFog, dayMist, nightMist, mistHeight, eventSeed);
     }
 
     @Override
@@ -207,6 +209,34 @@ public class ClientProxy extends CommonProxy {
         Minecraft.getMinecraft().effectRenderer.addEffect(
                 new EntityBubbleSudsFX(world, x, y, z, velocityX, velocityY, velocityZ)
         );
+    }
+
+    @Override
+    public void spawnColoredHeartItemParticle(
+            World world,
+            double x,
+            double y,
+            double z,
+            double velocityX,
+            double velocityY,
+            double velocityZ,
+            Item item,
+            int metadata,
+            int color
+    ) {
+        EntityColoredBreakingFX particle = new EntityColoredBreakingFX(
+                world,
+                x,
+                y,
+                z,
+                velocityX,
+                velocityY,
+                velocityZ,
+                item,
+                metadata,
+                color
+        );
+        Minecraft.getMinecraft().effectRenderer.addEffect(particle);
     }
 
     @Override
@@ -270,6 +300,9 @@ public class ClientProxy extends CommonProxy {
             WorldTooltipClient.bootstrap();
         }
         CelestialFogEventClientState.bootstrap();
+        com.voidsrift.riftflux.mist.MistRenderer mistRenderer = new com.voidsrift.riftflux.mist.MistRenderer();
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.register(mistRenderer);
+        ((net.minecraft.client.resources.IReloadableResourceManager) net.minecraft.client.Minecraft.getMinecraft().getResourceManager()).registerReloadListener(mistRenderer);
         PostProcessRenderer.bootstrap();
         BombCarryClientHandler.bootstrap();
         StarbeamRailHud.bootstrap();

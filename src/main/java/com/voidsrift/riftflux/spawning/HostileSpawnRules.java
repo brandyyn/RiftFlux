@@ -36,6 +36,10 @@ public final class HostileSpawnRules {
     }
 
     public static boolean allowsNaturalHostileSpawnAt(World world, int x, int y, int z) {
+        return allowsNaturalHostileSpawnAt(world, x, y, z, false);
+    }
+
+    public static boolean allowsNaturalHostileSpawnAt(World world, int x, int y, int z, boolean ownTimeWindow) {
         if (world == null) {
             return true;
         }
@@ -48,7 +52,7 @@ public final class HostileSpawnRules {
             return false;
         }
 
-        return !ModConfig.limitSurfaceHostileMobSpawningToTimeWindow
+        return ownTimeWindow || !ModConfig.limitSurfaceHostileMobSpawningToTimeWindow
                 || !isSurfacePosition(world, x, y, z)
                 || isWithinSurfaceSpawnTimeWindow(world.getWorldTime());
     }

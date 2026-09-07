@@ -5,6 +5,7 @@ import com.voidsrift.riftflux.util.RFPlantContext;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockBush;
 import net.minecraft.block.BlockDoublePlant;
+import net.minecraft.block.BlockTorch;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
@@ -47,7 +48,9 @@ public abstract class MixinBlock_PlayerPlacedBushMarker {
 
         // Only mark bushes (flowers, saplings, etc.)
         if (!(((Object) this) instanceof BlockBush)) {
-            return;
+            if (!ModConfig.allowTorchesOnAnyBlock || !(((Object) this) instanceof BlockTorch)) {
+                return;
+            }
         }
 
         RFPlantContext.markPlayerPlaced(world, x, y, z);
