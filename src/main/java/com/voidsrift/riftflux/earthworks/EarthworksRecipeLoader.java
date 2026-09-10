@@ -116,6 +116,9 @@ final class EarthworksRecipeLoader {
             if ("_factories.json".equals(name)) {
                 return;
             }
+            if (isRemovedFramedRecipe(name)) {
+                return;
+            }
             if (!conditionsPass(json, name)) {
                 return;
             }
@@ -141,6 +144,19 @@ final class EarthworksRecipeLoader {
                 throw new IllegalStateException("Unable to close Earthworks recipe " + name + ".", exception);
             }
         }
+    }
+
+    /**
+     * The timber-framed daub/plaster patterns and their material item are no
+     * longer registered by the RiftFlux port. Their source recipe files remain
+     * in the upstream resource set, so filter them before parsing; otherwise
+     * the loader would try to resolve removed items and abort all Earthworks
+     * recipe registration.
+     */
+    private static boolean isRemovedFramedRecipe(String name) {
+        return "item_timber.json".equals(name)
+                || name.startsWith("daub_cob_")
+                || name.startsWith("plaster_");
     }
 
     private static void registerShaped(JsonObject json, ItemStack output, String name) {

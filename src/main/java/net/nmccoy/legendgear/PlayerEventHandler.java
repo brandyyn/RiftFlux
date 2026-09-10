@@ -47,6 +47,8 @@ package net.nmccoy.legendgear;
 import baubles.api.BaublesApi;
 import com.voidsrift.riftflux.ModConfig;
 import com.voidsrift.riftflux.legendgear.LegendGearAdditionsContent;
+import rpgInventory.accessory.AccessoryRegistry.EffectType;
+import rpgInventory.gui.rpginv.PlayerRpgInventory;
 import cpw.mods.fml.common.Loader;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.common.gameevent.PlayerEvent;
@@ -102,6 +104,26 @@ public class PlayerEventHandler {
     static final int strikeRadius = 48;
     static final float WISH_RING_BONUS = 0.3f;
     private long lastPoofSoundTime = 0L;
+
+    public static void handleLightningStrike(World world, int strikeX, int strikeY, int strikeZ) {
+        if (world == null || world.isRemote || strikeY <= 0) {
+            return;
+        }
+
+        Block struckBlock = world.getBlock(strikeX, strikeY - 1, strikeZ);
+        int struckMeta = world.getBlockMetadata(strikeX, strikeY - 1, strikeZ);
+        if (struckBlock == Blocks.sand) {
+            if (struckMeta == 1 && LegendGearAdditionsContent.lightningStruckRedSand != null) {
+                world.setBlock(strikeX, strikeY - 1, strikeZ,
+                        LegendGearAdditionsContent.lightningStruckRedSand, 0, 3);
+            } else {
+                world.setBlock(strikeX, strikeY - 1, strikeZ,
+                        LegendGear2.struckGroundBlock, 0, 3);
+            }
+        } else if (struckBlock == Blocks.dirt || struckBlock == Blocks.grass || struckBlock == Blocks.mycelium) {
+            world.setBlock(strikeX, strikeY - 1, strikeZ, LegendGear2.struckGroundBlock, 1, 3);
+        }
+    }
 
     private static int getNightFallingStarProgress(World world, int baseAmount) {
         if (world == null || baseAmount <= 0) {
@@ -297,12 +319,10 @@ public class PlayerEventHandler {
             return;
         }
         if (item == LegendGear2.magicRing) {
-            this.addUseLine(event, "Equip in a Baubles ring slot.");
             this.addMagicRingUseInfo(event, meta);
             return;
         }
         if (item == LegendGear2.charmPendant) {
-            this.addUseLine(event, "Equip in the Baubles amulet slot.");
             this.addCharmPendantUseInfo(event, meta);
             return;
         }
@@ -958,10 +978,16 @@ public class PlayerEventHandler {
             if (pse.rechargeDelay <= 0.0f) {
                 pse.rechargeDelay = 0.0f;
                 if (!player.isUsingItem() && !player.worldObj.isRemote) {
+                    double manaRegen = 0.0D;
+                    PlayerRpgInventory accessoryInventory = PlayerRpgInventory.get((EntityPlayer)player);
+                    if (accessoryInventory != null) {
+                        manaRegen = accessoryInventory.getAccessoryEffect(EffectType.MANA_REGEN);
+                    }
+                    float regenMultiplier = 1.0f + (float)Math.max(0.0D, manaRegen) / 100.0f;
                     if (pse.fatigueLevel() == 0) {
-                        pse.adjustManaFatigue(LegendGear2.manaRechargeRate * -0.05f);
+                        pse.adjustManaFatigue(LegendGear2.manaRechargeRate * regenMultiplier * -0.05f);
                     } else {
-                        pse.adjustManaFatigue(LegendGear2.fatiguedRechargeRate * -0.05f);
+                        pse.adjustManaFatigue(LegendGear2.fatiguedRechargeRate * regenMultiplier * -0.05f);
                     }
                 }
             }
@@ -1002,20 +1028,7 @@ public class PlayerEventHandler {
                 }
                 if (!player.worldObj.isRemote && player.worldObj.isThundering() && player.worldObj.rand.nextInt(1500) == 0 && player.worldObj.canLightningStrikeAt(strikeX = (int)player.posX + player.worldObj.rand.nextInt(96) - 48, strikeY = player.worldObj.getPrecipitationHeight(strikeX, strikeZ = (int)player.posZ + player.worldObj.rand.nextInt(96) - 48), strikeZ)) {
                     player.worldObj.addWeatherEffect((Entity)new EntityLightningBolt(player.worldObj, (double)strikeX, (double)strikeY, (double)strikeZ));
-                    if (strikeY > 0) {
-                        Block struckBlock = player.worldObj.getBlock(strikeX, strikeY - 1, strikeZ);
-                        int struckMeta = player.worldObj.getBlockMetadata(strikeX, strikeY - 1, strikeZ);
-                        if (struckBlock == Blocks.sand) {
-                            if (struckMeta == 1 && LegendGearAdditionsContent.lightningStruckRedSand != null) {
-                                player.worldObj.setBlock(strikeX, strikeY - 1, strikeZ, LegendGearAdditionsContent.lightningStruckRedSand, 0, 3);
-                            } else {
-                                player.worldObj.setBlock(strikeX, strikeY - 1, strikeZ, (Block)LegendGear2.struckGroundBlock, 0, 3);
-                            }
-                        }
-                        if (struckBlock == Blocks.dirt || struckBlock == Blocks.grass || struckBlock == Blocks.mycelium) {
-                            player.worldObj.setBlock(strikeX, strikeY - 1, strikeZ, (Block)LegendGear2.struckGroundBlock, 1, 3);
-                        }
-                    }
+                    PlayerEventHandler.handleLightningStrike(player.worldObj, strikeX, strikeY, strikeZ);
                 }
             }
         }

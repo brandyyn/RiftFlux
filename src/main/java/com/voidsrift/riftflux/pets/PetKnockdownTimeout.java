@@ -17,6 +17,10 @@ public final class PetKnockdownTimeout {
     private static final String CLIENT_DEADLINE = "RiftFluxPetTimeoutClientDeadline";
     private static final double SYNC_RANGE = 160.0D;
     private static final int MAX_SECONDS = 31536000;
+    private static String[] cachedBlacklistEntries;
+    private static ConfigResolver.CompiledEntityFilter cachedBlacklistFilter;
+    private static String[] cachedWhitelistEntries;
+    private static ConfigResolver.CompiledEntityFilter cachedWhitelistFilter;
 
     private PetKnockdownTimeout() {
     }
@@ -26,14 +30,28 @@ public final class PetKnockdownTimeout {
             return;
         }
 
-        if (!PetKnockdown.isKnockedDown(entity) || !appliesTo(entity)) {
-            clearServerTimer(entity);
+        PetKnockdownTimeoutAccess runtime = entity instanceof PetKnockdownTimeoutAccess
+                ? (PetKnockdownTimeoutAccess) entity
+                : null;
+        boolean runtimeActive = runtime != null && runtime.riftflux$isKnockdownTimeoutActive();
+        float health = entity.getHealth();
+        // Healthy entities cannot have a newly-created timeout. Only keep
+        // visiting them when a persisted/runtime timer is already active.
+        if (!runtimeActive && (health <= 0.0F || health > PetKnockdown.KNOCKDOWN_HEALTH)) {
             return;
         }
 
         NBTTagCompound data = entity.getEntityData();
+        boolean persistedActive = data.getBoolean(NBT_ACTIVE);
+        if (!PetKnockdown.isKnockedDown(entity) || !appliesTo(entity)) {
+            if (runtimeActive || persistedActive) {
+                clearServerTimer(entity);
+            }
+            return;
+        }
+
         long now = entity.worldObj.getTotalWorldTime();
-        if (!data.getBoolean(NBT_ACTIVE)) {
+        if (!persistedActive) {
             int durationSeconds = resolveDurationSeconds(entity);
             if (durationSeconds <= 0) {
                 return;
@@ -42,6 +60,9 @@ public final class PetKnockdownTimeout {
             data.setBoolean(NBT_ACTIVE, true);
             data.setLong(NBT_DEADLINE, now + (long) durationSeconds * 20L);
             data.setLong(NBT_LAST_SYNC_TICK, Long.MIN_VALUE);
+        }
+        if (runtime != null) {
+            runtime.riftflux$setKnockdownTimeoutActive(true);
         }
 
         long deadline = data.getLong(NBT_DEADLINE);
@@ -117,6 +138,9 @@ public final class PetKnockdownTimeout {
         data.setBoolean(NBT_ACTIVE, true);
         data.setLong(NBT_DEADLINE, entity.worldObj.getTotalWorldTime() + (long) durationSeconds * 20L);
         data.setLong(NBT_LAST_SYNC_TICK, Long.MIN_VALUE);
+        if (entity instanceof PetKnockdownTimeoutAccess) {
+            ((PetKnockdownTimeoutAccess) entity).riftflux$setKnockdownTimeoutActive(true);
+        }
         syncAround(entity, durationSeconds * 20);
     }
 
@@ -124,11 +148,11 @@ public final class PetKnockdownTimeout {
         if (!ModConfig.enablePetKnockdownTimeout) {
             return false;
         }
-        if (ConfigResolver.matchesConfiguredEntity(entity, ModConfig.petKnockdownTimeoutMobBlacklist)) {
+        if (matchesConfiguredEntity(entity, ModConfig.petKnockdownTimeoutMobBlacklist, true)) {
             return false;
         }
         return !hasEntries(ModConfig.petKnockdownTimeoutMobWhitelist)
-                || ConfigResolver.matchesConfiguredEntity(entity, ModConfig.petKnockdownTimeoutMobWhitelist);
+                || matchesConfiguredEntity(entity, ModConfig.petKnockdownTimeoutMobWhitelist, false);
     }
 
     private static int resolveDurationSeconds(EntityLivingBase entity) {
@@ -161,8 +185,17 @@ public final class PetKnockdownTimeout {
     }
 
     private static void clearServerTimer(EntityLivingBase entity) {
+        PetKnockdownTimeoutAccess runtime = entity instanceof PetKnockdownTimeoutAccess
+                ? (PetKnockdownTimeoutAccess) entity
+                : null;
         NBTTagCompound data = entity.getEntityData();
         boolean active = data.getBoolean(NBT_ACTIVE);
+        if (!active && (runtime == null || !runtime.riftflux$isKnockdownTimeoutActive())) {
+            return;
+        }
+        if (runtime != null) {
+            runtime.riftflux$setKnockdownTimeoutActive(false);
+        }
         data.removeTag(NBT_ACTIVE);
         data.removeTag(NBT_DEADLINE);
         data.removeTag(NBT_LAST_SYNC_TICK);
@@ -197,5 +230,27 @@ public final class PetKnockdownTimeout {
             }
         }
         return false;
+    }
+
+    private static boolean matchesConfiguredEntity(
+            EntityLivingBase entity,
+            String[] entries,
+            boolean blacklist
+    ) {
+        if (entries == null || entries.length == 0) {
+            return false;
+        }
+        if (blacklist) {
+            if (entries != cachedBlacklistEntries) {
+                cachedBlacklistEntries = entries;
+                cachedBlacklistFilter = ConfigResolver.compileEntityFilter(entries);
+            }
+            return cachedBlacklistFilter.matches(entity);
+        }
+        if (entries != cachedWhitelistEntries) {
+            cachedWhitelistEntries = entries;
+            cachedWhitelistFilter = ConfigResolver.compileEntityFilter(entries);
+        }
+        return cachedWhitelistFilter.matches(entity);
     }
 }

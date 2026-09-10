@@ -108,39 +108,26 @@ extends Render {
             GL11.glBlendFunc(GL11.GL_ONE, GL11.GL_ONE_MINUS_SRC_ALPHA);
             switch (theEntity.type) {
                 case 1: {
-                    int red = colorComponent(2.0, 3, (float) theEntity.step / 5.0F, 127, 128);
-                    ++theEntity.step;
-                    GL11.glColor4f(colorPercent(red), 0.0F, 0.0F, 0.5F);
+                    GL11.glColor4f(1.0F, 0.18F, 0.03F, 0.85F);
                     break;
                 }
                 case 2: {
-                    int red = colorComponent(2.0, 3, (float) theEntity.step / 5.0F, 127, 128);
-                    ++theEntity.step;
-                    GL11.glColor4f(0.0F, 0.0F, colorPercent(red), 0.5F);
+                    GL11.glColor4f(0.08F, 0.35F, 1.0F, 0.85F);
                     break;
                 }
                 case 3: {
-                    int red = colorComponent(2.0, 3, (float) theEntity.step / 5.0F, 127, 128);
-                    ++theEntity.step;
-                    GL11.glColor4f(0.0F, colorPercent(red), 0.0F, 0.5F);
+                    GL11.glColor4f(0.18F, 1.0F, 0.12F, 0.85F);
                     break;
                 }
                 case 4: {
-                    GL11.glColor4f((float)1.0f, (float)1.0f, (float)1.0f, (float)0.5f);
+                    GL11.glColor4f(0.85F, 0.95F, 1.0F, 0.85F);
                     break;
                 }
                 case 5: {
-                    float scale = (float) theEntity.step / 2.0F;
-                    int red = colorComponent(0.3, 1, scale, 127, 128);
-                    int green = colorComponent(0.2, 2, scale, 127, 128);
-                    int blue = colorComponent(0.1, 1, scale, 127, 128);
-                    ++theEntity.step;
-                    GL11.glColor4f(colorPercent(red), colorPercent(green), colorPercent(blue), 0.5F);
+                    GL11.glColor4f(0.72F, 0.12F, 1.0F, 0.85F);
                     break;
                 }
-            }
-            if (theEntity.step > 1000) {
-                theEntity.step = 0;
+                default: GL11.glColor4f(1.0F, 1.0F, 1.0F, 0.85F); break;
             }
             Render.renderAABB(UNIT_RENDER_BOX);
         } finally {

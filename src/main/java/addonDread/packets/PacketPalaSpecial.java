@@ -22,6 +22,7 @@
 package addonDread.packets;
 
 import addonDread.RpgDreadAddon;
+import com.voidsrift.riftflux.ModConfig;
 import cpw.mods.fml.common.network.simpleimpl.IMessage;
 import cpw.mods.fml.common.network.simpleimpl.IMessageHandler;
 import cpw.mods.fml.common.network.simpleimpl.MessageContext;
@@ -62,11 +63,8 @@ implements IMessage {
                     && !RpgInventoryMod.playerHasClass(p, RpgDreadAddon.CLASSPALADIN)) {
                 return null;
             }
-            if (!ServerTickHandler.globalCooldownMap.containsKey(p.getDisplayName())) {
-                ServerTickHandler.globalCooldownMap.put(p.getDisplayName(), 0);
-            }
-            if (ServerTickHandler.globalCooldownMap.get(p.getDisplayName()) <= 0) {
-                ServerTickHandler.globalCooldownMap.put(p.getDisplayName(), 140);
+            if (ServerTickHandler.tryStartGlobalCooldown(p,
+                    ModConfig.rpgInventoryPaladinAbilityDurationSeconds * 20)) {
                 if (weapon.getMaxDamage() > 0 && weapon.getItemDamage() + 3 >= weapon.getMaxDamage()) {
                     weapon.damageItem(weapon.getMaxDamage() - weapon.getItemDamage() + 1, (EntityLivingBase)p);
                     p.renderBrokenItemStack(weapon);
@@ -96,7 +94,7 @@ implements IMessage {
                     }
                 }
             } else {
-                p.addChatMessage((IChatComponent)new ChatComponentText("You must wait for energy to replenish, left: " + Math.floor(1 + ServerTickHandler.globalCooldownMap.get(p.getDisplayName()) / 20) + " seconds"));
+                p.addChatMessage((IChatComponent)new ChatComponentText("You must wait for energy to replenish, left: " + Math.floor(1 + ServerTickHandler.getGlobalCooldown(p) / 20) + " seconds"));
             }
             return null;
         }

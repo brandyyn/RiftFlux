@@ -35,31 +35,50 @@ item.cloakMagenta.name=Magenta Cape
 item.cloakOrange.name=Orange Cape
 item.cloakInvisibility.name=Invisibility Cloak
 
-#jewels necklace
-item.neckDia.name=Health Necklace
-item.neckEm.name=Buffed Necklace
-item.neckLap.name=Strength Necklace
-item.neckGold.name=Speed Necklace
-item.neckPurple.name=Ranged Necklace
+#jewels amulet
+item.neckDia.name=Sovereign Amulet
+item.neckEm.name=Verdant Amulet
+item.neckLap.name=Strength Amulet
+item.neckGold.name=Hermes Amulet
+item.neckPurple.name=Amethyst Amulet
+item.neckSpell.name=Spellcaster's Amulet
+item.neckOpalescent.name=Opalescent Amulet
+item.neckRadiant.name=Radiant Amulet
 
 #jewels ring
-item.ringDia.name=Health Ring
-item.ringEm.name=Buffed Ring
+item.ringDia.name=Sovereign Ring
+item.ringEm.name=Verdant Ring
 item.ringLap.name=Strength Ring
-item.ringGold.name=Speed Ring
-item.ringPurple.name=Ranged Ring
+item.ringGold.name=Hermes Ring
+item.ringPurple.name=Amethyst Ring
+item.ringSpell.name=Spellcaster's Ring
+item.ringOpalescent.name=Opalescent Ring
+item.ringRadiant.name=Radiant Ring
 
-#jewels gloves
-item.gloveDia.name=Health Gloves
-item.gloveEm.name=Buffed Gloves
-item.gloveLap.name=Strength Gloves
-item.gloveGold.name=Speed Gloves
-item.glovePurple.name=Ranged Gloves
+#jewels gauntlets
+item.gloveDia.name=Sovereign Gauntlets
+item.gloveEm.name=Verdant Gauntlets
+item.gloveLap.name=Strength Gauntlets
+item.gloveGold.name=Hermes Gauntlets
+item.glovePurple.name=Amethyst Gauntlets
+item.gloveSpell.name=Spellcaster's Gauntlets
+item.gloveOpalescent.name=Opalescent Gauntlets
+item.gloveRadiant.name=Radiant Gauntlets
 
 #molds
 item.moldRing.name=Ring Mold
-item.moldNeck.name=Necklace Mold
-item.moldGlove.name=Glove Mold
+item.moldNeck.name=Amulet Mold
+item.moldGlove.name=Gauntlet Mold
+
+#jewelry set tooltips
+tooltip.rpginventory.accessory.set.hermes=Hermes Set
+tooltip.rpginventory.accessory.set.sovereign=Sovereign Set
+tooltip.rpginventory.accessory.set.strength=Strength Set
+tooltip.rpginventory.accessory.set.verdant=Verdant Set
+tooltip.rpginventory.accessory.set.amethyst=Amethyst Set
+tooltip.rpginventory.accessory.set.spellcaster=Spellcaster Set
+tooltip.rpginventory.accessory.set.opalescent=Opalescent Set
+tooltip.rpginventory.accessory.set.radiant=Radiant Set
 
 #block
 tile.MoldForge.name=Hellforge
@@ -143,28 +162,20 @@ item.Skull.name=Necromancer Skull
 item.forestAxe.name=Beastmaster Axe
 item.dagger.name=Rogue Dagger
 
-item.staffFire.name=Firestaff
-item.staffIce.name=Ice Staff
-item.staffEarth.name=Earth Staff
-item.staffWind.name=Windstaff
-item.staffElemental.name=Staff Of Elements
-
 item.elmBow.name=Archer Ultrabow
 item.claymore.name=Claymore
 item.rageBreaker.name=Ragebreaker
-item.soulsphere.name=Soul Sphere
-item.lunarStaff.name=Lunarstaff
 
 
 
 #various items
 item.petCrystal.name=Crystal
-item.petCandy.name=Rare Pet Candy
-item.whistle.name=Pet Whistle
+item.petCandy.name=Rare Candy
+item.rpginventory.whistle.name=Pet Whistle
 item.tangledBrench.name=Tangled Brench
-item.PetXPBottle.name=Bottle O' PetXp
 item.r.seeds_melon.name=Rage Seeds
 item.a.book_normal.name=Spell Tome
+tooltip.rpginventory.rare_candy=Permanently increases pet's hearts
 
 # creative tabs
 itemGroup.rpginventory=RPGInventory Jewelry
@@ -180,10 +191,6 @@ container.rpginventory.moldForge=Hellforge
 
 # pet crystal subtypes
 item.petCrystal.0.name=Empty Crystal
-item.petCrystal.1.name=Boar Crystal
-item.petCrystal.2.name=Spider Crystal
-item.petCrystal.3.name=Bull Crystal
-item.petCrystal.4.name=Rooster Crystal
 
 # entities
 entity.riftflux.rpgInventoryHellArrow.name=Hell Arrow
@@ -200,27 +207,54 @@ potion.decompose=Decompose
 potion.masochism=Masochism
 
 # class set bonuses
-tooltip.rpginventory.set.berserker.1=Full set: +4 hammer damage; +2 unarmed damage without shield
+tooltip.rpginventory.set.berserker.1=3-piece set: +4 hammer damage; +2 unarmed damage without shield
 tooltip.rpginventory.set.berserker.2=Hammer gains Knockback I and low-health Strength
-tooltip.rpginventory.set.archer.1=Full set: doubles aerial movement and unlocks Archer Ultrabow
+tooltip.rpginventory.set.archer.1=3-piece set: doubles aerial movement and unlocks Archer Ultrabow
 tooltip.rpginventory.set.archer.2=Ultrabow fires critical, flaming, knockback arrows
-tooltip.rpginventory.set.mage.1=Full set: unlocks Lunar Staff and Soul Sphere abilities
-tooltip.rpginventory.set.mage.2=Soul Sphere gains random magic attacks and ore transmutation
-tooltip.rpginventory.set.archmage.1=Full set: unlocks elemental staff attacks
-tooltip.rpginventory.set.archmage.2=Also inherits all Mage set bonuses
-tooltip.rpginventory.set.necromancer.1=Full set: +3 damage at night and unlocks Necromancer Skull
+tooltip.rpginventory.set.berserker.title=Berserker Set
+tooltip.rpginventory.set.archer.title=Archer Set
+tooltip.rpginventory.set.mage.title=Mage Set
+tooltip.rpginventory.set.archmage.title=Archmage Set
+tooltip.rpginventory.set.necromancer.title=Necromancer Set
+tooltip.rpginventory.set.paladin.title=Paladin Set
+tooltip.rpginventory.set.beastmaster.title=Beastmaster Set
+tooltip.rpginventory.set.rogue.title=Rogue Set
+tooltip.rpginventory.set.requirement=Requires any 3 pieces for the set bonus
+tooltip.rpginventory.set.passive=Passive bonuses:
+tooltip.rpginventory.set.ability=Set ability:
+tooltip.rpginventory.set.activation=Activate with the "Activate Armour Set Ability" key when holding the class weapon
+tooltip.rpginventory.ability.berserker.name=Berserker Power
+tooltip.rpginventory.ability.berserker.description=Rage Breaker gains Knockback and low-health Strength; attacks gain bonus melee damage
+tooltip.rpginventory.ability.archer.name=Archer Ultrabow
+tooltip.rpginventory.ability.archer.description=Elm Bow fires critical, flaming, knockback arrows and can ignore arrow cost with the Archer Shield
+tooltip.rpginventory.ability.mage.name=Spellcasting
+tooltip.rpginventory.ability.mage.description=LegendGear spells use less mana and deal bonus spell damage
+tooltip.rpginventory.ability.archmage.name=Archmage Spellcasting
+tooltip.rpginventory.ability.archmage.description=Archmage set grants its configured LegendGear mana discount and spell damage bonus
+tooltip.rpginventory.ability.necromancer.name=Necromancer Skull
+tooltip.rpginventory.ability.necromancer.description=Summons or heals minions, converts zombies and skeletons, and applies Wither to other targets
+tooltip.rpginventory.ability.paladin.name=Paladin's Pride
+tooltip.rpginventory.ability.paladin.description=Gains Smite, bonus undead damage, self-repair, and healing against undead
+tooltip.rpginventory.ability.beastmaster.name=Beastmaster Taming
+tooltip.rpginventory.ability.beastmaster.description=Beastmaster Axe tames living creatures into roster-backed pets
+tooltip.rpginventory.ability.rogue.name=Rogue Dagger
+tooltip.rpginventory.ability.rogue.description=Dagger attacks poison targets and deal bonus daytime or nighttime damage
+tooltip.rpginventory.set.mage.1=LegendGear spells cost %s%% less mana and deal +%s spell damage
+tooltip.rpginventory.set.archmage.1=LegendGear spells cost %s%% less mana and deal +%s spell damage
+tooltip.rpginventory.set.necromancer.1=3-piece set: +3 damage at night and unlocks Necromancer Skull
 tooltip.rpginventory.set.necromancer.2=Regeneration becomes Decompose; Poison becomes Masochism
-tooltip.rpginventory.set.paladin.1=Full set: +2 daytime damage, +3 vs undead, and Smite II
+tooltip.rpginventory.set.paladin.1=3-piece set: +2 daytime damage, +3 vs undead, and Smite II
 tooltip.rpginventory.set.paladin.2=Undead ignite; Paladin Greatsword adds +1 daytime damage
-tooltip.rpginventory.set.beastmaster.1=Full set: Beastmaster Axe can charm animals into pets
-tooltip.rpginventory.set.rogue.1=Full set: dagger attacks poison targets and deal bonus damage
+tooltip.rpginventory.set.beastmaster.1=3-piece set: Beastmaster Axe can charm animals into pets
+tooltip.rpginventory.set.rogue.1=3-piece set: dagger attacks poison targets and deal bonus damage
 
 # shield bonuses
-tooltip.rpginventory.shield.blocking=Sneak + block: half damage; 1 in %s chance to block all
-tooltip.rpginventory.shield.wood.1=Builds 0.27 flat damage reduction per hit
-tooltip.rpginventory.shield.iron.1=Builds 0.40 flat damage reduction per hit
-tooltip.rpginventory.shield.gold.1=Builds 0.70 flat damage reduction per hit
-tooltip.rpginventory.shield.diamond.1=Reduces each incoming hit by 1.50 damage
+tooltip.rpginventory.shield.blocking=Innate protection; 1 in %s chance to block all damage
+tooltip.rpginventory.shield.innateClassProtection=Innately reduces incoming damage by 60% while equipped
+tooltip.rpginventory.shield.wood.1=Innately reduces incoming damage by 30%
+tooltip.rpginventory.shield.iron.1=Innately reduces incoming damage by 40%
+tooltip.rpginventory.shield.gold.1=Innately reduces incoming damage by 60%
+tooltip.rpginventory.shield.diamond.1=Innately reduces incoming damage by 80%
 tooltip.rpginventory.shield.berserker.1=Berserker set: 50% damage reduction, then -1 damage
 tooltip.rpginventory.shield.berserker.2=Upgrades hammer knockback and low-health Strength
 tooltip.rpginventory.shield.archer.1=Archer set: reduces normal damage 25%; projectiles 70%
@@ -228,13 +262,45 @@ tooltip.rpginventory.shield.archer.2=Reduces tame-mob damage 50% and arthropod d
 tooltip.rpginventory.shield.archer.3=Ultrabow needs no arrows and gains +2 damage; fire hurts 10% more
 tooltip.rpginventory.shield.mage.1=Mage set: reduces normal 20%, magic 50%, undead 75%
 tooltip.rpginventory.shield.mage.2=Prevents fall damage
-tooltip.rpginventory.shield.archmage.1=Archmage set: held elemental staffs grant matching protection
-tooltip.rpginventory.shield.archmage.2=Fire extinguishes; wind stops falls; frost gives air; earth cures effects
-tooltip.rpginventory.shield.archmage.3=Also inherits Mage shield damage reduction and fall protection
+tooltip.rpginventory.shield.archmage.1=Archmage set: improves LegendGear spell damage and mana efficiency
+tooltip.rpginventory.shield.archmage.2=Archmage Aura counts as an Archmage set piece
+tooltip.rpginventory.shield.archmage.3=Archmage Aura bonuses are independent from Mage's Guard bonuses
 tooltip.rpginventory.shield.necromancer.1=Necromancer set: summoned minions have 1 in 7 skeleton chance
 tooltip.rpginventory.shield.paladin.1=Paladin set: Greatsword gains Smite III and heals 1 vs undead
 tooltip.rpginventory.shield.beastmaster.1=Beastmaster set: activates matching class-shield damage reduction
 tooltip.rpginventory.shield.rogue.1=Rogue set: dagger hits inflict Poison II for 3 seconds
+
+# weapon explanations
+tooltip.rpginventory.weapon.effects=Effects:
+tooltip.rpginventory.weapon.use=Use:
+tooltip.rpginventory.weapon.elmBow.requirement=Requires the Archer set
+tooltip.rpginventory.weapon.elmBow.effects.1=Fires flaming and knockback arrows
+tooltip.rpginventory.weapon.elmBow.effects.2=10% chance for a critical arrow
+tooltip.rpginventory.weapon.elmBow.effects.3=Archer Shield: no arrow cost and +2 arrow damage
+tooltip.rpginventory.weapon.elmBow.use=Hold right-click, then release to fire
+tooltip.rpginventory.weapon.rageBreaker.requirement=Requires the Berserker set for class bonuses
+tooltip.rpginventory.weapon.rageBreaker.effects.1=+4 melee damage with the Berserker set
+tooltip.rpginventory.weapon.rageBreaker.effects.2=Knockback I; low-health Strength and bonus damage
+tooltip.rpginventory.weapon.rageBreaker.use=Right-click while low on health to activate Strength
+tooltip.rpginventory.weapon.paladinPride.requirement=Requires the Paladin set for class bonuses
+tooltip.rpginventory.weapon.paladinPride.effects.1=+2 daytime damage and +3 damage vs undead
+tooltip.rpginventory.weapon.paladinPride.effects.2=+1 daytime damage with Paladin's Pride
+tooltip.rpginventory.weapon.paladinPride.effects.3=Smite II; Paladin Shield upgrades it to Smite III
+tooltip.rpginventory.weapon.paladinPride.effects.4=Repairs 1 durability when hitting undead
+tooltip.rpginventory.weapon.paladinPride.use=Attack undead with Paladin's Pride
+tooltip.rpginventory.weapon.Skull.requirement=Requires the Necromancer set for class abilities
+tooltip.rpginventory.weapon.Skull.effects.1=Converts zombies and skeletons into minions
+tooltip.rpginventory.weapon.Skull.effects.2=Heals minions for 3 health on hit
+tooltip.rpginventory.weapon.Skull.effects.3=Applies Wither II for 3 seconds to other targets
+tooltip.rpginventory.weapon.Skull.use=Right-click to summon minions; attack to use skull effects
+tooltip.rpginventory.weapon.forestAxe.requirement=Requires the 3-piece Beastmaster set
+tooltip.rpginventory.weapon.forestAxe.effects.1=Tames living creatures into roster-backed pets
+tooltip.rpginventory.weapon.forestAxe.effects.2=Empty pet crystals capture compatible pets
+tooltip.rpginventory.weapon.forestAxe.use=Right-click a living creature with the axe
+tooltip.rpginventory.weapon.dagger.requirement=Requires Rogue set for poison and bonus damage
+tooltip.rpginventory.weapon.dagger.effects.1=+10 daytime / +6 nighttime damage
+tooltip.rpginventory.weapon.dagger.effects.2=Poison I; Dagger Shield set upgrades to Poison II
+tooltip.rpginventory.weapon.dagger.use=Attack targets with the Rogue Dagger Shield
 
 
 

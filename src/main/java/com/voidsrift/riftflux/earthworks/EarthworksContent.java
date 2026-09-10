@@ -57,11 +57,6 @@ public final class EarthworksContent {
 
     private static final Map<String, Block> BLOCKS = new LinkedHashMap<String, Block>();
     private static final Map<String, Item> ITEMS = new LinkedHashMap<String, Item>();
-    private static final EarthworksBlockTypes.PatternBlock[] DAUB_PATTERNS =
-            new EarthworksBlockTypes.PatternBlock[PATTERN_VARIANTS.length];
-    private static final EarthworksBlockTypes.PatternBlock[] PLASTER_PATTERNS =
-            new EarthworksBlockTypes.PatternBlock[PATTERN_VARIANTS.length];
-
     private static boolean preInited;
     private static boolean initialized;
     private static boolean clientInitialized;
@@ -120,10 +115,6 @@ public final class EarthworksContent {
 
     public static Item getItem(String name) {
         return ITEMS.get(name);
-    }
-
-    public static Block getPatternBlock(boolean daub, int id) {
-        return (daub ? DAUB_PATTERNS : PLASTER_PATTERNS)[id];
     }
 
     public static boolean isGabion(Block block) {
@@ -246,7 +237,6 @@ public final class EarthworksContent {
         registerSlabs(timbers);
         registerStairs(timbers);
         registerWalls(timbers);
-        registerPatterns();
 
         if (ModConfig.earthworksQuark) {
             registerBlock("block_reed", new EarthworksBlockTypes.TexturedBlock(
@@ -271,7 +261,6 @@ public final class EarthworksContent {
         registerItem("item_chalk", new EarthworksItems.SimpleItem("item_chalk", itemIcon("chalk")));
         registerItem("item_quicklime", new EarthworksItems.SimpleItem("item_quicklime", itemIcon("quicklime")));
         registerItem("item_slaked_lime", new EarthworksItems.SimpleItem("item_slaked_lime", itemIcon("slaked_lime")));
-        registerItem("item_timber", new EarthworksItems.SimpleItem("item_timber", itemIcon("timber")));
         if (ModConfig.earthworksBetterWithMods) {
             registerItem("item_dirt", new EarthworksItems.SimpleItem("item_dirt", itemIcon("item_dirt")));
             registerItem("item_sand", new EarthworksItems.SimpleItem("item_sand", itemIcon("sand")));
@@ -407,34 +396,6 @@ public final class EarthworksContent {
         }
     }
 
-    private static void registerPatterns() {
-        String[] tooltip = {
-                "Bottom Left Framed Arrow", "Top Left Framed Arrow", "Bottom Right Framed Arrow", "Top Right Framed Arrow",
-                "Lower Left Barndoor", "Left Sideways Barndoor", "Right Sideways Barndoor", "Upper Left Barndoor",
-                "Lower Right Barndoor", "Left Sideways Barndoor", "Right Sideways Barndoor", "Upper Right Barndoor",
-                "Bottom Left Framed", "Bottom Framed", "Bottom Right Framed", "Left Framed",
-                "Parallel Horizontals", "Parallel Verticals", "Right Framed", "\\ Diagonal", "/ Diagonal",
-                "Square Framed", "Square Framed X", "Top Left Framed", "Top Framed", "Top Right Framed",
-                "Bottom Left Triangle", "Top Left Triangle", "Bottom Right Triangle", "Top Right Triangle",
-                "Bottomless Framed", "Lower X Framed Barndoor", "Right Sideways X Framed Barndoor",
-                "Left Sideways X Framed Barndoor", "Upper X Framed Barndoor", "Left-less Framed", "Frame-less X",
-                "Right-less Framed", "Topless Framed"
-        };
-        for (int i = 0; i < PATTERN_VARIANTS.length; i++) {
-            String variant = PATTERN_VARIANTS[i];
-            EarthworksBlockTypes.PatternBlock daub = new EarthworksBlockTypes.PatternBlock(
-                    "daub_cob_" + variant, true, i, tooltip[i], 1.5F, 10.0F,
-                    icon("daub_cob/daub_cob_" + variant));
-            EarthworksBlockTypes.PatternBlock plaster = new EarthworksBlockTypes.PatternBlock(
-                    "plaster_" + variant, false, i, tooltip[i], 3.0F, 7.5F,
-                    icon("plaster/plaster_" + variant));
-            DAUB_PATTERNS[i] = daub;
-            PLASTER_PATTERNS[i] = plaster;
-            registerBlock("daub_cob_" + variant, daub, EarthworksItems.PatternItemBlock.class);
-            registerBlock("plaster_" + variant, plaster, EarthworksItems.PatternItemBlock.class);
-        }
-    }
-
     private static void registerSlab(String name, Block modelBlock, String iconName) {
         if (modelBlock == null) {
             modelBlock = getBlock("block_adobe");
@@ -531,7 +492,13 @@ public final class EarthworksContent {
         return ORIGINAL_NAMESPACE + ":" + path;
     }
 
-    private static final class EarthworksCraftingHandler {
+    /**
+     * FML's generated event-handler class is loaded by a separate class
+     * loader, so the subscriber type must be publicly accessible. Keeping this
+     * handler private causes an IllegalAccessError the first time any crafting
+     * screen posts ItemCraftedEvent.
+     */
+    public static final class EarthworksCraftingHandler {
         @SubscribeEvent
         public void onItemCrafted(PlayerEvent.ItemCraftedEvent event) {
             if (event.crafting == null

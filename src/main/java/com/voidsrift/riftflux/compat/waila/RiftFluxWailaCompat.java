@@ -6,6 +6,9 @@ import mcp.mobius.waila.api.IWailaRegistrar;
 import net.nmccoy.legendgear.legacy.blocks.TileEntityJar;
 import com.voidsrift.riftflux.bookpile.BlockBookPile;
 import com.voidsrift.riftflux.bookpile.TileEntityBookPile;
+import com.voidsrift.riftflux.terramine.BlockTerraMineChest;
+import com.voidsrift.riftflux.terramine.TileEntityTerraMineGoldChest;
+import com.voidsrift.riftflux.terramine.TileEntityTerraMineWoodChest;
 import tk.nukeduck.hearts.block.BlockHeartCrystal;
 import tk.nukeduck.hearts.block.BlockLantern;
 import tk.nukeduck.hearts.block.TileEntityHeartCrystal;
@@ -15,6 +18,7 @@ public final class RiftFluxWailaCompat {
     private static final ClayJarWailaProvider CLAY_JAR_PROVIDER = new ClayJarWailaProvider();
     private static final BookPileWailaProvider BOOK_PILE_PROVIDER = new BookPileWailaProvider();
     private static final HeartWailaProvider HEART_PROVIDER = new HeartWailaProvider();
+    private static final TerraMineChestWailaProvider TERRA_MINE_CHEST_PROVIDER = new TerraMineChestWailaProvider();
 
     private RiftFluxWailaCompat() {
     }
@@ -32,7 +36,10 @@ public final class RiftFluxWailaCompat {
         registrar.registerStackProvider(BOOK_PILE_PROVIDER, BlockBookPile.class);
         registrar.registerStackProvider(HEART_PROVIDER, BlockHeartCrystal.class);
         registrar.registerStackProvider(HEART_PROVIDER, BlockLantern.class);
+        registrar.registerStackProvider(TERRA_MINE_CHEST_PROVIDER, BlockTerraMineChest.class);
         registrar.registerNBTProvider(HEART_PROVIDER, TileEntityHeartCrystal.class);
         registrar.registerNBTProvider(HEART_PROVIDER, TileEntityHeartLantern.class);
+        registrar.registerNBTProvider(TERRA_MINE_CHEST_PROVIDER, TileEntityTerraMineWoodChest.class);
+        registrar.registerNBTProvider(TERRA_MINE_CHEST_PROVIDER, TileEntityTerraMineGoldChest.class);
     }
 }

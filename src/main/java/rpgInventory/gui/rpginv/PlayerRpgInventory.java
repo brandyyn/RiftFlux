@@ -38,6 +38,8 @@ import com.voidsrift.riftflux.rpginventory.RpgInventoryBaubleBridge;
 import rpgInventory.handlers.packets.PacketHelper;
 import rpgInventory.handlers.packets.PacketSyncOtherInventory;
 import rpgInventory.item.armor.ItemRpgInvArmor;
+import rpgInventory.accessory.AccessoryRegistry;
+import rpgInventory.accessory.AccessoryRegistry.EffectType;
 
 public class PlayerRpgInventory
 implements IInventory,
@@ -48,6 +50,16 @@ IExtendedEntityProperties {
     private boolean isBlocking;
     public static final String EXT_PROP_NAME = "RpgInventory";
     private static final String tagName = "RpgInventory";
+    private static final EffectType[] EFFECT_TYPES = EffectType.values();
+
+    private ItemStack cachedEffectNecklace;
+    private ItemStack cachedEffectRing1;
+    private ItemStack cachedEffectRing2;
+    private ItemStack cachedEffectGloves;
+    private ItemStack cachedCrystal;
+    private final double[] cachedAccessoryEffects = new double[EFFECT_TYPES.length];
+    private int accessoryCacheTick = Integer.MIN_VALUE;
+    private boolean accessoryCacheValid;
 
     public static final PlayerRpgInventory get(EntityPlayer p) {
         return (PlayerRpgInventory)p.getExtendedProperties("RpgInventory");
@@ -194,6 +206,60 @@ IExtendedEntityProperties {
         return null;
     }
 
+    /**
+     * Refreshes the accessory state at most once per player tick. The four effect
+     * slots are read once, then all callers share the calculated effect values.
+     * The crystal is tracked too so callers can cheaply notice Beastmaster slot
+     * changes without rescanning the inventory every tick.
+     *
+     * @return true when any tracked RPG slot changed since the previous refresh
+     */
+    public boolean refreshAccessoryState() {
+        int tick = this.player == null ? Integer.MIN_VALUE : this.player.ticksExisted;
+        if (this.accessoryCacheValid && this.accessoryCacheTick == tick) {
+            return false;
+        }
+
+        ItemStack necklace = this.getNecklace();
+        ItemStack ring1 = this.getRing1();
+        ItemStack ring2 = this.getRing2();
+        ItemStack gloves = this.getGloves();
+        ItemStack crystal = this.getCrystal();
+        boolean effectsChanged = !this.accessoryCacheValid
+                || necklace != this.cachedEffectNecklace
+                || ring1 != this.cachedEffectRing1
+                || ring2 != this.cachedEffectRing2
+                || gloves != this.cachedEffectGloves;
+        boolean changed = effectsChanged || crystal != this.cachedCrystal;
+
+        if (effectsChanged) {
+            for (EffectType type : EFFECT_TYPES) {
+                this.cachedAccessoryEffects[type.ordinal()] =
+                        AccessoryRegistry.get(necklace, type)
+                                + AccessoryRegistry.get(ring1, type)
+                                + AccessoryRegistry.get(ring2, type)
+                                + AccessoryRegistry.get(gloves, type);
+            }
+        }
+
+        this.cachedEffectNecklace = necklace;
+        this.cachedEffectRing1 = ring1;
+        this.cachedEffectRing2 = ring2;
+        this.cachedEffectGloves = gloves;
+        this.cachedCrystal = crystal;
+        this.accessoryCacheTick = tick;
+        this.accessoryCacheValid = true;
+        return changed;
+    }
+
+    public double getAccessoryEffect(EffectType type) {
+        if (type == null) {
+            return 0.0D;
+        }
+        this.refreshAccessoryState();
+        return this.cachedAccessoryEffects[type.ordinal()];
+    }
+
     public ItemStack getStackInSlotOnClosing(int par1) {
         if (!this.player.worldObj.isRemote) {
             PacketHelper.syncOwnInventory((EntityPlayerMP)this.player, this);
@@ -235,7 +301,9 @@ IExtendedEntityProperties {
                     return tmp.armorType == 4;
                 }
                 case 6: {
-                    return tmp.armorType == 5 && itemstack.getItemDamage() > 0;
+                    // Beastmaster crystal is a single dynamic item; an empty
+                    // crystal is valid before it contains a pet.
+                    return tmp.armorType == 5;
                 }
             }
             return false;
@@ -270,10 +338,8 @@ IExtendedEntityProperties {
             if (b0 < 0 || b0 >= this.getSizeInventory()) continue;
             legacy[b0] = ItemStack.loadItemStackFromNBT((NBTTagCompound)nbttagcompound1);
         }
-        // Old worlds stored this array on RPGInventory's properties. Import it
-        // only into empty Baubles slots; existing Baubles data remains the
-        // source of truth.
-        RpgInventoryBaubleBridge.migrateLegacySlots(this.player, legacy);
+        // Old worlds may still contain this array. Canonical RPG slots now use
+        // Baubles directly; do not move legacy items automatically.
         for (int slot = 0; slot < this.getSizeInventory(); ++slot) {
             if (!RpgInventoryBaubleBridge.isCanonicalSlot(this.player, slot)) {
                 this.armorSlots[slot] = legacy[slot];
@@ -291,10 +357,16 @@ IExtendedEntityProperties {
         if (par1 < 0 || par1 >= this.getSizeInventory()) {
             return;
         }
+        if (par1 == 6 && this.player != null && !this.player.worldObj.isRemote) {
+            ItemStack previous = this.getStackInSlot(par1);
+            addonMasters.BeastMasterPetService.onCrystalSlotChanged(
+                    this.player, previous, par2ItemStack);
+        }
         if (RpgInventoryBaubleBridge.isCanonicalSlot(this.player, par1)) {
             RpgInventoryBaubleBridge.setStack(this.player, par1, par2ItemStack);
         }
         this.armorSlots[par1] = par2ItemStack;
+        this.accessoryCacheValid = false;
     }
 
     public void writeToNBT(NBTTagCompound tagcompound) {

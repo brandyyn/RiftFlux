@@ -65,6 +65,13 @@ public final class BaublesCompat {
                     && !ModConfig.enableRpgInventoryModule) {
                 continue;
             }
+            // RPGInventory uses the dedicated gem_* family for these four
+            // accessory roles. Ignore stale/manual native definitions so the
+            // regular shield, cape, gauntlet, and charm slots are not added
+            // back after the RPG slot cleanup runs.
+            if (isRemovedRpgNativeSlotType(definition.type)) {
+                continue;
+            }
             tryRegister(definition.type, definition.count);
         }
     }
@@ -238,6 +245,13 @@ public final class BaublesCompat {
         return "amulet".equals(type)
                 || "ring".equals(type)
                 || "shield".equals(type)
+                || "cape".equals(type)
+                || "gauntlet".equals(type)
+                || "charm".equals(type);
+    }
+
+    private static boolean isRemovedRpgNativeSlotType(String type) {
+        return "shield".equals(type)
                 || "cape".equals(type)
                 || "gauntlet".equals(type)
                 || "charm".equals(type);

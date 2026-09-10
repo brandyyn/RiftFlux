@@ -68,6 +68,12 @@ public class RenderHandler {
     private static Class<?> botaniaICreativeManaProvider;
     private static Method botaniaIsCreativeMethod;
     private static Class<?> botaniaTwigWandClass;
+    private static int cachedMountPromptKeyCode = Integer.MIN_VALUE;
+    private static String cachedMountPrompt;
+    private static int botaniaSnapshotTick = Integer.MIN_VALUE;
+    private static EntityPlayer botaniaSnapshotPlayer;
+    private static BotaniaManaSnapshot botaniaSnapshot;
+    private static boolean botaniaSnapshotHasHeldOrWornCarrier;
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public void renderHotbar(RenderGameOverlayEvent.Pre event) {
@@ -272,16 +278,27 @@ public class RenderHandler {
             return;
         }
 
-        BotaniaManaSnapshot snapshot = new BotaniaManaSnapshot();
-        scanBotaniaManaInventory(inv, snapshot);
-        IInventory baubles = getBaublesInventory(mc.thePlayer);
-        scanBotaniaManaInventory(baubles, snapshot);
+        int currentTick = mc.ingameGUI == null ? mc.thePlayer.ticksExisted : mc.ingameGUI.getUpdateCounter();
+        if (botaniaSnapshot == null
+                || botaniaSnapshotPlayer != mc.thePlayer
+                || botaniaSnapshotTick != currentTick) {
+            BotaniaManaSnapshot rebuilt = new BotaniaManaSnapshot();
+            scanBotaniaManaInventory(inv, rebuilt);
+            IInventory baubles = getBaublesInventory(mc.thePlayer);
+            scanBotaniaManaInventory(baubles, rebuilt);
+            botaniaSnapshot = rebuilt;
+            botaniaSnapshotPlayer = mc.thePlayer;
+            botaniaSnapshotTick = currentTick;
+            botaniaSnapshotHasHeldOrWornCarrier = hasHeldOrWornBotaniaManaCarrier(mc, baubles);
+        }
+
+        BotaniaManaSnapshot snapshot = botaniaSnapshot;
 
         boolean fallbackContext = inv.currentItem >= 9 || !snapshot.hasUsing;
         if (!fallbackContext) {
             return;
         }
-        boolean hasHeldOrWornManaCarrier = hasHeldOrWornBotaniaManaCarrier(mc, baubles);
+        boolean hasHeldOrWornManaCarrier = botaniaSnapshotHasHeldOrWornCarrier;
         if (!snapshot.hasUsing && !hasHeldOrWornManaCarrier) {
             return;
         }
@@ -664,6 +681,14 @@ public class RenderHandler {
         return screenHeight - 59 + getDualHotbarTooltipShiftY() + getOverlayAwareTooltipShiftY();
     }
 
+    public static boolean isHeldItemTooltipVisible(Minecraft mc, EntityPlayer player) {
+        if (mc == null || player == null || mc.gameSettings == null
+                || !mc.gameSettings.heldItemTooltips || player.getHeldItem() == null) {
+            return false;
+        }
+        return getRemainingHighlightTicks(mc) > 0;
+    }
+
     public static int getCenteredOverlayTextTopY(Minecraft mc, EntityPlayer player) {
         if (mc == null || player == null) {
             return Integer.MIN_VALUE;
@@ -792,10 +817,15 @@ public class RenderHandler {
             return false;
         }
 
-        String mountPrompt = I18n.format(
-                "mount.onboard",
-                GameSettings.getKeyDisplayString(mc.gameSettings.keyBindSneak.getKeyCode())
-        );
+        int keyCode = mc.gameSettings.keyBindSneak.getKeyCode();
+        if (cachedMountPrompt == null || cachedMountPromptKeyCode != keyCode) {
+            cachedMountPrompt = I18n.format(
+                    "mount.onboard",
+                    GameSettings.getKeyDisplayString(keyCode)
+            );
+            cachedMountPromptKeyCode = keyCode;
+        }
+        String mountPrompt = cachedMountPrompt;
         return mountPrompt.equals(overlayMessage);
     }
 

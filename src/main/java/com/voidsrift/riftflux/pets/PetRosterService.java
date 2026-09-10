@@ -7,15 +7,21 @@ import com.voidsrift.riftflux.net.MsgPetTeleportEffect;
 import com.voidsrift.riftflux.net.RFNetwork;
 import com.voidsrift.riftflux.util.CaseInsensitiveString;
 import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
+import it.unimi.dsi.fastutil.objects.ObjectIterator;
+import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet;
+import it.unimi.dsi.fastutil.objects.Reference2ObjectOpenHashMap;
 import java.lang.ref.WeakReference;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
+import java.util.WeakHashMap;
 import net.minecraft.entity.Entity;
+import net.minecraft.entity.EntityCreature;
 import net.minecraft.entity.EntityList;
 import net.minecraft.entity.EntityLiving;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.IEntityOwnable;
+import net.minecraft.entity.SharedMonsterAttributes;
+import net.minecraft.entity.ai.attributes.IAttributeInstance;
 import net.minecraft.entity.passive.EntityHorse;
 import net.minecraft.entity.passive.EntityTameable;
 import net.minecraft.entity.player.EntityPlayer;
@@ -33,18 +39,32 @@ import cpw.mods.fml.common.network.NetworkRegistry;
 public final class PetRosterService {
     public enum TeleportResult {
         SUCCESS,
+        COOLDOWN,
         UNCONSCIOUS,
         FAILED
     }
 
     public static final String ENTITY_GENERATION_TAG = "RiftFluxPetTeleportGeneration";
     public static final String ENTITY_PROVISIONAL_TELEPORT_TAG = "RiftFluxPetProvisionalTeleport";
+    public static final String BEASTMASTER_TAME_TAG = "RiftFluxBeastmasterTamed";
+    public static final String BEASTMASTER_OWNER_MOST_TAG = "RiftFluxBeastmasterOwnerMost";
+    public static final String BEASTMASTER_OWNER_LEAST_TAG = "RiftFluxBeastmasterOwnerLeast";
+    public static final String RARE_CANDY_MAX_HEALTH_TAG = "RiftFluxRareCandyMaxHealth";
     private static final double EFFECT_RANGE = 160.0D;
     private static final int SAFE_TELEPORT_HORIZONTAL_RADIUS = 12;
     private static final int SAFE_TELEPORT_VERTICAL_RADIUS = 12;
     private static final int SAFE_TELEPORT_SURFACE_RADIUS = 32;
-    private static final Map<UUID, WeakReference<EntityLivingBase>> LOADED_PETS =
+    private static final Object2ObjectOpenHashMap<UUID, WeakReference<EntityLivingBase>> LOADED_PETS =
             new Object2ObjectOpenHashMap<UUID, WeakReference<EntityLivingBase>>();
+    private static final Reference2ObjectOpenHashMap<World, ObjectOpenHashSet<UUID>> LOADED_PETS_BY_WORLD =
+            new Reference2ObjectOpenHashMap<World, ObjectOpenHashSet<UUID>>();
+    private static final WeakHashMap<World, ObjectOpenHashSet<EntityLivingBase>> PENDING_PET_DISCOVERY =
+            new WeakHashMap<World, ObjectOpenHashSet<EntityLivingBase>>();
+    private static final WeakHashMap<World, DiscoveryState> PET_DISCOVERY_STATES =
+            new WeakHashMap<World, DiscoveryState>();
+    private static final int PENDING_DISCOVERY_BUDGET = 32;
+    private static final int FALLBACK_DISCOVERY_BUDGET = 128;
+    private static final long FALLBACK_DISCOVERY_INTERVAL_TICKS = 100L;
 
     private PetRosterService() {
     }
@@ -52,6 +72,14 @@ public final class PetRosterService {
     public static UUID getOwnerUuid(EntityLivingBase entity) {
         if (entity instanceof EntityFamiliar) {
             return ((EntityFamiliar) entity).getOwnerUuid();
+        }
+        if (entity != null && entity.getEntityData().getBoolean(BEASTMASTER_TAME_TAG)
+                && entity.getEntityData().hasKey(BEASTMASTER_OWNER_MOST_TAG)
+                && entity.getEntityData().hasKey(BEASTMASTER_OWNER_LEAST_TAG)) {
+            return new UUID(
+                    entity.getEntityData().getLong(BEASTMASTER_OWNER_MOST_TAG),
+                    entity.getEntityData().getLong(BEASTMASTER_OWNER_LEAST_TAG)
+            );
         }
         if (entity instanceof EntityHorse) {
             String horseOwnerId = ((EntityHorse) entity).func_152119_ch();
@@ -97,30 +125,86 @@ public final class PetRosterService {
      * Fast type gate for event hooks. Ownership resolution is much more expensive than
      * these interface checks and cannot succeed for any other entity type supported here.
      */
-    public static boolean isPotentiallyOwnedPet(EntityLivingBase entity) {
+    public static boolean isKnownOwnedPetType(EntityLivingBase entity) {
         return entity instanceof EntityTameable
                 || entity instanceof EntityHorse
                 || entity instanceof EntityFamiliar
                 || entity instanceof IEntityOwnable;
     }
 
+    public static boolean isPotentiallyOwnedPet(EntityLivingBase entity) {
+        // Known types cover normal pets without touching EntityData. The tag
+        // fallback is only for Beastmaster's arbitrary modded creatures.
+        return isKnownOwnedPetType(entity)
+                || (entity != null && entity.getEntityData().getBoolean(BEASTMASTER_TAME_TAG));
+    }
+
+    /** Queues a join/load candidate when ownership data was not ready yet. */
+    public static void queuePotentialPetDiscovery(EntityLivingBase entity) {
+        if (!ModConfig.enablePetRosterSystem
+                || entity == null
+                || entity.worldObj == null
+                || entity.worldObj.isRemote
+                || entity.isDead
+                || !isPotentiallyOwnedPet(entity)) {
+            return;
+        }
+        ObjectOpenHashSet<EntityLivingBase> pending = PENDING_PET_DISCOVERY.get(entity.worldObj);
+        if (pending == null) {
+            pending = new ObjectOpenHashSet<EntityLivingBase>();
+            PENDING_PET_DISCOVERY.put(entity.worldObj, pending);
+        }
+        pending.add(entity);
+    }
+
     /** Ownership check for LivingDeathEvent, where dead-state timing differs between entities. */
     public static boolean isOwnedPetAtDeath(EntityLivingBase entity) {
-        if (entity == null || !isPotentiallyOwnedPet(entity) || getOwnerUuid(entity) == null) {
+        if (entity == null || !isPotentiallyOwnedPet(entity) || !hasOwnershipState(entity)) {
+            return false;
+        }
+        return getOwnerUuid(entity) != null;
+    }
+
+    private static boolean hasOwnershipState(EntityLivingBase entity) {
+        if (entity == null) {
             return false;
         }
         if (entity instanceof EntityTameable) {
-            return ((EntityTameable) entity).isTamed();
+            return ((EntityTameable) entity).isTamed()
+                    || entity.getEntityData().getBoolean(BEASTMASTER_TAME_TAG);
         }
         if (entity instanceof EntityHorse) {
-            return ((EntityHorse) entity).isTame();
+            return ((EntityHorse) entity).isTame()
+                    || entity.getEntityData().getBoolean(BEASTMASTER_TAME_TAG);
         }
-        return entity instanceof IEntityOwnable || entity instanceof EntityFamiliar;
+        if (entity instanceof IEntityOwnable || entity instanceof EntityFamiliar) {
+            return true;
+        }
+        return entity.getEntityData().getBoolean(BEASTMASTER_TAME_TAG);
     }
 
     public static boolean isOwnedBy(EntityLivingBase entity, EntityPlayer player) {
+        if (entity == null || player == null) {
+            return false;
+        }
+        PetRosterEntry runtimeEntry = getRuntimeEntry(entity);
+        if (runtimeEntry != null) {
+            return player.getUniqueID().equals(runtimeEntry.ownerUuid);
+        }
         UUID ownerUuid = getOwnerUuid(entity);
         return player != null && ownerUuid != null && ownerUuid.equals(player.getUniqueID());
+    }
+
+    /** Reapplies Rare Candy's saved max-health target after tameable/NBT restore. */
+    public static void applyRareCandyHealthBonus(EntityLivingBase entity) {
+        if (entity == null || !entity.getEntityData().hasKey(RARE_CANDY_MAX_HEALTH_TAG, 6)) {
+            return;
+        }
+        double savedMaxHealth = entity.getEntityData().getDouble(RARE_CANDY_MAX_HEALTH_TAG);
+        IAttributeInstance maxHealth = entity.getEntityAttribute(SharedMonsterAttributes.maxHealth);
+        if (maxHealth != null && savedMaxHealth > maxHealth.getBaseValue()) {
+            maxHealth.setBaseValue(savedMaxHealth);
+        }
     }
 
     public static boolean isAppa(PetRosterEntry entry) {
@@ -198,9 +282,11 @@ public final class PetRosterService {
                 || entity.worldObj == null
                 || entity.worldObj.isRemote
                 || !isPotentiallyOwnedPet(entity)
-                || !isOwnedPet(entity)) {
+                || entity.isDead
+                || !hasOwnershipState(entity)) {
             return null;
         }
+        applyRareCandyHealthBonus(entity);
         UUID ownerUuid = getOwnerUuid(entity);
         PetRosterData data = PetRosterData.get(entity.worldObj);
         if (data == null || ownerUuid == null) {
@@ -244,6 +330,7 @@ public final class PetRosterService {
         }
         if (created || orderAssigned || ownerChanged || changed || captureSnapshot) {
             data.put(entry);
+            entry.lastLocationPersistTick = entity.worldObj.getTotalWorldTime();
         }
         bindRuntime(entity, entry);
         return entry;
@@ -299,6 +386,7 @@ public final class PetRosterService {
         NBTTagCompound snapshot = new NBTTagCompound();
         if (entity.writeToNBTOptional(snapshot)) {
             entry.entitySnapshot = snapshot;
+            entry.invalidatePersistedSnapshot();
         }
     }
 
@@ -311,6 +399,19 @@ public final class PetRosterService {
     public static PetRosterEntry getOrLoadRuntimeEntry(EntityLivingBase entity) {
         PetRosterEntry entry = getRuntimeEntry(entity);
         if (entry == null && entity != null && entity.worldObj != null && !entity.worldObj.isRemote) {
+            PetRosterRuntime runtime = entity instanceof PetRosterRuntime
+                    ? (PetRosterRuntime) entity
+                    : null;
+            long now = entity.ticksExisted;
+            if (runtime != null) {
+                long lastLookup = runtime.riftflux$getRosterLookupTick();
+                if (lastLookup != Long.MIN_VALUE
+                        && now >= lastLookup
+                        && now - lastLookup < 20L) {
+                    return null;
+                }
+                runtime.riftflux$setRosterLookupTick(now);
+            }
             PetRosterData data = PetRosterData.get(entity.worldObj);
             entry = data == null ? null : data.get(entity.getUniqueID());
             bindRuntime(entity, entry);
@@ -325,8 +426,15 @@ public final class PetRosterService {
         bindRuntime(entity, entry);
         if (updateEntryLocationFromEntity(entry, entity)) {
             PetRosterData data = PetRosterData.get(entity.worldObj);
-            if (data != null) {
-                data.put(entry);
+            long now = entity.worldObj.getTotalWorldTime();
+            if (data != null
+                    && (entry.lastLocationPersistTick == Long.MIN_VALUE
+                    || now < entry.lastLocationPersistTick
+                    || now - entry.lastLocationPersistTick >= 100L)) {
+                // Entry already lives in map. Mark dirty only at a slower
+                // cadence; roster UI still sees live in-memory coordinates.
+                data.markDirty();
+                entry.lastLocationPersistTick = now;
             }
         }
     }
@@ -352,10 +460,157 @@ public final class PetRosterService {
         if (entity == null) {
             return;
         }
+        removePendingPet(entity);
         UUID petUuid = entity.getUniqueID();
         WeakReference<EntityLivingBase> reference = LOADED_PETS.get(petUuid);
         if (reference != null && reference.get() == entity) {
             LOADED_PETS.remove(petUuid);
+        }
+        removeFromWorldIndex(entity.worldObj, petUuid);
+    }
+
+    /**
+     * Fallback discovery for modded pets whose spawn/load path does not post a
+     * useful join event. Join candidates are retried from a small index; the
+     * loaded-entity fallback is cursor-based and bounded to avoid a full-world
+     * scan spike.
+     */
+    public static void discoverUntrackedPets(World world) {
+        if (world == null || world.isRemote) {
+            return;
+        }
+
+        ObjectOpenHashSet<EntityLivingBase> pending = PENDING_PET_DISCOVERY.get(world);
+        if (pending != null && !pending.isEmpty()) {
+            ObjectIterator<EntityLivingBase> iterator = pending.iterator();
+            int budget = PENDING_DISCOVERY_BUDGET;
+            while (iterator.hasNext() && budget-- > 0) {
+                EntityLivingBase entity = iterator.next();
+                if (entity == null
+                        || entity.isDead
+                        || entity.worldObj != world
+                        || getRuntimeEntry(entity) != null
+                        || !isPotentiallyOwnedPet(entity)
+                        || !hasOwnershipState(entity)
+                        || getOwnerUuid(entity) == null) {
+                    iterator.remove();
+                    continue;
+                }
+                if (track(entity, true) != null) {
+                    iterator.remove();
+                }
+            }
+            if (pending.isEmpty()) {
+                PENDING_PET_DISCOVERY.remove(world);
+            }
+        }
+
+        if (world.getTotalWorldTime() % FALLBACK_DISCOVERY_INTERVAL_TICKS != 0L) {
+            return;
+        }
+        List loaded = world.loadedEntityList;
+        if (loaded == null || loaded.isEmpty()) {
+            PET_DISCOVERY_STATES.remove(world);
+            return;
+        }
+        DiscoveryState state = PET_DISCOVERY_STATES.get(world);
+        if (state == null) {
+            state = new DiscoveryState();
+            PET_DISCOVERY_STATES.put(world, state);
+        }
+        if (state.cursor >= loaded.size()) {
+            state.cursor = 0;
+        }
+        int inspected = Math.min(FALLBACK_DISCOVERY_BUDGET, loaded.size());
+        for (int i = 0; i < inspected; ++i) {
+            Object object = loaded.get(state.cursor);
+            EntityLivingBase entity = object instanceof EntityLivingBase
+                    ? (EntityLivingBase) object
+                    : null;
+            state.cursor = (state.cursor + 1) % loaded.size();
+            if (entity == null
+                    || entity.isDead
+                    || getRuntimeEntry(entity) != null
+                    || !isPotentiallyOwnedPet(entity)
+                    || !hasOwnershipState(entity)
+                    || getOwnerUuid(entity) == null) {
+                continue;
+            }
+            track(entity);
+        }
+    }
+
+    private static void removePendingPet(EntityLivingBase entity) {
+        if (entity == null || entity.worldObj == null) {
+            return;
+        }
+        ObjectOpenHashSet<EntityLivingBase> pending = PENDING_PET_DISCOVERY.get(entity.worldObj);
+        if (pending != null) {
+            pending.remove(entity);
+            if (pending.isEmpty()) {
+                PENDING_PET_DISCOVERY.remove(entity.worldObj);
+            }
+        }
+    }
+
+    private static final class DiscoveryState {
+        private int cursor;
+    }
+
+    /**
+     * Ticks only entities already known to the roster. The old event handler
+     * performed the same work from LivingUpdateEvent, which forced a pet
+     * lookup/type gate for every living mob every tick even when no pets were
+     * present. Chunk join/interaction paths populate this small loaded index;
+     * chunk unload/death paths remove entries.
+     */
+    public static void tickLoadedPets(World world) {
+        if (world == null || world.isRemote) {
+            return;
+        }
+
+        ObjectOpenHashSet<UUID> worldPets = LOADED_PETS_BY_WORLD.get(world);
+        if (worldPets == null || worldPets.isEmpty()) {
+            return;
+        }
+
+        ObjectIterator<UUID> iterator = worldPets.iterator();
+        while (iterator.hasNext()) {
+            UUID petUuid = iterator.next();
+            WeakReference<EntityLivingBase> reference = LOADED_PETS.get(petUuid);
+            EntityLivingBase entity = reference == null ? null : reference.get();
+            if (entity == null || entity.isDead) {
+                iterator.remove();
+                LOADED_PETS.remove(petUuid);
+                continue;
+            }
+            if (entity.worldObj != world) {
+                iterator.remove();
+                continue;
+            }
+
+            PetRosterEntry rosterEntry = getRuntimeEntry(entity);
+            if (rosterEntry == null) {
+                // A runtime entry is installed by bindRuntime whenever a pet
+                // is added to this index. Drop stale references rather than
+                // doing a world-wide roster lookup here.
+                iterator.remove();
+                continue;
+            }
+
+            int staggeredTick = entity.ticksExisted + entity.getEntityId();
+            if (staggeredTick % 100 == 0) {
+                PetRosterEntry validated = track(entity);
+                if (validated != null) {
+                    rosterEntry = validated;
+                }
+            } else if (staggeredTick % 20 == 0) {
+                refreshTrackedPet(entity, rosterEntry);
+            }
+            tickBehavior(entity, rosterEntry);
+        }
+        if (worldPets.isEmpty()) {
+            LOADED_PETS_BY_WORLD.remove(world);
         }
     }
 
@@ -390,9 +645,14 @@ public final class PetRosterService {
         if (data != null) {
             data.remove(entity.getUniqueID());
         }
-        LOADED_PETS.remove(entity.getUniqueID());
+        removePendingPet(entity);
+        UUID petUuid = entity.getUniqueID();
+        LOADED_PETS.remove(petUuid);
+        removeFromWorldIndex(entity.worldObj, petUuid);
         if (entity instanceof PetRosterRuntime) {
-            ((PetRosterRuntime) entity).riftflux$setRosterEntry(null);
+            PetRosterRuntime runtime = (PetRosterRuntime) entity;
+            runtime.riftflux$setRosterEntry(null);
+            runtime.riftflux$setRosterLookupTick(Long.MIN_VALUE);
         }
     }
 
@@ -504,6 +764,9 @@ public final class PetRosterService {
         if (!owns(player, entry)) {
             return TeleportResult.FAILED;
         }
+        if (isTeleportOnCooldown(player, entry)) {
+            return TeleportResult.COOLDOWN;
+        }
         if (isKnockedDownTeleportBlocked(player, entry, false)) {
             notifyUnconscious(player, entry);
             return TeleportResult.UNCONSCIOUS;
@@ -523,6 +786,7 @@ public final class PetRosterService {
         entry.mode = PetBehaviorMode.FOLLOWING;
         applyMode(pet, entry.mode);
         persist(player.worldObj, entry, pet);
+        applyTeleportCooldown(player, entry);
         sendTeleportEffect(pet);
         return TeleportResult.SUCCESS;
     }
@@ -530,6 +794,9 @@ public final class PetRosterService {
     public static TeleportResult sendHome(EntityPlayerMP player, PetRosterEntry entry) {
         if (!owns(player, entry)) {
             return TeleportResult.FAILED;
+        }
+        if (isTeleportOnCooldown(player, entry)) {
+            return TeleportResult.COOLDOWN;
         }
         if (isKnockedDownTeleportBlocked(player, entry, true)) {
             notifyUnconscious(player, entry);
@@ -554,8 +821,67 @@ public final class PetRosterService {
             PetKnockdownTimeout.refresh(pet);
         }
         persist(player.worldObj, entry, pet);
+        applyTeleportCooldown(player, entry);
         sendTeleportEffect(pet);
         return TeleportResult.SUCCESS;
+    }
+
+    /** Return the effective absolute cooldown deadline for roster UI/network sync. */
+    public static long getTeleportCooldownUntil(World context, PetRosterEntry entry) {
+        if (entry == null || entry.ownerUuid == null || ModConfig.petTeleportCooldownSeconds <= 0) {
+            return Long.MIN_VALUE;
+        }
+        long until = entry.teleportCooldownUntil;
+        if (!ModConfig.petTeleportCooldownPerPet) {
+            PetRosterData data = PetRosterData.get(context);
+            until = data == null ? Long.MIN_VALUE : data.getGlobalTeleportCooldown(entry.ownerUuid);
+        }
+        long now = getTeleportClock(context);
+        return until > now ? until : Long.MIN_VALUE;
+    }
+
+    public static int getTeleportCooldownRemainingSeconds(EntityPlayer player, PetRosterEntry entry) {
+        if (player == null) {
+            return 0;
+        }
+        long until = getTeleportCooldownUntil(player.worldObj, entry);
+        if (until == Long.MIN_VALUE) {
+            return 0;
+        }
+        long remainingTicks = until - getTeleportClock(player.worldObj);
+        return remainingTicks <= 0L ? 0 : (int) Math.min(Integer.MAX_VALUE, (remainingTicks + 19L) / 20L);
+    }
+
+    private static boolean isTeleportOnCooldown(EntityPlayerMP player, PetRosterEntry entry) {
+        return getTeleportCooldownUntil(player.worldObj, entry) != Long.MIN_VALUE;
+    }
+
+    private static void applyTeleportCooldown(EntityPlayerMP player, PetRosterEntry entry) {
+        int configuredSeconds = ModConfig.petTeleportCooldownSeconds;
+        if (configuredSeconds <= 0 || player == null || entry == null || entry.ownerUuid == null) {
+            return;
+        }
+        long until = getTeleportClock(player.worldObj) + (long) configuredSeconds * 20L;
+        PetRosterData data = PetRosterData.get(player.worldObj);
+        if (ModConfig.petTeleportCooldownPerPet) {
+            entry.teleportCooldownUntil = until;
+            if (data != null) {
+                data.put(entry);
+            }
+        } else if (data != null) {
+            data.setGlobalTeleportCooldown(entry.ownerUuid, until);
+        }
+    }
+
+    private static long getTeleportClock(World context) {
+        MinecraftServer server = MinecraftServer.getServer();
+        if (server != null) {
+            WorldServer overworld = server.worldServerForDimension(0);
+            if (overworld != null) {
+                return overworld.getTotalWorldTime();
+            }
+        }
+        return context == null ? 0L : context.getTotalWorldTime();
     }
 
     private static boolean isKnockedDownTeleportBlocked(
@@ -591,6 +917,17 @@ public final class PetRosterService {
     public static void tickBehavior(EntityLivingBase entity, PetRosterEntry entry) {
         if (entity == null || entry == null || entity.worldObj.isRemote) {
             return;
+        }
+        if (entity instanceof EntityCreature) {
+            Entity target = ((EntityCreature) entity).getEntityToAttack();
+            // Compare UUID directly. Resolving owner by UUID every pet tick
+            // scans the world's player list and was unnecessary here.
+            if (target instanceof EntityPlayer
+                    && entry.ownerUuid != null
+                    && entry.ownerUuid.equals(target.getUniqueID())) {
+                ((EntityCreature) entity).setTarget(null);
+                ((EntityCreature) entity).getNavigator().clearPathEntity();
+            }
         }
         // Knockdown protection only applies at one health. Avoid the configured
         // entity-filter scan for the normal full-health case on every pet tick.
@@ -636,8 +973,8 @@ public final class PetRosterService {
             if ((entity.ticksExisted + entity.getEntityId()) % 10 != 0) {
                 return;
             }
-            EntityPlayer owner = entity.worldObj.func_152378_a(entry.ownerUuid);
             EntityLiving living = (EntityLiving) entity;
+            EntityPlayer owner = getCachedOwner(entity, entry);
             if (owner != null
                     && entity.getDistanceSqToEntity(owner) > 36.0D
                     && shouldRequestPath(entry, living, owner.posX, owner.posY, owner.posZ, false)) {
@@ -668,6 +1005,29 @@ public final class PetRosterService {
                 ((EntityLiving) entity).getNavigator().tryMoveToXYZ(roamX, roamY, roamZ, 1.0D);
             }
         }
+    }
+
+    /**
+     * World UUID lookup is relatively expensive and path steering already
+     * runs at ten-tick cadence. Cache both hit and miss for that same window.
+     */
+    public static EntityPlayer getCachedOwner(EntityLivingBase entity, PetRosterEntry entry) {
+        if (entity == null || entry == null || entity.worldObj == null || entry.ownerUuid == null) {
+            return null;
+        }
+        long now = entity.worldObj.getTotalWorldTime();
+        if (entry.cachedOwnerWorld == entity.worldObj
+                && entry.ownerUuid.equals(entry.cachedOwnerUuid)
+                && entry.ownerLookupTick != Long.MIN_VALUE
+                && now >= entry.ownerLookupTick
+                && now - entry.ownerLookupTick < 10L) {
+            return entry.cachedOwner;
+        }
+        entry.cachedOwnerUuid = entry.ownerUuid;
+        entry.cachedOwnerWorld = entity.worldObj;
+        entry.ownerLookupTick = now;
+        entry.cachedOwner = entity.worldObj.func_152378_a(entry.ownerUuid);
+        return entry.cachedOwner;
     }
 
     /**
@@ -777,6 +1137,7 @@ public final class PetRosterService {
         } else {
             entry.entitySnapshot.setString("CustomName", displayName);
         }
+        entry.invalidatePersistedSnapshot();
     }
 
     public static void applyMode(EntityLivingBase entity, PetBehaviorMode mode) {
@@ -829,9 +1190,37 @@ public final class PetRosterService {
             return;
         }
         if (entity instanceof PetRosterRuntime) {
-            ((PetRosterRuntime) entity).riftflux$setRosterEntry(entry);
+            PetRosterRuntime runtime = (PetRosterRuntime) entity;
+            runtime.riftflux$setRosterEntry(entry);
+            runtime.riftflux$setRosterLookupTick(Long.MIN_VALUE);
         }
-        LOADED_PETS.put(entry.petUuid, new WeakReference<EntityLivingBase>(entity));
+        WeakReference<EntityLivingBase> existing = LOADED_PETS.get(entry.petUuid);
+        EntityLivingBase existingEntity = existing == null ? null : existing.get();
+        if (existing == null || existingEntity != entity) {
+            if (existingEntity != null && existingEntity.worldObj != entity.worldObj) {
+                removeFromWorldIndex(existingEntity.worldObj, entry.petUuid);
+            }
+            LOADED_PETS.put(entry.petUuid, new WeakReference<EntityLivingBase>(entity));
+        }
+        ObjectOpenHashSet<UUID> worldPets = LOADED_PETS_BY_WORLD.get(entity.worldObj);
+        if (worldPets == null) {
+            worldPets = new ObjectOpenHashSet<UUID>();
+            LOADED_PETS_BY_WORLD.put(entity.worldObj, worldPets);
+        }
+        worldPets.add(entry.petUuid);
+    }
+
+    private static void removeFromWorldIndex(World world, UUID petUuid) {
+        if (world == null || petUuid == null) {
+            return;
+        }
+        ObjectOpenHashSet<UUID> worldPets = LOADED_PETS_BY_WORLD.get(world);
+        if (worldPets != null) {
+            worldPets.remove(petUuid);
+            if (worldPets.isEmpty()) {
+                LOADED_PETS_BY_WORLD.remove(world);
+            }
+        }
     }
 
     private static EntityLivingBase findCachedEntity(UUID petUuid) {

@@ -175,15 +175,17 @@ public abstract class MixinRenderGlobal_CelestialEventTextures {
     }
 
     @Unique
-    private static float rf$exposureCompensationMultiplier(float compensationPercent) {
-        if (!ModConfig.enablePostProcessing) {
+    private float rf$exposureCompensationMultiplier(float compensationPercent) {
+        int dimensionId = this.theWorld == null ? 0 : this.theWorld.provider.dimensionId;
+        if (!ModConfig.isPostProcessingEnabledForDimension(dimensionId)) {
             return 1.0F;
         }
         float compensation = rf$clamp(compensationPercent / 100.0F, 0.0F, 10.0F);
         if (compensation <= 0.0F) {
             return 1.0F;
         }
-        float exposureScale = Math.max(0.001F, 1.0F + rf$clamp(ModConfig.postProcessExposure, -1.0F, 1.0F));
+        float exposureScale = Math.max(0.001F, 1.0F + rf$clamp(
+                ModConfig.getPostProcessExposureForDimension(dimensionId), -1.0F, 1.0F));
         float inverseExposure = 1.0F / exposureScale;
         return 1.0F + (inverseExposure - 1.0F) * compensation;
     }

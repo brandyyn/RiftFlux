@@ -55,8 +55,8 @@ public class RpgInventoryForgeRecipeHandler extends TemplateRecipeHandler {
 
     @Override
     public void drawBackground(int recipe) {
-        int color = 0xFF000000 | ModConfig.rpgInventoryHellforgeGuiColor;
-        GuiDraw.drawRect(0, 0, 166, 100, color);
+        // The GuiRecipe mixin paints the complete, clipped recipe viewport. This
+        // handler only contributes the 100px Hellforge preview at its origin.
         GuiDraw.changeTexture(getGuiTexture());
         int tint = ModConfig.rpgInventoryHellforgeGuiColor;
         GL11.glColor4f((float)(tint >> 16 & 255) / 255.0F,

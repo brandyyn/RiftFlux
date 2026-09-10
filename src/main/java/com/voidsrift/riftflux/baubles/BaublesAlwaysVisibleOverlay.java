@@ -12,6 +12,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.inventory.GuiContainer;
 import net.minecraft.client.gui.inventory.GuiContainerCreative;
 import net.minecraft.client.gui.inventory.GuiInventory;
+import net.minecraft.client.gui.GuiScreen;
 import net.minecraft.client.renderer.RenderHelper;
 import net.minecraft.client.renderer.entity.RenderItem;
 import net.minecraft.client.renderer.texture.TextureMap;
@@ -58,6 +59,14 @@ public final class BaublesAlwaysVisibleOverlay {
                 || gui instanceof GuiContainerCreative) {
             return false;
         }
+        // NEI recipe screens render their previous GUI underneath the recipe
+        // panel.  Suppress this overlay while that screen is active, or the
+        // inventory's Baubles slots remain visible behind usage/recipe views.
+        Minecraft minecraft = Minecraft.getMinecraft();
+        bootstrap();
+        if (isNeiRecipeGuiActive(minecraft)) {
+            return false;
+        }
         if (gui.inventorySlots != null && gui.inventorySlots.inventorySlots != null) {
             for (Object value : gui.inventorySlots.inventorySlots) {
                 if (value instanceof RiftFluxBaubleSlot) {
@@ -65,8 +74,23 @@ public final class BaublesAlwaysVisibleOverlay {
                 }
             }
         }
-        bootstrap();
         return neiRecipeGuiClass == null || !neiRecipeGuiClass.isAssignableFrom(gui.getClass());
+    }
+
+    /** True while NEI is rendering a usage/recipe screen over another GUI. */
+    public static boolean isNeiRecipeGuiActive() {
+        return isNeiRecipeGuiActive(Minecraft.getMinecraft());
+    }
+
+    private static boolean isNeiRecipeGuiActive(Minecraft minecraft) {
+        bootstrap();
+        return minecraft != null && isNeiRecipeGui(minecraft.currentScreen);
+    }
+
+    private static boolean isNeiRecipeGui(GuiScreen screen) {
+        return screen != null
+                && neiRecipeGuiClass != null
+                && neiRecipeGuiClass.isAssignableFrom(screen.getClass());
     }
 
     public static void draw(GuiContainer gui) {

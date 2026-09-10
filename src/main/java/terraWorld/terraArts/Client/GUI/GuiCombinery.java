@@ -5,7 +5,6 @@ import net.minecraft.client.gui.FontRenderer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiButton;
 import net.minecraft.client.gui.inventory.GuiContainer;
-import net.minecraft.client.renderer.RenderHelper;
 import net.minecraft.client.renderer.Tessellator;
 import net.minecraft.inventory.Container;
 import net.minecraft.inventory.Slot;
@@ -28,6 +27,7 @@ public final class GuiCombinery extends GuiContainer {
     private static final ResourceLocation EXPERIENCE_ORB_TEXTURE =
             new ResourceLocation("minecraft", "textures/entity/experience_orb.png");
     private final TileEntityTACombiner combiner;
+    private float renderPartialTicks;
 
     public GuiCombinery(Container container, TileEntity tile) {
         super(container);
@@ -42,69 +42,11 @@ public final class GuiCombinery extends GuiContainer {
 
     @Override
     public void drawScreen(int mouseX, int mouseY, float partialTicks) {
-        boolean canCombine = canCombine();
-        int k = guiLeft;
-        int l = guiTop;
-        zLevel = 1.0F;
-
-        GL11.glPushMatrix();
-        GL11.glTranslatef(0.0F, 0.0F, 1.0F);
-        fontRendererObj.drawString("Tinker's Table", k + 52, l + 4, 0x404040);
-
-        mc.getTextureManager().bindTexture(EXPERIENCE_ORB_TEXTURE);
-        GL11.glPushMatrix();
-        GL11.glScalef(0.25F, 0.25F, 0.25F);
-        float max = 255.0F;
-        float phase = (mc.thePlayer.ticksExisted + partialTicks) / 2.0F;
-        float red = (int) ((MathHelper.sin(phase) + 1.0F) * 0.5F * max);
-        float green = max;
-        float blue = (int) ((MathHelper.sin(phase + 4.1887903F) + 1.0F) * 0.1F * max);
-        if (canCombine) {
-            GL11.glColor3f(red / 256.0F, green / 256.0F, blue / 256.0F);
-        } else {
-            GL11.glColor3f(red / 896.0F, green / 896.0F, blue / 896.0F);
-        }
-        drawTexturedModalRect((k + 50) * 4, (l + 64) * 4, 0, 64, 64, 64);
-        GL11.glPopMatrix();
-        GL11.glPopMatrix();
-
-        // TerraArts uses the furnace arrow artwork between the three table
-        // slots; the output-side arrow is intentionally mirrored.
-        mc.getTextureManager().bindTexture(FURNACE_TEXTURE);
-        GL11.glColor3f(1.0F, 1.0F, 1.0F);
-        drawTexturedModalRect(k + 56, l + 22, 176, 14, 24, 17);
-        drawMirroredArrow(k + 98, l + 22);
-
-        GL11.glColor3f(1.0F, 1.0F, 1.0F);
+        renderPartialTicks = partialTicks;
         if (!buttonList.isEmpty()) {
-            ((GuiButton) buttonList.get(0)).enabled = canCombine;
+            ((GuiButton) buttonList.get(0)).enabled = canCombine();
         }
-
-        CombineryRecipe recipe = recipe();
-        if (recipe != null) {
-            boolean blendEnabled = GL11.glIsEnabled(GL11.GL_BLEND);
-            GL11.glEnable(GL11.GL_BLEND);
-            GL11.glBlendFunc(GL11.GL_ONE, GL11.GL_ONE_MINUS_SRC_ALPHA);
-            float timeIndex = (float) (mc.theWorld.getWorldTime() % 20L);
-            if (timeIndex >= 10.0F) {
-                timeIndex = 10.0F - (float) (mc.theWorld.getWorldTime() % 20L - 10L);
-            }
-            float pulse = timeIndex / 10.0F;
-            GL11.glColor4f(pulse, pulse, pulse, 1.0F);
-            drawItemStack(recipe.result, k + 81, l + 23, "");
-            if (!blendEnabled) {
-                GL11.glDisable(GL11.GL_BLEND);
-            }
-            int costColor = canCombine
-                    ? ((int) red << 16) | ((int) green << 8) | (int) blue
-                    : 0xFF8080;
-            fontRendererObj.drawStringWithShadow(recipe.recCost + " Levels", k + 70, l + 68, costColor);
-        }
-        GL11.glColor3f(1.0F, 1.0F, 1.0F);
-        zLevel = 0.0F;
-
         super.drawScreen(mouseX, mouseY, partialTicks);
-        RenderHelper.enableStandardItemLighting();
     }
 
     @Override
@@ -120,7 +62,21 @@ public final class GuiCombinery extends GuiContainer {
         mc.getTextureManager().bindTexture(DISPENSER_TEXTURE);
         drawTexturedModalRect(guiLeft, guiTop, 0, 0, xSize, ySize);
 
-        // DummyCore's GuiCommon draws dispenser slot frames at every container slot.
+        // GuiCommon masks the dispenser's native 3x3 grid from the center of
+        // this screen. Without these panels, its slot frames show through the
+        // Tinker's Table arrows and button.
+        drawTexturedModalRect(guiLeft + 60, guiTop + 16, 6, 6, 28, 54);
+        drawTexturedModalRect(guiLeft + 88, guiTop + 16, 6, 6, 28, 54);
+
+        // TerraArts uses the furnace arrow artwork between the three table
+        // slots; the output-side arrow is intentionally mirrored.
+        mc.getTextureManager().bindTexture(FURNACE_TEXTURE);
+        drawTexturedModalRect(guiLeft + 56, guiTop + 22, 176, 14, 24, 17);
+        drawMirroredArrow(guiLeft + 98, guiTop + 22);
+
+        // Match DummyCore's GuiCommon slot-frame pass for every table and
+        // player-inventory slot.
+        mc.getTextureManager().bindTexture(DISPENSER_TEXTURE);
         for (Object value : inventorySlots.inventorySlots) {
             if (!(value instanceof Slot)) {
                 continue;
@@ -134,6 +90,55 @@ public final class GuiCombinery extends GuiContainer {
             drawTexturedModalRect(guiLeft + slot.xDisplayPosition - 1,
                     guiTop + slot.yDisplayPosition - 1, 7, 83, 18, 18);
         }
+    }
+
+    @Override
+    protected void drawGuiContainerForegroundLayer(int mouseX, int mouseY) {
+        boolean canCombine = canCombine();
+        zLevel = 1.0F;
+        fontRendererObj.drawString("Tinker's Table", 52, 4, 0x404040);
+
+        float max = 255.0F;
+        float phase = (mc.thePlayer.ticksExisted + renderPartialTicks) / 2.0F;
+        float red = (int) ((MathHelper.sin(phase) + 1.0F) * 0.5F * max);
+        float green = max;
+        float blue = (int) ((MathHelper.sin(phase + 4.1887903F) + 1.0F) * 0.1F * max);
+
+        mc.getTextureManager().bindTexture(EXPERIENCE_ORB_TEXTURE);
+        GL11.glPushMatrix();
+        GL11.glTranslatef(0.0F, 0.0F, 1.0F);
+        GL11.glScalef(0.25F, 0.25F, 0.25F);
+        if (canCombine) {
+            GL11.glColor3f(red / 256.0F, green / 256.0F, blue / 256.0F);
+        } else {
+            GL11.glColor3f(red / 896.0F, green / 896.0F, blue / 896.0F);
+        }
+        drawTexturedModalRect(50 * 4, 64 * 4, 0, 64, 64, 64);
+        GL11.glPopMatrix();
+
+        CombineryRecipe recipe = recipe();
+        if (recipe != null) {
+            boolean blendEnabled = GL11.glIsEnabled(GL11.GL_BLEND);
+            GL11.glEnable(GL11.GL_BLEND);
+            GL11.glBlendFunc(GL11.GL_ONE, GL11.GL_ONE_MINUS_SRC_ALPHA);
+            float timeIndex = (float) (mc.theWorld.getWorldTime() % 20L);
+            if (timeIndex >= 10.0F) {
+                timeIndex = 10.0F - (float) (mc.theWorld.getWorldTime() % 20L - 10L);
+            }
+            float pulse = timeIndex / 10.0F;
+            GL11.glColor4f(pulse, pulse, pulse, 1.0F);
+            drawItemStack(recipe.result, 81, 23, "");
+            if (!blendEnabled) {
+                GL11.glDisable(GL11.GL_BLEND);
+            }
+            int costColor = canCombine
+                    ? ((int) red << 16) | ((int) green << 8) | (int) blue
+                    : 0xFF4444;
+            fontRendererObj.drawStringWithShadow(recipe.recCost + " Levels", 70, 68, costColor);
+        }
+
+        GL11.glColor3f(1.0F, 1.0F, 1.0F);
+        zLevel = 0.0F;
     }
 
     private CombineryRecipe recipe() {

@@ -25,7 +25,7 @@ public final class BetaStarsRenderHelper {
     private static Field betterSkiesLayerPropertiesField;
     private static Method propertiesGetResourceMethod;
     private static Method propertiesEntrySetMethod;
-    private static long randomSeedAfterBlink;
+    private static StarGeometryCache starGeometryCache;
 
     private BetaStarsRenderHelper() {
     }
@@ -66,72 +66,56 @@ public final class BetaStarsRenderHelper {
             return;
         }
 
-        long randomSeed = initialRandomSeed(resolveStarSeed());
+        long starSeed = resolveStarSeed();
+        double sizeMultiplier = Math.max(0.1D, (double) ModConfig.betaStarsSizeMultiplier);
+        StarGeometryCache geometry = getStarGeometry(
+                starCount,
+                starSeed,
+                sizeMultiplier,
+                ModConfig.betaStarsRandomBlink
+        );
         Tessellator tessellator = Tessellator.instance;
         tessellator.startDrawingQuads();
-        double sizeMultiplier = Math.max(0.1D, (double) ModConfig.betaStarsSizeMultiplier);
         float time = resolveRenderTime(partialTicks);
         int starColor = StarColorEventHelper.resolveCurrentColor(Minecraft.getMinecraft());
         float starRed = (float) (starColor >> 16 & 255) / 255.0F;
         float starGreen = (float) (starColor >> 8 & 255) / 255.0F;
         float starBlue = (float) (starColor & 255) / 255.0F;
 
-        for (int i = 0; i < starCount; ++i) {
-            randomSeed = nextRandomSeed(randomSeed);
-            double d0 = (double) (nextRandomFloat(randomSeed) * 2.0F - 1.0F);
-            randomSeed = nextRandomSeed(randomSeed);
-            double d1 = (double) (nextRandomFloat(randomSeed) * 2.0F - 1.0F);
-            randomSeed = nextRandomSeed(randomSeed);
-            double d2 = (double) (nextRandomFloat(randomSeed) * 2.0F - 1.0F);
-            randomSeed = nextRandomSeed(randomSeed);
-            double d3 = (0.35D + (double) (nextRandomFloat(randomSeed) * 0.25F)) * sizeMultiplier;
-            double d4 = d0 * d0 + d1 * d1 + d2 * d2;
-
-            if (d4 < 1.0D && d4 > 0.01D) {
-                d4 = 1.0D / Math.sqrt(d4);
-                d0 *= d4;
-                d1 *= d4;
-                d2 *= d4;
-                double d5 = d0 * 100.0D;
-                double d6 = d1 * 100.0D;
-                double d7 = d2 * 100.0D;
-                double d8 = Math.atan2(d0, d2);
-                double d9 = Math.sin(d8);
-                double d10 = Math.cos(d8);
-                double d11 = Math.atan2(Math.sqrt(d0 * d0 + d2 * d2), d1);
-                double d12 = Math.sin(d11);
-                double d13 = Math.cos(d11);
-                randomSeed = nextRandomSeed(randomSeed);
-                long highBits = randomSeed >>> 22;
-                randomSeed = nextRandomSeed(randomSeed);
-                long lowBits = randomSeed >>> 21;
-                double d14 = (((highBits << 27) + lowBits) / (double) (1L << 53)) * Math.PI * 2.0D;
-                double d15 = Math.sin(d14);
-                double d16 = Math.cos(d14);
-                float blinkFactor = resolveBlinkFactor(randomSeed, time);
-                randomSeed = randomSeedAfterBlink;
-                float starAlpha = clamp01(baseBrightness * blinkFactor);
-                if (starAlpha <= 0.003F) {
-                    continue;
-                }
-                tessellator.setColorRGBA_F(starRed, starGreen, starBlue, starAlpha);
-
-                for (int j = 0; j < 4; ++j) {
-                    double d17 = 0.0D;
-                    double d18 = (double) ((j & 2) - 1) * d3;
-                    double d19 = (double) ((j + 1 & 2) - 1) * d3;
-                    double d20 = d18 * d16 - d19 * d15;
-                    double d21 = d19 * d16 + d18 * d15;
-                    double d22 = d20 * d12 + d17 * d13;
-                    double d23 = d17 * d12 - d20 * d13;
-                    double d24 = d23 * d9 - d21 * d10;
-                    double d25 = d21 * d9 + d23 * d10;
-                    tessellator.addVertex(d5 + d24, d6 + d22, d7 + d25);
-                }
+        for (int i = 0; i < geometry.visibleStars; ++i) {
+            float blinkFactor = geometry.getBlinkFactor(i, time);
+            float starAlpha = clamp01(baseBrightness * blinkFactor);
+            if (starAlpha <= 0.003F) {
+                continue;
+            }
+            tessellator.setColorRGBA_F(starRed, starGreen, starBlue, starAlpha);
+            int vertexOffset = i * 12;
+            for (int vertex = 0; vertex < 12; vertex += 3) {
+                tessellator.addVertex(
+                        geometry.vertices[vertexOffset + vertex],
+                        geometry.vertices[vertexOffset + vertex + 1],
+                        geometry.vertices[vertexOffset + vertex + 2]
+                );
             }
         }
 
         tessellator.draw();
+    }
+
+    private static StarGeometryCache getStarGeometry(
+            int starCount,
+            long starSeed,
+            double sizeMultiplier,
+            boolean randomBlink
+    ) {
+        StarGeometryCache cached = starGeometryCache;
+        if (cached != null && cached.matches(starCount, starSeed, sizeMultiplier, randomBlink)) {
+            return cached;
+        }
+
+        StarGeometryCache rebuilt = StarGeometryCache.build(starCount, starSeed, sizeMultiplier, randomBlink);
+        starGeometryCache = rebuilt;
+        return rebuilt;
     }
 
     public static void applySunMoonRotation(float partialTicks) {
@@ -347,30 +331,170 @@ public final class BetaStarsRenderHelper {
         return 10842L ^ (day * 341873128712L);
     }
 
-    private static float resolveBlinkFactor(long randomSeed, float time) {
-        if (!ModConfig.betaStarsRandomBlink) {
-            randomSeedAfterBlink = randomSeed;
-            return 1.0F;
+
+    private static final class StarGeometryCache {
+        private final int starCount;
+        private final long starSeed;
+        private final double sizeMultiplier;
+        private final boolean randomBlink;
+        private final double[] vertices;
+        private final float[] blinkPhase;
+        private final float[] blinkBaseSpeed;
+        private final float[] blinkFloor;
+        private final float[] blinkShimmerMultiplier;
+        private final boolean[] blinkAccent;
+        private final int visibleStars;
+
+        private StarGeometryCache(
+                int starCount,
+                long starSeed,
+                double sizeMultiplier,
+                boolean randomBlink,
+                double[] vertices,
+                float[] blinkPhase,
+                float[] blinkBaseSpeed,
+                float[] blinkFloor,
+                float[] blinkShimmerMultiplier,
+                boolean[] blinkAccent,
+                int visibleStars
+        ) {
+            this.starCount = starCount;
+            this.starSeed = starSeed;
+            this.sizeMultiplier = sizeMultiplier;
+            this.randomBlink = randomBlink;
+            this.vertices = vertices;
+            this.blinkPhase = blinkPhase;
+            this.blinkBaseSpeed = blinkBaseSpeed;
+            this.blinkFloor = blinkFloor;
+            this.blinkShimmerMultiplier = blinkShimmerMultiplier;
+            this.blinkAccent = blinkAccent;
+            this.visibleStars = visibleStars;
         }
 
-        randomSeed = nextRandomSeed(randomSeed);
-        float phase = nextRandomFloat(randomSeed) * ((float) Math.PI * 2.0F);
-        float speedMultiplier = Math.max(0.05F, ModConfig.betaStarsTwinkleSpeedMultiplier);
-        randomSeed = nextRandomSeed(randomSeed);
-        float speed = (0.055F + nextRandomFloat(randomSeed) * 0.115F) * speedMultiplier;
-        randomSeed = nextRandomSeed(randomSeed);
-        float floor = 0.38F + nextRandomFloat(randomSeed) * 0.28F;
-        float slowWave = 0.5F + 0.5F * (float) Math.sin(time * speed + phase);
-        randomSeed = nextRandomSeed(randomSeed);
-        float shimmerWave = 0.5F + 0.5F * (float) Math.sin(time * speed * (2.1F + nextRandomFloat(randomSeed) * 1.7F) + phase * 1.73F);
-        float shimmer = slowWave * shimmerWave;
-        randomSeed = nextRandomSeed(randomSeed);
-        if (nextRandomFloat(randomSeed) < 0.08F) {
-            float accent = 0.5F + 0.5F * (float) Math.sin(time * speed * 2.4F + phase * 2.9F);
-            shimmer = Math.max(shimmer, accent * accent);
+        private static StarGeometryCache build(
+                int starCount,
+                long starSeed,
+                double sizeMultiplier,
+                boolean randomBlink
+        ) {
+            double[] vertices = new double[starCount * 12];
+            float[] blinkPhase = new float[starCount];
+            float[] blinkBaseSpeed = new float[starCount];
+            float[] blinkFloor = new float[starCount];
+            float[] blinkShimmerMultiplier = new float[starCount];
+            boolean[] blinkAccent = new boolean[starCount];
+            long randomSeed = initialRandomSeed(starSeed);
+            int visibleStars = 0;
+
+            for (int i = 0; i < starCount; ++i) {
+                randomSeed = nextRandomSeed(randomSeed);
+                double d0 = (double) (nextRandomFloat(randomSeed) * 2.0F - 1.0F);
+                randomSeed = nextRandomSeed(randomSeed);
+                double d1 = (double) (nextRandomFloat(randomSeed) * 2.0F - 1.0F);
+                randomSeed = nextRandomSeed(randomSeed);
+                double d2 = (double) (nextRandomFloat(randomSeed) * 2.0F - 1.0F);
+                randomSeed = nextRandomSeed(randomSeed);
+                double d3 = (0.35D + (double) (nextRandomFloat(randomSeed) * 0.25F)) * sizeMultiplier;
+                double d4 = d0 * d0 + d1 * d1 + d2 * d2;
+                if (d4 >= 1.0D || d4 <= 0.01D) {
+                    continue;
+                }
+
+                d4 = 1.0D / Math.sqrt(d4);
+                d0 *= d4;
+                d1 *= d4;
+                d2 *= d4;
+                double d5 = d0 * 100.0D;
+                double d6 = d1 * 100.0D;
+                double d7 = d2 * 100.0D;
+                double d8 = Math.atan2(d0, d2);
+                double d9 = Math.sin(d8);
+                double d10 = Math.cos(d8);
+                double d11 = Math.atan2(Math.sqrt(d0 * d0 + d2 * d2), d1);
+                double d12 = Math.sin(d11);
+                double d13 = Math.cos(d11);
+                randomSeed = nextRandomSeed(randomSeed);
+                long highBits = randomSeed >>> 22;
+                randomSeed = nextRandomSeed(randomSeed);
+                long lowBits = randomSeed >>> 21;
+                double d14 = (((highBits << 27) + lowBits) / (double) (1L << 53)) * Math.PI * 2.0D;
+                double d15 = Math.sin(d14);
+                double d16 = Math.cos(d14);
+
+                int vertexOffset = visibleStars * 12;
+                for (int j = 0; j < 4; ++j) {
+                    double d17 = 0.0D;
+                    double d18 = (double) ((j & 2) - 1) * d3;
+                    double d19 = (double) ((j + 1 & 2) - 1) * d3;
+                    double d20 = d18 * d16 - d19 * d15;
+                    double d21 = d19 * d16 + d18 * d15;
+                    double d22 = d20 * d12 + d17 * d13;
+                    double d23 = d17 * d12 - d20 * d13;
+                    double d24 = d23 * d9 - d21 * d10;
+                    double d25 = d21 * d9 + d23 * d10;
+                    int offset = vertexOffset + j * 3;
+                    vertices[offset] = d5 + d24;
+                    vertices[offset + 1] = d6 + d22;
+                    vertices[offset + 2] = d7 + d25;
+                }
+
+                if (randomBlink) {
+                    randomSeed = nextRandomSeed(randomSeed);
+                    blinkPhase[visibleStars] = nextRandomFloat(randomSeed) * ((float) Math.PI * 2.0F);
+                    randomSeed = nextRandomSeed(randomSeed);
+                    blinkBaseSpeed[visibleStars] = 0.055F + nextRandomFloat(randomSeed) * 0.115F;
+                    randomSeed = nextRandomSeed(randomSeed);
+                    blinkFloor[visibleStars] = 0.38F + nextRandomFloat(randomSeed) * 0.28F;
+                    randomSeed = nextRandomSeed(randomSeed);
+                    blinkShimmerMultiplier[visibleStars] = 2.1F + nextRandomFloat(randomSeed) * 1.7F;
+                    randomSeed = nextRandomSeed(randomSeed);
+                    blinkAccent[visibleStars] = nextRandomFloat(randomSeed) < 0.08F;
+                } else {
+                    blinkFloor[visibleStars] = 1.0F;
+                }
+                ++visibleStars;
+            }
+
+            return new StarGeometryCache(
+                    starCount,
+                    starSeed,
+                    sizeMultiplier,
+                    randomBlink,
+                    vertices,
+                    blinkPhase,
+                    blinkBaseSpeed,
+                    blinkFloor,
+                    blinkShimmerMultiplier,
+                    blinkAccent,
+                    visibleStars
+            );
         }
-        randomSeedAfterBlink = randomSeed;
-        return clamp01(floor + (1.0F - floor) * shimmer);
+
+        private boolean matches(int starCount, long starSeed, double sizeMultiplier, boolean randomBlink) {
+            return this.starCount == starCount
+                    && this.starSeed == starSeed
+                    && this.sizeMultiplier == sizeMultiplier
+                    && this.randomBlink == randomBlink;
+        }
+
+        private float getBlinkFactor(int index, float time) {
+            if (!this.randomBlink) {
+                return 1.0F;
+            }
+            float speed = this.blinkBaseSpeed[index]
+                    * Math.max(0.05F, ModConfig.betaStarsTwinkleSpeedMultiplier);
+            float phase = this.blinkPhase[index];
+            float slowWave = 0.5F + 0.5F * (float) Math.sin(time * speed + phase);
+            float shimmerWave = 0.5F + 0.5F * (float) Math.sin(
+                    time * speed * this.blinkShimmerMultiplier[index] + phase * 1.73F
+            );
+            float shimmer = slowWave * shimmerWave;
+            if (this.blinkAccent[index]) {
+                float accent = 0.5F + 0.5F * (float) Math.sin(time * speed * 2.4F + phase * 2.9F);
+                shimmer = Math.max(shimmer, accent * accent);
+            }
+            return clamp01(this.blinkFloor[index] + (1.0F - this.blinkFloor[index]) * shimmer);
+        }
     }
 
     private static long initialRandomSeed(long seed) {

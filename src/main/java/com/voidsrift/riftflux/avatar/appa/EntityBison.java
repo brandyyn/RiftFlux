@@ -58,6 +58,19 @@ public class EntityBison extends EntityFamiliar {
     private double whistleLandingX;
     private double whistleLandingY;
     private double whistleLandingZ;
+    /**
+     * Owner recall runs from Appa's update loop while he is airborne. A name
+     * lookup scans the world's player list, so cache both hits and misses for
+     * the same ten-tick cadence used by pet steering.
+     */
+    private EntityPlayer cachedRecallOwner;
+    private String cachedRecallOwnerName;
+    private long cachedRecallOwnerTick = Long.MIN_VALUE;
+    private int cachedBackZoneTick = Integer.MIN_VALUE;
+    private boolean cachedBackZonePlayer;
+    private String[] cachedPassengerFilterEntries;
+    private ConfigResolver.CompiledEntityFilter cachedPassengerFilter;
+    private int lastMobPassengerScanTick = Integer.MIN_VALUE;
 
     public EntityBison(World world) {
         super(world);
@@ -560,6 +573,14 @@ public class EntityBison extends EntityFamiliar {
         if (seat == null) {
             return;
         }
+        int scanInterval = Math.max(1, ModConfig.appaMobPassengerScanIntervalTicks);
+        if (this.lastMobPassengerScanTick != Integer.MIN_VALUE) {
+            int elapsed = this.ticksExisted - this.lastMobPassengerScanTick;
+            if (elapsed >= 0 && elapsed < scanInterval) {
+                return;
+            }
+        }
+        this.lastMobPassengerScanTick = this.ticksExisted;
         java.util.List entities = this.worldObj.getEntitiesWithinAABBExcludingEntity(
                 this, this.boundingBox.expand(0.6D, 0.6D, 0.6D));
         for (Object obj : entities) {
@@ -619,7 +640,11 @@ public class EntityBison extends EntityFamiliar {
         if (filter == null || filter.length == 0) {
             return !whitelist;
         }
-        boolean match = ConfigResolver.matchesConfiguredEntity(entity, filter);
+        if (filter != this.cachedPassengerFilterEntries) {
+            this.cachedPassengerFilterEntries = filter;
+            this.cachedPassengerFilter = ConfigResolver.compileEntityFilter(filter);
+        }
+        boolean match = this.cachedPassengerFilter != null && this.cachedPassengerFilter.matches(entity);
         return whitelist ? match : !match;
     }
 
@@ -811,11 +836,14 @@ public class EntityBison extends EntityFamiliar {
         if (this.owner == null || this.owner.isEmpty()) {
             return false;
         }
-        if (playerOnBack || isAnyPlayerOnBackZone()) {
+        // playerOnBack is sampled once by onUpdate before recall steering;
+        // rescanning every player here produced the same answer in the same
+        // tick and doubled the Appa passenger-zone work.
+        if (playerOnBack) {
             cancelRecallMotion();
             return false;
         }
-        EntityPlayer ownerPlayer = this.worldObj.getPlayerEntityByName(this.owner);
+        EntityPlayer ownerPlayer = getCachedRecallOwner();
         if (ownerPlayer == null || ownerPlayer.isDead) {
             cancelRecallMotion();
             return false;
@@ -901,6 +929,31 @@ public class EntityBison extends EntityFamiliar {
         return true;
     }
 
+    private EntityPlayer getCachedRecallOwner() {
+        if (this.worldObj == null || this.owner == null || this.owner.isEmpty()) {
+            this.cachedRecallOwner = null;
+            this.cachedRecallOwnerName = null;
+            this.cachedRecallOwnerTick = Long.MIN_VALUE;
+            return null;
+        }
+
+        long now = this.worldObj.getTotalWorldTime();
+        if (this.owner.equals(this.cachedRecallOwnerName)
+                && this.cachedRecallOwnerTick != Long.MIN_VALUE
+                && now >= this.cachedRecallOwnerTick
+                && now - this.cachedRecallOwnerTick < 10L
+                && this.cachedRecallOwner != null
+                && !this.cachedRecallOwner.isDead
+                && this.cachedRecallOwner.worldObj == this.worldObj) {
+            return this.cachedRecallOwner;
+        }
+
+        this.cachedRecallOwnerName = this.owner;
+        this.cachedRecallOwnerTick = now;
+        this.cachedRecallOwner = this.worldObj.getPlayerEntityByName(this.owner);
+        return this.cachedRecallOwner;
+    }
+
     private void cancelRecallMotion() {
         this.motionX *= 0.6D;
         this.motionZ *= 0.6D;
@@ -938,7 +991,12 @@ public class EntityBison extends EntityFamiliar {
     }
 
     private boolean isAnyPlayerOnBackZone() {
+        if (this.cachedBackZoneTick == this.ticksExisted) {
+            return this.cachedBackZonePlayer;
+        }
         if (this.worldObj == null || this.worldObj.playerEntities == null) {
+            this.cachedBackZoneTick = this.ticksExisted;
+            this.cachedBackZonePlayer = false;
             return false;
         }
         for (Object obj : this.worldObj.playerEntities) {
@@ -950,9 +1008,13 @@ public class EntityBison extends EntityFamiliar {
                 continue;
             }
             if (isEntityOnBackZone(player)) {
+                this.cachedBackZoneTick = this.ticksExisted;
+                this.cachedBackZonePlayer = true;
                 return true;
             }
         }
+        this.cachedBackZoneTick = this.ticksExisted;
+        this.cachedBackZonePlayer = false;
         return false;
     }
 
@@ -1084,7 +1146,7 @@ public class EntityBison extends EntityFamiliar {
         if (this.owner == null || this.owner.isEmpty()) {
             return false;
         }
-        EntityPlayer ownerPlayer = this.worldObj.getPlayerEntityByName(this.owner);
+        EntityPlayer ownerPlayer = getCachedRecallOwner();
         if (ownerPlayer == null) {
             return false;
         }
@@ -1106,7 +1168,7 @@ public class EntityBison extends EntityFamiliar {
         if (this.owner == null || this.owner.isEmpty()) {
             return false;
         }
-        EntityPlayer ownerPlayer = this.worldObj.getPlayerEntityByName(this.owner);
+        EntityPlayer ownerPlayer = getCachedRecallOwner();
         if (ownerPlayer == null || ownerPlayer.isDead) {
             return false;
         }

@@ -8,25 +8,19 @@ import net.minecraft.potion.PotionEffect;
 import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.world.World;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
 public final class OffLawnSunflowerAuraHandler {
     private static final int MIN_REFRESH_TICKS = 10;
     private static final int MAX_REFRESH_TICKS = 40;
+    private static final AuraConfig BRIGHT_CONFIG = new AuraConfig();
+    private static final AuraConfig DIM_CONFIG = new AuraConfig();
+
     public static int getRefreshIntervalTicks(boolean bright) {
-        int shortestDuration = Integer.MAX_VALUE;
-        String[] effects = bright
-                ? ModConfig.offLawnBrightSunflowerAuraEffects
-                : ModConfig.offLawnSunflowerAuraEffects;
-        boolean auraEnabled = bright
-                ? ModConfig.offLawnBrightSunflowerAuraEnabled
-                : ModConfig.offLawnSunflowerAuraEnabled;
-        if (auraEnabled && hasEntries(effects)) {
-            for (PotionEffect effect : ConfiguredPotionEffectHelper.parseEffects(effects)) {
-                shortestDuration = Math.min(shortestDuration, effect.getDuration());
-            }
-        }
+        AuraConfig config = getConfig(bright);
+        int shortestDuration = config.shortestEffectDuration;
         if (bright && ModConfig.offLawnBrightSunflowerSpeedBoostEnabled
                 && ModConfig.offLawnBrightSunflowerSpeedBoostPercent > 0.0F) {
             shortestDuration = Math.min(shortestDuration,
@@ -49,11 +43,7 @@ public final class OffLawnSunflowerAuraHandler {
         float auraRadius = bright
                 ? ModConfig.offLawnBrightSunflowerAuraRadius
                 : ModConfig.offLawnSunflowerAuraRadius;
-        List<PotionEffect> effects = auraEnabled
-                ? ConfiguredPotionEffectHelper.parseEffects(bright
-                        ? ModConfig.offLawnBrightSunflowerAuraEffects
-                        : ModConfig.offLawnSunflowerAuraEffects)
-                : Collections.<PotionEffect>emptyList();
+        List<EffectSpec> effects = getConfig(bright).effects;
 
         boolean speedEnabled = bright
                 && ModConfig.offLawnBrightSunflowerSpeedBoostEnabled
@@ -104,33 +94,94 @@ public final class OffLawnSunflowerAuraHandler {
         player.addPotionEffect(new PotionEffect(happy.id, safeDuration, 0, true));
     }
 
-    private static void applyPotionEffects(EntityPlayer player, List<PotionEffect> effects) {
-        for (PotionEffect effect : effects) {
-            int safeDuration = Math.max(1, effect.getDuration());
-            Potion potion = Potion.potionTypes[effect.getPotionID()];
+    private static void applyPotionEffects(EntityPlayer player, List<EffectSpec> effects) {
+        for (EffectSpec effect : effects) {
+            int safeDuration = Math.max(1, effect.duration);
+            Potion potion = Potion.potionTypes[effect.potionId];
             PotionEffect active = player.getActivePotionEffect(potion);
-            if (active != null && active.getAmplifier() == effect.getAmplifier()
+            if (active != null && active.getAmplifier() == effect.amplifier
                     && active.getDuration() > Math.min(safeDuration - 1, MAX_REFRESH_TICKS)) {
                 continue;
             }
             player.addPotionEffect(new PotionEffect(
-                    effect.getPotionID(),
+                    effect.potionId,
                     safeDuration,
-                    effect.getAmplifier(),
+                    effect.amplifier,
                     true
             ));
         }
     }
 
-    private static boolean hasEntries(String[] entries) {
-        if (entries == null) {
-            return false;
+    private static AuraConfig getConfig(boolean bright) {
+        AuraConfig config = bright ? BRIGHT_CONFIG : DIM_CONFIG;
+        String[] entries = bright
+                ? ModConfig.offLawnBrightSunflowerAuraEffects
+                : ModConfig.offLawnSunflowerAuraEffects;
+        boolean enabled = bright
+                ? ModConfig.offLawnBrightSunflowerAuraEnabled
+                : ModConfig.offLawnSunflowerAuraEnabled;
+        int hash = entriesHash(entries);
+        if (config.entries != entries || config.entriesHash != hash || config.enabled != enabled) {
+            config.entries = entries;
+            config.entriesHash = hash;
+            config.enabled = enabled;
+            if (!enabled || entries == null || entries.length == 0) {
+                config.effects = Collections.emptyList();
+                config.shortestEffectDuration = Integer.MAX_VALUE;
+                return config;
+            }
+
+            List<PotionEffect> parsed = ConfiguredPotionEffectHelper.parseEffects(entries);
+            if (parsed.isEmpty()) {
+                config.effects = Collections.emptyList();
+                config.shortestEffectDuration = Integer.MAX_VALUE;
+                return config;
+            }
+
+            ArrayList<EffectSpec> specs = new ArrayList<EffectSpec>(parsed.size());
+            int shortest = Integer.MAX_VALUE;
+            for (PotionEffect effect : parsed) {
+                EffectSpec spec = new EffectSpec(
+                        effect.getPotionID(),
+                        effect.getDuration(),
+                        effect.getAmplifier()
+                );
+                specs.add(spec);
+                shortest = Math.min(shortest, spec.duration);
+            }
+            config.effects = Collections.unmodifiableList(specs);
+            config.shortestEffectDuration = shortest;
         }
-        for (String entry : entries) {
-            if (entry != null && !entry.trim().isEmpty()) {
-                return true;
+        return config;
+    }
+
+    private static int entriesHash(String[] entries) {
+        int hash = 1;
+        if (entries != null) {
+            for (String entry : entries) {
+                hash = 31 * hash + (entry == null ? 0 : entry.hashCode());
             }
         }
-        return false;
+        return hash;
+    }
+
+    private static final class AuraConfig {
+        private String[] entries;
+        private int entriesHash;
+        private boolean enabled;
+        private List<EffectSpec> effects = Collections.emptyList();
+        private int shortestEffectDuration = Integer.MAX_VALUE;
+    }
+
+    private static final class EffectSpec {
+        private final int potionId;
+        private final int duration;
+        private final int amplifier;
+
+        private EffectSpec(int potionId, int duration, int amplifier) {
+            this.potionId = potionId;
+            this.duration = duration;
+            this.amplifier = amplifier;
+        }
     }
 }

@@ -83,7 +83,6 @@ public final class AsyncMobPathfinding {
         REQUESTED_SPEEDS.clear();
         SUBMISSIONS_BY_DIMENSION.clear();
         COMPLETED.clear();
-        nextRequestId = 1L;
         serverTick = 0L;
         submissionsThisTick = 0;
     }
@@ -116,6 +115,9 @@ public final class AsyncMobPathfinding {
         }
 
         int entityId = entity.getEntityId();
+        double requestedSpeed = REQUESTED_SPEEDS.containsKey(entityId)
+                ? REQUESTED_SPEEDS.remove(entityId)
+                : 1.0D;
         CachedPath cached = CACHED_PATHS.get(entityId);
         if (cached != null) {
             if (cached.entity == entity && cached.isValid(entity, targetX, targetY, targetZ, serverTick)) {
@@ -129,6 +131,9 @@ public final class AsyncMobPathfinding {
         if (pending != null && pending.entity == entity
                 && pending.matches(entity.worldObj, targetX, targetY, targetZ)) {
             return new DispatchResult(PENDING, null);
+        }
+        if (pending != null) {
+            PENDING_REQUESTS.remove(entityId);
         }
 
         NoPathState noPath = NO_PATHS.get(entityId);
@@ -147,9 +152,6 @@ public final class AsyncMobPathfinding {
                 || AsyncOptimizationExecutor.remainingCapacity() == 0) {
             return new DispatchResult(PENDING, null);
         }
-        submissionsThisTick++;
-        SUBMISSIONS_BY_DIMENSION.put(dimensionId, SUBMISSIONS_BY_DIMENSION.get(dimensionId) + 1);
-
         PathSnapshot snapshot = snapshot(
                 entity,
                 blocks,
@@ -166,16 +168,17 @@ public final class AsyncMobPathfinding {
             return new DispatchResult(DECLINE, null);
         }
 
+        submissionsThisTick++;
+        SUBMISSIONS_BY_DIMENSION.put(dimensionId, SUBMISSIONS_BY_DIMENSION.get(dimensionId) + 1);
+
         long requestId = nextRequestId++;
-        double speed = REQUESTED_SPEEDS.containsKey(entityId) ? REQUESTED_SPEEDS.get(entityId) : 1.0D;
-        REQUESTED_SPEEDS.remove(entityId);
         RequestState state = new RequestState(
                 requestId,
                 entity,
                 targetX,
                 targetY,
                 targetZ,
-                speed,
+                requestedSpeed,
                 snapshot,
                 serverTick
         );

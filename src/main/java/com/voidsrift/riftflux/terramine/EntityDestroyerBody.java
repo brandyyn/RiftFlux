@@ -144,6 +144,13 @@ public class EntityDestroyerBody extends EntityDestroyerBase {
         this.followedEntity = followedEntity;
         if (followedEntity instanceof EntityDestroyerHead) {
             this.followedHead = (EntityDestroyerHead) followedEntity;
+            this.cacheDestroyerHead(this.followedHead);
+        } else if (followedEntity instanceof EntityDestroyerBase) {
+            EntityDestroyerHead head = ((EntityDestroyerBase) followedEntity).getCachedDestroyerHead();
+            if (head != null) {
+                this.followedHead = head;
+                this.cacheDestroyerHead(head);
+            }
         }
     }
 
@@ -159,12 +166,18 @@ public class EntityDestroyerBody extends EntityDestroyerBase {
             }
             if (part instanceof EntityDestroyerHead) {
                 this.followedHead = (EntityDestroyerHead) part;
+                this.cacheDestroyerHead(this.followedHead);
                 if (this.partId == 0) {
                     this.followedEntity = part;
                 }
             } else if (part instanceof EntityDestroyerBody
                     && ((EntityDestroyerBody) part).getPartId() == this.partId - 1) {
                 this.followedEntity = part;
+                EntityDestroyerHead head = ((EntityDestroyerBody) part).getCachedDestroyerHead();
+                if (head != null) {
+                    this.followedHead = head;
+                    this.cacheDestroyerHead(head);
+                }
             }
         }
     }
@@ -205,6 +218,9 @@ public class EntityDestroyerBody extends EntityDestroyerBase {
         super.writeEntityToNBT(tag);
         tag.setInteger("WormID", this.getUniqueWormId());
         tag.setInteger("PartID", this.getPartId());
+        if (this.getCachedDestroyerHeadId() >= 0) {
+            tag.setInteger("HeadEntityID", this.getCachedDestroyerHeadId());
+        }
     }
 
     @Override
@@ -212,5 +228,8 @@ public class EntityDestroyerBody extends EntityDestroyerBase {
         super.readEntityFromNBT(tag);
         this.setUniqueWormId(tag.getInteger("WormID"));
         this.setPartId(tag.getInteger("PartID"));
+        if (tag.hasKey("HeadEntityID")) {
+            this.restoreCachedDestroyerHeadId(tag.getInteger("HeadEntityID"));
+        }
     }
 }

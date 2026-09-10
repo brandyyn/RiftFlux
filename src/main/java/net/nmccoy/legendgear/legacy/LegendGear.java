@@ -54,7 +54,7 @@ public final class LegendGear {
     public static float headbandOfValorBonusDamage = 3.0F;
     public static int maxBombBagCapacity = 50;
     public static int bombMaxStackSize = 16;
-    public static int maxQuiverCapacity = 200;
+    public static int maxQuiverCapacity = 999;
     public static int bombDamage = 5;
     public static int bombFuseTime = 80;
     public static float bombExplosionStrength = 4.0F;

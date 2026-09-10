@@ -59,7 +59,6 @@ import rpgInventory.handlers.MouseHandler;
 import rpgInventory.handlers.PlayerTracker;
 import rpgInventory.handlers.RPGEventHooks;
 import rpgInventory.handlers.ServerTickHandler;
-import rpgInventory.handlers.packets.PacketOpenRpgInventory;
 import rpgInventory.handlers.packets.PacketSyncBlockShield;
 import rpgInventory.handlers.packets.PacketSyncOtherInventory;
 import rpgInventory.handlers.packets.PacketSyncOwnInventory;
@@ -70,6 +69,8 @@ import rpgInventory.item.armor.ItemRpgCape;
 import rpgInventory.item.armor.ItemRpgInvArmor;
 import rpgInventory.utils.AbstractArmor;
 import com.voidsrift.riftflux.riftflux;
+import com.voidsrift.riftflux.ModConfig;
+import com.voidsrift.riftflux.vortex.hexxitgear.core.HexxitGearSet;
 
 public class RpgInventoryMod {
     public static final String name = "rpginventorymod";
@@ -86,16 +87,25 @@ public class RpgInventoryMod {
     public static Item neckem;
     public static Item necklap;
     public static Item neckpurple;
+    public static Item neckspell;
+    public static Item neckopalescent;
+    public static Item neckradiant;
     public static Item glovesbutter;
     public static Item glovesdia;
     public static Item glovesem;
     public static Item gloveslap;
     public static Item glovespurple;
+    public static Item glovesspell;
+    public static Item glovesopalescent;
+    public static Item glovesradiant;
     public static Item ringgold;
     public static Item ringdia;
     public static Item ringem;
     public static Item ringlap;
     public static Item ringpurple;
+    public static Item ringspell;
+    public static Item ringopalescent;
+    public static Item ringradiant;
     public static Item cloakWhite;
     public static Item cloakBlack;
     public static Item cloakRed;
@@ -181,13 +191,69 @@ public class RpgInventoryMod {
         if (player == null || className == null || className.isEmpty()) {
             return false;
         }
-        String baseClass = getBasePlayerClass(player);
-        if (containsIgnoreCase(baseClass, className) || isInheritedMageClass(baseClass, className)) {
+        if (countClassPieces(player, className) >= 3) {
             return true;
         }
-        ItemRpgInvArmor shield = getActiveShield(player, baseClass);
-        return shield != null && (containsIgnoreCase(shield.shieldClass(), className)
-                || isInheritedMageClass(shield.shieldClass(), className));
+        PlayerRpgInventory inventory = PlayerRpgInventory.get(player);
+        ItemStack shieldStack = inventory == null ? null : inventory.getShield();
+        if (shieldStack == null || !(shieldStack.getItem() instanceof ItemRpgInvArmor)) {
+            return false;
+        }
+        ItemRpgInvArmor shield = (ItemRpgInvArmor)shieldStack.getItem();
+        String shieldClass = shield.shieldClass();
+        if (!classMatches(shieldClass, className)) {
+            return false;
+        }
+        String boundClass = shield.bindShieldToArmorClass();
+        if (boundClass == null || "none".equals(boundClass)) {
+            // Vanilla/general shields are standalone equipment, not class sets.
+            return true;
+        }
+        return countArmorPieces(player, boundClass) + 1 >= 3;
+    }
+
+    /** Applies the highest active magical set discount to a LegendGear mana cost. */
+    public static float modifyLegendGearManaCost(EntityPlayer player, float baseCost) {
+        if (player == null || baseCost <= 0.0F) {
+            return baseCost;
+        }
+        float discount = 0.0F;
+        if (playerHasClass(player, addonBasic.RpgBaseAddon.CLASSALCHEMIST)) {
+            discount = Math.max(discount, ModConfig.rpgInventoryMageLegendGearManaDiscountPercent);
+        }
+        if (playerHasClass(player, addonArchmage.RpgArchmageAddon.CLASSARCHMAGE)) {
+            discount = Math.max(discount, ModConfig.rpgInventoryArchmageLegendGearManaDiscountPercent);
+        }
+        if (HexxitGearSet.MAGICIAN.isEquipped(player)) {
+            discount = Math.max(discount, ModConfig.rpgInventoryMagicianLegendGearManaDiscountPercent);
+        }
+        PlayerRpgInventory inventory = PlayerRpgInventory.get(player);
+        if (inventory != null) {
+            discount += (float)inventory.getAccessoryEffect(AccessoryRegistry.EffectType.MANA_COST_REDUCTION);
+        }
+        return baseCost * Math.max(0.0F, 1.0F - Math.min(100.0F, discount) / 100.0F);
+    }
+
+    /** Flat spell power contributed by every active magical armor set. */
+    public static double getLegendGearSpellDamageBonus(EntityPlayer player) {
+        if (player == null) {
+            return 0.0D;
+        }
+        double bonus = 0.0D;
+        if (playerHasClass(player, addonBasic.RpgBaseAddon.CLASSALCHEMIST)) {
+            bonus += ModConfig.rpgInventoryMageLegendGearSpellDamage;
+        }
+        if (playerHasClass(player, addonArchmage.RpgArchmageAddon.CLASSARCHMAGE)) {
+            bonus += ModConfig.rpgInventoryArchmageLegendGearSpellDamage;
+        }
+        if (HexxitGearSet.MAGICIAN.isEquipped(player)) {
+            bonus += ModConfig.rpgInventoryMagicianLegendGearSpellDamage;
+        }
+        PlayerRpgInventory inventory = PlayerRpgInventory.get(player);
+        if (inventory != null) {
+            bonus += inventory.getAccessoryEffect(AccessoryRegistry.EffectType.SPELL_DAMAGE);
+        }
+        return bonus;
     }
 
     public static String getPlayerClass(EntityPlayer player) {
@@ -200,7 +266,68 @@ public class RpgInventoryMod {
         if (player == null || shield == null) {
             return false;
         }
-        return shield == getActiveShield(player, getBasePlayerClass(player));
+        PlayerRpgInventory inventory = PlayerRpgInventory.get(player);
+        ItemStack equipped = inventory == null ? null : inventory.getShield();
+        if (equipped == null || equipped.getItem() != shield) {
+            return false;
+        }
+        String boundClass = shield.bindShieldToArmorClass();
+        return boundClass == null || "none".equals(boundClass)
+                || countArmorPieces(player, boundClass) + 1 >= 3;
+    }
+
+    /** Counts all equipped pieces belonging to a normal RPGInventory armor class. */
+    private static int countClassPieces(EntityPlayer player, String requestedClass) {
+        int count = countArmorPieces(player, requestedClass);
+        PlayerRpgInventory inventory = PlayerRpgInventory.get(player);
+        if (inventory == null) {
+            return count;
+        }
+        for (int slot = 0; slot < inventory.getSizeInventory(); slot++) {
+            ItemStack stack = inventory.getStackInSlot(slot);
+            if (stack == null || !(stack.getItem() instanceof ItemRpgInvArmor)) {
+                continue;
+            }
+            ItemRpgInvArmor accessory = (ItemRpgInvArmor)stack.getItem();
+            if (classMatches(accessory.bindShieldToArmorClass(), requestedClass)
+                    || isMageSetAccessory(accessory, requestedClass)) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    private static boolean isMageSetAccessory(ItemRpgInvArmor accessory, String requestedClass) {
+        if (accessory == null || requestedClass == null) {
+            return false;
+        }
+        boolean magicalAccessory = accessory == addonBasic.RpgBaseAddon.talisman
+                || accessory == addonArchmage.RpgArchmageAddon.archBook;
+        boolean mageSet = addonBasic.RpgBaseAddon.CLASSALCHEMIST.equals(requestedClass)
+                || addonBasic.RpgBaseAddon.CLASSALCHEMISTSHIELD.equals(requestedClass);
+        boolean archmageSet = addonArchmage.RpgArchmageAddon.CLASSARCHMAGE.equals(requestedClass)
+                || addonArchmage.RpgArchmageAddon.CLASSARCHMAGESHIELD.equals(requestedClass);
+        return magicalAccessory && (mageSet || archmageSet);
+    }
+
+    /** Counts only vanilla armor slots; caller adds matching shields/capes separately. */
+    private static int countArmorPieces(EntityPlayer player, String requestedClass) {
+        if (player == null || player.inventory == null) {
+            return 0;
+        }
+        int count = 0;
+        for (ItemStack armor : player.inventory.armorInventory) {
+            if (armor != null && armor.getItem() instanceof AbstractArmor
+                    && classMatches(((AbstractArmor)armor.getItem()).armorClassName(), requestedClass)) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    private static boolean classMatches(String actualClass, String requestedClass) {
+        return actualClass != null && requestedClass != null
+                && containsIgnoreCase(actualClass, requestedClass);
     }
 
     private static String getBasePlayerClass(EntityPlayer player) {
@@ -252,11 +379,6 @@ public class RpgInventoryMod {
         return false;
     }
 
-    private static boolean isInheritedMageClass(String actualClass, String requestedClass) {
-        return "archMage".equals(actualClass) && "basicalchemist".equals(requestedClass)
-                || "shieldedArchMage".equals(actualClass) && "shieldedBasicalchemist".equals(requestedClass);
-    }
-
     @Mod.EventHandler
     public void load(FMLInitializationEvent event) {
         AccessoryRegistry.bootstrap();
@@ -301,16 +423,25 @@ public class RpgInventoryMod {
         neckem = new ItemRpgInvArmor(0, -1, 17, "subaraki:jewels/NeckEm.png").setUnlocalizedName("neckEm").setCreativeTab(tab);
         necklap = new ItemRpgInvArmor(0, -1, 17, "subaraki:jewels/NeckLap.png").setUnlocalizedName("neckLap").setCreativeTab(tab);
         neckpurple = new ItemRpgInvArmor(0, -1, 17, "subaraki:jewels/NeckPurple.png").setUnlocalizedName("neckPurple").setCreativeTab(tab);
+        neckspell = new ItemRpgInvArmor(0, -1, 17, "subaraki:jewels/NeckSpell.png").setUnlocalizedName("neckSpell").setCreativeTab(tab);
+        neckopalescent = new ItemRpgInvArmor(0, -1, 17, "subaraki:jewels/NeckOpalescent.png").setUnlocalizedName("neckOpalescent").setCreativeTab(tab);
+        neckradiant = new ItemRpgInvArmor(0, -1, 17, "subaraki:jewels/NeckRadiant.png").setUnlocalizedName("neckRadiant").setCreativeTab(tab);
         ringgold = new ItemRpgInvArmor(4, -1, 17, "").setUnlocalizedName("ringGold").setCreativeTab(tab);
         ringdia = new ItemRpgInvArmor(4, -1, 17, "").setUnlocalizedName("ringDia").setCreativeTab(tab);
         ringem = new ItemRpgInvArmor(4, -1, 17, "").setUnlocalizedName("ringEm").setCreativeTab(tab);
         ringlap = new ItemRpgInvArmor(4, -1, 17, "").setUnlocalizedName("ringLap").setCreativeTab(tab);
         ringpurple = new ItemRpgInvArmor(4, -1, 17, "").setUnlocalizedName("ringPurple").setCreativeTab(tab);
+        ringspell = new ItemRpgInvArmor(4, -1, 17, "").setUnlocalizedName("ringSpell").setCreativeTab(tab);
+        ringopalescent = new ItemRpgInvArmor(4, -1, 17, "").setUnlocalizedName("ringOpalescent").setCreativeTab(tab);
+        ringradiant = new ItemRpgInvArmor(4, -1, 17, "").setUnlocalizedName("ringRadiant").setCreativeTab(tab);
         glovesbutter = new ItemRpgInvArmor(3, -1, 17, "subaraki:jewels/Glove.png").setUnlocalizedName("gloveGold").setCreativeTab(tab);
         glovesdia = new ItemRpgInvArmor(3, -1, 17, "subaraki:jewels/GloveDia.png").setUnlocalizedName("gloveDia").setCreativeTab(tab);
         glovesem = new ItemRpgInvArmor(3, -1, 17, "subaraki:jewels/gloveem.png").setUnlocalizedName("gloveEm").setCreativeTab(tab);
         gloveslap = new ItemRpgInvArmor(3, -1, 17, "subaraki:jewels/GloveLap.png").setUnlocalizedName("gloveLap").setCreativeTab(tab);
         glovespurple = new ItemRpgInvArmor(3, -1, 17, "subaraki:jewels/GlovePurple.png").setUnlocalizedName("glovePurple").setCreativeTab(tab);
+        glovesspell = new ItemRpgInvArmor(3, -1, 17, "subaraki:jewels/GloveSpell.png").setUnlocalizedName("gloveSpell").setCreativeTab(tab);
+        glovesopalescent = new ItemRpgInvArmor(3, -1, 17, "subaraki:jewels/GloveOpalescent.png").setUnlocalizedName("gloveOpalescent").setCreativeTab(tab);
+        glovesradiant = new ItemRpgInvArmor(3, -1, 17, "subaraki:jewels/GloveRadiant.png").setUnlocalizedName("gloveRadiant").setCreativeTab(tab);
         cloakI = new ItemRpgCape(-1, 17, "subaraki:capes/GreyCape.png", "item.cloakInvisibility").setFull3D().setUnlocalizedName("i.capeGrey").setCreativeTab(tab);
         cloakBlack = new ItemRpgCape(-1, 0, "textures/blocks/wool_colored_black.png", "item.cloakBlack").setFull3D().setUnlocalizedName("bla.capeGrey").setCreativeTab(tab);
         cloakRed = new ItemRpgCape(-1, 1, "textures/blocks/wool_colored_red.png", "item.cloakRed").setFull3D().setUnlocalizedName("red.capeGrey").setCreativeTab(tab);
@@ -331,7 +462,7 @@ public class RpgInventoryMod {
         colmold = new ItemMold().setUnlocalizedName("moldNeck").setCreativeTab(tab);
         ringmold = new ItemMold().setUnlocalizedName("moldRing").setCreativeTab(tab);
         wantmold = new ItemMold().setUnlocalizedName("moldGlove").setCreativeTab(tab);
-        this.allItems = new Item[]{neckgold, neckdia, neckem, necklap, neckpurple, glovesbutter, glovesdia, glovesem, gloveslap, glovespurple, ringgold, ringdia, ringem, ringlap, ringpurple, colmold, ringmold, wantmold, cloakWhite, cloakBlack, cloakRed, cloakGreen, cloakBrown, cloakBlue, cloakPurple, cloakCyan, cloakSilver, cloakGray, cloakPink, cloakLime, cloakYellow, cloakLightblue, cloakMagenta, cloakOrange, cloakI};
+        this.allItems = new Item[]{neckgold, neckdia, neckem, necklap, neckpurple, neckspell, neckopalescent, neckradiant, glovesbutter, glovesdia, glovesem, gloveslap, glovespurple, glovesspell, glovesopalescent, glovesradiant, ringgold, ringdia, ringem, ringlap, ringpurple, ringspell, ringopalescent, ringradiant, colmold, ringmold, wantmold, cloakWhite, cloakBlack, cloakRed, cloakGreen, cloakBrown, cloakBlue, cloakPurple, cloakCyan, cloakSilver, cloakGray, cloakPink, cloakLime, cloakYellow, cloakLightblue, cloakMagenta, cloakOrange, cloakI};
         for (int i = 0; i < this.allItems.length; ++i) {
             if (this.allItems[i] != null) {
                 String itemName = this.allItems[i].getUnlocalizedName().substring(this.allItems[i].getUnlocalizedName().indexOf(".") + 1);
@@ -341,7 +472,6 @@ public class RpgInventoryMod {
                 continue;
             }
         }
-        SNW.registerMessage(PacketOpenRpgInventory.HandlerOpenRpgInventory.class, PacketOpenRpgInventory.class, 0, Side.SERVER);
         SNW.registerMessage(PacketSyncOtherInventory.HandlerSyncOtherInventory.class, PacketSyncOtherInventory.class, 1, Side.CLIENT);
         SNW.registerMessage(PacketSyncOwnInventory.HandlerSyncOwnInventory.class, PacketSyncOwnInventory.class, 2, Side.CLIENT);
         SNW.registerMessage(PacketSyncBlockShield.HandlerSyncBlockShield.class, PacketSyncBlockShield.class, 3, Side.SERVER);

@@ -12,7 +12,6 @@ public class RpgConfig {
     public static RpgConfig instance = new RpgConfig();
     public boolean render3D = true;
     public boolean useSpell = true;
-    public boolean DefaultRotation = true;
     public boolean lapisWeaponRepair = true;
     public boolean glovesFprendering = false;
 
@@ -21,7 +20,6 @@ public class RpgConfig {
 
     public void syncFromRiftFluxConfig() {
         this.render3D = ModConfig.rpgInventoryRender3DItems;
-        this.DefaultRotation = ModConfig.rpgInventoryDefaultRotation;
         this.lapisWeaponRepair = ModConfig.rpgInventoryLapisJewelryRepairsWeapons;
         this.glovesFprendering = ModConfig.rpgInventoryExperimentalGloveRendering;
     }

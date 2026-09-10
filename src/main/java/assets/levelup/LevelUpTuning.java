@@ -10,7 +10,7 @@ import java.util.Locale;
 import java.util.Random;
 
 public final class LevelUpTuning {
-    private static final int NETWORK_VERSION = 4;
+    private static final int NETWORK_VERSION = 6;
     private static byte[] serverSnapshot;
 
     private LevelUpTuning() {
@@ -155,6 +155,11 @@ public final class LevelUpTuning {
             ByteBufUtils.writeUTF8String(buf, ClassBonus.getRawClassName(classIndex));
             ByteBufUtils.writeUTF8String(buf, ClassBonus.getRawClassTooltipName(classIndex));
             buf.writeByte(ClassBonus.getBonusSources(classIndex));
+            for (ClassBonus.BonusType type : new ClassBonus.BonusType[]{
+                    ClassBonus.BonusType.MINING, ClassBonus.BonusType.COMBAT, ClassBonus.BonusType.CRAFTING}) {
+                buf.writeFloat(ClassBonus.getBonusMultiplier(classIndex, type));
+            }
+            buf.writeInt(ClassBonus.getRestrictedSkillMask(classIndex));
             for (int skillIndex = 0; skillIndex < ClassBonus.skillNames.length; ++skillIndex) {
                 buf.writeInt(ClassBonus.getConfiguredBonus(classIndex, skillIndex));
             }
@@ -198,6 +203,9 @@ public final class LevelUpTuning {
         buf.writeFloat(ModConfig.levelUpSneakingSightRangeReductionPerStep);
         buf.writeFloat(ModConfig.levelUpFarmingGrowthChancePerPointPercent);
         buf.writeInt(ModConfig.levelUpFarmingGrowthRangePointsPerBlock);
+        buf.writeInt(ModConfig.levelUpFarmingGrowthScanIntervalTicks);
+        buf.writeInt(ModConfig.levelUpFarmingGrowthMaxRadius);
+        buf.writeInt(ModConfig.levelUpFarmingGrowthMaxScanBlocks);
         buf.writeInt(ModConfig.levelUpFarmingBonusDropPointsPerStep);
         buf.writeFloat(ModConfig.levelUpFarmingBonusDropChancePerStepPercent);
         buf.writeInt(ModConfig.levelUpFarmingBonusDropCount);
@@ -239,16 +247,22 @@ public final class LevelUpTuning {
         String[] classNames = new String[classCount];
         String[] classTooltipNames = new String[classCount];
         int[] bonusSources = new int[classCount];
+        float[][] bonusMultipliers = new float[classCount][3];
+        int[] restrictedSkills = new int[classCount];
         int[][] bonuses = new int[classCount][skillCount];
         for (int classIndex = 0; classIndex < classCount; ++classIndex) {
             classNames[classIndex] = ByteBufUtils.readUTF8String(buf);
             classTooltipNames[classIndex] = ByteBufUtils.readUTF8String(buf);
             bonusSources[classIndex] = buf.readUnsignedByte();
+            for (int sourceIndex = 0; sourceIndex < bonusMultipliers[classIndex].length; ++sourceIndex) {
+                bonusMultipliers[classIndex][sourceIndex] = buf.readFloat();
+            }
+            restrictedSkills[classIndex] = buf.readInt();
             for (int skillIndex = 0; skillIndex < skillCount; ++skillIndex) {
                 bonuses[classIndex][skillIndex] = buf.readInt();
             }
         }
-        ClassBonus.setConfiguredClasses(classNames, classTooltipNames, bonusSources, bonuses);
+        ClassBonus.setConfiguredClasses(classNames, classTooltipNames, bonusSources, bonusMultipliers, restrictedSkills, bonuses);
 
         ModConfig.levelUpMiningOreBonusChancePerPointPercent = buf.readFloat();
         ModConfig.levelUpMiningBonusDropCount = buf.readInt();
@@ -288,6 +302,9 @@ public final class LevelUpTuning {
         ModConfig.levelUpSneakingSightRangeReductionPerStep = buf.readFloat();
         ModConfig.levelUpFarmingGrowthChancePerPointPercent = buf.readFloat();
         ModConfig.levelUpFarmingGrowthRangePointsPerBlock = buf.readInt();
+        ModConfig.levelUpFarmingGrowthScanIntervalTicks = buf.readInt();
+        ModConfig.levelUpFarmingGrowthMaxRadius = buf.readInt();
+        ModConfig.levelUpFarmingGrowthMaxScanBlocks = buf.readInt();
         ModConfig.levelUpFarmingBonusDropPointsPerStep = buf.readInt();
         ModConfig.levelUpFarmingBonusDropChancePerStepPercent = buf.readFloat();
         ModConfig.levelUpFarmingBonusDropCount = buf.readInt();

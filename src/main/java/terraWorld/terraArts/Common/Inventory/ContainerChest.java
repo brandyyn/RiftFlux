@@ -20,28 +20,68 @@ import terraWorld.terraArts.Common.Tile.TileEntityTAChest;
 public class ContainerChest
 extends Container {
     private TileEntityTAChest tileEntityDispenser;
+    private final int chestSlotCount;
+    private final int chestRows;
 
     public ContainerChest(IInventory par1IInventory, TileEntityTAChest par2TileEntityDispenser) {
         int j;
         int i;
         this.tileEntityDispenser = par2TileEntityDispenser;
-        for (i = 0; i < 3; ++i) {
-            for (j = 0; j < 3; ++j) {
-                this.addSlotToContainer(new Slot((IInventory)par2TileEntityDispenser, j + i * 3, 62 + j * 18, 17 + i * 18));
+        this.chestSlotCount = Math.max(1, par2TileEntityDispenser.getSizeInventory());
+        boolean dispenserLayout = this.chestSlotCount <= 9;
+        this.chestRows = dispenserLayout ? 3 : Math.max(1, (this.chestSlotCount + 8) / 9);
+        this.tileEntityDispenser.openInventory();
+        int chestX = dispenserLayout ? 62 : 8;
+        int chestY = dispenserLayout ? 17 : 18;
+        if (dispenserLayout) {
+            for (i = 0; i < this.chestRows; ++i) {
+                for (j = 0; j < 3; ++j) {
+                    int slot = j + i * 3;
+                    if (slot >= this.chestSlotCount) {
+                        break;
+                    }
+                    this.addSlotToContainer(new Slot(
+                            (IInventory)par2TileEntityDispenser,
+                            slot,
+                            chestX + j * 18,
+                            chestY + i * 18));
+                }
+            }
+        } else {
+            for (i = 0; i < this.chestRows; ++i) {
+                for (j = 0; j < 9; ++j) {
+                    int slot = j + i * 9;
+                    if (slot >= this.chestSlotCount) {
+                        break;
+                    }
+                    this.addSlotToContainer(new Slot(
+                            (IInventory)par2TileEntityDispenser,
+                            slot,
+                            chestX + j * 18,
+                            chestY + i * 18));
+                }
             }
         }
+        int playerInventoryY = dispenserLayout ? 84 : 31 + this.chestRows * 18;
         for (i = 0; i < 3; ++i) {
             for (j = 0; j < 9; ++j) {
-                this.addSlotToContainer(new Slot(par1IInventory, j + i * 9 + 9, 8 + j * 18, 84 + i * 18));
+                this.addSlotToContainer(new Slot(par1IInventory, j + i * 9 + 9, 8 + j * 18, playerInventoryY + i * 18));
             }
         }
+        int hotbarY = dispenserLayout ? 142 : 89 + this.chestRows * 18;
         for (i = 0; i < 9; ++i) {
-            this.addSlotToContainer(new Slot(par1IInventory, i, 8 + i * 18, 142));
+            this.addSlotToContainer(new Slot(par1IInventory, i, 8 + i * 18, hotbarY));
         }
     }
 
     public boolean canInteractWith(EntityPlayer par1EntityPlayer) {
         return this.tileEntityDispenser.isUseableByPlayer(par1EntityPlayer);
+    }
+
+    @Override
+    public void onContainerClosed(EntityPlayer player) {
+        super.onContainerClosed(player);
+        this.tileEntityDispenser.closeInventory();
     }
 
     public ItemStack transferStackInSlot(EntityPlayer par1EntityPlayer, int par2) {
@@ -50,7 +90,9 @@ extends Container {
         if (slot != null && slot.getHasStack()) {
             ItemStack itemstack1 = slot.getStack();
             itemstack = itemstack1.copy();
-            if (par2 < 9 ? !this.mergeItemStack(itemstack1, 9, 45, true) : !this.mergeItemStack(itemstack1, 0, 9, false)) {
+            if (par2 < this.chestSlotCount
+                    ? !this.mergeItemStack(itemstack1, this.chestSlotCount, this.chestSlotCount + 36, true)
+                    : !this.mergeItemStack(itemstack1, 0, this.chestSlotCount, false)) {
                 return null;
             }
             if (itemstack1.stackSize == 0) {
@@ -66,4 +108,3 @@ extends Container {
         return itemstack;
     }
 }
-

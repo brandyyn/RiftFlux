@@ -4,12 +4,16 @@ import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
+import net.minecraft.util.EnumChatFormatting;
+import net.minecraft.util.StatCollector;
 import baubles.api.BaubleType;
 import baubles.api.expanded.IBaubleExpanded;
 import cpw.mods.fml.common.registry.GameRegistry;
 import makamys.satchels.compat.BaublesCompat;
 import terraWorld.terraArts.API.IArtifact;
 import terraWorld.terraArts.Utils.TAUtils;
+
+import java.util.List;
 
 public class ItemArtifact extends Item implements IArtifact, IBaubleExpanded {
     private static final String[] DEFAULT_ACCESSORY_SLOT_TYPES = {"accessories"};
@@ -86,5 +90,20 @@ public class ItemArtifact extends Item implements IArtifact, IBaubleExpanded {
     @Override
     public String getItemStackDisplayName(ItemStack stack) {
         return rarity.colorCode() + super.getItemStackDisplayName(stack);
+    }
+
+    /**
+     * All TerraArts accessories share this base class, so their effect
+     * descriptions stay consistent and are available in every inventory,
+     * Baubles slot, and recipe preview without an event/tick scan.
+     */
+    @Override
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public void addInformation(ItemStack stack, EntityPlayer player, List tooltip, boolean advanced) {
+        super.addInformation(stack, player, tooltip, advanced);
+        String key = getUnlocalizedName(stack) + ".tooltip";
+        if (StatCollector.canTranslate(key)) {
+            tooltip.add(EnumChatFormatting.GRAY.toString() + StatCollector.translateToLocal(key));
+        }
     }
 }

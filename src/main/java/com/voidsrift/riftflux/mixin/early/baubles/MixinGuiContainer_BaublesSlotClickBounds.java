@@ -84,8 +84,17 @@ public abstract class MixinGuiContainer_BaublesSlotClickBounds {
      * blend state behind. Vanilla draws every slot in sequence, so isolate each
      * slot or one equipped Bauble can tint all following empty-slot icons.
      */
-    @Inject(method = "func_146977_a", at = @At("HEAD"))
+    @Inject(method = "func_146977_a", at = @At("HEAD"), cancellable = true)
     private void rf$beginSlotRender(Slot slot, CallbackInfo ci) {
+        if (BaublesAlwaysVisibleOverlay.isNeiRecipeGuiActive()
+                && (slot instanceof RiftFluxBaubleSlot
+                || CreativeBaubleSlotResolver.resolve(slot) != null)) {
+            // NEI draws the previous inventory underneath its recipe window.
+            // Skip Baubles slots in that nested draw, without suppressing the
+            // inventory background itself.
+            ci.cancel();
+            return;
+        }
         GL11.glPushAttrib(GL11.GL_ENABLE_BIT
                 | GL11.GL_COLOR_BUFFER_BIT
                 | GL11.GL_TEXTURE_BIT
@@ -125,6 +134,9 @@ public abstract class MixinGuiContainer_BaublesSlotClickBounds {
             float partialTicks,
             CallbackInfo ci
     ) {
+        if (BaublesAlwaysVisibleOverlay.isNeiRecipeGuiActive()) {
+            return;
+        }
         BaublesSlotBackgroundRenderer.draw((GuiContainer) (Object) this);
     }
 
@@ -136,6 +148,9 @@ public abstract class MixinGuiContainer_BaublesSlotClickBounds {
             CallbackInfo ci
     ) {
         if (!ModConfig.baublesSlotsInInventoryEnabled) {
+            return;
+        }
+        if (BaublesAlwaysVisibleOverlay.isNeiRecipeGuiActive()) {
             return;
         }
 
@@ -443,19 +458,13 @@ public abstract class MixinGuiContainer_BaublesSlotClickBounds {
         }
 
         sourceSlot.slotNumber = sourceSlotNumber;
-        Container previousContainer = player.openContainer;
-        player.openContainer = source;
-        try {
-            Minecraft.getMinecraft().playerController.windowClick(
-                    source.windowId,
-                    sourceSlotNumber,
-                    mouseButton,
-                    mode,
-                    player
-            );
-        } finally {
-            player.openContainer = previousContainer;
-        }
+        // Creative's inventory tab does not use PlayerControllerMP.windowClick.
+        // GuiContainerCreative calls the real player container directly, then
+        // detects changes.  Going through windowClick here sends the normal
+        // click packet path and drops the returned stack on creative clients,
+        // making a bauble look deleted when it is taken out.
+        source.slotClick(sourceSlotNumber, mouseButton, mode, player);
+        source.detectAndSendChanges();
         return true;
     }
 

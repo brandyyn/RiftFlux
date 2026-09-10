@@ -1,8 +1,10 @@
 package com.voidsrift.riftflux;
 
 import net.minecraft.world.World;
+import com.voidsrift.riftflux.fishing.FishingSpot;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.Item;
+import net.minecraft.item.ItemStack;
 
 public class CommonProxy {
     public void configureRpgInventoryProxies() {
@@ -28,6 +30,18 @@ public class CommonProxy {
 
     public boolean isJumpKeyDown() {
         return false;
+    }
+
+    public boolean beginFishingRodCharge() {
+        return false;
+    }
+
+    public void applyFishingStateSync(int ownerEntityId, boolean active, long seed, FishingSpot[] spots) {
+        // no-op on server
+    }
+
+    public void showFishingCatch(ItemStack[] stacks) {
+        // no-op on server
     }
 
     public void openPaintingSelectorScreen() {
@@ -98,6 +112,15 @@ public class CommonProxy {
             Item item,
             int metadata,
             int color
+    ) {
+        // no-op on server
+    }
+
+    public void spawnColoredHeartEatParticles(
+            World world,
+            EntityPlayer player,
+            ItemStack stack,
+            int iterations
     ) {
         // no-op on server
     }

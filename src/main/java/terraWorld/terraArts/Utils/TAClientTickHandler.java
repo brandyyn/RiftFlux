@@ -39,6 +39,7 @@ public final class TAClientTickHandler {
             wasGrounded = true;
         }
         terraWorld.terraArts.Common.Inventory.InventoryArtifacts inventory = TAUtils.getInventory(player);
+        TAUtils.updateInnateEffects(player, inventory.getLoadout());
         boolean grounded = player.onGround || player.isInWater() || player.isOnLadder();
         if (grounded) {
             TAUtils.resetGroundState(player);

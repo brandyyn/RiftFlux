@@ -30,6 +30,7 @@ public class ItemGSGraveStoneRenderer implements IItemRenderer {
       te.setSword(null);
       te.setGraveMaterial(null);
       te.setEnchanted(false);
+      te.setFerretStatue(false);
       if (item.stackTagCompound != null) {
          te.setGraveType(item.stackTagCompound.getByte("GraveType"));
          GraveStoneMaterialHelper.copyFromItemTag(te, item.stackTagCompound);
@@ -39,6 +40,10 @@ public class ItemGSGraveStoneRenderer implements IItemRenderer {
 
          if (item.stackTagCompound.hasKey("Enchanted")) {
             te.setEnchanted(item.stackTagCompound.getBoolean("Enchanted"));
+         }
+
+         if (item.stackTagCompound.hasKey("FerretStatue")) {
+            te.setFerretStatue(item.stackTagCompound.getBoolean("FerretStatue"));
          }
       }
 

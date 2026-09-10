@@ -45,9 +45,7 @@ import net.minecraft.util.MathHelper;
 import net.minecraft.util.ResourceLocation;
 import net.minecraft.world.World;
 import org.lwjgl.opengl.GL11;
-import rpgInventory.RpgInventoryMod;
 import rpgInventory.gui.rpginv.PlayerRpgInventory;
-import rpgInventory.handlers.packets.PacketOpenRpgInventory;
 
 public class PetGui
 extends GuiScreen {
@@ -98,7 +96,6 @@ extends GuiScreen {
         }
         if (guibutton.id == 3) {
             this.mc.thePlayer.closeScreen();
-            RpgInventoryMod.SNW.sendToServer((IMessage)new PacketOpenRpgInventory());
         }
         if (guibutton.id == 4) {
             if (this.playerLevel < this.PetLevel / 2 + 1 && this.PetLevel < 200) {

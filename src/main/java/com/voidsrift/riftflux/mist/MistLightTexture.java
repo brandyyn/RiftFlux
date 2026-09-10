@@ -37,6 +37,15 @@ final class MistLightTexture {
                     ? world.getChunkFromChunkCoords(cx + dx, cz + dz) : null;
             ExtendedBlockStorage a = storage(chunk, height), b = storage(chunk, height + step);
             for (int x = 0; x < 16; x++) for (int z = 0; z < 16; z++) {
+                // Misty World's FogTexture uses a transparent magenta sentinel for an
+                // empty source section. Keeping that packed value matters: treating empty
+                // sections as ordinary sky-lit air turns every unloaded/empty section into
+                // a dark rectangular seam in the layered fog.
+                if (a == null) {
+                    pixels.put(((dz + offset) * 16 + z) * size + (dx + offset) * 16 + x,
+                            0x00FF00FF);
+                    continue;
+                }
                 int sky = sky(a, height, x, z), skyNext = sky(b, height + step, x, z);
                 int block = block(a, height, x, z), blockNext = block(b, height + step, x, z);
                 pixels.put(((dz + offset) * 16 + z) * size + (dx + offset) * 16 + x,
@@ -44,8 +53,11 @@ final class MistLightTexture {
             }
         }
         pixels.position(0);
-        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_LINEAR);
-        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_LINEAR);
+        // TextureUtil.allocateTexture uses nearest filtering in Misty World's FogTexture.
+        // The shader performs its own bicubic interpolation; linear filtering here changes
+        // the packed light samples and creates a visible band at the mist ceiling.
+        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_NEAREST);
+        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_NEAREST);
         GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S, GL12.GL_CLAMP_TO_EDGE);
         GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, GL12.GL_CLAMP_TO_EDGE);
         GL11.glTexSubImage2D(GL11.GL_TEXTURE_2D, 0, 0, 0, size, size,

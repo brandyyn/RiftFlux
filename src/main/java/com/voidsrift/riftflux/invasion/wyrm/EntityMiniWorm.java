@@ -31,6 +31,7 @@ implements IEntityAdditionalSpawnData {
     public int segNumber = 0;
     public EntityMiniWorm child = null;
     private int headEntityId = -1;
+    private int parentEntityId = -1;
     private static final int BUFFER_SIZE = 6;
     Vec3[] positions = new Vec3[6];
     int bufferIndex = 0;
@@ -58,6 +59,7 @@ implements IEntityAdditionalSpawnData {
     private static final int MAX_PIERCE = 5;
     private int pierceCount = 0;
     private final Int2IntOpenHashMap contactCooldowns = new Int2IntOpenHashMap();
+    private int contactScanCooldown;
     private static final int LIFETIME = 100;
     private int lifetimeTicks = 100;
     public int launchTicks = 0;
@@ -224,13 +226,28 @@ implements IEntityAdditionalSpawnData {
             return;
         }
         if (!this.worldObj.isRemote && this.segNumber > 0 && this.scheduledDeathTick == -1 && this.ticksExisted % 20 == 0) {
-            boolean hasLiveParent = false;
-            for (Object obj : this.worldObj.loadedEntityList) {
-                if (!(obj instanceof EntityMiniWorm)) continue;
-                EntityMiniWorm seg = (EntityMiniWorm)obj;
-                if (seg.child != this) continue;
-                hasLiveParent = true;
-                break;
+            EntityMiniWorm parent = null;
+            if (this.parentEntityId >= 0) {
+                Entity entity = this.worldObj.getEntityByID(this.parentEntityId);
+                if (entity instanceof EntityMiniWorm) {
+                    parent = (EntityMiniWorm) entity;
+                }
+            }
+            boolean hasLiveParent = parent != null
+                    && !parent.isDead
+                    && parent.child == this;
+            if (!hasLiveParent) {
+                List<EntityMiniWorm> nearbySegments = this.worldObj.getEntitiesWithinAABB(
+                        EntityMiniWorm.class,
+                        this.boundingBox.expand(32.0D, 32.0D, 32.0D)
+                );
+                for (EntityMiniWorm segment : nearbySegments) {
+                    if (segment != this && !segment.isDead && segment.child == this) {
+                        this.parentEntityId = segment.getEntityId();
+                        hasLiveParent = true;
+                        break;
+                    }
+                }
             }
             if (!hasLiveParent) {
                 if (this.child != null) {
@@ -306,6 +323,7 @@ implements IEntityAdditionalSpawnData {
                 this.child = new EntityMiniWorm(this.worldObj);
                 this.child.initSegNumber(this.segNumber + 1);
                 this.child.headEntityId = this.segNumber == 0 ? this.getEntityId() : this.headEntityId;
+                this.child.parentEntityId = this.getEntityId();
                 this.child.shooterUuid = this.shooterUuid;
                 for (int i = 0; i < 6; ++i) {
                     this.child.positions[i] = Vec3.createVectorHelper(spawnPos.xCoord, spawnPos.yCoord, spawnPos.zCoord);
@@ -330,7 +348,7 @@ implements IEntityAdditionalSpawnData {
                 e.setValue(e.getIntValue() - 1);
             }
         }
-        if (!this.worldObj.isRemote) {
+        if (!this.worldObj.isRemote && this.contactScanCooldown <= 0) {
             double reach = (double)this.width * 0.8;
             List nearby = this.worldObj.getEntitiesWithinAABBExcludingEntity(this, this.boundingBox.expand(reach, reach, reach));
             for (Object obj : nearby) {
@@ -338,6 +356,9 @@ implements IEntityAdditionalSpawnData {
                 if (!this.isValidTarget(other)) continue;
                 this.hitMob((EntityLivingBase)other);
             }
+            this.contactScanCooldown = Math.max(1, ModConfig.invasionVoidWyrmContactScanIntervalTicks) - 1;
+        } else if (!this.worldObj.isRemote) {
+            --this.contactScanCooldown;
         }
         super.onLivingUpdate();
     }
@@ -380,12 +401,15 @@ implements IEntityAdditionalSpawnData {
     private Entity findNearestTarget() {
         double bestDist = 576.0;
         Entity best = null;
-        for (Object obj : this.worldObj.loadedEntityList) {
-            double d;
-            Entity e = (Entity)obj;
+        List<EntityLivingBase> nearby = this.worldObj.getEntitiesWithinAABB(
+                EntityLivingBase.class,
+                this.boundingBox.expand(TARGET_RANGE, TARGET_RANGE, TARGET_RANGE)
+        );
+        for (EntityLivingBase e : nearby) {
+            double d = this.getDistanceSqToEntity(e);
             if (!this.isValidTarget(e)
-                    || !this.canEntityBeSeen(e)
-                    || !((d = this.getDistanceSqToEntity(e)) < bestDist)) continue;
+                    || d >= bestDist
+                    || !this.canEntityBeSeen(e)) continue;
             bestDist = d;
             best = e;
         }
@@ -487,6 +511,7 @@ implements IEntityAdditionalSpawnData {
         super.writeEntityToNBT(tag);
         tag.setInteger("segNumber", this.segNumber);
         tag.setInteger("headEntityId", this.headEntityId);
+        tag.setInteger("parentEntityId", this.parentEntityId);
         tag.setInteger("lifetimeTicks", this.lifetimeTicks);
         tag.setInteger("launchTicks", this.launchTicks);
         tag.setFloat("contactDamage", this.contactDamage);
@@ -507,6 +532,7 @@ implements IEntityAdditionalSpawnData {
         super.readEntityFromNBT(tag);
         this.segNumber = tag.getInteger("segNumber");
         this.headEntityId = tag.getInteger("headEntityId");
+        this.parentEntityId = tag.hasKey("parentEntityId") ? tag.getInteger("parentEntityId") : -1;
         this.lifetimeTicks = tag.getInteger("lifetimeTicks");
         this.launchTicks = tag.getInteger("launchTicks");
         this.contactDamage = tag.getFloat("contactDamage");

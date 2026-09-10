@@ -23,6 +23,7 @@ import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.AxisAlignedBB;
+import net.minecraft.world.IBlockAccess;
 import net.minecraft.world.World;
 
 public class BlockGSSpawner extends BlockMobSpawner {
@@ -55,6 +56,19 @@ public class BlockGSSpawner extends BlockMobSpawner {
 
    public AxisAlignedBB getCollisionBoundingBoxFromPool(World world, int x, int y, int z) {
       return null;
+   }
+
+   public void setBlockBoundsBasedOnState(IBlockAccess access, int x, int y, int z) {
+      // Pentagram spans roughly two blocks and its skull candles rise above
+      // the floor. Keep that visual footprint selectable without adding any
+      // physical collision to the decorative renderer.
+      this.setBlockBounds(-0.5F, 0.0F, -0.5F, 1.5F, 0.75F, 1.5F);
+   }
+
+   @SideOnly(Side.CLIENT)
+   public AxisAlignedBB getSelectedBoundingBoxFromPool(World world, int x, int y, int z) {
+      this.setBlockBoundsBasedOnState(world, x, y, z);
+      return super.getSelectedBoundingBoxFromPool(world, x, y, z);
    }
 
    public boolean renderAsNormalBlock() {

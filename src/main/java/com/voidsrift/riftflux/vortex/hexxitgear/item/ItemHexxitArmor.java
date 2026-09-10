@@ -1,5 +1,6 @@
 package com.voidsrift.riftflux.vortex.hexxitgear.item;
 
+import com.voidsrift.riftflux.ModConfig;
 import com.voidsrift.riftflux.vortex.hexxitgear.client.model.ModelHoodHelmet;
 import com.voidsrift.riftflux.vortex.hexxitgear.client.model.ModelSageHood;
 import com.voidsrift.riftflux.vortex.hexxitgear.client.model.ModelScaleHelmet;
@@ -19,6 +20,7 @@ import net.minecraft.util.DamageSource;
 import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.util.StatCollector;
 import net.minecraftforge.common.ISpecialArmor;
+import rpgInventory.item.RpgInventoryTooltips;
 
 import java.util.List;
 
@@ -29,7 +31,11 @@ public final class ItemHexxitArmor extends ItemArmor implements ISpecialArmor {
     private ModelBiped helmetModel;
 
     public ItemHexxitArmor(HexxitGearSet set, int armorType) {
-        super(ArmorMaterial.DIAMOND, 0, armorType);
+        this(set, armorType, ArmorMaterial.DIAMOND);
+    }
+
+    public ItemHexxitArmor(HexxitGearSet set, int armorType, ArmorMaterial material) {
+        super(material, 0, armorType);
         this.set = set;
         setCreativeTab(CreativeTabs.tabCombat);
     }
@@ -101,6 +107,14 @@ public final class ItemHexxitArmor extends ItemArmor implements ISpecialArmor {
         for (String bonusKey : set.getBonusKeys()) {
             info.add(EnumChatFormatting.GRAY + "- " + StatCollector.translateToLocal(bonusKey));
         }
+        if (set == HexxitGearSet.MAGICIAN) {
+            info.add(EnumChatFormatting.GRAY + "- " + RpgInventoryTooltips.translateFormatted(
+                    "tooltip.hexxitgear.set.magician.mana",
+                    formatNumber(ModConfig.rpgInventoryMagicianLegendGearManaDiscountPercent)));
+            info.add(EnumChatFormatting.GRAY + "- " + RpgInventoryTooltips.translateFormatted(
+                    "tooltip.hexxitgear.set.magician.spellDamage",
+                    formatNumber(ModConfig.rpgInventoryMagicianLegendGearSpellDamage)));
+        }
         info.add(EnumChatFormatting.LIGHT_PURPLE
                 + StatCollector.translateToLocal("tooltip.hexxitgear.set.ability"));
         info.add(EnumChatFormatting.GRAY + "- "
@@ -113,6 +127,10 @@ public final class ItemHexxitArmor extends ItemArmor implements ISpecialArmor {
     @Override
     public String getItemStackDisplayName(ItemStack stack) {
         return EnumChatFormatting.YELLOW + super.getItemStackDisplayName(stack);
+    }
+
+    private static String formatNumber(float value) {
+        return value == (int)value ? Integer.toString((int)value) : Float.toString(value);
     }
 
     private ItemArmor leggingsItem() {

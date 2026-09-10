@@ -36,6 +36,7 @@ public class EntityCyclops extends EntityMob implements IEntitySyncData {
     private static final String SOUND_HEAVY_WALK = "riftflux:wam_heavy_walk";
     private int attackTimer;
     private boolean hasEye = true;
+    private EntityItem scavengedItem;
 
     public EntityCyclops(World world) {
         super(world);
@@ -90,8 +91,6 @@ public class EntityCyclops extends EntityMob implements IEntitySyncData {
         if (worldObj.isRemote) {
             return;
         }
-
-        syncEyeState();
 
         if (hasEye() && rand.nextInt(10000) == 0) {
             setHasEye(false);
@@ -196,7 +195,7 @@ public class EntityCyclops extends EntityMob implements IEntitySyncData {
     }
 
     private void scavengeNearbyItems() {
-        EntityItem targetItem = getClosestScavengableItem(SCAVENGE_RANGE);
+        EntityItem targetItem = getScavengeTarget(SCAVENGE_RANGE);
         if (targetItem == null) {
             return;
         }
@@ -218,12 +217,31 @@ public class EntityCyclops extends EntityMob implements IEntitySyncData {
             } else {
                 heal(2.0F);
             }
+            this.scavengedItem = null;
             playSound(SOUND_CYCLOPS_IDLE, 0.3F, 1.0F + (rand.nextFloat() - rand.nextFloat()) * 0.2F);
-            syncEyeState();
             return;
         }
 
         getNavigator().tryMoveToXYZ(targetItem.posX, targetItem.posY, targetItem.posZ, 0.9D);
+    }
+
+    private EntityItem getScavengeTarget(double range) {
+        EntityItem cached = this.scavengedItem;
+        if (isValidScavengeTarget(cached, range)) {
+            return cached;
+        }
+        this.scavengedItem = getClosestScavengableItem(range);
+        return this.scavengedItem;
+    }
+
+    private boolean isValidScavengeTarget(EntityItem item, double range) {
+        if (item == null || item.isDead || item.worldObj != this.worldObj || !item.isEntityAlive()) {
+            return false;
+        }
+        ItemStack stack = item.getEntityItem();
+        return stack != null
+                && isScavengable(stack.getItem())
+                && getDistanceSqToEntity(item) <= range * range;
     }
 
     private EntityItem getClosestScavengableItem(double range) {

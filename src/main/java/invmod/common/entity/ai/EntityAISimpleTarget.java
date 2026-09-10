@@ -3,10 +3,7 @@ package invmod.common.entity.ai;
 import com.voidsrift.riftflux.ModConfig;
 import com.voidsrift.riftflux.optimization.AsyncMobDecisionPlanning;
 import invmod.common.entity.EntityIMLiving;
-import invmod.common.util.ComparatorEntityDistanceFrom;
-
-import java.util.Collections;
-import java.util.Comparator;
+import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import java.util.List;
 
 import net.minecraft.entity.Entity;
@@ -76,19 +73,31 @@ public class EntityAISimpleTarget extends EntityAIBase
 			}
 		}
 
-		List list = this.theEntity.worldObj.getEntitiesWithinAABB(this.targetClass, this.theEntity.boundingBox.expand(this.distance, this.distance / 2.0F, this.distance));
-		Comparator comp = new ComparatorEntityDistanceFrom(this.theEntity.posX, this.theEntity.posY, this.theEntity.posZ);
-		Collections.sort(list, comp);
-
-		boolean foundEntity = false;
-		while (list.size() > 0) {
-			EntityLivingBase entity = (EntityLivingBase) list.remove(list.size() - 1);
-			if (isValidTarget(entity)) {
-				this.targetEntity = entity;
-				return true;
-			}
-		}
-		return false;
+        List list = this.theEntity.worldObj.getEntitiesWithinAABB(
+                this.targetClass,
+                this.theEntity.boundingBox.expand(this.distance, this.distance / 2.0F, this.distance)
+        );
+        EntityLivingBase nearest = null;
+        double nearestDistanceSq = Double.MAX_VALUE;
+        for (Object value : list) {
+            if (!(value instanceof EntityLivingBase)) {
+                continue;
+            }
+            EntityLivingBase entity = (EntityLivingBase) value;
+            if (!isValidTarget(entity)) {
+                continue;
+            }
+            double distanceSq = this.theEntity.getDistanceSqToEntity(entity);
+            if (distanceSq < nearestDistanceSq) {
+                nearestDistanceSq = distanceSq;
+                nearest = entity;
+            }
+        }
+        if (nearest != null) {
+            this.targetEntity = nearest;
+            return true;
+        }
+        return false;
 	}
 
 	private List captureValidCandidates() {
@@ -101,7 +110,7 @@ public class EntityAISimpleTarget extends EntityAIBase
 						this.distance
 				)
 		);
-		List valid = new java.util.ArrayList(candidates.size());
+        List<EntityLivingBase> valid = new ObjectArrayList<EntityLivingBase>(candidates.size());
 		for (int i = 0; i < candidates.size(); i++) {
 			Object value = candidates.get(i);
 			if (!(value instanceof EntityLivingBase)) {

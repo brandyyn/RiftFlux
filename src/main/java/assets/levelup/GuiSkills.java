@@ -58,6 +58,9 @@ extends GuiScreen {
         } else if (guibutton.id < 21) {
             int availablePoints = this.getSkillOffset(this.skills.length - 1);
             int skillIndex = guibutton.id - 1;
+            if (ClassBonus.isSkillRestricted(this.cl, skillIndex)) {
+                return;
+            }
             int addAmount = Math.min(step, Math.min(availablePoints, ClassBonus.getMaxSkillPoints() - this.getSkillOffset(skillIndex)));
             if (addAmount > 0) {
                 int n = skillIndex;
@@ -80,6 +83,9 @@ extends GuiScreen {
 
     public void drawScreen(int i, int j, float f) {
         this.drawDefaultBackground();
+        if (this.cl < 0) {
+            this.cl = PlayerExtendedProperties.getPlayerClass((EntityPlayer)this.mc.thePlayer);
+        }
         String s = "";
         String s1 = "";
         for (Object button : this.buttonList) {
@@ -91,10 +97,11 @@ extends GuiScreen {
             if (!((GuiButton)button).mousePressed(this.mc, i, j)) continue;
             s = LevelUpTuning.getSkillTooltip(l - 1, 1);
             s1 = LevelUpTuning.getSkillTooltip(l - 1, 2);
+            if (ClassBonus.isSkillRestricted(this.cl, l - 1)) {
+                s1 = s1 + " (" + StatCollector.translateToLocal("gui.class.skill_restricted") + ")";
+            }
         }
-        if (this.cl < 0) {
-            this.cl = PlayerExtendedProperties.getPlayerClass((EntityPlayer)this.mc.thePlayer);
-        }
+        this.updateRestrictionButtons();
         if (this.cl > 0) {
             this.drawCenteredString(this.fontRendererObj, StatCollector.translateToLocalFormatted((String)"hud.skill.text2", (Object[])new Object[]{ClassBonus.getClassName(this.cl)}), this.width / 2, this.getTop(), 0xFFFFFF);
         }
@@ -112,6 +119,7 @@ extends GuiScreen {
         this.closedWithButton = false;
         this.buttonList.clear();
         this.updateSkillList();
+        this.cl = PlayerExtendedProperties.getPlayerClass((EntityPlayer)this.mc.thePlayer);
         int top = this.getTop();
         this.buttonList.add(new GuiButton(0, this.width / 2 + 96, top + 220, 96, 20, StatCollector.translateToLocal((String)"gui.done")));
         this.buttonList.add(new GuiButton(100, this.width / 2 - 192, top + 220, 96, 20, StatCollector.translateToLocal((String)"gui.cancel")));
@@ -121,10 +129,20 @@ extends GuiScreen {
             this.buttonList.add(new GuiButton(21 + index, this.width / 2 - 64 - 80, top + 15 + 30 * index, 20, 20, "-"));
             this.buttonList.add(new GuiButton(27 + index, this.width / 2 - 64 + 80, top + 15 + 30 * index, 20, 20, "-"));
         }
+        this.updateRestrictionButtons();
     }
 
     private int getTop() {
         return Math.max(0, (this.height - 240) / 2);
+    }
+
+    private void updateRestrictionButtons() {
+        for (Object object : this.buttonList) {
+            GuiButton button = (GuiButton)object;
+            if (button.id >= 1 && button.id <= 12) {
+                button.enabled = !ClassBonus.isSkillRestricted(this.cl, button.id - 1);
+            }
+        }
     }
 
     public void onGuiClosed() {

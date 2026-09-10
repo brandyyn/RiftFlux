@@ -25,6 +25,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Random;
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.inventory.Slot;
 import net.minecraft.inventory.ISidedInventory;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTBase;
@@ -33,6 +34,7 @@ import net.minecraft.nbt.NBTTagList;
 import net.minecraft.network.NetworkManager;
 import net.minecraft.network.play.server.S35PacketUpdateTileEntity;
 import net.minecraft.tileentity.TileEntity;
+import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.world.WorldProvider;
 import net.minecraft.world.biome.BiomeGenBase;
 import net.minecraftforge.common.BiomeDictionary;
@@ -44,9 +46,35 @@ implements ISidedInventory {
     public int textureIndex = -1;
     public int rarity = -1;
     public boolean unlocked = false;
-    private ItemStack[] dispenserContents = new ItemStack[9];
+    /** Vanilla/TerraMine-compatible lid animation state. */
+    public float lidAngle;
+    public float prevLidAngle;
+    public int numUsingPlayers;
+    private int ticksSinceSync;
+    /**
+     * Inventory storage is protected so RiftFlux chest variants can expose a
+     * different, fixed slot count without duplicating the whole chest NBT and
+     * inventory implementation.
+     */
+    protected ItemStack[] dispenserContents = new ItemStack[9];
     private Random dispenserRandom = new Random();
     protected String customName;
+
+    /** Resize the backing inventory while preserving existing stacks. */
+    protected final void resizeInventory(int size) {
+        int targetSize = Math.max(1, size);
+        if (this.dispenserContents.length == targetSize) {
+            return;
+        }
+        ItemStack[] resized = new ItemStack[targetSize];
+        System.arraycopy(
+                this.dispenserContents,
+                0,
+                resized,
+                0,
+                Math.min(this.dispenserContents.length, targetSize));
+        this.dispenserContents = resized;
+    }
 
     public void initChest() {
         int x = this.xCoord;
@@ -239,9 +267,11 @@ implements ISidedInventory {
     }
 
     public void openChest() {
+        openInventory();
     }
 
     public void closeChest() {
+        closeInventory();
     }
 
     public boolean isItemValidForSlot(int par1, ItemStack par2ItemStack) {
@@ -257,9 +287,95 @@ implements ISidedInventory {
     }
 
     public void openInventory() {
+        if (this.worldObj == null) return;
+        if (this.numUsingPlayers < 0) {
+            this.numUsingPlayers = 0;
+        }
+        ++this.numUsingPlayers;
+        this.worldObj.addBlockEvent(this.xCoord, this.yCoord, this.zCoord,
+                this.getBlockType(), 1, this.numUsingPlayers);
+        this.worldObj.notifyBlocksOfNeighborChange(this.xCoord, this.yCoord, this.zCoord, this.getBlockType());
+        this.worldObj.notifyBlocksOfNeighborChange(this.xCoord, this.yCoord - 1, this.zCoord, this.getBlockType());
     }
 
     public void closeInventory() {
+        if (this.worldObj == null) return;
+        if (this.numUsingPlayers > 0) --this.numUsingPlayers;
+        this.worldObj.addBlockEvent(this.xCoord, this.yCoord, this.zCoord,
+                this.getBlockType(), 1, this.numUsingPlayers);
+        this.worldObj.notifyBlocksOfNeighborChange(this.xCoord, this.yCoord, this.zCoord, this.getBlockType());
+        this.worldObj.notifyBlocksOfNeighborChange(this.xCoord, this.yCoord - 1, this.zCoord, this.getBlockType());
+    }
+
+    @Override
+    public boolean receiveClientEvent(int event, int value) {
+        if (event == 1) {
+            this.numUsingPlayers = Math.max(0, value);
+            return true;
+        }
+        return super.receiveClientEvent(event, value);
+    }
+
+    @Override
+    public void updateEntity() {
+        super.updateEntity();
+        if (this.worldObj == null) {
+            return;
+        }
+        ++this.ticksSinceSync;
+
+        // Recover from a player disconnecting or a GUI being replaced without
+        // sending the normal close callback. This is the same infrequent
+        // reconciliation used by vanilla chests, not an accessory scan.
+        if (!this.worldObj.isRemote && this.numUsingPlayers != 0
+                && (this.ticksSinceSync + this.xCoord + this.yCoord + this.zCoord) % 200 == 0) {
+            this.numUsingPlayers = 0;
+            List nearbyPlayers = this.worldObj.getEntitiesWithinAABB(
+                    EntityPlayer.class,
+                    AxisAlignedBB.getBoundingBox(
+                            this.xCoord - 5.0D, this.yCoord - 5.0D, this.zCoord - 5.0D,
+                            this.xCoord + 6.0D, this.yCoord + 6.0D, this.zCoord + 6.0D));
+            for (Object value : nearbyPlayers) {
+                if (value instanceof EntityPlayer && isUsingThisChest((EntityPlayer) value)) {
+                    ++this.numUsingPlayers;
+                }
+            }
+            this.worldObj.addBlockEvent(this.xCoord, this.yCoord, this.zCoord,
+                    this.getBlockType(), 1, this.numUsingPlayers);
+        }
+
+        this.prevLidAngle = this.lidAngle;
+        if (this.numUsingPlayers > 0 && this.lidAngle == 0.0F) {
+            this.worldObj.playSoundEffect(this.xCoord + 0.5D, this.yCoord + 0.5D, this.zCoord + 0.5D,
+                    "random.chestopen", 0.5F, this.worldObj.rand.nextFloat() * 0.1F + 0.9F);
+        }
+        if (this.numUsingPlayers == 0 && this.lidAngle > 0.0F
+                || this.numUsingPlayers > 0 && this.lidAngle < 1.0F) {
+            float previousAngle = this.lidAngle;
+            this.lidAngle += this.numUsingPlayers > 0 ? 0.1F : -0.1F;
+            if (this.lidAngle < 0.5F && previousAngle >= 0.5F && this.numUsingPlayers == 0) {
+                this.worldObj.playSoundEffect(this.xCoord + 0.5D, this.yCoord + 0.5D, this.zCoord + 0.5D,
+                        "random.chestclosed", 0.5F, this.worldObj.rand.nextFloat() * 0.1F + 0.9F);
+            }
+            if (this.lidAngle > 1.0F) {
+                this.lidAngle = 1.0F;
+            }
+            if (this.lidAngle < 0.0F) {
+                this.lidAngle = 0.0F;
+            }
+        }
+    }
+
+    private boolean isUsingThisChest(EntityPlayer player) {
+        if (player.openContainer == null || player.openContainer.inventorySlots == null) {
+            return false;
+        }
+        for (Object value : player.openContainer.inventorySlots) {
+            if (value instanceof Slot && ((Slot) value).inventory == this) {
+                return true;
+            }
+        }
+        return false;
     }
 
     @Override

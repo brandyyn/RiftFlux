@@ -47,8 +47,10 @@ import cpw.mods.fml.common.registry.GameData;
 import cpw.mods.fml.relauncher.Side;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
 import java.util.UUID;
+import java.util.WeakHashMap;
 import net.minecraft.block.Block;
 import net.minecraft.entity.SharedMonsterAttributes;
 import net.minecraft.entity.ai.attributes.AttributeModifier;
@@ -74,6 +76,8 @@ public final class FMLEventHandler {
     private static final int maxFurnaceCookTime = 200;
     public static final FMLEventHandler INSTANCE = new FMLEventHandler();
     private HashSet<IPlantable> blackListedCrops;
+    private final Map<EntityPlayer, MovementSkillState> movementSkillStates =
+            new WeakHashMap<EntityPlayer, MovementSkillState>();
 
     private FMLEventHandler() {
     }
@@ -115,6 +119,8 @@ public final class FMLEventHandler {
                     && player.getCurrentEquippedItem() != null
                     && player.getCurrentEquippedItem().getItem() instanceof ItemHoe
                     && (skill = FMLEventHandler.getSkill(player, 9)) != 0
+                    && (player.ticksExisted + player.getEntityId())
+                    % Math.max(1, ModConfig.levelUpFarmingGrowthScanIntervalTicks) == 0
                     && LevelUpTuning.rollPerPoint(player.getRNG(), skill, ModConfig.levelUpFarmingGrowthChancePerPointPercent)) {
                 this.growCropsAround(
                         player.worldObj,
@@ -122,64 +128,132 @@ public final class FMLEventHandler {
                         player
                 );
             }
-            IAttributeInstance atinst = player.getEntityAttribute(SharedMonsterAttributes.movementSpeed);
-            skill = FMLEventHandler.getSkill(player, 6);
-            if (skill != 0) {
-                AttributeModifier mod = atinst.getModifier(speedID);
-                if (player.isSprinting()) {
-                    if (mod == null) {
-                        atinst.applyModifier(new AttributeModifier(
-                                speedID,
-                                "SprintingSkillSpeed",
-                                (double)((float)skill * ModConfig.levelUpAthleticsSprintSpeedPercentPerPoint / 100.0F),
-                                2
-                        ));
-                    }
-                } else if (mod != null) {
-                    atinst.removeModifier(mod);
-                }
-                if (player.fallDistance > 0.0f) {
-                    float reduction = (float)LevelUpTuning.steps(
-                            skill,
-                            ModConfig.levelUpAthleticsFallReductionPointsPerStep
-                    ) * ModConfig.levelUpAthleticsFallReductionPercentPerStep / 100.0F;
-                    player.fallDistance *= Math.max(0.0F, 1.0F - reduction);
-                }
-            }
-            if ((skill = FMLEventHandler.getSkill(player, 8)) != 0) {
-                AttributeModifier mod = atinst.getModifier(sneakID);
-                if (player.isSneaking()) {
-                    if (mod == null) {
-                        atinst.applyModifier(new AttributeModifier(
-                                sneakID,
-                                "SneakingSkillSpeed",
-                                (double)((float)skill * ModConfig.levelUpSneakingSpeedPercentPerPoint / 100.0F),
-                                2
-                        ));
-                    }
-                } else if (mod != null) {
-                    atinst.removeModifier(mod);
-                }
-            }
+            this.updateMovementSkills(player);
         }
+    }
+
+    private void updateMovementSkills(EntityPlayer player) {
+        MovementSkillState state = this.movementSkillStates.get(player);
+        if (state == null) {
+            state = new MovementSkillState();
+            this.movementSkillStates.put(player, state);
+        }
+
+        boolean sprinting = player.isSprinting();
+        boolean sneaking = player.isSneaking();
+        boolean refresh = !state.initialized || player.ticksExisted >= state.nextRefreshTick;
+        if (refresh) {
+            state.athleticsSkill = FMLEventHandler.getSkill(player, 6);
+            state.sneakingSkill = FMLEventHandler.getSkill(player, 8);
+            state.nextRefreshTick = player.ticksExisted + 20;
+            state.initialized = true;
+        }
+
+        if (refresh || state.sprinting != sprinting) {
+            updateSpeedModifier(
+                    player,
+                    speedID,
+                    "SprintingSkillSpeed",
+                    state.athleticsSkill,
+                    sprinting,
+                    ModConfig.levelUpAthleticsSprintSpeedPercentPerPoint
+            );
+        }
+        if (refresh || state.sneaking != sneaking) {
+            updateSpeedModifier(
+                    player,
+                    sneakID,
+                    "SneakingSkillSpeed",
+                    state.sneakingSkill,
+                    sneaking,
+                    ModConfig.levelUpSneakingSpeedPercentPerPoint
+            );
+        }
+        state.sprinting = sprinting;
+        state.sneaking = sneaking;
+
+        if (state.athleticsSkill != 0 && player.fallDistance > 0.0F) {
+            float reduction = (float) LevelUpTuning.steps(
+                    state.athleticsSkill,
+                    ModConfig.levelUpAthleticsFallReductionPointsPerStep
+            ) * ModConfig.levelUpAthleticsFallReductionPercentPerStep / 100.0F;
+            player.fallDistance *= Math.max(0.0F, 1.0F - reduction);
+        }
+    }
+
+    private static void updateSpeedModifier(
+            EntityPlayer player,
+            UUID modifierId,
+            String name,
+            int skill,
+            boolean active,
+            float percentPerPoint
+    ) {
+        IAttributeInstance attribute = player.getEntityAttribute(SharedMonsterAttributes.movementSpeed);
+        if (attribute == null) {
+            return;
+        }
+        AttributeModifier modifier = attribute.getModifier(modifierId);
+        if (skill > 0 && active) {
+            double amount = (double) skill * percentPerPoint / 100.0D;
+            if (modifier == null || Double.compare(modifier.getAmount(), amount) != 0) {
+                if (modifier != null) {
+                    attribute.removeModifier(modifier);
+                }
+                attribute.applyModifier(new AttributeModifier(modifierId, name, amount, 2));
+            }
+        } else if (modifier != null) {
+            attribute.removeModifier(modifier);
+        }
+    }
+
+    private static final class MovementSkillState {
+        private int athleticsSkill;
+        private int sneakingSkill;
+        private int nextRefreshTick;
+        private boolean initialized;
+        private boolean sprinting;
+        private boolean sneaking;
     }
 
     private void growCropsAround(World world, int range, EntityPlayer player) {
         int posX = (int)player.posX;
         int posY = (int)player.posY;
         int posZ = (int)player.posZ;
-        int dist = range / 2 + 2;
+        int dist = Math.min(
+                Math.max(0, range / 2 + 2),
+                Math.max(1, ModConfig.levelUpFarmingGrowthMaxRadius)
+        );
+        int maxLookups = Math.max(1, ModConfig.levelUpFarmingGrowthMaxScanBlocks);
+        while (dist > 0) {
+            long axis = 2L * dist + 1L;
+            if (axis * axis * axis <= (long)maxLookups) {
+                break;
+            }
+            --dist;
+        }
         int minY = posY - dist;
         int maxY = posY + dist;
+        int lookups = 0;
+        scan: {
         for (int x = posX - dist; x <= posX + dist; x++) {
             column: for (int z = posZ - dist; z <= posZ + dist; z++) {
+                if (lookups++ >= maxLookups) {
+                    break scan;
+                }
                 Block block = world.getBlock(x, minY, z);
                 for (int y = minY; y <= maxY; y++) {
+                    if (lookups++ >= maxLookups) {
+                        break scan;
+                    }
                     Block above = world.getBlock(x, y + 1, z);
                     if (above.isAir(world, x, y + 1, z)) {
                         if (!(block instanceof IPlantable)
                                 || this.blackListedCrops != null && this.blackListedCrops.contains(block)) {
                             continue column;
+                        }
+                        if (lookups++ >= maxLookups) {
+                            break scan;
                         }
                         Block soil = world.getBlock(x, y - 1, z);
                         if (soil.isAir(world, x, y - 1, z)
@@ -192,6 +266,7 @@ public final class FMLEventHandler {
                     block = above;
                 }
             }
+        }
         }
     }
 

@@ -6,6 +6,7 @@ import cpw.mods.fml.common.eventhandler.EventPriority;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.common.gameevent.TickEvent;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.FontRenderer;
 import net.minecraft.client.gui.GuiScreen;
 import net.minecraft.client.gui.ScaledResolution;
 import net.minecraft.client.renderer.RenderHelper;
@@ -44,6 +45,9 @@ public final class PickupNotifierHud {
 
     private static class Entry {
         ItemStack stack; int count; int ttl; final int slideTicks;
+        private String cachedText;
+        private FontRenderer cachedTextFontRenderer;
+        private int cachedTextWidth = -1;
         boolean slidingActive = false;
         long  slideStartMs    = -1L;
         float visT            = 0f;
@@ -54,6 +58,7 @@ public final class PickupNotifierHud {
             count = Math.max(1, c);
             ttl   = Math.max(1, total);
             slideTicks = Math.max(1, Math.min(slide, total));
+            rebuildText();
         }
 
         boolean shouldStartSliding(){ return ttl <= 0 && !slidingActive; }
@@ -72,7 +77,7 @@ public final class PickupNotifierHud {
             return ItemStack.areItemStackTagsEqual(o, stack);
         }
 
-        String text() {
+        private void rebuildText() {
             String n = stack.getDisplayName();
 
             if (n.indexOf('\u00A7') < 0) {
@@ -82,7 +87,21 @@ public final class PickupNotifierHud {
                 }
             }
 
-            return count > 1 ? (n + " x" + count) : n;
+            cachedText = count > 1 ? (n + " x" + count) : n;
+            cachedTextFontRenderer = null;
+            cachedTextWidth = -1;
+        }
+
+        String text() {
+            return cachedText;
+        }
+
+        int textWidth(FontRenderer fontRenderer) {
+            if (cachedTextWidth < 0 || cachedTextFontRenderer != fontRenderer) {
+                cachedTextWidth = fontRenderer.getStringWidth(cachedText);
+                cachedTextFontRenderer = fontRenderer;
+            }
+            return cachedTextWidth;
         }
 
         int color(){
@@ -120,6 +139,7 @@ public final class PickupNotifierHud {
 
             e.stack = display.copy();
             e.stack.stackSize = e.count;
+            e.rebuildText();
 
             if (e.slidingActive || e.visT > 0f) {
                 resetAndRearm(e, total);
@@ -283,7 +303,7 @@ public final class PickupNotifierHud {
                 Entry en = entries.get(i);
 
                 String text = en.text();
-                int textW = mc.fontRenderer.getStringWidth(text);
+                int textW = en.textWidth(mc.fontRenderer);
                 int w = ICON + PAD + textW;
                 int x = right - w;
 

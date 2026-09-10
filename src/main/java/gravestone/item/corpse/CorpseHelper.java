@@ -111,14 +111,80 @@ public abstract class CorpseHelper {
       return name;
    }
 
+   /**
+    * Returns the human-readable, localized type name stored by a corpse.
+    * EntityList ids are registry ids (for example {@code MoCreatures.Board}),
+    * not names intended for display.  Mod language files conventionally expose
+    * those names as {@code entity.<id>.name}; keep the registry id only as a
+    * final fallback when no translation is available.
+    */
+   public static String getEntityTypeName(ItemStack corpse) {
+      return corpse == null || !corpse.hasTagCompound()
+            ? ""
+            : getEntityTypeName(corpse.getTagCompound());
+   }
+
+   public static String getEntityTypeName(NBTTagCompound corpseData) {
+      if (corpseData == null) {
+         return "";
+      }
+
+      String entityId = corpseData.getString(ENTITY_ID_TAG);
+      if (entityId.length() == 0 && corpseData.hasKey(ENTITY_DATA_TAG)) {
+         entityId = corpseData.getCompoundTag(ENTITY_DATA_TAG).getString("id");
+      }
+      return localizeEntityType(entityId);
+   }
+
+   /**
+    * Gets the name to use before the localized "Corpse" suffix. Named pets
+    * retain their nametag; unnamed pets use their localized entity type.
+    */
+   public static String getDisplaySubject(ItemStack corpse) {
+      String petName = getPetName(corpse);
+      return petName.length() == 0 ? getEntityTypeName(corpse) : petName;
+   }
+
+   private static String localizeEntityType(String entityId) {
+      if (entityId == null || entityId.length() == 0) {
+         return "";
+      }
+
+      String translationKey = entityId.startsWith("entity.")
+            ? entityId
+            : "entity." + entityId + ".name";
+      String localized = ModGraveStone.proxy.getLocalizedEntityName(translationKey);
+      if (isTranslated(localized, translationKey)) {
+         return localized;
+      }
+
+      // A few older mods register the display key itself rather than the
+      // vanilla entity.<id>.name form, so honor that form as well.
+      localized = ModGraveStone.proxy.getLocalizedEntityName(entityId);
+      if (isTranslated(localized, entityId)) {
+         return localized;
+      }
+
+      int separator = entityId.lastIndexOf('.');
+      String fallback = separator >= 0 && separator + 1 < entityId.length()
+            ? entityId.substring(separator + 1)
+            : entityId;
+      return fallback.replace('_', ' ');
+   }
+
+   private static boolean isTranslated(String localized, String key) {
+      return localized != null && localized.length() != 0 && !localized.equals(key);
+   }
+
    public static void addInfo(List list, NBTTagCompound corpseData) {
       String name = getPetName(corpseData);
       if (name.length() != 0) {
          list.add(ModGraveStone.proxy.getLocalizedString("item.corpse.entity_name") + " " + name);
       }
-      if (corpseData != null && corpseData.hasKey(ENTITY_ID_TAG)) {
+      String entityTypeName = getEntityTypeName(corpseData);
+      if (entityTypeName.length() != 0) {
          list.add(ModGraveStone.proxy.getLocalizedString("item.corpse.entity_type") + " "
-               + corpseData.getString(ENTITY_ID_TAG));
+               + entityTypeName);
       }
    }
 
@@ -140,9 +206,10 @@ public abstract class CorpseHelper {
          return false;
       }
 
-      EntityLivingBase pet = (EntityLivingBase)restored;
-      restoreTameableOwnership(pet, entityData);
-      pet.isDead = false;
+       EntityLivingBase pet = (EntityLivingBase)restored;
+       restoreTameableOwnership(pet, entityData);
+       PetRosterService.applyRareCandyHealthBonus(pet);
+       pet.isDead = false;
       pet.deathTime = 0;
       pet.hurtTime = 0;
       pet.fallDistance = 0.0F;

@@ -93,8 +93,7 @@ public class BaseaddonEventHooks {
                     if (damagedealer != null && damagedealer.isEntityUndead()) {
                         damageReduction = 0.75f;
                     }
-                    evt.ammount -= (float)MathHelper.floor_float((float)(evt.ammount * damageReduction));
-                    this.damageItem(shield, inv, player, 1, 1);
+                    evt.ammount = Math.max(0.0f, evt.ammount * (1.0f - damageReduction));
                 } else if (RpgInventoryMod.playerHasClass(player, RpgBaseAddon.CLASSARCHERSHIELD)) {
                     float damageReduction = 0.25f;
                     EntityLivingBase damagedealer = null;
@@ -115,15 +114,15 @@ public class BaseaddonEventHooks {
                             damageReduction = 0.5f;
                         }
                     }
-                    evt.ammount = src.isFireDamage() ? (evt.ammount += (float)MathHelper.floor_float((float)(evt.ammount * 0.1f))) : (evt.ammount -= (float)MathHelper.floor_float((float)(evt.ammount * damageReduction)));
-                    this.damageItem(shield, inv, player, 1, 1);
+                    evt.ammount = src.isFireDamage()
+                            ? evt.ammount * 1.1f
+                            : Math.max(0.0f, evt.ammount * (1.0f - damageReduction));
                 } else if (RpgInventoryMod.playerHasClass(player, RpgBaseAddon.CLASSBERSERKERSHIELD)) {
                     float damageReduction = 0.5f;
-                    evt.ammount -= (float)MathHelper.floor_float((float)(evt.ammount * damageReduction));
+                    evt.ammount = Math.max(0.0f, evt.ammount * (1.0f - damageReduction));
                     if (evt.ammount > 1.0f) {
                         evt.ammount -= 1.0f;
                     }
-                    this.damageItem(shield, inv, player, 1, 1);
                 }
             }
         }

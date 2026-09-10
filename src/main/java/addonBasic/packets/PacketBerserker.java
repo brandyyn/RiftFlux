@@ -19,6 +19,7 @@
 package addonBasic.packets;
 
 import addonBasic.RpgBaseAddon;
+import com.voidsrift.riftflux.ModConfig;
 import cpw.mods.fml.common.network.simpleimpl.IMessage;
 import cpw.mods.fml.common.network.simpleimpl.IMessageHandler;
 import cpw.mods.fml.common.network.simpleimpl.MessageContext;
@@ -61,11 +62,8 @@ implements IMessage {
                     return null;
                 }
             }
-            if (!ServerTickHandler.globalCooldownMap.containsKey(p.getDisplayName())) {
-                ServerTickHandler.globalCooldownMap.put(p.getDisplayName(), 0);
-            }
-            if (ServerTickHandler.globalCooldownMap.get(p.getDisplayName()) <= 0) {
-                ServerTickHandler.globalCooldownMap.put(p.getDisplayName(), 140);
+            if (ServerTickHandler.tryStartGlobalCooldown(p,
+                    ModConfig.rpgInventoryBerserkerAbilityDurationSeconds * 20)) {
                 if (item1.getMaxDamage() > 0 && item1.getItemDamage() + 3 >= item1.getMaxDamage()) {
                     if (!RpgInventoryMod.isDeveloper(p.getDisplayName())) {
                         item1.damageItem(item1.getMaxDamage() - item1.getItemDamage(), (EntityLivingBase)p);
@@ -103,7 +101,7 @@ implements IMessage {
                     }
                 }
             } else {
-                p.addChatMessage((IChatComponent)new ChatComponentText("You must wait for energy to replenish, left: " + Math.floor(1 + ServerTickHandler.globalCooldownMap.get(p.getDisplayName()) / 20) + " seconds"));
+                p.addChatMessage((IChatComponent)new ChatComponentText("You must wait for energy to replenish, left: " + Math.floor(1 + ServerTickHandler.getGlobalCooldown(p) / 20) + " seconds"));
             }
             return null;
         }

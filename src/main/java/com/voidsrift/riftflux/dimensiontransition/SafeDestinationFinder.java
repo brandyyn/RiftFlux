@@ -83,11 +83,21 @@ final class SafeDestinationFinder {
             WorldServer world,
             Anchor anchor
     ) {
-        if (anchor.tryExactFirst && isSafe(world, anchor.x, anchor.y, anchor.z)) {
+        // Do not synchronously generate destination chunks when an already-loaded
+        // safe spot exists nearby. This pass is cheap and avoids needless terrain
+        // generation for normal portal-like transfers.
+        Destination found = findNearPass(world, anchor, false);
+        return found != null ? found : findNearPass(world, anchor, true);
+    }
+
+    private static Destination findNearPass(WorldServer world, Anchor anchor, boolean loadUnloadedChunks) {
+        if (anchor.tryExactFirst
+                && (loadUnloadedChunks || isChunkLoaded(world, anchor.x, anchor.z))
+                && isSafe(world, anchor.x, anchor.y, anchor.z)) {
             return new Destination(anchor.x, anchor.y, anchor.z);
         }
 
-        Destination found = findInColumn(world, anchor.x, anchor.z, anchor.y);
+        Destination found = findInColumn(world, anchor.x, anchor.z, anchor.y, loadUnloadedChunks);
         if (found == null) {
             int radiusLimit = ModConfig.dimensionTransitionSafeSearchRadius;
             for (int radius = 1; radius <= radiusLimit && found == null; radius++) {
@@ -97,16 +107,16 @@ final class SafeDestinationFinder {
                 int maxZ = Math.min(29999872, anchor.z + radius);
 
                 for (int x = minX; x <= maxX && found == null; x++) {
-                    found = findInColumn(world, x, minZ, anchor.y);
+                    found = findInColumn(world, x, minZ, anchor.y, loadUnloadedChunks);
                 }
                 for (int x = minX; x <= maxX && found == null; x++) {
-                    found = findInColumn(world, x, maxZ, anchor.y);
+                    found = findInColumn(world, x, maxZ, anchor.y, loadUnloadedChunks);
                 }
                 for (int z = minZ + 1; z < maxZ && found == null; z++) {
-                    found = findInColumn(world, minX, z, anchor.y);
+                    found = findInColumn(world, minX, z, anchor.y, loadUnloadedChunks);
                 }
                 for (int z = minZ + 1; z < maxZ && found == null; z++) {
-                    found = findInColumn(world, maxX, z, anchor.y);
+                    found = findInColumn(world, maxX, z, anchor.y, loadUnloadedChunks);
                 }
             }
         }
@@ -114,8 +124,17 @@ final class SafeDestinationFinder {
         return found;
     }
 
-    private static Destination findInColumn(WorldServer world, int x, int z, int preferredY) {
-        Chunk chunk = world.getChunkFromChunkCoords(x >> 4, z >> 4);
+    private static Destination findInColumn(
+            WorldServer world,
+            int x,
+            int z,
+            int preferredY,
+            boolean loadUnloadedChunk
+    ) {
+        Chunk chunk = getChunk(world, x >> 4, z >> 4, loadUnloadedChunk);
+        if (chunk == null) {
+            return null;
+        }
         int surfaceY = chunk.getHeightValue(x & 15, z & 15);
         int worldTop = world.getActualHeight();
         int preferredTop = preferredY == Integer.MAX_VALUE ? preferredY : preferredY + 1;
@@ -128,6 +147,17 @@ final class SafeDestinationFinder {
             }
         }
         return null;
+    }
+
+    private static boolean isChunkLoaded(WorldServer world, int x, int z) {
+        return world.getChunkProvider().chunkExists(x >> 4, z >> 4);
+    }
+
+    private static Chunk getChunk(WorldServer world, int chunkX, int chunkZ, boolean loadUnloadedChunk) {
+        if (!loadUnloadedChunk && !world.getChunkProvider().chunkExists(chunkX, chunkZ)) {
+            return null;
+        }
+        return world.getChunkFromChunkCoords(chunkX, chunkZ);
     }
 
     private static boolean isSafe(WorldServer world, int x, int y, int z) {

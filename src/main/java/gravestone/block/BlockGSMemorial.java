@@ -26,6 +26,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.particle.EntityFX;
 import net.minecraft.creativetab.CreativeTabs;
 import net.minecraft.enchantment.EnchantmentHelper;
+import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.init.Blocks;
@@ -34,6 +35,7 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.ChatComponentTranslation;
+import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.util.MathHelper;
 import net.minecraft.util.MovingObjectPosition;
 import net.minecraft.world.Explosion;
@@ -467,6 +469,10 @@ public class BlockGSMemorial extends BlockContainer {
          case OBSIDIAN_CREEPER_STATUE:
          case QUARTZ_CREEPER_STATUE:
          case ICE_CREEPER_STATUE:
+         case GIBBET:
+         case BURNING_STAKE:
+            maxY = 4;
+            break;
          default:
             maxY = 3;
          }
@@ -618,6 +624,10 @@ public class BlockGSMemorial extends BlockContainer {
          case OBSIDIAN_CREEPER_STATUE:
          case QUARTZ_CREEPER_STATUE:
          case ICE_CREEPER_STATUE:
+         case GIBBET:
+         case BURNING_STAKE:
+            maxY = 4;
+            break;
          default:
             maxY = 3;
          }
@@ -660,6 +670,10 @@ public class BlockGSMemorial extends BlockContainer {
          memorialType = EnumMemorials.STONE_CROSS;
       }
 
+      // Bounds live on the singleton Block instance. Reset first so unknown or
+      // newly-added memorial ids never inherit another memorial's hitbox.
+      this.setBlockBounds(0.0F, 0.0F, 0.0F, 1.0F, 1.0F, 1.0F);
+
       switch(memorialType) {
       case WOODEN_CROSS:
       case SANDSTONE_CROSS:
@@ -687,6 +701,18 @@ public class BlockGSMemorial extends BlockContainer {
       case OBSIDIAN_OBELISK:
       case QUARTZ_OBELISK:
       case ICE_OBELISK:
+      case WOODEN_CELTIC_CROSS:
+      case SANDSTONE_CELTIC_CROSS:
+      case MOSSY_CELTIC_CROSS:
+      case IRON_CELTIC_CROSS:
+      case GOLDEN_CELTIC_CROSS:
+      case DIAMOND_CELTIC_CROSS:
+      case EMERALD_CELTIC_CROSS:
+      case LAPIS_CELTIC_CROSS:
+      case REDSTONE_CELTIC_CROSS:
+      case OBSIDIAN_CELTIC_CROSS:
+      case QUARTZ_CELTIC_CROSS:
+      case ICE_CELTIC_CROSS:
          this.setBlockBounds(-1.0F, 0.0F, -1.0F, 2.0F, 5.0F, 2.0F);
          break;
       case WOODEN_DOG_STATUE:
@@ -789,6 +815,250 @@ public class BlockGSMemorial extends BlockContainer {
          }
       }
 
+   }
+
+   /**
+    * The original mod used full invisible cubes for every block in a memorial's
+    * multi-block render. Those cubes made a cross or statue behave like a large
+    * invisible room. Keep the invisible blocks for selecting the tall render,
+    * but give the actual memorial model its own narrow collision pieces.
+    */
+   public AxisAlignedBB getCollisionBoundingBoxFromPool(World world, int x, int y, int z) {
+      return null;
+   }
+
+   @SideOnly(Side.CLIENT)
+   public AxisAlignedBB getSelectedBoundingBoxFromPool(World world, int x, int y, int z) {
+      // Raytraces from the non-colliding helper blocks resolve to this base
+      // block. Refresh its state bounds before drawing the selection outline.
+      this.setBlockBoundsBasedOnState(world, x, y, z);
+      return super.getSelectedBoundingBoxFromPool(world, x, y, z);
+   }
+
+   @SuppressWarnings({"rawtypes", "unchecked"})
+   public void addCollisionBoxesToList(World world, int x, int y, int z, AxisAlignedBB query, List list, Entity entity) {
+      TileEntityGSMemorial tileEntity = (TileEntityGSMemorial)world.getTileEntity(x, y, z);
+      if (tileEntity == null) {
+         addCollisionBox(list, query, x, y, z, 0.0D, 0.0D, 0.0D, 1.0D, 1.0D, 1.0D);
+         return;
+      }
+
+      EnumMemorials type = tileEntity.getMemorialType();
+      switch (type) {
+      case WOODEN_CROSS:
+      case SANDSTONE_CROSS:
+      case STONE_CROSS:
+      case MOSSY_CROSS:
+      case IRON_CROSS:
+      case GOLDEN_CROSS:
+      case DIAMOND_CROSS:
+      case EMERALD_CROSS:
+      case LAPIS_CROSS:
+      case REDSTONE_CROSS:
+      case OBSIDIAN_CROSS:
+      case QUARTZ_CROSS:
+      case ICE_CROSS:
+      case WOODEN_CELTIC_CROSS:
+      case SANDSTONE_CELTIC_CROSS:
+      case MOSSY_CELTIC_CROSS:
+      case IRON_CELTIC_CROSS:
+      case GOLDEN_CELTIC_CROSS:
+      case DIAMOND_CELTIC_CROSS:
+      case EMERALD_CELTIC_CROSS:
+      case LAPIS_CELTIC_CROSS:
+      case REDSTONE_CELTIC_CROSS:
+      case OBSIDIAN_CELTIC_CROSS:
+      case QUARTZ_CELTIC_CROSS:
+      case ICE_CELTIC_CROSS:
+         // Two pedestal tiers and the thin upright/cross arm. Model coordinates
+         // are centered on (x + 0.5, z + 0.5), so keep the upper pieces centered
+         // on that same point instead of offsetting them toward the block corner.
+         addCollisionBox(list, query, x, y, z, -1.0D, 0.0D, -1.0D, 2.0D, 0.375D, 2.0D);
+         addCollisionBox(list, query, x, y, z, -0.5D, 0.375D, -0.5D, 1.5D, 0.75D, 1.5D);
+         addOrientedCollisionBox(list, query, x, y, z, metaDirection(world, x, y, z), 0.1875D, 0.6875D, 0.1875D, 0.8125D, 4.9375D, 0.8125D);
+         addOrientedCollisionBox(list, query, x, y, z, metaDirection(world, x, y, z), -1.0625D, 3.125D, 0.1875D, 2.0625D, 3.75D, 0.8125D);
+         return;
+      case WOODEN_OBELISK:
+      case SANDSTONE_OBELISK:
+      case STONE_OBELISK:
+      case MOSSY_OBELISK:
+      case IRON_OBELISK:
+      case GOLDEN_OBELISK:
+      case DIAMOND_OBELISK:
+      case EMERALD_OBELISK:
+      case LAPIS_OBELISK:
+      case REDSTONE_OBELISK:
+      case OBSIDIAN_OBELISK:
+      case QUARTZ_OBELISK:
+      case ICE_OBELISK:
+         addCollisionBox(list, query, x, y, z, -1.0D, 0.0D, -1.0D, 2.0D, 0.5D, 2.0D);
+         addCollisionBox(list, query, x, y, z, -0.75D, 0.5D, -0.75D, 1.75D, 1.0D, 1.75D);
+         addCollisionBox(list, query, x, y, z, -0.125D, 1.0D, -0.125D, 1.125D, 2.25D, 1.125D);
+         addCollisionBox(list, query, x, y, z, 0.1D, 2.25D, 0.1D, 0.9D, 3.7D, 0.9D);
+         addCollisionBox(list, query, x, y, z, 0.125D, 3.7D, 0.125D, 0.875D, 5.4D, 0.875D);
+         return;
+      case WOODEN_DOG_STATUE:
+      case SANDSTONE_DOG_STATUE:
+      case MOSSY_DOG_STATUE:
+      case IRON_DOG_STATUE:
+      case GOLDEN_DOG_STATUE:
+      case DIAMOND_DOG_STATUE:
+      case EMERALD_DOG_STATUE:
+      case LAPIS_DOG_STATUE:
+      case REDSTONE_DOG_STATUE:
+      case OBSIDIAN_DOG_STATUE:
+      case QUARTZ_DOG_STATUE:
+      case ICE_DOG_STATUE:
+      case WOODEN_CAT_STATUE:
+      case SANDSTONE_CAT_STATUE:
+      case MOSSY_CAT_STATUE:
+      case IRON_CAT_STATUE:
+      case GOLDEN_CAT_STATUE:
+      case DIAMOND_CAT_STATUE:
+      case EMERALD_CAT_STATUE:
+      case LAPIS_CAT_STATUE:
+      case REDSTONE_CAT_STATUE:
+      case OBSIDIAN_CAT_STATUE:
+      case QUARTZ_CAT_STATUE:
+      case ICE_CAT_STATUE:
+         addStatueCollisionBoxes(list, query, x, y, z, 2.0D);
+         return;
+      case WOODEN_STEVE_STATUE:
+      case SANDSTONE_STEVE_STATUE:
+      case MOSSY_STEVE_STATUE:
+      case IRON_STEVE_STATUE:
+      case GOLDEN_STEVE_STATUE:
+      case DIAMOND_STEVE_STATUE:
+      case EMERALD_STEVE_STATUE:
+      case LAPIS_STEVE_STATUE:
+      case REDSTONE_STEVE_STATUE:
+      case OBSIDIAN_STEVE_STATUE:
+      case QUARTZ_STEVE_STATUE:
+      case ICE_STEVE_STATUE:
+      case WOODEN_VILLAGER_STATUE:
+      case SANDSTONE_VILLAGER_STATUE:
+      case MOSSY_VILLAGER_STATUE:
+      case IRON_VILLAGER_STATUE:
+      case GOLDEN_VILLAGER_STATUE:
+      case DIAMOND_VILLAGER_STATUE:
+      case EMERALD_VILLAGER_STATUE:
+      case LAPIS_VILLAGER_STATUE:
+      case REDSTONE_VILLAGER_STATUE:
+      case OBSIDIAN_VILLAGER_STATUE:
+      case QUARTZ_VILLAGER_STATUE:
+      case ICE_VILLAGER_STATUE:
+      case WOODEN_ANGEL_STATUE:
+      case SANDSTONE_ANGEL_STATUE:
+      case MOSSY_ANGEL_STATUE:
+      case IRON_ANGEL_STATUE:
+      case GOLDEN_ANGEL_STATUE:
+      case DIAMOND_ANGEL_STATUE:
+      case EMERALD_ANGEL_STATUE:
+      case LAPIS_ANGEL_STATUE:
+      case REDSTONE_ANGEL_STATUE:
+      case OBSIDIAN_ANGEL_STATUE:
+      case QUARTZ_ANGEL_STATUE:
+      case ICE_ANGEL_STATUE:
+         addStatueCollisionBoxes(list, query, x, y, z, 3.0D);
+         return;
+      case WOODEN_CREEPER_STATUE:
+      case SANDSTONE_CREEPER_STATUE:
+      case MOSSY_CREEPER_STATUE:
+      case IRON_CREEPER_STATUE:
+      case GOLDEN_CREEPER_STATUE:
+      case DIAMOND_CREEPER_STATUE:
+      case EMERALD_CREEPER_STATUE:
+      case LAPIS_CREEPER_STATUE:
+      case REDSTONE_CREEPER_STATUE:
+      case OBSIDIAN_CREEPER_STATUE:
+      case QUARTZ_CREEPER_STATUE:
+      case ICE_CREEPER_STATUE:
+         addStatueCollisionBoxes(list, query, x, y, z, 2.5D);
+         return;
+      case GIBBET:
+         addCollisionBox(list, query, x, y, z, 0.35D, 0.0D, 0.35D, 0.65D, 3.5D, 0.65D);
+         addOrientedCollisionBox(list, query, x, y, z, metaDirection(world, x, y, z), -0.65D, 3.0D, 0.25D, 0.65D, 3.5D, 0.5D);
+         return;
+      case BURNING_STAKE:
+         addCollisionBox(list, query, x, y, z, 0.35D, 0.0D, 0.35D, 0.65D, 3.5D, 0.65D);
+         addCollisionBox(list, query, x, y, z, 0.1D, 0.0D, 0.1D, 0.9D, 1.6D, 0.9D);
+         return;
+      case STOCKS:
+         addOrientedCollisionBox(list, query, x, y, z, metaDirection(world, x, y, z), -1.1875D, 0.0D, -0.5D, 1.1875D, 1.75D, 0.5D);
+         addOrientedCollisionBox(list, query, x, y, z, metaDirection(world, x, y, z), -1.0D, 1.0D, -0.0625D, 1.0D, 1.75D, 0.0625D);
+         return;
+      default:
+         addCollisionBox(list, query, x, y, z, 0.0D, 0.0D, 0.0D, 1.0D, 1.0D, 1.0D);
+      }
+   }
+
+   private static void addStatueCollisionBoxes(List list, AxisAlignedBB query, int x, int y, int z, double height) {
+      // ModelBigPedestal is five stepped boxes, not a half-block cube. Keep
+      // each tier separate so the normal player step height can climb it.
+      addCollisionBox(list, query, x, y, z, 0.0D, 0.0D, 0.0D, 1.0D, 0.0625D, 1.0D);
+      addCollisionBox(list, query, x, y, z, 0.0625D, 0.0625D, 0.0625D, 0.9375D, 0.125D, 0.9375D);
+      addCollisionBox(list, query, x, y, z, 0.125D, 0.125D, 0.125D, 0.875D, 0.875D, 0.875D);
+      addCollisionBox(list, query, x, y, z, 0.0625D, 0.875D, 0.0625D, 0.9375D, 0.9375D, 0.9375D);
+      addCollisionBox(list, query, x, y, z, 0.0D, 0.9375D, 0.0D, 1.0D, 1.0D, 1.0D);
+      addCollisionBox(list, query, x, y, z, 0.125D, 1.0D, 0.125D, 0.875D, height, 0.875D);
+   }
+
+   private static void addCollisionBox(List list, AxisAlignedBB query, int x, int y, int z,
+                                       double minX, double minY, double minZ,
+                                       double maxX, double maxY, double maxZ) {
+      AxisAlignedBB box = AxisAlignedBB.getBoundingBox(x + minX, y + minY, z + minZ,
+              x + maxX, y + maxY, z + maxZ);
+      if (query == null || query.intersectsWith(box)) {
+         list.add(box);
+      }
+   }
+
+   private static void addOrientedCollisionBox(List list, AxisAlignedBB query, int x, int y, int z, int direction,
+                                               double minX, double minY, double minZ,
+                                               double maxX, double maxY, double maxZ) {
+      double rotatedMinX;
+      double rotatedMaxX;
+      double rotatedMinZ;
+      double rotatedMaxZ;
+      switch (direction & 3) {
+      case 1:
+         rotatedMinX = 1.0D - maxZ;
+         rotatedMaxX = 1.0D - minZ;
+         rotatedMinZ = minX;
+         rotatedMaxZ = maxX;
+         break;
+      case 2:
+         rotatedMinX = 1.0D - maxX;
+         rotatedMaxX = 1.0D - minX;
+         rotatedMinZ = 1.0D - maxZ;
+         rotatedMaxZ = 1.0D - minZ;
+         break;
+      case 3:
+         rotatedMinX = minZ;
+         rotatedMaxX = maxZ;
+         rotatedMinZ = 1.0D - maxX;
+         rotatedMaxZ = 1.0D - minX;
+         break;
+      default:
+         rotatedMinX = minX;
+         rotatedMaxX = maxX;
+         rotatedMinZ = minZ;
+         rotatedMaxZ = maxZ;
+      }
+      addCollisionBox(list, query, x, y, z, rotatedMinX, minY, rotatedMinZ, rotatedMaxX, maxY, rotatedMaxZ);
+   }
+
+   private static int metaDirection(World world, int x, int y, int z) {
+      switch (world.getBlockMetadata(x, y, z)) {
+      case 1:
+         return 2;
+      case 2:
+         return 3;
+      case 3:
+         return 1;
+      default:
+         return 0;
+      }
    }
 
    public void setBlockBoundsForItemRender() {

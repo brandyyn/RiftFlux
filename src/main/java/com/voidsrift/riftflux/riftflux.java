@@ -51,6 +51,7 @@ import com.voidsrift.riftflux.baubles.BaublesContainerEvents;
 import com.voidsrift.riftflux.bubblewand.BubbleWandContent;
 import com.voidsrift.riftflux.bookpile.BookPileContent;
 import com.voidsrift.riftflux.furniture.FurnitureContent;
+import com.voidsrift.riftflux.fishing.FishingContent;
 import com.voidsrift.riftflux.glowstonedust.GlowstoneDustContent;
 import com.voidsrift.riftflux.gokistats.GokiStatsContent;
 import com.voidsrift.riftflux.gravestone.GravestoneContent;
@@ -141,6 +142,7 @@ public class riftflux {
         BlessingContent.preInit(event);
         BubbleWandContent.preInit();
         BookPileContent.preInit();
+        FishingContent.preInit();
         FurnitureContent.preInit(event);
         ChesterContent.preInit();
         AxolotlContent.preInit(event);
@@ -181,14 +183,20 @@ public class riftflux {
                 || ModConfig.multithreadedMobDecisionPlanningEnabled
                 || ModConfig.multithreadedSootTargetPlanningEnabled
                 || ModConfig.multithreadedInvasionDensityPlanningEnabled
-                || ModConfig.multithreadedMobTargetSelectionEnabled) {
-            FMLCommonHandler.instance().bus().register(new ServerOptimizationEvents());
+                || ModConfig.multithreadedMobTargetSelectionEnabled
+                || ModConfig.persistentChunkCacheEnabled) {
+            final ServerOptimizationEvents serverOptimizationEvents = new ServerOptimizationEvents();
+            FMLCommonHandler.instance().bus().register(serverOptimizationEvents);
+            if (ModConfig.persistentChunkCacheEnabled) {
+                MinecraftForge.EVENT_BUS.register(serverOptimizationEvents);
+            }
         }
         if (ModConfig.enableBetterStorageModule) {
             net.mcft.copy.betterstorage.BetterStorage.load(event);
         }
         ClaySoldiersMod.init(event);
         com.voidsrift.riftflux.net.RFNetwork.init();
+        FishingContent.init();
         if (Loader.isModLoaded("Waila")) {
             RiftFluxWailaCompat.register();
         }
@@ -323,6 +331,7 @@ public class riftflux {
         AsyncMobDecisionPlanning.stop();
         LowTpsCompensator.reset();
         DimensionTransitionContent.serverStopping();
+        FishingContent.serverStopping();
         RPGInventoryContent.serverStopping(event);
     }
 
@@ -391,6 +400,9 @@ public class riftflux {
                     target = TerraArtsContent.resolveLegacyItemAlias(mapping.name);
                 }
                 if (target == null) {
+                    target = TerrariaContent.resolveLegacyItemAlias(mapping.name);
+                }
+                if (target == null) {
                     target = resolveGhibliItemAlias(mapping.name);
                 }
                 if (target == null && DiversityContent.isEnabled()) {
@@ -412,6 +424,9 @@ public class riftflux {
                 }
                 if (target == null) {
                     target = TerraArtsContent.resolveLegacyBlockAlias(mapping.name);
+                }
+                if (target == null) {
+                    target = TerrariaContent.resolveLegacyBlockAlias(mapping.name);
                 }
                 if (target != null) {
                     mapping.remap(target);
@@ -779,6 +794,7 @@ public class riftflux {
         registerItemAliasVariants(ModItems.rucksack, "riftflux:rucksack");
         InventoryPetsContent.registerLegacyItemAliases();
         DucklingContent.registerLegacyAliases();
+        TerrariaContent.registerLegacyAliases();
         TerraArtsContent.registerLegacyAliases();
     }
 

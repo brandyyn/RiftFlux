@@ -36,7 +36,7 @@ public class ItemGSCorpse extends Item {
 
    public String getItemStackDisplayName(ItemStack itemStack) {
       String corpseName = ModGraveStone.proxy.getLocalizedString("item.corpse");
-      String petName = CorpseHelper.getPetName(itemStack);
-      return petName.length() == 0 ? corpseName : petName + "'s " + corpseName;
+      String displaySubject = CorpseHelper.getDisplaySubject(itemStack);
+      return displaySubject.length() == 0 ? corpseName : displaySubject + "'s " + corpseName;
    }
 }

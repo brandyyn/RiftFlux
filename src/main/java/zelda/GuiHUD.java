@@ -129,8 +129,7 @@ extends Gui {
             boolean compactHearts = Config.HEART_COLOR_TIERS_ENABLED;
             int overlayRows = compactHearts ? Math.max(1, Config.HEART_COLOR_OVERLAY_ROWS) : 1;
             int healthRows = compactHearts
-                    ? Math.max(1, Math.min(overlayRows,
-                            MathHelper.ceiling_float_int((float)totalHearts / 10.0f)))
+                    ? HudHealthRowHelper.getHealthRows(this.mc.thePlayer)
                     : MathHelper.ceiling_float_int((float)((float)totalHearts / 10.0f));
             int rowHeight = 10;
             this.rand.setSeed(this.mc.ingameGUI.getUpdateCounter() * 312871);
@@ -228,10 +227,10 @@ extends Gui {
 
     /**
      * Render the compact mode as ten TConstruct-style overlay slots. Each logical
-     * heart keeps its own tier/color, but rows after the configured overlay limit
+     * heart keeps its eaten colour, while rows after the configured overlay limit
      * reuse the same screen slots instead of extending the HUD off-screen.
-     * Backgrounds are drawn first, then fills from low to high so a newly reached
-     * tier overlays the old tier without hiding still-filled lower hearts.
+     * Backgrounds are drawn first, then fills from low to high so the border tier
+     * never replaces a stored heart fill colour.
      */
     private void renderCompactHearts(
             int left,
@@ -249,22 +248,40 @@ extends Gui {
             int overlayRows
     ) {
         int jitter = health <= 4 ? this.rand.nextInt(2) : 0;
-        int slotsPerOverlay = Math.max(1, overlayRows) * 10;
+        int rows = Math.max(1, overlayRows);
+        int normalRows = Math.max(1, Math.min(rows,
+                MathHelper.ceiling_float_int((float)baseHearts / 10.0f)));
+        int absorptionStartSlot = Math.min(baseHearts, normalRows * 10);
         for (int i = 0; i < totalHearts; ++i) {
-            int x = left + i % 10 * 8;
-            int rowInOverlay = i / 10 % Math.max(1, overlayRows);
+            boolean absorptionSlot = i >= baseHearts;
+            int slot = absorptionSlot ? absorptionStartSlot + i - baseHearts : i;
+            int x = left + slot % 10 * 8;
+            int rowInOverlay = absorptionSlot ? slot / 10 : i / 10 % rows;
             int y = top - rowInOverlay * 10 + jitter - (i == regen ? 2 : 0);
-            int heartColor = i >= baseHearts
+            int heartStage = i < baseHearts
+                    ? MathHelper.clamp_int(
+                            MathHelper.ceiling_float_int((float)health / (float)HEALTH_PER_STEP)
+                                    - i * STEPS_PER_HEART,
+                            0,
+                            STEPS_PER_HEART
+                    )
+                    : 0;
+            boolean heartIsActive = heartStage > 0 || i == regen;
+            if (i < baseHearts && !heartIsActive && i >= rows * 10) {
+                // Let a lost overlay layer reveal the still-visible border underneath it.
+                continue;
+            }
+            int borderColor = i >= baseHearts || !heartIsActive
                     ? HeartColorData.NO_TINT
-                    : this.getCompactHeartColor(i, i >= slotsPerOverlay);
-            this.drawHeartBackground(x, y, background, topTexture, heartColor);
+                    : this.getCompactOverlayBorderColor(i, rows);
+            this.drawHeartBackground(x, y, background, topTexture, borderColor, heartStage, row);
         }
 
         for (int i = 0; i < baseHearts; ++i) {
             int x = left + i % 10 * 8;
-            int rowInOverlay = i / 10 % Math.max(1, overlayRows);
+            int rowInOverlay = i / 10 % rows;
             int y = top - rowInOverlay * 10 + jitter - (i == regen ? 2 : 0);
-            int heartColor = this.getCompactHeartColor(i, i >= slotsPerOverlay);
+            int heartColor = this.getStoredOrTierHeartColor(i);
             if (highlight) {
                 this.bind(hearts);
                 if (i * 2 + 1 < healthLast || i * 2 + 1 == healthLast) {
@@ -281,8 +298,9 @@ extends Gui {
 
         int absorptionSlots = totalHearts - baseHearts;
         for (int i = baseHearts; i < totalHearts; ++i) {
-            int x = left + i % 10 * 8;
-            int rowInOverlay = i / 10 % Math.max(1, overlayRows);
+            int slot = absorptionStartSlot + i - baseHearts;
+            int x = left + slot % 10 * 8;
+            int rowInOverlay = slot / 10;
             int y = top - rowInOverlay * 10 + jitter - (i == regen ? 2 : 0);
             int absorptionPoints = absorb - (absorptionSlots - 1 - (i - baseHearts)) * STEPS_PER_HEART;
             int heartStage = HEART_STAGE_TEXTURE_X[MathHelper.clamp_int(
@@ -308,14 +326,16 @@ extends Gui {
         return topLayerStart + this.mc.ingameGUI.getUpdateCounter() % Math.max(1, topLayerSize);
     }
 
-    private int getCompactHeartColor(int heartIndex, boolean overlapping) {
-        if (overlapping) {
-            int overlayColor = this.getConfiguredTierHeartColor(heartIndex);
-            if (overlayColor != HeartColorData.NO_TINT) {
-                return overlayColor;
-            }
+    private int getCompactOverlayBorderColor(int heartIndex, int overlayRows) {
+        int slotsPerOverlay = Math.max(1, overlayRows) * 10;
+        if (!Config.HEART_COLOR_TIERS_ENABLED || heartIndex < slotsPerOverlay) {
+            return HeartColorData.NO_TINT;
         }
-        return this.getStoredOrTierHeartColor(heartIndex);
+
+        // Keep each overlay slot's colour stable as more hearts are added.
+        // With two rows, indices 20-39 use tier 10 and indices 40-59 use 20.
+        int overlayGroup = heartIndex / slotsPerOverlay;
+        return this.getConfiguredTierHeartColor(overlayGroup * 10);
     }
 
     private int getStoredOrTierHeartColor(int heartIndex) {
@@ -341,6 +361,29 @@ extends Gui {
                 y,
                 u,
                 v,
+                9,
+                9,
+                this.zLevel,
+                color
+        );
+    }
+
+    private void drawHeartBackground(int x, int y, int u, int v, int color, int heartStage, int row) {
+        if (color == HeartColorData.NO_TINT || heartStage <= 0 || heartStage >= STEPS_PER_HEART) {
+            this.drawHeartBackground(x, y, u, v, color);
+            return;
+        }
+
+        HeartTintRenderer.renderTintedHudShapeMasked(
+                this.mc.getTextureManager(),
+                VANILLA_ICONS,
+                u,
+                v,
+                hearts,
+                HEART_STAGE_TEXTURE_X[heartStage],
+                row * 9,
+                x,
+                y,
                 9,
                 9,
                 this.zLevel,

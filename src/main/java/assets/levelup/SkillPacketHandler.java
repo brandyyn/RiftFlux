@@ -75,6 +75,11 @@ public final class SkillPacketHandler {
         if (packet.channel().equals(CHAN[2])) {
             if (properties.hasClass() && data != null && button == -1 && sum == 0 && data[data.length - 1] != 0 && -data[data.length - 1] <= properties.getSkillFromIndex("XP")) {
                 for (int index = 0; index < data.length; ++index) {
+                    if (data[index] > 0 && ClassBonus.isSkillRestricted(PlayerExtendedProperties.getPlayerClass(player), index)) {
+                        return;
+                    }
+                }
+                for (int index = 0; index < data.length; ++index) {
                     if (data[index] == 0) continue;
                     properties.addToSkill(ClassBonus.skillNames[index], data[index]);
                 }

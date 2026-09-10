@@ -136,5 +136,11 @@ public final class RFNetwork {
         // Persistent Sparklestone overlays (ID 41)
         CH.registerMessage(MsgSyncSparkleBlocks.Handler.class, MsgSyncSparkleBlocks.class, 41, Side.CLIENT);
 
+        // Toontown-style fishing shadows, cast input, catch presentation, and GUI retract (IDs 42-45)
+        CH.registerMessage(MsgFishingState.Handler.class, MsgFishingState.class, 42, Side.CLIENT);
+        CH.registerMessage(MsgFishingCatch.Handler.class, MsgFishingCatch.class, 43, Side.CLIENT);
+        CH.registerMessage(MsgFishingCast.Handler.class, MsgFishingCast.class, 44, Side.SERVER);
+        CH.registerMessage(MsgFishingRetract.Handler.class, MsgFishingRetract.class, 45, Side.SERVER);
+
     }
 }

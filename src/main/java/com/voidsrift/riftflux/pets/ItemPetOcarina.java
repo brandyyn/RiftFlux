@@ -3,10 +3,14 @@ package com.voidsrift.riftflux.pets;
 import com.voidsrift.riftflux.ModConfig;
 import com.voidsrift.riftflux.Constants;
 import com.voidsrift.riftflux.avatar.appa.EntityBison;
+import com.voidsrift.riftflux.net.MsgPetRosterSync;
+import com.voidsrift.riftflux.net.RFNetwork;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.WeakHashMap;
 import net.minecraft.client.renderer.texture.IIconRegister;
 import net.minecraft.creativetab.CreativeTabs;
 import net.minecraft.entity.EntityLivingBase;
@@ -28,11 +32,11 @@ public class ItemPetOcarina extends Item {
     public static final String TAG_PET_MOST = "RiftFluxLinkedPetMost";
     public static final String TAG_PET_LEAST = "RiftFluxLinkedPetLeast";
     public static final String TAG_PET_NAME = "RiftFluxLinkedPetName";
-    private static final String TAG_USE_ACTION = "RiftFluxOcarinaUseAction";
-    private static final String ACTION_SUMMON = "summon";
-    private static final String ACTION_HOME = "home";
+    private static final int ACTION_SUMMON = 1;
+    private static final int ACTION_HOME = 2;
     private static final int USE_TICKS = 30;
-    private static final int MAX_USE_DURATION = 72000;
+    /** Hold for 30 ticks, then finish naturally instead of remaining in a stale use state. */
+    private static final int MAX_USE_DURATION = USE_TICKS + 1;
     private static final String[] VARIANT_NAMES = {
             "ocarina", "white_ocarina", "orange_ocarina", "magenta_ocarina", "light_blue_ocarina",
             "yellow_ocarina", "lime_ocarina", "pink_ocarina", "gray_ocarina", "light_gray_ocarina",
@@ -59,6 +63,9 @@ public class ItemPetOcarina extends Item {
             EnumChatFormatting.DARK_RED
     };
     private final IIcon[] icons = new IIcon[VARIANT_NAMES.length];
+    /** Server-only transient action state; never serialize input state into the held item. */
+    private static final Map<EntityPlayer, PendingUse> PENDING_USES =
+            new WeakHashMap<EntityPlayer, PendingUse>();
 
     public ItemPetOcarina() {
         this.setUnlocalizedName("riftflux.ocarina");
@@ -187,32 +194,39 @@ public class ItemPetOcarina extends Item {
         if (count != MAX_USE_DURATION - USE_TICKS) {
             return;
         }
-        NBTTagCompound tag = stack.getTagCompound();
-        String action = tag == null ? "" : tag.getString(TAG_USE_ACTION);
-        UUID petUuid = getLinkedPetUuid(stack);
-        if (!(player instanceof EntityPlayerMP) || petUuid == null) {
-            clearUseAction(stack);
+        PendingUse pending = PENDING_USES.remove(player);
+        if (!(player instanceof EntityPlayerMP) || pending == null || pending.petUuid == null) {
+            player.clearItemInUse();
             return;
         }
+        UUID petUuid = pending.petUuid;
         PetRosterData data = PetRosterData.get(player.worldObj);
         PetRosterEntry entry = data == null ? null : data.get(petUuid);
         PetRosterService.TeleportResult result = PetRosterService.TeleportResult.FAILED;
-        if (ACTION_SUMMON.equals(action)) {
+        if (pending.action == ACTION_SUMMON) {
             result = PetRosterService.summon((EntityPlayerMP) player, entry);
-        } else if (ACTION_HOME.equals(action)) {
+        } else if (pending.action == ACTION_HOME) {
             result = PetRosterService.sendHome((EntityPlayerMP) player, entry);
         }
         if (result == PetRosterService.TeleportResult.FAILED) {
             player.addChatMessage(new ChatComponentText("Unable to teleport " + getLinkedPetName(stack) + "."));
+        } else if (result == PetRosterService.TeleportResult.COOLDOWN) {
+            player.addChatMessage(new ChatComponentText(
+                    "Teleport cooldown active for "
+                            + PetRosterService.getTeleportCooldownRemainingSeconds(player, entry) + "s."
+            ));
         }
-        clearUseAction(stack);
+        if ((result == PetRosterService.TeleportResult.SUCCESS
+                || result == PetRosterService.TeleportResult.COOLDOWN)
+                && RFNetwork.CH != null) {
+            RFNetwork.CH.sendTo(MsgPetRosterSync.forPlayer((EntityPlayerMP) player), (EntityPlayerMP) player);
+        }
+        player.clearItemInUse();
     }
 
     @Override
     public void onPlayerStoppedUsing(ItemStack stack, World world, EntityPlayer player, int timeLeft) {
-        if (!world.isRemote) {
-            clearUseAction(stack);
-        }
+        PENDING_USES.remove(player);
     }
 
     @Override
@@ -315,12 +329,21 @@ public class ItemPetOcarina extends Item {
         player.swingItem();
     }
 
-    private static void beginUse(ItemStack stack, World world, EntityPlayer player, String action) {
-        if (player.isUsingItem()) {
+    private static void beginUse(ItemStack stack, World world, EntityPlayer player, int action) {
+        if (player == null || player.isUsingItem()) {
             return;
         }
         if (!world.isRemote) {
-            getOrCreateTag(stack).setString(TAG_USE_ACTION, action);
+            PendingUse pending = PENDING_USES.get(player);
+            long now = world.getTotalWorldTime();
+            if (pending != null && now <= pending.expiresAt) {
+                return;
+            }
+            UUID petUuid = getLinkedPetUuid(stack);
+            if (petUuid == null) {
+                return;
+            }
+            PENDING_USES.put(player, new PendingUse(action, petUuid, now + MAX_USE_DURATION + 5L));
             world.playSoundAtEntity(player, Constants.MODID + ":ocarina", 0.7F, 1.0F);
         }
         player.setItemInUse(stack, MAX_USE_DURATION);
@@ -402,9 +425,15 @@ public class ItemPetOcarina extends Item {
         return stack != null && stack.hasTagCompound() ? stack.getTagCompound().getString(TAG_PET_NAME) : "";
     }
 
-    private static void clearUseAction(ItemStack stack) {
-        if (stack != null && stack.hasTagCompound()) {
-            stack.getTagCompound().removeTag(TAG_USE_ACTION);
+    private static final class PendingUse {
+        private final int action;
+        private final UUID petUuid;
+        private final long expiresAt;
+
+        private PendingUse(int action, UUID petUuid, long expiresAt) {
+            this.action = action;
+            this.petUuid = petUuid;
+            this.expiresAt = expiresAt;
         }
     }
 

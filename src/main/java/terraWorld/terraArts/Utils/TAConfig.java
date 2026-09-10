@@ -1,11 +1,18 @@
 package terraWorld.terraArts.Utils;
 
 import com.voidsrift.riftflux.ModConfig;
+import com.voidsrift.riftflux.terraarts.TerraArtsChestDimensionSettings;
+import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
 
 /** Legacy field facade backed exclusively by RiftFlux's ModConfig. */
 public final class TAConfig {
     public static final int[] mobID = new int[1];
     public static int attemptsToGenerate;
+    public static int woodChestMinY;
+    public static int woodChestMaxY;
+    public static int goldChestMinY;
+    public static int goldChestMaxY;
+    public static Int2ObjectMap<TerraArtsChestDimensionSettings> chestDimensionSettings;
     public static int[] slotsToExtract;
     public static double[] chestRarities;
     public static boolean showGenerationInformation;
@@ -22,6 +29,11 @@ public final class TAConfig {
     public static void syncFromModConfig() {
         mobID[0] = ModConfig.terraArtsFallingStarEntityId;
         attemptsToGenerate = ModConfig.terraArtsChestGenerationAttempts;
+        woodChestMinY = ModConfig.terraArtsWoodChestMinY;
+        woodChestMaxY = ModConfig.terraArtsWoodChestMaxY;
+        goldChestMinY = ModConfig.terraArtsGoldChestMinY;
+        goldChestMaxY = ModConfig.terraArtsGoldChestMaxY;
+        chestDimensionSettings = ModConfig.terraArtsChestDimensionSettings;
         slotsToExtract = ModConfig.terraArtsChestExtractionSlots;
         chestRarities = ModConfig.terraArtsChestRarityThresholds;
         showGenerationInformation = ModConfig.terraArtsLogChestGeneration;
@@ -31,5 +43,15 @@ public final class TAConfig {
         chestsConsumeKeys = ModConfig.terraArtsChestsConsumeKeys;
         chestsGeneratePlatform = ModConfig.terraArtsChestsGeneratePlatforms;
         chestRendererID = ModConfig.terraArtsChestRendererId;
+    }
+
+    public static boolean isChestDimensionAllowed(int dimensionId) {
+        return chestDimensionSettings == null
+                || chestDimensionSettings.isEmpty()
+                || chestDimensionSettings.containsKey(dimensionId);
+    }
+
+    public static TerraArtsChestDimensionSettings getChestDimensionSettings(int dimensionId) {
+        return chestDimensionSettings == null ? null : chestDimensionSettings.get(dimensionId);
     }
 }

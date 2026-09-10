@@ -75,6 +75,16 @@ public final class DartEffectHelper {
     }
 
     public static ItemStack applyPotion(ItemStack dartStack, ItemStack potionStack) {
+        return applyPotion(dartStack, potionStack, getMaxExtraEffects());
+    }
+
+    /**
+     * Applies a potion while using a caller-specific modifier cap. The normal
+     * player recipe still uses DartMaxPotionModifiers; mob loadouts can opt
+     * into a separately configured bounded cap without bypassing potion
+     * filters, duration normalization, or level limits.
+     */
+    public static ItemStack applyPotion(ItemStack dartStack, ItemStack potionStack, int maxExtraEffects) {
         if (dartStack == null || dartStack.getItem() == null || potionStack == null || potionStack.getItem() != Items.potionitem) {
             return null;
         }
@@ -92,7 +102,7 @@ public final class DartEffectHelper {
 
         int poisonLevel = getPoisonLevel(dartStack);
         boolean changed = false;
-        int maxExtraEffects = getMaxExtraEffects();
+        maxExtraEffects = Math.max(0, maxExtraEffects);
         for (int i = 0; i < potionEffects.size(); i++) {
             PotionEffect rawEffect = potionEffects.get(i);
             if (rawEffect == null || rawEffect.getPotionID() <= 0) {

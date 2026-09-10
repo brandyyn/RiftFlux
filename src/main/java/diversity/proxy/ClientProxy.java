@@ -35,7 +35,6 @@ import diversity.client.render.entity.RenderWarriorSkeleton;
 import diversity.client.render.entity.RenderWorshipper;
 import diversity.client.render.entity.RenderYeti;
 import diversity.client.render.entity.RenderZulu;
-import diversity.client.render.item.RenderBlowgun;
 import diversity.client.render.item.RenderSpear;
 import diversity.entity.EntityApache;
 import diversity.entity.EntityAztec;
@@ -53,7 +52,6 @@ import diversity.entity.EntityWarriorSkeleton;
 import diversity.entity.EntityWorshipper;
 import diversity.entity.EntityYeti;
 import diversity.entity.EntityZulu;
-import diversity.item.ItemBlowgun;
 import diversity.item.ItemSpear;
 import diversity.proxy.ClientHandler;
 import diversity.proxy.ServerProxy;
@@ -72,9 +70,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.entity.Render;
 import net.minecraft.client.resources.I18n;
 import net.minecraft.client.resources.IResource;
-import net.minecraft.item.Item;
 import net.minecraft.util.ResourceLocation;
-import net.minecraftforge.client.IItemRenderer;
 import net.minecraftforge.client.MinecraftForgeClient;
 import net.minecraftforge.common.MinecraftForge;
 
@@ -221,9 +217,7 @@ extends ServerProxy {
 
     @Override
     public void registerItemRenderer(EnumItem item) {
-        if (item.item instanceof ItemBlowgun) {
-            MinecraftForgeClient.registerItemRenderer(item.item, new RenderBlowgun());
-        } else if (item.item instanceof ItemSpear) {
+        if (item.item instanceof ItemSpear) {
             MinecraftForgeClient.registerItemRenderer(item.item, new RenderSpear());
         }
     }

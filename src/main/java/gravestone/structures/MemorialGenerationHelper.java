@@ -16,7 +16,10 @@ public class MemorialGenerationHelper {
       if (tileEntity != null) {
          tileEntity.setGraveType(memorialType);
          tileEntity.setMemorialContent(random);
-         BlockGSMemorial.placeWalls(world, x, y, z);
+         // Structure coordinates are local to the component. Resolve the
+         // actual world position before creating the interaction volume or
+         // helpers can be left behind at an unrelated location.
+         BlockGSMemorial.placeWalls(world, component.getXWithOffset(x, z), component.getYWithOffset(y), component.getZWithOffset(x, z));
       }
 
    }

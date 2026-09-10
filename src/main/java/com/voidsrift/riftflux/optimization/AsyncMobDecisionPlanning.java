@@ -8,6 +8,9 @@ import it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap;
 import it.unimi.dsi.fastutil.ints.Int2LongOpenHashMap;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
+import it.unimi.dsi.fastutil.objects.ObjectIterator;
+import it.unimi.dsi.fastutil.objects.Reference2LongMap;
+import it.unimi.dsi.fastutil.objects.Reference2LongOpenHashMap;
 import net.minecraft.block.Block;
 import net.minecraft.block.material.Material;
 import net.minecraft.entity.Entity;
@@ -80,8 +83,8 @@ public final class AsyncMobDecisionPlanning {
             new IdentityHashMap<TargetSelectionHandle, TargetRequestState>();
     private static final IdentityHashMap<TargetSelectionHandle, TargetReadyTarget> TARGET_READY_TARGETS =
             new IdentityHashMap<TargetSelectionHandle, TargetReadyTarget>();
-    private static final IdentityHashMap<TargetSelectionHandle, Long> TARGET_NO_RESULT_UNTIL =
-            new IdentityHashMap<TargetSelectionHandle, Long>();
+    private static final Reference2LongOpenHashMap<TargetSelectionHandle> TARGET_NO_RESULT_UNTIL =
+            new Reference2LongOpenHashMap<TargetSelectionHandle>();
     private static final ConcurrentLinkedQueue<CompletedTargetSearch> COMPLETED_TARGETS =
             new ConcurrentLinkedQueue<CompletedTargetSearch>();
     private static final Long2ObjectOpenHashMap<TargetSelectionHandle> TARGET_HANDLES_BY_REQUEST =
@@ -94,6 +97,10 @@ public final class AsyncMobDecisionPlanning {
     private static int sootSubmissionsThisTick;
     private static int invasionDensitySubmissionsThisTick;
     private static int targetSubmissionsThisTick;
+
+    static {
+        TARGET_NO_RESULT_UNTIL.defaultReturnValue(0L);
+    }
 
     private AsyncMobDecisionPlanning() {
     }
@@ -256,7 +263,6 @@ public final class AsyncMobDecisionPlanning {
         COMPLETED_TARGETS.clear();
         TARGET_HANDLES_BY_REQUEST.clear();
         TARGET_SUBMISSIONS_BY_DIMENSION.clear();
-        nextRequestId = 1L;
         serverTick = 0L;
         submissionsThisTick = 0;
         sootSubmissionsThisTick = 0;
@@ -553,6 +559,7 @@ public final class AsyncMobDecisionPlanning {
         }
         if (pending != null) {
             INVASION_DENSITY_PENDING.remove(handle);
+            INVASION_DENSITY_HANDLES_BY_REQUEST.remove(pending.requestId);
         }
 
         int dimensionId = world.provider.dimensionId;
@@ -668,11 +675,11 @@ public final class AsyncMobDecisionPlanning {
             TARGET_READY_TARGETS.remove(handle);
         }
 
-        Long noResultUntil = TARGET_NO_RESULT_UNTIL.get(handle);
-        if (noResultUntil != null) {
-            if (noResultUntil.longValue() > serverTick) {
-                return new TargetDispatchResult(NO_RESULT, -1);
-            }
+        long noResultUntil = TARGET_NO_RESULT_UNTIL.getLong(handle);
+        if (noResultUntil > serverTick) {
+            return new TargetDispatchResult(NO_RESULT, -1);
+        }
+        if (noResultUntil != 0L) {
             TARGET_NO_RESULT_UNTIL.remove(handle);
         }
 
@@ -682,6 +689,7 @@ public final class AsyncMobDecisionPlanning {
         }
         if (pending != null) {
             TARGET_PENDING_REQUESTS.remove(handle);
+            TARGET_HANDLES_BY_REQUEST.remove(pending.requestId);
         }
 
         int dimensionId = owner.worldObj.provider.dimensionId;
@@ -733,7 +741,7 @@ public final class AsyncMobDecisionPlanning {
         TARGET_READY_TARGETS.remove(handle);
         TARGET_NO_RESULT_UNTIL.put(
                 handle,
-                Long.valueOf(serverTick + Math.max(2, ModConfig.multithreadedMobPathfindingNoPathBackoffTicks / 2))
+                serverTick + Math.max(2, ModConfig.multithreadedMobPathfindingNoPathBackoffTicks / 2)
         );
     }
 
@@ -949,7 +957,7 @@ public final class AsyncMobDecisionPlanning {
                     || completed.targetEntityId < 0) {
                 TARGET_NO_RESULT_UNTIL.put(
                         handle,
-                        Long.valueOf(serverTick + Math.max(2, ModConfig.multithreadedMobPathfindingNoPathBackoffTicks / 2))
+                        serverTick + Math.max(2, ModConfig.multithreadedMobPathfindingNoPathBackoffTicks / 2)
                 );
                 continue;
             }
@@ -958,7 +966,7 @@ public final class AsyncMobDecisionPlanning {
             if (!(entity instanceof EntityLivingBase) || !entity.isEntityAlive()) {
                 TARGET_NO_RESULT_UNTIL.put(
                         handle,
-                        Long.valueOf(serverTick + Math.max(2, ModConfig.multithreadedMobPathfindingNoPathBackoffTicks / 2))
+                        serverTick + Math.max(2, ModConfig.multithreadedMobPathfindingNoPathBackoffTicks / 2)
                 );
                 continue;
             }
@@ -1015,6 +1023,7 @@ public final class AsyncMobDecisionPlanning {
                 INVASION_DENSITY_PENDING.values().iterator(); iterator.hasNext();) {
             InvasionDensityRequestState request = iterator.next();
             if (request.world == null || serverTick - request.submittedAtTick > 200L) {
+                INVASION_DENSITY_HANDLES_BY_REQUEST.remove(request.requestId);
                 iterator.remove();
             }
         }
@@ -1028,6 +1037,7 @@ public final class AsyncMobDecisionPlanning {
         for (java.util.Iterator<TargetRequestState> iterator = TARGET_PENDING_REQUESTS.values().iterator(); iterator.hasNext();) {
             TargetRequestState request = iterator.next();
             if (request.owner == null || request.owner.isDead || serverTick - request.submittedAtTick > 200L) {
+                TARGET_HANDLES_BY_REQUEST.remove(request.requestId);
                 iterator.remove();
             }
         }
@@ -1037,8 +1047,9 @@ public final class AsyncMobDecisionPlanning {
                 iterator.remove();
             }
         }
-        for (java.util.Iterator<Long> iterator = TARGET_NO_RESULT_UNTIL.values().iterator(); iterator.hasNext();) {
-            if (iterator.next().longValue() <= serverTick) {
+        for (ObjectIterator<Reference2LongMap.Entry<TargetSelectionHandle>> iterator =
+                TARGET_NO_RESULT_UNTIL.reference2LongEntrySet().fastIterator(); iterator.hasNext();) {
+            if (iterator.next().getLongValue() <= serverTick) {
                 iterator.remove();
             }
         }

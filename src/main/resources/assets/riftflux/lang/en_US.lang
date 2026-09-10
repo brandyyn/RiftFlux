@@ -368,6 +368,19 @@ enchantment.riftflux.stasis=Stasis
 message.riftflux.bubble_blower_tooltip=Soap: %s / %s
 message.riftflux.bubble_blower_infinite=Soap: Infinite
 
+item.riftflux.toontown_fish.balloon_fish.name=Balloon Fish
+item.riftflux.toontown_fish.hot_air_balloon_fish.name=Hot Air Balloon Fish
+item.riftflux.toontown_fish.party_clown_fish.name=Party Clown Fish
+item.riftflux.toontown_fish.peanut_butter_jellyfish.name=Peanut Butter & Jellyfish
+item.riftflux.toontown_fish.tabby_cat_fish.name=Tabby Cat Fish
+item.riftflux.toontown_fish.moon_fish.name=Moon Fish
+item.riftflux.toontown_fish.star_fish.name=Star Fish
+item.riftflux.toontown_fish.dog_fish.name=Dog Fish
+item.riftflux.toontown_fish.sea_horse.name=Sea Horse
+item.riftflux.toontown_fish.piano_tuna.name=Piano Tuna
+item.riftflux.toontown_fish.holey_mackerel.name=Holey Mackerel
+item.riftflux.toontown_fish.bear_acuda.name=Bear Acuda
+
 # Hexxit Gear (Vortex)
 gui.hexxitgear.set.thief=Thief Set
 gui.hexxitgear.set.tribal=Tribal Set
@@ -379,7 +392,7 @@ ability.hexxitgear.shield=Shield
 ability.hexxitgear.regeneration=Regeneration
 ability.hexxitgear.activated=%s activated!
 ability.hexxitgear.refreshed=Ability refreshed
-tooltip.hexxitgear.set.requirement=Requires all 4 pieces for the set bonus
+tooltip.hexxitgear.set.requirement=Requires any 3 pieces for the set bonus
 tooltip.hexxitgear.set.passive=Passive bonuses:
 tooltip.hexxitgear.set.ability=Set ability:
 tooltip.hexxitgear.set.activation=Activate with the "Activate Armour Set Ability" key
@@ -434,3 +447,7 @@ key.riftflux.petRoster=Open Pet Page
 
 enchantment.riftflux.star_sparkle=Star Sparkle
 item.goblin_tinkerer_spawn_egg.name=Goblin Tinkerer Spawn Egg
+tooltip.hexxitgear.set.magician.mana=LegendGear spells cost %s%% less mana
+tooltip.hexxitgear.set.magician.spellDamage=LegendGear spells deal +%s spell damage
+tile.terramine_chest.name=Wooden Chest
+tile.terramine_gold_chest.name=Gold Chest

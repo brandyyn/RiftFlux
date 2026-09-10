@@ -310,24 +310,30 @@ public final class LevelUp {
     }
 
     public static void giveBonusFightingXP(EntityPlayer player) {
-        if (bonusFightingXP && ClassBonus.hasBonusSource(PlayerExtendedProperties.getPlayerClass(player), ClassBonus.BonusType.COMBAT)) {
-            player.addExperience(2);
+        byte playerClass = PlayerExtendedProperties.getPlayerClass(player);
+        if (bonusFightingXP) {
+            int experience = ClassBonus.getScaledBonusExperience(playerClass, ClassBonus.BonusType.COMBAT, 2);
+            if (experience > 0) {
+                player.addExperience(experience);
+            }
         }
     }
 
     public static void giveBonusCraftingXP(EntityPlayer player) {
-        if (bonusCraftingXP && ClassBonus.hasBonusSource(PlayerExtendedProperties.getPlayerClass(player), ClassBonus.BonusType.CRAFTING)) {
-            LevelUp.runBonusCounting(player, 1);
+        byte playerClass = PlayerExtendedProperties.getPlayerClass(player);
+        if (bonusCraftingXP && ClassBonus.hasBonusSource(playerClass, ClassBonus.BonusType.CRAFTING)) {
+            LevelUp.runBonusCounting(player, 1, playerClass, ClassBonus.BonusType.CRAFTING);
         }
     }
 
     public static void giveBonusMiningXP(EntityPlayer player) {
-        if (bonusMiningXP && ClassBonus.hasBonusSource(PlayerExtendedProperties.getPlayerClass(player), ClassBonus.BonusType.MINING)) {
-            LevelUp.runBonusCounting(player, 0);
+        byte playerClass = PlayerExtendedProperties.getPlayerClass(player);
+        if (bonusMiningXP && ClassBonus.hasBonusSource(playerClass, ClassBonus.BonusType.MINING)) {
+            LevelUp.runBonusCounting(player, 0, playerClass, ClassBonus.BonusType.MINING);
         }
     }
 
-    private static void runBonusCounting(EntityPlayer player, int type) {
+    private static void runBonusCounting(EntityPlayer player, int type, byte playerClass, ClassBonus.BonusType sourceType) {
         Map<String, int[]> counters = PlayerExtendedProperties.getCounterMap(player);
         int[] bonus = counters.get(PlayerExtendedProperties.counters[2]);
         if (bonus == null || bonus.length == 0) {
@@ -338,7 +344,10 @@ public final class LevelUp {
             bonus[n] = bonus[n] + 1;
         } else {
             bonus[type] = 0;
-            player.addExperience(2);
+            int experience = ClassBonus.getScaledBonusExperience(playerClass, sourceType, 2);
+            if (experience > 0) {
+                player.addExperience(experience);
+            }
         }
         counters.put(PlayerExtendedProperties.counters[2], bonus);
     }

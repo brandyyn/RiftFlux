@@ -10,6 +10,8 @@ import org.spongepowered.asm.mixin.Unique;
 public abstract class MixinEntityLivingBase_PetRosterRuntime implements PetRosterRuntime {
     @Unique
     private PetRosterEntry riftflux$rosterEntry;
+    @Unique
+    private long riftflux$rosterLookupTick = Long.MIN_VALUE;
 
     @Override
     public PetRosterEntry riftflux$getRosterEntry() {
@@ -19,5 +21,15 @@ public abstract class MixinEntityLivingBase_PetRosterRuntime implements PetRoste
     @Override
     public void riftflux$setRosterEntry(PetRosterEntry entry) {
         this.riftflux$rosterEntry = entry;
+    }
+
+    @Override
+    public long riftflux$getRosterLookupTick() {
+        return this.riftflux$rosterLookupTick;
+    }
+
+    @Override
+    public void riftflux$setRosterLookupTick(long tick) {
+        this.riftflux$rosterLookupTick = tick;
     }
 }

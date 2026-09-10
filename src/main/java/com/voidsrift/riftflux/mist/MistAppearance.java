@@ -5,18 +5,21 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.WorldClient;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLivingBase;
+import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.potion.Potion;
+import net.minecraft.potion.PotionEffect;
 import net.minecraft.util.MathHelper;
 import net.minecraft.util.Vec3;
 import net.minecraft.world.World;
 import net.minecraft.world.EnumSkyBlock;
+import terraWorld.terraArts.Utils.TAUtils;
 
 /** Misty World 1.2.5.3 fog palette, weather modulation and roof shading. */
 final class MistAppearance {
     private final Minecraft mc = Minecraft.getMinecraft();
     private WorldClient lastWorld;
     private long roofTick = Long.MIN_VALUE;
-    private float roof = 1;
+    private float roof = 1.0F;
     float height, depth, density;
     boolean exponentialSquared;
     Vec3 fog, layer;
@@ -24,12 +27,14 @@ final class MistAppearance {
     void update(WorldClient world, EntityLivingBase view, float partial) {
         float angle = world.getCelestialAngle(partial) * (float)(Math.PI * 2);
         float cel = MathHelper.clamp_float(MathHelper.cos(angle) * 2 + 0.5F, 0, 1);
-        // Preserve the original eight-block daily tide; the configured height is its upper bound.
-        height = CelestialFogEventClientState.getMistHeight(world) - 8
+        // Keep FogRenderer.fogHeight's original coordinate convention: it is four blocks
+        // above the actual mist ceiling, while the layered planes use fogHeight - 4.
+        // The configured value is the upper bound of the eight-block daily tide.
+        height = CelestialFogEventClientState.getMistHeight(world) + 4
                 + MathHelper.clamp_float(MathHelper.cos(angle - 0.35F) * 16 + 4, 0, 8)
                 - world.getRainStrength(partial);
         depth = (float)(height - (view.lastTickPosY + (view.posY-view.lastTickPosY)*partial + view.getEyeHeight()));
-        if (lastWorld != world) { lastWorld=world; roofTick=Long.MIN_VALUE; roof=1; }
+        if (lastWorld != world) { lastWorld=world; roofTick=Long.MIN_VALUE; roof=1.0F; }
         if (roofTick != world.getTotalWorldTime()) {
             roofTick=world.getTotalWorldTime();
             int x=MathHelper.floor_double(view.posX - Math.sin(Math.toRadians(view.rotationYaw))*4);
@@ -40,7 +45,7 @@ final class MistAppearance {
                 if(world.getBlock(x+dx,y,z+dz).isNormalCube()) continue;
                 light+=world.getSavedLightValue(EnumSkyBlock.Sky,x+dx,y,z+dz); count++;
             }
-            roof+=(light/count/15-roof)*0.2F;
+            roof+=(light/count/15-roof)*0.1F;
         }
         float morning=(float)Math.floorMod(world.getWorldTime()+23000,24000L)+partial;
         morning=(3000-MathHelper.clamp_float(Math.abs(21000-morning),0,3000))/600000;
@@ -53,7 +58,24 @@ final class MistAppearance {
         Vec3 border=getFogBorderColor(world,partial,cel);
         Vec3 down=getFogDownColor(world,partial,cel);
         fog=depth<0 ? up : depth<4 ? mix(up,border,depth/4) : depth<8 ? mix(border,down,(depth-4)/4) : down;
+        fog=applyAnaglyphAdjustment(fog);
         layer=depth<4 ? getFogLayerColor(world,partial,cel) : down;
+    }
+
+    /** Keep the configured Mist palette independent of overworld void-fog height. The source
+     * dimension owns a different void-fog factor; applying overworld's 0.03125 factor here
+     * turns the white event mist black near sea level. */
+    private Vec3 applyAnaglyphAdjustment(Vec3 color) {
+        if (mc.gameSettings.anaglyph) {
+            float red = (float) color.xCoord;
+            float green = (float) color.yCoord;
+            float blue = (float) color.zCoord;
+            float anaglyphRed = (red * 30.0F + green * 59.0F + blue * 11.0F) / 100.0F;
+            float anaglyphGreen = (red * 30.0F + green * 70.0F) / 100.0F;
+            float anaglyphBlue = (red * 30.0F + blue * 70.0F) / 100.0F;
+            color = Vec3.createVectorHelper(anaglyphRed, anaglyphGreen, anaglyphBlue);
+        }
+        return color;
     }
 
     private static Vec3 mix(Vec3 a,Vec3 b,float t) {
@@ -62,8 +84,16 @@ final class MistAppearance {
     }
 
     private float getNightVisionBrightness(EntityLivingBase entity, float partial) {
-        int duration=entity.getActivePotionEffect(Potion.nightVision).getDuration();
+        PotionEffect effect = entity.getActivePotionEffect(Potion.nightVision);
+        if (effect == null) return 1.0F;
+        int duration=effect.getDuration();
         return duration>200 ? 1 : 0.7F+MathHelper.sin((duration-partial)*(float)Math.PI*0.2F)*0.3F;
+    }
+
+    private boolean hasNightVision(EntityLivingBase entity) {
+        return entity.isPotionActive(Potion.nightVision)
+                || entity instanceof EntityPlayer
+                && TAUtils.hasInnateNightVision((EntityPlayer) entity);
     }
     private Vec3 getFogUpColor(World world, float partialTicks, float cel) {
         float thunder;
@@ -115,7 +145,7 @@ final class MistAppearance {
         r *= 0.75f + 0.25f * this.roof;
         g *= 0.8f + 0.2f * this.roof;
         b *= 0.85f + 0.15f * this.roof;
-        if (entity instanceof EntityLivingBase && ((EntityLivingBase)entity).isPotionActive(Potion.nightVision)) {
+        if (entity instanceof EntityLivingBase && this.hasNightVision((EntityLivingBase) entity)) {
             float f8 = this.getNightVisionBrightness((EntityLivingBase)entity, partialTicks);
             float f9 = 1.0f / r;
             if (f9 > 1.0f / g) {
@@ -159,7 +189,7 @@ final class MistAppearance {
         g = g * this.roof + 0.6f * (1.0f - this.roof);
         b = b * this.roof + 0.7f * (1.0f - this.roof);
         EntityLivingBase entity = mc.renderViewEntity;
-        if (entity instanceof EntityLivingBase && ((EntityLivingBase)entity).isPotionActive(Potion.nightVision)) {
+        if (entity instanceof EntityLivingBase && this.hasNightVision((EntityLivingBase) entity)) {
             float f8 = this.getNightVisionBrightness((EntityLivingBase)entity, partialTicks);
             float f9 = 1.0f / r;
             if (f9 > 1.0f / g) {
@@ -212,7 +242,7 @@ final class MistAppearance {
         g = g * this.roof + 0.12f * (1.0f - this.roof);
         b = b * this.roof + 0.15f * (1.0f - this.roof);
         EntityLivingBase entity = mc.renderViewEntity;
-        if (entity instanceof EntityLivingBase && ((EntityLivingBase)entity).isPotionActive(Potion.nightVision)) {
+        if (entity instanceof EntityLivingBase && this.hasNightVision((EntityLivingBase) entity)) {
             float f8 = this.getNightVisionBrightness((EntityLivingBase)entity, partialTicks);
             float f9 = 1.0f / r;
             if (f9 > 1.0f / g) {
@@ -259,7 +289,7 @@ final class MistAppearance {
         g *= 0.8f + 0.2f * this.roof;
         b *= 0.85f + 0.15f * this.roof;
         EntityLivingBase entity = mc.renderViewEntity;
-        if (entity instanceof EntityLivingBase && ((EntityLivingBase)entity).isPotionActive(Potion.nightVision)) {
+        if (entity instanceof EntityLivingBase && this.hasNightVision((EntityLivingBase) entity)) {
             f8 = this.getNightVisionBrightness((EntityLivingBase)entity, partialTicks);
             f9 = 1.0f / r;
             if (f9 > 1.0f / g) {

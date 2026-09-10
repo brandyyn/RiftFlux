@@ -51,8 +51,8 @@ public final class PickupStarServerEvents {
     }
 
     private static final class State {
-        Object2IntOpenHashMap<Key> lastTotals;
         Object2IntOpenHashMap<Key> baseTotals;
+        Object2IntOpenHashMap<Key> currentTotals;
         final Set<Key> pickupKeys = new HashSet<Key>();
         boolean pending;
         int idleTicks;
@@ -127,11 +127,11 @@ public final class PickupStarServerEvents {
                 } else {
                     mergeSyntheticBaseline(st.baseTotals, pickedStack);
                 }
-            } else {
-                // establish baseline from last snapshot, not current inventory
-                st.baseTotals = (st.lastTotals != null)
-                        ? copyTotalsInto(st.baseTotals, st.lastTotals)
-                        : totalsNow(player.openContainer, player);
+            } else if (!st.pending || st.baseTotals == null) {
+                // Forge posts EntityItemPickupEvent before the inventory mutation.
+                // Capture the pre-pickup state only when a new merge window starts;
+                // later pickups in the same window accumulate against that baseline.
+                st.baseTotals = totalsNow(player.openContainer, player);
             }
 
             st.pending = true;
@@ -142,6 +142,9 @@ public final class PickupStarServerEvents {
             ItemStack stack = pickedStack;
             if (stack.getItem() != null) {
                 Deque<StarKey> q = starQueues.computeIfAbsent(player.getUniqueID(), k -> new ArrayDeque<StarKey>());
+                if (q.isEmpty() && !syntheticPickup) {
+                    captureStarBaseline(player);
+                }
                 boolean wildcard = stack.isItemStackDamageable();
                 q.addLast(new StarKey(stack.getItem(), stack.getItemDamage(), wildcard, WINDOW_TICKS));
             }
@@ -189,17 +192,14 @@ public final class PickupStarServerEvents {
         }
 
         if (ModConfig.enablePickupNotifier) {
-            State st = states.computeIfAbsent(id, k -> new State());
-
-            // Always update lastTotals while the pickup notifier is enabled.
-            Object2IntOpenHashMap<Key> cur = st.lastTotals;
-            if (cur == null) {
-                cur = new Object2IntOpenHashMap<Key>();
-                st.lastTotals = cur;
-            }
-            totalsNowInto(cur, player.openContainer, player);
-
-            if (st.pending) {
+            State st = states.get(id);
+            if (st != null && st.pending) {
+                Object2IntOpenHashMap<Key> cur = st.currentTotals;
+                if (cur == null) {
+                    cur = new Object2IntOpenHashMap<Key>();
+                    st.currentTotals = cur;
+                }
+                totalsNowInto(cur, player.openContainer, player);
                 if (st.baseTotals != null) {
                     int sent = 0;
                     boolean changed = false;
@@ -231,8 +231,11 @@ public final class PickupStarServerEvents {
                         st.pending = false;
                         st.baseTotals = null;
                         st.pickupKeys.clear();
+                        states.remove(id);
                     }
                 }
+            } else if (st != null) {
+                states.remove(id);
             }
         } else {
             states.remove(id);
@@ -248,7 +251,9 @@ public final class PickupStarServerEvents {
             clearStarTag(player.getCurrentEquippedItem());
         }
 
-        if (ModConfig.itemPickupStarClearOnLeaveInventory) {
+        if (ModConfig.itemPickupStarClearOnLeaveInventory
+                && player.openContainer != null
+                && player.openContainer != player.inventoryContainer) {
             clearStarsInNonPlayerSlots(player.openContainer, player);
         }
     }
@@ -357,10 +362,14 @@ public final class PickupStarServerEvents {
 
     private void tickStarTracking(EntityPlayer player) {
         UUID id = player.getUniqueID();
-        Deque<StarKey> q = starQueues.computeIfAbsent(id, k -> new ArrayDeque<StarKey>());
-        if (!q.isEmpty()) {
+        Deque<StarKey> q = starQueues.get(id);
+        boolean hadQueuedKeys = q != null && !q.isEmpty();
+        if (hadQueuedKeys) {
             for (StarKey pk : q) pk.ttl--;
             while (!q.isEmpty() && q.peekFirst().ttl <= 0) q.removeFirst();
+        }
+        if (!hadQueuedKeys && !ModConfig.itemPickupStarOnStackIncrease) {
+            return;
         }
 
         ItemStack[] cur = player.inventory.mainInventory;
@@ -431,6 +440,35 @@ public final class PickupStarServerEvents {
                     base[i] = snapshot(now);
                 }
             }
+        } else {
+            starBaselineCont.remove(id);
+            starBaselineContRef.remove(id);
+        }
+    }
+
+    private void captureStarBaseline(EntityPlayer player) {
+        UUID id = player.getUniqueID();
+        ItemStack[] cur = player.inventory.mainInventory;
+        if (cur != null) {
+            SlotSnapshot[] base = new SlotSnapshot[cur.length];
+            for (int i = 0; i < cur.length; i++) {
+                base[i] = snapshot(cur[i]);
+            }
+            starBaselineMain.put(id, base);
+        } else {
+            starBaselineMain.remove(id);
+        }
+
+        Container cont = player.openContainer;
+        if (cont != null && cont.inventorySlots != null) {
+            @SuppressWarnings("rawtypes")
+            final List slots = cont.inventorySlots;
+            SlotSnapshot[] base = new SlotSnapshot[slots.size()];
+            for (int i = 0; i < slots.size(); i++) {
+                base[i] = snapshot(((Slot) slots.get(i)).getStack());
+            }
+            starBaselineCont.put(id, base);
+            starBaselineContRef.put(id, cont);
         } else {
             starBaselineCont.remove(id);
             starBaselineContRef.remove(id);

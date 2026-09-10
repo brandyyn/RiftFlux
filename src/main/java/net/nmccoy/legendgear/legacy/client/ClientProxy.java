@@ -35,6 +35,7 @@ import net.nmccoy.legendgear.legacy.render.EntityMagicRuneFX;
 import net.nmccoy.legendgear.legacy.render.EntityMagicScrambleFX;
 import net.nmccoy.legendgear.legacy.render.EntitySparkleFX;
 import net.nmccoy.legendgear.legacy.render.BombBagItemRenderer;
+import net.nmccoy.legendgear.legacy.render.QuiverItemRenderer;
 import net.nmccoy.legendgear.legacy.render.RenderBomb;
 import net.nmccoy.legendgear.legacy.render.RenderEnderBomb;
 import net.nmccoy.legendgear.legacy.render.RenderGrindStar;
@@ -62,6 +63,7 @@ public final class ClientProxy extends CommonProxy {
         RenderingRegistry.registerEntityRenderingHandler(EntityEnderMedallion.class, (Render) new RenderSnowball(LegendGear.enderMedallion));
         RenderingRegistry.registerEntityRenderingHandler(EntityEnderBomb.class, (Render) new RenderEnderBomb());
         MinecraftForgeClient.registerItemRenderer(LegendGear.bombBag, new BombBagItemRenderer());
+        MinecraftForgeClient.registerItemRenderer(LegendGear.quiver, new QuiverItemRenderer());
 
         jarRenderID = RenderingRegistry.getNextAvailableRenderId();
         RenderingRegistry.registerBlockHandler((ISimpleBlockRenderingHandler) new RenderJar());

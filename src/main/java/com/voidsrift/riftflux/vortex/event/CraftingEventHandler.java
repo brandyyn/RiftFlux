@@ -10,6 +10,7 @@ import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 import com.voidsrift.riftflux.vortex.item.ModItems;
 import com.voidsrift.riftflux.vortex.lib.container.InventoryRucksack;
 import com.voidsrift.riftflux.vortex.lib.helper.ContainerHelper;
+import com.voidsrift.riftflux.vortex.lib.helper.EnchantHelper;
 import makamys.satchels.item.CarrierColor;
 import makamys.satchels.item.ItemEquippable;
 
@@ -45,7 +46,8 @@ public class CraftingEventHandler {
          if (output.getTagCompound() == null) {
             output.setTagCompound(new net.minecraft.nbt.NBTTagCompound());
          }
-         output.getTagCompound().setInteger("customGlint", rightInput.getItemDamage());
+         output.getTagCompound().setInteger(EnchantHelper.CUSTOM_GLINT_TAG, rightInput.getItemDamage());
+         output.getTagCompound().setBoolean(EnchantHelper.CUSTOM_GLINT_RUNE_TAG, true);
          event.output = output;
          event.cost = 15;
          event.materialCost = 1;

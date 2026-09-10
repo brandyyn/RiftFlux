@@ -135,8 +135,7 @@ public final class CelestialFogEventServerEvents {
         int[] heights = com.voidsrift.riftflux.mist.MistConfig.heights;
         long period = Math.floorDiv(world.getWorldTime(), 12000L);
         java.util.Random heightRoll = new java.util.Random(world.getSeed() ^ period * 341873128712L ^ 0x4D159L);
-        int height = heights.length == 0 ? com.voidsrift.riftflux.mist.MistConfig.maxHeight
-                : heights[heightRoll.nextInt(heights.length)];
+        int height = heights[heightRoll.nextInt(heights.length)];
         boolean changed = state.dayFog != dayFog || state.nightFog != nightFog || state.weatherFog != weatherFog
                 || state.dayMist != dayMist || state.nightMist != nightMist || state.mistHeight != height;
         state.dayMist = dayMist;

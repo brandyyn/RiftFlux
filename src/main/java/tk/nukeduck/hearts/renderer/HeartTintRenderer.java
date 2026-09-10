@@ -36,6 +36,8 @@ public final class HeartTintRenderer {
             new HashMap<ResourceLocation, Int2ObjectOpenHashMap<TintedTexture>>();
     private static final Map<ResourceLocation, Int2ObjectOpenHashMap<TintedTexture>> TINTED_SHAPE_TEXTURES =
             new HashMap<ResourceLocation, Int2ObjectOpenHashMap<TintedTexture>>();
+    private static final Map<ResourceLocation, Map<ResourceLocation, MaskedTextureCache>> TINTED_MASKED_TEXTURES =
+            new HashMap<ResourceLocation, Map<ResourceLocation, MaskedTextureCache>>();
     private static int nextTextureId;
 
     private HeartTintRenderer() {
@@ -106,6 +108,38 @@ public final class HeartTintRenderer {
     public static void renderTintedHudShape(TextureManager textureManager, ResourceLocation texture,
             int x, int y, int u, int v, int width, int height, float z, int color) {
         renderHudIcon(textureManager, texture, x, y, u, v, width, height, z, color, true);
+    }
+
+    public static void renderTintedHudShapeMasked(TextureManager textureManager, ResourceLocation texture,
+            int u, int v, ResourceLocation maskTexture, int maskU, int maskV,
+            int x, int y, int width, int height, float z, int color) {
+        TintedTexture tinted = getMaskedTintedTexture(
+                textureManager,
+                texture,
+                u,
+                v,
+                maskTexture,
+                maskU,
+                maskV,
+                width,
+                height,
+                color
+        );
+        if (tinted == null) {
+            renderTintedHudShape(textureManager, texture, x, y, u, v, width, height, z, color);
+            return;
+        }
+
+        RenderState state = beginTextured(textureManager, tinted.texture);
+        try {
+            // DynamicTexture defaults can interpolate transparent edge texels. Keep this
+            // 9x9 pixel-art mask nearest-sampled so one border pixel cannot disappear.
+            GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_NEAREST);
+            GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_NEAREST);
+            drawQuad(x, y, x + width, y + height, z, 0.0F, 0.0F, 1.0F, 1.0F);
+        } finally {
+            end(state);
+        }
     }
 
     private static void renderHudIcon(TextureManager textureManager, ResourceLocation texture,
@@ -271,6 +305,104 @@ public final class HeartTintRenderer {
         return cached;
     }
 
+    private static TintedTexture getMaskedTintedTexture(TextureManager textureManager,
+            ResourceLocation source, int sourceX, int sourceY,
+            ResourceLocation mask, int maskX, int maskY,
+            int width, int height, int color) {
+        Map<ResourceLocation, MaskedTextureCache> byMask = TINTED_MASKED_TEXTURES.get(source);
+        if (byMask == null) {
+            byMask = new HashMap<ResourceLocation, MaskedTextureCache>();
+            TINTED_MASKED_TEXTURES.put(source, byMask);
+        }
+        MaskedTextureCache cache = byMask.get(mask);
+        if (cache == null) {
+            cache = new MaskedTextureCache();
+            byMask.put(mask, cache);
+        }
+
+        Int2ObjectOpenHashMap<TintedTexture> byRegion = cache.byColor.get(color);
+        if (byRegion == null) {
+            byRegion = new Int2ObjectOpenHashMap<TintedTexture>();
+            cache.byColor.put(color, byRegion);
+        }
+        int regionKey = packRegion(sourceX, sourceY, maskX, maskY);
+        TintedTexture cached = byRegion.get(regionKey);
+        if (cached != null) {
+            return cached;
+        }
+
+        BufferedImage sourceImage = readImage(source);
+        BufferedImage maskImage = readImage(mask);
+        if (sourceImage == null || maskImage == null
+                || sourceX < 0 || sourceY < 0 || maskX < 0 || maskY < 0
+                || sourceX + width > sourceImage.getWidth()
+                || sourceY + height > sourceImage.getHeight()
+                || maskX + width > maskImage.getWidth()
+                || maskY + height > maskImage.getHeight()) {
+            return null;
+        }
+
+        int[] pixels = new int[width * height];
+        int targetRed = color >> 16 & 255;
+        int targetGreen = color >> 8 & 255;
+        int targetBlue = color & 255;
+        for (int localY = 0; localY < height; ++localY) {
+            for (int localX = 0; localX < width; ++localX) {
+                int sourcePixel = sourceImage.getRGB(sourceX + localX, sourceY + localY);
+                int maskAlpha = getExpandedMaskAlpha(
+                        maskImage,
+                        maskX,
+                        maskY,
+                        localX,
+                        localY,
+                        width,
+                        height
+                );
+                int alpha = (sourcePixel >>> 24) * maskAlpha / 255;
+                pixels[localY * width + localX] = alpha << 24
+                        | targetRed << 16
+                        | targetGreen << 8
+                        | targetBlue;
+            }
+        }
+
+        BufferedImage maskedImage = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
+        maskedImage.setRGB(0, 0, width, height, pixels, 0, width);
+        DynamicTexture dynamicTexture = new DynamicTexture(maskedImage);
+        dynamicTexture.updateDynamicTexture();
+        ResourceLocation location = textureManager.getDynamicTextureLocation(
+                "hearts_masked_tinted_texture_" + nextTextureId++, dynamicTexture
+        );
+        cached = new TintedTexture(location, width, height);
+        byRegion.put(regionKey, cached);
+        return cached;
+    }
+
+    private static int getExpandedMaskAlpha(BufferedImage mask,
+            int maskX, int maskY, int localX, int localY, int width, int height) {
+        int alpha = 0;
+        for (int offsetY = -1; offsetY <= 1; ++offsetY) {
+            for (int offsetX = -1; offsetX <= 1; ++offsetX) {
+                int sampleLocalX = localX + offsetX;
+                int sampleLocalY = localY + offsetY;
+                if (sampleLocalX < 0 || sampleLocalY < 0
+                        || sampleLocalX >= width || sampleLocalY >= height) {
+                    continue;
+                }
+                alpha = Math.max(alpha,
+                        mask.getRGB(maskX + sampleLocalX, maskY + sampleLocalY) >>> 24);
+            }
+        }
+        return alpha;
+    }
+
+    private static int packRegion(int sourceX, int sourceY, int maskX, int maskY) {
+        return (sourceX & 255) << 24
+                | (sourceY & 255) << 16
+                | (maskX & 255) << 8
+                | (maskY & 255);
+    }
+
     private static int[] getIconPixels(IIcon icon, int width, int height) {
         if (width <= 0 || height <= 0) {
             return null;
@@ -379,14 +511,12 @@ public final class HeartTintRenderer {
             if ((argb >>> 24) == 0) {
                 continue;
             }
-            int red = argb >> 16 & 255;
-            int green = argb >> 8 & 255;
-            int blue = argb & 255;
-            int brightness = Math.max(red, Math.max(green, blue));
+            // Border/background tiers are deliberate flat colours. Preserve
+            // source alpha and replace visible RGB exactly with configured tier.
             pixels[i] = argb & 0xFF000000
-                    | targetRed * brightness / 255 << 16
-                    | targetGreen * brightness / 255 << 8
-                    | targetBlue * brightness / 255;
+                    | targetRed << 16
+                    | targetGreen << 8
+                    | targetBlue;
         }
     }
 
@@ -488,6 +618,11 @@ public final class HeartTintRenderer {
             this.width = width;
             this.height = height;
         }
+    }
+
+    private static final class MaskedTextureCache {
+        private final Int2ObjectOpenHashMap<Int2ObjectOpenHashMap<TintedTexture>> byColor =
+                new Int2ObjectOpenHashMap<Int2ObjectOpenHashMap<TintedTexture>>();
     }
 
     private static final class GeneratedIcon implements IIcon {

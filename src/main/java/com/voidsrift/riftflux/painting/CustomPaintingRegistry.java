@@ -25,8 +25,7 @@ public final class CustomPaintingRegistry {
     private static boolean mistRegistered;
 
     private static void registerMistPaintings() {
-        if (mistRegistered || !com.voidsrift.riftflux.mist.MistConfig.enabled
-                || !com.voidsrift.riftflux.mist.MistConfig.paintings) return;
+        if (mistRegistered) return;
         mistRegistered = true;
         ResourceLocation texture = new ResourceLocation("mist:textures/painting/mist_paintings.png");
         EnumHelper.addArt("MIST_CLIFF", "Mist_cliff", 16, 16, 0, 0);

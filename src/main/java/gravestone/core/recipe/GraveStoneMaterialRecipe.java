@@ -12,6 +12,7 @@ import net.minecraft.inventory.InventoryCrafting;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemBlock;
 import net.minecraft.item.ItemStack;
+import net.minecraft.world.World;
 import net.minecraftforge.oredict.OreDictionary;
 import net.minecraftforge.oredict.ShapedOreRecipe;
 
@@ -26,6 +27,11 @@ public class GraveStoneMaterialRecipe extends ShapedOreRecipe {
       this.output = output.copy();
    }
 
+   @Override
+   public boolean matches(InventoryCrafting inventory, World world) {
+      return super.matches(inventory, world) && findMaterial(inventory) != null;
+   }
+
    public static void registerOrdinaryBlockMaterials() {
       for (Object value : Item.itemRegistry) {
          if (!(value instanceof ItemBlock)) {
@@ -33,9 +39,16 @@ public class GraveStoneMaterialRecipe extends ShapedOreRecipe {
          }
          Item item = (Item)value;
          Block block = Block.getBlockFromItem(item);
-         if (block == null || block == GSBlock.graveStone || block == GSBlock.memorial
-                 || block.getRenderType() != 0 || block instanceof BlockContainer || block.hasTileEntity(0)
-                 || !REGISTERED_MATERIAL_ITEMS.add(item)) {
+         try {
+            if (block == null || block == GSBlock.graveStone || block == GSBlock.memorial
+                    || block.getRenderType() != 0 || block instanceof BlockContainer
+                    || !REGISTERED_MATERIAL_ITEMS.add(item)) {
+               continue;
+            }
+         } catch (RuntimeException ignored) {
+            // Third-party blocks may expose an invalid render hook during
+            // registry enumeration. They are not ordinary materials, but a
+            // broken hook must not abort global recipe registration.
             continue;
          }
          OreDictionary.registerOre(MATERIAL_ORE_NAME,

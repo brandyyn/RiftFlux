@@ -17,6 +17,7 @@ public class EntityNimatinSeat extends Entity implements IEntitySyncData, IEntit
     private UUID parentUniqueId;
     private int parentEntityId = -1;
     private int seatIndex;
+    private int nextParentUuidLookupTick;
 
     public EntityNimatinSeat(World world) {
         super(world);
@@ -47,22 +48,29 @@ public class EntityNimatinSeat extends Entity implements IEntitySyncData, IEntit
         parentUniqueId = newParentUniqueId;
         parentEntityId = newParentEntityId;
         if (changed) {
+            nextParentUuidLookupTick = 0;
             EntitySyncHelper.sync(this);
         }
     }
 
     public EntityNimatin getParent() {
+        if (worldObj == null) {
+            return null;
+        }
         if (cachedParent != null && !cachedParent.isDead && cachedParent.worldObj == worldObj) {
             return cachedParent;
         }
         if (parentEntityId >= 0) {
             Entity entity = worldObj.getEntityByID(parentEntityId);
-            if (entity instanceof EntityNimatin) {
+            if (entity instanceof EntityNimatin && !entity.isDead) {
                 cachedParent = (EntityNimatin) entity;
                 return cachedParent;
             }
         }
-        if (parentUniqueId != null && worldObj != null && worldObj.loadedEntityList != null) {
+        if (parentUniqueId != null
+                && worldObj.loadedEntityList != null
+                && ticksExisted >= nextParentUuidLookupTick) {
+            nextParentUuidLookupTick = ticksExisted + 10;
             for (Object obj : worldObj.loadedEntityList) {
                 if (obj instanceof EntityNimatin) {
                     EntityNimatin nimatin = (EntityNimatin) obj;
@@ -178,6 +186,7 @@ public class EntityNimatinSeat extends Entity implements IEntitySyncData, IEntit
         if (tag.hasKey("Parent")) {
             parentEntityId = tag.getInteger("Parent");
             cachedParent = null;
+            nextParentUuidLookupTick = 0;
         }
         if (tag.hasKey("ParentUUIDMost") && tag.hasKey("ParentUUIDLeast")) {
             parentUniqueId = new UUID(tag.getLong("ParentUUIDMost"), tag.getLong("ParentUUIDLeast"));
@@ -256,6 +265,7 @@ public class EntityNimatinSeat extends Entity implements IEntitySyncData, IEntit
         parentEntityId = tag.getInteger("Parent");
         seatIndex = tag.getInteger("SeatIndex");
         cachedParent = null;
+        nextParentUuidLookupTick = 0;
     }
 
     @Override
@@ -271,6 +281,7 @@ public class EntityNimatinSeat extends Entity implements IEntitySyncData, IEntit
         seatIndex = buffer.readInt();
         parentUniqueId = readUuid(buffer);
         cachedParent = null;
+        nextParentUuidLookupTick = 0;
     }
 
     private static void writeUuid(ByteBuf buffer, UUID uuid) {

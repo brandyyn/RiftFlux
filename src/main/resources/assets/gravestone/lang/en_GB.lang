@@ -8,6 +8,7 @@ block.gravestone.gravestone=Gravestone
 block.gravestone.cross=Cross
 block.gravestone.plate=Grave Plate
 block.gravestone.dog_statue=Dog Statue
+item.Gravestone.ferret_statue.name=Ferret Statue
 block.gravestone.cat_statue=Cat Statue
 block.gravestone.wooden_sword=Wooden Sword Gravestone
 block.gravestone.stone_sword=Stone Sword Gravestone

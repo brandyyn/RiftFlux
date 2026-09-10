@@ -1,6 +1,9 @@
 package com.voidsrift.riftflux.jukebox;
 
 import com.voidsrift.riftflux.ModConfig;
+import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
+import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
 import net.minecraft.block.BlockJukebox;
 import net.minecraft.entity.player.EntityPlayer;
@@ -20,11 +23,13 @@ import java.util.Set;
 public final class JukeboxLoopHelper {
     public static final long NO_LOOP_TICK = -1L;
     public static final long NO_RECORD_KEY = -1L;
+    private static final int WILDCARD_METADATA = -1;
     private static final Object2IntOpenHashMap<String> RECORD_LENGTH_SECONDS = buildRecordLengthSeconds();
     private static String[] cachedTrackTimingEntries;
-    private static Map<String, TrackTiming> cachedTrackTimings;
+    private static Long2ObjectOpenHashMap<TrackTiming> cachedTrackTimingsByRecord;
     private static String[] cachedAutoLoopBlacklistEntries;
-    private static Set<String> cachedAutoLoopBlacklist;
+    private static LongOpenHashSet cachedAutoLoopBlacklistRecords;
+    private static Long2IntOpenHashMap cachedRecordLengthsByRecord;
 
     private JukeboxLoopHelper() {
     }
@@ -195,7 +200,11 @@ public final class JukeboxLoopHelper {
         if (record == null || record.getItem() == null) {
             return NO_RECORD_KEY;
         }
-        return ((long) Item.getIdFromItem(record.getItem()) << 32) ^ (record.getItemDamage() & 0xFFFFFFFFL);
+        return getRecordKey(record.getItem(), record.getItemDamage());
+    }
+
+    private static long getRecordKey(Item item, int metadata) {
+        return ((long) Item.getIdFromItem(item) << 32) ^ (metadata & 0xFFFFFFFFL);
     }
 
     private static int toBlockUpdateDelay(long ticks) {
@@ -208,13 +217,17 @@ public final class JukeboxLoopHelper {
     private static TrackTiming getRecordTiming(ItemStack record) {
         Item item = record.getItem();
         if (item instanceof ItemRecord) {
-            Map<String, TrackTiming> configured = getConfiguredTrackTimings();
-            TrackTiming configuredTiming = getFirstConfiguredTiming(configured, record);
+            ensureConfiguredIndexes();
+            long recordKey = getRecordKey(record);
+            TrackTiming configuredTiming = cachedTrackTimingsByRecord.get(recordKey);
+            if (configuredTiming == null) {
+                configuredTiming = cachedTrackTimingsByRecord.get(getRecordKey(item, WILDCARD_METADATA));
+            }
             if (configuredTiming != null) {
                 return configuredTiming;
             }
 
-            int seconds = RECORD_LENGTH_SECONDS.getInt(normalize(((ItemRecord) item).recordName));
+            int seconds = cachedRecordLengthsByRecord.get(getRecordKey(item, WILDCARD_METADATA));
             if (seconds > 0) {
                 return new TrackTiming(seconds, -1);
             }
@@ -227,16 +240,108 @@ public final class JukeboxLoopHelper {
             return false;
         }
 
-        Set<String> blacklist = getAutoLoopBlacklist();
+        ensureConfiguredIndexes();
+        long key = getRecordKey(record);
+        return cachedAutoLoopBlacklistRecords.contains(key)
+                || cachedAutoLoopBlacklistRecords.contains(getRecordKey(record.getItem(), WILDCARD_METADATA));
+    }
+
+    private static void ensureConfiguredIndexes() {
+        String[] entries = ModConfig.jukeboxTrackTimings;
+        String[] blacklistEntries = ModConfig.jukeboxAutoLoopBlacklist;
+        if (cachedTrackTimingsByRecord != null && cachedTrackTimingEntries == entries
+                && cachedAutoLoopBlacklistEntries == blacklistEntries) {
+            return;
+        }
+
+        Map<String, TrackTiming> configured = new HashMap<String, TrackTiming>();
+        if (entries != null) {
+            for (int i = 0; i < entries.length; i++) {
+                TrackTimingEntry entry = parseTrackTimingEntry(entries[i]);
+                if (entry != null) {
+                    configured.put(entry.key, entry.timing);
+                }
+            }
+        }
+
+        Set<String> blacklist = new HashSet<String>();
+        if (blacklistEntries != null) {
+            for (int i = 0; i < blacklistEntries.length; i++) {
+                String entry = normalize(blacklistEntries[i]);
+                if (!entry.isEmpty() && !entry.startsWith("#")) {
+                    blacklist.add(entry);
+                }
+            }
+        }
+
+        Long2ObjectOpenHashMap<TrackTiming> timingsByRecord = new Long2ObjectOpenHashMap<TrackTiming>();
+        LongOpenHashSet blacklistRecords = new LongOpenHashSet();
+        Long2IntOpenHashMap lengthsByRecord = new Long2IntOpenHashMap();
+        lengthsByRecord.defaultReturnValue(0);
+        for (Object value : Item.itemRegistry) {
+            if (!(value instanceof ItemRecord)) {
+                continue;
+            }
+            Item item = (Item) value;
+            ItemStack sample = new ItemStack(item, 1, 0);
+            long wildcardKey = getRecordKey(item, WILDCARD_METADATA);
+            TrackTiming timing = findConfiguredTiming(configured, item, sample);
+            if (timing != null) {
+                timingsByRecord.put(wildcardKey, timing);
+            }
+            if (matchesBlacklist(blacklist, item, sample)) {
+                blacklistRecords.add(wildcardKey);
+            }
+            int defaultLength = RECORD_LENGTH_SECONDS.getInt(normalize(((ItemRecord) item).recordName));
+            if (defaultLength > 0) {
+                lengthsByRecord.put(wildcardKey, defaultLength);
+            }
+        }
+
+        cachedTrackTimingEntries = entries;
+        cachedTrackTimingsByRecord = timingsByRecord;
+        cachedAutoLoopBlacklistEntries = blacklistEntries;
+        cachedAutoLoopBlacklistRecords = blacklistRecords;
+        cachedRecordLengthsByRecord = lengthsByRecord;
+    }
+
+    private static TrackTiming findConfiguredTiming(Map<String, TrackTiming> configured, Item item, ItemStack sample) {
+        if (configured.isEmpty()) {
+            return null;
+        }
+        ItemRecord record = (ItemRecord) item;
+        TrackTiming timing = configured.get(normalize(record.recordName));
+        if (timing != null) {
+            return timing;
+        }
+        String registryName = getItemRegistryName(item);
+        timing = configured.get(normalize(registryName));
+        if (timing != null) {
+            return timing;
+        }
+        if (registryName != null && registryName.startsWith("minecraft:")) {
+            timing = configured.get(normalize(registryName.substring("minecraft:".length())));
+            if (timing != null) {
+                return timing;
+            }
+        }
+        String unlocalizedName = item.getUnlocalizedName(sample);
+        timing = configured.get(normalize(unlocalizedName));
+        if (timing != null) {
+            return timing;
+        }
+        return unlocalizedName != null && unlocalizedName.startsWith("item.")
+                ? configured.get(normalize(unlocalizedName.substring("item.".length()))) : null;
+    }
+
+    private static boolean matchesBlacklist(Set<String> blacklist, Item item, ItemStack sample) {
         if (blacklist.isEmpty()) {
             return false;
         }
-
-        Item item = record.getItem();
-        if (blacklist.contains(normalize(((ItemRecord) item).recordName))) {
+        ItemRecord record = (ItemRecord) item;
+        if (blacklist.contains(normalize(record.recordName))) {
             return true;
         }
-
         String registryName = getItemRegistryName(item);
         if (blacklist.contains(normalize(registryName))) {
             return true;
@@ -245,92 +350,10 @@ public final class JukeboxLoopHelper {
                 && blacklist.contains(normalize(registryName.substring("minecraft:".length())))) {
             return true;
         }
-
-        String unlocalizedName = item.getUnlocalizedName(record);
-        if (blacklist.contains(normalize(unlocalizedName))) {
-            return true;
-        }
-        return unlocalizedName != null && unlocalizedName.startsWith("item.")
-                && blacklist.contains(normalize(unlocalizedName.substring("item.".length())));
-    }
-
-    private static Set<String> getAutoLoopBlacklist() {
-        String[] entries = ModConfig.jukeboxAutoLoopBlacklist;
-        if (cachedAutoLoopBlacklist != null && cachedAutoLoopBlacklistEntries == entries) {
-            return cachedAutoLoopBlacklist;
-        }
-
-        Set<String> blacklist = new HashSet<String>();
-        if (entries != null) {
-            for (int i = 0; i < entries.length; i++) {
-                String entry = normalize(entries[i]);
-                if (!entry.isEmpty() && !entry.startsWith("#")) {
-                    blacklist.add(entry);
-                }
-            }
-        }
-        cachedAutoLoopBlacklistEntries = entries;
-        cachedAutoLoopBlacklist = blacklist;
-        return blacklist;
-    }
-
-    private static TrackTiming getFirstConfiguredTiming(Map<String, TrackTiming> configured, ItemStack record) {
-        if (configured == null || configured.isEmpty()) {
-            return null;
-        }
-
-        Item item = record.getItem();
-        if (item instanceof ItemRecord) {
-            TrackTiming byRecordName = configured.get(normalize(((ItemRecord) item).recordName));
-            if (byRecordName != null) {
-                return byRecordName;
-            }
-        }
-
-        String registryName = getItemRegistryName(item);
-        TrackTiming byRegistryName = configured.get(normalize(registryName));
-        if (byRegistryName != null) {
-            return byRegistryName;
-        }
-
-        if (registryName != null && registryName.startsWith("minecraft:")) {
-            TrackTiming byUnprefixedRegistryName = configured.get(normalize(registryName.substring("minecraft:".length())));
-            if (byUnprefixedRegistryName != null) {
-                return byUnprefixedRegistryName;
-            }
-        }
-
-        String unlocalizedName = item.getUnlocalizedName(record);
-        TrackTiming byUnlocalizedName = configured.get(normalize(unlocalizedName));
-        if (byUnlocalizedName != null) {
-            return byUnlocalizedName;
-        }
-
-        if (unlocalizedName != null && unlocalizedName.startsWith("item.")) {
-            return configured.get(normalize(unlocalizedName.substring("item.".length())));
-        }
-
-        return null;
-    }
-
-    private static Map<String, TrackTiming> getConfiguredTrackTimings() {
-        String[] entries = ModConfig.jukeboxTrackTimings;
-        if (cachedTrackTimings != null && cachedTrackTimingEntries == entries) {
-            return cachedTrackTimings;
-        }
-
-        Map<String, TrackTiming> timings = new HashMap<String, TrackTiming>();
-        if (entries != null) {
-            for (int i = 0; i < entries.length; i++) {
-                TrackTimingEntry entry = parseTrackTimingEntry(entries[i]);
-                if (entry != null) {
-                    timings.put(entry.key, entry.timing);
-                }
-            }
-        }
-        cachedTrackTimingEntries = entries;
-        cachedTrackTimings = timings;
-        return timings;
+        String unlocalizedName = item.getUnlocalizedName(sample);
+        return blacklist.contains(normalize(unlocalizedName))
+                || (unlocalizedName != null && unlocalizedName.startsWith("item.")
+                && blacklist.contains(normalize(unlocalizedName.substring("item.".length()))));
     }
 
     private static TrackTimingEntry parseTrackTimingEntry(String raw) {

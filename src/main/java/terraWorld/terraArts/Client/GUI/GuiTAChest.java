@@ -30,11 +30,16 @@ import terraWorld.terraArts.Common.Tile.TileEntityTAChest;
 public class GuiTAChest
 extends GuiContainer {
     private static final ResourceLocation dispenserGuiTextures = new ResourceLocation("textures/gui/container/dispenser.png");
+    private static final ResourceLocation chestGuiTextures = new ResourceLocation("textures/gui/container/generic_54.png");
     public TileEntityTAChest theDispenser;
 
     public GuiTAChest(InventoryPlayer par1InventoryPlayer, TileEntityTAChest par2TileEntityDispenser) {
         super((Container)new ContainerChest((IInventory)par1InventoryPlayer, par2TileEntityDispenser));
         this.theDispenser = par2TileEntityDispenser;
+        if (par2TileEntityDispenser.getSizeInventory() > 9) {
+            int rows = Math.max(1, (par2TileEntityDispenser.getSizeInventory() + 8) / 9);
+            this.ySize = 114 + rows * 18;
+        }
     }
 
     protected void drawGuiContainerForegroundLayer(int par1, int par2) {
@@ -45,10 +50,18 @@ extends GuiContainer {
 
     protected void drawGuiContainerBackgroundLayer(float par1, int par2, int par3) {
         GL11.glColor4f((float)1.0f, (float)1.0f, (float)1.0f, (float)1.0f);
-        this.mc.getTextureManager().bindTexture(dispenserGuiTextures);
         int k = (this.width - this.xSize) / 2;
         int l = (this.height - this.ySize) / 2;
-        this.drawTexturedModalRect(k, l, 0, 0, this.xSize, this.ySize);
+        if (this.theDispenser.getSizeInventory() <= 9) {
+            this.mc.getTextureManager().bindTexture(dispenserGuiTextures);
+            this.drawTexturedModalRect(k, l, 0, 0, this.xSize, this.ySize);
+            return;
+        }
+
+        int rows = Math.max(1, (this.theDispenser.getSizeInventory() + 8) / 9);
+        this.mc.getTextureManager().bindTexture(chestGuiTextures);
+        int inventoryHeight = 17 + rows * 18;
+        this.drawTexturedModalRect(k, l, 0, 0, this.xSize, inventoryHeight);
+        this.drawTexturedModalRect(k, l + inventoryHeight, 0, 126, this.xSize, 96);
     }
 }
-

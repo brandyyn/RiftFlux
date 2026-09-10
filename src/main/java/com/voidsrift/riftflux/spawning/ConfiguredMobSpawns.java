@@ -1,6 +1,9 @@
 package com.voidsrift.riftflux.spawning;
 
 import com.voidsrift.riftflux.ModConfig;
+import com.voidsrift.riftflux.avatar.appa.EntityFamiliar;
+import com.voidsrift.riftflux.chester.EntityChester;
+import com.voidsrift.riftflux.server.CelestialFogEventServerEvents;
 import com.voidsrift.riftflux.util.ConfigResolver;
 import com.voidsrift.riftflux.wheatfield.WheatfieldContent;
 import cpw.mods.fml.common.FMLLog;
@@ -17,6 +20,7 @@ import it.unimi.dsi.fastutil.ints.IntLinkedOpenHashSet;
 import it.unimi.dsi.fastutil.ints.IntSet;
 import java.util.ArrayList;
 import java.util.BitSet;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Iterator;
@@ -25,22 +29,35 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.WeakHashMap;
 import net.minecraft.entity.EntityList;
 import net.minecraft.entity.EntityLiving;
+import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.EnumCreatureType;
+import net.minecraft.entity.IEntityOwnable;
 import net.minecraft.entity.monster.IMob;
 import net.minecraft.entity.passive.EntityAmbientCreature;
 import net.minecraft.entity.passive.EntityAnimal;
+import net.minecraft.entity.passive.EntityHorse;
+import net.minecraft.entity.passive.EntityTameable;
 import net.minecraft.entity.passive.EntityWaterMob;
+import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.util.MathHelper;
 import net.minecraft.world.EnumSkyBlock;
 import net.minecraft.world.World;
 import net.minecraft.world.biome.BiomeGenBase;
 import net.minecraftforge.common.BiomeDictionary;
 import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.entity.EntityJoinWorldEvent;
+import net.minecraftforge.event.entity.living.LivingEvent;
 import net.minecraftforge.event.entity.living.LivingSpawnEvent;
 
 public final class ConfiguredMobSpawns {
+    private static final String EVENT_DESPAWN_MARKER = "RiftFluxEventDespawn";
+    private static final String EVENT_DESPAWN_MASK = "RiftFluxEventDespawnMask";
+    private static final String EVENT_DESPAWN_CLEAR = "RiftFluxEventDespawnClear";
+    private static final Set<EntityLivingBase> EVENT_DESPAWN_ENTITIES =
+            Collections.newSetFromMap(new WeakHashMap<EntityLivingBase, Boolean>());
     private static final Map<Class<? extends EntityLiving>, RuleSet> ACTIVE_RULES =
             new HashMap<Class<? extends EntityLiving>, RuleSet>();
     private static final BitSet WHITELIST_ONLY_BIOME_IDS = new BitSet();
@@ -136,7 +153,99 @@ public final class ConfiguredMobSpawns {
         }
         if (!ruleSet.allows(world, y, biome)) {
             event.setResult(Event.Result.DENY);
+            return;
         }
+
+        markEventSpawn(event.entityLiving, ruleSet, world, y, biome);
+    }
+
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public void onEntityJoinWorld(EntityJoinWorldEvent event) {
+        if (event == null || event.world == null || event.world.isRemote
+                || !(event.entity instanceof EntityLivingBase)) {
+            return;
+        }
+
+        EntityLivingBase entity = (EntityLivingBase) event.entity;
+        if (entity.getEntityData().getBoolean(EVENT_DESPAWN_MARKER)) {
+            EVENT_DESPAWN_ENTITIES.add(entity);
+        }
+    }
+
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public void onLivingUpdate(LivingEvent.LivingUpdateEvent event) {
+        if (event == null || event.entityLiving == null || event.entityLiving.worldObj == null
+                || event.entityLiving.worldObj.isRemote) {
+            return;
+        }
+
+        EntityLivingBase entity = event.entityLiving;
+        if (!EVENT_DESPAWN_ENTITIES.contains(entity)) {
+            return;
+        }
+
+        NBTTagCompound data = entity.getEntityData();
+        if (!data.getBoolean(EVENT_DESPAWN_MARKER)) {
+            EVENT_DESPAWN_ENTITIES.remove(entity);
+            return;
+        }
+
+        int activeEvents = CelestialFogEventServerEvents.getActiveEventFlags(entity.worldObj);
+        int requiredEvents = data.getInteger(EVENT_DESPAWN_MASK);
+        boolean clearEvent = data.getBoolean(EVENT_DESPAWN_CLEAR);
+        boolean eventStillActive = (requiredEvents != 0 && (requiredEvents & activeEvents) != 0)
+                || clearEvent && activeEvents == 0;
+        if (eventStillActive) {
+            return;
+        }
+
+        if (isTamed(entity)) {
+            clearEventDespawnMarker(data);
+            EVENT_DESPAWN_ENTITIES.remove(entity);
+        } else {
+            EVENT_DESPAWN_ENTITIES.remove(entity);
+            entity.setDead();
+        }
+    }
+
+    private static void markEventSpawn(EntityLivingBase entity, RuleSet ruleSet,
+            World world, int y, BiomeGenBase biome) {
+        int eventMask = ruleSet.getEventDespawnMask(world, y, biome);
+        boolean clearEvent = ruleSet.hasClearEventDespawn(world, y, biome);
+        if (eventMask == 0 && !clearEvent) {
+            return;
+        }
+
+        NBTTagCompound data = entity.getEntityData();
+        data.setBoolean(EVENT_DESPAWN_MARKER, true);
+        data.setInteger(EVENT_DESPAWN_MASK, eventMask);
+        data.setBoolean(EVENT_DESPAWN_CLEAR, clearEvent);
+    }
+
+    private static void clearEventDespawnMarker(NBTTagCompound data) {
+        data.removeTag(EVENT_DESPAWN_MARKER);
+        data.removeTag(EVENT_DESPAWN_MASK);
+        data.removeTag(EVENT_DESPAWN_CLEAR);
+    }
+
+    private static boolean isTamed(EntityLivingBase entity) {
+        if (entity instanceof EntityTameable && ((EntityTameable) entity).isTamed()) {
+            return true;
+        }
+        if (entity instanceof EntityHorse && ((EntityHorse) entity).isTame()) {
+            return true;
+        }
+        if (entity instanceof EntityChester && ((EntityChester) entity).isTamed()) {
+            return true;
+        }
+        if (entity instanceof IEntityOwnable) {
+            IEntityOwnable ownable = (IEntityOwnable) entity;
+            String ownerId = ownable.func_152113_b();
+            return ownable.getOwner() != null || (ownerId != null && !ownerId.isEmpty());
+        }
+        return entity instanceof EntityFamiliar
+                && ((EntityFamiliar) entity).owner != null
+                && !((EntityFamiliar) entity).owner.isEmpty();
     }
 
     public static boolean allowsNaturalSpawn(Class entityClass, World world, int x, int y, int z) {
@@ -508,6 +617,33 @@ public final class ConfiguredMobSpawns {
             return false;
         }
 
+        private int getEventDespawnMask(World world, int y, BiomeGenBase biome) {
+            int dimension = world.provider.dimensionId;
+            int eventMask = 0;
+            for (SpawnRule rule : whitelist) {
+                if (rule.despawnAfterEvent
+                        && rule.matches(dimension, biome)
+                        && rule.conditions.hasEventTrigger()
+                        && rule.conditions.matches(world, y)) {
+                    eventMask |= rule.conditions.eventMask();
+                }
+            }
+            return eventMask;
+        }
+
+        private boolean hasClearEventDespawn(World world, int y, BiomeGenBase biome) {
+            int dimension = world.provider.dimensionId;
+            for (SpawnRule rule : whitelist) {
+                if (rule.despawnAfterEvent
+                        && rule.matches(dimension, biome)
+                        && rule.conditions.clearEvent()
+                        && rule.conditions.matches(world, y)) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
         private boolean allowsBiomeIgnoringDimension(BiomeGenBase biome) {
             for (SpawnRule rule : blacklist) {
                 if (rule.conditions.isUnconditional() && rule.matchesBiome(biome)) {
@@ -529,6 +665,7 @@ public final class ConfiguredMobSpawns {
         private final int weight;
         private final int minGroup;
         private final int maxGroup;
+        private final boolean despawnAfterEvent;
         private final IntSet dimensions;
         private final Set<BiomeDictionary.Type> biomeTypes;
         private final IntSet biomeIds;
@@ -540,6 +677,7 @@ public final class ConfiguredMobSpawns {
                 int weight,
                 int minGroup,
                 int maxGroup,
+                boolean despawnAfterEvent,
                 IntSet dimensions,
                 Set<BiomeDictionary.Type> biomeTypes,
                 IntSet biomeIds,
@@ -551,6 +689,7 @@ public final class ConfiguredMobSpawns {
             this.weight = weight;
             this.minGroup = minGroup;
             this.maxGroup = maxGroup;
+            this.despawnAfterEvent = despawnAfterEvent;
             this.dimensions = dimensions;
             this.biomeTypes = biomeTypes;
             this.biomeIds = biomeIds;
@@ -582,16 +721,18 @@ public final class ConfiguredMobSpawns {
 
             int[] group = parseGroupSize(getPart(parts, 2));
             BiomeSelectorParse biomeSelectors = parseBiomeSelectors(getPart(parts, 5), mobName);
+            SpawnConditions conditions = SpawnConditions.parse(parts);
             return new SpawnRule(
                     mobName,
                     weight,
                     group[0],
                     group[1],
+                    parseBoolean(getPart(parts, 10), conditions.hasEventTrigger()),
                     parseIntegerSet(getPart(parts, 3)),
                     parseBiomeTypeSet(getPart(parts, 4)),
                     biomeSelectors.biomeIds,
                     biomeSelectors.biomeWeights,
-                    SpawnConditions.parse(parts)
+                    conditions
             );
         }
 
@@ -635,6 +776,19 @@ public final class ConfiguredMobSpawns {
             } catch (NumberFormatException ignored) {
                 return fallback;
             }
+        }
+
+        private static boolean parseBoolean(String value, boolean defaultValue) {
+            if (value == null || value.trim().isEmpty()) {
+                return defaultValue;
+            }
+            if ("true".equalsIgnoreCase(value.trim())) {
+                return true;
+            }
+            if ("false".equalsIgnoreCase(value.trim())) {
+                return false;
+            }
+            throw new IllegalArgumentException("Event despawn flag must be true or false: " + value);
         }
 
         private static int[] parseGroupSize(String value) {

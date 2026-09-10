@@ -27,6 +27,7 @@ import net.minecraft.block.Block;
 import net.minecraft.block.material.Material;
 import net.minecraft.entity.DataWatcher;
 import net.minecraft.entity.Entity;
+import net.minecraft.entity.EnumCreatureAttribute;
 import net.minecraft.entity.EntityLiving;
 import net.minecraft.entity.IEntityLivingData;
 import net.minecraft.entity.SharedMonsterAttributes;
@@ -54,6 +55,11 @@ import net.minecraftforge.common.ForgeModContainer;
 
 public class EntityIMZombiePigman extends EntityIMMob implements ICanDig 
 {
+	@Override
+	public EnumCreatureAttribute getCreatureAttribute() {
+		return EnumCreatureAttribute.UNDEAD;
+	}
+
 	private static final int META_CHANGED = 29;
 	private static final int META_TIER = 30;
 	private static final int META_TEXTURE = 31;

@@ -3,8 +3,10 @@ package com.voidsrift.riftflux.mixin.early;
 import com.voidsrift.riftflux.ModConfig;
 import com.voidsrift.riftflux.pets.PetKnockdown;
 import com.voidsrift.riftflux.pets.PetKnockdownCarry;
+import com.voidsrift.riftflux.pets.PetKnockdownCarryAccess;
 import com.voidsrift.riftflux.pets.PetKnockdownRotationAccess;
 import com.voidsrift.riftflux.pets.PetKnockdownTimeout;
+import com.voidsrift.riftflux.pets.PetKnockdownTimeoutAccess;
 import net.minecraft.entity.EntityLiving;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.nbt.NBTTagCompound;
@@ -21,7 +23,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(EntityLivingBase.class)
-public abstract class MixinEntityLivingBase_PetKnockdown implements PetKnockdownRotationAccess {
+public abstract class MixinEntityLivingBase_PetKnockdown
+        implements PetKnockdownRotationAccess, PetKnockdownTimeoutAccess, PetKnockdownCarryAccess {
 
     @Shadow
     protected boolean isJumping;
@@ -42,6 +45,16 @@ public abstract class MixinEntityLivingBase_PetKnockdown implements PetKnockdown
     private double riftflux$knockdownY;
     @Unique
     private double riftflux$knockdownZ;
+    /**
+     * Runtime mirror of the server timeout tag. The old path read EntityData
+     * for every living entity tick, even when no timer existed.
+     */
+    @Unique
+    private boolean riftflux$knockdownTimeoutActive;
+    @Unique
+    private byte riftflux$carryState;
+    @Unique
+    private boolean riftflux$carryStateInitialized;
 
     @Inject(method = "canBeCollidedWith()Z", at = @At("HEAD"), cancellable = true)
     private void riftflux$ignoreCarriedPetHitbox(CallbackInfoReturnable<Boolean> cir) {
@@ -97,8 +110,13 @@ public abstract class MixinEntityLivingBase_PetKnockdown implements PetKnockdown
 
     @Inject(method = "onLivingUpdate()V", at = @At("HEAD"))
     private void riftflux$beginKnockdownTick(CallbackInfo ci) {
-        PetKnockdownTimeout.tick((EntityLivingBase) (Object) this);
-        riftflux$holdKnockedDownPet();
+        EntityLivingBase self = (EntityLivingBase) (Object) this;
+        float health = self.getHealth();
+        if (this.riftflux$knockdownTimeoutActive
+                || (health > 0.0F && health <= PetKnockdown.KNOCKDOWN_HEALTH)) {
+            PetKnockdownTimeout.tick(self);
+        }
+        riftflux$holdKnockedDownPet(health);
     }
 
     @Inject(method = "onLivingUpdate()V", at = @At("RETURN"))
@@ -116,6 +134,19 @@ public abstract class MixinEntityLivingBase_PetKnockdown implements PetKnockdown
 
     private void riftflux$holdKnockedDownPet() {
         EntityLivingBase self = (EntityLivingBase) (Object) this;
+        this.riftflux$holdKnockedDownPet(self.getHealth());
+    }
+
+    @Unique
+    private void riftflux$holdKnockedDownPet(float health) {
+        EntityLivingBase self = (EntityLivingBase) (Object) this;
+        if (health <= 0.0F || health > PetKnockdown.KNOCKDOWN_HEALTH) {
+            if (PetKnockdownCarry.hasState(self)) {
+                PetKnockdownCarry.clearState(self);
+            }
+            this.riftflux$knockdownRotationLocked = false;
+            return;
+        }
         if (!PetKnockdown.isKnockedDown(self)) {
             if (PetKnockdownCarry.hasState(self)) {
                 PetKnockdownCarry.clearState(self);
@@ -241,6 +272,36 @@ public abstract class MixinEntityLivingBase_PetKnockdown implements PetKnockdown
         return this.riftflux$knockdownBodyYaw;
     }
 
+    @Override
+    public boolean riftflux$isKnockdownTimeoutActive() {
+        return this.riftflux$knockdownTimeoutActive;
+    }
+
+    @Override
+    public void riftflux$setKnockdownTimeoutActive(boolean active) {
+        this.riftflux$knockdownTimeoutActive = active;
+    }
+
+    @Override
+    public byte riftflux$getCarryState() {
+        return this.riftflux$carryState;
+    }
+
+    @Override
+    public void riftflux$setCarryState(byte state) {
+        this.riftflux$carryState = state;
+    }
+
+    @Override
+    public boolean riftflux$isCarryStateInitialized() {
+        return this.riftflux$carryStateInitialized;
+    }
+
+    @Override
+    public void riftflux$setCarryStateInitialized(boolean initialized) {
+        this.riftflux$carryStateInitialized = initialized;
+    }
+
     @Inject(method = "writeEntityToNBT(Lnet/minecraft/nbt/NBTTagCompound;)V", at = @At("RETURN"))
     private void riftflux$writeKnockdownAnchor(NBTTagCompound tag, CallbackInfo ci) {
         EntityLivingBase self = (EntityLivingBase) (Object) this;
@@ -263,6 +324,8 @@ public abstract class MixinEntityLivingBase_PetKnockdown implements PetKnockdown
     @Inject(method = "readEntityFromNBT(Lnet/minecraft/nbt/NBTTagCompound;)V", at = @At("RETURN"))
     private void riftflux$readKnockdownAnchor(NBTTagCompound tag, CallbackInfo ci) {
         EntityLivingBase self = (EntityLivingBase) (Object) this;
+        this.riftflux$knockdownTimeoutActive = self.getEntityData()
+                .getBoolean("RiftFluxPetTimeoutActive");
         if (self.getHealth() <= 0.0F
                 || self.getHealth() > PetKnockdown.KNOCKDOWN_HEALTH
                 || !tag.hasKey("RiftFluxKnockdownX")) {

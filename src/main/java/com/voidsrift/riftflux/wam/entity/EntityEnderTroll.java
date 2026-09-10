@@ -27,8 +27,6 @@ import net.minecraft.util.DamageSource;
 import net.minecraft.util.MathHelper;
 import net.minecraft.world.World;
 
-import java.util.List;
-
 public class EntityEnderTroll extends EntityMob {
     private static final String SOUND_ENDER_TROLL = "riftflux:jaxx_idle";
     private static final String SOUND_ENDER_TROLL_HURT = "riftflux:jaxx_hurt";
@@ -88,20 +86,6 @@ public class EntityEnderTroll extends EntityMob {
         super.onLivingUpdate();
         if (attackTimer > 0) {
             attackTimer--;
-        }
-        if (!worldObj.isRemote && ticksExisted % 20 == 0) {
-            EntityLivingBase currentTarget = getAttackTarget();
-            if (currentTarget instanceof EntityPlayer && currentTarget.isEntityAlive()) {
-                return;
-            }
-
-            EntityEnderman nearbyEnderman = findNearestEnderman(24.0D);
-            if (nearbyEnderman != null) {
-                setAttackTarget(nearbyEnderman);
-                setRevengeTarget(nearbyEnderman);
-            } else if (currentTarget == null || !currentTarget.isEntityAlive()) {
-                seekNearbyPortal();
-            }
         }
         if (worldObj.isRemote && motionX * motionX + motionZ * motionZ > 2.5E-7D && rand.nextInt(5) == 0) {
             worldObj.spawnParticle(
@@ -184,66 +168,4 @@ public class EntityEnderTroll extends EntityMob {
                 || worldObj.getBlock(x, y, z) == Blocks.obsidian;
     }
 
-    private EntityEnderman findNearestEnderman(double range) {
-        List<EntityEnderman> nearby = worldObj.getEntitiesWithinAABB(
-                EntityEnderman.class,
-                boundingBox.expand(range, 8.0D, range)
-        );
-        EntityEnderman closest = null;
-        double bestDistance = Double.MAX_VALUE;
-
-        for (EntityEnderman enderman : nearby) {
-            if (enderman == null || !enderman.isEntityAlive()) {
-                continue;
-            }
-
-            double distance = getDistanceSqToEntity(enderman);
-            if (distance < bestDistance) {
-                bestDistance = distance;
-                closest = enderman;
-            }
-        }
-
-        return closest;
-    }
-
-    private void seekNearbyPortal() {
-        if (worldObj.provider.dimensionId == 1) {
-            return;
-        }
-
-        int[] portalPos = findNearestPortalBlock(16, 8);
-        if (portalPos != null) {
-            getNavigator().tryMoveToXYZ(portalPos[0] + 0.5D, portalPos[1], portalPos[2] + 0.5D, 0.23D);
-        }
-    }
-
-    private int[] findNearestPortalBlock(int horizontalRange, int verticalRange) {
-        int centerX = MathHelper.floor_double(posX);
-        int centerY = MathHelper.floor_double(posY);
-        int centerZ = MathHelper.floor_double(posZ);
-        int[] closest = null;
-        double bestDistance = Double.MAX_VALUE;
-
-        for (int x = centerX - horizontalRange; x <= centerX + horizontalRange; x++) {
-            for (int y = centerY - verticalRange; y <= centerY + verticalRange; y++) {
-                for (int z = centerZ - horizontalRange; z <= centerZ + horizontalRange; z++) {
-                    if (worldObj.getBlock(x, y, z) != Blocks.end_portal && worldObj.getBlock(x, y, z) != Blocks.end_portal_frame) {
-                        continue;
-                    }
-
-                    double dx = x + 0.5D - posX;
-                    double dy = y - posY;
-                    double dz = z + 0.5D - posZ;
-                    double distance = dx * dx + dy * dy + dz * dz;
-                    if (distance < bestDistance) {
-                        bestDistance = distance;
-                        closest = new int[]{x, y, z};
-                    }
-                }
-            }
-        }
-
-        return closest;
-    }
 }

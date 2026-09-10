@@ -4,12 +4,12 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * Small LRU for expensive procedural cave voxel models.
+ * Small transient handoff for expensive procedural cave voxel models.
  *
  * Minecraft retains every StructureStart seen by a map generator. Keeping a
  * Table3d on each component therefore leaked voxel graphs with exploration.
- * This cache keeps reuse for neighboring chunk population while bounding
- * retained models globally.
+ * Models are removed as soon as their owning structure starts building, so
+ * completed structures do not retain generated voxel graphs here.
  */
 public final class CaveVoxelCache {
     private static final int MAX_MODELS = 8;
@@ -28,8 +28,8 @@ public final class CaveVoxelCache {
     private CaveVoxelCache() {
     }
 
-    public static synchronized Table3d get(Object owner) {
-        return MODELS.get(owner);
+    public static synchronized Table3d take(Object owner) {
+        return MODELS.remove(owner);
     }
 
     public static synchronized void put(Object owner, Table3d model) {

@@ -8,7 +8,15 @@ import cpw.mods.fml.relauncher.Side;
 import net.minecraft.enchantment.Enchantment;
 import net.minecraft.item.ItemStack;
 import net.minecraft.enchantment.EnchantmentHelper;
+import net.minecraft.item.Item;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.nbt.NBTTagList;
 import net.minecraftforge.common.MinecraftForge;
+import com.voidsrift.riftflux.vortex.item.ItemStarmetalAxe;
+import com.voidsrift.riftflux.vortex.item.ItemStarmetalHoe;
+import com.voidsrift.riftflux.vortex.item.ItemStarmetalPickaxe;
+import com.voidsrift.riftflux.vortex.item.ItemStarmetalSpade;
+import com.voidsrift.riftflux.vortex.item.ItemStarmetalSword;
 
 /** Common registration and stack checks for Star Sparkle. */
 public final class StarSparkleContent {
@@ -46,12 +54,57 @@ public final class StarSparkleContent {
     }
 
     public static int getLevel(ItemStack stack) {
-        return stack == null || starSparkle == null
-                ? 0
-                : EnchantmentHelper.getEnchantmentLevel(starSparkle.effectId, stack);
+        if (stack == null || starSparkle == null) {
+            return 0;
+        }
+        if (isInnateStarmetalTool(stack.getItem())) {
+            return 1;
+        }
+        return EnchantmentHelper.getEnchantmentLevel(starSparkle.effectId, stack);
     }
 
     public static boolean has(ItemStack stack) {
         return getLevel(stack) > 0;
+    }
+
+    public static boolean isInnateStarmetalTool(Item item) {
+        return item instanceof ItemStarmetalSword
+                || item instanceof ItemStarmetalSpade
+                || item instanceof ItemStarmetalPickaxe
+                || item instanceof ItemStarmetalAxe
+                || item instanceof ItemStarmetalHoe;
+    }
+
+    /**
+     * Returns true when Star Sparkle is the only enchantment/effect on this stack.
+     * This covers the intrinsic Starmetal tools as well as ordinary enchanted
+     * stacks, so the effect can keep its overlay without vanilla glint.
+     */
+    public static boolean hasOnlyStarSparkle(ItemStack stack) {
+        if (stack == null || starSparkle == null) {
+            return false;
+        }
+
+        boolean innate = isInnateStarmetalTool(stack.getItem());
+        if (!stack.hasTagCompound()) {
+            return innate;
+        }
+
+        NBTTagCompound tag = stack.getTagCompound();
+        if (!tag.hasKey("ench", 9)) {
+            return innate;
+        }
+
+        NBTTagList enchantments = tag.getTagList("ench", 10);
+        boolean foundStarSparkle = innate;
+        for (int i = 0; i < enchantments.tagCount(); ++i) {
+            NBTTagCompound enchantment = enchantments.getCompoundTagAt(i);
+            if (!enchantment.hasKey("id", 99)
+                    || (enchantment.getShort("id") & 0xFFFF) != starSparkle.effectId) {
+                return false;
+            }
+            foundStarSparkle = true;
+        }
+        return foundStarSparkle;
     }
 }

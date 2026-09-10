@@ -21,6 +21,10 @@ import net.minecraft.util.DamageSource;
 public final class PetKnockdown {
     public static final float KNOCKDOWN_HEALTH = 1.0F;
     private static final ThreadLocal<EntityLivingBase> FORCED_DEATH = new ThreadLocal<EntityLivingBase>();
+    private static String[] cachedBlacklistEntries;
+    private static ConfigResolver.CompiledEntityFilter cachedBlacklistFilter;
+    private static String[] cachedWhitelistEntries;
+    private static ConfigResolver.CompiledEntityFilter cachedWhitelistFilter;
 
     private PetKnockdown() {
     }
@@ -29,12 +33,12 @@ public final class PetKnockdown {
         if (!ModConfig.enablePetKnockdownSystem || entity == null) {
             return false;
         }
-        if (ConfigResolver.matchesConfiguredEntity(entity, ModConfig.petKnockdownMobBlacklist)) {
+        if (matchesConfiguredEntity(entity, ModConfig.petKnockdownMobBlacklist, true)) {
             return false;
         }
 
         if (hasEntries(ModConfig.petKnockdownMobWhitelist)) {
-            return ConfigResolver.matchesConfiguredEntity(entity, ModConfig.petKnockdownMobWhitelist);
+            return matchesConfiguredEntity(entity, ModConfig.petKnockdownMobWhitelist, false);
         }
 
         if (!(entity instanceof IEntityOwnable)) {
@@ -54,9 +58,22 @@ public final class PetKnockdown {
     }
 
     public static boolean isKnockedDown(EntityLivingBase entity) {
-        return isProtectedPet(entity)
-                && entity.getHealth() > 0.0F
-                && entity.getHealth() <= KNOCKDOWN_HEALTH;
+        if (entity == null || !ModConfig.enablePetKnockdownSystem) {
+            return false;
+        }
+        // With no arbitrary-mob whitelist, only ownable entities can ever be
+        // protected. Reject ordinary mobs before touching synchronized health;
+        // this method is queried from several EntityLiving AI hooks.
+        if (!hasEntries(ModConfig.petKnockdownMobWhitelist)
+                && !(entity instanceof IEntityOwnable)) {
+            return false;
+        }
+        // Most living entities are healthy. Reject them before configured
+        // blacklist/whitelist and ownership resolution work.
+        float health = entity.getHealth();
+        return health > 0.0F
+                && health <= KNOCKDOWN_HEALTH
+                && isProtectedPet(entity);
     }
 
     public static boolean isForcingDeath(EntityLivingBase entity) {
@@ -108,5 +125,27 @@ public final class PetKnockdown {
             }
         }
         return false;
+    }
+
+    private static boolean matchesConfiguredEntity(
+            EntityLivingBase entity,
+            String[] entries,
+            boolean blacklist
+    ) {
+        if (entries == null || entries.length == 0) {
+            return false;
+        }
+        if (blacklist) {
+            if (entries != cachedBlacklistEntries) {
+                cachedBlacklistEntries = entries;
+                cachedBlacklistFilter = ConfigResolver.compileEntityFilter(entries);
+            }
+            return cachedBlacklistFilter.matches(entity);
+        }
+        if (entries != cachedWhitelistEntries) {
+            cachedWhitelistEntries = entries;
+            cachedWhitelistFilter = ConfigResolver.compileEntityFilter(entries);
+        }
+        return cachedWhitelistFilter.matches(entity);
     }
 }

@@ -44,10 +44,16 @@ public abstract class MixinChunk_TeleportOwnedPetsOnUnload {
             for (int entityIndex = entityList.size() - 1; entityIndex >= 0; --entityIndex) {
                 Object entry = entityList.get(entityIndex);
                 if (ModConfig.enablePetRosterSystem
-                        && entry instanceof EntityLivingBase
-                        && PetRosterService.isPotentiallyOwnedPet((EntityLivingBase) entry)) {
-                    PetRosterService.captureForChunkUnload((EntityLivingBase) entry);
-                    PetRosterService.releaseLoadedPet((EntityLivingBase) entry);
+                        && entry instanceof EntityLivingBase) {
+                    EntityLivingBase living = (EntityLivingBase) entry;
+                    // Tracked roster pets are already positively identified;
+                    // only fall back to the type/tag probe for entities that
+                    // were not seen by the normal join/tame paths.
+                    if (PetRosterService.getRuntimeEntry(living) != null
+                            || PetRosterService.isPotentiallyOwnedPet(living)) {
+                        PetRosterService.captureForChunkUnload(living);
+                        PetRosterService.releaseLoadedPet(living);
+                    }
                 }
                 if (!ModConfig.teleportOwnedPetsFromUnloadedChunks) {
                     continue;

@@ -10,6 +10,7 @@ import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.common.gameevent.TickEvent;
 import cpw.mods.fml.common.network.FMLNetworkEvent;
+import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.entity.player.EntityPlayer;
@@ -40,6 +41,8 @@ public final class ChatBubblesClient {
     };
 
     private final ArrayList<ChatBubbleMessage> messages = new ArrayList<ChatBubbleMessage>();
+    private final Object2ObjectOpenHashMap<String, ArrayList<ChatBubbleMessage>> messagesByAuthor =
+            new Object2ObjectOpenHashMap<String, ArrayList<ChatBubbleMessage>>();
     private final ArrayList<ChatBubbleMessage> relevantMessages = new ArrayList<ChatBubbleMessage>();
     private final ArrayList<DeferredBubbleRender> deferredBubbleRenders = new ArrayList<DeferredBubbleRender>();
     private final TreeMap<String, ChatParseLine> customParseLines =
@@ -123,7 +126,14 @@ public final class ChatBubblesClient {
         }
 
         String[] messageLines = formatMessage(parsed.text, Math.max(8, ModConfig.chatBubblesMaxLineLength));
-        messages.add(0, new ChatBubbleMessage(parsed.author, messageLines, mc.ingameGUI.getUpdateCounter()));
+        ChatBubbleMessage bubble = new ChatBubbleMessage(parsed.author, messageLines, mc.ingameGUI.getUpdateCounter());
+        messages.add(0, bubble);
+        ArrayList<ChatBubbleMessage> authorMessages = messagesByAuthor.get(parsed.author);
+        if (authorMessages == null) {
+            authorMessages = new ArrayList<ChatBubbleMessage>();
+            messagesByAuthor.put(parsed.author, authorMessages);
+        }
+        authorMessages.add(0, bubble);
     }
 
     @SubscribeEvent
@@ -272,21 +282,28 @@ public final class ChatBubblesClient {
         int lifetime = Math.max(20, ModConfig.chatBubblesMessageLifetimeSeconds * 20);
         while (!messages.isEmpty()
                 && currentTick - messages.get(messages.size() - 1).getUpdateCounterCreated() >= lifetime) {
-            messages.remove(messages.size() - 1);
+            ChatBubbleMessage expired = messages.remove(messages.size() - 1);
+            ArrayList<ChatBubbleMessage> authorMessages = messagesByAuthor.get(expired.getAuthor());
+            if (authorMessages != null) {
+                authorMessages.remove(expired);
+                if (authorMessages.isEmpty()) {
+                    messagesByAuthor.remove(expired.getAuthor());
+                }
+            }
         }
     }
 
     private void populateMessagesByAuthor(String author, List<ChatBubbleMessage> output) {
         output.clear();
-        for (ChatBubbleMessage message : messages) {
-            if (message.getAuthor().equals(author)) {
-                output.add(message);
-            }
+        ArrayList<ChatBubbleMessage> authorMessages = messagesByAuthor.get(author);
+        if (authorMessages != null) {
+            output.addAll(authorMessages);
         }
     }
 
     private void clearTransientClientState() {
         messages.clear();
+        messagesByAuthor.clear();
         relevantMessages.clear();
         deferredBubbleRenders.clear();
         ChatBubbleColorManager.clearClientColors();

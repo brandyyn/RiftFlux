@@ -13,6 +13,7 @@ import net.minecraft.entity.ai.attributes.IAttributeInstance;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.item.ItemStack;
+import net.minecraft.block.material.Material;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.network.play.server.S12PacketEntityVelocity;
 import net.minecraft.potion.Potion;
@@ -22,6 +23,7 @@ import terraWorld.terraArts.Common.Inventory.InventoryArtifacts;
 
 public final class TAUtils {
     private static final String STATE_NBT = "RiftFluxTerraArtsState";
+    private static final String DOUBLE_JUMP_FALL_PROTECTION = "DoubleJumpFallProtection";
     /** Vanilla 1.7.10 jump impulse. Flight must reach this velocity even when reactivated during a fall. */
     private static final double VANILLA_JUMP_MOTION = 0.42D;
     private static final UUID SPEED_UUID = UUID.fromString("cb3f55a3-645c-4f38-c497-9c13a3300013");
@@ -35,6 +37,10 @@ public final class TAUtils {
     private static final UUID DIVING_SPEED_UUID = UUID.fromString("cb3f55a3-645c-4f38-c497-9c13a3300019");
     private static final UUID ARCTIC_SPEED_UUID = UUID.fromString("cb3f55a3-645c-4f38-c497-9c13a330001a");
     private static final UUID LEGACY_SHIELD_UUID = UUID.fromString("cb3f55a3-645c-4f38-c497-9c13a3300012");
+    private static final UUID STONE_STRENGTH_UUID = UUID.fromString("cb3f55a3-645c-4f38-c497-9c13a330001b");
+    private static final String ACCESSORY_ABSORPTION = "AccessoryAbsorption";
+    private static final String ACCESSORY_ABSORPTION_ACTIVE = "AccessoryAbsorptionActive";
+    private static final float SUN_STONE_ABSORPTION = 4.0F;
     private static final Map<UUID, InventoryArtifacts> INVENTORIES = new Object2ObjectOpenHashMap<UUID, InventoryArtifacts>();
     private static final ConcurrentLinkedQueue<Runnable> SERVER_ACTIONS = new ConcurrentLinkedQueue<Runnable>();
     public static InventoryArtifacts clientInventory;
@@ -109,6 +115,7 @@ public final class TAUtils {
     public static void resetGroundState(EntityPlayer player) {
         NBTTagCompound state = state(player);
         state.setBoolean("DoubleJumpUsed", false);
+        state.setBoolean(DOUBLE_JUMP_FALL_PROTECTION, false);
         state.setInteger("FlightTicks", maxFlightTicks(player));
     }
 
@@ -142,7 +149,22 @@ public final class TAUtils {
         player.fallDistance = 0.0F;
         player.isAirBorne = true;
         state.setBoolean("DoubleJumpUsed", true);
+        // The jump starts a fresh fall arc.  Consume this at the landing event
+        // so stale fall distance from before the jump cannot become damage.
+        state.setBoolean(DOUBLE_JUMP_FALL_PROTECTION, true);
         sendVelocity(player);
+        return true;
+    }
+
+    /**
+     * Returns and clears the one landing grace created by a successful double
+     * jump.  Fall handling is event-driven; no per-tick cleanup is required.
+     */
+    public static boolean consumeDoubleJumpFallProtection(EntityPlayer player) {
+        if (player == null || player.worldObj == null) return false;
+        NBTTagCompound state = state(player);
+        if (!state.getBoolean(DOUBLE_JUMP_FALL_PROTECTION)) return false;
+        state.setBoolean(DOUBLE_JUMP_FALL_PROTECTION, false);
         return true;
     }
 
@@ -220,6 +242,80 @@ public final class TAUtils {
                 && state(player).getInteger("SprintTicks") > ModConfig.terraArtsHermesChargeTicks;
     }
 
+    /**
+     * Applies TerraArts' passive combat effects as additive player state.  The
+     * old implementation refreshed vanilla Strength/Absorption potions every
+     * tick, which could replace another mod's effect.  The attack modifier is
+     * deliberately separate from the potion UUID, and absorption is tracked
+     * as only the hearts supplied by the Sun Stone so external absorption is
+     * never removed when the accessory changes.
+     */
+    public static void updateInnateEffects(EntityPlayer player, AccessoryLoadout loadout) {
+        if (player == null || player.worldObj == null || loadout == null) return;
+
+        boolean day = player.worldObj.isDaytime();
+        boolean stoneStrength = loadout.has(AccessoryLoadout.CELESTIAL_STONE)
+                || day && loadout.has(AccessoryLoadout.SUN_STONE)
+                || !day && loadout.has(AccessoryLoadout.MOON_STONE);
+        IAttributeInstance attackDamage = player.getEntityAttribute(SharedMonsterAttributes.attackDamage);
+        setModifier(attackDamage, STONE_STRENGTH_UUID, "TerraArts stone strength", 1.3D, stoneStrength, 2);
+
+        updateAccessoryAbsorption(player, day && loadout.has(AccessoryLoadout.SUN_STONE));
+    }
+
+    /** True while a water-only TerraArts night-vision accessory is equipped. */
+    public static boolean hasInnateNightVision(EntityPlayer player) {
+        if (player == null || player.worldObj == null || !player.isInsideOfMaterial(Material.water)) return false;
+        return getInventory(player).getLoadout().has(AccessoryLoadout.NIGHT_VISION);
+    }
+
+    /** True while a rechargeable lava accessory is actively protecting the player. */
+    public static boolean hasInnateFireResistance(EntityPlayer player) {
+        if (player == null || player.worldObj == null
+                || (!player.isInsideOfMaterial(Material.lava) && !player.isBurning())) return false;
+        AccessoryLoadout loadout = getInventory(player).getLoadout();
+        if (!loadout.has(AccessoryLoadout.LAVA_CHARM) && !loadout.has(AccessoryLoadout.LAVA_WALK)) return false;
+        NBTTagCompound data = state(player);
+        if (!data.hasKey("LavaTicks")) data.setInteger("LavaTicks", ModConfig.terraArtsLavaCharmProtectionTicks);
+        return data.getInteger("LavaTicks") > 0;
+    }
+
+    private static void updateAccessoryAbsorption(EntityPlayer player, boolean active) {
+        NBTTagCompound data = state(player);
+        float current = Math.max(0.0F, player.getAbsorptionAmount());
+        float owned = Math.max(0.0F, data.getFloat(ACCESSORY_ABSORPTION));
+        if (owned > current) owned = current;
+
+        boolean wasActive = data.getBoolean(ACCESSORY_ABSORPTION_ACTIVE);
+        if (active != wasActive) {
+            if (active) {
+                current += SUN_STONE_ABSORPTION;
+                owned += SUN_STONE_ABSORPTION;
+            } else {
+                float remove = Math.min(owned, current);
+                current -= remove;
+                owned -= remove;
+            }
+            data.setBoolean(ACCESSORY_ABSORPTION_ACTIVE, active);
+        }
+
+        data.setFloat(ACCESSORY_ABSORPTION, owned);
+        if (Math.abs(current - player.getAbsorptionAmount()) > 0.001F) {
+            player.setAbsorptionAmount(current);
+        }
+    }
+
+    private static void removeAccessoryAbsorption(EntityPlayer player) {
+        NBTTagCompound data = state(player);
+        float owned = Math.max(0.0F, data.getFloat(ACCESSORY_ABSORPTION));
+        if (owned > 0.0F) {
+            float current = Math.max(0.0F, player.getAbsorptionAmount());
+            player.setAbsorptionAmount(Math.max(0.0F, current - Math.min(owned, current)));
+        }
+        data.setFloat(ACCESSORY_ABSORPTION, 0.0F);
+        data.setBoolean(ACCESSORY_ABSORPTION_ACTIVE, false);
+    }
+
     public static void onInventoryChanged(EntityPlayer player, InventoryArtifacts inventory) {
         AccessoryLoadout loadout = inventory.getLoadout();
         boolean boots = loadout.has(AccessoryLoadout.HERMES_SPEED);
@@ -234,6 +330,7 @@ public final class TAUtils {
         setModifier(movementSpeed, WIND_BRACER_UUID, "TerraArts wind bracer", 0.3D,
                 loadout.has(AccessoryLoadout.WIND_BRACER), 2);
         reconcileKnockback(player, loadout);
+        updateInnateEffects(player, loadout);
 
         int flightTicks = loadout.has(AccessoryLoadout.WINGS)
                 ? ModConfig.terraArtsWingFlightTicks
@@ -268,10 +365,16 @@ public final class TAUtils {
         removeModifier(knockback, KNOCKBACK_UUID);
         removeModifier(knockback, LEGACY_SHIELD_UUID);
 
+        IAttributeInstance attackDamage = player.getEntityAttribute(SharedMonsterAttributes.attackDamage);
+        removeModifier(attackDamage, STONE_STRENGTH_UUID);
+        removeAccessoryAbsorption(player);
+
         NBTTagCompound state = state(player);
         state.setInteger("SprintTicks", 0);
         state.setInteger("FlightTicks", 0);
         state.setBoolean("DoubleJumpUsed", false);
+        state.setBoolean(DOUBLE_JUMP_FALL_PROTECTION, false);
+        state.removeTag("LavaTicks");
     }
 
     private static void removeModifier(IAttributeInstance attribute, UUID id) {
@@ -289,8 +392,9 @@ public final class TAUtils {
     }
 
     private static void setModifier(IAttributeInstance attribute, UUID id, String name, double amount, boolean active, int operation) {
+        if (attribute == null) return;
         AttributeModifier current = attribute.getModifier(id);
-        if (active && current == null) attribute.applyModifier(new AttributeModifier(id, name, amount, operation));
+        if (active && current == null) attribute.applyModifier(new AttributeModifier(id, name, amount, operation).setSaved(false));
         else if (!active && current != null) attribute.removeModifier(current);
     }
 

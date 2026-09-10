@@ -1,8 +1,8 @@
 {
   "parent": "earthworks:block/wall_side",
   "textures": {
-    "top": "earthworks:blocks/wall_jungle",
-    "bottom": "earthworks:blocks/wall_jungle",
+    "top": "blocks/log_jungle",
+    "bottom": "blocks/log_jungle",
     "wall": "blocks/log_jungle"
   }
 }

@@ -34,6 +34,7 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.potion.Potion;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.common.util.EnumHelper;
+import com.voidsrift.riftflux.ModConfig;
 import rpgInventory.handlers.RPGEventHooks;
 import rpgInventory.utils.RpgUtility;
 
@@ -44,9 +45,13 @@ public class RpgDreadAddon {
     public static final String CLASSPALADINSHIELD = "shieldedPaladin";
 
     public static final ItemArmor.ArmorMaterial NECROARMOR =
-            EnumHelper.addArmorMaterial("necromancer", 20, new int[]{2, 5, 1, 1}, 5);
+            EnumHelper.addArmorMaterial("necromancer", 20, new int[]{
+                    ModConfig.rpgInventoryArmorProtection("necro1", 2), ModConfig.rpgInventoryArmorProtection("necro2", 5),
+                    ModConfig.rpgInventoryArmorProtection("necro3", 1), ModConfig.rpgInventoryArmorProtection("necro4", 1)}, 5);
     public static final ItemArmor.ArmorMaterial PALADINARMOR =
-            EnumHelper.addArmorMaterial("paladin", 20, new int[]{4, 7, 2, 1}, 5);
+            EnumHelper.addArmorMaterial("paladin", 20, new int[]{
+                    ModConfig.rpgInventoryArmorProtection("paladin1", 4), ModConfig.rpgInventoryArmorProtection("paladin2", 7),
+                    ModConfig.rpgInventoryArmorProtection("paladin3", 2), ModConfig.rpgInventoryArmorProtection("paladin4", 1)}, 5);
     public static final Item.ToolMaterial NECRO = EnumHelper.addToolMaterial("souls", 0, 1024, 5.0f, 1.0f, 0);
     public static final Item.ToolMaterial PALADIN = EnumHelper.addToolMaterial("steel", 0, 1024, 5.0f, 0.0f, 0);
     public static final SimpleNetworkWrapper SNW = NetworkRegistry.INSTANCE.newSimpleChannel("DreadPacket");

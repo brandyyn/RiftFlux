@@ -15,9 +15,78 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.LinkedHashSet;
+import java.util.concurrent.ConcurrentHashMap;
 
 public final class ConfigResolver {
+    /**
+     * Immutable, allocation-free matcher for a bounded config list. Entity
+     * class identities are cached once; tick paths then compare pre-normalized
+     * strings only.
+     */
+    public static final class CompiledEntityFilter {
+        private final String[] normalizedEntries;
+        // Client renderer and integrated-server tick can query same filter
+        // concurrently. Keep this tiny class cache lock-free at read time.
+        private final ConcurrentHashMap<Class<?>, EntityIdentity> identities =
+                new ConcurrentHashMap<Class<?>, EntityIdentity>();
+
+        private CompiledEntityFilter(String[] entries) {
+            if (entries == null || entries.length == 0) {
+                this.normalizedEntries = new String[0];
+                return;
+            }
+            this.normalizedEntries = new String[entries.length];
+            for (int i = 0; i < entries.length; ++i) {
+                String entry = entries[i];
+                this.normalizedEntries[i] = entry == null
+                        ? ""
+                        : stripKnownEntityPrefixes(normalizeToken(entry));
+            }
+        }
+
+        public boolean matches(Entity entity) {
+            if (entity == null || this.normalizedEntries.length == 0) {
+                return false;
+            }
+            Class<?> entityClass = entity.getClass();
+            EntityIdentity identity = this.identities.get(entityClass);
+            if (identity == null) {
+                identity = new EntityIdentity(entity);
+                EntityIdentity previous = this.identities.putIfAbsent(entityClass, identity);
+                if (previous != null) {
+                    identity = previous;
+                }
+            }
+            for (String configured : this.normalizedEntries) {
+                if (!configured.isEmpty()
+                        && (configured.equals(identity.entityId)
+                        || configured.equals(identity.simpleClassName)
+                        || configured.equals(identity.fullClassName))) {
+                    return true;
+                }
+            }
+            return false;
+        }
+    }
+
+    private static final class EntityIdentity {
+        private final String entityId;
+        private final String simpleClassName;
+        private final String fullClassName;
+
+        private EntityIdentity(Entity entity) {
+            this.entityId = getConfiguredEntityId(entity);
+            this.simpleClassName = stripKnownEntityPrefixes(normalizeToken(
+                    entity.getClass().getSimpleName()));
+            this.fullClassName = normalizeToken(entity.getClass().getName());
+        }
+    }
+
     private ConfigResolver() {
+    }
+
+    public static CompiledEntityFilter compileEntityFilter(String[] entries) {
+        return new CompiledEntityFilter(entries);
     }
 
     public static String normalizeToken(String value) {

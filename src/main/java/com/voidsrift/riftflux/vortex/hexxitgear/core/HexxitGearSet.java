@@ -1,11 +1,15 @@
 package com.voidsrift.riftflux.vortex.hexxitgear.core;
 
+import com.voidsrift.riftflux.ModConfig;
 import com.voidsrift.riftflux.vortex.hexxitgear.item.HexxitGearItems;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.potion.Potion;
 import net.minecraft.potion.PotionEffect;
+import rpgInventory.gui.rpginv.PlayerRpgInventory;
+import addonBasic.RpgBaseAddon;
+import addonArchmage.RpgArchmageAddon;
 
 public enum HexxitGearSet {
     TRIBAL("gui.hexxitgear.set.tribal", "ability.hexxitgear.knockback",
@@ -74,7 +78,15 @@ public enum HexxitGearSet {
     }
 
     public int getActiveTicks() {
-        return activeTicks;
+        int seconds;
+        switch (this) {
+            case TRIBAL: seconds = ModConfig.hexxitGearTribalAbilityDurationSeconds; break;
+            case THIEF: seconds = ModConfig.hexxitGearThiefAbilityDurationSeconds; break;
+            case SCALE: seconds = ModConfig.hexxitGearScaleAbilityDurationSeconds; break;
+            case MAGICIAN: seconds = ModConfig.hexxitGearMagicianAbilityDurationSeconds; break;
+            default: seconds = activeTicks / 20;
+        }
+        return Math.max(0, seconds) * 20;
     }
 
     public int getCooldownTicks() {
@@ -119,10 +131,34 @@ public enum HexxitGearSet {
     }
 
     private boolean matches(EntityPlayer player) {
-        return is(player.getCurrentArmor(3), helmet())
-                && is(player.getCurrentArmor(2), chestplate())
-                && is(player.getCurrentArmor(1), leggings())
-                && is(player.getCurrentArmor(0), boots());
+        int pieces = 0;
+        if (is(player.getCurrentArmor(3), helmet())) pieces++;
+        if (is(player.getCurrentArmor(2), chestplate())) pieces++;
+        if (is(player.getCurrentArmor(1), leggings())) pieces++;
+        if (is(player.getCurrentArmor(0), boots())) pieces++;
+        PlayerRpgInventory inventory = PlayerRpgInventory.get(player);
+        if (inventory != null && is(inventory.getCloak(), cape())) pieces++;
+        if (this == MAGICIAN && inventory != null && isMagicalRpgAccessory(inventory.getShield())) pieces++;
+        return pieces >= 3;
+    }
+
+    private static boolean isMagicalRpgAccessory(ItemStack stack) {
+        return stack != null && (stack.getItem() == RpgBaseAddon.talisman
+                || stack.getItem() == RpgArchmageAddon.archBook);
+    }
+
+    public boolean isEquipped(EntityPlayer player) {
+        return matches(player);
+    }
+
+    private Item cape() {
+        switch (this) {
+            case TRIBAL: return HexxitGearItems.tribalCape;
+            case THIEF: return HexxitGearItems.thiefCape;
+            case SCALE: return HexxitGearItems.scaleCape;
+            case MAGICIAN: return HexxitGearItems.magicCape;
+            default: throw new IllegalStateException(name());
+        }
     }
 
     private Item helmet() {
@@ -170,6 +206,12 @@ public enum HexxitGearSet {
     }
 
     private static void add(EntityPlayer player, Potion potion, int duration, int amplifier) {
+        PotionEffect active = player.getActivePotionEffect(potion);
+        if (active != null
+                && active.getAmplifier() == amplifier
+                && active.getDuration() > Math.max(1, duration / 2)) {
+            return;
+        }
         player.addPotionEffect(new PotionEffect(potion.id, duration, amplifier));
     }
 }

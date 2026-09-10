@@ -5,6 +5,7 @@ import com.voidsrift.riftflux.ferrets.EntityFerret;
 import com.voidsrift.riftflux.ferrets.ItemFerret;
 import com.gtnewhorizon.gtnhlib.eventbus.EventBusSubscriber;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
+import cpw.mods.fml.common.gameevent.TickEvent;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.player.EntityPlayer;
@@ -13,7 +14,6 @@ import net.minecraft.network.play.server.S12PacketEntityVelocity;
 import net.minecraft.network.play.server.S18PacketEntityTeleport;
 import net.minecraft.network.play.server.S1BPacketEntityAttach;
 import net.minecraft.util.MathHelper;
-import net.minecraftforge.event.entity.living.LivingEvent.LivingUpdateEvent;
 import net.minecraftforge.event.entity.player.EntityInteractEvent;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 
@@ -89,18 +89,21 @@ public final class PetKnockdownCarryEvents {
     }
 
     @SubscribeEvent
-    public static void onLivingUpdate(LivingUpdateEvent event) {
-        if (event == null || !(event.entityLiving instanceof EntityPlayer)) {
+    public static void onPlayerTick(TickEvent.PlayerTickEvent event) {
+        if (event == null || event.phase != TickEvent.Phase.END || event.player == null) {
             return;
         }
 
-        EntityPlayer player = (EntityPlayer) event.entityLiving;
+        // This state belongs to players, so listen to the player tick instead
+        // of dispatching a LivingUpdateEvent handler for every mob in the
+        // world. The END phase is after riding/passenger updates.
+        EntityPlayer player = event.player;
         Entity passenger = player.riddenByEntity;
         if (!(passenger instanceof EntityLivingBase)
                 || !PetKnockdownCarry.isCarried((EntityLivingBase) passenger)) {
-            if (!player.worldObj.isRemote) {
-                player.getEntityData().setInteger(PetKnockdownCarry.PLAYER_CARRY_TICKS_TAG, 0);
-            }
+            // The counter is initialized when a new mob is picked up and
+            // cleared when it is thrown. Do not rewrite player NBT every tick
+            // while the player is carrying nothing.
             return;
         }
 

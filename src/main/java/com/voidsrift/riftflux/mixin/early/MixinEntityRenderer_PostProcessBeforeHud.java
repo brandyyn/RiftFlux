@@ -1,6 +1,5 @@
 package com.voidsrift.riftflux.mixin.early;
 
-import com.voidsrift.riftflux.ModConfig;
 import com.voidsrift.riftflux.client.PostProcessRenderer;
 import com.voidsrift.riftflux.client.EntityNameTagBloomExclusion;
 import com.voidsrift.riftflux.client.PetKnockdownTimeoutRenderer;
@@ -39,7 +38,7 @@ public abstract class MixinEntityRenderer_PostProcessBeforeHud {
     )
     private boolean riftflux$renderPostProcessAroundForgeHand(RenderGlobal renderGlobal, float partialTicks, int renderPass) {
         PostProcessRenderer.renderWorldBloomBeforeHand(partialTicks);
-        if (!ModConfig.postProcessBloomAffectsHeldItem) {
+        if (!PostProcessRenderer.bloomAffectsHeldItemForCurrentDimension()) {
             ChatBubblesClient.renderDeferred();
             WorldTooltipClient.renderDeferred();
             BlockHighlightRenderer.renderDeferred();
@@ -69,7 +68,7 @@ public abstract class MixinEntityRenderer_PostProcessBeforeHud {
 
     private void riftflux$renderPostProcessAfterHand(float partialTicks) {
         PostProcessRenderer.prepareBloomExcludedWorldOverlays(partialTicks);
-        if (ModConfig.postProcessBloomAffectsHeldItem) {
+        if (PostProcessRenderer.bloomAffectsHeldItemForCurrentDimension()) {
             ChatBubblesClient.renderDeferred();
             WorldTooltipClient.renderDeferred();
             BlockHighlightRenderer.renderDeferred();

@@ -3,6 +3,7 @@ package assets.levelup;
 import net.minecraft.util.StatCollector;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 
@@ -15,6 +16,8 @@ public final class ClassBonus {
     private static String[] classNames = new String[]{"None"};
     private static String[] classTooltipNames = new String[]{""};
     private static int[] bonusSources = new int[]{0};
+    private static float[][] bonusMultipliers = new float[][]{{1.0F, 1.0F, 1.0F}};
+    private static int[] restrictedSkills = new int[]{0};
     private static int[][] configuredBonuses = new int[1][skillNames.length];
 
     static {
@@ -91,12 +94,16 @@ public final class ClassBonus {
     public static void configureBonuses(String[] profiles) {
         List<String> names = new ArrayList<String>();
         List<String> tooltipNames = new ArrayList<String>();
-        List<Integer> sources = new ArrayList<Integer>();
         List<int[]> bonusesByClass = new ArrayList<int[]>();
+        int[] sources = new int[Byte.MAX_VALUE];
+        float[][] multipliers = new float[Byte.MAX_VALUE][3];
+        int[] restrictions = new int[Byte.MAX_VALUE];
         names.add("None");
         tooltipNames.add("");
-        sources.add(0);
         bonusesByClass.add(new int[skillNames.length]);
+        for (int sourceIndex = 0; sourceIndex < multipliers[0].length; ++sourceIndex) {
+            multipliers[0][sourceIndex] = 1.0F;
+        }
 
         if (profiles != null) {
             for (String profile : profiles) {
@@ -114,6 +121,8 @@ public final class ClassBonus {
                 int[] bonuses = new int[skillNames.length];
                 String tooltipName = "";
                 int classBonusSources = defaultBuiltInBonus(name).getMask();
+                int classIndex = names.size();
+                Arrays.fill(multipliers[classIndex], 1.0F);
                 boolean explicitBonusSources = false;
                 String[] entries = profile.substring(equals + 1).split(",");
                 for (String entry : entries) {
@@ -132,7 +141,13 @@ public final class ClassBonus {
                             classBonusSources = 0;
                             explicitBonusSources = true;
                         }
-                        classBonusSources |= BonusType.parseMask(value);
+                        classBonusSources |= parseBonusSpec(value, multipliers[classIndex]);
+                        continue;
+                    }
+                    if (normalize(key).equals("restrict") || normalize(key).equals("restriction")
+                            || normalize(key).equals("restrictions") || normalize(key).equals("blocked")
+                            || normalize(key).equals("blockedskills")) {
+                        restrictions[classIndex] |= parseRestrictionMask(value);
                         continue;
                     }
                     int skillIndex = findSkillIndex(key);
@@ -146,21 +161,21 @@ public final class ClassBonus {
                 }
                 names.add(name);
                 tooltipNames.add(tooltipName);
-                sources.add(classBonusSources);
+                sources[classIndex] = classBonusSources;
                 bonusesByClass.add(bonuses);
             }
         }
 
         classNames = names.toArray(new String[names.size()]);
         classTooltipNames = tooltipNames.toArray(new String[tooltipNames.size()]);
-        bonusSources = new int[sources.size()];
-        for (int index = 0; index < sources.size(); ++index) {
-            bonusSources[index] = sources.get(index);
-        }
+        bonusSources = Arrays.copyOf(sources, names.size());
+        bonusMultipliers = Arrays.copyOf(multipliers, names.size());
+        restrictedSkills = Arrays.copyOf(restrictions, names.size());
         configuredBonuses = bonusesByClass.toArray(new int[bonusesByClass.size()][]);
     }
 
-    public static void setConfiguredClasses(String[] names, String[] tooltipNames, int[] sources, int[][] values) {
+    public static void setConfiguredClasses(String[] names, String[] tooltipNames, int[] sources,
+                                            float[][] multipliers, int[] restrictions, int[][] values) {
         int count = Math.min(Byte.MAX_VALUE, Math.min(names == null ? 0 : names.length, values == null ? 0 : values.length));
         if (count <= 0) {
             return;
@@ -168,15 +183,29 @@ public final class ClassBonus {
         classNames = new String[count];
         classTooltipNames = new String[count];
         bonusSources = new int[count];
+        bonusMultipliers = new float[count][3];
+        restrictedSkills = new int[count];
         configuredBonuses = new int[count][skillNames.length];
         classNames[0] = "None";
         classTooltipNames[0] = "";
+        Arrays.fill(bonusMultipliers[0], 1.0F);
         for (int classIndex = 1; classIndex < count; ++classIndex) {
             classNames[classIndex] = names[classIndex] == null || names[classIndex].trim().length() == 0 ? "Class " + classIndex : names[classIndex];
             classTooltipNames[classIndex] = tooltipNames != null && classIndex < tooltipNames.length && tooltipNames[classIndex] != null
                     ? tooltipNames[classIndex]
                     : "";
             bonusSources[classIndex] = sources != null && classIndex < sources.length ? sources[classIndex] & BonusType.ALL_MASK : 0;
+            Arrays.fill(bonusMultipliers[classIndex], 1.0F);
+            if (multipliers != null && classIndex < multipliers.length && multipliers[classIndex] != null) {
+                for (int sourceIndex = 0; sourceIndex < bonusMultipliers[classIndex].length
+                        && sourceIndex < multipliers[classIndex].length; ++sourceIndex) {
+                    float multiplier = multipliers[classIndex][sourceIndex];
+                    bonusMultipliers[classIndex][sourceIndex] = Float.isNaN(multiplier) || Float.isInfinite(multiplier)
+                            ? 1.0F : Math.max(0.0F, multiplier);
+                }
+            }
+            restrictedSkills[classIndex] = restrictions != null && classIndex < restrictions.length
+                    ? restrictions[classIndex] : 0;
             if (values[classIndex] == null) {
                 continue;
             }
@@ -261,6 +290,84 @@ public final class ClassBonus {
         return type != null && type != BonusType.NONE && (getBonusSources(classIndex) & type.getMask()) != 0;
     }
 
+    public static float getBonusMultiplier(int classIndex, BonusType type) {
+        if (type == null || type == BonusType.NONE || classIndex < 0 || classIndex >= bonusMultipliers.length) {
+            return 1.0F;
+        }
+        int sourceIndex = type.getIndex();
+        if (sourceIndex < 0 || sourceIndex >= bonusMultipliers[classIndex].length) {
+            return 1.0F;
+        }
+        return bonusMultipliers[classIndex][sourceIndex];
+    }
+
+    public static int getScaledBonusExperience(byte playerClass, BonusType type, int baseExperience) {
+        if (!hasBonusSource(playerClass, type) || baseExperience <= 0) {
+            return 0;
+        }
+        float scaled = baseExperience * getBonusMultiplier(playerClass, type);
+        if (scaled <= 0.0F || Float.isNaN(scaled)) {
+            return 0;
+        }
+        if (scaled >= Integer.MAX_VALUE) {
+            return Integer.MAX_VALUE;
+        }
+        return Math.round(scaled);
+    }
+
+    public static boolean isSkillRestricted(byte playerClass, int skillIndex) {
+        int classIndex = getClassIndex(playerClass);
+        return skillIndex >= 0 && skillIndex < skillNames.length && classIndex < restrictedSkills.length
+                && (restrictedSkills[classIndex] & (1 << skillIndex)) != 0;
+    }
+
+    public static int getRestrictedSkillMask(int classIndex) {
+        return classIndex >= 0 && classIndex < restrictedSkills.length ? restrictedSkills[classIndex] : 0;
+    }
+
+    private static int parseBonusSpec(String value, float[] multipliers) {
+        int sources = 0;
+        if (value == null) {
+            return sources;
+        }
+        for (String token : value.split("\\+")) {
+            String sourceName = token.trim();
+            float multiplier = 1.0F;
+            int star = sourceName.indexOf('*');
+            if (star >= 0) {
+                String multiplierText = sourceName.substring(star + 1).trim();
+                sourceName = sourceName.substring(0, star).trim();
+                try {
+                    multiplier = Float.parseFloat(multiplierText);
+                } catch (NumberFormatException ignored) {
+                    multiplier = 1.0F;
+                }
+            }
+            BonusType type = BonusType.fromName(sourceName);
+            if (type == BonusType.NONE) {
+                continue;
+            }
+            sources |= type.getMask();
+            if (!Float.isNaN(multiplier) && !Float.isInfinite(multiplier)) {
+                multipliers[type.getIndex()] = Math.max(0.0F, multiplier);
+            }
+        }
+        return sources;
+    }
+
+    private static int parseRestrictionMask(String value) {
+        int mask = 0;
+        if (value != null) {
+            for (String skill : value.split("\\+")) {
+                int skillIndex = findSkillIndex(skill);
+                if (skillIndex >= 0) {
+                    mask |= 1 << skillIndex;
+                }
+            }
+        }
+        return mask;
+    }
+
     public static String getLocalizedBonuses(int classIndex) {
         int sources = getBonusSources(classIndex);
         if (sources == 0) {
@@ -275,8 +382,24 @@ public final class ClassBonus {
                 names.append(" + ");
             }
             names.append(StatCollector.translateToLocal(type.sourceLangKey));
+            float multiplier = getBonusMultiplier(classIndex, type);
+            if (multiplier != 1.0F) {
+                names.append(" x").append(formatMultiplier(multiplier));
+            }
         }
         return StatCollector.translateToLocalFormatted("gui.class.bonus.multiple", names.toString());
+    }
+
+    private static String formatMultiplier(float multiplier) {
+        String formatted = String.format(Locale.ROOT, "%.3f", multiplier);
+        int end = formatted.length();
+        while (end > 0 && formatted.charAt(end - 1) == '0') {
+            --end;
+        }
+        if (end > 0 && formatted.charAt(end - 1) == '.') {
+            --end;
+        }
+        return formatted.substring(0, end);
     }
 
     public static int getTotalBonus(byte playerClass) {
@@ -337,24 +460,30 @@ public final class ClassBonus {
     }
 
     public enum BonusType {
-        NONE(0, "gui.class.bonus.none", ""),
-        MINING(1, "gui.class.bonus.mining", "gui.class.bonus.source.mining"),
-        COMBAT(2, "gui.class.bonus.combat", "gui.class.bonus.source.combat"),
-        CRAFTING(4, "gui.class.bonus.crafting", "gui.class.bonus.source.crafting");
+        NONE(0, -1, "gui.class.bonus.none", ""),
+        MINING(1, 0, "gui.class.bonus.mining", "gui.class.bonus.source.mining"),
+        COMBAT(2, 1, "gui.class.bonus.combat", "gui.class.bonus.source.combat"),
+        CRAFTING(4, 2, "gui.class.bonus.crafting", "gui.class.bonus.source.crafting");
 
         private static final int ALL_MASK = MINING.mask | COMBAT.mask | CRAFTING.mask;
         private final int mask;
+        private final int index;
         private final String langKey;
         private final String sourceLangKey;
 
-        BonusType(int mask, String langKey, String sourceLangKey) {
+        BonusType(int mask, int index, String langKey, String sourceLangKey) {
             this.mask = mask;
+            this.index = index;
             this.langKey = langKey;
             this.sourceLangKey = sourceLangKey;
         }
 
         public int getMask() {
             return mask;
+        }
+
+        public int getIndex() {
+            return index;
         }
 
         public String getLocalizedName() {

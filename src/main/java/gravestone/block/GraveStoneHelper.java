@@ -1,5 +1,6 @@
 package gravestone.block;
 
+import com.voidsrift.riftflux.ferrets.EntityFerret;
 import com.voidsrift.riftflux.util.CaseInsensitiveString;
 
 import gravestone.block.enums.EnumGraves;
@@ -398,7 +399,7 @@ public class GraveStoneHelper {
 
    public static void createPetGrave(EntityLivingBase pet, LivingDeathEvent event, long spawnTime) {
       BlockGSGraveStone.EnumGraveType graveType = BlockGSGraveStone.EnumGraveType.PLAYER_GRAVES;
-      if (pet instanceof EntityWolf) {
+      if (pet instanceof EntityFerret || pet instanceof EntityWolf) {
          graveType = BlockGSGraveStone.EnumGraveType.DOGS_GRAVES;
       } else if (pet instanceof EntityOcelot) {
          graveType = BlockGSGraveStone.EnumGraveType.CATS_GRAVES;

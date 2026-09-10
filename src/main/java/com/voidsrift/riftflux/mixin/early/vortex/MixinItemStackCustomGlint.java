@@ -1,4 +1,6 @@
 package com.voidsrift.riftflux.mixin.early.vortex;
+import com.voidsrift.riftflux.vortex.enchantment.StarSparkleContent;
+import com.voidsrift.riftflux.vortex.lib.helper.EnchantHelper;
 import net.minecraft.item.ItemStack;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -16,8 +18,22 @@ public abstract class MixinItemStackCustomGlint {
     private void riftflux$forceGlintWhenCustom(CallbackInfoReturnable<Boolean> cir) {
         try {
             ItemStack self = (ItemStack) (Object) this;
-            if (self.hasTagCompound() && self.getTagCompound().hasKey("customGlint", 3)) {
+            if (EnchantHelper.hasCustomGlint(self)
+                    && (!StarSparkleContent.hasOnlyStarSparkle(self)
+                    || EnchantHelper.hasGlintRune(self))) {
                 cir.setReturnValue(true);
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    @Inject(method = "func_77962_s", at = @At("RETURN"), cancellable = true)
+    private void riftflux$hideInnateStarSparkleGlint(CallbackInfoReturnable<Boolean> cir) {
+        try {
+            ItemStack self = (ItemStack) (Object) this;
+            if (StarSparkleContent.hasOnlyStarSparkle(self)
+                    && !EnchantHelper.hasGlintRune(self)) {
+                cir.setReturnValue(false);
             }
         } catch (Throwable ignored) {
         }

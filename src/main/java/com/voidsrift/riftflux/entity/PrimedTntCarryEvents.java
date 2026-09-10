@@ -89,7 +89,7 @@ public final class PrimedTntCarryEvents {
         EntityPlayer player = (EntityPlayer) event.entityLiving;
         if (!(player.riddenByEntity instanceof EntityTNTPrimed)
                 || !PrimedTntCarry.isCarried((EntityTNTPrimed) player.riddenByEntity)) {
-            if (!player.worldObj.isRemote) {
+            if (!player.worldObj.isRemote && getCarryTicks(player) != 0) {
                 player.getEntityData().setInteger(PrimedTntCarry.PLAYER_CARRY_TICKS_TAG, 0);
             }
             return;

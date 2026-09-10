@@ -4,7 +4,6 @@ import baubles.common.container.InventoryBaubles;
 import baubles.common.lib.PlayerHandler;
 import com.voidsrift.riftflux.ModConfig;
 import com.voidsrift.riftflux.baubles.BaublesInventoryBridge;
-import com.voidsrift.riftflux.rpginventory.RpgInventoryBaubleBridge;
 import net.minecraft.entity.player.EntityPlayer;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -19,6 +18,5 @@ public abstract class MixinPlayerHandler_BaublesInventoryRebind {
         if (ModConfig.baublesSlotsInInventoryEnabled) {
             BaublesInventoryBridge.rebindPlayer(player);
         }
-        RpgInventoryBaubleBridge.migrateMisplacedItems(player);
     }
 }

@@ -7,8 +7,13 @@
  */
 package rpgInventory.item;
 
+import cpw.mods.fml.relauncher.Side;
+import cpw.mods.fml.relauncher.SideOnly;
+import java.util.List;
+import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemSword;
+import net.minecraft.item.ItemStack;
 
 public class ItemRpgSword
 extends ItemSword {
@@ -16,5 +21,9 @@ extends ItemSword {
         super(etm);
         this.maxStackSize = 1;
     }
-}
 
+    @SideOnly(Side.CLIENT)
+    public void addInformation(ItemStack stack, EntityPlayer player, List list, boolean advanced) {
+        RpgInventoryTooltips.addWeaponInformation(list, this);
+    }
+}

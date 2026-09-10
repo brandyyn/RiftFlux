@@ -20,6 +20,7 @@ package terraWorld.terraArts.Utils;
 import cpw.mods.fml.common.FMLLog;
 import cpw.mods.fml.common.IWorldGenerator;
 import java.util.Random;
+import net.minecraft.block.Block;
 import net.minecraft.init.Blocks;
 import net.minecraft.inventory.IInventory;
 import net.minecraft.item.Item;
@@ -31,14 +32,23 @@ import net.minecraft.world.World;
 import net.minecraft.world.chunk.IChunkProvider;
 import net.minecraftforge.common.ChestGenHooks;
 import terraWorld.terraArts.API.TAApi;
-import terraWorld.terraArts.Common.Registry.BlockRegistry;
 import terraWorld.terraArts.Common.Registry.ItemRegistry;
 import terraWorld.terraArts.Common.Tile.TileEntityTAChest;
 import terraWorld.terraArts.Utils.TAConfig;
+import com.voidsrift.riftflux.terramine.TileEntityTerraMineGoldChest;
+import com.voidsrift.riftflux.terramine.TileEntityTerraMineWoodChest;
+import com.voidsrift.riftflux.terramine.TerrariaContent;
+import com.voidsrift.riftflux.terraarts.TerraArtsChestDimensionSettings;
 
 public class TAWorldGen
 implements IWorldGenerator {
     public void generate(Random random, int chunkX, int chunkZ, World world, IChunkProvider chunkGenerator, IChunkProvider chunkProvider) {
+        if (world == null || world.provider == null
+                || !TAConfig.isChestDimensionAllowed(world.provider.dimensionId)) {
+            return;
+        }
+        TerraArtsChestDimensionSettings dimensionSettings =
+                TAConfig.getChestDimensionSettings(world.provider.dimensionId);
         for (int j = 0; j < TAConfig.attemptsToGenerate; ++j) {
             int rarity = 0;
             float floatRarity = random.nextFloat();
@@ -59,27 +69,53 @@ implements IWorldGenerator {
             }
             int x = chunkX * 16 + random.nextInt(16);
             int z = chunkZ * 16 + random.nextInt(16);
-            int y = random.nextInt(128) + 6;
-            if (world.getBlock(x, y, z) == null || !world.getBlock(x, y, z).isOpaqueCube() || world.getBlock(x, y, z).isAir((IBlockAccess)world, x, y, z) || world.getBlock(x, y, z) == Blocks.bedrock || world.getBlock(x, y + 1, z) != null && !world.getBlock(x, y + 1, z).isAir((IBlockAccess)world, x, y + 1, z)) continue;
+            boolean goldChest = rarity >= 3;
+            int minChestY = goldChest
+                    ? (dimensionSettings == null ? TAConfig.goldChestMinY : dimensionSettings.goldMinY)
+                    : (dimensionSettings == null ? TAConfig.woodChestMinY : dimensionSettings.woodMinY);
+            int maxChestY = goldChest
+                    ? (dimensionSettings == null ? TAConfig.goldChestMaxY : dimensionSettings.goldMaxY)
+                    : (dimensionSettings == null ? TAConfig.woodChestMaxY : dimensionSettings.woodMaxY);
+            if (minChestY > maxChestY) {
+                int swap = minChestY;
+                minChestY = maxChestY;
+                maxChestY = swap;
+            }
+            maxChestY = Math.min(maxChestY, world.getActualHeight() - 1);
+            if (maxChestY < minChestY) continue;
+            int chestY = minChestY + random.nextInt(maxChestY - minChestY + 1);
+            int supportY = chestY - 1;
+            Block supportBlock = world.getBlock(x, supportY, z);
+            Block chestSpace = world.getBlock(x, chestY, z);
+            if (supportY < 0 || supportBlock == null || !supportBlock.isOpaqueCube()
+                    || supportBlock.isAir((IBlockAccess)world, x, supportY, z)
+                    || supportBlock == Blocks.bedrock
+                    || chestSpace != null && !chestSpace.isAir((IBlockAccess)world, x, chestY, z)
+                    || goldChest && world.canBlockSeeTheSky(x, chestY, z)) continue;
+            Block chestBlock = TerrariaContent.getTerraArtsChestBlock(rarity);
+            if (chestBlock == null) continue;
             if (TAConfig.showGenerationInformation) {
-                FMLLog.info("[TerraArts] Generated chest at %d,%d,%d rarity=%d roll=%f", x, y, z, rarity, floatRarity);
+                FMLLog.info("[TerraArts] Generated chest at %d,%d,%d rarity=%d roll=%f", x, chestY, z, rarity, floatRarity);
             }
             if (TAConfig.chestsGeneratePlatform) {
                 for (int dx = -1; dx <= 1; ++dx) {
                     for (int dz = -1; dz <= 1; ++dz) {
-                        world.setBlock(x + dx, y, z + dz, Blocks.planks, 0, 3);
+                        world.setBlock(x + dx, supportY, z + dz, Blocks.planks, 0, 3);
                     }
                 }
             }
-            world.setBlock(x, y + 1, z, BlockRegistry.chests[rarity], random.nextInt(4), 2);
-            TileEntityTAChest chest = (TileEntityTAChest)world.getTileEntity(x, y + 1, z);
+            world.setBlock(x, chestY, z, chestBlock, random.nextInt(4), 2);
+            TileEntityTAChest chest = (TileEntityTAChest)world.getTileEntity(x, chestY, z);
             if (chest == null) {
-                chest = new TileEntityTAChest();
+                chest = goldChest ? new TileEntityTerraMineGoldChest() : new TileEntityTerraMineWoodChest();
                 chest.xCoord = x;
-                chest.yCoord = y + 1;
+                chest.yCoord = chestY;
                 chest.zCoord = z;
-                world.setTileEntity(x, y + 1, z, (TileEntity)chest);
+                world.setTileEntity(x, chestY, z, (TileEntity)chest);
             }
+            // The five TerraArts loot tiers remain unchanged even though the
+            // visual block is now one of TerraMine's two chest variants.
+            chest.rarity = rarity;
             Item artID = TAApi.rarityLists[rarity].get(random.nextInt(TAApi.rarityLists[rarity].size()));
             ItemStack artStack = new ItemStack(artID, 1, 0);
             ChestGenHooks info = ChestGenHooks.getInfo((String)"dungeonChest");

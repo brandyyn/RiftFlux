@@ -5,4 +5,8 @@ public interface PetRosterRuntime {
     PetRosterEntry riftflux$getRosterEntry();
 
     void riftflux$setRosterEntry(PetRosterEntry entry);
+
+    long riftflux$getRosterLookupTick();
+
+    void riftflux$setRosterLookupTick(long tick);
 }

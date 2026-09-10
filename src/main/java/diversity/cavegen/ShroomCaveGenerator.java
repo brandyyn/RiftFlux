@@ -125,8 +125,7 @@ implements ICaveGenerator {
     public void generateBlockType(Random random, Table3d blocks, int waterLevel) {
         for (Integer y : blocks.descendingKeySet()) {
             for (Integer x : blocks.rowKeySet(y)) {
-                for (Integer z : blocks.columnKeySet(y)) {
-                    if (!blocks.containsKey(x, y, z)) continue;
+                for (Integer z : blocks.columnKeySet(y, x)) {
                     if (!blocks.containsKey(x, y + 1, z) && blocks.containsKey(x + 1, y - 1, z) && blocks.containsKey(x - 1, y - 1, z) && blocks.containsKey(x, y - 1, z + 1) && blocks.containsKey(x, y - 1, z - 1)) {
                         blocks.put(x, y, z, EnumCubeType.ROOF);
                         continue;

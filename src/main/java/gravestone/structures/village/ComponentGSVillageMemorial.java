@@ -82,6 +82,9 @@ public class ComponentGSVillageMemorial extends Village {
          } else {
             tileEntity.setMemorialContent(random);
          }
+         // Village structure coordinates are local; helper blocks must be
+         // attached to the transformed world position of the memorial.
+         BlockGSMemorial.placeWalls(world, this.getXWithOffset(x, z), this.getYWithOffset(y), this.getZWithOffset(x, z));
       }
 
    }

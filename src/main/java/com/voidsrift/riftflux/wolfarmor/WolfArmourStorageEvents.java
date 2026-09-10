@@ -3,8 +3,6 @@ package com.voidsrift.riftflux.wolfarmor;
 import com.attributestudios.wolfarmor.entity.passive.WolfArmorCarrier;
 import com.attributestudios.wolfarmor.item.ItemWolfArmor;
 import com.voidsrift.riftflux.ModConfig;
-import com.voidsrift.riftflux.ferrets.EntityFerret;
-import com.voidsrift.riftflux.ferrets.ItemFerret;
 import com.voidsrift.riftflux.pets.ItemPetOcarina;
 import com.voidsrift.riftflux.pets.PetKnockdown;
 import com.voidsrift.riftflux.pets.GhostPetEvents;
@@ -32,11 +30,6 @@ public final class WolfArmourStorageEvents {
         EntityWolf wolf = (EntityWolf) event.target;
         EntityPlayer player = event.entityPlayer;
         ItemStack held = player.getHeldItem();
-        if (wolf instanceof EntityFerret
-                && ItemFerret.isPickupInteraction((EntityFerret) wolf, player)) {
-            // Ferret empty-hand pickup owns interaction before wolf armour/storage.
-            return;
-        }
         if (GhostPetEvents.ownsInteraction(wolf, held)) {
             // Cancel here too: this handler shares HIGHEST priority with GhostPetEvents,
             // so registration order must never allow Wolf Armour GUI to win.

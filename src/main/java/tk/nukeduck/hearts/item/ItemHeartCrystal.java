@@ -19,6 +19,7 @@ package tk.nukeduck.hearts.item;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import com.voidsrift.riftflux.riftflux;
 import com.voidsrift.riftflux.vortex.lib.helper.GlintRuneColors;
 import java.util.List;
 import net.minecraft.block.Block;
@@ -112,5 +113,17 @@ extends ItemBlock {
 
     public int getMaxItemUseDuration(ItemStack stack) {
         return 32;
+    }
+
+    @Override
+    public void onUsingTick(ItemStack stack, EntityPlayer player, int count) {
+        if (player.worldObj.isRemote && (count == 1 || count <= 25 && count % 4 == 0)) {
+            riftflux.proxy.spawnColoredHeartEatParticles(
+                    player.worldObj,
+                    player,
+                    stack,
+                    count == 1 ? 16 : 5
+            );
+        }
     }
 }

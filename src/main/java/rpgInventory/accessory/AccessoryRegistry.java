@@ -4,12 +4,15 @@ import com.voidsrift.riftflux.ModConfig;
 import cpw.mods.fml.common.FMLLog;
 import cpw.mods.fml.common.registry.GameRegistry;
 import java.util.IdentityHashMap;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
+import net.minecraft.init.Items;
 import net.minecraft.util.EnumChatFormatting;
+import net.minecraft.util.StatCollector;
 import net.minecraftforge.oredict.OreDictionary;
 import rpgInventory.RpgInventoryMod;
 import rpgInventory.block.te.MoldRecipes;
@@ -21,6 +24,10 @@ public final class AccessoryRegistry {
         SPEED,
         MELEE_DAMAGE,
         RANGED_DAMAGE,
+        SPELL_DAMAGE,
+        DODGE_CHANCE,
+        MANA_REGEN,
+        MANA_COST_REDUCTION,
         HEALING,
         MINING_SPEED,
         DAMAGE_REDUCTION,
@@ -32,6 +39,10 @@ public final class AccessoryRegistry {
         private double speed;
         private double meleeDamage;
         private double rangedDamage;
+        private double spellDamage;
+        private double dodgeChance;
+        private double manaRegen;
+        private double manaCostReduction;
         private double healing;
         private double miningSpeed;
         private double damageReduction;
@@ -43,6 +54,10 @@ public final class AccessoryRegistry {
                 case SPEED: speed += amount; break;
                 case MELEE_DAMAGE: meleeDamage += amount; break;
                 case RANGED_DAMAGE: rangedDamage += amount; break;
+                case SPELL_DAMAGE: spellDamage += amount; break;
+                case DODGE_CHANCE: dodgeChance += amount; break;
+                case MANA_REGEN: manaRegen += amount; break;
+                case MANA_COST_REDUCTION: manaCostReduction += amount; break;
                 case HEALING: healing += amount; break;
                 case MINING_SPEED: miningSpeed += amount; break;
                 case DAMAGE_REDUCTION: damageReduction += amount; break;
@@ -57,6 +72,10 @@ public final class AccessoryRegistry {
                 case SPEED: return speed;
                 case MELEE_DAMAGE: return meleeDamage;
                 case RANGED_DAMAGE: return rangedDamage;
+                case SPELL_DAMAGE: return spellDamage;
+                case DODGE_CHANCE: return dodgeChance;
+                case MANA_REGEN: return manaRegen;
+                case MANA_COST_REDUCTION: return manaCostReduction;
                 case HEALING: return healing;
                 case MINING_SPEED: return miningSpeed;
                 case DAMAGE_REDUCTION: return damageReduction;
@@ -68,7 +87,7 @@ public final class AccessoryRegistry {
     }
 
     private static final Map<Item, Effects> EFFECTS = new IdentityHashMap<Item, Effects>();
-    private static final Map<Item, String> ALIAS_BY_ITEM = new IdentityHashMap<Item, String>();
+    private static final Map<String, Item> ITEM_BY_ALIAS = new HashMap<String, Item>();
     private static boolean initialized;
 
     private AccessoryRegistry() {
@@ -76,10 +95,12 @@ public final class AccessoryRegistry {
 
     public static void bootstrap() {
         EFFECTS.clear();
-        ALIAS_BY_ITEM.clear();
+        ITEM_BY_ALIAS.clear();
         registerAliases();
         MoldRecipes.clear();
-        loadRecipes(ModConfig.rpgInventoryAccessoryForgeRecipes);
+        if (!ModConfig.rpgInventoryDisableMoldRecipes) {
+            loadRecipes(ModConfig.rpgInventoryAccessoryForgeRecipes);
+        }
         loadEffects(ModConfig.rpgInventoryAccessoryEffects);
         initialized = true;
     }
@@ -100,6 +121,10 @@ public final class AccessoryRegistry {
         if (stack == null) {
             return;
         }
+        String setTooltipKey = getSetTooltipKey(stack.getItem());
+        if (setTooltipKey != null) {
+            list.add(EnumChatFormatting.BLUE + StatCollector.translateToLocal(setTooltipKey));
+        }
         Effects effects = EFFECTS.get(stack.getItem());
         if (effects == null) {
             return;
@@ -107,6 +132,10 @@ public final class AccessoryRegistry {
         addPositive(list, effects.speed, "% Movement Speed");
         addPositive(list, effects.meleeDamage, " Melee Damage");
         addPositive(list, effects.rangedDamage, " Ranged Damage");
+        addPositive(list, effects.spellDamage, " Spell Damage");
+        addPositive(list, effects.dodgeChance, "% Dodge Chance");
+        addPositive(list, effects.manaRegen, "% Mana Regeneration");
+        addPositive(list, effects.manaCostReduction, "% Cheaper Mana Usage");
         addPositive(list, effects.healing, "% Healing Speed");
         addPositive(list, effects.miningSpeed, "% Mining Speed");
         if (effects.damageReduction > 0.0D) {
@@ -118,6 +147,43 @@ public final class AccessoryRegistry {
         if (effects.cleanse > 0.0D) {
             list.add(EnumChatFormatting.BLUE + "Dispels Negative Effects");
         }
+    }
+
+    /** Returns the localized set label for a jewelry item, if it belongs to a set. */
+    private static String getSetTooltipKey(Item item) {
+        if (item == RpgInventoryMod.ringgold || item == RpgInventoryMod.neckgold
+                || item == RpgInventoryMod.glovesbutter) {
+            return "tooltip.rpginventory.accessory.set.hermes";
+        }
+        if (item == RpgInventoryMod.ringdia || item == RpgInventoryMod.neckdia
+                || item == RpgInventoryMod.glovesdia) {
+            return "tooltip.rpginventory.accessory.set.sovereign";
+        }
+        if (item == RpgInventoryMod.ringlap || item == RpgInventoryMod.necklap
+                || item == RpgInventoryMod.gloveslap) {
+            return "tooltip.rpginventory.accessory.set.strength";
+        }
+        if (item == RpgInventoryMod.ringem || item == RpgInventoryMod.neckem
+                || item == RpgInventoryMod.glovesem) {
+            return "tooltip.rpginventory.accessory.set.verdant";
+        }
+        if (item == RpgInventoryMod.ringpurple || item == RpgInventoryMod.neckpurple
+                || item == RpgInventoryMod.glovespurple) {
+            return "tooltip.rpginventory.accessory.set.amethyst";
+        }
+        if (item == RpgInventoryMod.ringspell || item == RpgInventoryMod.neckspell
+                || item == RpgInventoryMod.glovesspell) {
+            return "tooltip.rpginventory.accessory.set.spellcaster";
+        }
+        if (item == RpgInventoryMod.ringopalescent || item == RpgInventoryMod.neckopalescent
+                || item == RpgInventoryMod.glovesopalescent) {
+            return "tooltip.rpginventory.accessory.set.opalescent";
+        }
+        if (item == RpgInventoryMod.ringradiant || item == RpgInventoryMod.neckradiant
+                || item == RpgInventoryMod.glovesradiant) {
+            return "tooltip.rpginventory.accessory.set.radiant";
+        }
+        return null;
     }
 
     private static void addPositive(List list, double amount, String label) {
@@ -157,8 +223,20 @@ public final class AccessoryRegistry {
                 warn("recipe", entry);
                 continue;
             }
+            // Amethyst accessories use Et Futurum's amethyst shard. Never
+            // silently fall back to the old fire-charge ranged recipe.
+            if (isAmethystAccessory(output) && ingredient.getItem() == Items.fire_charge) {
+                continue;
+            }
             MoldRecipes.addRecipe(mold, ingredient, catalyst, output);
         }
+    }
+
+    private static boolean isAmethystAccessory(ItemStack stack) {
+        Item item = stack.getItem();
+        return item == RpgInventoryMod.ringpurple
+                || item == RpgInventoryMod.neckpurple
+                || item == RpgInventoryMod.glovespurple;
     }
 
     private static void loadEffects(String[] entries) {
@@ -207,27 +285,61 @@ public final class AccessoryRegistry {
     private static void registerAliases() {
         alias("ring", RpgInventoryMod.ringmold);
         alias("necklace", RpgInventoryMod.colmold);
+        alias("amulet", RpgInventoryMod.colmold);
         alias("gloves", RpgInventoryMod.wantmold);
+        alias("gauntlets", RpgInventoryMod.wantmold);
+        alias("hermes_ring", RpgInventoryMod.ringgold);
+        alias("hermes_necklace", RpgInventoryMod.neckgold);
+        alias("hermes_gloves", RpgInventoryMod.glovesbutter);
+        alias("hermes_amulet", RpgInventoryMod.neckgold);
+        alias("hermes_gauntlets", RpgInventoryMod.glovesbutter);
         alias("speed_ring", RpgInventoryMod.ringgold);
         alias("speed_necklace", RpgInventoryMod.neckgold);
         alias("speed_gloves", RpgInventoryMod.glovesbutter);
+        alias("sovereign_ring", RpgInventoryMod.ringdia);
+        alias("sovereign_necklace", RpgInventoryMod.neckdia);
+        alias("sovereign_gloves", RpgInventoryMod.glovesdia);
+        alias("sovereign_amulet", RpgInventoryMod.neckdia);
+        alias("sovereign_gauntlets", RpgInventoryMod.glovesdia);
         alias("healing_ring", RpgInventoryMod.ringdia);
         alias("healing_necklace", RpgInventoryMod.neckdia);
         alias("healing_gloves", RpgInventoryMod.glovesdia);
         alias("strength_ring", RpgInventoryMod.ringlap);
         alias("strength_necklace", RpgInventoryMod.necklap);
         alias("strength_gloves", RpgInventoryMod.gloveslap);
+        alias("verdant_ring", RpgInventoryMod.ringem);
+        alias("verdant_necklace", RpgInventoryMod.neckem);
+        alias("verdant_gloves", RpgInventoryMod.glovesem);
+        alias("verdant_amulet", RpgInventoryMod.neckem);
+        alias("verdant_gauntlets", RpgInventoryMod.glovesem);
         alias("emerald_ring", RpgInventoryMod.ringem);
         alias("emerald_necklace", RpgInventoryMod.neckem);
         alias("emerald_gloves", RpgInventoryMod.glovesem);
         alias("ranged_ring", RpgInventoryMod.ringpurple);
         alias("ranged_necklace", RpgInventoryMod.neckpurple);
         alias("ranged_gloves", RpgInventoryMod.glovespurple);
+        alias("amethyst_ring", RpgInventoryMod.ringpurple);
+        alias("amethyst_amulet", RpgInventoryMod.neckpurple);
+        alias("amethyst_gauntlets", RpgInventoryMod.glovespurple);
+        alias("amethyst_necklace", RpgInventoryMod.neckpurple);
+        alias("amethyst_gloves", RpgInventoryMod.glovespurple);
+        alias("spell_ring", RpgInventoryMod.ringspell);
+        alias("spell_necklace", RpgInventoryMod.neckspell);
+        alias("spell_gloves", RpgInventoryMod.glovesspell);
+        alias("spellcaster_ring", RpgInventoryMod.ringspell);
+        alias("spellcaster_amulet", RpgInventoryMod.neckspell);
+        alias("spellcaster_gauntlets", RpgInventoryMod.glovesspell);
+        alias("opalescent_ring", RpgInventoryMod.ringopalescent);
+        alias("opalescent_amulet", RpgInventoryMod.neckopalescent);
+        alias("opalescent_gauntlets", RpgInventoryMod.glovesopalescent);
+        alias("radiant_ring", RpgInventoryMod.ringradiant);
+        alias("radiant_amulet", RpgInventoryMod.neckradiant);
+        alias("radiant_gauntlets", RpgInventoryMod.glovesradiant);
     }
 
     private static void alias(String name, Item item) {
         if (item != null) {
-            ALIAS_BY_ITEM.put(item, name);
+            ITEM_BY_ALIAS.put(name.toLowerCase(Locale.ROOT), item);
         }
     }
 
@@ -240,10 +352,9 @@ public final class AccessoryRegistry {
             return null;
         }
         String spec = raw.trim();
-        for (Map.Entry<Item, String> entry : ALIAS_BY_ITEM.entrySet()) {
-            if (entry.getValue().equalsIgnoreCase(spec)) {
-                return new ItemStack(entry.getKey());
-            }
+        Item alias = ITEM_BY_ALIAS.get(spec.toLowerCase(Locale.ROOT));
+        if (alias != null) {
+            return new ItemStack(alias);
         }
         if ("worldexplorer:raregem".equalsIgnoreCase(spec) && WorldExplorerItems.raregem != null) {
             return new ItemStack(WorldExplorerItems.raregem);

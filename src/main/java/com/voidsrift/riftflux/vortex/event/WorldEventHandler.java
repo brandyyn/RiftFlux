@@ -183,7 +183,7 @@ public class WorldEventHandler {
     }
 
     private boolean canUnload(WorldServer world) {
-        ImmutableSetMultimap<?, ?> persistentChunks = ForgeChunkManager.getPersistentChunksFor(world);
+        ImmutableSetMultimap<?, ?> persistentChunks = world.getPersistentChunks();
         if (persistentChunks != null && !persistentChunks.isEmpty()) {
             return false;
         }

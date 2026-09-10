@@ -5,6 +5,7 @@ import addonBasic.RpgBaseAddon;
 import addonDread.RpgDreadAddon;
 import addonMasters.RpgMastersAddon;
 import com.voidsrift.riftflux.ModConfig;
+import com.voidsrift.riftflux.vortex.hexxitgear.item.HexxitGearItems;
 import cpw.mods.fml.common.FMLLog;
 import it.unimi.dsi.fastutil.objects.Object2DoubleOpenHashMap;
 import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
@@ -35,19 +36,24 @@ public final class RpgItemTuning {
         loadInts(ModConfig.rpgInventoryEquipmentDurabilities, DURABILITIES, "durability");
         loadDoubles(ModConfig.rpgInventoryItemDamageAmounts, DAMAGES, "damage");
         apply(RpgInventoryMod.instance == null ? null : RpgInventoryMod.instance.allItems);
-        apply(new Item[]{RpgBaseAddon.elfbow, RpgBaseAddon.hammer, RpgBaseAddon.soulSphere,
-                RpgBaseAddon.lunarStaff, RpgBaseAddon.berserkerShield, RpgBaseAddon.archerShield,
+        apply(new Item[]{RpgBaseAddon.elfbow, RpgBaseAddon.hammer, RpgBaseAddon.berserkerShield, RpgBaseAddon.archerShield,
                 RpgBaseAddon.talisman, RpgBaseAddon.alchemisthood, RpgBaseAddon.alchemistgown,
                 RpgBaseAddon.alchemistpants, RpgBaseAddon.alchemistboots, RpgBaseAddon.archerhood,
                 RpgBaseAddon.archerchest, RpgBaseAddon.archerpants, RpgBaseAddon.archerboots,
                 RpgBaseAddon.berserkerHood, RpgBaseAddon.berserkerChest, RpgBaseAddon.berserkerLegs,
                 RpgBaseAddon.berserkerBoots});
-        apply(new Item[]{RpgArchmageAddon.archBook, RpgArchmageAddon.fireStaff, RpgArchmageAddon.frostStaff,
-                RpgArchmageAddon.earthStaff, RpgArchmageAddon.windStaff, RpgArchmageAddon.ultimateStaff,
-                RpgArchmageAddon.archmageHood, RpgArchmageAddon.archmageChest,
+        apply(new Item[]{RpgArchmageAddon.archBook, RpgArchmageAddon.archmageHood, RpgArchmageAddon.archmageChest,
                 RpgArchmageAddon.archmageLegs, RpgArchmageAddon.archMageBoots});
         apply(RpgDreadAddon.allItems);
         apply(RpgMastersAddon.allItems);
+        apply(new Item[]{HexxitGearItems.tribalHelmet, HexxitGearItems.tribalChest,
+                HexxitGearItems.tribalLeggings, HexxitGearItems.tribalBoots,
+                HexxitGearItems.thiefHelmet, HexxitGearItems.thiefChest,
+                HexxitGearItems.thiefLeggings, HexxitGearItems.thiefBoots,
+                HexxitGearItems.scaleHelmet, HexxitGearItems.scaleChest,
+                HexxitGearItems.scaleLeggings, HexxitGearItems.scaleBoots,
+                HexxitGearItems.magicHelmet, HexxitGearItems.magicChest,
+                HexxitGearItems.magicLeggings, HexxitGearItems.magicBoots});
         apply(new Item[]{RpgVanillaShields.shieldWood, RpgVanillaShields.shieldIron,
                 RpgVanillaShields.shieldGold, RpgVanillaShields.shieldDiamond});
     }
@@ -84,10 +90,6 @@ public final class RpgItemTuning {
     private static double defaultDamage(String alias) {
         if ("elmBow".equals(alias)) return 3.0D;
         if ("rageBreaker".equals(alias)) return 6.0D;
-        if ("soulsphere".equals(alias)) return 1.0D;
-        if ("lunarStaff".equals(alias)) return 4.0D;
-        if ("staffFire".equals(alias) || "staffIce".equals(alias) || "staffEarth".equals(alias)
-                || "staffWind".equals(alias) || "staffElemental".equals(alias)) return 4.0D;
         if ("paladinPride".equals(alias)) return 4.0D;
         if ("Skull".equals(alias)) return 5.0D;
         if ("forestAxe".equals(alias)) return 7.0D;

@@ -20,6 +20,7 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.util.MathHelper;
+import net.minecraft.world.IBlockAccess;
 import net.minecraft.world.World;
 
 public class BlockGSPileOfBones extends BlockContainer {
@@ -40,6 +41,25 @@ public class BlockGSPileOfBones extends BlockContainer {
 
    public AxisAlignedBB getCollisionBoundingBoxFromPool(World world, int x, int y, int z) {
       return null;
+   }
+
+   /**
+    * The skull variant renders above the thin bone pile. Keep the selectable
+    * bounds aligned with the rendered model instead of leaving the raytrace
+    * volume at the constructor's 0.2-block height.
+    */
+   public void setBlockBoundsBasedOnState(IBlockAccess access, int x, int y, int z) {
+      if (access.getBlockMetadata(x, y, z) != 0) {
+         this.setBlockBounds(0.12F, 0.0F, 0.12F, 0.88F, 0.5F, 0.88F);
+      } else {
+         this.setBlockBounds(0.1F, 0.0F, 0.1F, 0.9F, 0.3F, 0.9F);
+      }
+   }
+
+   @SideOnly(Side.CLIENT)
+   public AxisAlignedBB getSelectedBoundingBoxFromPool(World world, int x, int y, int z) {
+      this.setBlockBoundsBasedOnState(world, x, y, z);
+      return super.getSelectedBoundingBoxFromPool(world, x, y, z);
    }
 
    public boolean isOpaqueCube() {

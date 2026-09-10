@@ -1,12 +1,15 @@
 package com.voidsrift.riftflux.pets;
 
-import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
-import java.util.HashMap;
 import java.util.Map;
 import java.util.WeakHashMap;
+import it.unimi.dsi.fastutil.objects.Object2LongMap;
+import it.unimi.dsi.fastutil.objects.Object2LongOpenHashMap;
+import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
+import it.unimi.dsi.fastutil.objects.ObjectArrayList;
+import it.unimi.dsi.fastutil.objects.ObjectIterator;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
 import net.minecraft.server.MinecraftServer;
@@ -18,11 +21,16 @@ public final class PetRosterData extends WorldSavedData {
     private static final String DATA_NAME = "riftflux_pet_roster";
     /** Main-thread cache; WorldSavedData is stable for each server world lifetime. */
     private static final Map<World, PetRosterData> CACHE = new WeakHashMap<World, PetRosterData>();
-    private final Map<UUID, PetRosterEntry> pets = new HashMap<UUID, PetRosterEntry>();
+    private final Object2ObjectOpenHashMap<UUID, PetRosterEntry> pets =
+            new Object2ObjectOpenHashMap<UUID, PetRosterEntry>();
+    /** Shared owner cooldowns when per-pet cooldown mode is disabled. */
+    private final Object2LongOpenHashMap<UUID> globalTeleportCooldowns =
+            new Object2LongOpenHashMap<UUID>();
     private long nextTameOrder = 1L;
 
     public PetRosterData(String name) {
         super(name);
+        this.globalTeleportCooldowns.defaultReturnValue(Long.MIN_VALUE);
     }
 
     public static PetRosterData get(World context) {
@@ -65,6 +73,22 @@ public final class PetRosterData extends WorldSavedData {
         }
     }
 
+    public long getGlobalTeleportCooldown(UUID ownerUuid) {
+        return ownerUuid == null ? Long.MIN_VALUE : this.globalTeleportCooldowns.getLong(ownerUuid);
+    }
+
+    public void setGlobalTeleportCooldown(UUID ownerUuid, long until) {
+        if (ownerUuid == null) {
+            return;
+        }
+        if (until <= Long.MIN_VALUE) {
+            this.globalTeleportCooldowns.removeLong(ownerUuid);
+        } else {
+            this.globalTeleportCooldowns.put(ownerUuid, until);
+        }
+        this.markDirty();
+    }
+
     public Collection<PetRosterEntry> values() {
         return this.pets.values();
     }
@@ -74,7 +98,7 @@ public final class PetRosterData extends WorldSavedData {
     }
 
     public List<PetRosterEntry> getForOwner(UUID ownerUuid) {
-        List<PetRosterEntry> result = new ArrayList<PetRosterEntry>();
+        List<PetRosterEntry> result = new ObjectArrayList<PetRosterEntry>();
         if (ownerUuid == null) {
             return result;
         }
@@ -89,6 +113,15 @@ public final class PetRosterData extends WorldSavedData {
     @Override
     public void readFromNBT(NBTTagCompound tag) {
         this.pets.clear();
+        this.globalTeleportCooldowns.clear();
+        NBTTagList cooldowns = tag.getTagList("GlobalTeleportCooldowns", 10);
+        for (int i = 0; i < cooldowns.tagCount(); ++i) {
+            NBTTagCompound cooldown = cooldowns.getCompoundTagAt(i);
+            if (cooldown.hasKey("OwnerMost") && cooldown.hasKey("OwnerLeast") && cooldown.hasKey("Until")) {
+                UUID ownerUuid = new UUID(cooldown.getLong("OwnerMost"), cooldown.getLong("OwnerLeast"));
+                this.globalTeleportCooldowns.put(ownerUuid, cooldown.getLong("Until"));
+            }
+        }
         this.nextTameOrder = Math.max(1L, tag.getLong("NextTameOrder"));
         boolean assignedMissingOrder = false;
         NBTTagList list = tag.getTagList("Pets", 10);
@@ -117,5 +150,18 @@ public final class PetRosterData extends WorldSavedData {
         }
         tag.setTag("Pets", list);
         tag.setLong("NextTameOrder", this.nextTameOrder);
+        NBTTagList cooldowns = new NBTTagList();
+        ObjectIterator<Object2LongMap.Entry<UUID>> iterator =
+                this.globalTeleportCooldowns.object2LongEntrySet().fastIterator();
+        while (iterator.hasNext()) {
+            Object2LongMap.Entry<UUID> entry = iterator.next();
+            NBTTagCompound cooldown = new NBTTagCompound();
+            UUID ownerUuid = entry.getKey();
+            cooldown.setLong("OwnerMost", ownerUuid.getMostSignificantBits());
+            cooldown.setLong("OwnerLeast", ownerUuid.getLeastSignificantBits());
+            cooldown.setLong("Until", entry.getLongValue());
+            cooldowns.appendTag(cooldown);
+        }
+        tag.setTag("GlobalTeleportCooldowns", cooldowns);
     }
 }

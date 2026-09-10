@@ -53,6 +53,7 @@ public class EntityBlackWidow extends EntitySpider implements IEntitySyncData {
     private int ambushTargetY = Integer.MIN_VALUE;
     private int ambushTargetZ = Integer.MIN_VALUE;
     private int ambushRepathCooldown = 0;
+    private int ambushSearchCooldown = 0;
     private int chaseRepathCooldown = 0;
     private int orbitTicks = 0;
     private int orbitDirection = 1;
@@ -232,11 +233,19 @@ public class EntityBlackWidow extends EntitySpider implements IEntitySyncData {
         if (ambushRepathCooldown > 0) {
             ambushRepathCooldown--;
         }
+        if (ambushSearchCooldown > 0) {
+            ambushSearchCooldown--;
+        }
 
         if (!hasValidAmbushTarget()) {
-            if (!findAmbushPerch()) {
+            if (ambushSearchCooldown > 0) {
                 return;
             }
+            if (!findAmbushPerch()) {
+                ambushSearchCooldown = 20;
+                return;
+            }
+            ambushSearchCooldown = 20;
         }
 
         double targetX = ambushTargetX + 0.5D;
@@ -328,6 +337,7 @@ public class EntityBlackWidow extends EntitySpider implements IEntitySyncData {
         ambushTargetY = Integer.MIN_VALUE;
         ambushTargetZ = Integer.MIN_VALUE;
         ambushRepathCooldown = 0;
+        ambushSearchCooldown = 0;
     }
 
     private boolean isOpenPerch(int x, int y, int z) {

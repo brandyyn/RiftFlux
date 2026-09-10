@@ -25,6 +25,14 @@ public abstract class MixinInventoryBaubles_UniversalSlotOnly {
         String slotType = baubles.api.expanded.BaubleExpandedSlots.getSlotType(slot);
         if (BaubleSlotCompatibility.isItemValidForSlot(stack, player, slotType)) {
             cir.setReturnValue(true);
+            return;
+        }
+        // The legacy Baubles check below only knows the old amulet/ring
+        // enum.  RPGInventory items expose those enums for old API callers,
+        // but their actual storage is the dedicated gem_* family.  Stop the
+        // legacy path from accepting them in a non-gem slot.
+        if (stack != null && stack.getItem() instanceof rpgInventory.item.armor.ItemRpgInvArmor) {
+            cir.setReturnValue(false);
         }
     }
 

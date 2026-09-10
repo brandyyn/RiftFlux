@@ -13,9 +13,11 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import com.voidsrift.riftflux.vortex.item.ModItems;
 import com.voidsrift.riftflux.vortex.item.ItemRucksack;
+import com.voidsrift.riftflux.vortex.enchantment.StarSparkleContent;
 
 public class EnchantHelper {
    public static final String CUSTOM_GLINT_TAG = "customGlint";
+   public static final String CUSTOM_GLINT_RUNE_TAG = "customGlintRune";
    private static final int RANDOM_GLINT_COLOR_COUNT = 16;
 
    public static boolean canEnchantAtTable(ItemStack itemStack, Enchantment enchantment) {
@@ -28,6 +30,11 @@ public class EnchantHelper {
 
    public static boolean hasCustomGlint(ItemStack itemStack) {
       return itemStack != null && itemStack.hasTagCompound() && itemStack.getTagCompound().hasKey(CUSTOM_GLINT_TAG, 3);
+   }
+
+   public static boolean hasGlintRune(ItemStack itemStack) {
+      return itemStack != null && itemStack.hasTagCompound()
+              && itemStack.getTagCompound().getBoolean(CUSTOM_GLINT_RUNE_TAG);
    }
 
    public static boolean hasStoredEnchantments(ItemStack itemStack) {
@@ -45,7 +52,8 @@ public class EnchantHelper {
    }
 
    public static void maybeApplyRandomGlint(ItemStack itemStack, Random random) {
-      if (!ModConfig.randomizeEnchantedGlintColors || !isRandomGlintEligible(itemStack) || hasCustomGlint(itemStack)) {
+      if (!ModConfig.randomizeEnchantedGlintColors || !isRandomGlintEligible(itemStack)
+              || hasCustomGlint(itemStack) || StarSparkleContent.hasOnlyStarSparkle(itemStack)) {
          return;
       }
 

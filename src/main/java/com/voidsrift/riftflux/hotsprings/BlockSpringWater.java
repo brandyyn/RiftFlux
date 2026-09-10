@@ -10,6 +10,7 @@ import net.minecraft.block.material.Material;
 import net.minecraft.client.renderer.texture.IIconRegister;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLivingBase;
+import net.minecraft.potion.Potion;
 import net.minecraft.potion.PotionEffect;
 import net.minecraft.util.IIcon;
 import net.minecraft.world.IBlockAccess;
@@ -47,6 +48,13 @@ public final class BlockSpringWater extends BlockFluidClassic {
             EntityLivingBase living = (EntityLivingBase) entity;
             List<PotionEffect> effects = getConfiguredEffects();
             for (PotionEffect effect : effects) {
+                Potion potion = Potion.potionTypes[effect.getPotionID()];
+                PotionEffect active = potion == null ? null : living.getActivePotionEffect(potion);
+                if (active != null
+                        && active.getAmplifier() == effect.getAmplifier()
+                        && active.getDuration() > Math.max(1, effect.getDuration() / 2)) {
+                    continue;
+                }
                 living.addPotionEffect(new PotionEffect(
                         effect.getPotionID(),
                         effect.getDuration(),

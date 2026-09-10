@@ -45,6 +45,7 @@ import net.nmccoy.legendgear.entity.EntitySpellEffect;
 import net.nmccoy.legendgear.item.LGItem;
 import net.nmccoy.legendgear.item.MagicRing;
 import net.nmccoy.legendgear.magic.IMana;
+import rpgInventory.RpgInventoryMod;
 
 public class SpellItem
 extends LGItem
@@ -173,6 +174,7 @@ implements IMana {
         double range = this.getEffectiveCastRange(stack, player);
         double radius = this.getEffectiveCastRadius(stack, player);
         double power = this.getEffectivePower(stack, player);
+        power += RpgInventoryMod.getLegendGearSpellDamageBonus(player);
         double critBonus = this.getEffectiveCritBonus(stack, player);
         if (this.isStaff) {
             player.addStat((StatBase)LegendGear2.achievementMage, 1);
@@ -208,6 +210,7 @@ implements IMana {
             multiplier = MagicRing.PlayerWears(player, MagicRing.RingType.RESONANCE_RING) ? MagicRing.MAGE_AND_RESONANCE_FACTOR : MagicRing.MAGE_RING_FACTOR;
         }
         float manaCost = Math.max(0.0f, this.getManaCost());
+        manaCost = RpgInventoryMod.modifyLegendGearManaCost(player, manaCost);
         pse.expendMana(stack, manaCost * multiplier);
         player.swingItem();
     }

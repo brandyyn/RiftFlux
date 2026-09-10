@@ -2,12 +2,14 @@ package com.voidsrift.riftflux.net;
 
 import com.voidsrift.riftflux.client.pets.ClientPetRoster;
 import com.voidsrift.riftflux.pets.PetRosterEntry;
+import com.voidsrift.riftflux.pets.PetRosterService;
 import cpw.mods.fml.common.network.ByteBufUtils;
 import cpw.mods.fml.common.network.simpleimpl.IMessage;
 import cpw.mods.fml.common.network.simpleimpl.IMessageHandler;
 import cpw.mods.fml.common.network.simpleimpl.MessageContext;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.client.Minecraft;
+import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.nbt.NBTTagCompound;
 
 public final class MsgPetRosterUpdate implements IMessage {
@@ -18,6 +20,16 @@ public final class MsgPetRosterUpdate implements IMessage {
 
     public MsgPetRosterUpdate(PetRosterEntry entry) {
         this.entry = entry == null ? new NBTTagCompound() : entry.writeToNBT(false);
+    }
+
+    public MsgPetRosterUpdate(EntityPlayerMP player, PetRosterEntry entry) {
+        this.entry = entry == null ? new NBTTagCompound() : entry.writeToNBT(false);
+        if (player != null && entry != null) {
+            this.entry.setLong(
+                    "TeleportCooldownUntil",
+                    PetRosterService.getTeleportCooldownUntil(player.worldObj, entry)
+            );
+        }
     }
 
     @Override

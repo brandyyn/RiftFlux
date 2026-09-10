@@ -33,12 +33,14 @@ extends RpgItemRenderer {
 
     public void blockLoop(Entity p, float repeat, ItemStack item) {
         StaffRenderer.mc.renderEngine.bindTexture(texture);
+        GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
         this.rotate += 3.0E-4f;
         GL11.glScalef((float)2.0f, (float)2.0f, (float)2.0f);
         GL11.glTranslatef((float)0.0f, (float)0.355f, (float)-0.015f);
         for (float var1 = 0.0f; var1 < 0.5f; var1 += 0.1f) {
             this.staffModel.sphere(p, var1 + this.rotate, 0.0f, 0.0f, 0.0f, 0.0f, 0.0625f);
         }
+        GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
     }
 
     public Color getColor(double d, double e, double f, int phase1, int phase2, int phase3, float i) {

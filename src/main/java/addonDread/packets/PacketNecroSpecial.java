@@ -15,6 +15,7 @@ package addonDread.packets;
 import addonDread.RpgDreadAddon;
 import addonDread.minions.IMinion;
 import addonDread.minions.MinionRegistry;
+import com.voidsrift.riftflux.ModConfig;
 import cpw.mods.fml.common.network.simpleimpl.IMessage;
 import cpw.mods.fml.common.network.simpleimpl.IMessageHandler;
 import cpw.mods.fml.common.network.simpleimpl.MessageContext;
@@ -23,6 +24,7 @@ import java.util.List;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.item.ItemStack;
 import rpgInventory.RpgInventoryMod;
+import rpgInventory.handlers.ServerTickHandler;
 
 public class PacketNecroSpecial
 implements IMessage {
@@ -40,13 +42,15 @@ implements IMessage {
             if (weapon != null && weapon.getItem().equals(RpgDreadAddon.necroSkull)
                     && RpgInventoryMod.playerHasClass(p, RpgDreadAddon.CLASSNECRO)
                     && MinionRegistry.playerMinions.containsKey(p.getDisplayName())) {
-                List<IMinion> list = MinionRegistry.playerMinions.get(p.getDisplayName());
-                for (IMinion minion : list) {
-                    minion.Harvest();
+                if (ServerTickHandler.tryStartGlobalCooldown(p,
+                        ModConfig.rpgInventoryNecromancerAbilityDurationSeconds * 20)) {
+                    List<IMinion> list = MinionRegistry.playerMinions.get(p.getDisplayName());
+                    for (IMinion minion : list) {
+                        minion.Harvest();
+                    }
                 }
             }
             return null;
         }
     }
 }
-

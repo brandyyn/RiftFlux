@@ -27,6 +27,14 @@ public final class RiftFluxBaubleSlot extends SlotBauble {
 
     @Override
     public boolean isItemValid(ItemStack stack) {
+        // RPGInventory accessories may only enter their dedicated gem_* slot.
+        // Check this before SlotBauble's legacy type logic, which can treat
+        // them as ordinary amulets/rings based on their old BaubleType.
+        if (stack != null && stack.getItem() instanceof rpgInventory.item.armor.ItemRpgInvArmor) {
+            InventoryBaubles baubles = (InventoryBaubles) inventory;
+            EntityLivingBase player = baubles.player == null ? null : baubles.player.get();
+            return BaubleSlotCompatibility.isItemValidForSlot(stack, player, riftFluxSlotType);
+        }
         if (super.isItemValid(stack)) {
             return true;
         }

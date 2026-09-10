@@ -29,7 +29,6 @@ import net.minecraft.util.StatCollector;
 import net.minecraft.world.World;
 import baubles.api.BaubleType;
 import baubles.api.expanded.IBaubleExpanded;
-import com.voidsrift.riftflux.baubles.BaubleSlotCompatibility;
 import rpgInventory.RpgInventoryMod;
 import rpgInventory.accessory.AccessoryRegistry;
 import rpgInventory.gui.rpginv.PlayerRpgInventory;
@@ -162,7 +161,11 @@ extends Item implements IBaubleExpanded {
             default:
                 return new String[0];
         }
-        return BaubleSlotCompatibility.expandCompatibleTypes(new String[]{type});
+        // RPGInventory accessories are deliberately isolated from the
+        // ordinary Baubles family.  Do not expand this declaration through
+        // user compatibility mappings: a gem slot is a distinct storage
+        // slot, not an alias for amulet/ring/shield/cape/etc.
+        return new String[]{type};
     }
 
     @Override

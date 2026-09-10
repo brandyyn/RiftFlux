@@ -16,7 +16,6 @@ import com.voidsrift.riftflux.entity.RiftFluxEntityRegistry;
 import cpw.mods.fml.common.registry.GameRegistry;
 import diversity.Diversity;
 import diversity.entity.EntityDart;
-import diversity.item.ItemBlowgun;
 import diversity.item.ItemDiversitySpawnEgg;
 import diversity.item.ItemSpear;
 import diversity.suppliers.EnumBlock;
@@ -27,7 +26,6 @@ import net.minecraft.item.ItemBucket;
 import net.minecraft.entity.EntityList;
 
 public enum EnumItem {
-    blowgun(new ItemBlowgun().setUnlocalizedName("blowgun").setCreativeTab(CreativeTabs.tabCombat).setTextureName("diversity:blowgun")),
     dart(new Item().setUnlocalizedName("dart").setCreativeTab(CreativeTabs.tabCombat).setTextureName("diversity:dart"), EntityDart.class),
     diversity_spawn_egg(new ItemDiversitySpawnEgg()),
     iron_spear(new ItemSpear(Item.ToolMaterial.IRON).setUnlocalizedName("iron_spear").setTextureName("diversity:iron_spear")),

@@ -11,6 +11,7 @@ import com.voidsrift.riftflux.vortex.lib.helper.EnchantHelper;
 import gravestone.ModGraveStone;
 import gravestone.block.enums.EnumGraves;
 import gravestone.config.GraveStoneConfig;
+import gravestone.core.GSBlock;
 import gravestone.core.GSTabs;
 import gravestone.core.GSGuiHandler;
 import gravestone.core.logger.GSLogger;
@@ -174,6 +175,8 @@ public class BlockGSGraveStone extends BlockContainer {
          }
       }
 
+      placeInteractionWalls(world, x, y, z);
+
    }
 
    public boolean canPlaceBlockAt(World world, int x, int y, int z) {
@@ -184,6 +187,12 @@ public class BlockGSGraveStone extends BlockContainer {
       return null;
    }
 
+   @SideOnly(Side.CLIENT)
+   public AxisAlignedBB getSelectedBoundingBoxFromPool(World world, int x, int y, int z) {
+      this.setBlockBoundsBasedOnState(world, x, y, z);
+      return super.getSelectedBoundingBoxFromPool(world, x, y, z);
+   }
+
    public void setBlockBoundsBasedOnState(IBlockAccess access, int x, int y, int z) {
       int meta = access.getBlockMetadata(x, y, z);
       TileEntityGSGraveStone tileEntity = (TileEntityGSGraveStone)access.getTileEntity(x, y, z);
@@ -192,6 +201,20 @@ public class BlockGSGraveStone extends BlockContainer {
          graveType = tileEntity.getGraveType();
       } else {
          graveType = EnumGraves.STONE_VERTICAL_PLATE;
+      }
+
+      // Block bounds are stored on the singleton Block instance. Always reset them
+      // before resolving the grave type so an invalid/unknown metadata value cannot
+      // inherit a completely unrelated model's bounds from the previous ray trace.
+      this.setBlockBounds(0.0F, 0.0F, 0.0F, 1.0F, 1.0F, 1.0F);
+
+      if (tileEntity != null && tileEntity.isFerretStatue()) {
+         if (meta == 0 || meta == 1) {
+            this.setBlockBounds(0.35F, 0.0F, 0.0F, 0.65F, 0.5F, 1.0F);
+         } else {
+            this.setBlockBounds(0.0F, 0.0F, 0.35F, 1.0F, 0.5F, 0.65F);
+         }
+         return;
       }
 
       switch(graveType) {
@@ -297,16 +320,16 @@ public class BlockGSGraveStone extends BlockContainer {
       case ICE_DOG_STATUE:
          switch(meta) {
          case 0:
-            this.setBlockBounds(0.35F, 0.0F, 0.3F, 0.6F, 0.5F, 0.9F);
+            this.setBlockBounds(0.15F, 0.0F, 0.15F, 0.85F, 1.5F, 0.95F);
             return;
          case 1:
-            this.setBlockBounds(0.4F, 0.0F, 0.1F, 0.65F, 0.5F, 0.7F);
+            this.setBlockBounds(0.15F, 0.0F, 0.05F, 0.85F, 1.5F, 0.85F);
             return;
          case 2:
-            this.setBlockBounds(0.3F, 0.0F, 0.4F, 0.9F, 0.5F, 0.65F);
+            this.setBlockBounds(0.05F, 0.0F, 0.15F, 0.95F, 1.5F, 0.85F);
             return;
          case 3:
-            this.setBlockBounds(0.1F, 0.0F, 0.35F, 0.7F, 0.5F, 0.6F);
+            this.setBlockBounds(0.05F, 0.0F, 0.15F, 0.95F, 1.5F, 0.85F);
             return;
          default:
             return;
@@ -326,16 +349,16 @@ public class BlockGSGraveStone extends BlockContainer {
       case ICE_CAT_STATUE:
          switch(meta) {
          case 0:
-            this.setBlockBounds(0.43F, 0.0F, 0.3F, 0.57F, 0.5F, 0.75F);
+            this.setBlockBounds(0.15F, 0.0F, 0.15F, 0.85F, 1.5F, 0.95F);
             return;
          case 1:
-            this.setBlockBounds(0.43F, 0.0F, 0.7F, 0.57F, 0.5F, 0.25F);
+            this.setBlockBounds(0.15F, 0.0F, 0.05F, 0.85F, 1.5F, 0.85F);
             return;
          case 2:
-            this.setBlockBounds(0.3F, 0.0F, 0.43F, 0.75F, 0.5F, 0.57F);
+            this.setBlockBounds(0.05F, 0.0F, 0.15F, 0.95F, 1.5F, 0.85F);
             return;
          case 3:
-            this.setBlockBounds(0.7F, 0.0F, 0.43F, 0.25F, 0.5F, 0.57F);
+            this.setBlockBounds(0.05F, 0.0F, 0.15F, 0.95F, 1.5F, 0.85F);
             return;
          default:
             return;
@@ -369,11 +392,11 @@ public class BlockGSGraveStone extends BlockContainer {
          switch(meta) {
          case 0:
          case 1:
-            this.setBlockBounds(0.375F, 0.0F, 0.275F, 0.625F, 0.85F, 0.725F);
+            this.setBlockBounds(0.1F, 0.0F, 0.1F, 0.9F, 2.0F, 0.9F);
             break;
          case 2:
          case 3:
-            this.setBlockBounds(0.275F, 0.0F, 0.375F, 0.725F, 0.85F, 0.625F);
+            this.setBlockBounds(0.1F, 0.0F, 0.1F, 0.9F, 2.0F, 0.9F);
          }
       }
 
@@ -534,8 +557,82 @@ public class BlockGSGraveStone extends BlockContainer {
       GraveStoneHelper.replaceGround(world, x, y - 1, z);
    }
 
+   private static void placeInteractionWalls(World world, int x, int y, int z) {
+      TileEntityGSGraveStone grave = (TileEntityGSGraveStone)world.getTileEntity(x, y, z);
+      if (grave == null || !needsInteractionWall(grave)) {
+         return;
+      }
+
+      // Animal and horse models extend into the block above the grave base.
+      // These helper blocks are non-colliding and exist only so their upper
+      // model can still be selected by the normal block raytrace.
+      if (world.getBlock(x, y + 1, z) == Blocks.air) {
+         world.setBlock(x, y + 1, z, GSBlock.invisibleWall);
+      }
+   }
+
+   private static void removeInteractionWalls(World world, int x, int y, int z, TileEntityGSGraveStone grave) {
+      if (grave == null || !needsInteractionWall(grave)) {
+         return;
+      }
+      if (world.getBlock(x, y + 1, z) == GSBlock.invisibleWall) {
+         world.setBlock(x, y + 1, z, Blocks.air);
+      }
+   }
+
+   private static boolean needsInteractionWall(TileEntityGSGraveStone grave) {
+      if (grave.isFerretStatue()) {
+         return true;
+      }
+      switch (grave.getGraveType()) {
+      case WOODEN_DOG_STATUE:
+      case SANDSTONE_DOG_STATUE:
+      case STONE_DOG_STATUE:
+      case MOSSY_DOG_STATUE:
+      case IRON_DOG_STATUE:
+      case GOLDEN_DOG_STATUE:
+      case DIAMOND_DOG_STATUE:
+      case EMERALD_DOG_STATUE:
+      case LAPIS_DOG_STATUE:
+      case REDSTONE_DOG_STATUE:
+      case OBSIDIAN_DOG_STATUE:
+      case QUARTZ_DOG_STATUE:
+      case ICE_DOG_STATUE:
+      case WOODEN_CAT_STATUE:
+      case SANDSTONE_CAT_STATUE:
+      case STONE_CAT_STATUE:
+      case MOSSY_CAT_STATUE:
+      case IRON_CAT_STATUE:
+      case GOLDEN_CAT_STATUE:
+      case DIAMOND_CAT_STATUE:
+      case EMERALD_CAT_STATUE:
+      case LAPIS_CAT_STATUE:
+      case REDSTONE_CAT_STATUE:
+      case OBSIDIAN_CAT_STATUE:
+      case QUARTZ_CAT_STATUE:
+      case ICE_CAT_STATUE:
+      case WOODEN_HORSE_STATUE:
+      case SANDSTONE_HORSE_STATUE:
+      case STONE_HORSE_STATUE:
+      case MOSSY_HORSE_STATUE:
+      case IRON_HORSE_STATUE:
+      case GOLDEN_HORSE_STATUE:
+      case DIAMOND_HORSE_STATUE:
+      case EMERALD_HORSE_STATUE:
+      case LAPIS_HORSE_STATUE:
+      case REDSTONE_HORSE_STATUE:
+      case OBSIDIAN_HORSE_STATUE:
+      case QUARTZ_HORSE_STATUE:
+      case ICE_HORSE_STATUE:
+         return true;
+      default:
+         return false;
+      }
+   }
+
    public void breakBlock(World world, int x, int y, int z, Block block, int par6) {
       TileEntityGSGraveStone tileEntity = (TileEntityGSGraveStone)world.getTileEntity(x, y, z);
+      removeInteractionWalls(world, x, y, z, tileEntity);
       if (tileEntity != null) {
          tileEntity.dropAllItems();
       }
@@ -737,6 +834,7 @@ public class BlockGSGraveStone extends BlockContainer {
             tileEntity.setFerretStatue(entity instanceof EntityFerret);
             tileEntity.setAge(age);
             tileEntity.setEnchanted(isMagic);
+            placeInteractionWalls(world, x, y, z);
             if (entity instanceof EntityPlayer) {
                tileEntity.setOwner((EntityPlayer)entity);
             }

@@ -1,128 +1,117 @@
-/*
- * Decompiled with CFR 0.152.
- * 
- * Could not load the following classes:
- *  cpw.mods.fml.relauncher.Side
- *  cpw.mods.fml.relauncher.SideOnly
- *  net.minecraft.client.renderer.texture.IIconRegister
- *  net.minecraft.creativetab.CreativeTabs
- *  net.minecraft.entity.player.EntityPlayer
- *  net.minecraft.item.Item
- *  net.minecraft.item.ItemStack
- *  net.minecraft.nbt.NBTTagCompound
- *  net.minecraft.util.MathHelper
- *  net.minecraft.util.StatCollector
- */
 package addonMasters.items;
 
+import addonMasters.BeastMasterPetService;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import java.util.List;
 import net.minecraft.client.renderer.texture.IIconRegister;
 import net.minecraft.creativetab.CreativeTabs;
+import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
-import net.minecraft.util.MathHelper;
 import net.minecraft.util.StatCollector;
 import rpgInventory.item.armor.ItemRpgInvArmor;
 
-public class ItemCrystal
-extends ItemRpgInvArmor {
+/** One dynamic Beastmaster crystal; its tint identifies the stored creature. */
+public class ItemCrystal extends ItemRpgInvArmor {
     public ItemCrystal(int armorType, int maxDamage, String name) {
         super(armorType, maxDamage, -1, "");
-        this.setHasSubtypes(true);
+        this.setHasSubtypes(false);
         this.maxStackSize = 1;
     }
 
+    public static boolean isFilled(ItemStack stack) {
+        return stack != null && stack.getItem() instanceof ItemCrystal
+                && stack.hasTagCompound()
+                && stack.getTagCompound().getBoolean(BeastMasterPetService.CRYSTAL_PET_TAG)
+                && stack.getTagCompound().hasKey(BeastMasterPetService.CRYSTAL_SNAPSHOT_TAG, 10);
+    }
+
     @Override
-    public void addInformation(ItemStack stack, EntityPlayer p1, List list, boolean yesno) {
+    public void addInformation(ItemStack stack, EntityPlayer player, List list, boolean advanced) {
+        if (!isFilled(stack)) {
+            list.add(StatCollector.translateToLocal("item.petCrystal.0.name"));
+            return;
+        }
         NBTTagCompound tags = stack.getTagCompound();
-        int var2 = MathHelper.clamp_int((int)stack.getItemDamage(), (int)0, (int)4);
-        if (var2 > 0) {
-            // empty if block
+        String name = tags.getString("PetName");
+        String type = tags.getString("PetType");
+        if (!name.isEmpty()) {
+            list.add(name);
         }
-        if (tags != null) {
-            if (tags.hasKey("PetLevel")) {
-                list.add(StatCollector.translateToLocal((String)("Level : " + String.valueOf(tags.getInteger("PetLevel")))));
-            }
-            if (tags.hasKey("PetAttack")) {
-                list.add(StatCollector.translateToLocal((String)("ATK : " + String.valueOf(tags.getInteger("PetAttack")))));
-            }
-            if (tags.hasKey("PetHealth") && tags.hasKey("PetHealth")) {
-                list.add(StatCollector.translateToLocal((String)("HP : " + String.valueOf(tags.getFloat("PetHealth") + "/" + String.valueOf(tags.getFloat("PetMaxHealth"))))));
-            }
-            if (tags.hasKey("PetLevel")) {
-                if (tags.getInteger("PetLevel") >= 50) {
-                    if (tags.hasKey("isSaddled")) {
-                        if (tags.getBoolean("isSaddled")) {
-                            list.add(StatCollector.translateToLocal((String)"Saddled"));
-                        }
-                        if (!tags.getBoolean("isSaddled")) {
-                            list.add(StatCollector.translateToLocal((String)"No Saddle"));
-                        }
-                    }
-                } else {
-                    list.add(StatCollector.translateToLocal((String)"Levels left to saddle: ") + String.valueOf(50 - tags.getInteger("PetLevel")));
-                }
-            }
-            if (tags.hasKey("OwnerName")) {
-                list.add(StatCollector.translateToLocal((String)("Owner :" + tags.getString("OwnerName"))));
-            }
+        if (!type.isEmpty()) {
+            list.add(type);
+        }
+        if (tags.hasKey("PetLevel")) {
+            list.add("Level: " + tags.getInteger("PetLevel"));
         }
     }
 
     @Override
-    public int getColorFromItemStack(ItemStack b2, int par2) {
-        if (b2.getItemDamage() == 1) {
-            return 12804371;
+    @SideOnly(Side.CLIENT)
+    public int getColorFromItemStack(ItemStack stack, int renderPass) {
+        if (!isFilled(stack)) {
+            return 0x8BD8FF;
         }
-        if (b2.getItemDamage() == 2) {
-            return 688756;
-        }
-        if (b2.getItemDamage() == 3) {
-            return 15144969;
-        }
-        if (b2.getItemDamage() == 4) {
-            return 4320644;
-        }
-        return 0xFFFFFF;
+        String type = stack.getTagCompound().getString("PetType");
+        int hash = type.hashCode();
+        int red = 72 + (hash & 0x7F);
+        int green = 72 + ((hash >>> 8) & 0x7F);
+        int blue = 72 + ((hash >>> 16) & 0x7F);
+        return (red << 16) | (green << 8) | blue;
     }
 
-    public String getItemStackDisplayName(ItemStack par1ItemStack) {
-        NBTTagCompound tags;
-        int var2 = MathHelper.clamp_int((int)par1ItemStack.getItemDamage(), (int)0, (int)4);
-        String itemname = StatCollector.translateToLocal("item.petCrystal." + var2 + ".name");
-        if (var2 > 0 && (tags = par1ItemStack.getTagCompound()) != null && tags.hasKey("PetLevel") && tags.hasKey("PetName")) {
-            itemname = tags.getString("PetName");
+    @Override
+    public String getItemStackDisplayName(ItemStack stack) {
+        if (isFilled(stack)) {
+            String name = stack.getTagCompound().getString("PetName");
+            if (!name.isEmpty()) {
+                return name;
+            }
         }
-        return itemname;
+        return StatCollector.translateToLocal("item.petCrystal.0.name");
     }
 
+    @Override
     public boolean getShareTag() {
         return true;
     }
 
-    public void getSubItems(Item par1, CreativeTabs par2CreativeTabs, List par3List) {
-        par3List.add(new ItemStack(par1, 1, 0));
-        par3List.add(new ItemStack(par1, 1, 1));
-        par3List.add(new ItemStack(par1, 1, 2));
-        par3List.add(new ItemStack(par1, 1, 3));
-        par3List.add(new ItemStack(par1, 1, 4));
+    @Override
+    public void getSubItems(Item item, CreativeTabs tab, List list) {
+        list.add(new ItemStack(item, 1, 0));
     }
 
     @Override
-    @SideOnly(value=Side.CLIENT)
-    public boolean hasEffect(ItemStack is) {
-        if (is.getItemDamage() > 0) {
-            return true;
-        }
-        return is.isItemEnchanted();
+    @SideOnly(Side.CLIENT)
+    public boolean hasEffect(ItemStack stack) {
+        return stack.isItemEnchanted();
     }
 
-    @SideOnly(value=Side.CLIENT)
-    public void registerIcons(IIconRegister par1IconRegister) {
-        this.itemIcon = par1IconRegister.registerIcon("rpginventorymod:petCrystal");
+    @Override
+    public void onEquipped(ItemStack stack, EntityLivingBase player) {
+        if (player instanceof EntityPlayer) {
+            BeastMasterPetService.ensureActive((EntityPlayer) player, stack);
+        }
+    }
+
+    @Override
+    public void onUnequipped(ItemStack stack, EntityLivingBase player) {
+        if (player instanceof EntityPlayer) {
+            BeastMasterPetService.storeActive((EntityPlayer) player, stack);
+        }
+    }
+
+    @Override
+    public boolean canEquip(ItemStack stack, EntityLivingBase player) {
+        return stack != null && stack.getItem() == this
+                && (stack.getItemDamage() == 0 || isFilled(stack));
+    }
+
+    @SideOnly(Side.CLIENT)
+    public void registerIcons(IIconRegister register) {
+        this.itemIcon = register.registerIcon("rpginventorymod:petCrystal");
     }
 }

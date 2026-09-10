@@ -47,7 +47,12 @@ public final class MsgPetRosterSync implements IMessage {
         }
         Collections.sort(entries, PetRosterOrdering.INSTANCE);
         for (PetRosterEntry entry : entries) {
-            list.appendTag(entry.writeToNBT(false));
+            NBTTagCompound entryTag = entry.writeToNBT(false);
+            entryTag.setLong(
+                    "TeleportCooldownUntil",
+                    PetRosterService.getTeleportCooldownUntil(player.worldObj, entry)
+            );
+            list.appendTag(entryTag);
         }
         payload.setTag("Pets", list);
         return new MsgPetRosterSync(payload);

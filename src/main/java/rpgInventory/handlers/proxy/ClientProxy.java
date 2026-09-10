@@ -23,14 +23,10 @@
 package rpgInventory.handlers.proxy;
 
 import cpw.mods.fml.client.FMLClientHandler;
-import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import java.util.Random;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiScreen;
-import net.minecraft.client.gui.inventory.GuiContainerCreative;
-import net.minecraft.client.gui.inventory.GuiInventory;
 import net.minecraft.client.particle.EntityFX;
 import net.minecraft.client.particle.EntityHeartFX;
 import net.minecraft.client.particle.EntityLargeExplodeFX;
@@ -40,7 +36,6 @@ import net.minecraft.world.World;
 import net.minecraftforge.common.MinecraftForge;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.util.glu.Sphere;
-import rpgInventory.handlers.RPGKeyHandler;
 import rpgInventory.handlers.proxy.CommonProxy;
 import rpgInventory.renderer.RenderRpgPlayer;
 
@@ -62,16 +57,6 @@ extends CommonProxy {
 
     @Override
     public void load() {
-        FMLCommonHandler.instance().bus().register((Object)new RPGKeyHandler());
-    }
-
-    @Override
-    public void openGUI(EntityPlayer p1, int id) {
-        if (Minecraft.getMinecraft().playerController.isInCreativeMode()) {
-            Minecraft.getMinecraft().displayGuiScreen((GuiScreen)new GuiContainerCreative(p1));
-        } else {
-            Minecraft.getMinecraft().displayGuiScreen((GuiScreen)new GuiInventory(p1));
-        }
     }
 
     @Override

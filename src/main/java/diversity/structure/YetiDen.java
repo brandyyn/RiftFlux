@@ -64,7 +64,7 @@ extends GlobalFeature {
         int minZ = this.startPoint.z;
         for (Integer y : this.blocks.descendingKeySet()) {
             for (Integer x : this.blocks.rowKeySet(y)) {
-                for (Integer z : this.blocks.columnKeySet(y)) {
+                for (Integer z : this.blocks.columnKeySet(y, x)) {
                     if (x < minX) {
                         minX = x;
                     }
@@ -213,10 +213,9 @@ extends GlobalFeature {
     }
 
     private void loadCave() {
-        Table3d cached = CaveVoxelCache.get(this);
+        Table3d cached = CaveVoxelCache.take(this);
         if (cached == null) {
             this.rebuildCave();
-            CaveVoxelCache.put(this, this.blocks);
         } else {
             this.blocks = cached;
         }

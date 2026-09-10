@@ -33,6 +33,7 @@ implements IEntityAdditionalSpawnData {
     private int damageCooldown = 0;
     private int soundCooldown = 0;
     private int groundedTicks = 0;
+    private final double[] socketOffset = new double[3];
 
     public EntityWormLaser(World world) {
         super(world);
@@ -49,13 +50,22 @@ implements IEntityAdditionalSpawnData {
         this.ownerRef = owner;
         this.ownerEntityId = owner.getEntityId();
         EntityPlayer target = world.getClosestPlayerToEntity(owner, 350.0);
-        Vec3 offPos = owner.getEyeSocketOffset(true, owner.rotationYaw, owner.rotationPitch, owner.roll);
-        Vec3 offNeg = owner.getEyeSocketOffset(false, owner.rotationYaw, owner.rotationPitch, owner.roll);
-        this.eyePositiveZ = target != null ? (dPos = target.getDistanceSq(owner.posX + offPos.xCoord, owner.posY + offPos.yCoord, owner.posZ + offPos.zCoord)) <= (dNeg = target.getDistanceSq(owner.posX + offNeg.xCoord, owner.posY + offNeg.yCoord, owner.posZ + offNeg.zCoord)) : this.rand.nextBoolean();
-        Vec3 off = this.eyePositiveZ ? offPos : offNeg;
-        double sx = owner.posX + off.xCoord;
-        double sy = owner.posY + off.yCoord;
-        double sz = owner.posZ + off.zCoord;
+        owner.getEyeSocketOffset(true, owner.rotationYaw, owner.rotationPitch, owner.roll, this.socketOffset);
+        double posX = this.socketOffset[0];
+        double posY = this.socketOffset[1];
+        double posZ = this.socketOffset[2];
+        owner.getEyeSocketOffset(false, owner.rotationYaw, owner.rotationPitch, owner.roll, this.socketOffset);
+        double negX = this.socketOffset[0];
+        double negY = this.socketOffset[1];
+        double negZ = this.socketOffset[2];
+        this.eyePositiveZ = target != null
+                ? (dPos = target.getDistanceSq(owner.posX + posX, owner.posY + posY, owner.posZ + posZ))
+                <= (dNeg = target.getDistanceSq(owner.posX + negX, owner.posY + negY, owner.posZ + negZ))
+                : this.rand.nextBoolean();
+        owner.getEyeSocketOffset(this.eyePositiveZ, owner.rotationYaw, owner.rotationPitch, owner.roll, this.socketOffset);
+        double sx = owner.posX + this.socketOffset[0];
+        double sy = owner.posY + this.socketOffset[1];
+        double sz = owner.posZ + this.socketOffset[2];
         this.setPosition(sx, sy, sz);
         this.endX = sx;
         this.endY = sy;
@@ -85,8 +95,12 @@ implements IEntityAdditionalSpawnData {
         if (this.ownerEntityId == -1) {
             return null;
         }
+        if (this.ownerRef != null && !this.ownerRef.isDead && this.ownerRef.getEntityId() == this.ownerEntityId) {
+            return this.ownerRef;
+        }
         Entity e = this.worldObj.getEntityByID(this.ownerEntityId);
-        return e instanceof EntityWormSegment ? (EntityWormSegment)e : null;
+        this.ownerRef = e instanceof EntityWormSegment ? (EntityWormSegment)e : null;
+        return this.ownerRef;
     }
 
     @Override
@@ -110,10 +124,10 @@ implements IEntityAdditionalSpawnData {
             this.setDead();
             return;
         }
-        Vec3 socketOff = owner.getEyeSocketOffset(this.eyePositiveZ, owner.rotationYaw, owner.rotationPitch, owner.roll);
-        double ox = owner.posX + socketOff.xCoord;
-        double oy = owner.posY + socketOff.yCoord;
-        double oz = owner.posZ + socketOff.zCoord;
+        owner.getEyeSocketOffset(this.eyePositiveZ, owner.rotationYaw, owner.rotationPitch, owner.roll, this.socketOffset);
+        double ox = owner.posX + this.socketOffset[0];
+        double oy = owner.posY + this.socketOffset[1];
+        double oz = owner.posZ + this.socketOffset[2];
         this.setPosition(ox, oy, oz);
         if (this.damageCooldown > 0) {
             --this.damageCooldown;

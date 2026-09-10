@@ -52,10 +52,11 @@ public final class GuiPetRoster extends GuiScreen {
     private GuiTextField nameField;
     private EntityLivingBase previewEntity;
     private UUID previewRequestUuid;
-    private GuiButton summonButton;
-    private GuiButton homeButton;
+    private PetCommandButton summonButton;
+    private PetCommandButton homeButton;
     private GuiButton modeButton;
     private boolean colorPickerOpen;
+    private int teleportCooldownSeconds;
 
     public GuiPetRoster(GuiScreen parent) {
         this.parent = parent;
@@ -110,6 +111,7 @@ public final class GuiPetRoster extends GuiScreen {
     public void updateScreen() {
         this.radiusField.updateCursorCounter();
         this.nameField.updateCursorCounter();
+        updateTeleportCooldownState();
     }
 
     @Override
@@ -332,14 +334,7 @@ public final class GuiPetRoster extends GuiScreen {
     private void updateSelectedState() {
         PetRosterEntry entry = getSelected();
         boolean hasPet = entry != null;
-        boolean canTeleport = hasPet && (!ClientPetRoster.requiresOcarina()
-                || ItemPetOcarina.playerHasTeleportItemFor(this.mc.thePlayer, entry));
-        if (this.summonButton != null) {
-            this.summonButton.enabled = canTeleport;
-        }
-        if (this.homeButton != null) {
-            this.homeButton.enabled = canTeleport;
-        }
+        updateTeleportCooldownState();
         if (this.modeButton != null) {
             this.modeButton.enabled = hasPet;
             this.modeButton.displayString = hasPet ? "Mode: " + displayMode(entry.mode) : "Mode";
@@ -359,6 +354,24 @@ public final class GuiPetRoster extends GuiScreen {
                 && RFNetwork.CH != null) {
             this.previewRequestUuid = entry.petUuid;
             RFNetwork.CH.sendToServer(new MsgPetPreviewRequest(entry.petUuid));
+        }
+    }
+
+    private void updateTeleportCooldownState() {
+        PetRosterEntry entry = getSelected();
+        boolean hasPet = entry != null;
+        this.teleportCooldownSeconds = ClientPetRoster.getTeleportCooldownSeconds(entry);
+        boolean canTeleport = hasPet
+                && this.teleportCooldownSeconds <= 0
+                && (!ClientPetRoster.requiresOcarina()
+                || ItemPetOcarina.playerHasTeleportItemFor(this.mc.thePlayer, entry));
+        if (this.summonButton != null) {
+            this.summonButton.enabled = canTeleport;
+            this.summonButton.setCooldownSeconds(this.teleportCooldownSeconds);
+        }
+        if (this.homeButton != null) {
+            this.homeButton.enabled = canTeleport;
+            this.homeButton.setCooldownSeconds(this.teleportCooldownSeconds);
         }
     }
 
@@ -656,10 +669,15 @@ public final class GuiPetRoster extends GuiScreen {
 
     private static final class PetCommandButton extends GuiButton {
         private final boolean home;
+        private int cooldownSeconds;
 
         private PetCommandButton(int id, int x, int y, boolean home) {
             super(id, x, y, 42, 21, "");
             this.home = home;
+        }
+
+        void setCooldownSeconds(int cooldownSeconds) {
+            this.cooldownSeconds = Math.max(0, cooldownSeconds);
         }
 
         @Override
@@ -674,6 +692,16 @@ public final class GuiPetRoster extends GuiScreen {
             minecraft.getTextureManager().bindTexture(COMMANDS);
             GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
             drawTexturedRect(this.xPosition, this.yPosition, u, v, 42, 21, 84, 63);
+            if (this.cooldownSeconds > 0) {
+                String timer = Integer.toString(this.cooldownSeconds) + "s";
+                this.drawCenteredString(
+                        minecraft.fontRenderer,
+                        timer,
+                        this.xPosition + this.width / 2,
+                        this.yPosition + 7,
+                        0xFFE4D6B8
+                );
+            }
         }
     }
 

@@ -38,6 +38,7 @@ import net.minecraft.util.IIcon;
 import net.minecraft.world.World;
 import rpgInventory.RpgInventoryMod;
 import rpgInventory.gui.rpginv.PlayerRpgInventory;
+import rpgInventory.item.RpgInventoryTooltips;
 
 public class ItemArcherBow
 extends Item {
@@ -157,5 +158,10 @@ extends Item {
 
     public boolean requiresMultipleRenderPasses() {
         return false;
+    }
+
+    @SideOnly(value=Side.CLIENT)
+    public void addInformation(ItemStack stack, EntityPlayer player, java.util.List list, boolean advanced) {
+        RpgInventoryTooltips.addWeaponInformation(list, this);
     }
 }

@@ -54,16 +54,19 @@ public abstract class MixinEntityRenderer_BetaStyleFogDistance {
             return;
         }
 
-        Block block = ActiveRenderInfo.getBlockAtEntityViewpoint(world, view, partialTicks);
-        Material material = block == null ? Material.air : block.getMaterial();
-        if (material == Material.water || material == Material.lava) {
+        FogStateCompat.fogi(GL_FOG_DISTANCE_MODE_NV, GL_EYE_RADIAL_NV);
+
+        // Mist event owns visual fog for its whole render pass. Apply it before vanilla's
+        // viewpoint-fluid early return so shallow water at the player's feet cannot switch
+        // the event off; eyes-in-water still receive Mist's intended visual atmosphere.
+        if (com.voidsrift.riftflux.mist.MistRenderer.applyFog(world, view, partialTicks)) {
             FogDistanceGradientState.invalidate(world);
             return;
         }
 
-        FogStateCompat.fogi(GL_FOG_DISTANCE_MODE_NV, GL_EYE_RADIAL_NV);
-
-        if (com.voidsrift.riftflux.mist.MistRenderer.applyFog(world, view, partialTicks)) {
+        Block block = ActiveRenderInfo.getBlockAtEntityViewpoint(world, view, partialTicks);
+        Material material = block == null ? Material.air : block.getMaterial();
+        if (material == Material.water || material == Material.lava) {
             FogDistanceGradientState.invalidate(world);
             return;
         }

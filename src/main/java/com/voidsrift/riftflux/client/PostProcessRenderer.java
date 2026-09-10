@@ -181,8 +181,8 @@ public final class PostProcessRenderer {
         if (!ModConfig.enablePostProcessPersistentRenderTarget || persistentWorldFailed
                 || mc == null || mc.theWorld == null
                 || mc.displayWidth <= 0 || mc.displayHeight <= 0 || mc.gameSettings.anaglyph
-                || !ModConfig.isPostProcessingDimensionAllowed(mc.theWorld.provider.dimensionId)
-                || !ModConfig.isPostProcessingActive() || !OpenGlHelper.framebufferSupported
+                || !ModConfig.isPostProcessingActiveForDimension(mc.theWorld.provider.dimensionId)
+                || !OpenGlHelper.framebufferSupported
                 || MinecraftForgeClient.getStencilBits() != 0 || !GLContext.getCapabilities().OpenGL20) {
             return;
         }
@@ -205,13 +205,14 @@ public final class PostProcessRenderer {
         if (!persistentWorldRenderActive) {
             return;
         }
+        PostProcessDimensionSettings settings = currentSettings();
         try {
             if (!persistentWorldPresented) {
-                if (!ModConfig.postProcessBloomAffectsHeldItem && !persistentWorldBloomApplied) {
+                if (!settings.bloomAffectsHeldItem && !persistentWorldBloomApplied) {
                     renderPersistentWorldPass(partialTicks, false, true, false, false);
                 }
                 if (persistentWorldRenderActive) {
-                    renderPersistentWorldPass(partialTicks, true, ModConfig.postProcessBloomAffectsHeldItem, false, true);
+                    renderPersistentWorldPass(partialTicks, true, settings.bloomAffectsHeldItem, false, true);
                 }
             }
         } finally {
@@ -228,14 +229,18 @@ public final class PostProcessRenderer {
     public static void renderSkyBloomAfterSky(float partialTicks) {
         INSTANCE.refreshConfigIfChanged();
         Minecraft mc = Minecraft.getMinecraft();
+        PostProcessDimensionSettings settings = mc == null || mc.theWorld == null
+                ? ModConfig.getPostProcessSettings(0)
+                : ModConfig.getPostProcessSettings(mc.theWorld.provider.dimensionId);
         if (mc == null || mc.theWorld == null || !ModConfig.enablePostProcessing || INSTANCE.shaderFailed
                 || !ModConfig.isPostProcessingDimensionAllowed(mc.theWorld.provider.dimensionId)
+                || !settings.enabled
                 || !ModConfig.isPostProcessCelestialBloomDimensionAllowed(mc.theWorld.provider.dimensionId)
-                || ModConfig.postProcessBloomStrengthPercent <= 0.0F
-                || ModConfig.postProcessCelestialBloomStrengthPercent <= 0.0F) {
+                || settings.bloomStrengthPercent <= 0.0F
+                || settings.celestialBloomStrengthPercent <= 0.0F) {
             return;
         }
-        if (ModConfig.postProcessCelestialBloomThreshold <= 0.0F) {
+        if (settings.celestialBloomThreshold <= 0.0F) {
             if (INSTANCE.computeStarOnlyGate(mc, partialTicks) <= 0.0F) {
                 return;
             }
@@ -244,31 +249,42 @@ public final class PostProcessRenderer {
     }
 
     public static void renderWorldBloomBeforeHand(float partialTicks) {
-        if (!ModConfig.postProcessBloomAffectsHeldItem) {
+        if (!bloomAffectsHeldItemForCurrentDimension()) {
             INSTANCE.renderFrame(partialTicks, false, true, false, "before held item");
         }
     }
 
+    public static boolean bloomAffectsHeldItemForCurrentDimension() {
+        Minecraft mc = Minecraft.getMinecraft();
+        return (mc == null || mc.theWorld == null)
+                ? ModConfig.postProcessBloomAffectsHeldItem
+                : ModConfig.getPostProcessSettings(mc.theWorld.provider.dimensionId).bloomAffectsHeldItem;
+    }
+
     public static boolean shouldDeferBloomExcludedWorldOverlays() {
         Minecraft mc = Minecraft.getMinecraft();
+        PostProcessDimensionSettings settings = mc == null || mc.theWorld == null
+                ? null
+                : ModConfig.getPostProcessSettings(mc.theWorld.provider.dimensionId);
         return mc != null
                 && mc.theWorld != null
                 && !isDisplayListRecording()
                 && ModConfig.enablePostProcessing
-                && ModConfig.postProcessBloomStrengthPercent > 0.0F
+                && settings.enabled
+                && settings.bloomStrengthPercent > 0.0F
                 && ModConfig.isPostProcessingDimensionAllowed(mc.theWorld.provider.dimensionId)
                 && !INSTANCE.shaderFailed;
     }
 
     public static void prepareBloomExcludedWorldOverlays(float partialTicks) {
-        if (ModConfig.postProcessBloomAffectsHeldItem && shouldDeferBloomExcludedWorldOverlays()) {
+        if (bloomAffectsHeldItemForCurrentDimension() && shouldDeferBloomExcludedWorldOverlays()) {
             INSTANCE.renderFrame(partialTicks, false, true, false, "before bloom-excluded world overlays");
             INSTANCE.bloomAppliedBeforeExcludedOverlays = true;
         }
     }
 
     public static void renderBeforeHud(float partialTicks) {
-        boolean applyBloom = ModConfig.postProcessBloomAffectsHeldItem
+        boolean applyBloom = bloomAffectsHeldItemForCurrentDimension()
                 && !INSTANCE.bloomAppliedBeforeExcludedOverlays;
         INSTANCE.renderFrame(partialTicks, true, applyBloom, false, "before GUI overlay", false, true);
         INSTANCE.bloomAppliedBeforeExcludedOverlays = false;
@@ -370,34 +386,44 @@ public final class PostProcessRenderer {
         }
     }
 
+    private PostProcessDimensionSettings currentSettings() {
+        Minecraft mc = Minecraft.getMinecraft();
+        return mc == null || mc.theWorld == null
+                ? ModConfig.getPostProcessSettings(0)
+                : ModConfig.getPostProcessSettings(mc.theWorld.provider.dimensionId);
+    }
+
     private boolean shouldRender(boolean applyColorGrade, boolean applyBloom, boolean celestialOnly) {
-        if (!ModConfig.enablePostProcessing || shaderFailed) {
+        PostProcessDimensionSettings settings = currentSettings();
+        if (!ModConfig.enablePostProcessing || !settings.enabled || shaderFailed) {
             return false;
         }
         return isColorGradeActive(applyColorGrade) || isBloomActive(applyBloom, celestialOnly);
     }
 
     private boolean isColorGradeActive(boolean applyColorGrade) {
+        PostProcessDimensionSettings settings = currentSettings();
         return applyColorGrade
-                && (Math.abs(ModConfig.postProcessGamma - 0.5F) > 0.001F
-                        || Math.abs(ModConfig.postProcessBrightness) > 0.001F
-                        || Math.abs(ModConfig.postProcessContrast) > 0.001F
-                        || Math.abs(ModConfig.postProcessExposure) > 0.001F
-                        || Math.abs(ModConfig.postProcessSaturationPercent) > 0.001F
-                        || Math.abs(ModConfig.postProcessVibrancyPercent) > 0.001F
-                        || Math.abs(ModConfig.postProcessLuminosityPercent) > 0.001F
-                        || Math.abs(ModConfig.postProcessRedMultiplier - 1.0F) > 0.001F
-                        || Math.abs(ModConfig.postProcessGreenMultiplier - 1.0F) > 0.001F
-                        || Math.abs(ModConfig.postProcessBlueMultiplier - 1.0F) > 0.001F);
+                && (Math.abs(settings.gamma - 0.5F) > 0.001F
+                        || Math.abs(settings.brightness) > 0.001F
+                        || Math.abs(settings.contrast) > 0.001F
+                        || Math.abs(settings.exposure) > 0.001F
+                        || Math.abs(settings.saturationPercent) > 0.001F
+                        || Math.abs(settings.vibrancyPercent) > 0.001F
+                        || Math.abs(settings.luminosityPercent) > 0.001F
+                        || Math.abs(settings.redMultiplier - 1.0F) > 0.001F
+                        || Math.abs(settings.greenMultiplier - 1.0F) > 0.001F
+                        || Math.abs(settings.blueMultiplier - 1.0F) > 0.001F);
     }
 
     private boolean isBloomActive(boolean applyBloom, boolean celestialOnly) {
-        return applyBloom && ModConfig.postProcessBloomStrengthPercent > 0.0F
-                && (!celestialOnly || ModConfig.postProcessCelestialBloomStrengthPercent > 0.0F);
+        PostProcessDimensionSettings settings = currentSettings();
+        return applyBloom && settings.bloomStrengthPercent > 0.0F
+                && (!celestialOnly || settings.celestialBloomStrengthPercent > 0.0F);
     }
 
     private float getBloomResolutionScale() {
-        return clamp(ModConfig.postProcessBloomResolutionPercent / 100.0F, 0.25F, 1.0F);
+        return clamp(currentSettings().bloomResolutionPercent / 100.0F, 0.25F, 1.0F);
     }
 
     private void renderPersistentWorldPass(float partialTicks, boolean applyColorGrade, boolean applyBloom, boolean celestialOnly, boolean finalOutput) {
@@ -771,6 +797,7 @@ public final class PostProcessRenderer {
     }
 
     private void renderFullscreen(int program, int width, int height, float partialTicks, boolean applyColorGrade, boolean applyBloom, boolean celestialOnly, boolean useBloomTexture, boolean bloomPass) {
+        PostProcessDimensionSettings settings = currentSettings();
         int previousProgram = GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM);
         int previousActiveTexture = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
         int previousMatrixMode = GL11.glGetInteger(GL11.GL_MATRIX_MODE);
@@ -823,23 +850,23 @@ public final class PostProcessRenderer {
                 cachedUniformWidth = width;
                 cachedUniformHeight = height;
             }
-            cachedGamma = uploadUniformIfChanged(uniformGamma, clamp01(ModConfig.postProcessGamma), cachedGamma);
-            cachedBrightness = uploadUniformIfChanged(uniformBrightness, clamp(ModConfig.postProcessBrightness, -1.0F, 1.0F), cachedBrightness);
-            cachedContrast = uploadUniformIfChanged(uniformContrast, clamp(ModConfig.postProcessContrast, -1.0F, 1.0F), cachedContrast);
-            cachedExposure = uploadUniformIfChanged(uniformExposure, clamp(ModConfig.postProcessExposure, -1.0F, 1.0F), cachedExposure);
-            cachedSaturation = uploadUniformIfChanged(uniformSaturation, clamp(ModConfig.postProcessSaturationPercent / 100.0F, -1.0F, 1.0F), cachedSaturation);
-            cachedVibrancy = uploadUniformIfChanged(uniformVibrancy, clamp(ModConfig.postProcessVibrancyPercent / 100.0F, -1.0F, 1.0F), cachedVibrancy);
-            cachedLuminosity = uploadUniformIfChanged(uniformLuminosity, clamp(ModConfig.postProcessLuminosityPercent / 100.0F, -1.0F, 1.0F), cachedLuminosity);
-            cachedRedMultiplier = uploadUniformIfChanged(uniformRedMultiplier, clamp(ModConfig.postProcessRedMultiplier, 0.0F, 3.0F), cachedRedMultiplier);
-            cachedGreenMultiplier = uploadUniformIfChanged(uniformGreenMultiplier, clamp(ModConfig.postProcessGreenMultiplier, 0.0F, 3.0F), cachedGreenMultiplier);
-            cachedBlueMultiplier = uploadUniformIfChanged(uniformBlueMultiplier, clamp(ModConfig.postProcessBlueMultiplier, 0.0F, 3.0F), cachedBlueMultiplier);
-            cachedColorGradeShadowProtection = uploadUniformIfChanged(uniformColorGradeShadowProtection, clamp01(ModConfig.postProcessColorGradeShadowProtection / 100.0F), cachedColorGradeShadowProtection);
-            cachedBloomStrength = uploadUniformIfChanged(uniformBloomStrength, clamp01(ModConfig.postProcessBloomStrengthPercent / 100.0F), cachedBloomStrength);
-            cachedBloomThreshold = uploadUniformIfChanged(uniformBloomThreshold, clamp01(ModConfig.postProcessBloomThreshold), cachedBloomThreshold);
-            cachedBloomRadius = uploadUniformIfChanged(uniformBloomRadius, Math.max(0.25F, ModConfig.postProcessBloomRadiusPixels), cachedBloomRadius);
-            cachedCelestialBloomStrength = uploadUniformIfChanged(uniformCelestialBloomStrength, Math.max(0.0F, ModConfig.postProcessCelestialBloomStrengthPercent / 100.0F), cachedCelestialBloomStrength);
-            cachedCelestialBloomThreshold = uploadUniformIfChanged(uniformCelestialBloomThreshold, clamp01(ModConfig.postProcessCelestialBloomThreshold / 100.0F), cachedCelestialBloomThreshold);
-            cachedCelestialBloomRadius = uploadUniformIfChanged(uniformCelestialBloomRadius, Math.max(0.25F, ModConfig.postProcessCelestialBloomRadiusPixels), cachedCelestialBloomRadius);
+            cachedGamma = uploadUniformIfChanged(uniformGamma, clamp01(settings.gamma), cachedGamma);
+            cachedBrightness = uploadUniformIfChanged(uniformBrightness, clamp(settings.brightness, -1.0F, 1.0F), cachedBrightness);
+            cachedContrast = uploadUniformIfChanged(uniformContrast, clamp(settings.contrast, -1.0F, 1.0F), cachedContrast);
+            cachedExposure = uploadUniformIfChanged(uniformExposure, clamp(settings.exposure, -1.0F, 1.0F), cachedExposure);
+            cachedSaturation = uploadUniformIfChanged(uniformSaturation, clamp(settings.saturationPercent / 100.0F, -1.0F, 1.0F), cachedSaturation);
+            cachedVibrancy = uploadUniformIfChanged(uniformVibrancy, clamp(settings.vibrancyPercent / 100.0F, -1.0F, 1.0F), cachedVibrancy);
+            cachedLuminosity = uploadUniformIfChanged(uniformLuminosity, clamp(settings.luminosityPercent / 100.0F, -1.0F, 1.0F), cachedLuminosity);
+            cachedRedMultiplier = uploadUniformIfChanged(uniformRedMultiplier, clamp(settings.redMultiplier, 0.0F, 3.0F), cachedRedMultiplier);
+            cachedGreenMultiplier = uploadUniformIfChanged(uniformGreenMultiplier, clamp(settings.greenMultiplier, 0.0F, 3.0F), cachedGreenMultiplier);
+            cachedBlueMultiplier = uploadUniformIfChanged(uniformBlueMultiplier, clamp(settings.blueMultiplier, 0.0F, 3.0F), cachedBlueMultiplier);
+            cachedColorGradeShadowProtection = uploadUniformIfChanged(uniformColorGradeShadowProtection, clamp01(settings.shadowProtectionPercent / 100.0F), cachedColorGradeShadowProtection);
+            cachedBloomStrength = uploadUniformIfChanged(uniformBloomStrength, clamp01(settings.bloomStrengthPercent / 100.0F), cachedBloomStrength);
+            cachedBloomThreshold = uploadUniformIfChanged(uniformBloomThreshold, clamp01(settings.bloomThreshold), cachedBloomThreshold);
+            cachedBloomRadius = uploadUniformIfChanged(uniformBloomRadius, Math.max(0.25F, settings.bloomRadiusPixels), cachedBloomRadius);
+            cachedCelestialBloomStrength = uploadUniformIfChanged(uniformCelestialBloomStrength, Math.max(0.0F, settings.celestialBloomStrengthPercent / 100.0F), cachedCelestialBloomStrength);
+            cachedCelestialBloomThreshold = uploadUniformIfChanged(uniformCelestialBloomThreshold, clamp01(settings.celestialBloomThreshold / 100.0F), cachedCelestialBloomThreshold);
+            cachedCelestialBloomRadius = uploadUniformIfChanged(uniformCelestialBloomRadius, Math.max(0.25F, settings.celestialBloomRadiusPixels), cachedCelestialBloomRadius);
             Minecraft mc = Minecraft.getMinecraft();
             float starBrightness = resolveSkyStarBrightness(mc, partialTicks);
             cachedSkyStarBrightness = uploadUniformIfChanged(uniformSkyStarBrightness, clamp01(starBrightness), cachedSkyStarBrightness);

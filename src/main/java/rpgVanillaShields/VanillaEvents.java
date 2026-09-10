@@ -43,17 +43,16 @@ public class VanillaEvents {
             PlayerRpgInventory inv = PlayerRpgInventory.get(player);
             ItemStack shield = inv.getShield();
             if (shield != null && shield.getItem() instanceof ItemRpgInvShields) {
-                if (RpgInventoryMod.playerHasClass(player, RpgVanillaShields.WOODENSHIELD)) {
-                    damageReduction = 0.27f;
-                } else if (RpgInventoryMod.playerHasClass(player, RpgVanillaShields.IRONSHIELD)) {
+                if (shield.getItem() == RpgVanillaShields.shieldWood) {
+                    damageReduction = 0.30f;
+                } else if (shield.getItem() == RpgVanillaShields.shieldIron) {
                     damageReduction = 0.4f;
-                } else if (RpgInventoryMod.playerHasClass(player, RpgVanillaShields.GOLDENSHIELD)) {
-                    damageReduction = 0.7f;
-                } else if (RpgInventoryMod.playerHasClass(player, RpgVanillaShields.DIAMONDSHIELD)) {
-                    damageReduction = 1.5f;
+                } else if (shield.getItem() == RpgVanillaShields.shieldGold) {
+                    damageReduction = 0.60f;
+                } else if (shield.getItem() == RpgVanillaShields.shieldDiamond) {
+                    damageReduction = 0.80f;
                 }
-                evt.ammount = Math.max(0.0f, evt.ammount - damageReduction);
-                this.damageItem(shield, inv, player, 1, 1);
+                evt.ammount = Math.max(0.0f, evt.ammount * (1.0f - damageReduction));
             }
         }
     }

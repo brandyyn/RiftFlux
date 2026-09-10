@@ -1,6 +1,7 @@
 package com.voidsrift.riftflux.vortex.proxy;
 
 import com.voidsrift.riftflux.chester.ChesterContent;
+import com.voidsrift.riftflux.ModConfig;
 import com.voidsrift.riftflux.chester.ChesterGuiHandler;
 import com.voidsrift.riftflux.furniture.FurnitureGuiIds;
 import com.voidsrift.riftflux.invasion.InvasionContent;
@@ -13,6 +14,7 @@ import com.voidsrift.riftflux.furniture.tileentity.TileEntityCabinet;
 import com.voidsrift.riftflux.riftexplorer.RiftExplorerGuiIds;
 import com.voidsrift.riftflux.wolfarmor.WolfArmourStorageContent;
 import com.voidsrift.riftflux.terraarts.TerraArtsContent;
+import com.voidsrift.riftflux.terramine.TerrariaContent;
 import com.attributestudios.wolfarmor.client.gui.GuiWolfInventory;
 import com.attributestudios.wolfarmor.common.inventory.ContainerWolfInventory;
 import com.attributestudios.wolfarmor.entity.passive.WolfArmorCarrier;
@@ -40,6 +42,8 @@ import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import zairus.worldexplorer.core.gui.GuiStudyDesk;
 import zairus.worldexplorer.core.inventory.ContainerStudyDesk;
 import zairus.worldexplorer.core.tileentity.TileEntityDesk;
+import terraWorld.terraArts.Common.Inventory.ContainerChest;
+import terraWorld.terraArts.Common.Tile.TileEntityTAChest;
 
 public class GuiProxy implements IGuiHandler {
    public static final int toolbeltId = 0;
@@ -68,7 +72,6 @@ public class GuiProxy implements IGuiHandler {
          claimGuiId(claimedIds, WolfArmourStorageContent.GUI_ID, "Wolf Armour Storage");
       }
       if (com.voidsrift.riftflux.ModConfig.enableRpgInventoryModule) {
-         claimGuiId(claimedIds, rpgInventory.handlers.GuiHandler.RPG_INVENTORY_ID, "RPGInventory");
          claimGuiId(claimedIds, rpgInventory.handlers.GuiHandler.MOLD_FORGE_ID, "RPGInventory mold forge");
       }
       claimGuiId(claimedIds, GSGuiHandler.GRAVE_INVENTORY_GUI_ID, "Gravestone inventory");
@@ -78,6 +81,9 @@ public class GuiProxy implements IGuiHandler {
       }
       if (TerraArtsContent.isEnabled()) {
          claimGuiId(claimedIds, TerraArtsContent.BLOCK_GUI_ID, "TerraArts blocks");
+      }
+      if (ModConfig.enableTerraModule) {
+         claimGuiId(claimedIds, TerrariaContent.TERRA_MINE_CHEST_GUI_ID, "TerraMine chests");
       }
    }
 
@@ -89,12 +95,17 @@ public class GuiProxy implements IGuiHandler {
    }
 
    public Object getServerGuiElement(int id, EntityPlayer player, World world, int x, int y, int z) {
+      if (ModConfig.enableTerraModule && id == TerrariaContent.TERRA_MINE_CHEST_GUI_ID) {
+         TileEntity tileEntity = world.getTileEntity(x, y, z);
+         return tileEntity instanceof TileEntityTAChest
+                 ? new ContainerChest(player.inventory, (TileEntityTAChest) tileEntity)
+                 : null;
+      }
       if (TerraArtsContent.isEnabled() && id == TerraArtsContent.BLOCK_GUI_ID) {
          return TERRA_ARTS_GUI_HANDLER.getServerGuiElement(id, player, world, x, y, z);
       }
       if (com.voidsrift.riftflux.ModConfig.enableRpgInventoryModule
-              && (id == rpgInventory.handlers.GuiHandler.RPG_INVENTORY_ID
-              || id == rpgInventory.handlers.GuiHandler.MOLD_FORGE_ID)) {
+              && id == rpgInventory.handlers.GuiHandler.MOLD_FORGE_ID) {
          return RPG_INVENTORY_GUI_HANDLER.getServerGuiElement(id, player, world, x, y, z);
       }
       Object gravestoneGui = GRAVESTONE_GUI_HANDLER.getServerGuiElement(id, player, world, x, y, z);
@@ -156,12 +167,18 @@ public class GuiProxy implements IGuiHandler {
    }
 
    public Object getClientGuiElement(int id, EntityPlayer player, World world, int x, int y, int z) {
+      if (ModConfig.enableTerraModule && id == TerrariaContent.TERRA_MINE_CHEST_GUI_ID) {
+         TileEntity tileEntity = world.getTileEntity(x, y, z);
+         return tileEntity instanceof TileEntityTAChest
+                 ? new net.minecraft.client.gui.inventory.GuiChest(
+                         player.inventory, (TileEntityTAChest) tileEntity)
+                 : null;
+      }
       if (TerraArtsContent.isEnabled() && id == TerraArtsContent.BLOCK_GUI_ID) {
          return com.voidsrift.riftflux.riftflux.proxy.getTerraArtsClientGui(id, player, world, x, y, z);
       }
       if (com.voidsrift.riftflux.ModConfig.enableRpgInventoryModule
-              && (id == rpgInventory.handlers.GuiHandler.RPG_INVENTORY_ID
-              || id == rpgInventory.handlers.GuiHandler.MOLD_FORGE_ID)) {
+              && id == rpgInventory.handlers.GuiHandler.MOLD_FORGE_ID) {
          return RPG_INVENTORY_GUI_HANDLER.getClientGuiElement(id, player, world, x, y, z);
       }
       Object gravestoneGui = GRAVESTONE_GUI_HANDLER.getClientGuiElement(id, player, world, x, y, z);

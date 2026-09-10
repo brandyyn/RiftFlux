@@ -9,6 +9,8 @@ import makamys.satchels.compat.BaublesCompat;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
+import net.nmccoy.legendgear.legacy.LegendGear;
+import net.nmccoy.legendgear.legacy.items.Quiver;
 
 import java.util.HashMap;
 import java.util.HashSet;
@@ -41,6 +43,12 @@ public final class BaubleSlotCompatibility {
         if (target.equals(declared)) {
             return true;
         }
+        // RPGInventory's gem_* family and ordinary Baubles slots are
+        // separate families.  Never let a mapping (including an old user
+        // config entry) merge them back together.
+        if (isGemFamily(target) != isGemFamily(declared)) {
+            return false;
+        }
         ensureMappingsLoaded();
         return expandTypes(new String[]{target}).contains(declared);
     }
@@ -54,10 +62,26 @@ public final class BaubleSlotCompatibility {
             return false;
         }
         Item item = stack.getItem();
+        if ("quiver".equals(normalize(slotType)) && item instanceof Quiver) {
+            return LegendGear.quiverAllowed;
+        }
         if (!(item instanceof IBauble)) {
             return false;
         }
         if (player != null && !((IBauble) item).canEquip(stack, player)) {
+            return false;
+        }
+
+        // RPGInventory accessories belong only to their dedicated gem_* slot
+        // family. Do not let generic Baubles compatibility mappings move them
+        // into the normal amulet/ring/shield/cape/etc. slots.
+        if (item instanceof rpgInventory.item.armor.ItemRpgInvArmor) {
+            String[] declaredTypes = getDeclaredTypes(stack);
+            for (String declaredType : declaredTypes) {
+                if (slotType.equals(declaredType)) {
+                    return true;
+                }
+            }
             return false;
         }
 
@@ -133,6 +157,9 @@ public final class BaubleSlotCompatibility {
                     continue;
                 }
                 for (String alias : aliases) {
+                    if (isGemFamily(type) != isGemFamily(alias)) {
+                        continue;
+                    }
                     if (expanded.add(alias)) {
                         changed = true;
                     }
@@ -156,6 +183,10 @@ public final class BaubleSlotCompatibility {
 
     private static String normalize(String value) {
         return value == null ? "" : value.trim().toLowerCase(Locale.ROOT);
+    }
+
+    private static boolean isGemFamily(String type) {
+        return type != null && type.startsWith("gem_");
     }
 
     private static synchronized void ensureMappingsLoaded() {

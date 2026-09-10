@@ -20,7 +20,9 @@ import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.tileentity.TileEntity;
+import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.util.MathHelper;
+import net.minecraft.world.IBlockAccess;
 import net.minecraft.world.World;
 
 public class BlockGSSkullCandle extends BlockContainer {
@@ -50,6 +52,18 @@ public class BlockGSSkullCandle extends BlockContainer {
 
    public TileEntity createNewTileEntity(World world, int var2) {
       return new TileEntityGSSkullCandle();
+   }
+
+   public void setBlockBoundsBasedOnState(IBlockAccess access, int x, int y, int z) {
+      // The candle flame/thread reaches about 0.65 blocks above the base;
+      // the old 0.5-block bounds made the upper model impossible to select.
+      this.setBlockBounds(0.2F, 0.0F, 0.2F, 0.8F, 0.7F, 0.8F);
+   }
+
+   @SideOnly(Side.CLIENT)
+   public AxisAlignedBB getSelectedBoundingBoxFromPool(World world, int x, int y, int z) {
+      this.setBlockBoundsBasedOnState(world, x, y, z);
+      return super.getSelectedBoundingBoxFromPool(world, x, y, z);
    }
 
    public int damageDropped(int damage) {

@@ -23,8 +23,6 @@
  */
 package addonMasters;
 
-import addonMasters.ClientTickHandler;
-import addonMasters.PetGui;
 import addonMasters.RBCommonProxy;
 import addonMasters.RpgMastersAddon;
 import addonMasters.SoundManager;
@@ -48,9 +46,7 @@ import addonMasters.render.AxeRender;
 import addonMasters.render.LionHeadRenderer;
 import addonMasters.render.RenderDagger;
 import cpw.mods.fml.client.registry.RenderingRegistry;
-import cpw.mods.fml.common.FMLCommonHandler;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiScreen;
 import net.minecraft.client.model.ModelBase;
 import net.minecraft.client.model.ModelBiped;
 import net.minecraft.client.model.ModelChicken;
@@ -68,6 +64,7 @@ import net.minecraftforge.common.MinecraftForge;
 import rpgInventory.config.RpgConfig;
 import rpgInventory.gui.rpginv.PlayerRpgInventory;
 import rpgInventory.utils.RpgUtility;
+import com.voidsrift.riftflux.client.pets.GuiPetRoster;
 
 public class RBClientProxy
 extends RBCommonProxy {
@@ -134,7 +131,7 @@ extends RBCommonProxy {
 
     @Override
     public void openGUI(EntityPlayer p1, PlayerRpgInventory inv) {
-        Minecraft.getMinecraft().displayGuiScreen((GuiScreen)new PetGui(p1, inv));
+        Minecraft.getMinecraft().displayGuiScreen(new GuiPetRoster(Minecraft.getMinecraft().currentScreen));
     }
 
     @Override
@@ -151,11 +148,8 @@ extends RBCommonProxy {
         RenderingRegistry.registerEntityRenderingHandler(EntityPetXP.class, (Render)new RenderXPOrb());
         RenderingRegistry.registerEntityRenderingHandler(EntityTeleportStone.class, (Render)new RenderSnowball(Items.feather, 1));
         MinecraftForge.EVENT_BUS.register((Object)new SoundManager());
-        MinecraftForge.EVENT_BUS.register((Object)new ClientTickHandler());
-        FMLCommonHandler.instance().bus().register((Object)new ClientTickHandler());
         WeaponAbility ability = new WeaponAbility();
         RpgUtility.registerSpecialAbility(RpgMastersAddon.beastAxe, ability);
         RpgUtility.registerSpecialAbility(RpgMastersAddon.daggers, ability);
     }
 }
-

@@ -18,6 +18,7 @@ import zairus.worldexplorer.archery.items.WEArcheryItems;
 import zairus.worldexplorer.archery.items.WEItemRanged;
 import zairus.worldexplorer.core.ClientProxy;
 import zairus.worldexplorer.core.helpers.ColorHelper;
+import net.nmccoy.legendgear.legacy.items.Quiver;
 
 @SideOnly(Side.CLIENT)
 public class ItemBowRenderer implements IItemRenderer {
@@ -141,6 +142,9 @@ public class ItemBowRenderer implements IItemRenderer {
                     if (player.getItemInUse() != null) {
                         icon = stack.getItem().getIcon(stack, pass, player, player.getItemInUse(), player.getItemInUseCount());
                         ItemStack arrowStack = WEItemRanged.getAmmo(stack, player);
+                        if (arrowStack == null) {
+                            arrowStack = Quiver.findAmmoInEquippedQuiver(player);
+                        }
                         if (arrowStack == null) {
                             arrowStack = new ItemStack(WEArcheryItems.specialarrow, 1, 1);
                         }

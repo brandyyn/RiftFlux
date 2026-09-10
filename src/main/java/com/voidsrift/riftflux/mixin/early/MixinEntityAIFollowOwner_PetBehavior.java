@@ -4,8 +4,8 @@ import com.voidsrift.riftflux.pets.PetBehaviorMode;
 import com.voidsrift.riftflux.pets.PetRosterEntry;
 import com.voidsrift.riftflux.pets.PetRosterService;
 import net.minecraft.entity.ai.EntityAIFollowOwner;
-import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.passive.EntityTameable;
+import net.minecraft.entity.player.EntityPlayer;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
@@ -33,7 +33,7 @@ public abstract class MixinEntityAIFollowOwner_PetBehavior {
             return;
         }
         if (entry != null && entry.mode == PetBehaviorMode.FOLLOWING) {
-            EntityLivingBase owner = this.thePet.getOwner();
+            EntityPlayer owner = PetRosterService.getCachedOwner(this.thePet, entry);
             double radius = Math.max(1.0D, Math.min(64.0D, entry.wanderRadius));
             if (owner != null && this.thePet.getDistanceSqToEntity(owner) <= radius * radius) {
                 cir.setReturnValue(false);

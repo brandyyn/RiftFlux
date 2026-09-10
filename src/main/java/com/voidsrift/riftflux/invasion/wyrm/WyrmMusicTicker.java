@@ -7,14 +7,23 @@ import cpw.mods.fml.relauncher.SideOnly;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.audio.SoundCategory;
 import net.minecraft.entity.Entity;
+import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.util.ResourceLocation;
+import net.minecraft.world.World;
+
+import java.util.List;
 
 @SideOnly(value=Side.CLIENT)
 public class WyrmMusicTicker {
     private static final String WYRM_BOSS_SOUND = "riftflux:void_wyrm_boss_music";
     private static final double BOSS_MUSIC_RANGE = 256.0;
+    private static final int HEAD_SCAN_INTERVAL_TICKS = 5;
     private final Minecraft mc;
     private WyrmBossMusicSound currentBossMusic = null;
+    private World cachedWorld;
+    private Entity cachedPlayer;
+    private EntityWormSegment cachedActiveHead;
+    private int headScanCooldown;
 
     public WyrmMusicTicker(Minecraft mc) {
         this.mc = mc;
@@ -53,6 +62,7 @@ public class WyrmMusicTicker {
 
     public void onPlayerDied() {
         this.hardStopBossMusic();
+        this.invalidateHeadCache();
     }
 
     public boolean isPlayingBossMusic() {
@@ -63,18 +73,55 @@ public class WyrmMusicTicker {
         if (this.mc.theWorld == null || this.mc.thePlayer == null) {
             return null;
         }
-        for (Object obj : this.mc.theWorld.loadedEntityList) {
-            Entity entity = (Entity)obj;
-            if (!(entity instanceof EntityWormSegment)) continue;
-            EntityWormSegment seg = (EntityWormSegment)entity;
-            if (seg.segNumber != 0 || seg.isDead || seg.getHealth() <= 0.0f) continue;
-            double dist = seg.getDistanceToEntity(this.mc.thePlayer);
-            if (dist > 256.0) {
+        if (this.cachedWorld != this.mc.theWorld || this.cachedPlayer != this.mc.thePlayer) {
+            this.cachedWorld = this.mc.theWorld;
+            this.cachedPlayer = this.mc.thePlayer;
+            this.cachedActiveHead = null;
+            this.headScanCooldown = 0;
+        }
+        if (this.isActiveHead(this.cachedActiveHead)) {
+            return this.cachedActiveHead;
+        }
+        if (this.cachedActiveHead != null) {
+            this.cachedActiveHead = null;
+            this.headScanCooldown = 0;
+        }
+        if (this.headScanCooldown > 0) {
+            --this.headScanCooldown;
+            return null;
+        }
+
+        this.headScanCooldown = HEAD_SCAN_INTERVAL_TICKS;
+        AxisAlignedBB bounds = this.mc.thePlayer.boundingBox.expand(
+                BOSS_MUSIC_RANGE,
+                8.0D,
+                BOSS_MUSIC_RANGE
+        );
+        List<EntityWormSegment> candidates = this.mc.theWorld.getEntitiesWithinAABB(EntityWormSegment.class, bounds);
+        EntityWormSegment closest = null;
+        double closestDistance = Double.MAX_VALUE;
+        for (EntityWormSegment candidate : candidates) {
+            if (!this.isActiveHead(candidate)) {
                 continue;
             }
-            return seg;
+            double distance = candidate.getDistanceSqToEntity(this.mc.thePlayer);
+            if (distance < closestDistance) {
+                closestDistance = distance;
+                closest = candidate;
+            }
         }
-        return null;
+        this.cachedActiveHead = closest;
+        return closest;
+    }
+
+    private boolean isActiveHead(EntityWormSegment segment) {
+        return segment != null
+                && segment.worldObj == this.mc.theWorld
+                && segment.segNumber == 0
+                && !segment.isDead
+                && segment.getHealth() > 0.0f
+                && Math.abs(segment.posY - this.mc.thePlayer.posY) <= 8.0D
+                && segment.getDistanceSqToEntity(this.mc.thePlayer) <= BOSS_MUSIC_RANGE * BOSS_MUSIC_RANGE;
     }
 
     private void startBossMusic(EntityWormSegment head) {
@@ -88,5 +135,12 @@ public class WyrmMusicTicker {
             this.currentBossMusic.stop();
             this.currentBossMusic = null;
         }
+    }
+
+    private void invalidateHeadCache() {
+        this.cachedWorld = null;
+        this.cachedPlayer = null;
+        this.cachedActiveHead = null;
+        this.headScanCooldown = 0;
     }
 }

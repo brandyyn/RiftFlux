@@ -98,7 +98,7 @@ public abstract class MixinAngelicaFogService_BetaStyleFog {
         }
 
         EntityLivingBase view = (EntityLivingBase) mc.renderViewEntity;
-        if (view.isPotionActive(Potion.blindness) || view.isInWater() || view.isInsideOfMaterial(net.minecraft.block.material.Material.lava)) {
+        if (view.isPotionActive(Potion.blindness) || view.isInsideOfMaterial(net.minecraft.block.material.Material.lava)) {
             return null;
         }
 

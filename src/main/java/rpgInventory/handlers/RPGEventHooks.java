@@ -35,11 +35,10 @@ import cpw.mods.fml.common.eventhandler.EventPriority;
 import cpw.mods.fml.common.network.simpleimpl.IMessage;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.Random;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
+import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
 import net.minecraft.block.material.Material;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLivingBase;
@@ -60,24 +59,30 @@ import net.minecraftforge.event.entity.living.LivingEvent;
 import net.minecraftforge.event.entity.living.LivingHurtEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
 import rpgInventory.RpgInventoryMod;
-import rpgInventory.accessory.AccessoryRegistry;
 import rpgInventory.accessory.AccessoryRegistry.EffectType;
 import rpgInventory.gui.rpginv.PlayerRpgInventory;
 import rpgInventory.config.RpgItemTuning;
 import rpgInventory.handlers.packets.PacketSyncOtherInventory;
 import rpgInventory.item.armor.ItemRpgInvArmor;
+import rpgVanillaShields.ItemRpgInvShields;
 
 public class RPGEventHooks {
     public static final int BOOTS = 36;
     public static final int LEGS = 37;
     public static final int CHEST = 38;
     public static final int HELM = 39;
-    public static Map<String, Integer> HealerTick = new ConcurrentHashMap<String, Integer>();
-    public static Map<String, Integer> DiamondTick = new ConcurrentHashMap<String, Integer>();
-    public static Map<String, Integer> LapisTick = new ConcurrentHashMap<String, Integer>();
+    public static final Object2IntOpenHashMap<UUID> HealerTick = new Object2IntOpenHashMap<UUID>();
+    public static final Object2IntOpenHashMap<UUID> DiamondTick = new Object2IntOpenHashMap<UUID>();
+    public static final Object2IntOpenHashMap<UUID> LapisTick = new Object2IntOpenHashMap<UUID>();
     public static final IntArrayList negativeEffects = new IntArrayList();
     private static Random rand = new Random();
     private static final UUID JEWEL_SPEED_UUID = UUID.fromString("8fc62950-ec78-4e22-8709-39d1c36ed7d1");
+
+    static {
+        HealerTick.defaultReturnValue(0);
+        DiamondTick.defaultReturnValue(0);
+        LapisTick.defaultReturnValue(0);
+    }
 
     public static void initializeNegativeEffects() {
         negativeEffects.clear();
@@ -108,9 +113,6 @@ public class RPGEventHooks {
     public void BreakSpeed(PlayerEvent.BreakSpeed evt) {
         if (evt.entityPlayer != null) {
             PlayerRpgInventory inv = PlayerRpgInventory.get(evt.entityPlayer);
-            if (inv.getShield() != null && evt.entityPlayer.isSneaking()) {
-                evt.newSpeed = -1.0f;
-            }
             double miningSpeed = sum(inv, EffectType.MINING_SPEED);
             if (miningSpeed > 0.0D) {
                 evt.newSpeed = evt.originalSpeed * (float)(1.0D + miningSpeed / 100.0D);
@@ -158,6 +160,14 @@ public class RPGEventHooks {
 
     @SubscribeEvent(priority=EventPriority.LOW)
     public void PlayerDamage(LivingHurtEvent evt) {
+        if (evt.entityLiving instanceof EntityPlayer) {
+            PlayerRpgInventory defenderInventory = PlayerRpgInventory.get((EntityPlayer)evt.entityLiving);
+            double dodgeChance = Math.min(100.0D, sum(defenderInventory, EffectType.DODGE_CHANCE));
+            if (dodgeChance > 0.0D && rand.nextDouble() * 100.0D < dodgeChance) {
+                evt.ammount = 0.0F;
+                return;
+            }
+        }
         EntityPlayer attacker = RangedAttackHelper.getPlayerAttacker(evt.source);
         if (attacker != null) {
             PlayerRpgInventory attackerInventory = PlayerRpgInventory.get(attacker);
@@ -174,24 +184,25 @@ public class RPGEventHooks {
             ItemStack shield = inv2.getShield();
             if (shield != null && shield.getItem() instanceof ItemRpgInvArmor) {
                 ItemRpgInvArmor theShield = (ItemRpgInvArmor)shield.getItem();
-                if (RpgInventoryMod.isShieldActive(player2, theShield)) {
+                // RPGInventory shields protect passively while equipped.  Vanilla
+                // RPG shields keep their material-specific reduction in
+                // VanillaEvents; class shields receive the common 60% innate
+                // reduction here, then add their set-specific effects elsewhere.
+                if (!(theShield instanceof ItemRpgInvShields)) {
                     damageReduction = 0.6f;
                 }
-                evt.ammount = Math.max(0.0f, evt.ammount - damageReduction);
-                if (inv2.isBlocking() && player2.isSneaking()) {
-                    int max = ((ItemRpgInvArmor)shield.getItem()).getBlockChance();
-                    int c = max > 0 ? rand.nextInt(max) : -1;
-                    if (c == 0) {
-                        evt.ammount = 0.0f;
-                        damageReduction = 0.0f;
-                        if (!player2.worldObj.isRemote) {
-                            player2.addChatMessage((IChatComponent)new ChatComponentText("You managed to block all incoming damage !"));
-                        }
-                    } else {
-                        evt.ammount /= 2.0f;
+                evt.ammount = Math.max(0.0f, evt.ammount * (1.0f - damageReduction));
+
+                // Full blocks are an innate shield property.  No sneak key or
+                // vanilla blocking state is required.
+                int max = theShield.getBlockChance();
+                if (max > 0 && rand.nextInt(max) == 0) {
+                    evt.ammount = 0.0f;
+                    if (!player2.worldObj.isRemote) {
+                        player2.addChatMessage((IChatComponent)new ChatComponentText("You managed to block all incoming damage !"));
                     }
                 }
-                if (evt.source.damageType.equals("player") || evt.source.damageType.equals("mob") || evt.source.damageType.equals("arrow")) {
+                if (evt.source != DamageSource.starve) {
                     this.damageItem(shield, inv2, player2, 1, 1);
                 }
             }
@@ -210,29 +221,37 @@ public class RPGEventHooks {
         EntityPlayer p;
         if (evt.entityLiving instanceof EntityPlayer && (p = (EntityPlayer)evt.entityLiving) != null) {
             PlayerRpgInventory inv = PlayerRpgInventory.get(p);
-            ItemStack neck = inv.getNecklace();
-            ItemStack ringa = inv.getRing1();
-            ItemStack ringb = inv.getRing2();
-            ItemStack gloves = inv.getGloves();
+            boolean accessoryChanged = inv.refreshAccessoryState();
             if (!p.worldObj.isRemote) {
-                this.keepJewelMapsSynced(inv);
+                if (accessoryChanged) {
+                    this.keepJewelMapsSynced(inv);
+                }
                 this.updateWaterBreathing(inv, p);
                 this.updateNegateNegativeEffects(inv, p);
-                this.notifyLapisPrescence(neck, ringa, ringb, gloves, p);
+                if (accessoryChanged) {
+                    this.notifyLapisPrescence(
+                            inv.getNecklace(), inv.getRing1(), inv.getRing2(), inv.getGloves(), p);
+                }
             }
-            this.updateConfiguredSpeed(inv, p);
+            if (accessoryChanged || (p.ticksExisted & 19) == 0) {
+                this.updateConfiguredSpeed(inv, p);
+            }
             this.determinePlayerClass(p);
         }
     }
 
     private void keepJewelMapsSynced(PlayerRpgInventory inv) {
         EntityPlayer player = inv.getPlayer();
+        UUID uuid = player.getUniqueID();
+        if (uuid == null) {
+            return;
+        }
         if (sum(inv, EffectType.HEALING) > 0.0D) {
-            if (!DiamondTick.containsKey(player.getDisplayName())) {
-                DiamondTick.put(player.getDisplayName(), 0);
+            if (!DiamondTick.containsKey(uuid)) {
+                DiamondTick.put(uuid, 0);
             }
         } else {
-            DiamondTick.remove(player.getDisplayName());
+            DiamondTick.removeInt(uuid);
         }
     }
 
@@ -275,10 +294,7 @@ public class RPGEventHooks {
         if (inv == null) {
             return 0.0D;
         }
-        return AccessoryRegistry.get(inv.getNecklace(), type)
-                + AccessoryRegistry.get(inv.getRing1(), type)
-                + AccessoryRegistry.get(inv.getRing2(), type)
-                + AccessoryRegistry.get(inv.getGloves(), type);
+        return inv.getAccessoryEffect(type);
     }
 
     private void determinePlayerClass(EntityPlayer player) {
@@ -288,6 +304,10 @@ public class RPGEventHooks {
     }
 
     private void notifyLapisPrescence(ItemStack neck, ItemStack ringa, ItemStack ringb, ItemStack gloves, EntityPlayer p) {
+        UUID uuid = p.getUniqueID();
+        if (uuid == null) {
+            return;
+        }
         boolean armorheal = false;
         if (neck != null && neck.getItem().equals(RpgInventoryMod.necklap)) {
             armorheal = true;
@@ -302,11 +322,11 @@ public class RPGEventHooks {
             armorheal = true;
         }
         if (armorheal) {
-            if (!LapisTick.containsKey(p.getDisplayName())) {
-                LapisTick.put(p.getDisplayName(), 60);
+            if (!LapisTick.containsKey(uuid)) {
+                LapisTick.put(uuid, 60);
             }
         } else {
-            LapisTick.remove(p.getDisplayName());
+            LapisTick.removeInt(uuid);
         }
     }
 }

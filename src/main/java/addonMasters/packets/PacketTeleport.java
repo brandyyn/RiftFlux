@@ -18,6 +18,7 @@ package addonMasters.packets;
 
 import addonMasters.RpgMastersAddon;
 import addonMasters.entity.EntityTeleportStone;
+import com.voidsrift.riftflux.ModConfig;
 import cpw.mods.fml.common.network.simpleimpl.IMessage;
 import cpw.mods.fml.common.network.simpleimpl.IMessageHandler;
 import cpw.mods.fml.common.network.simpleimpl.MessageContext;
@@ -55,11 +56,8 @@ implements IMessage {
                         && !RpgInventoryMod.playerHasClass(p, RpgMastersAddon.CLASSROGUE)) {
                     return null;
                 }
-                if (!ServerTickHandler.globalCooldownMap.containsKey(p.getDisplayName())) {
-                    ServerTickHandler.globalCooldownMap.put(p.getDisplayName(), 0);
-                }
-                if (ServerTickHandler.globalCooldownMap.get(p.getDisplayName()) <= 0) {
-                    ServerTickHandler.globalCooldownMap.put(p.getDisplayName(), 100);
+                if (ServerTickHandler.tryStartGlobalCooldown(p,
+                        ModConfig.rpgInventoryRogueAbilityDurationSeconds * 20)) {
                     if (dagger.getMaxDamage() > 0 && dagger.getItemDamage() + 3 >= dagger.getMaxDamage()) {
                         dagger.damageItem(dagger.getMaxDamage() - dagger.getItemDamage(), (EntityLivingBase)p);
                         p.renderBrokenItemStack(dagger);
@@ -73,7 +71,7 @@ implements IMessage {
                     double d2 = rand.nextGaussian() * 0.02;
                     p.worldObj.spawnParticle("largesmoke", p.posX + (double)(rand.nextFloat() * p.width * 2.0f) - (double)p.width, p.posY + 0.5 + (double)(rand.nextFloat() * p.height), p.posZ + (double)(rand.nextFloat() * p.width * 2.0f) - (double)p.width, d0, d1, d2);
                 } else {
-                    p.addChatMessage((IChatComponent)new ChatComponentText("You must wait for energy to replenish, left: " + Math.floor(1 + ServerTickHandler.globalCooldownMap.get(p.getDisplayName()) / 20) + " seconds"));
+                    p.addChatMessage((IChatComponent)new ChatComponentText("You must wait for energy to replenish, left: " + Math.floor(1 + ServerTickHandler.getGlobalCooldown(p) / 20) + " seconds"));
                 }
             }
             return null;

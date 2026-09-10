@@ -44,12 +44,8 @@ import addonMasters.items.ItemPetWhistle;
 import addonMasters.items.ItemRBMats;
 import addonMasters.items.ItemRogueArmor;
 import addonMasters.items.ItemRpgInvArmorRB;
-import addonMasters.items.PetExpPotion;
-import addonMasters.packets.PacketCrystal;
-import addonMasters.packets.PacketName;
-import addonMasters.packets.PacketPetGui;
-import addonMasters.packets.PacketStorePet;
 import addonMasters.packets.PacketTeleport;
+import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.common.FMLLog;
 import cpw.mods.fml.common.Mod;
 import cpw.mods.fml.common.SidedProxy;
@@ -59,6 +55,7 @@ import cpw.mods.fml.common.event.FMLServerStoppingEvent;
 import cpw.mods.fml.common.network.simpleimpl.SimpleNetworkWrapper;
 import cpw.mods.fml.common.registry.EntityRegistry;
 import cpw.mods.fml.common.registry.GameRegistry;
+import com.voidsrift.riftflux.ModConfig;
 import cpw.mods.fml.relauncher.Side;
 import net.minecraft.creativetab.CreativeTabs;
 import net.minecraft.init.Blocks;
@@ -102,7 +99,6 @@ public class RpgMastersAddon {
     public static Item whistle;
     public static Item petCandy;
     public static Item tangledBrench;
-    public static Item PetXPBottle;
     public static final ItemArmor.ArmorMaterial rogueArmor;
     public static final ItemArmor.ArmorMaterial beastMaster;
     Item.ToolMaterial BeastAxeMaterial = EnumHelper.addToolMaterial((String)"BeastAxe", (int)4, (int)1280, (float)6.0f, (float)3.0f, (int)22);
@@ -113,7 +109,6 @@ public class RpgMastersAddon {
         RpgUtility.registerAbilityWeapon(daggers);
         FMLLog.info((String)"Rpg++ Rogue and BeastMaster Installed. Renderers can be Used", (Object[])new Object[0]);
         GameRegistry.addRecipe((ItemStack)new ItemStack(daggers, 1), (Object[])new Object[]{" ei", "eie", "se ", Character.valueOf('i'), Items.iron_ingot, Character.valueOf('e'), Items.spider_eye, Character.valueOf('s'), Items.stick});
-        GameRegistry.addShapelessRecipe((ItemStack)new ItemStack(whistle), (Object[])new Object[]{Items.stick, Items.reeds, Items.reeds});
         GameRegistry.addRecipe((ItemStack)new ItemStack(beastLeather), (Object[])new Object[]{"LLL", "LVL", "LLL", Character.valueOf('L'), Blocks.leaves, Character.valueOf('V'), Items.leather});
         GameRegistry.addRecipe((ItemStack)new ItemStack(rogueLeather), (Object[])new Object[]{"DSD", "SLS", "DSD", Character.valueOf('S'), Items.string, Character.valueOf('L'), Items.leather, Character.valueOf('D'), new ItemStack(Items.dye, 1, 5)});
         GameRegistry.addRecipe((ItemStack)new ItemStack(beastShield), (Object[])new Object[]{"III", "IDI", " I ", Character.valueOf('I'), beastLeather, Character.valueOf('D'), Blocks.log});
@@ -128,8 +123,7 @@ public class RpgMastersAddon {
                 GameRegistry.addRecipe((ItemStack)new ItemStack(var5), (Object[])new Object[]{this.recipePatterns[var4], Character.valueOf('X'), var3});
             }
         }
-        RpgInventoryMod.instance.addChestLoot(new ItemStack(PetXPBottle), 1, 1, 40, "Pet Drinks");
-        RpgInventoryMod.instance.addCandyChestLoot(new ItemStack(petCandy), 1, 6, 20, "Easter Egg");
+        RpgInventoryMod.instance.addRareLoot(new ItemStack(petCandy), 1, 1, 1, "Rare Candy");
         daggers.setCreativeTab(tab);
         beastAxe.setCreativeTab(tab);
         rogueLeather.setCreativeTab(tab);
@@ -145,7 +139,6 @@ public class RpgMastersAddon {
         beastBoots.setCreativeTab(tab);
         petCandy.setCreativeTab(tab);
         tangledBrench.setCreativeTab(tab);
-        PetXPBottle.setCreativeTab(tab);
         crystal.setCreativeTab(tab);
         whistle.setCreativeTab(tab);
         proxy.registerRendering();
@@ -155,16 +148,14 @@ public class RpgMastersAddon {
         EntityRegistry.registerGlobalEntityID(ChickenPet.class, (String)"RoosterPet", (int)EntityRegistry.findGlobalUniqueEntityId());
         RiftFluxEntityRegistry.registerModEntity(EntityPetXP.class, "rpgInventoryPetXP", riftflux.instance, 80, 1, true);
         RiftFluxEntityRegistry.registerModEntity(EntityTeleportStone.class, "rpgInventoryTeleportStone", riftflux.instance, 80, 1, true);
-        MinecraftForge.EVENT_BUS.register((Object)new BeastMasterEvent());
+        BeastMasterEvent beastMasterEvents = new BeastMasterEvent();
+        MinecraftForge.EVENT_BUS.register((Object)beastMasterEvents);
+        FMLCommonHandler.instance().bus().register((Object)beastMasterEvents);
     }
 
     @Mod.EventHandler
     public void preInit(FMLPreInitializationEvent evt) {
-        SNW.registerMessage(PacketCrystal.HandlerPacketCrystal.class, PacketCrystal.class, 1, Side.SERVER);
-        SNW.registerMessage(PacketName.HandlerPacketName.class, PacketName.class, 2, Side.SERVER);
-        SNW.registerMessage(PacketPetGui.HandlerPacketPetGui.class, PacketPetGui.class, 3, Side.SERVER);
         SNW.registerMessage(PacketTeleport.HandlerPacketTeleport.class, PacketTeleport.class, 4, Side.SERVER);
-        SNW.registerMessage(PacketStorePet.HandlerPacketStorePet.class, PacketStorePet.class, 5, Side.SERVER);
         SNW.registerMessage(PacketNotify.HandlerPacketNotify.class, PacketNotify.class, 6, Side.SERVER);
         tab = new RBTab(CreativeTabs.getNextID(), "rpginventory.masters");
         daggers = new ItemRpgInvArmorRB(1, 800, "", "subaraki:jewels/DaggerShield.png").setUnlocalizedName("dagger");
@@ -180,12 +171,11 @@ public class RpgMastersAddon {
         beastChest = new ItemBeastMasterArmor(beastMaster, 4, 1).setUnlocalizedName("beast2");
         beastLegs = new ItemBeastMasterArmor(beastMaster, 4, 2).setUnlocalizedName("beast3");
         beastBoots = new ItemBeastMasterArmor(beastMaster, 4, 3).setUnlocalizedName("beast4");
-        whistle = new ItemPetWhistle().setUnlocalizedName("whistle");
+        whistle = new ItemPetWhistle();
         petCandy = new ItemCandy(0).setUnlocalizedName("petCandy");
         tangledBrench = new ItemCandy(0).setUnlocalizedName("tangledBrench");
-        PetXPBottle = new PetExpPotion().setUnlocalizedName("PetXPBottle");
         crystal = new ItemCrystal(5, -1, "").setUnlocalizedName("petCrystal");
-        allItems = new Item[]{beastShield, daggers, beastAxe, beastHood, beastChest, beastLegs, beastBoots, rogueHood, rogueChest, rogueLegs, rogueBoots, rogueLeather, beastLeather, crystal, whistle, petCandy, tangledBrench, PetXPBottle};
+        allItems = new Item[]{beastShield, daggers, beastAxe, beastHood, beastChest, beastLegs, beastBoots, rogueHood, rogueChest, rogueLegs, rogueBoots, rogueLeather, beastLeather, crystal, whistle, petCandy, tangledBrench};
         for (int i = 0; i < allItems.length; ++i) {
             if (allItems[i] != null) {
                 String itemName = allItems[i].getUnlocalizedName().substring(allItems[i].getUnlocalizedName().indexOf(".") + 1);
@@ -215,8 +205,12 @@ public class RpgMastersAddon {
         CLASSBEASTMASTERSHIELDED = "shieldedBeastMaster";
         CLASSROGUE = "rogue";
         CLASSROGUESHIELDED = "Ninja";
-        rogueArmor = EnumHelper.addArmorMaterial((String)"rogue", (int)40, (int[])new int[]{3, 5, 4, 3}, (int)5);
-        beastMaster = EnumHelper.addArmorMaterial((String)"beastmaster", (int)40, (int[])new int[]{4, 5, 4, 3}, (int)5);
+        rogueArmor = EnumHelper.addArmorMaterial((String)"rogue", 40, new int[]{
+                ModConfig.rpgInventoryArmorProtection("rogue1", 3), ModConfig.rpgInventoryArmorProtection("rogue2", 5),
+                ModConfig.rpgInventoryArmorProtection("rogue3", 4), ModConfig.rpgInventoryArmorProtection("rogue4", 3)}, 5);
+        beastMaster = EnumHelper.addArmorMaterial((String)"beastmaster", 40, new int[]{
+                ModConfig.rpgInventoryArmorProtection("beast1", 4), ModConfig.rpgInventoryArmorProtection("beast2", 5),
+                ModConfig.rpgInventoryArmorProtection("beast3", 4), ModConfig.rpgInventoryArmorProtection("beast4", 3)}, 5);
         SNW = new SimpleNetworkWrapper("R_BChannel");
     }
 }

@@ -105,4 +105,16 @@ public final class ClientPetRoster {
     public static boolean allowRenaming() {
         return allowRenaming;
     }
+
+    public static int getTeleportCooldownSeconds(PetRosterEntry entry) {
+        if (entry == null || entry.teleportCooldownUntil == Long.MIN_VALUE) {
+            return 0;
+        }
+        Minecraft minecraft = Minecraft.getMinecraft();
+        if (minecraft.theWorld == null) {
+            return 0;
+        }
+        long remainingTicks = entry.teleportCooldownUntil - minecraft.theWorld.getTotalWorldTime();
+        return remainingTicks <= 0L ? 0 : (int) Math.min(Integer.MAX_VALUE, (remainingTicks + 19L) / 20L);
+    }
 }

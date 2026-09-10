@@ -18,9 +18,9 @@ import gravestone.models.block.memorials.ModelSteveStatueMemorial;
 import gravestone.models.block.memorials.ModelStocks;
 import gravestone.models.block.memorials.ModelVillagerMemorial;
 import gravestone.tileentity.TileEntityGSMemorial;
+import gravestone.core.Resources;
 import java.util.Map;
 import net.minecraft.tileentity.TileEntity;
-import net.minecraft.block.Block;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.IIcon;
 import net.minecraft.util.ResourceLocation;
@@ -57,11 +57,21 @@ public class TileEntityGSMemorialRenderer extends TileEntityGSRenderer {
          meta = 0;
       }
 
-      IIcon materialIcon = supportsMaterialTexture(memorialType) ? getMaterialIcon(tileEntity) : null;
-      ResourceLocation materialTexture = materialIcon == null ? null : GraveStoneMaterialTexture.getTexture(materialIcon);
       ModelMemorial model = this.MODELS_MAP.get(memorialType);
+      IIcon materialIcon = supportsMaterialTexture(memorialType) ? getMaterialIcon(tileEntity) : null;
+      ItemStack material = GraveStoneMaterialHelper.getMaterial(tileEntity);
+      boolean builtInMaterial = GraveStoneMaterialHelper.isBuiltInMemorialMaterial(memorialType, material);
+      ResourceLocation shapeTexture = memorialType.getTexture();
+      boolean shapeTextureAvailable = GraveStoneMaterialTexture.isTextureAvailable(shapeTexture);
+         ResourceLocation materialTexture = materialIcon == null || builtInMaterial && shapeTextureAvailable
+              ? null : GraveStoneMaterialTexture.getTexture(materialIcon,
+                      getMaterialTextureWidth(model),
+                      getMaterialTextureHeight(model));
       if (materialTexture == null) {
-         this.bindTextureByName(memorialType.getTexture());
+         // Older Gravestone releases reference obelisk textures that were
+         // never shipped.  Keep the model renderable until a material sprite
+         // is available instead of binding a guaranteed missing resource.
+         this.bindTextureByName(shapeTextureAvailable ? shapeTexture : Resources.MEMORIAL_QUARTZ_OBELISK);
       } else {
          this.bindTextureByName(materialTexture);
       }
@@ -120,11 +130,7 @@ public class TileEntityGSMemorialRenderer extends TileEntityGSRenderer {
          GL11.glRotatef(270.0F, 0.0F, 1.0F, 0.0F);
       }
 
-      if (materialTexture != null) {
-         GraveStoneMaterialTexture.begin(getMaterialTextureWidth(memorialType, model),
-                 getMaterialTextureHeight(memorialType, model));
-         materialTextureActive = true;
-      }
+      materialTextureActive = materialTexture != null;
       try {
          model.setPedestalTexture(memorialType.getPedestalTexture());
          switch(memorialType) {
@@ -172,9 +178,6 @@ public class TileEntityGSMemorialRenderer extends TileEntityGSRenderer {
          }
       } finally {
          materialTextureActive = false;
-         if (materialTexture != null) {
-            GraveStoneMaterialTexture.end();
-         }
          GL11.glPopMatrix();
       }
    }
@@ -196,56 +199,19 @@ public class TileEntityGSMemorialRenderer extends TileEntityGSRenderer {
 
    private static IIcon getMaterialIcon(TileEntityGSMemorial tileEntity) {
       ItemStack material = GraveStoneMaterialHelper.getMaterial(tileEntity);
-      if (!GraveStoneMaterialHelper.isOrdinaryBlockMaterial(material)
-              || GraveStoneMaterialHelper.isBuiltInMemorialMaterial(tileEntity.getMemorialType(), material)) {
-         return null;
-      }
-      Block block = Block.getBlockFromItem(material.getItem());
-      return block.getIcon(2, material.getItemDamage());
+      return GraveStoneMaterialHelper.getMaterialIcon(material);
    }
 
-   private static int getMaterialTextureWidth(EnumMemorials type, ModelMemorial model) {
-      switch (type) {
-      case WOODEN_CROSS:
-      case SANDSTONE_CROSS:
-      case STONE_CROSS:
-      case MOSSY_CROSS:
-      case IRON_CROSS:
-      case GOLDEN_CROSS:
-      case DIAMOND_CROSS:
-      case EMERALD_CROSS:
-      case LAPIS_CROSS:
-      case REDSTONE_CROSS:
-      case OBSIDIAN_CROSS:
-      case QUARTZ_CROSS:
-      case ICE_CROSS:
-         // ModelMemorialCross uses 64x32 texture coordinates for each part,
-         // even though its native texture sheet is 256x128.
-         return 64;
-      default:
-         return model.textureWidth;
-      }
+   private static int getMaterialTextureWidth(ModelMemorial model) {
+      // ModelMemorialCross builds its quads before calling setTextureSize(64,
+      // 32), so those quads retain the model's native 256x128 UV sheet.
+      // Always bake against the model base dimensions or custom material
+      // pixels become four times too large on memorial crosses.
+      return model.textureWidth;
    }
 
-   private static int getMaterialTextureHeight(EnumMemorials type, ModelMemorial model) {
-      switch (type) {
-      case WOODEN_CROSS:
-      case SANDSTONE_CROSS:
-      case STONE_CROSS:
-      case MOSSY_CROSS:
-      case IRON_CROSS:
-      case GOLDEN_CROSS:
-      case DIAMOND_CROSS:
-      case EMERALD_CROSS:
-      case LAPIS_CROSS:
-      case REDSTONE_CROSS:
-      case OBSIDIAN_CROSS:
-      case QUARTZ_CROSS:
-      case ICE_CROSS:
-         return 32;
-      default:
-         return model.textureHeight;
-      }
+   private static int getMaterialTextureHeight(ModelMemorial model) {
+      return model.textureHeight;
    }
 
    private static int getMemorialDirection(int meta) {

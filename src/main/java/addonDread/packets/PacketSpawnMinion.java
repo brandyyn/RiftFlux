@@ -54,11 +54,7 @@ implements IMessage {
             ItemStack weapon = p.getCurrentEquippedItem();
             if (weapon != null && weapon.getItem().equals(RpgDreadAddon.necroSkull)
                     && RpgInventoryMod.playerHasClass(p, RpgDreadAddon.CLASSNECRO)) {
-                if (!CommonTickHandlerRpgPlus.rpgPluscooldownMap.containsKey(p.getDisplayName())) {
-                    CommonTickHandlerRpgPlus.rpgPluscooldownMap.put(p.getDisplayName(), 0);
-                }
-                if (CommonTickHandlerRpgPlus.rpgPluscooldownMap.get(p.getDisplayName()) <= 0) {
-                    CommonTickHandlerRpgPlus.rpgPluscooldownMap.put(p.getDisplayName(), 40);
+                if (CommonTickHandlerRpgPlus.tryStartCooldown(p, 40)) {
                     if (weapon.getMaxDamage() > 0 && weapon.getItemDamage() + 2 >= weapon.getMaxDamage()) {
                         weapon.damageItem(weapon.getMaxDamage() - weapon.getItemDamage() + 1, (EntityLivingBase)p);
                         p.renderBrokenItemStack(weapon);
@@ -93,7 +89,7 @@ implements IMessage {
                         }
                     }
                 } else {
-                    p.addChatMessage((IChatComponent)new ChatComponentText("You must wait for energy to replenish, left: " + Math.floor(1 + CommonTickHandlerRpgPlus.rpgPluscooldownMap.get(p.getDisplayName()) / 20) + " seconds"));
+                    p.addChatMessage((IChatComponent)new ChatComponentText("You must wait for energy to replenish, left: " + Math.floor(1 + CommonTickHandlerRpgPlus.getCooldown(p) / 20) + " seconds"));
                 }
             }
             return null;

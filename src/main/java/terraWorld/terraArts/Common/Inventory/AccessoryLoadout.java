@@ -33,6 +33,11 @@ public final class AccessoryLoadout {
     public static final long SWIM = 1L << 19;
     public static final long MAGMA_STONE = 1L << 20;
     public static final long STAR_VEIL = 1L << 21;
+    /** Passive combat/defence states formerly represented by vanilla potions. */
+    public static final long SUN_STONE = 1L << 22;
+    public static final long MOON_STONE = 1L << 23;
+    public static final long CELESTIAL_STONE = 1L << 24;
+    public static final long NIGHT_VISION = 1L << 25;
 
     private ItemStack[] artifacts = new ItemStack[0];
     private long effects;
@@ -84,6 +89,12 @@ public final class AccessoryLoadout {
                     || item instanceof ItemArtifact_JellyfishDivingGear || item instanceof ItemArtifact_ArcticDivingGear) effects |= SWIM;
             if (item instanceof ItemArtifact_MagmaStone) effects |= MAGMA_STONE;
             if (item instanceof ItemArtifact_StarVeil) effects |= STAR_VEIL;
+            if (item instanceof ItemArtifact_SunStone) effects |= SUN_STONE;
+            if (item instanceof ItemArtifact_MoonStone) effects |= MOON_STONE;
+            if (item instanceof ItemArtifact_CelestialStone) effects |= CELESTIAL_STONE;
+            if (item instanceof ItemArtifact_JellyfishNeclase
+                    || item instanceof ItemArtifact_JellyfishDivingGear
+                    || item instanceof ItemArtifact_ArcticDivingGear) effects |= NIGHT_VISION;
         }
 
         if (artifactCount == found.length) {

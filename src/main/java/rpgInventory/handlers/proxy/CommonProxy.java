@@ -30,9 +30,6 @@ public class CommonProxy {
     public void load() {
     }
 
-    public void openGUI(EntityPlayer player, int id) {
-    }
-
     public void playerLevel(EntityPlayer player, int amount) {
         player.addExperienceLevel(-amount);
     }
@@ -53,4 +50,3 @@ public class CommonProxy {
         return null;
     }
 }
-

@@ -68,6 +68,9 @@ final class SpawnConditions {
 
     boolean isUnconditional() { return events == 0 && !clear && !timed && minY == 0 && maxY == 255; }
     boolean hasTimeWindow() { return timed; }
+    boolean hasEventTrigger() { return events != 0 || clear; }
+    int eventMask() { return events; }
+    boolean clearEvent() { return clear; }
 
     private static String field(String[] fields, int index) {
         return fields.length > index ? fields[index].trim() : "";

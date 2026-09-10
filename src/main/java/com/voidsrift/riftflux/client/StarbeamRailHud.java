@@ -25,6 +25,8 @@ public final class StarbeamRailHud extends Gui {
     private static final String JUMP_PROMPT = "Jump to launch!";
     private static final int LINE_HEIGHT = 10;
     private static final int JUMP_DISMOUNT_GRACE_TICKS = 5;
+    private String cachedMountPrompt;
+    private int cachedMountPromptKeyCode = Integer.MIN_VALUE;
 
     private StarbeamRailHud() {
     }
@@ -128,10 +130,15 @@ public final class StarbeamRailHud extends Gui {
     }
 
     private String getMountPrompt(Minecraft mc) {
-        return I18n.format(
-                "mount.onboard",
-                GameSettings.getKeyDisplayString(mc.gameSettings.keyBindSneak.getKeyCode())
-        );
+        int keyCode = mc.gameSettings.keyBindSneak.getKeyCode();
+        if (this.cachedMountPrompt == null || this.cachedMountPromptKeyCode != keyCode) {
+            this.cachedMountPrompt = I18n.format(
+                    "mount.onboard",
+                    GameSettings.getKeyDisplayString(keyCode)
+            );
+            this.cachedMountPromptKeyCode = keyCode;
+        }
+        return this.cachedMountPrompt;
     }
 
     private int getOverlayOpacity(int remainingTicks, float partialTicks) {

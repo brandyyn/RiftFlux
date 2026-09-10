@@ -17,6 +17,7 @@ public final class BaublesSlotBackgroundRenderer {
 
     public static void draw(GuiContainer gui) {
         if (!ModConfig.baublesSlotsBackgroundEnabled
+                || BaublesAlwaysVisibleOverlay.isNeiRecipeGuiActive()
                 || gui == null
                 || gui.inventorySlots == null
                 || gui.inventorySlots.inventorySlots == null) {

@@ -67,6 +67,13 @@ public class RenderTerraModelItem implements IItemRenderer {
             GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
             GL11.glEnable(GL12.GL_RESCALE_NORMAL);
 
+            if (this.model instanceof ModelTerraMineChest) {
+                ModelTerraMineChest chestModel = (ModelTerraMineChest) this.model;
+                chestModel.setLockTierFromStack(item);
+                chestModel.setHeldRender(type == ItemRenderType.EQUIPPED
+                        || type == ItemRenderType.EQUIPPED_FIRST_PERSON);
+            }
+
             if (type == ItemRenderType.INVENTORY) {
                 GL11.glTranslatef(0.5F, 1.5F, 0.5F);
                 GL11.glScalef(1.0F, -1.0F, -1.0F);

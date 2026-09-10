@@ -23,6 +23,11 @@ public final class DiversityConfig {
     public static boolean enableDiversity;
     public static boolean removeVanillaSpawnEgg;
     public static int tickUntilRandomVillagerBecomesChief;
+    public static int aztecSpecialDartChance;
+    public static int aztecDartDropMin;
+    public static int aztecDartDropMax;
+    public static int aztecDartEffectMin;
+    public static int aztecDartEffectMax;
 
     private static final Object2IntLinkedOpenHashMap<String> GENERATION_RATES =
             new Object2IntLinkedOpenHashMap<String>();
@@ -134,6 +139,30 @@ public final class DiversityConfig {
                 true,
                 "Removes vanilla villager spawn egg ID 120, matching original Diversity behavior."
         );
+        aztecSpecialDartChance = config.getInt(
+                "AZTEC_SPECIAL_DART_CHANCE",
+                CATEGORY,
+                35,
+                0,
+                100,
+                "Percent chance for an Aztec blowpipe hunter to spawn with a random Rift Explorer infused dart loadout. The same loadout is used for every shot and drop."
+        );
+        int[] dartDropRange = parseRange(config.getString(
+                "AZTEC_DART_DROP_RANGE",
+                CATEGORY,
+                "1-3",
+                "Number of Rift Explorer darts dropped by an Aztec blowpipe hunter. Use a single number or min-max."
+        ), 1, 3, 0, 64);
+        aztecDartDropMin = dartDropRange[0];
+        aztecDartDropMax = dartDropRange[1];
+        int[] dartEffectRange = parseRange(config.getString(
+                "AZTEC_DART_EFFECT_RANGE",
+                CATEGORY,
+                "1-4",
+                "Number of unique extra potion effects on an Aztec's dart. Use a single number or min-max. The default maximum is one above the normal Rift Explorer dart cap."
+        ), 1, 4, 0, 64);
+        aztecDartEffectMin = dartEffectRange[0];
+        aztecDartEffectMax = dartEffectRange[1];
         normalizeSpacingPair("MINDISTANCEBETWEENVILLAGES", "MAXDISTANCEBETWEENVILLAGES");
         normalizeSpacingPair("MINDISTANCEBETWEENSTRUCTURES", "MAXDISTANCEBETWEENSTRUCTURES");
         normalizeSpacingPair("MINDISTANCEBETWEENCAVES", "MAXDISTANCEBETWEENCAVES");
@@ -211,6 +240,34 @@ public final class DiversityConfig {
             GENERATION_RATES.put(minimumKey, minimum);
             GENERATION_RATES.put(maximumKey, maximum);
         }
+    }
+
+    private static int[] parseRange(String raw, int defaultMinimum, int defaultMaximum, int lowerBound, int upperBound) {
+        int minimum = defaultMinimum;
+        int maximum = defaultMaximum;
+        if (raw != null) {
+            String value = raw.trim();
+            int separator = value.indexOf('-');
+            try {
+                if (separator < 0) {
+                    minimum = maximum = Integer.parseInt(value);
+                } else {
+                    minimum = Integer.parseInt(value.substring(0, separator).trim());
+                    maximum = Integer.parseInt(value.substring(separator + 1).trim());
+                }
+            } catch (NumberFormatException ignored) {
+                minimum = defaultMinimum;
+                maximum = defaultMaximum;
+            }
+        }
+        minimum = Math.max(lowerBound, Math.min(upperBound, minimum));
+        maximum = Math.max(lowerBound, Math.min(upperBound, maximum));
+        if (maximum < minimum) {
+            int swap = minimum;
+            minimum = maximum;
+            maximum = swap;
+        }
+        return new int[]{minimum, maximum};
     }
 
     public static int getGenerationRate(String key) {

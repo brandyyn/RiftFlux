@@ -32,6 +32,9 @@ public abstract class EntityDestroyerBase extends EntityMob implements IMob {
     protected int contactAttackCooldown;
     protected int laserAttackCounter;
     private int burrowSoundCooldown;
+    private EntityDestroyerHead cachedDestroyerHead;
+    private int cachedDestroyerHeadId = -1;
+    private int destroyerHeadSearchCooldown;
     protected EntityLivingBase destroyerTarget;
 
     public EntityDestroyerBase(World world) {
@@ -93,9 +96,9 @@ public abstract class EntityDestroyerBase extends EntityMob implements IMob {
         this.updateBurrowBounds();
         super.onLivingUpdate();
         this.noClip = true;
-        this.updateArmoredFlag();
 
         if (!this.worldObj.isRemote) {
+            this.updateArmoredFlag();
             if (this.contactAttackCooldown > 0) {
                 --this.contactAttackCooldown;
             }
@@ -121,6 +124,7 @@ public abstract class EntityDestroyerBase extends EntityMob implements IMob {
         double dy = this.waypointY - this.posY;
         double dz = this.waypointZ - this.posZ;
         double distance = MathHelper.sqrt_double(dx * dx + dy * dy + dz * dz);
+        boolean traversableBeforeMove = !needsGround || this.isCourseTraversable();
         if (distance < 0.001D) {
             distance = 0.001D;
         }
@@ -130,7 +134,7 @@ public abstract class EntityDestroyerBase extends EntityMob implements IMob {
             double speedSq = this.motionX * this.motionX + this.motionY * this.motionY + this.motionZ * this.motionZ;
             if (speedSq < maxSpeedSq) {
                 double adjustedDistance = distance;
-                if (needsGround && !this.isCourseTraversable()) {
+                if (needsGround && !traversableBeforeMove) {
                     adjustedDistance *= 8.0D;
                 }
                 this.motionX += dx / adjustedDistance * acceleration;
@@ -139,20 +143,21 @@ public abstract class EntityDestroyerBase extends EntityMob implements IMob {
             }
         }
 
-        if (needsGround && !this.isCourseTraversable()) {
+        if (needsGround && !traversableBeforeMove) {
             this.motionY -= fallSpeed;
         }
 
         this.moveEntity(this.motionX, this.motionY, this.motionZ);
-        this.playBurrowSoundIfNeeded();
-        double drag = this.isCourseTraversable() ? 0.98D : 0.995D;
+        boolean traversableAfterMove = this.isCourseTraversable();
+        this.playBurrowSoundIfNeeded(traversableAfterMove);
+        double drag = traversableAfterMove ? 0.98D : 0.995D;
         this.motionX *= drag;
         this.motionY *= drag;
         this.motionZ *= drag;
         this.updateRotationFromMotion();
     }
 
-    private void playBurrowSoundIfNeeded() {
+    private void playBurrowSoundIfNeeded(boolean traversable) {
         if (!(this instanceof EntityDestroyerHead) || this.worldObj.isRemote) {
             return;
         }
@@ -160,7 +165,7 @@ public abstract class EntityDestroyerBase extends EntityMob implements IMob {
             --this.burrowSoundCooldown;
         }
         double speedSq = this.motionX * this.motionX + this.motionY * this.motionY + this.motionZ * this.motionZ;
-        if (this.burrowSoundCooldown <= 0 && speedSq > 0.0025D && this.isCourseTraversable()) {
+        if (this.burrowSoundCooldown <= 0 && speedSq > 0.0025D && traversable) {
             this.playSound("riftflux:destroyer_dig", this.getSoundVolume(), 1.0F);
             this.burrowSoundCooldown = 15;
         }
@@ -262,12 +267,38 @@ public abstract class EntityDestroyerBase extends EntityMob implements IMob {
         if (this instanceof EntityDestroyerHead) {
             return (EntityDestroyerHead) this;
         }
-        for (Object obj : this.worldObj.loadedEntityList) {
-            if (!(obj instanceof EntityDestroyerHead)) {
-                continue;
+
+        EntityDestroyerHead cached = this.cachedDestroyerHead;
+        if (isUsableDestroyerHead(cached)) {
+            return cached;
+        }
+        if (this.cachedDestroyerHeadId >= 0 && this.worldObj != null) {
+            Entity entity = this.worldObj.getEntityByID(this.cachedDestroyerHeadId);
+            if (entity instanceof EntityDestroyerHead && isUsableDestroyerHead((EntityDestroyerHead) entity)) {
+                this.cachedDestroyerHead = (EntityDestroyerHead) entity;
+                return this.cachedDestroyerHead;
             }
-            EntityDestroyerHead head = (EntityDestroyerHead) obj;
-            if (!head.isDead && head.getUniqueWormId() == this.getUniqueWormId()) {
+        }
+
+        if (this.destroyerHeadSearchCooldown > 0) {
+            --this.destroyerHeadSearchCooldown;
+            return null;
+        }
+        this.destroyerHeadSearchCooldown = 20;
+        if (this.worldObj == null || this.boundingBox == null) {
+            return null;
+        }
+
+        double searchRadius = Math.max(256.0D,
+                (Math.max(1, ModConfig.destroyerSegmentCount) + 2.0D)
+                        * Math.max(0.5D, ModConfig.destroyerSegmentDistance));
+        List<EntityDestroyerHead> heads = this.worldObj.getEntitiesWithinAABB(
+                EntityDestroyerHead.class,
+                this.boundingBox.expand(searchRadius, searchRadius, searchRadius)
+        );
+        for (EntityDestroyerHead head : heads) {
+            if (isUsableDestroyerHead(head)) {
+                this.cacheDestroyerHead(head);
                 return head;
             }
         }
@@ -275,7 +306,10 @@ public abstract class EntityDestroyerBase extends EntityMob implements IMob {
     }
 
     protected void setArmoredFlag(boolean armored) {
-        this.dataWatcher.updateObject(WATCHER_ARMORED, Byte.valueOf((byte) (armored ? 1 : 0)));
+        byte value = (byte) (armored ? 1 : 0);
+        if (this.dataWatcher.getWatchableObjectByte(WATCHER_ARMORED) != value) {
+            this.dataWatcher.updateObject(WATCHER_ARMORED, Byte.valueOf(value));
+        }
     }
 
     protected void updateArmoredFlag() {
@@ -307,6 +341,31 @@ public abstract class EntityDestroyerBase extends EntityMob implements IMob {
 
     public void setUniqueWormId(int uniqueWormId) {
         this.uniqueWormId = uniqueWormId;
+    }
+
+    protected void cacheDestroyerHead(EntityDestroyerHead head) {
+        this.cachedDestroyerHead = head;
+        this.cachedDestroyerHeadId = head == null ? -1 : head.getEntityId();
+        this.destroyerHeadSearchCooldown = 0;
+    }
+
+    protected EntityDestroyerHead getCachedDestroyerHead() {
+        return this.cachedDestroyerHead;
+    }
+
+    protected int getCachedDestroyerHeadId() {
+        return this.cachedDestroyerHeadId;
+    }
+
+    protected void restoreCachedDestroyerHeadId(int entityId) {
+        this.cachedDestroyerHeadId = entityId;
+    }
+
+    private boolean isUsableDestroyerHead(EntityDestroyerHead head) {
+        return head != null
+                && !head.isDead
+                && head.worldObj == this.worldObj
+                && head.getUniqueWormId() == this.getUniqueWormId();
     }
 
     public int getPartId() {

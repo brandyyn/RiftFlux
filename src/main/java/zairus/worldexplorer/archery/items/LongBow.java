@@ -20,6 +20,7 @@ import net.minecraft.util.MathHelper;
 import net.minecraft.world.World;
 import zairus.worldexplorer.archery.entity.EntitySpecialArrow;
 import zairus.worldexplorer.core.WorldExplorer;
+import net.nmccoy.legendgear.legacy.items.Quiver;
 
 public class LongBow extends WEItemRanged {
     public static final String[] bowPullIconNameArray = new String[]{"pulling_0", "pulling_1", "pulling_2"};
@@ -89,17 +90,17 @@ public class LongBow extends WEItemRanged {
         if (!world.isRemote) {
             world.playSoundAtEntity(player, "random.bow", 1.0F, 1.0F / (itemRand.nextFloat() * 0.4F + 1.2F) + pull * 0.5F);
         }
-        if (!infiniteAmmo) {
-            consumeSpecificAmmo(player.inventory, ammo);
+        if (!infiniteAmmo && !consumeSpecificAmmo(player.inventory, ammo)) {
+            Quiver.consumeOneArrow(player, ammo);
         }
         if (!world.isRemote) {
             world.spawnEntityInWorld(projectile);
         }
     }
 
-    private static void consumeSpecificAmmo(InventoryPlayer inventory, ItemStack ammo) {
+    private static boolean consumeSpecificAmmo(InventoryPlayer inventory, ItemStack ammo) {
         if (inventory == null || ammo == null || ammo.getItem() == null) {
-            return;
+            return false;
         }
         for (int i = 0; i < inventory.getSizeInventory(); i++) {
             ItemStack slot = inventory.getStackInSlot(i);
@@ -110,8 +111,9 @@ public class LongBow extends WEItemRanged {
                 continue;
             }
             inventory.decrStackSize(i, 1);
-            return;
+            return true;
         }
+        return false;
     }
 
     private Entity getEntityToShoot(ItemStack stack, ItemStack ammo, float pull, World world, EntityPlayer player, boolean canBePickedUp) {
@@ -120,7 +122,7 @@ public class LongBow extends WEItemRanged {
         int power = EnchantmentHelper.getEnchantmentLevel(Enchantment.power.effectId, stack);
         int punch = EnchantmentHelper.getEnchantmentLevel(Enchantment.punch.effectId, stack);
         int flame = EnchantmentHelper.getEnchantmentLevel(Enchantment.flame.effectId, stack);
-        if (ammo.getItem() == WEArcheryItems.specialarrow) {
+        if (ammo.getItem() == WEArcheryItems.specialarrow || ammo.getItem() instanceof SpecialArrow) {
             specialArrow = new EntitySpecialArrow(world, player, pull * 2.5F, ammo);
             if (pull == 1.0F) {
                 specialArrow.setIsCritical(true);
@@ -198,7 +200,7 @@ public class LongBow extends WEItemRanged {
                 continue;
             }
             Item item = slot.getItem();
-            if (item == WEArcheryItems.specialarrow) {
+            if (item == WEArcheryItems.specialarrow || item instanceof SpecialArrow) {
                 if (SpecialArrow.isArrowTypeEnabled(slot.getItemDamage())) {
                     return slot;
                 }
@@ -208,7 +210,10 @@ public class LongBow extends WEItemRanged {
                 vanillaArrow = slot;
             }
         }
-        return vanillaArrow;
+        if (vanillaArrow != null) {
+            return vanillaArrow;
+        }
+        return Quiver.findAmmoInEquippedQuiver(player);
     }
 
     @Override

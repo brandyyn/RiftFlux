@@ -31,6 +31,11 @@ public final class TAEventHandler {
         }
         if (event.entityLiving instanceof EntityPlayer) {
             EntityPlayer player = (EntityPlayer) event.entityLiving;
+            if (event.source != null && event.source.isFireDamage()
+                    && TAUtils.hasInnateFireResistance(player)) {
+                event.setCanceled(true);
+                return;
+            }
             AccessoryLoadout loadout = TAUtils.getInventory(player).getLoadout();
             for (int i = 0; i < loadout.artifactCount(); i++) {
                 ItemStack stack = loadout.artifactAt(i);
@@ -43,6 +48,10 @@ public final class TAEventHandler {
     public void onFall(LivingFallEvent event) {
         if (!(event.entityLiving instanceof EntityPlayer) || event.entityLiving.worldObj.isRemote) return;
         EntityPlayer player = (EntityPlayer) event.entityLiving;
+        if (TAUtils.consumeDoubleJumpFallProtection(player)) {
+            event.distance = 0.0F;
+            return;
+        }
         AccessoryLoadout loadout = TAUtils.getInventory(player).getLoadout();
         for (int i = 0; i < loadout.artifactCount(); i++) {
             ItemStack stack = loadout.artifactAt(i);

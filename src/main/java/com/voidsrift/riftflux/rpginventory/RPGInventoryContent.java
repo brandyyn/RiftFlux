@@ -90,6 +90,7 @@ public final class RPGInventoryContent {
         // initialization. Re-assert private RPG slots before resolving their
         // canonical indexes so they cannot disappear from the live registry.
         RpgInventoryBaubleBridge.ensureDedicatedSlotTypes();
+        RpgInventoryBaubleBridge.removeNativeAccessorySlots();
         RpgInventoryBaubleBridge.refreshSlotIndexes();
         baseAddon.load(event);
         archmageAddon.load(event);
@@ -104,6 +105,7 @@ public final class RPGInventoryContent {
         }
         postInited = true;
         RpgInventoryBaubleBridge.ensureDedicatedSlotTypes();
+        RpgInventoryBaubleBridge.removeNativeAccessorySlots();
         RpgInventoryBaubleBridge.refreshSlotIndexes();
         core.postInit(event);
         dreadAddon.postInit(event);

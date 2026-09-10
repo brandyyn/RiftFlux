@@ -24,6 +24,7 @@ public final class TAPlayerTickHandler {
         if (event.phase != TickEvent.Phase.END || event.player.worldObj.isRemote) return;
         EntityPlayer player = event.player;
         InventoryArtifacts inventory = TAUtils.getInventory(player);
+        TAUtils.updateInnateEffects(player, inventory.getLoadout());
 
         if (player.onGround || player.isInWater() || player.isOnLadder()) TAUtils.resetGroundState(player);
         if (inventory.getLoadout().has(AccessoryLoadout.HERMES_SPEED)) TAUtils.updateHermesSpeed(player);
@@ -91,9 +92,6 @@ public final class TAPlayerTickHandler {
             player.setAir(player.getAir() + 1);
             state.setInteger("DivingAir", reserve - 1);
         }
-        if (loadout.has(AccessoryLoadout.JELLY_LIGHT)) {
-            player.addPotionEffect(new PotionEffect(Potion.nightVision.id, 220, 0, true));
-        }
     }
 
     private static void updateLavaCharm(EntityPlayer player, InventoryArtifacts inventory) {
@@ -104,7 +102,6 @@ public final class TAPlayerTickHandler {
         if (player.isInsideOfMaterial(Material.lava) || player.isBurning()) {
             int remaining = state.getInteger("LavaTicks");
             if (remaining > 0) {
-                player.addPotionEffect(new PotionEffect(Potion.fireResistance.id, 10, 0, true));
                 state.setInteger("LavaTicks", remaining - 1);
             }
         } else if (state.getInteger("LavaTicks") < ModConfig.terraArtsLavaCharmProtectionTicks) {

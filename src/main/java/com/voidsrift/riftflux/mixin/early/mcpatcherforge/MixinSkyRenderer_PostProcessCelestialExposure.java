@@ -2,6 +2,7 @@ package com.voidsrift.riftflux.mixin.early.mcpatcherforge;
 
 import com.voidsrift.riftflux.ModConfig;
 import com.voidsrift.riftflux.client.photomode.IsometricPhotoModeController;
+import net.minecraft.client.Minecraft;
 import net.minecraft.util.ResourceLocation;
 import org.lwjgl.opengl.GL11;
 import org.spongepowered.asm.mixin.Mixin;
@@ -55,7 +56,9 @@ public abstract class MixinSkyRenderer_PostProcessCelestialExposure {
             GL11.glColor4f(1.0F, 1.0F, 1.0F, 0.0F);
             return;
         }
-        if (!ModConfig.enablePostProcessing) {
+        Minecraft mc = Minecraft.getMinecraft();
+        int dimensionId = mc == null || mc.theWorld == null ? 0 : mc.theWorld.provider.dimensionId;
+        if (!ModConfig.isPostProcessingEnabledForDimension(dimensionId)) {
             return;
         }
 
@@ -69,7 +72,7 @@ public abstract class MixinSkyRenderer_PostProcessCelestialExposure {
                 : (eventTexture
                 ? ModConfig.postProcessMoonEventExposureCompensationPercent
                 : ModConfig.postProcessMoonExposureCompensationPercent);
-        float multiplier = riftflux$exposureCompensationMultiplier(compensation);
+        float multiplier = riftflux$exposureCompensationMultiplier(compensation, dimensionId);
         GL11.glColor4f(multiplier, multiplier, multiplier, rainStrength);
     }
 
@@ -103,12 +106,13 @@ public abstract class MixinSkyRenderer_PostProcessCelestialExposure {
                 && left.getResourcePath().equals(right.getResourcePath());
     }
 
-    private static float riftflux$exposureCompensationMultiplier(float compensationPercent) {
+    private static float riftflux$exposureCompensationMultiplier(float compensationPercent, int dimensionId) {
         float compensation = riftflux$clamp(compensationPercent / 100.0F, 0.0F, 10.0F);
         if (compensation <= 0.0F) {
             return 1.0F;
         }
-        float exposureScale = Math.max(0.001F, 1.0F + riftflux$clamp(ModConfig.postProcessExposure, -1.0F, 1.0F));
+        float exposureScale = Math.max(0.001F, 1.0F + riftflux$clamp(
+                ModConfig.getPostProcessExposureForDimension(dimensionId), -1.0F, 1.0F));
         float inverseExposure = 1.0F / exposureScale;
         return 1.0F + (inverseExposure - 1.0F) * compensation;
     }

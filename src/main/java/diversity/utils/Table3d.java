@@ -1,54 +1,53 @@
-/*
- * Decompiled with CFR 0.152.
- * 
- * Could not load the following classes:
- *  com.google.common.collect.HashBasedTable
- *  com.google.common.collect.Table
- */
 package diversity.utils;
 
-import com.google.common.collect.HashBasedTable;
-import com.google.common.collect.Table;
-import diversity.utils.EnumCubeType;
 import it.unimi.dsi.fastutil.ints.Int2ObjectAVLTreeMap;
 import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
+import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.ints.IntBidirectionalIterator;
 import it.unimi.dsi.fastutil.ints.IntIterable;
 import it.unimi.dsi.fastutil.ints.IntIterator;
-import java.util.ArrayList;
-import java.util.Iterator;
-import java.util.List;
-import java.util.Set;
+import it.unimi.dsi.fastutil.ints.IntSet;
 
 public class Table3d
-extends Int2ObjectAVLTreeMap<Table<Integer, Integer, EnumCubeType>> {
-    public Table<Integer, Integer, Int2ObjectAVLTreeMap<EnumCubeType>> mutation = HashBasedTable.create();
+extends Int2ObjectAVLTreeMap<Int2ObjectOpenHashMap<Int2ObjectOpenHashMap<EnumCubeType>>> {
+    public final MutationIndex mutation = new MutationIndex();
 
     @Override
     public void clear() {
         for (IntIterator iterator = this.keySet().iterator(); iterator.hasNext();) {
-            ((Table)this.get(iterator.nextInt())).clear();
+            this.get(iterator.nextInt()).clear();
         }
         super.clear();
         this.mutation.clear();
     }
 
     public boolean containsKey(int x, int y, int z) {
-        return this.containsKey(y) && ((Table)this.get(y)).contains((Object)x, (Object)z);
+        Int2ObjectOpenHashMap<Int2ObjectOpenHashMap<EnumCubeType>> plane = this.get(y);
+        return plane != null && plane.containsKey(x) && plane.get(x).containsKey(z);
     }
 
     public EnumCubeType get(int x, int y, int z) {
-        return this.containsKey(x, y, z) ? (EnumCubeType)((Object)((Table)this.get(y)).get((Object)x, (Object)z)) : null;
+        Int2ObjectOpenHashMap<Int2ObjectOpenHashMap<EnumCubeType>> plane = this.get(y);
+        if (plane == null) {
+            return null;
+        }
+        Int2ObjectOpenHashMap<EnumCubeType> row = plane.get(x);
+        return row == null ? null : row.get(z);
     }
 
-    public Set<Integer> rowKeySet(int y) {
-        // Guava Table exposes boxed key-set views; storage on this class's Y axes is primitive.
-        return this.containsKey(y) ? ((Table)this.get(y)).rowKeySet() : null;
+    public IntSet rowKeySet(int y) {
+        Int2ObjectOpenHashMap<Int2ObjectOpenHashMap<EnumCubeType>> plane = this.get(y);
+        return plane == null ? null : plane.keySet();
     }
 
-    public Set<Integer> columnKeySet(int y) {
-        // Guava Table exposes boxed key-set views; storage on this class's Y axes is primitive.
-        return this.containsKey(y) ? ((Table)this.get(y)).columnKeySet() : null;
+    /** Returns the existing primitive Z index for one X row. No temporary union set. */
+    public IntSet columnKeySet(int y, int x) {
+        Int2ObjectOpenHashMap<Int2ObjectOpenHashMap<EnumCubeType>> plane = this.get(y);
+        if (plane == null) {
+            return null;
+        }
+        Int2ObjectOpenHashMap<EnumCubeType> row = plane.get(x);
+        return row == null ? null : row.keySet();
     }
 
     /** Preserves the old TreeMap traversal API without restoring boxed Y-key storage. */
@@ -79,39 +78,53 @@ extends Int2ObjectAVLTreeMap<Table<Integer, Integer, EnumCubeType>> {
     }
 
     public EnumCubeType put(int x, int y, int z, EnumCubeType cubeType) {
-        if (!this.containsKey(y)) {
-            HashBasedTable table = HashBasedTable.create();
-            this.put(y, table);
+        Int2ObjectOpenHashMap<Int2ObjectOpenHashMap<EnumCubeType>> plane = this.get(y);
+        if (plane == null) {
+            plane = new Int2ObjectOpenHashMap<Int2ObjectOpenHashMap<EnumCubeType>>();
+            this.put(y, plane);
         }
-        ((Table)this.get(y)).put((Object)x, (Object)z, (Object)cubeType);
+        Int2ObjectOpenHashMap<EnumCubeType> row = plane.get(x);
+        if (row == null) {
+            row = new Int2ObjectOpenHashMap<EnumCubeType>();
+            plane.put(x, row);
+        }
+        row.put(z, cubeType);
         return cubeType;
     }
 
     public boolean remove(int x, int y, int z) {
-        if (this.containsKey(x, y, z)) {
-            Table plane = (Table)this.get(y);
-            plane.remove((Object)x, (Object)z);
-            if (plane.isEmpty()) {
-                super.remove(y);
-            }
-            return true;
+        Int2ObjectOpenHashMap<Int2ObjectOpenHashMap<EnumCubeType>> plane = this.get(y);
+        if (plane == null) {
+            return false;
         }
-        return false;
+        Int2ObjectOpenHashMap<EnumCubeType> row = plane.get(x);
+        if (row == null || row.remove(z) == null) {
+            return false;
+        }
+        if (row.isEmpty()) {
+            plane.remove(x);
+        }
+        if (plane.isEmpty()) {
+            super.remove(y);
+        }
+        return true;
     }
 
     public void mutateTable() {
         this.mutation.clear();
-        for (Int2ObjectMap.Entry<Table<Integer, Integer, EnumCubeType>> planeEntry : this.int2ObjectEntrySet()) {
+        for (Int2ObjectMap.Entry<Int2ObjectOpenHashMap<Int2ObjectOpenHashMap<EnumCubeType>>> planeEntry : this.int2ObjectEntrySet()) {
             int y = planeEntry.getIntKey();
-            for (Table.Cell<Integer, Integer, EnumCubeType> cell : planeEntry.getValue().cellSet()) {
-                Integer x = cell.getRowKey();
-                Integer z = cell.getColumnKey();
-                Int2ObjectAVLTreeMap<EnumCubeType> vertical = this.mutation.get(x, z);
-                if (vertical == null) {
-                    vertical = new Int2ObjectAVLTreeMap<EnumCubeType>();
-                    this.mutation.put(x, z, vertical);
+            for (Int2ObjectMap.Entry<Int2ObjectOpenHashMap<EnumCubeType>> rowEntry : planeEntry.getValue().int2ObjectEntrySet()) {
+                int x = rowEntry.getIntKey();
+                for (Int2ObjectMap.Entry<EnumCubeType> cell : rowEntry.getValue().int2ObjectEntrySet()) {
+                    int z = cell.getIntKey();
+                    Int2ObjectAVLTreeMap<EnumCubeType> vertical = this.mutation.get(x, z);
+                    if (vertical == null) {
+                        vertical = new Int2ObjectAVLTreeMap<EnumCubeType>();
+                        this.mutation.put(x, z, vertical);
+                    }
+                    vertical.put(y, cell.getValue());
                 }
-                vertical.put(y, cell.getValue());
             }
         }
     }
@@ -122,22 +135,56 @@ extends Int2ObjectAVLTreeMap<Table<Integer, Integer, EnumCubeType>> {
      * explored Diversity cave to keep its full voxel model forever.
      */
     public void compactMutation() {
-        List<Table.Cell<Integer, Integer, Int2ObjectAVLTreeMap<EnumCubeType>>> cells =
-                new ArrayList<Table.Cell<Integer, Integer, Int2ObjectAVLTreeMap<EnumCubeType>>>(this.mutation.cellSet());
-        for (Table.Cell<Integer, Integer, Int2ObjectAVLTreeMap<EnumCubeType>> cell : cells) {
-            Integer x = cell.getRowKey();
-            Integer z = cell.getColumnKey();
-            Int2ObjectAVLTreeMap<EnumCubeType> vertical = cell.getValue();
-            Iterator<Int2ObjectMap.Entry<EnumCubeType>> iterator = vertical.int2ObjectEntrySet().iterator();
-            while (iterator.hasNext()) {
-                int y = iterator.next().getIntKey();
-                if (!this.containsKey(x, y, z)) {
-                    iterator.remove();
+        for (IntIterator xIterator = this.mutation.rowKeySet().iterator(); xIterator.hasNext();) {
+            int x = xIterator.nextInt();
+            Int2ObjectOpenHashMap<Int2ObjectAVLTreeMap<EnumCubeType>> row = this.mutation.row(x);
+            for (IntIterator zIterator = row.keySet().iterator(); zIterator.hasNext();) {
+                int z = zIterator.nextInt();
+                Int2ObjectAVLTreeMap<EnumCubeType> vertical = row.get(z);
+                for (IntIterator yIterator = vertical.keySet().iterator(); yIterator.hasNext();) {
+                    int y = yIterator.nextInt();
+                    if (!this.containsKey(x, y, z)) {
+                        yIterator.remove();
+                    }
+                }
+                if (vertical.isEmpty()) {
+                    zIterator.remove();
                 }
             }
-            if (vertical.isEmpty()) {
-                this.mutation.remove(x, z);
+            if (row.isEmpty()) {
+                xIterator.remove();
             }
+        }
+    }
+
+    public static final class MutationIndex {
+        private final Int2ObjectOpenHashMap<Int2ObjectOpenHashMap<Int2ObjectAVLTreeMap<EnumCubeType>>> values =
+                new Int2ObjectOpenHashMap<Int2ObjectOpenHashMap<Int2ObjectAVLTreeMap<EnumCubeType>>>();
+
+        public void clear() {
+            values.clear();
+        }
+
+        public Int2ObjectAVLTreeMap<EnumCubeType> get(int x, int z) {
+            Int2ObjectOpenHashMap<Int2ObjectAVLTreeMap<EnumCubeType>> row = values.get(x);
+            return row == null ? null : row.get(z);
+        }
+
+        public void put(int x, int z, Int2ObjectAVLTreeMap<EnumCubeType> vertical) {
+            Int2ObjectOpenHashMap<Int2ObjectAVLTreeMap<EnumCubeType>> row = values.get(x);
+            if (row == null) {
+                row = new Int2ObjectOpenHashMap<Int2ObjectAVLTreeMap<EnumCubeType>>();
+                values.put(x, row);
+            }
+            row.put(z, vertical);
+        }
+
+        public IntSet rowKeySet() {
+            return values.keySet();
+        }
+
+        public Int2ObjectOpenHashMap<Int2ObjectAVLTreeMap<EnumCubeType>> row(int x) {
+            return values.get(x);
         }
     }
 }

@@ -2,6 +2,7 @@ package com.voidsrift.riftflux.terraarts;
 
 import com.voidsrift.riftflux.ModConfig;
 import com.voidsrift.riftflux.riftflux;
+import com.voidsrift.riftflux.terramine.TerrariaContent;
 import com.voidsrift.riftflux.util.LegacyRegistryAliasHelper;
 import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.common.event.FMLInitializationEvent;
@@ -80,7 +81,11 @@ public final class TerraArtsContent {
             return null;
         }
         String key = fullName.substring(fullName.indexOf(':') + 1);
-        return BlockRegistry.getByRegistryName(key);
+        Block block = BlockRegistry.getByRegistryName(key);
+        if (block != null) {
+            return block;
+        }
+        return resolveChestReplacement(key);
     }
 
     public static void registerLegacyAliases() {
@@ -92,9 +97,27 @@ public final class TerraArtsContent {
         String[] blockNames = {"tTable", "ironChest", "goldChest", "diamondChest", "gemChest", "darknessChest"};
         for (String name : blockNames) {
             Block block = BlockRegistry.getByRegistryName(name);
+            if (block == null) {
+                block = resolveChestReplacement(name);
+            }
             LegacyRegistryAliasHelper.registerBlockAliases(block, "terraarts:" + name);
             LegacyRegistryAliasHelper.registerItemAliases(Item.getItemFromBlock(block), "terraarts:" + name);
         }
+    }
+
+    private static Block resolveChestReplacement(String name) {
+        if (name == null || !ModConfig.enableTerraModule) {
+            return null;
+        }
+        if ("ironChest".equalsIgnoreCase(name) || "goldChest".equalsIgnoreCase(name)) {
+            return TerrariaContent.terraMineChestBlock;
+        }
+        if ("diamondChest".equalsIgnoreCase(name)
+                || "gemChest".equalsIgnoreCase(name)
+                || "darknessChest".equalsIgnoreCase(name)) {
+            return TerrariaContent.terraMineGoldChestBlock;
+        }
+        return null;
     }
 
     private static boolean isTerraArtsName(String fullName) {

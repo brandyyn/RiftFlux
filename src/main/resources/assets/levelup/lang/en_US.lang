@@ -76,6 +76,7 @@ gui.class.title=Your Class: %s
 gui.class.level_required=LEVEL %s REQUIRED
 gui.class.skill_points=Skill Points
 gui.class.no_starting_skills=No starting skills
+gui.class.skill_restricted=Restricted by your class
 gui.class.bonus.mining=Extra XP from mining
 gui.class.bonus.combat=Extra XP from combat
 gui.class.bonus.crafting=Extra XP from crafting

@@ -14,6 +14,8 @@ import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import com.voidsrift.riftflux.bubblewand.BubbleWandContent;
 import com.voidsrift.riftflux.bookpile.BookPileContent;
+import com.voidsrift.riftflux.fishing.FishingCatalog;
+import com.voidsrift.riftflux.fishing.FishingContent;
 import com.voidsrift.riftflux.placeablegunpowder.PlaceableGunpowderContent;
 import com.voidsrift.riftflux.glowstonedust.GlowstoneDustContent;
 import com.voidsrift.riftflux.gravestone.GravestoneTypeGrouping;
@@ -112,6 +114,17 @@ public class NEIRiftFluxConfig implements IConfigureNEI {
             FMLLog.info("[RiftFlux] NEI module-name search provider registered.");
         } catch (Throwable t) {
             FMLLog.severe("[RiftFlux] Failed to register NEI module-name search provider: %s", t);
+        }
+        if (com.voidsrift.riftflux.ModConfig.fishingHideFromNEI
+                && FishingContent.toontownFish != null) {
+            try {
+                for (int metadata = 0; metadata < FishingCatalog.size(); metadata++) {
+                    API.hideItem(new ItemStack(FishingContent.toontownFish, 1, metadata));
+                }
+                FMLLog.info("[RiftFlux] Fishing fish NEI visibility config applied.");
+            } catch (Throwable t) {
+                FMLLog.severe("[RiftFlux] Failed to hide fishing fish from NEI: %s", t);
+            }
         }
         if (com.voidsrift.riftflux.ModConfig.inventoryPetsHideFromNEI
                 || com.voidsrift.riftflux.ModConfig.inventoryPetsNEIBlacklist.length > 0) {

@@ -37,6 +37,7 @@ import net.minecraftforge.event.entity.player.AttackEntityEvent;
 import cpw.mods.fml.common.registry.GameRegistry;
 import com.voidsrift.riftflux.net.MsgSyncBlessing;
 import com.voidsrift.riftflux.net.RFNetwork;
+import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -60,6 +61,8 @@ public class BlessingEvents {
     private static final UUID ROGUE_DAMAGE_UUID = UUID.fromString("5d6b2271-0e0d-4ac7-9a56-1e38a4a13a4d");
     private static final UUID DRUNK_DAMAGE_UUID = UUID.fromString("9b7b0a6f-2f8a-4a39-8b83-64d5f5642a6b");
     private static final List<ThiefDrop> THIEF_DROPS = new ArrayList<ThiefDrop>();
+    private final Object2ObjectOpenHashMap<UUID, BlessingAttributeState> attributeStates =
+            new Object2ObjectOpenHashMap<UUID, BlessingAttributeState>();
     private static int thiefDropsHash;
 
     @SubscribeEvent
@@ -117,6 +120,7 @@ public class BlessingEvents {
         }
         BlessingHelper.ensureBlessingState(player);
         BlessingHelper.ensurePersistedBlessing(player);
+        refreshAttributeModifiers(player, true, getActiveBlessing(player), BlessingHelper.isActive(player));
         syncBlessing(player);
         markPendingSync(player, 15);
         updateBlessingLight(player);
@@ -124,12 +128,13 @@ public class BlessingEvents {
 
     @SubscribeEvent
     public void onPlayerLogout(PlayerLoggedOutEvent event) {
-        if (!ModConfig.blessingsEnabled) {
-            return;
-        }
         EntityPlayer player = event.player;
         if (player == null || player.worldObj == null || player.worldObj.isRemote) {
             return;
+        }
+        UUID playerUuid = player.getUniqueID();
+        if (playerUuid != null) {
+            attributeStates.remove(playerUuid);
         }
         // Keep artifact activation state visible for other players even when the owner logs out.
     }
@@ -193,6 +198,7 @@ public class BlessingEvents {
             BlessingHelper.resetBlessingState(player);
         }
         if (!player.worldObj.isRemote) {
+            refreshAttributeModifiers(player, true, getActiveBlessing(player), BlessingHelper.isActive(player));
             syncBlessing(player);
             markPendingSync(player, 15);
         }
@@ -222,6 +228,7 @@ public class BlessingEvents {
         if (player instanceof EntityPlayerMP && RFNetwork.CH != null) {
             RFNetwork.CH.sendTo(new MsgSyncBlessing(player), (EntityPlayerMP) player);
         }
+        refreshAttributeModifiers(player, true, getActiveBlessing(player), BlessingHelper.isActive(player));
         markPendingSync(player, 15);
         updateBlessingLight(player);
     }
@@ -456,19 +463,15 @@ public class BlessingEvents {
         tryPendingSync(player);
         BlessingLossNotifier.tick(player);
         if (!ModConfig.blessingsEnabled) {
-            applyScoutSpeed(player, false);
-            clearNinjaDamageBoost(player);
-            clearDamageModifiers(player);
-            clearBerserkerStats(player);
+            refreshAttributeModifiers(player, false, null, false);
+            clearNinjaDamageBoostIfExpired(player);
             return;
         }
 
         String blessing = getActiveBlessing(player);
         if (blessing == null) {
-            applyScoutSpeed(player, false);
-            clearNinjaDamageBoost(player);
-            clearDamageModifiers(player);
-            clearBerserkerStats(player);
+            refreshAttributeModifiers(player, false, null, false);
+            clearNinjaDamageBoostIfExpired(player);
             return;
         }
 
@@ -510,11 +513,8 @@ public class BlessingEvents {
             applyInfernoWetDamage(player);
         }
 
-        applyScoutSpeed(player, "Scout".equals(blessing));
-        updateDamageModifiers(player, blessing, active);
-        updateBerserkerStats(player, blessing, active);
+        refreshAttributeModifiers(player, false, blessing, active);
         if (!"Ninja".equals(blessing)) {
-            clearNinjaDamageBoost(player);
             if (player.getEntityData().hasKey(BlessingHelper.NBT_NINJA_DAMAGE_BOOST_TICK)) {
                 player.getEntityData().removeTag(BlessingHelper.NBT_NINJA_DAMAGE_BOOST_TICK);
             }
@@ -722,6 +722,45 @@ public class BlessingEvents {
 
     private void updateDamageModifiers(EntityPlayer player, String blessing, boolean berserkerActive) {
         clearDamageModifiers(player);
+    }
+
+    private void refreshAttributeModifiers(
+            EntityPlayer player,
+            boolean force,
+            String blessing,
+            boolean active
+    ) {
+        if (player == null) {
+            return;
+        }
+        UUID playerUuid = player.getUniqueID();
+        if (playerUuid == null) {
+            return;
+        }
+        boolean enabled = ModConfig.blessingsEnabled;
+        BlessingAttributeState previous = attributeStates.get(playerUuid);
+        if (!force && previous != null && previous.matches(enabled, blessing, active)) {
+            return;
+        }
+
+        applyScoutSpeed(player, enabled && "Scout".equals(blessing));
+        // Combat multipliers are handled by BlessingCombatHelper. This only removes
+        // modifiers left by older builds, avoiding duplicate damage bonuses.
+        updateDamageModifiers(player, blessing, active);
+        updateBerserkerStats(player, enabled ? blessing : null, enabled && active);
+        if (!"Ninja".equals(blessing)) {
+            clearNinjaDamageBoost(player);
+        }
+        attributeStates.put(playerUuid, new BlessingAttributeState(enabled, blessing, active));
+    }
+
+    private void clearNinjaDamageBoostIfExpired(EntityPlayer player) {
+        NBTTagCompound data = player.getEntityData();
+        int boostTick = data.getInteger(BlessingHelper.NBT_NINJA_DAMAGE_BOOST_TICK);
+        if (boostTick > 0 && player.ticksExisted > boostTick) {
+            clearNinjaDamageBoost(player);
+            data.removeTag(BlessingHelper.NBT_NINJA_DAMAGE_BOOST_TICK);
+        }
     }
 
     private void clearDamageModifiers(EntityPlayer player) {
@@ -1043,6 +1082,26 @@ public class BlessingEvents {
             this.item = item;
             this.meta = meta;
             this.chance = chance;
+        }
+    }
+
+    private static final class BlessingAttributeState {
+        private final boolean enabled;
+        private final String blessing;
+        private final boolean active;
+
+        private BlessingAttributeState(boolean enabled, String blessing, boolean active) {
+            this.enabled = enabled;
+            this.blessing = blessing;
+            this.active = active;
+        }
+
+        private boolean matches(boolean enabled, String blessing, boolean active) {
+            return this.enabled == enabled
+                    && this.active == active
+                    && (this.blessing == null
+                    ? blessing == null
+                    : this.blessing.equals(blessing));
         }
     }
 }

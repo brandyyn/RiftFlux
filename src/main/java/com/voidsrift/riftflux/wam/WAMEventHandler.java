@@ -39,6 +39,9 @@ public final class WAMEventHandler {
 
         if (living instanceof EntityEnderTroll) {
             EntityEnderTroll troll = (EntityEnderTroll) living;
+            if (hasLiveMutualTarget(troll)) {
+                return;
+            }
             EntityEnderman enderman = findNearest(EntityEnderman.class, troll, TROLL_TARGET_RANGE);
             if (enderman != null) {
                 setMutualAggro(troll, enderman);
@@ -48,11 +51,32 @@ public final class WAMEventHandler {
 
         if (living instanceof EntityEnderman) {
             EntityEnderman enderman = (EntityEnderman) living;
+            if (hasLiveMutualTarget(enderman)) {
+                return;
+            }
             EntityEnderTroll troll = findNearest(EntityEnderTroll.class, enderman, TROLL_TARGET_RANGE);
             if (troll != null) {
                 setMutualAggro(troll, enderman);
             }
         }
+    }
+
+    private static boolean hasLiveMutualTarget(EntityLiving living) {
+        EntityLivingBase target = living.getAttackTarget();
+        if (!(target instanceof EntityLiving) || !target.isEntityAlive()
+                || living.getDistanceSqToEntity(target) > TROLL_TARGET_RANGE * TROLL_TARGET_RANGE) {
+            return false;
+        }
+        EntityLiving targetLiving = (EntityLiving) target;
+        if (living instanceof EntityEnderTroll) {
+            return target instanceof EntityEnderman
+                    && targetLiving.getAttackTarget() == living;
+        }
+        if (living instanceof EntityEnderman) {
+            return target instanceof EntityEnderTroll
+                    && targetLiving.getAttackTarget() == living;
+        }
+        return false;
     }
 
     @EventBusSubscriber.Condition

@@ -88,6 +88,10 @@ public class TileEntityNexus extends TileEntity implements INexusAccess, IInvent
 	private boolean extendedInvasion;
 	private boolean destroyerDefeated;
 	private boolean voidWyrmSpawned;
+	private EntityDestroyerHead cachedFinalBoss;
+	private EntityWormSegment cachedVoidWyrm;
+	private int finalBossLookupCooldown;
+	private int voidWyrmLookupCooldown;
 	public TileEntityNexus() {
 		this(null);
 	}
@@ -135,6 +139,10 @@ public class TileEntityNexus extends TileEntity implements INexusAccess, IInvent
 		this.extendedInvasion = false;
 		this.destroyerDefeated = false;
 		this.voidWyrmSpawned = false;
+		this.cachedFinalBoss = null;
+		this.cachedVoidWyrm = null;
+		this.finalBossLookupCooldown = 0;
+		this.voidWyrmLookupCooldown = 0;
 	}
 
 	@Override
@@ -852,19 +860,33 @@ public class TileEntityNexus extends TileEntity implements INexusAccess, IInvent
 		if (this.worldObj.spawnEntityInWorld(boss)) {
 			this.finalBossSpawned = true;
 			this.finalBossWormId = boss.getUniqueWormId();
+			this.cachedFinalBoss = boss;
 			markDirty();
 		}
 	}
 
 	private EntityDestroyerHead findLinkedFinalBoss() {
-		for (Object obj : this.worldObj.loadedEntityList) {
-			if (obj instanceof EntityDestroyerHead) {
-				EntityDestroyerHead boss = (EntityDestroyerHead) obj;
-				if (!boss.isDead && boss.isInvasionBossFor(this.xCoord, this.yCoord, this.zCoord)) {
-					return boss;
-				}
+		if (this.cachedFinalBoss != null
+				&& !this.cachedFinalBoss.isDead
+				&& this.cachedFinalBoss.worldObj == this.worldObj
+				&& this.cachedFinalBoss.isInvasionBossFor(this.xCoord, this.yCoord, this.zCoord)) {
+			return this.cachedFinalBoss;
+		}
+		if (this.finalBossLookupCooldown > 0) {
+			--this.finalBossLookupCooldown;
+			return null;
+		}
+		this.finalBossLookupCooldown = 20;
+		double searchRadius = Math.max(256.0D, this.spawnRadius + 160.0D);
+		AxisAlignedBB searchBounds = this.boundingBoxToRadius.expand(searchRadius, searchRadius, searchRadius);
+		List<EntityDestroyerHead> heads = this.worldObj.getEntitiesWithinAABB(EntityDestroyerHead.class, searchBounds);
+		for (EntityDestroyerHead boss : heads) {
+			if (!boss.isDead && boss.isInvasionBossFor(this.xCoord, this.yCoord, this.zCoord)) {
+				this.cachedFinalBoss = boss;
+				return boss;
 			}
 		}
+		this.cachedFinalBoss = null;
 		return null;
 	}
 
@@ -901,6 +923,7 @@ public class TileEntityNexus extends TileEntity implements INexusAccess, IInvent
 		boss.bindToInvasionNexus(this.xCoord, this.yCoord, this.zCoord);
 		if (this.worldObj.spawnEntityInWorld(boss)) {
 			this.voidWyrmSpawned = true;
+			this.cachedVoidWyrm = boss;
 			mod_Invasion.sendMessageToPlayers(
 					this.getBoundPlayers(), EnumChatFormatting.DARK_RED,
 					"invmod.message.voidgod.wishedforthis");
@@ -913,14 +936,27 @@ public class TileEntityNexus extends TileEntity implements INexusAccess, IInvent
 	}
 
 	private EntityWormSegment findLinkedVoidWyrm() {
-		for (Object obj : this.worldObj.loadedEntityList) {
-			if (obj instanceof EntityWormSegment) {
-				EntityWormSegment segment = (EntityWormSegment)obj;
-				if (!segment.isDead && segment.isInvasionBossFor(this.xCoord, this.yCoord, this.zCoord)) {
-					return segment;
-				}
+		if (this.cachedVoidWyrm != null
+				&& !this.cachedVoidWyrm.isDead
+				&& this.cachedVoidWyrm.worldObj == this.worldObj
+				&& this.cachedVoidWyrm.isInvasionBossFor(this.xCoord, this.yCoord, this.zCoord)) {
+			return this.cachedVoidWyrm;
+		}
+		if (this.voidWyrmLookupCooldown > 0) {
+			--this.voidWyrmLookupCooldown;
+			return null;
+		}
+		this.voidWyrmLookupCooldown = 20;
+		double searchRadius = Math.max(256.0D, this.spawnRadius + 160.0D);
+		AxisAlignedBB searchBounds = this.boundingBoxToRadius.expand(searchRadius, searchRadius, searchRadius);
+		List<EntityWormSegment> segments = this.worldObj.getEntitiesWithinAABB(EntityWormSegment.class, searchBounds);
+		for (EntityWormSegment segment : segments) {
+			if (!segment.isDead && segment.isInvasionBossFor(this.xCoord, this.yCoord, this.zCoord)) {
+				this.cachedVoidWyrm = segment;
+				return segment;
 			}
 		}
+		this.cachedVoidWyrm = null;
 		return null;
 	}
 
@@ -942,6 +978,7 @@ public class TileEntityNexus extends TileEntity implements INexusAccess, IInvent
 		despawnInvasionMobs();
 		cleanupFinalBossEntities(null, true);
 		this.voidWyrmSpawned = false;
+		this.cachedVoidWyrm = null;
 		this.boundPlayers.clear();
 		markDirty();
 	}
@@ -1011,6 +1048,7 @@ public class TileEntityNexus extends TileEntity implements INexusAccess, IInvent
 		int wormId = linkedBoss != null ? linkedBoss.getUniqueWormId() : this.finalBossWormId;
 		if (wormId == 0) {
 			this.finalBossSpawned = false;
+			this.cachedFinalBoss = null;
 			return;
 		}
 		double cleanupRadius = this.spawnRadius + 160.0D;
@@ -1037,6 +1075,7 @@ public class TileEntityNexus extends TileEntity implements INexusAccess, IInvent
 		}
 		this.finalBossSpawned = false;
 		this.finalBossWormId = 0;
+		this.cachedFinalBoss = null;
 	}
 
 	private void cleanupVoidWyrmEntities() {
@@ -1062,6 +1101,7 @@ public class TileEntityNexus extends TileEntity implements INexusAccess, IInvent
 			entity.setDead();
 		}
 		this.voidWyrmSpawned = false;
+		this.cachedVoidWyrm = null;
 	}
 
 	private void playSoundForBoundPlayers(String sound)
@@ -1312,6 +1352,8 @@ public class TileEntityNexus extends TileEntity implements INexusAccess, IInvent
 		this.extendedInvasion = false;
 		this.destroyerDefeated = false;
 		this.voidWyrmSpawned = false;
+		this.cachedFinalBoss = null;
+		this.cachedVoidWyrm = null;
 	}
 
 	private void bindPlayers() {

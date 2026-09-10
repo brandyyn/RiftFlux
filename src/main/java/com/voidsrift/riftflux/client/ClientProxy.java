@@ -56,9 +56,14 @@ import cpw.mods.fml.client.registry.RenderingRegistry;
 import net.minecraft.client.Minecraft;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLivingBase;
+import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.Item;
+import net.minecraft.item.ItemStack;
+import net.minecraft.util.Vec3;
 import net.minecraft.world.World;
 import net.minecraftforge.common.MinecraftForge;
+import java.util.Random;
+import tk.nukeduck.hearts.HeartColorData;
 
 public class ClientProxy extends CommonProxy {
     private final terraWorld.terraArts.Network.Proxy.ClientProxy terraArtsGuiProxy =
@@ -85,6 +90,31 @@ public class ClientProxy extends CommonProxy {
     public boolean isJumpKeyDown() {
         // Client-side: read the jump keybinding directly (no reflection).
         return Minecraft.getMinecraft().gameSettings.keyBindJump.getIsKeyPressed();
+    }
+
+    @Override
+    public boolean beginFishingRodCharge() {
+        return com.voidsrift.riftflux.fishing.client.FishingClientController.beginCharge();
+    }
+
+    @Override
+    public void applyFishingStateSync(
+            int ownerEntityId,
+            boolean active,
+            long seed,
+            com.voidsrift.riftflux.fishing.FishingSpot[] spots
+    ) {
+        com.voidsrift.riftflux.fishing.client.FishingClientController.applyServerState(
+                ownerEntityId,
+                active,
+                seed,
+                spots
+        );
+    }
+
+    @Override
+    public void showFishingCatch(ItemStack[] stacks) {
+        com.voidsrift.riftflux.fishing.client.FishingClientController.showCatch(stacks);
     }
 
     @Override
@@ -240,6 +270,49 @@ public class ClientProxy extends CommonProxy {
     }
 
     @Override
+    public void spawnColoredHeartEatParticles(
+            World world,
+            EntityPlayer player,
+            ItemStack stack,
+            int iterations
+    ) {
+        if (world == null || player == null || stack == null || !world.isRemote) {
+            return;
+        }
+        Random random = player.getRNG();
+        int color = HeartColorData.getParticleColor(HeartColorData.getColor(stack));
+        for (int i = 0; i < Math.max(0, iterations); ++i) {
+            Vec3 velocity = Vec3.createVectorHelper(
+                    ((double)random.nextFloat() - 0.5D) * 0.1D,
+                    random.nextDouble() * 0.1D + 0.1D,
+                    0.0D
+            );
+            velocity.rotateAroundX(-player.rotationPitch * (float)Math.PI / 180.0F);
+            velocity.rotateAroundY(-player.rotationYaw * (float)Math.PI / 180.0F);
+            Vec3 origin = Vec3.createVectorHelper(
+                    ((double)random.nextFloat() - 0.5D) * 0.3D,
+                    (double)(-random.nextFloat()) * 0.6D - 0.3D,
+                    0.6D
+            );
+            origin.rotateAroundX(-player.rotationPitch * (float)Math.PI / 180.0F);
+            origin.rotateAroundY(-player.rotationYaw * (float)Math.PI / 180.0F);
+            origin = origin.addVector(player.posX, player.posY + player.getEyeHeight(), player.posZ);
+            this.spawnColoredHeartItemParticle(
+                    world,
+                    origin.xCoord,
+                    origin.yCoord,
+                    origin.zCoord,
+                    velocity.xCoord,
+                    velocity.yCoord + 0.05D,
+                    velocity.zCoord,
+                    stack.getItem(),
+                    stack.getItemDamage(),
+                    color
+            );
+        }
+    }
+
+    @Override
     public void spawnBubbleBlockParticle(
             World world,
             double x,
@@ -368,6 +441,8 @@ public class ClientProxy extends CommonProxy {
         SparklestoneContent.initClient();
         StarryOverlayRenderer.bootstrap();
         FMLCommonHandler.instance().bus().register(new EyeOfCthulhuMusicHandler());
+        FMLCommonHandler.instance().bus().register(new ClientPacketDrainEvents());
+        com.voidsrift.riftflux.fishing.FishingContent.initClient();
 
     }
 }

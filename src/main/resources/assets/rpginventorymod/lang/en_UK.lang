@@ -18,28 +18,50 @@ item.mag.capeGrey.name = Magenta Cape
 item.ora.capeGrey.name = Orange Cape
 item.i.capeGrey.name=Invisibility Cloak
 
-#jewels necklace
-item.neckDia.name=Health Necklace
-item.neckEm.name=Buffed Necklace
-item.neckLap.name=Strength Necklace
-item.neckGold.name=Speed Necklace
+#jewels amulet
+item.neckDia.name=Sovereign Amulet
+item.neckEm.name=Verdant Amulet
+item.neckLap.name=Strength Amulet
+item.neckGold.name=Hermes Amulet
+item.neckPurple.name=Amethyst Amulet
+item.neckSpell.name=Spellcaster's Amulet
+item.neckOpalescent.name=Opalescent Amulet
+item.neckRadiant.name=Radiant Amulet
 
 #jewels ring
-item.ringDia.name=Health Ring
-item.ringEm.name=Buffed Ring
+item.ringDia.name=Sovereign Ring
+item.ringEm.name=Verdant Ring
 item.ringLap.name=Strength Ring
-item.ringGold.name=Speed Ring
+item.ringGold.name=Hermes Ring
+item.ringPurple.name=Amethyst Ring
+item.ringSpell.name=Spellcaster's Ring
+item.ringOpalescent.name=Opalescent Ring
+item.ringRadiant.name=Radiant Ring
 
-#jewels gloves
-item.gloveDia.name=Health Gloves
-item.gloveEm.name=Buffed Gloves
-item.gloveLap.name=Strength Gloves
-item.gloveGold.name=Speed Gloves
+#jewels gauntlets
+item.gloveDia.name=Sovereign Gauntlets
+item.gloveEm.name=Verdant Gauntlets
+item.gloveLap.name=Strength Gauntlets
+item.gloveGold.name=Hermes Gauntlets
+item.glovePurple.name=Amethyst Gauntlets
+item.gloveSpell.name=Spellcaster's Gauntlets
+item.gloveOpalescent.name=Opalescent Gauntlets
+item.gloveRadiant.name=Radiant Gauntlets
 
 #molds
 item.moldRing.name=Ring Mold
-item.moldNeck.name=Necklace Mold
-item.moldGlove.name=Glove Mold
+item.moldNeck.name=Amulet Mold
+item.moldGlove.name=Gauntlet Mold
+
+#jewelry set tooltips
+tooltip.rpginventory.accessory.set.hermes=Hermes Set
+tooltip.rpginventory.accessory.set.sovereign=Sovereign Set
+tooltip.rpginventory.accessory.set.strength=Strength Set
+tooltip.rpginventory.accessory.set.verdant=Verdant Set
+tooltip.rpginventory.accessory.set.amethyst=Amethyst Set
+tooltip.rpginventory.accessory.set.spellcaster=Spellcaster Set
+tooltip.rpginventory.accessory.set.opalescent=Opalescent Set
+tooltip.rpginventory.accessory.set.radiant=Radiant Set
 
 #block
 tile.MoldForge.name=Hellforge
@@ -137,12 +159,32 @@ item.lunarStaff.name=Lunarstaff
 
 #various items
 item.petCrystal.name=Crystal
-item.petCandy.name=Rare Pet Candy
+item.petCandy.name=Rare Candy
 item.whistle.name=Pet Whistle
 item.tangledBrench.name=Tangled Brench
-item.PetXPBottle.name=Bottle O' PetXp
 item.r.seeds_melon.name=Rage Seeds
 item.a.book_normal.name=Spell Tome
+tooltip.rpginventory.rare_candy=Permanently increases pet's hearts
+
+# class set tooltip details
+tooltip.rpginventory.set.mage.title=Mage Set
+tooltip.rpginventory.set.archmage.title=Archmage Set
+tooltip.rpginventory.set.requirement=Requires any 3 pieces for the set bonus
+tooltip.rpginventory.set.passive=Passive bonuses:
+tooltip.rpginventory.set.ability=Set ability:
+tooltip.rpginventory.set.activation=Activate with the "Activate Armour Set Ability" key when holding the class weapon
+tooltip.rpginventory.set.mage.1=LegendGear spells cost %s%% less mana and deal +%s spell damage
+tooltip.rpginventory.set.archmage.1=LegendGear spells cost %s%% less mana and deal +%s spell damage
+tooltip.rpginventory.ability.mage.name=Spellcasting
+tooltip.rpginventory.ability.mage.description=LegendGear spells use less mana and deal bonus spell damage
+tooltip.rpginventory.ability.archmage.name=Archmage Spellcasting
+tooltip.rpginventory.ability.archmage.description=Archmage set grants its configured LegendGear mana discount and spell damage bonus
+tooltip.rpginventory.shield.blocking=Innate protection; 1 in %s chance to block all damage
+tooltip.rpginventory.shield.innateClassProtection=Innately reduces incoming damage by 60% while equipped
+tooltip.rpginventory.shield.wood.1=Innately reduces incoming damage by 30%
+tooltip.rpginventory.shield.iron.1=Innately reduces incoming damage by 40%
+tooltip.rpginventory.shield.gold.1=Innately reduces incoming damage by 60%
+tooltip.rpginventory.shield.diamond.1=Innately reduces incoming damage by 80%
 
 
 

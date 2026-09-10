@@ -66,6 +66,9 @@ public class EntityNimatin extends EntityTameable implements IEntitySyncData {
     private int mountedJumpTicks;
     private final EntityNimatinSeat[] passengerSeats = new EntityNimatinSeat[PASSENGER_SEATS];
     private final Int2IntOpenHashMap seatNoRemountTicks = new Int2IntOpenHashMap();
+    private int lastMobPassengerScanTick = Integer.MIN_VALUE;
+    private String[] cachedPassengerBlacklistEntries;
+    private ConfigResolver.CompiledEntityFilter cachedPassengerBlacklist;
     private boolean angry;
     private boolean begging;
 
@@ -671,6 +674,14 @@ public class EntityNimatin extends EntityTameable implements IEntitySyncData {
         if (seat == null) {
             return;
         }
+        int scanInterval = Math.max(1, ModConfig.palariaNimatinMobPassengerScanIntervalTicks);
+        if (lastMobPassengerScanTick != Integer.MIN_VALUE) {
+            int elapsed = ticksExisted - lastMobPassengerScanTick;
+            if (elapsed >= 0 && elapsed < scanInterval) {
+                return;
+            }
+        }
+        lastMobPassengerScanTick = ticksExisted;
         List entities = worldObj.getEntitiesWithinAABBExcludingEntity(this, boundingBox.expand(0.8D, 0.6D, 0.8D));
         for (Object obj : entities) {
             if (!(obj instanceof EntityLivingBase) || obj instanceof EntityPlayer) {
@@ -713,7 +724,14 @@ public class EntityNimatin extends EntityTameable implements IEntitySyncData {
             return false;
         }
         String[] filter = ModConfig.palariaNimatinMobPassengerBlacklist;
-        return filter == null || filter.length == 0 || !ConfigResolver.matchesConfiguredEntity(entity, filter);
+        if (filter == null || filter.length == 0) {
+            return true;
+        }
+        if (filter != cachedPassengerBlacklistEntries) {
+            cachedPassengerBlacklistEntries = filter;
+            cachedPassengerBlacklist = ConfigResolver.compileEntityFilter(filter);
+        }
+        return cachedPassengerBlacklist == null || !cachedPassengerBlacklist.matches(entity);
     }
 
     private void ejectMobPassengers() {

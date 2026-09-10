@@ -17,6 +17,7 @@ public class EntityBisonSeat extends Entity implements IEntitySyncData, IEntityA
     private UUID parentUniqueId;
     private int parentEntityId = -1;
     private int seatIndex;
+    private int nextParentUuidLookupTick;
 
     public EntityBisonSeat(World world) {
         super(world);
@@ -47,22 +48,29 @@ public class EntityBisonSeat extends Entity implements IEntitySyncData, IEntityA
         this.parentUniqueId = newParentUniqueId;
         this.parentEntityId = newParentEntityId;
         if (changed) {
+            this.nextParentUuidLookupTick = 0;
             EntitySyncHelper.sync(this);
         }
     }
 
     public EntityBison getParent() {
+        if (this.worldObj == null) {
+            return null;
+        }
         if (this.cachedParent != null && !this.cachedParent.isDead && this.cachedParent.worldObj == this.worldObj) {
             return this.cachedParent;
         }
         if (this.parentEntityId >= 0) {
             Entity entity = this.worldObj.getEntityByID(this.parentEntityId);
-            if (entity instanceof EntityBison) {
+            if (entity instanceof EntityBison && !entity.isDead) {
                 this.cachedParent = (EntityBison) entity;
                 return this.cachedParent;
             }
         }
-        if (this.parentUniqueId != null && this.worldObj != null && this.worldObj.loadedEntityList != null) {
+        if (this.parentUniqueId != null
+                && this.worldObj.loadedEntityList != null
+                && this.ticksExisted >= this.nextParentUuidLookupTick) {
+            this.nextParentUuidLookupTick = this.ticksExisted + 10;
             for (Object obj : this.worldObj.loadedEntityList) {
                 if (!(obj instanceof EntityBison)) {
                     continue;
@@ -179,6 +187,7 @@ public class EntityBisonSeat extends Entity implements IEntitySyncData, IEntityA
         if (tag.hasKey("Parent")) {
             this.parentEntityId = tag.getInteger("Parent");
             this.cachedParent = null;
+            this.nextParentUuidLookupTick = 0;
         }
         if (tag.hasKey("ParentUUIDMost") && tag.hasKey("ParentUUIDLeast")) {
             this.parentUniqueId = new UUID(tag.getLong("ParentUUIDMost"), tag.getLong("ParentUUIDLeast"));
@@ -257,6 +266,7 @@ public class EntityBisonSeat extends Entity implements IEntitySyncData, IEntityA
         this.parentEntityId = tag.getInteger("Parent");
         this.seatIndex = tag.getInteger("SeatIndex");
         this.cachedParent = null;
+        this.nextParentUuidLookupTick = 0;
     }
 
     @Override
@@ -272,6 +282,7 @@ public class EntityBisonSeat extends Entity implements IEntitySyncData, IEntityA
         this.seatIndex = buffer.readInt();
         this.parentUniqueId = readUuid(buffer);
         this.cachedParent = null;
+        this.nextParentUuidLookupTick = 0;
     }
 
     private static void writeUuid(ByteBuf buffer, UUID uuid) {

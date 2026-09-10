@@ -10,6 +10,7 @@ import net.minecraft.init.Blocks;
 import net.minecraft.item.ItemBlock;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.util.IIcon;
 
 /** Material capture and validation for model-shaped graves. */
 public final class GraveStoneMaterialHelper {
@@ -25,13 +26,74 @@ public final class GraveStoneMaterialHelper {
          return false;
       }
       Block block = Block.getBlockFromItem(stack.getItem());
-      return block != null
-              && block != Blocks.air
-              && block != GSBlock.graveStone
-              && block != GSBlock.memorial
-              && block.getRenderType() == 0
-              && !(block instanceof BlockContainer)
-              && !block.hasTileEntity(stack.getItemDamage());
+      try {
+         if (block == null
+                 || block == Blocks.air
+                 || block == GSBlock.graveStone
+                 || block == GSBlock.memorial
+                 || block.getRenderType() != 0
+                 || block instanceof BlockContainer) {
+            return false;
+         }
+
+         // ItemBlock metadata is not always the same as the block metadata.
+         // In particular, wildcard and multi-variant items can pass values
+         // that a third-party block does not expect. Normalize it before
+         // asking the optional tile-entity hook; malformed third-party hooks
+         // are rejected as material instead of taking down recipe
+         // matching/rendering.
+         int blockMetadata = ((ItemBlock)stack.getItem()).getMetadata(stack.getItemDamage());
+         return !block.hasTileEntity(blockMetadata);
+      } catch (RuntimeException ignored) {
+         return false;
+      }
+   }
+
+   /**
+    * Returns the icon registered by the material item.  Calling the item API
+    * preserves custom ItemBlock metadata handling; calling Block#getIcon
+    * directly bypasses that and crashes on a number of modded blocks.
+    */
+   public static IIcon getMaterialIcon(ItemStack stack) {
+      if (!isOrdinaryBlockMaterial(stack)) {
+         return null;
+      }
+      ItemBlock itemBlock = (ItemBlock)stack.getItem();
+      int itemDamage = stack.getItemDamage();
+      try {
+         IIcon icon = itemBlock.getIconFromDamage(itemDamage);
+         if (isUsableIcon(icon)) {
+            return icon;
+         }
+      } catch (RuntimeException ignored) {
+         // Try the normalized block metadata below.  Some ItemBlocks expose
+         // only their placement metadata through the icon hook.
+      }
+      try {
+         int blockMetadata = itemBlock.getMetadata(itemDamage);
+         return blockMetadata == itemDamage ? null : usableIcon(itemBlock.getIconFromDamage(blockMetadata));
+      } catch (RuntimeException ignored) {
+         // A broken third-party icon implementation must not crash a grave
+         // renderer.  The caller will use the shape's normal texture instead.
+         return null;
+      }
+   }
+
+   private static IIcon usableIcon(IIcon icon) {
+      return isUsableIcon(icon) ? icon : null;
+   }
+
+   private static boolean isUsableIcon(IIcon icon) {
+      if (icon == null) {
+         return false;
+      }
+      try {
+         // TextureMap's missingno sprite is a valid IIcon object but would
+         // turn into a purple checkerboard grave texture.
+         return !"missingno".equals(icon.getIconName());
+      } catch (RuntimeException ignored) {
+         return false;
+      }
    }
 
    public static ItemStack getMaterial(TileEntityGSGrave grave) {

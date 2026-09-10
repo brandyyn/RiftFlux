@@ -3,7 +3,6 @@ package com.voidsrift.riftflux.rpginventory;
 import baubles.api.expanded.BaubleExpandedSlots;
 import baubles.common.container.InventoryBaubles;
 import baubles.common.lib.PlayerHandler;
-import com.voidsrift.riftflux.baubles.BaubleSlotCompatibility;
 import com.voidsrift.riftflux.ModConfig;
 import com.voidsrift.riftflux.baubles.BaubleSlotRegistry;
 import net.minecraft.entity.player.EntityPlayer;
@@ -13,10 +12,9 @@ import net.minecraft.item.ItemStack;
  * Maps RPGInventory's fixed seven slots onto the canonical Baubles inventory.
  *
  * RPGInventory has historically stored a second seven-item array on its player
- * properties. Keeping two live inventories is what caused the normal inventory
- * slots, the RPG screen, rendering, and death handling to disagree. The
- * bridge keeps the old array only as a migration/compatibility mirror; all
- * normal reads and writes use Baubles when the corresponding type is assigned.
+ * properties. The bridge keeps RPGInventory's old array available for
+ * non-canonical fallback slots, while canonical RPG slots read and write the
+ * shared Baubles inventory directly. No automatic item relocation is done.
  */
 public final class RpgInventoryBaubleBridge {
     public static final int SLOT_COUNT = 7;
@@ -62,7 +60,23 @@ public final class RpgInventoryBaubleBridge {
         BaubleExpandedSlots.tryAssignSlotsUpToMinimum(TYPE_GAUNTLET, 1);
         BaubleExpandedSlots.tryAssignSlotsUpToMinimum(TYPE_RING, 2);
         BaubleExpandedSlots.tryAssignSlotsUpToMinimum(TYPE_CHARM, 1);
+        removeNativeAccessorySlots();
         mappingReady = false;
+    }
+
+    /**
+     * RPGInventory owns the gem_* accessory family. The similarly named
+     * native Baubles accessory slots are not part of that family and must not
+     * remain visible when an old/manual Baubles assignment lists them.
+     */
+    public static void removeNativeAccessorySlots() {
+        if (!ModConfig.enableRpgInventoryModule) {
+            return;
+        }
+        BaubleSlotRegistry.tryUnassignSlotsDownToMaximum("shield", 0);
+        BaubleSlotRegistry.tryUnassignSlotsDownToMaximum("cape", 0);
+        BaubleSlotRegistry.tryUnassignSlotsDownToMaximum("gauntlet", 0);
+        BaubleSlotRegistry.tryUnassignSlotsDownToMaximum("charm", 0);
     }
 
     /** Refreshes the fixed RPG-to-Baubles mapping after Baubles config loading. */
@@ -139,8 +153,7 @@ public final class RpgInventoryBaubleBridge {
             return item.armorType == rpgInventory.item.armor.ItemRpgInvArmor.RING;
         }
         return TYPE_CHARM.equals(baubleType)
-                && item.armorType == 5
-                && stack.getItemDamage() > 0;
+                && item.armorType == 5;
     }
 
     public static boolean isCanonicalSlot(EntityPlayer player, int rpgSlot) {
@@ -176,98 +189,6 @@ public final class RpgInventoryBaubleBridge {
         ItemStack result = baubles.decrStackSize(baubleIndex, amount);
         baubles.markDirty();
         return result;
-    }
-
-    /**
-     * Moves old RPGInventory NBT-array contents into empty canonical slots.
-     * Existing Baubles data wins, so loading cannot overwrite real equipped
-     * items with a stale compatibility copy.
-     */
-    public static void migrateLegacySlots(EntityPlayer player, ItemStack[] legacy) {
-        // Legacy data is imported into server-owned Baubles storage only.
-        // Client login/dimension packets arrive incrementally; writing a
-        // compatibility copy on the client can be overwritten by a later
-        // authoritative null packet and look like item deletion.
-        if (player == null || player.worldObj == null || player.worldObj.isRemote
-                || legacy == null) {
-            return;
-        }
-        for (int rpgSlot = 0; rpgSlot < SLOT_COUNT && rpgSlot < legacy.length; ++rpgSlot) {
-            if (!isCanonicalSlot(player, rpgSlot)) {
-                continue;
-            }
-            ItemStack current = getStack(player, rpgSlot);
-            if (current == null && legacy[rpgSlot] != null) {
-                setStack(player, rpgSlot, legacy[rpgSlot]);
-                current = legacy[rpgSlot];
-            }
-            legacy[rpgSlot] = current;
-        }
-    }
-
-    /**
-     * Moves RPGInventory items left in ordinary Baubles slots by older Rift
-     * Flux builds into their canonical RPGInventory slots. Existing target
-     * contents always win; no unrelated Baubles item is displaced.
-     */
-    public static void migrateMisplacedItems(EntityPlayer player) {
-        // The server owns canonical Baubles contents.  Client sync packets
-        // arrive one slot at a time; migrating on the client can move an item
-        // into a target slot and have the next packet overwrite it with null.
-        if (player == null || player.worldObj == null || player.worldObj.isRemote
-                || !ModConfig.enableRpgInventoryModule) {
-            return;
-        }
-        InventoryBaubles baubles = getBaubles(player);
-        if (baubles == null) {
-            return;
-        }
-
-        boolean changed = false;
-        for (int rpgSlot = 0; rpgSlot < SLOT_COUNT; ++rpgSlot) {
-            int targetIndex = getBaubleIndex(rpgSlot);
-            if (targetIndex < 0 || baubles.getStackInSlot(targetIndex) != null) {
-                continue;
-            }
-
-            for (int sourceIndex = 0; sourceIndex < baubles.getSizeInventory(); ++sourceIndex) {
-                if (isRpgTargetIndex(sourceIndex)) {
-                    continue;
-                }
-                String sourceType = BaubleExpandedSlots.getSlotType(sourceIndex);
-                if (BaubleSlotCompatibility.areCompatible(sourceType, BAUBLE_TYPES[rpgSlot])) {
-                    // This ordinary slot is explicitly allowed to hold this
-                    // RPGInventory item family; do not migrate it away from
-                    // the location the player selected.
-                    continue;
-                }
-                ItemStack candidate = baubles.getStackInSlot(sourceIndex);
-                if (!isItemForRpgSlot(candidate, rpgSlot)) {
-                    continue;
-                }
-                baubles.setInventorySlotContents(targetIndex, candidate);
-                baubles.setInventorySlotContents(sourceIndex, null);
-                changed = true;
-                break;
-            }
-        }
-        if (changed) {
-            baubles.markDirty();
-        }
-    }
-
-    private static boolean isRpgTargetIndex(int baubleIndex) {
-        for (int rpgSlot = 0; rpgSlot < SLOT_COUNT; ++rpgSlot) {
-            if (getBaubleIndex(rpgSlot) == baubleIndex) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    private static boolean isItemForRpgSlot(ItemStack stack, int rpgSlot) {
-        return rpgSlot >= 0 && rpgSlot < BAUBLE_TYPES.length
-                && isRpgItemForBaubleType(stack, BAUBLE_TYPES[rpgSlot]);
     }
 
     private static InventoryBaubles getBaubles(EntityPlayer player) {

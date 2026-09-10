@@ -44,6 +44,11 @@ public class ItemBlockGSGraveStone extends ItemBlock {
    }
 
    public String getUnlocalizedName(ItemStack itemStack) {
+      if (itemStack.stackTagCompound != null && itemStack.stackTagCompound.hasKey("FerretStatue")
+              && itemStack.stackTagCompound.getBoolean("FerretStatue")) {
+         return this.getUnlocalizedName() + ".ferret_statue";
+      }
+
       EnumGraves graveType;
       if (itemStack.stackTagCompound != null && itemStack.stackTagCompound.hasKey("GraveType")) {
          graveType = EnumGraves.getByID(itemStack.stackTagCompound.getByte("GraveType"));

@@ -18,8 +18,6 @@ package addonBasic;
 import addonBasic.RpgBaseAddon;
 import addonBasic.packets.PacketArcher;
 import addonBasic.packets.PacketBerserker;
-import addonBasic.packets.PacketMageHeal;
-import addonBasic.packets.PacketMageVortex;
 import cpw.mods.fml.common.network.simpleimpl.IMessage;
 import java.util.List;
 import net.minecraft.client.Minecraft;
@@ -88,17 +86,11 @@ implements ISpecialAbility {
         EntityClientPlayerMP p = Minecraft.getMinecraft().thePlayer;
         if (item.getItem() == RpgBaseAddon.hammer) {
             RpgBaseAddon.SNW.sendToServer((IMessage)new PacketBerserker());
-            Integer cooldown = ServerTickHandler.globalCooldownMap.get(p.getDisplayName());
-            if (cooldown == null || cooldown <= 0) {
+            int cooldown = ServerTickHandler.getGlobalCooldown(p);
+            if (cooldown <= 0) {
                 RpgUtility.spawnParticle((EntityPlayer)p, 6, "smoke", 5, 1);
                 RpgUtility.spawnParticle((EntityPlayer)p, 8, "largeexplode", 6, 1);
             }
-        }
-        if (item.getItem() == RpgBaseAddon.soulSphere) {
-            RpgBaseAddon.SNW.sendToServer((IMessage)new PacketMageVortex());
-        }
-        if (item.getItem() == RpgBaseAddon.lunarStaff) {
-            RpgBaseAddon.SNW.sendToServer((IMessage)new PacketMageHeal());
         }
         if (item.getItem() == RpgBaseAddon.elfbow && (target = this.isTargetingEntity((EntityPlayer)Minecraft.getMinecraft().thePlayer, 40.0f)) != null) {
             RpgBaseAddon.SNW.sendToServer((IMessage)new PacketArcher(target.posX, target.posY, target.posZ));

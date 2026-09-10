@@ -19,6 +19,7 @@ package addonBasic.packets;
 
 import addonBasic.EntityHellArrow;
 import addonBasic.RpgBaseAddon;
+import com.voidsrift.riftflux.ModConfig;
 import cpw.mods.fml.common.network.simpleimpl.IMessage;
 import cpw.mods.fml.common.network.simpleimpl.IMessageHandler;
 import cpw.mods.fml.common.network.simpleimpl.MessageContext;
@@ -81,11 +82,8 @@ implements IMessage {
                         return null;
                     }
                 }
-                if (!ServerTickHandler.globalCooldownMap.containsKey(p.getDisplayName())) {
-                    ServerTickHandler.globalCooldownMap.put(p.getDisplayName(), 0);
-                }
-                if (ServerTickHandler.globalCooldownMap.get(p.getDisplayName()) <= 0) {
-                    ServerTickHandler.globalCooldownMap.put(p.getDisplayName(), 600);
+                if (ServerTickHandler.tryStartGlobalCooldown(p,
+                        ModConfig.rpgInventoryArcherAbilityDurationSeconds * 20)) {
                     if (!RpgInventoryMod.isDeveloper(p.getDisplayName())) {
                         bow.damageItem(10, (EntityLivingBase)p);
                     }
@@ -107,7 +105,7 @@ implements IMessage {
                         }
                     }
                 } else {
-                    p.addChatMessage((IChatComponent)new ChatComponentText("You must wait for energy to replenish, left: " + Math.floor(1 + ServerTickHandler.globalCooldownMap.get(p.getDisplayName()) / 20) + " seconds"));
+                    p.addChatMessage((IChatComponent)new ChatComponentText("You must wait for energy to replenish, left: " + Math.floor(1 + ServerTickHandler.getGlobalCooldown(p) / 20) + " seconds"));
                 }
             }
             return null;

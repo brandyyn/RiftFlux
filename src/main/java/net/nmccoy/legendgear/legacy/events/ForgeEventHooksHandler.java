@@ -1,7 +1,9 @@
 package net.nmccoy.legendgear.legacy.events;
 
 import baubles.api.BaublesApi;
+import com.voidsrift.riftflux.util.CaseInsensitiveString;
 import cpw.mods.fml.common.Loader;
+import cpw.mods.fml.common.eventhandler.EventPriority;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.relauncher.ReflectionHelper;
 import net.minecraft.enchantment.Enchantment;
@@ -22,6 +24,7 @@ import net.minecraft.init.Items;
 import net.minecraft.inventory.IInventory;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.potion.Potion;
 import net.minecraft.potion.PotionEffect;
 import net.minecraft.util.MathHelper;
@@ -42,6 +45,7 @@ import net.nmccoy.legendgear.legacy.entities.EntityBomb;
 import net.nmccoy.legendgear.legacy.entities.EntityQuake;
 import net.nmccoy.legendgear.legacy.items.AeroAmulet;
 import net.nmccoy.legendgear.legacy.items.GeoAmulet;
+import net.nmccoy.legendgear.legacy.items.Quiver;
 
 import java.lang.reflect.Method;
 import java.util.ArrayList;
@@ -49,6 +53,7 @@ import java.util.List;
 
 public class ForgeEventHooksHandler {
     private static final int BOMB_THROW_GRACE_TICKS = 2;
+    private static final String QUIVER_PROXY_ARROW_TAG = "RiftFluxQuiverProxyArrow";
     private static final Item[] RECORD_ITEMS = new Item[]{
             Items.record_13,
             Items.record_cat,
@@ -81,16 +86,8 @@ public class ForgeEventHooksHandler {
     public void handleCollect(EntityItemPickupEvent event) {
         ItemStack item = event.item.getEntityItem();
 
-        if (LegendGear.quiverAllowed && item.getItem() == Items.arrow) {
-            int totalArrows = item.stackSize;
-            ItemStack quiver;
-            while (totalArrows > 0 && (quiver = this.findNonfullQuiver(event.entityPlayer)) != null) {
-                int arrowsToTake = Math.min(totalArrows, LegendGear.maxQuiverCapacity - quiver.getItemDamage());
-                totalArrows -= arrowsToTake;
-                quiver.animationsToGo = 5;
-                quiver.setItemDamage(quiver.getItemDamage() + arrowsToTake);
-            }
-            item.stackSize = totalArrows;
+        if (LegendGear.quiverAllowed && Quiver.isArrowStack(item)) {
+            item.stackSize = Quiver.absorbPickup(event.entityPlayer, item);
             return;
         }
 
@@ -158,6 +155,26 @@ public class ForgeEventHooksHandler {
     @SubscribeEvent
     public void handleDrawBow(ArrowNockEvent event) {
         if (!LegendGear.quiverAllowed || event.entityPlayer.capabilities.isCreativeMode) {
+            return;
+        }
+
+        ItemStack bow = event.result;
+        if (bow == null || bow.getItem() == null) {
+            return;
+        }
+
+        if (bow.getItem() != Items.bow) {
+            if (!isBowLike(bow)) {
+                return;
+            }
+            if (EnchantmentHelper.getEnchantmentLevel(Enchantment.infinity.effectId, bow) <= 0
+                    && !event.entityPlayer.inventory.hasItem(Items.arrow)
+                    && Quiver.findAmmoInEquippedQuiver(event.entityPlayer) != null) {
+                // Most Forge bows gate their draw with hasItem(Items.arrow).
+                // Give that check a tagged one-arrow proxy, then consume the
+                // real quiver arrow when the loose event fires.
+                addQuiverProxyArrow(event.entityPlayer);
+            }
             return;
         }
 
@@ -424,15 +441,26 @@ public class ForgeEventHooksHandler {
         }
     }
 
-    @SubscribeEvent
+    @SubscribeEvent(priority = EventPriority.LOWEST)
     public void handleFireBow(ArrowLooseEvent event) {
         if (!LegendGear.quiverAllowed
                 || event.entityPlayer.capabilities.isCreativeMode
+                || event.bow == null
                 || EnchantmentHelper.getEnchantmentLevel(Enchantment.infinity.effectId, event.bow) > 0) {
             return;
         }
 
-        ItemStack quiver = this.findNonemptyQuiver(event.entityPlayer, LegendGear.quiver);
+        if (event.bow.getItem() != Items.bow) {
+            if (!isBowLike(event.bow)) {
+                return;
+            }
+            if (event.charge >= 3 && hasQuiverProxyArrow(event.entityPlayer)) {
+                Quiver.consumeOneArrow(event.entityPlayer, null);
+            }
+            return;
+        }
+
+        ItemStack quiver = Quiver.findNonemptyQuiver(event.entityPlayer);
         if (quiver == null) {
             return;
         }
@@ -468,7 +496,7 @@ public class ForgeEventHooksHandler {
 
         event.bow.damageItem(1, event.entityPlayer);
         event.entityPlayer.worldObj.playSoundAtEntity(event.entityPlayer, "random.bow", 1.0F, 1.0F / (float) (Math.random() * 0.4D + 1.2D) + charge * 0.5F);
-        quiver.setItemDamage(quiver.getItemDamage() - 1);
+        Quiver.consumeOneArrow(event.entityPlayer, Quiver.getStoredArrow(quiver));
 
         if (!event.entityPlayer.worldObj.isRemote) {
             event.entityPlayer.worldObj.spawnEntityInWorld(arrow);
@@ -495,16 +523,79 @@ public class ForgeEventHooksHandler {
         return null;
     }
 
-    private ItemStack findNonfullQuiver(EntityPlayer player) {
-        for (ItemStack stack : player.inventory.mainInventory) {
-            if (stack != null && stack.getItem() == LegendGear.quiver && stack.getItemDamage() < LegendGear.maxQuiverCapacity) {
-                return stack;
+    @SubscribeEvent
+    public void cleanupQuiverProxyArrow(LivingUpdateEvent event) {
+        if (!(event.entityLiving instanceof EntityPlayer)) {
+            return;
+        }
+        EntityPlayer player = (EntityPlayer) event.entityLiving;
+        if (player.getEntityData().getBoolean(QUIVER_PROXY_ARROW_TAG) && !player.isUsingItem()) {
+            removeQuiverProxyArrow(player);
+        }
+    }
+
+    private static void addQuiverProxyArrow(EntityPlayer player) {
+        if (player == null || player.inventory == null || hasQuiverProxyArrow(player)) {
+            return;
+        }
+        ItemStack proxy = new ItemStack(Items.arrow);
+        NBTTagCompound tag = new NBTTagCompound();
+        tag.setBoolean(QUIVER_PROXY_ARROW_TAG, true);
+        proxy.setTagCompound(tag);
+        if (player.inventory.addItemStackToInventory(proxy)) {
+            player.getEntityData().setBoolean(QUIVER_PROXY_ARROW_TAG, true);
+            player.inventory.markDirty();
+        }
+    }
+
+    private static boolean hasQuiverProxyArrow(EntityPlayer player) {
+        return findQuiverProxyArrow(player) >= 0;
+    }
+
+    private static int findQuiverProxyArrow(EntityPlayer player) {
+        if (player == null || player.inventory == null) {
+            return -1;
+        }
+        for (int i = 0; i < player.inventory.mainInventory.length; i++) {
+            ItemStack stack = player.inventory.mainInventory[i];
+            if (stack != null && stack.getItem() == Items.arrow
+                    && stack.hasTagCompound()
+                    && stack.getTagCompound().getBoolean(QUIVER_PROXY_ARROW_TAG)) {
+                return i;
             }
         }
-        return null;
+        return -1;
+    }
+
+    private static void removeQuiverProxyArrow(EntityPlayer player) {
+        player.getEntityData().setBoolean(QUIVER_PROXY_ARROW_TAG, false);
+        int slot = findQuiverProxyArrow(player);
+        if (slot < 0) {
+            return;
+        }
+        ItemStack stack = player.inventory.mainInventory[slot];
+        if (stack.stackSize <= 1) {
+            player.inventory.mainInventory[slot] = null;
+        } else {
+            stack.stackSize--;
+        }
+        player.inventory.markDirty();
+    }
+
+    private static boolean isBowLike(ItemStack stack) {
+        if (stack == null || stack.getItem() == null) {
+            return false;
+        }
+        Item item = stack.getItem();
+        return item instanceof net.minecraft.item.ItemBow
+                || CaseInsensitiveString.contains(item.getUnlocalizedName(), "bow")
+                || CaseInsensitiveString.contains(item.getClass().getName(), "bow");
     }
 
     private ItemStack findNonemptyQuiver(EntityPlayer player, Item item) {
+        if (item == LegendGear.quiver) {
+            return Quiver.findNonemptyQuiver(player);
+        }
         for (ItemStack stack : player.inventory.mainInventory) {
             if (stack != null && stack.getItem() == item && stack.getItemDamage() > 0) {
                 return stack;
@@ -593,10 +684,10 @@ public class ForgeEventHooksHandler {
 
     private void addAmuletModeTooltip(ItemTooltipEvent event) {
         if (LegendGear.amuletsUseBaublesSlot) {
-            this.addTooltip(event, "Mode: Works passively from a Baubles amulet slot.");
+            this.addTooltip(event, "Works passively from a Baubles amulet slot.");
         }
         if (!LegendGear.amuletsUseBaublesSlot) {
-            this.addTooltip(event, "Mode: Hold right-click to channel the amulet.");
+            this.addTooltip(event, "Hold right-click to channel the amulet.");
         }
     }
 

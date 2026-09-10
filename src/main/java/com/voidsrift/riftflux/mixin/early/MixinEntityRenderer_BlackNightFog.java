@@ -154,10 +154,16 @@ public abstract class MixinEntityRenderer_BlackNightFog {
             )
     )
     private void riftflux$applyFogClearColor(float red, float green, float blue, float alpha, float partialTicks) {
-        if (this.mc != null && !this.cloudFog && com.voidsrift.riftflux.mist.MistRenderer.density(
-                this.mc.theWorld, this.mc.renderViewEntity, partialTicks) > 0) {
-            GL11.glClearColor(red, green, blue, alpha);
-            return;
+        if (this.mc != null && !this.cloudFog) {
+            float[] mistColor = com.voidsrift.riftflux.mist.MistRenderer.color(
+                    this.mc.theWorld, this.mc.renderViewEntity, partialTicks, red, green, blue);
+            if (mistColor != null) {
+                // The clear buffer is the farthest part of the same atmosphere. Keeping
+                // vanilla's dark night clear color here made the entire Mist event black
+                // before the wall and terrain fog could contribute.
+                GL11.glClearColor(mistColor[0], mistColor[1], mistColor[2], alpha);
+                return;
+            }
         }
         float finalRed = red;
         float finalGreen = green;

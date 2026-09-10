@@ -16,6 +16,7 @@ public final class FogStateCompat {
     private static final MethodHandle BEDDIUM_GL_FOG;
     private static final MethodHandle BEDDIUM_GL_FOGF;
     private static final MethodHandle BEDDIUM_GL_FOGI;
+    private static final MethodHandle BEDDIUM_GL_ENABLE;
     private static final MethodHandle BEDDIUM_GL_DISABLE;
     private static final MethodHandle BEDDIUM_FOG_ENABLED_SETTER;
     private static final int GL_FOG_DISTANCE_MODE_NV = 34138;
@@ -24,6 +25,7 @@ public final class FogStateCompat {
         MethodHandle fog = null;
         MethodHandle fogf = null;
         MethodHandle fogi = null;
+        MethodHandle enable = null;
         MethodHandle disable = null;
         MethodHandle enabledSetter = null;
         if (!ANGELICA_LOADED && Loader.isModLoaded("beddium")) {
@@ -35,6 +37,7 @@ public final class FogStateCompat {
                 fog = lookup.findStatic(fogGl, "glFog", MethodType.methodType(void.class, int.class, FloatBuffer.class));
                 fogf = lookup.findStatic(fogGl, "glFogf", MethodType.methodType(void.class, int.class, float.class));
                 fogi = lookup.findStatic(fogGl, "glFogi", MethodType.methodType(void.class, int.class, int.class));
+                enable = lookup.findStatic(fogGl, "glEnable", MethodType.methodType(void.class, int.class));
                 disable = lookup.findStatic(fogGl, "glDisable", MethodType.methodType(void.class, int.class));
                 enabledSetter = lookup.findStaticSetter(fogState, "enabled", boolean.class);
             } catch (ClassNotFoundException | NoSuchMethodException | NoSuchFieldException
@@ -42,6 +45,7 @@ public final class FogStateCompat {
                 fog = null;
                 fogf = null;
                 fogi = null;
+                enable = null;
                 disable = null;
                 enabledSetter = null;
             }
@@ -49,6 +53,7 @@ public final class FogStateCompat {
         BEDDIUM_GL_FOG = fog;
         BEDDIUM_GL_FOGF = fogf;
         BEDDIUM_GL_FOGI = fogi;
+        BEDDIUM_GL_ENABLE = enable;
         BEDDIUM_GL_DISABLE = disable;
         BEDDIUM_FOG_ENABLED_SETTER = enabledSetter;
     }
@@ -83,12 +88,28 @@ public final class FogStateCompat {
         }
     }
 
+    public static void enableFog() {
+        if (BEDDIUM_GL_ENABLE != null) {
+            invokeBeddiumEnable(GL11.GL_FOG);
+            invokeBeddiumEnabledSetter(true);
+        }
+        GL11.glEnable(GL11.GL_FOG);
+    }
+
     public static void disableFog() {
         if (BEDDIUM_GL_DISABLE != null) {
             invokeBeddiumDisable(GL11.GL_FOG);
             invokeBeddiumEnabledSetter(false);
         }
         GL11.glDisable(GL11.GL_FOG);
+    }
+
+    private static void invokeBeddiumEnable(int capability) {
+        try {
+            BEDDIUM_GL_ENABLE.invokeExact(capability);
+        } catch (Throwable throwable) {
+            throw new IllegalStateException("Beddium fog bridge failed", throwable);
+        }
     }
 
     private static void invokeBeddiumFog(int pname, FloatBuffer params) {

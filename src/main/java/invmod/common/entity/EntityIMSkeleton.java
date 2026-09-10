@@ -10,6 +10,7 @@ import invmod.common.entity.ai.EntityAISimpleTarget;
 import invmod.common.entity.ai.EntityAIWanderIM;
 import invmod.common.nexus.INexusAccess;
 import net.minecraft.entity.EntityLiving;
+import net.minecraft.entity.EnumCreatureAttribute;
 import net.minecraft.entity.ai.EntityAIHurtByTarget;
 import net.minecraft.entity.ai.EntityAILookIdle;
 import net.minecraft.entity.ai.EntityAISwimming;
@@ -23,6 +24,12 @@ import net.minecraft.world.World;
 
 public class EntityIMSkeleton extends EntityIMMob
 {
+  @Override
+  public EnumCreatureAttribute getCreatureAttribute()
+  {
+    return EnumCreatureAttribute.UNDEAD;
+  }
+
   private static final ItemStack defaultHeldItem = new ItemStack(Items.bow, 1);
 private int tier;
   public EntityIMSkeleton(World world)

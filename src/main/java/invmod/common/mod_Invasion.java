@@ -78,6 +78,9 @@ import java.util.List;
 import it.unimi.dsi.fastutil.ints.Int2FloatOpenHashMap;
 import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
 import it.unimi.dsi.fastutil.objects.Object2LongOpenHashMap;
+import it.unimi.dsi.fastutil.objects.ObjectIterator;
+import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet;
+import it.unimi.dsi.fastutil.objects.Reference2ObjectOpenHashMap;
 import java.util.Map;
 
 import net.minecraft.block.Block;
@@ -137,6 +140,9 @@ import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import net.minecraft.client.resources.IReloadableResourceManager;
 import net.minecraftforge.common.util.EnumHelper;
+import net.minecraftforge.event.entity.EntityJoinWorldEvent;
+import net.minecraftforge.event.entity.living.LivingDeathEvent;
+import net.minecraftforge.event.world.WorldEvent;
 import net.nmccoy.legendgear.LegendGear2;
 
 public class mod_Invasion 
@@ -211,6 +217,8 @@ public class mod_Invasion
 	private static int maxNightMobs;
 	private static float nightMobStatsScaling;
 	private static boolean nightMobsBurnInDay;
+	private static final Reference2ObjectOpenHashMap<World, NaturalNightMobState> NATURAL_NIGHT_MOBS =
+			new Reference2ObjectOpenHashMap<World, NaturalNightMobState>();
 	
 	//mobhealth
 	public static Object2IntOpenHashMap<String> mobHealthNightspawn = new Object2IntOpenHashMap<String>();
@@ -1098,13 +1106,62 @@ public class mod_Invasion
 	}
 
 	private static int countNaturalNightMobs(World world) {
-		int count = 0;
-		for (Object object : world.loadedEntityList) {
-			if (object instanceof INightInvasionMob && object instanceof Entity && !((Entity) object).isDead) {
-				++count;
+		NaturalNightMobState state = NATURAL_NIGHT_MOBS.get(world);
+		if (state == null) {
+			state = new NaturalNightMobState();
+			NATURAL_NIGHT_MOBS.put(world, state);
+		}
+		if (!state.initialized) {
+			for (Object object : world.loadedEntityList) {
+				if (object instanceof INightInvasionMob && object instanceof Entity
+						&& !((Entity) object).isDead) {
+					state.entities.add((Entity) object);
+				}
+			}
+			state.initialized = true;
+		}
+
+		ObjectIterator<Entity> iterator = state.entities.iterator();
+		while (iterator.hasNext()) {
+			Entity entity = iterator.next();
+			if (entity.isDead || entity.worldObj != world || !entity.addedToChunk) {
+				iterator.remove();
 			}
 		}
-		return count;
+		return state.entities.size();
+	}
+
+	@SubscribeEvent
+	public void onNaturalNightMobJoin(EntityJoinWorldEvent event) {
+		if (event.world == null || event.world.isRemote || !(event.entity instanceof INightInvasionMob)) {
+			return;
+		}
+		NaturalNightMobState state = NATURAL_NIGHT_MOBS.get(event.world);
+		if (state == null) {
+			state = new NaturalNightMobState();
+			NATURAL_NIGHT_MOBS.put(event.world, state);
+		}
+		state.entities.add(event.entity);
+	}
+
+	@SubscribeEvent
+	public void onNaturalNightMobDeath(LivingDeathEvent event) {
+		if (event.entityLiving instanceof INightInvasionMob) {
+			NaturalNightMobState state = NATURAL_NIGHT_MOBS.get(event.entityLiving.worldObj);
+			if (state != null) {
+				state.entities.remove(event.entityLiving);
+			}
+		}
+	}
+
+	@SubscribeEvent
+	public void onNaturalNightMobWorldUnload(WorldEvent.Unload event) {
+		NATURAL_NIGHT_MOBS.remove(event.world);
+	}
+
+	private static final class NaturalNightMobState {
+		private final ObjectOpenHashSet<Entity> entities = new ObjectOpenHashSet<Entity>();
+		private boolean initialized;
 	}
 
 	public static MobBuilder getMobBuilder() 

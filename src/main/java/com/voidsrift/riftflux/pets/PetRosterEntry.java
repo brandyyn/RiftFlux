@@ -2,7 +2,9 @@ package com.voidsrift.riftflux.pets;
 
 import com.voidsrift.riftflux.ModConfig;
 import java.util.UUID;
+import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.world.World;
 
 public final class PetRosterEntry {
     public UUID petUuid;
@@ -28,6 +30,8 @@ public final class PetRosterEntry {
     public boolean pinned;
     /** Minecraft chat-colour index (0-f), or -1 for normal pet-name colour. */
     public int nameColor = -1;
+    /** Absolute server-world tick when this pet may be teleported again. */
+    public long teleportCooldownUntil = Long.MIN_VALUE;
     public NBTTagCompound entitySnapshot = new NBTTagCompound();
 
     /** Runtime-only path request state; deliberately excluded from roster NBT. */
@@ -36,6 +40,17 @@ public final class PetRosterEntry {
     public transient double lastPathTargetY;
     public transient double lastPathTargetZ;
     public transient PetBehaviorMode lastPathMode;
+
+    /** Runtime owner lookup cache. Null owner is cached too for ten ticks. */
+    public transient EntityPlayer cachedOwner;
+    public transient UUID cachedOwnerUuid;
+    public transient World cachedOwnerWorld;
+    public transient long ownerLookupTick = Long.MIN_VALUE;
+
+    /** Last world tick whose location was marked dirty for disk persistence. */
+    public transient long lastLocationPersistTick = Long.MIN_VALUE;
+    private transient NBTTagCompound persistedSnapshotSource;
+    private transient NBTTagCompound persistedSnapshot;
 
     public NBTTagCompound writeToNBT(boolean includeSnapshot) {
         NBTTagCompound tag = new NBTTagCompound();
@@ -61,10 +76,22 @@ public final class PetRosterEntry {
         tag.setLong("TameOrder", this.tameOrder);
         tag.setBoolean("Pinned", this.pinned);
         tag.setInteger("NameColor", this.nameColor);
+        tag.setLong("TeleportCooldownUntil", this.teleportCooldownUntil);
         if (includeSnapshot && this.entitySnapshot != null) {
-            tag.setTag("EntitySnapshot", this.entitySnapshot.copy());
+            if (this.persistedSnapshotSource != this.entitySnapshot) {
+                this.persistedSnapshotSource = this.entitySnapshot;
+                this.persistedSnapshot = (NBTTagCompound) this.entitySnapshot.copy();
+            }
+            // WorldSavedData serializes this tag synchronously. Reuse cached
+            // snapshot copy instead of deep-copying every pet on every save.
+            tag.setTag("EntitySnapshot", this.persistedSnapshot);
         }
         return tag;
+    }
+
+    public void invalidatePersistedSnapshot() {
+        this.persistedSnapshotSource = null;
+        this.persistedSnapshot = null;
     }
 
     public static PetRosterEntry readFromNBT(NBTTagCompound tag) {
@@ -108,6 +135,9 @@ public final class PetRosterEntry {
         if (entry.nameColor < -1 || entry.nameColor > 15) {
             entry.nameColor = -1;
         }
+        entry.teleportCooldownUntil = tag.hasKey("TeleportCooldownUntil")
+                ? tag.getLong("TeleportCooldownUntil")
+                : Long.MIN_VALUE;
         if (tag.hasKey("EntitySnapshot", 10)) {
             entry.entitySnapshot = tag.getCompoundTag("EntitySnapshot");
         }

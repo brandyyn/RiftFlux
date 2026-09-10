@@ -1,6 +1,9 @@
 package com.voidsrift.riftflux.lushcaves;
 
 import com.voidsrift.riftflux.ModConfig;
+import com.voidsrift.riftflux.terramine.TerrariaContent;
+import com.voidsrift.riftflux.terramine.TileEntityTerraMineWoodChest;
+import com.voidsrift.riftflux.terraarts.TerraArtsChestDimensionSettings;
 import com.voidsrift.riftflux.util.ConfigResolver;
 import cpw.mods.fml.common.IWorldGenerator;
 import cpw.mods.fml.common.FMLLog;
@@ -12,7 +15,11 @@ import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import it.unimi.dsi.fastutil.longs.LongSet;
 import net.minecraft.block.Block;
 import net.minecraft.init.Blocks;
+import net.minecraft.inventory.IInventory;
+import net.minecraft.item.Item;
+import net.minecraft.item.ItemStack;
 import net.minecraft.tileentity.TileEntity;
+import net.minecraft.util.WeightedRandomChestContent;
 import net.minecraft.world.World;
 import net.minecraft.world.WorldType;
 import net.minecraft.world.biome.BiomeGenBase;
@@ -20,7 +27,13 @@ import net.minecraft.world.chunk.IChunkProvider;
 import net.minecraft.world.gen.feature.WorldGenBigTree;
 import net.minecraft.world.gen.feature.WorldGenTrees;
 import net.minecraft.world.gen.feature.WorldGenerator;
+import net.minecraftforge.common.ChestGenHooks;
+import terraWorld.terraArts.API.TAApi;
+import terraWorld.terraArts.Common.Registry.ItemRegistry;
+import terraWorld.terraArts.Common.Tile.TileEntityTAChest;
+import terraWorld.terraArts.Utils.TAConfig;
 
+import java.util.List;
 import java.util.Random;
 
 /**
@@ -205,6 +218,122 @@ public final class LushTreeCaveWorldGenerator implements IWorldGenerator {
                     Blocks.grass.func_149853_b(world, random, x, y, z);
                 }
             }
+        }
+
+        placeWoodChest(
+                world,
+                random,
+                centerX,
+                centerY,
+                centerZ,
+                horizontalReach,
+                verticalReach,
+                sphereRegion);
+    }
+
+    /**
+     * Places one fixed-tier TerraMine wooden chest after cave decoration. The
+     * floor scan keeps it on grass and avoids tree/vegetation blocks already
+     * generated in the cave.
+     */
+    private static void placeWoodChest(
+            World world,
+            Random random,
+            int centerX,
+            int centerY,
+            int centerZ,
+            int horizontalReach,
+            int verticalReach,
+            Region region) {
+        if (!ModConfig.enableTerraArtsModule
+                || !ModConfig.enableTerraModule
+                || world.provider == null
+                || !TAConfig.isChestDimensionAllowed(world.provider.dimensionId)
+                || ModConfig.lushTreeCaveWoodChestChance <= 0.0F
+                || (ModConfig.lushTreeCaveWoodChestChance < 1.0F
+                && random.nextFloat() >= ModConfig.lushTreeCaveWoodChestChance)) {
+            return;
+        }
+
+        Block chestBlock = TerrariaContent.getTerraArtsChestBlock(0);
+        if (chestBlock == null || TAApi.rarityLists == null || TAApi.rarityLists.length == 0) {
+            return;
+        }
+        List<Item> artifacts = TAApi.rarityLists[0];
+        if (artifacts == null || artifacts.isEmpty()) {
+            return;
+        }
+
+        TerraArtsChestDimensionSettings dimensionSettings =
+                TAConfig.getChestDimensionSettings(world.provider.dimensionId);
+        int configuredWoodMinY = dimensionSettings == null
+                ? TAConfig.woodChestMinY
+                : dimensionSettings.woodMinY;
+        int configuredWoodMaxY = dimensionSettings == null
+                ? TAConfig.woodChestMaxY
+                : dimensionSettings.woodMaxY;
+        int minChestY = Math.min(configuredWoodMinY, configuredWoodMaxY);
+        int maxChestY = Math.max(configuredWoodMinY, configuredWoodMaxY);
+
+        LongArrayList grassFloors = collectGrassFloors(
+                world,
+                centerX,
+                centerY,
+                centerZ,
+                horizontalReach,
+                verticalReach,
+                region.insetHorizontal(2));
+        while (!grassFloors.isEmpty()) {
+            long packed = grassFloors.removeLong(random.nextInt(grassFloors.size()));
+            int x = unpackX(packed);
+            int y = unpackY(packed);
+            int z = unpackZ(packed);
+            int chestY = y + 1;
+            if (chestY < minChestY || chestY > maxChestY) {
+                continue;
+            }
+            if (!world.isAirBlock(x, y + 1, z)
+                    || !world.isAirBlock(x, y + 2, z)
+                    || world.getBlock(x, y, z) != Blocks.grass) {
+                continue;
+            }
+
+            world.setBlock(x, chestY, z, chestBlock, random.nextInt(4), 2);
+            TileEntity tile = world.getTileEntity(x, chestY, z);
+            TileEntityTAChest chest;
+            if (tile instanceof TileEntityTAChest) {
+                chest = (TileEntityTAChest) tile;
+            } else {
+                chest = new TileEntityTerraMineWoodChest();
+                chest.xCoord = x;
+                chest.yCoord = chestY;
+                chest.zCoord = z;
+                world.setTileEntity(x, chestY, z, chest);
+            }
+
+            chest.rarity = 0;
+            Item artifact = artifacts.get(random.nextInt(artifacts.size()));
+            ChestGenHooks info = ChestGenHooks.getInfo(ChestGenHooks.DUNGEON_CHEST);
+            WeightedRandomChestContent.generateChestContents(
+                    random,
+                    info.getItems(random),
+                    (IInventory) chest,
+                    info.getCount(random));
+            chest.setInventorySlotContents(0, new ItemStack(artifact, 1, 0));
+            if (ItemRegistry.key != null
+                    && random.nextFloat() < TAConfig.keyChance) {
+                chest.setInventorySlotContents(1, new ItemStack(ItemRegistry.key, 1, 1));
+            }
+            chest.initChest();
+            chest.onPlaced();
+            if (TAConfig.showGenerationInformation) {
+                FMLLog.info(
+                        "[TerraArts] Generated wooden lush cave chest at %d,%d,%d rarity=0",
+                        x,
+                        chestY,
+                        z);
+            }
+            return;
         }
     }
 

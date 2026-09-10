@@ -26,8 +26,6 @@ import addonBasic.renderer.shields.BerserkerShield;
 import addonBasic.renderer.shields.BookRenderer;
 import addonBasic.renderer.weapons.BowRender;
 import addonBasic.renderer.weapons.HammerRender;
-import addonBasic.renderer.weapons.SoulSphereRender;
-import addonBasic.renderer.weapons.StaffRenderer;
 import cpw.mods.fml.client.registry.RenderingRegistry;
 import net.minecraft.client.model.ModelBiped;
 import net.minecraft.client.renderer.entity.Render;
@@ -68,13 +66,9 @@ extends ServerProxy {
     public void registerRenderInformation() {
         KeyHandler ability = new KeyHandler();
         RpgUtility.registerSpecialAbility(RpgBaseAddon.hammer, ability);
-        RpgUtility.registerSpecialAbility(RpgBaseAddon.soulSphere, ability);
         RpgUtility.registerSpecialAbility(RpgBaseAddon.elfbow, ability);
-        RpgUtility.registerSpecialAbility(RpgBaseAddon.lunarStaff, ability);
         if (RpgConfig.instance.render3D) {
             MinecraftForgeClient.registerItemRenderer((Item)RpgBaseAddon.hammer, (IItemRenderer)new HammerRender());
-            MinecraftForgeClient.registerItemRenderer((Item)RpgBaseAddon.soulSphere, (IItemRenderer)new SoulSphereRender());
-            MinecraftForgeClient.registerItemRenderer((Item)RpgBaseAddon.lunarStaff, (IItemRenderer)new StaffRenderer());
             MinecraftForgeClient.registerItemRenderer((Item)RpgBaseAddon.elfbow, (IItemRenderer)new BowRender());
             MinecraftForgeClient.registerItemRenderer((Item)RpgBaseAddon.berserkerShield, (IItemRenderer)new BerserkerShield(new ModelIronThorn(), "subaraki:jewels/IronThorn.png"));
             MinecraftForgeClient.registerItemRenderer((Item)RpgBaseAddon.archerShield, (IItemRenderer)new ArcherShield(new ModelShield(), "subaraki:jewels/Shield1.png"));

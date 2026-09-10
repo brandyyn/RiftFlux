@@ -78,14 +78,17 @@ public final class MsgPetRosterAction implements IMessage {
                 ));
                 return null;
             }
+            PetRosterService.TeleportResult teleportResult = null;
             switch (message.action) {
                 case SUMMON:
-                    if (PetRosterService.summon(player, entry) == PetRosterService.TeleportResult.SUCCESS) {
+                    teleportResult = PetRosterService.summon(player, entry);
+                    if (teleportResult == PetRosterService.TeleportResult.SUCCESS) {
                         ItemPetOcarina.playTeleportSound(player);
                     }
                     break;
                 case SEND_HOME:
-                    if (PetRosterService.sendHome(player, entry) == PetRosterService.TeleportResult.SUCCESS) {
+                    teleportResult = PetRosterService.sendHome(player, entry);
+                    if (teleportResult == PetRosterService.TeleportResult.SUCCESS) {
                         ItemPetOcarina.playTeleportSound(player);
                     }
                     break;
@@ -107,7 +110,18 @@ public final class MsgPetRosterAction implements IMessage {
                 default:
                     return null;
             }
-            RFNetwork.CH.sendTo(new MsgPetRosterUpdate(entry), player);
+            if (teleportResult == PetRosterService.TeleportResult.COOLDOWN) {
+                player.addChatMessage(new ChatComponentText(
+                        "Teleport cooldown active for "
+                                + PetRosterService.getTeleportCooldownRemainingSeconds(player, entry) + "s."
+                ));
+            }
+            if (teleportResult != null) {
+                // A shared cooldown changes every pet row, so refresh all metadata.
+                RFNetwork.CH.sendTo(MsgPetRosterSync.forPlayer(player), player);
+            } else {
+                RFNetwork.CH.sendTo(new MsgPetRosterUpdate(player, entry), player);
+            }
             return null;
         }
     }

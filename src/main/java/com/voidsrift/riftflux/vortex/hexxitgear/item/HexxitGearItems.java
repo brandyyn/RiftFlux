@@ -1,15 +1,22 @@
 package com.voidsrift.riftflux.vortex.hexxitgear.item;
 
 import com.voidsrift.riftflux.vortex.hexxitgear.core.HexxitGearSet;
+import com.voidsrift.riftflux.ModConfig;
 import cpw.mods.fml.common.registry.GameRegistry;
 import net.minecraft.init.Blocks;
 import net.minecraft.init.Items;
 import net.minecraft.creativetab.CreativeTabs;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
+import net.minecraft.item.ItemArmor;
+import net.minecraftforge.common.util.EnumHelper;
 import net.minecraftforge.oredict.ShapedOreRecipe;
 
 public final class HexxitGearItems {
+    private static final ItemArmor.ArmorMaterial TRIBAL_ARMOR = material("hexxitTribal", "tribal");
+    private static final ItemArmor.ArmorMaterial THIEF_ARMOR = material("hexxitThief", "thief");
+    private static final ItemArmor.ArmorMaterial SCALE_ARMOR = material("hexxitScale", "scale");
+    private static final ItemArmor.ArmorMaterial MAGIC_ARMOR = material("hexxitMagic", "magic");
     public static Item voidEssence;
     public static Item voidDiamond;
     /** Compatibility aliases for code that referenced the pre-RiftFlux names. */
@@ -70,10 +77,10 @@ public final class HexxitGearItems {
         magicLeggings = armor(HexxitGearSet.MAGICIAN, 2, "magicLeggings", "sage.leggings");
         magicBoots = armor(HexxitGearSet.MAGICIAN, 3, "magicBoots", "sage.boots");
 
-        tribalCape = cape("tribal_cape", "brownrags.png", "item.hexxitgear.tribalCape");
-        thiefCape = cape("thief_cape", "redcape.png", "item.hexxitgear.thiefCape");
-        scaleCape = cape("scale_cape", "purplecape.png", "item.hexxitgear.scaleCape");
-        magicCape = cape("magic_cape", "magiccape.png", "item.hexxitgear.magicCape");
+        tribalCape = cape(HexxitGearSet.TRIBAL, "tribal_cape", "brownrags.png", "item.hexxitgear.tribalCape");
+        thiefCape = cape(HexxitGearSet.THIEF, "thief_cape", "redcape.png", "item.hexxitgear.thiefCape");
+        scaleCape = cape(HexxitGearSet.SCALE, "scale_cape", "purplecape.png", "item.hexxitgear.scaleCape");
+        magicCape = cape(HexxitGearSet.MAGICIAN, "magic_cape", "magiccape.png", "item.hexxitgear.magicCape");
     }
 
     public static void registerRecipes() {
@@ -131,14 +138,32 @@ public final class HexxitGearItems {
     }
 
     private static Item armor(HexxitGearSet set, int armorType, String registryName, String texture) {
-        return register(new ItemHexxitArmor(set, armorType)
+        return register(new ItemHexxitArmor(set, armorType, armorMaterial(set))
                         .setUnlocalizedName("hexxitgear." + texture.replace("sage", "magic"))
                         .setTextureName("riftflux:hexxitgear/" + texture),
                 registryName);
     }
 
-    private static Item cape(String registryName, String capeFile, String unlocalizedName) {
-        return register(new ItemHexxitCape("riftflux:hexxitgear/cloaks/" + capeFile, unlocalizedName)
+    private static ItemArmor.ArmorMaterial armorMaterial(HexxitGearSet set) {
+        switch (set) {
+            case TRIBAL: return TRIBAL_ARMOR;
+            case THIEF: return THIEF_ARMOR;
+            case SCALE: return SCALE_ARMOR;
+            case MAGICIAN: return MAGIC_ARMOR;
+            default: throw new IllegalStateException(set.name());
+        }
+    }
+
+    private static ItemArmor.ArmorMaterial material(String name, String alias) {
+        return EnumHelper.addArmorMaterial(name, 33, new int[]{
+                ModConfig.rpgInventoryArmorProtection("hexxitgear." + alias + ".helmet", 3),
+                ModConfig.rpgInventoryArmorProtection("hexxitgear." + alias + ".chest", 8),
+                ModConfig.rpgInventoryArmorProtection("hexxitgear." + alias + ".leggings", 6),
+                ModConfig.rpgInventoryArmorProtection("hexxitgear." + alias + ".boots", 3)}, 10);
+    }
+
+    private static Item cape(HexxitGearSet set, String registryName, String capeFile, String unlocalizedName) {
+        return register(new ItemHexxitCape(set, "riftflux:hexxitgear/cloaks/" + capeFile, unlocalizedName)
                         .setTextureName("riftflux:hexxitgear/capes/" + capeFile.replace(".png", "")), registryName);
     }
 

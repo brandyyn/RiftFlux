@@ -66,7 +66,13 @@ extends BlockContainer {
     public IIcon[] allOverlays = new IIcon[128];
 
     public BlockTAChest(int rarity) {
-        super(Material.iron);
+        this(rarity, Material.iron);
+    }
+
+    /** Allows ports to retain the original chest material without changing
+     * the legacy TerraArts variants (which remain iron). */
+    protected BlockTAChest(int rarity, Material material) {
+        super(material);
         this.type = rarity;
     }
 
@@ -145,7 +151,6 @@ extends BlockContainer {
                 par1World.playSoundEffect(par2 + 0.5D, par3 + 0.5D, par4 + 0.5D, "random.break", 1.0F, 1.0F);
             }
             par5EntityPlayer.openGui((Object)TerraArts.instance, 374436, par1World, par2, par3, par4);
-            par1World.playSoundEffect(par2 + 0.5D, par3 + 0.5D, par4 + 0.5D, "random.door_close", 1.0F, 0.2F);
         } else {
             par5EntityPlayer.addChatMessage((IChatComponent)new ChatComponentText("This chest seems to be locked with some kind of magic"));
             par1World.playSoundEffect(par2 + 0.5D, par3 + 0.5D, par4 + 0.5D, "random.door_open", 1.0F, 2.0F);

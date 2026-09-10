@@ -62,6 +62,7 @@ import net.nmccoy.legendgear.legacy.entities.EntityWindMedallion;
 import net.nmccoy.legendgear.legacy.events.AugmentedSwordHandler;
 import net.nmccoy.legendgear.legacy.events.ForgeEventHooksHandler;
 import net.nmccoy.legendgear.legacy.events.JumpNoticeHandler;
+import net.nmccoy.legendgear.legacy.events.QuiverCraftingHandler;
 import net.nmccoy.legendgear.legacy.items.AeroAmulet;
 import net.nmccoy.legendgear.legacy.items.EarthMedallion;
 import net.nmccoy.legendgear.legacy.items.FireMedallion;
@@ -86,6 +87,7 @@ import net.nmccoy.legendgear.legacy.items.PyroAmulet;
 import net.nmccoy.legendgear.legacy.items.Quiver;
 import net.nmccoy.legendgear.legacy.items.WindMedallion;
 import net.nmccoy.legendgear.legacy.recipes.MedallionSwordRecipe;
+import net.nmccoy.legendgear.legacy.recipes.QuiverArrowLockRecipe;
 import net.nmccoy.legendgear.legacy.recipes.QuiverEmptyingRecipe;
 
 import it.unimi.dsi.fastutil.ints.IntIterator;
@@ -512,12 +514,7 @@ public final class LegendGearLegacyContent {
         }
 
         if (LegendGear.quiverAllowed) {
-            GameRegistry.addRecipe(new ItemStack(LegendGear.quiver, 1, 1),
-                    "l l",
-                    "lal",
-                    " l ",
-                    'l', Items.leather,
-                    'a', Items.arrow);
+            GameRegistry.addRecipe(new QuiverArrowLockRecipe(LegendGear.quiver));
             GameRegistry.addRecipe(new QuiverEmptyingRecipe(LegendGear.quiver, Items.arrow));
         }
 
@@ -691,6 +688,7 @@ public final class LegendGearLegacyContent {
 
     private static void registerEventHandlers() {
         MinecraftForge.EVENT_BUS.register(new ForgeEventHooksHandler());
+        FMLCommonHandler.instance().bus().register(new QuiverCraftingHandler());
         MinecraftForge.EVENT_BUS.register(new WhirlwindBootsTooltipHandler());
         MinecraftForge.EVENT_BUS.register(new AugmentedSwordHandler());
         MinecraftForge.EVENT_BUS.register(new JumpNoticeHandler());

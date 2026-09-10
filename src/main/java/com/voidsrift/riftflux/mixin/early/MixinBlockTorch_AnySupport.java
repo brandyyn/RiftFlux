@@ -1,7 +1,6 @@
 package com.voidsrift.riftflux.mixin.early;
 
 import com.voidsrift.riftflux.ModConfig;
-import com.voidsrift.riftflux.util.RFPlantContext;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockTorch;
 import net.minecraft.init.Blocks;
@@ -20,7 +19,6 @@ public abstract class MixinBlockTorch_AnySupport {
     private void riftflux$canPlaceOnAnyAdjacentBlock(World world, int x, int y, int z,
                                                      CallbackInfoReturnable<Boolean> cir) {
         if (ModConfig.allowTorchesOnAnyBlock
-                && RFPlantContext.isItemBlockPlacementCall()
                 && this.riftflux$hasAnySupport(world, x, y, z)) {
             cir.setReturnValue(true);
         }
@@ -31,7 +29,6 @@ public abstract class MixinBlockTorch_AnySupport {
                                                  float hitX, float hitY, float hitZ, int meta,
                                                  CallbackInfoReturnable<Integer> cir) {
         if (!ModConfig.allowTorchesOnAnyBlock
-                || !RFPlantContext.isItemBlockPlacementCall()
                 || !this.riftflux$hasSupportForSide(world, x, y, z, side)) {
             return;
         }
@@ -51,9 +48,7 @@ public abstract class MixinBlockTorch_AnySupport {
 
     @Inject(method = "onBlockAdded", at = @At("HEAD"), cancellable = true)
     private void riftflux$chooseAnySupportOnAdd(World world, int x, int y, int z, CallbackInfo ci) {
-        if (!ModConfig.allowTorchesOnAnyBlock
-                || !RFPlantContext.isItemBlockPlacementCall()
-                || world.getBlockMetadata(x, y, z) != 0) {
+        if (!ModConfig.allowTorchesOnAnyBlock || world.getBlockMetadata(x, y, z) != 0) {
             return;
         }
 
@@ -68,8 +63,6 @@ public abstract class MixinBlockTorch_AnySupport {
     private void riftflux$stayOnAnySupport(World world, int x, int y, int z, Block neighbor,
                                            CallbackInfo ci) {
         if (ModConfig.allowTorchesOnAnyBlock
-                && (RFPlantContext.isPlayerPlaced(world, x, y, z)
-                || RFPlantContext.isItemBlockPlacementCall())
                 && this.riftflux$hasSupportForMeta(world, x, y, z)) {
             ci.cancel();
         }

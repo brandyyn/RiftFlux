@@ -5,6 +5,7 @@ import com.voidsrift.riftflux.terramine.ItemIceRod;
 import com.voidsrift.riftflux.bubblewand.ItemBubbleBlower;
 import com.voidsrift.riftflux.terramine.TerrariaContent;
 import com.voidsrift.riftflux.vortex.item.ModItems;
+import rpgInventory.RpgInventoryMod;
 import cpw.mods.fml.common.eventhandler.EventPriority;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import net.minecraft.item.Item;
@@ -62,7 +63,11 @@ public class LegendGearManaTooltipHandler {
         }
 
         if (item instanceof IMana) {
-            this.addNumericTooltip(event.toolTip, "Mana Cost", ((IMana) item).getManaCost());
+            float manaCost = ((IMana) item).getManaCost();
+            if (event.entityPlayer != null) {
+                manaCost = RpgInventoryMod.modifyLegendGearManaCost(event.entityPlayer, manaCost);
+            }
+            this.addNumericTooltip(event.toolTip, "Mana Cost", manaCost);
             this.orderManaCostLinesBeforeDurability(event.toolTip);
             return;
         }

@@ -1,74 +1,72 @@
 package com.voidsrift.riftflux.pets;
 
+import addonMasters.BeastMasterPetService;
 import com.voidsrift.riftflux.ModConfig;
 import com.voidsrift.riftflux.ferrets.EntityFerret;
 import com.voidsrift.riftflux.ferrets.ItemFerret;
 import com.voidsrift.riftflux.entity.MobSeatDismount;
 import cpw.mods.fml.common.eventhandler.EventPriority;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
+import cpw.mods.fml.common.gameevent.TickEvent;
 import net.minecraft.entity.EntityLivingBase;
+import net.minecraft.entity.EntityCreature;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraftforge.event.entity.EntityJoinWorldEvent;
 import net.minecraftforge.event.entity.living.LivingDeathEvent;
-import net.minecraftforge.event.entity.living.LivingEvent.LivingUpdateEvent;
+import net.minecraftforge.event.entity.living.LivingSetAttackTargetEvent;
 import net.minecraftforge.event.entity.player.EntityInteractEvent;
 
 public final class PetRosterEvents {
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public void onPetTargetOwner(LivingSetAttackTargetEvent event) {
+        if (!(event.entityLiving instanceof EntityCreature)
+                || !(event.target instanceof EntityPlayer)
+                || !BeastMasterPetService.isBeastmasterTamed(event.entityLiving)
+                || !PetRosterService.isOwnedBy(event.entityLiving, (EntityPlayer) event.target)) {
+            return;
+        }
+        ((EntityCreature) event.entityLiving).setTarget(null);
+    }
+
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public void onEntityJoin(EntityJoinWorldEvent event) {
         if (!ModConfig.enablePetRosterSystem || event.world.isRemote || !(event.entity instanceof EntityLivingBase)) {
             return;
         }
         EntityLivingBase living = (EntityLivingBase) event.entity;
+        boolean potentialPet = PetRosterService.isPotentiallyOwnedPet(living);
+        if (!potentialPet) {
+            return;
+        }
         if (living.getEntityData().getBoolean(PetRosterService.ENTITY_PROVISIONAL_TELEPORT_TAG)) {
             return;
         }
-        if (PetRosterService.isPotentiallyOwnedPet(living)) {
-            PetRosterService.track(living, true);
+        if (PetRosterService.track(living, true) == null) {
+            PetRosterService.queuePotentialPetDiscovery(living);
         }
     }
 
     @SubscribeEvent
-    public void onLivingUpdate(LivingUpdateEvent event) {
-        EntityLivingBase entity = event.entityLiving;
-        if (!ModConfig.enablePetRosterSystem || entity.worldObj.isRemote) {
+    public void onWorldTick(TickEvent.WorldTickEvent event) {
+        if (event == null
+                || event.phase != TickEvent.Phase.END
+                || event.world == null
+                || event.world.isRemote
+                || !ModConfig.enablePetRosterSystem) {
             return;
         }
-        // The event is raised for every living entity. Only tameable/ownable
-        // types can ever be roster pets, so reject ordinary mobs before even
-        // reading the optional runtime attachment.
-        if (!PetRosterService.isPotentiallyOwnedPet(entity)) {
-            return;
-        }
-        PetRosterEntry entry = PetRosterService.getRuntimeEntry(entity);
-        if (entry == null) {
-            int staggeredTick = entity.ticksExisted + entity.getEntityId();
-            if (staggeredTick % 100 != 0) {
-                return;
-            }
-            entry = PetRosterService.track(entity);
-        } else {
-            int staggeredTick = entity.ticksExisted + entity.getEntityId();
-            if (staggeredTick % 100 == 0) {
-                PetRosterEntry validated = PetRosterService.track(entity);
-                if (validated != null) {
-                    entry = validated;
-                }
-            } else if (staggeredTick % 20 == 0) {
-                PetRosterService.refreshTrackedPet(entity, entry);
-            }
-        }
-        PetRosterService.tickBehavior(entity, entry);
+        PetRosterService.discoverUntrackedPets(event.world);
+        PetRosterService.tickLoadedPets(event.world);
     }
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public void onLivingDeath(LivingDeathEvent event) {
         if (!event.isCanceled() && event.entityLiving != null
                 && (PetRosterService.getRuntimeEntry(event.entityLiving) != null
-                || (PetRosterService.isPotentiallyOwnedPet(event.entityLiving)
-                && PetRosterService.isOwnedPetAtDeath(event.entityLiving)))) {
+                || PetRosterService.isOwnedPetAtDeath(event.entityLiving))) {
+            BeastMasterPetService.breakCrystalForDeadPet(event.entityLiving);
             PetRosterService.removeDeadPet(event.entityLiving);
         }
     }
