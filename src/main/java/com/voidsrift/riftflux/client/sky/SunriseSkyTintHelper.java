@@ -25,7 +25,11 @@ public final class SunriseSkyTintHelper {
     public static float[] blendSkyTint(WorldClient world, Minecraft mc, float partialTicks, float red, float green, float blue) {
         if (!ModConfig.celestialFullSunriseSunsetTint
                 || !isFogHorizonDimensionAllowed(world)
-                || mc == null) {
+                || mc == null
+                // Mist owns the terrain transition, but never recolors the overworld
+                // skybox. Keep the other event's direct sky redirects from whitening the
+                // sky above/beyond the Mist ceiling.
+                || CelestialFogEventClientState.isMistActive(world)) {
             return new float[] { red, green, blue };
         }
 

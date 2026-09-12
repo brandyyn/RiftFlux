@@ -870,11 +870,11 @@ public class BlockGSMemorial extends BlockContainer {
       case OBSIDIAN_CELTIC_CROSS:
       case QUARTZ_CELTIC_CROSS:
       case ICE_CELTIC_CROSS:
-         // Two pedestal tiers and the thin upright/cross arm. Model coordinates
-         // are centered on (x + 0.5, z + 0.5), so keep the upper pieces centered
-         // on that same point instead of offsetting them toward the block corner.
-         addCollisionBox(list, query, x, y, z, -1.0D, 0.0D, -1.0D, 2.0D, 0.375D, 2.0D);
-         addCollisionBox(list, query, x, y, z, -0.5D, 0.375D, -0.5D, 1.5D, 0.75D, 1.5D);
+         // Treat the whole visible pedestal as one continuous solid block.
+         // Its model footprint is three by three blocks; keeping that full
+         // footprint prevents players from walking through the base overhang,
+         // while the single box avoids the old stair-edge snagging.
+         addCollisionBox(list, query, x, y, z, -1.0D, 0.0D, -1.0D, 2.0D, 1.0D, 2.0D);
          addOrientedCollisionBox(list, query, x, y, z, metaDirection(world, x, y, z), 0.1875D, 0.6875D, 0.1875D, 0.8125D, 4.9375D, 0.8125D);
          addOrientedCollisionBox(list, query, x, y, z, metaDirection(world, x, y, z), -1.0625D, 3.125D, 0.1875D, 2.0625D, 3.75D, 0.8125D);
          return;

@@ -87,9 +87,18 @@ public final class FishingEventRules {
     }
 
     public static int getShadowCount(int activeMask, int baseCount) {
+        return getShadowCount(activeMask, baseCount, null, null);
+    }
+
+    public static int getShadowCount(
+            int activeMask,
+            int baseCount,
+            String sunEventTexture,
+            String moonEventTexture
+    ) {
         int configuredShadowCount = 0;
         for (Rule rule : rules) {
-            if (rule.matches(activeMask)) {
+            if (rule.matches(activeMask, sunEventTexture, moonEventTexture)) {
                 configuredShadowCount = Math.max(configuredShadowCount, rule.shadowCount);
             }
         }
@@ -100,9 +109,18 @@ public final class FishingEventRules {
 
     /** Rolls the number of rewards produced by one caught shadow. */
     public static int getLootRollCount(int activeMask, Random random) {
+        return getLootRollCount(activeMask, random, null, null);
+    }
+
+    public static int getLootRollCount(
+            int activeMask,
+            Random random,
+            String sunEventTexture,
+            String moonEventTexture
+    ) {
         float multiplier = 1.0F;
         for (Rule rule : rules) {
-            if (rule.matches(activeMask)) {
+            if (rule.matches(activeMask, sunEventTexture, moonEventTexture)) {
                 multiplier *= rule.lootMultiplier;
                 if (multiplier >= 64.0F) {
                     multiplier = 64.0F;
@@ -123,11 +141,13 @@ public final class FishingEventRules {
 
     private static final class Rule {
         private final int event;
+        private final String texture;
         private final float lootMultiplier;
         private final int shadowCount;
 
-        private Rule(int event, float lootMultiplier, int shadowCount) {
+        private Rule(int event, String texture, float lootMultiplier, int shadowCount) {
             this.event = event;
+            this.texture = texture;
             this.lootMultiplier = lootMultiplier;
             this.shadowCount = shadowCount;
         }
@@ -142,17 +162,48 @@ public final class FishingEventRules {
                 return null;
             }
 
-            int event = parseEvent(fields[0]);
+            String texture = null;
+            int multiplierIndex = 1;
+            int shadowCountIndex = 2;
+            String eventName = fields[0].trim();
+            int textureSeparator = eventName.indexOf(':');
+            if (textureSeparator > 0) {
+                texture = eventName.substring(textureSeparator + 1).trim();
+                eventName = eventName.substring(0, textureSeparator).trim();
+                if (texture.isEmpty()) {
+                    FMLLog.warning("[RiftFlux] Fishing celestial texture event needs a texture path: %s", definition);
+                    return null;
+                }
+            }
+
+            int event = parseEvent(eventName);
             if (event == 0) {
                 FMLLog.warning("[RiftFlux] Unknown fishing event in rule: %s", definition);
                 return null;
             }
 
+            if (texture != null && event != SUN_EVENT && event != MOON_EVENT) {
+                FMLLog.warning("[RiftFlux] Only sun_event and moon_event rules can target a texture: %s", definition);
+                return null;
+            }
+            if (texture == null && (event == SUN_EVENT || event == MOON_EVENT) && fields.length >= 4) {
+                texture = fields[1].trim();
+                if (texture.isEmpty()) {
+                    FMLLog.warning("[RiftFlux] Fishing celestial texture event needs a texture path: %s", definition);
+                    return null;
+                }
+                multiplierIndex = 2;
+                shadowCountIndex = 3;
+            }
+
             float multiplier;
             int shadowCount;
             try {
-                multiplier = Float.parseFloat(fields[1].trim());
-                shadowCount = Integer.parseInt(fields[2].trim());
+                if (fields.length <= shadowCountIndex) {
+                    throw new NumberFormatException();
+                }
+                multiplier = Float.parseFloat(fields[multiplierIndex].trim());
+                shadowCount = Integer.parseInt(fields[shadowCountIndex].trim());
             } catch (NumberFormatException exception) {
                 FMLLog.warning("[RiftFlux] Ignoring invalid fishing event rule: %s", definition);
                 return null;
@@ -166,7 +217,7 @@ public final class FishingEventRules {
                 FMLLog.warning("[RiftFlux] Fishing event shadow count must be -1 or between 1 and 64: %s", definition);
                 return null;
             }
-            return new Rule(event, multiplier, shadowCount);
+            return new Rule(event, texture, multiplier, shadowCount);
         }
 
         private static int parseEvent(String value) {
@@ -189,11 +240,19 @@ public final class FishingEventRules {
             return 0;
         }
 
-        private boolean matches(int activeMask) {
+        private boolean matches(int activeMask, String sunEventTexture, String moonEventTexture) {
             if (this.event == (1 << 30)) {
                 return (activeMask & SPECIAL_EVENTS) == 0;
             }
-            return (activeMask & this.event) != 0;
+            if ((activeMask & this.event) == 0) {
+                return false;
+            }
+            if (this.texture == null) {
+                return true;
+            }
+            return this.event == SUN_EVENT
+                    ? this.texture.equals(sunEventTexture)
+                    : this.texture.equals(moonEventTexture);
         }
     }
 }

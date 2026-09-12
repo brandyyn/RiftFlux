@@ -45,6 +45,7 @@ import net.minecraft.util.ChatComponentText;
 import net.minecraft.util.IChatComponent;
 import net.minecraft.util.IIcon;
 import net.minecraft.util.MathHelper;
+import net.minecraft.util.StatCollector;
 import net.minecraft.world.World;
 import terraWorld.terraArts.Common.Registry.ItemRegistry;
 import terraWorld.terraArts.Common.Tile.TileEntityTAChest;
@@ -152,7 +153,8 @@ extends BlockContainer {
             }
             par5EntityPlayer.openGui((Object)TerraArts.instance, 374436, par1World, par2, par3, par4);
         } else {
-            par5EntityPlayer.addChatMessage((IChatComponent)new ChatComponentText("This chest seems to be locked with some kind of magic"));
+            par5EntityPlayer.addChatMessage((IChatComponent)new ChatComponentText(
+                    StatCollector.translateToLocal("chat.terraarts.chestLocked")));
             par1World.playSoundEffect(par2 + 0.5D, par3 + 0.5D, par4 + 0.5D, "random.door_open", 1.0F, 2.0F);
         }
         return true;

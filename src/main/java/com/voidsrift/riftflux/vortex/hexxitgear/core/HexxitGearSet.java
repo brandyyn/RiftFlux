@@ -80,10 +80,10 @@ public enum HexxitGearSet {
     public int getActiveTicks() {
         int seconds;
         switch (this) {
-            case TRIBAL: seconds = ModConfig.hexxitGearTribalAbilityDurationSeconds; break;
-            case THIEF: seconds = ModConfig.hexxitGearThiefAbilityDurationSeconds; break;
-            case SCALE: seconds = ModConfig.hexxitGearScaleAbilityDurationSeconds; break;
-            case MAGICIAN: seconds = ModConfig.hexxitGearMagicianAbilityDurationSeconds; break;
+            case TRIBAL: seconds = ModConfig.vortexGearTribalAbilityDurationSeconds; break;
+            case THIEF: seconds = ModConfig.vortexGearThiefAbilityDurationSeconds; break;
+            case SCALE: seconds = ModConfig.vortexGearScaleAbilityDurationSeconds; break;
+            case MAGICIAN: seconds = ModConfig.vortexGearMagicianAbilityDurationSeconds; break;
             default: seconds = activeTicks / 20;
         }
         return Math.max(0, seconds) * 20;

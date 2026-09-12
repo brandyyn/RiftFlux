@@ -56,6 +56,13 @@ public class FogDistanceGradientRenderer {
 
         Minecraft mc = Minecraft.getMinecraft();
         WorldClient world = mc == null ? null : mc.theWorld;
+        // Mist owns its own world-space transition.  The optional screen-space gradient
+        // has no ceiling and would tint the vanilla sky after the Mist pass, recreating
+        // the white horizon above the event height.
+        if (CelestialFogEventClientState.isMistActive(world)) {
+            FogDistanceGradientState.invalidate(world);
+            return;
+        }
         if (!SunriseSkyTintHelper.shouldUseFogDistanceGradient(world)
                 || !FogDistanceGradientState.isReady(world)
                 || mc == null

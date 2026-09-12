@@ -12,6 +12,7 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.MathHelper;
 import net.minecraft.util.ResourceLocation;
+import net.minecraft.util.StatCollector;
 import org.lwjgl.opengl.GL11;
 import terraWorld.terraArts.API.CombineryRecipe;
 import terraWorld.terraArts.API.TAApi;
@@ -37,7 +38,8 @@ public final class GuiCombinery extends GuiContainer {
     @Override
     public void initGui() {
         super.initGui();
-        buttonList.add(new GuiButton(0, guiLeft + 48, guiTop + 42, 80, 20, "Combine"));
+        buttonList.add(new GuiButton(0, guiLeft + 48, guiTop + 42, 80, 20,
+                StatCollector.translateToLocal("gui.terraarts.combiner.combine")));
     }
 
     @Override
@@ -96,7 +98,9 @@ public final class GuiCombinery extends GuiContainer {
     protected void drawGuiContainerForegroundLayer(int mouseX, int mouseY) {
         boolean canCombine = canCombine();
         zLevel = 1.0F;
-        fontRendererObj.drawString("Tinker's Table", 52, 4, 0x404040);
+        fontRendererObj.drawString(
+                StatCollector.translateToLocal("gui.terraarts.combiner.title"),
+                52, 4, 0x404040);
 
         float max = 255.0F;
         float phase = (mc.thePlayer.ticksExisted + renderPartialTicks) / 2.0F;
@@ -134,7 +138,10 @@ public final class GuiCombinery extends GuiContainer {
             int costColor = canCombine
                     ? ((int) red << 16) | ((int) green << 8) | (int) blue
                     : 0xFF4444;
-            fontRendererObj.drawStringWithShadow(recipe.recCost + " Levels", 70, 68, costColor);
+            fontRendererObj.drawStringWithShadow(
+                    StatCollector.translateToLocalFormatted(
+                            "gui.terraarts.combiner.levels", recipe.recCost),
+                    70, 68, costColor);
         }
 
         GL11.glColor3f(1.0F, 1.0F, 1.0F);

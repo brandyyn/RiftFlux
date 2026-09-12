@@ -3,7 +3,9 @@ package com.voidsrift.riftflux.fishing;
 import com.voidsrift.riftflux.ModConfig;
 import cpw.mods.fml.common.FMLLog;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Random;
 import net.minecraft.block.Block;
 import net.minecraft.enchantment.EnchantmentHelper;
@@ -12,13 +14,16 @@ import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.world.World;
 import net.minecraftforge.common.FishingHooks;
+import net.minecraftforge.fluids.Fluid;
+import net.minecraftforge.fluids.FluidRegistry;
 
 /**
- * Server-side weighted loot pools selected by dimension and the liquid block under a shadow.
+ * Server-side weighted loot pools selected by dimension and the fluid/block under a shadow.
  * Legacy entries are strict pools. New add entries extend the normal catch pool, while strict
  * or replace entries select only the most-specific matching configured pool.
  */
 public final class FishingLootPools {
+    public static final String STANDARD_POOL_ID = "standard";
     private static final int FISH = 0;
     private static final int ITEM = 1;
     private static final int VANILLA = 2;
@@ -28,11 +33,39 @@ public final class FishingLootPools {
 
     private static final RollResult NO_MATCH = new RollResult(false, null);
     private static Entry[] entries = new Entry[0];
+    private static Map<String, String> poolDisplayKeys = new HashMap<String, String>();
 
     private FishingLootPools() {
     }
 
     public static void configure(String[] definitions) {
+        configure(definitions, null);
+    }
+
+    public static void configure(String[] definitions, String[] poolNames) {
+        HashMap<String, String> parsedPoolNames = new HashMap<String, String>();
+        parsedPoolNames.put(STANDARD_POOL_ID, "riftflux.fishing.pool.standard");
+        if (poolNames != null) {
+            for (String definition : poolNames) {
+                if (definition == null || definition.trim().isEmpty()) {
+                    continue;
+                }
+                String[] fields = definition.split("\\|", -1);
+                if (fields.length < 2) {
+                    FMLLog.warning("[RiftFlux] Ignoring invalid fishing LootPoolNames entry: %s", definition);
+                    continue;
+                }
+                String poolId = normalizePoolId(fields[0]);
+                String languageKey = fields[1].trim();
+                if (poolId.isEmpty() || languageKey.isEmpty()) {
+                    FMLLog.warning("[RiftFlux] Ignoring invalid fishing LootPoolNames entry: %s", definition);
+                    continue;
+                }
+                parsedPoolNames.put(poolId, languageKey);
+            }
+        }
+        poolDisplayKeys = parsedPoolNames;
+
         ArrayList<Entry> parsed = new ArrayList<Entry>();
         if (definitions != null) {
             for (String definition : definitions) {
@@ -43,6 +76,19 @@ public final class FishingLootPools {
             }
         }
         entries = parsed.toArray(new Entry[parsed.size()]);
+    }
+
+    public static String getPoolDisplayKey(String poolId) {
+        String normalized = normalizePoolId(poolId);
+        if (normalized.isEmpty()) {
+            normalized = STANDARD_POOL_ID;
+        }
+        String key = poolDisplayKeys.get(normalized);
+        return key == null ? "riftflux.fishing.pool." + normalized : key;
+    }
+
+    public static String normalizePoolId(String poolId) {
+        return poolId == null ? "" : poolId.trim().toLowerCase(Locale.ROOT);
     }
 
     /**
@@ -56,9 +102,22 @@ public final class FishingLootPools {
             Random random,
             int excludedFishIndex
     ) {
+        return roll(world, player, spot, random, excludedFishIndex, STANDARD_POOL_ID);
+    }
+
+    public static RollResult roll(
+            World world,
+            EntityPlayer player,
+            FishingSpot spot,
+            Random random,
+            int excludedFishIndex,
+            String poolId
+    ) {
         if (world == null || player == null || spot == null || random == null || entries.length == 0) {
             return NO_MATCH;
         }
+
+        String selectedPool = poolId == null || poolId.isEmpty() ? STANDARD_POOL_ID : poolId;
 
         double worldTime = world.getTotalWorldTime();
         int liquidX = spot.getWaterBlockX(worldTime);
@@ -66,12 +125,14 @@ public final class FishingLootPools {
         int liquidZ = spot.getWaterBlockZ(worldTime);
         Block liquid = world.getBlock(liquidX, liquidY, liquidZ);
         int liquidMetadata = world.getBlockMetadata(liquidX, liquidY, liquidZ);
+        Fluid fluid = FishingWaterRules.getFluid(world, liquidX, liquidY, liquidZ);
         int dimensionId = world.provider.dimensionId;
         int bestStrictSpecificity = -1;
         int strictWeight = 0;
         int additiveWeight = 0;
         for (Entry entry : entries) {
-            if (!entry.matches(dimensionId, liquid, liquidMetadata)) {
+            if (!entry.poolId.equals(selectedPool)
+                    || !entry.matches(dimensionId, liquid, liquidMetadata, fluid)) {
                 continue;
             }
             if (entry.mode == STRICT) {
@@ -91,7 +152,7 @@ public final class FishingLootPools {
         if (bestStrictSpecificity >= 0 && strictWeight > 0) {
             return new RollResult(
                     true,
-                    chooseStrict(world, player, random, dimensionId, liquid, liquidMetadata, bestStrictSpecificity, strictWeight)
+                    chooseStrict(world, player, random, dimensionId, liquid, liquidMetadata, fluid, selectedPool, bestStrictSpecificity, strictWeight)
             );
         }
         if (additiveWeight <= 0) {
@@ -108,6 +169,8 @@ public final class FishingLootPools {
                         dimensionId,
                         liquid,
                         liquidMetadata,
+                        fluid,
+                        selectedPool,
                         additiveWeight
                 )
         );
@@ -126,13 +189,16 @@ public final class FishingLootPools {
             int dimensionId,
             Block liquid,
             int liquidMetadata,
+            Fluid fluid,
+            String poolId,
             int specificity,
             int totalWeight
     ) {
         int roll = random.nextInt(totalWeight);
         for (Entry entry : entries) {
             if (entry.mode != STRICT || entry.specificity != specificity
-                    || !entry.matches(dimensionId, liquid, liquidMetadata)) {
+                    || !entry.poolId.equals(poolId)
+                    || !entry.matches(dimensionId, liquid, liquidMetadata, fluid)) {
                 continue;
             }
             if (roll < entry.weight) {
@@ -151,6 +217,8 @@ public final class FishingLootPools {
             int dimensionId,
             Block liquid,
             int liquidMetadata,
+            Fluid fluid,
+            String poolId,
             int additiveWeight
     ) {
         int catalogWeight = FishingCatalog.getTotalWeight();
@@ -174,7 +242,8 @@ public final class FishingLootPools {
         roll -= vanillaWeight;
 
         for (Entry entry : entries) {
-            if (entry.mode != ADD || !entry.matches(dimensionId, liquid, liquidMetadata)) {
+            if (entry.mode != ADD || !entry.poolId.equals(poolId)
+                    || !entry.matches(dimensionId, liquid, liquidMetadata, fluid)) {
                 continue;
             }
             if (roll < entry.weight) {
@@ -250,8 +319,10 @@ public final class FishingLootPools {
     }
 
     private static final class Entry {
+        private final String poolId;
         private final int dimensionId;
         private final Block liquid;
+        private final Fluid fluid;
         private final int liquidMetadata;
         private final int mode;
         private final int type;
@@ -264,8 +335,10 @@ public final class FishingLootPools {
         private final int specificity;
 
         private Entry(
+                String poolId,
                 int dimensionId,
                 Block liquid,
+                Fluid fluid,
                 int liquidMetadata,
                 int mode,
                 int type,
@@ -276,8 +349,10 @@ public final class FishingLootPools {
                 int minimumCount,
                 int maximumCount
         ) {
+            this.poolId = poolId;
             this.dimensionId = dimensionId;
             this.liquid = liquid;
+            this.fluid = fluid;
             this.liquidMetadata = liquidMetadata;
             this.mode = mode;
             this.type = type;
@@ -288,7 +363,7 @@ public final class FishingLootPools {
             this.minimumCount = minimumCount;
             this.maximumCount = maximumCount;
             this.specificity = (dimensionId == ANY_DIMENSION ? 0 : 2)
-                    + (liquid == null ? 0 : 1)
+                    + (liquid == null && fluid == null ? 0 : 1)
                     + (liquid != null && liquidMetadata >= 0 ? 1 : 0);
         }
 
@@ -305,6 +380,7 @@ public final class FishingLootPools {
             int weightIndex = 4;
             int minimumIndex = 5;
             int maximumIndex = 6;
+            String poolId = STANDARD_POOL_ID;
 
             int firstMode = parseMode(fields.length == 0 ? null : fields[0]);
             if (firstMode >= 0) {
@@ -316,6 +392,16 @@ public final class FishingLootPools {
                 weightIndex++;
                 minimumIndex++;
                 maximumIndex++;
+            } else if (fields.length > 1 && parseMode(fields[1]) >= 0) {
+                poolId = normalizePoolId(fields[0]);
+                mode = parseMode(fields[1]);
+                dimensionIndex = 2;
+                liquidIndex = 3;
+                typeIndex = 4;
+                valueIndex = 5;
+                weightIndex = 6;
+                minimumIndex = 7;
+                maximumIndex = 8;
             } else if (fields.length > 2) {
                 int inlineMode = parseMode(fields[2]);
                 if (inlineMode >= 0) {
@@ -407,8 +493,10 @@ public final class FishingLootPools {
             }
 
             return new Entry(
+                    poolId.isEmpty() ? STANDARD_POOL_ID : poolId,
                     dimensionId,
                     liquidSelector.block,
+                    liquidSelector.fluid,
                     liquidSelector.metadata,
                     mode,
                     type,
@@ -443,7 +531,16 @@ public final class FishingLootPools {
         private static LiquidSelector parseLiquid(String value, String definition) {
             String liquid = value == null ? "" : value.trim();
             if (liquid.equals("*") || liquid.isEmpty()) {
-                return new LiquidSelector(null, -1);
+                return new LiquidSelector(null, null, -1);
+            }
+            if (isFluidDefinition(liquid)) {
+                String fluidName = liquid.substring(6).trim();
+                Fluid fluid = FluidRegistry.getFluid(fluidName);
+                if (fluid == null) {
+                    FMLLog.warning("[RiftFlux] Fishing loot pool fluid not found: %s", fluidName);
+                    return null;
+                }
+                return new LiquidSelector(null, fluid, -1);
             }
             int metadata = -1;
             int separator = liquid.lastIndexOf('@');
@@ -461,7 +558,13 @@ public final class FishingLootPools {
                 FMLLog.warning("[RiftFlux] Fishing loot pool liquid block not found: %s", liquid);
                 return null;
             }
-            return new LiquidSelector((Block) resolved, metadata);
+            return new LiquidSelector((Block) resolved, null, metadata);
+        }
+
+        private static boolean isFluidDefinition(String value) {
+            return value.length() > 6
+                    && (value.regionMatches(true, 0, "fluid:", 0, 6)
+                    || value.regionMatches(true, 0, "fluid=", 0, 6));
         }
 
         private static ItemSelector parseItem(String value, String definition) {
@@ -485,10 +588,12 @@ public final class FishingLootPools {
             return new ItemSelector((Item) resolved, metadata);
         }
 
-        private boolean matches(int dimension, Block block, int metadata) {
+        private boolean matches(int dimension, Block block, int metadata, Fluid fluid) {
             return (this.dimensionId == ANY_DIMENSION || this.dimensionId == dimension)
-                    && (this.liquid == null || (this.liquid == block
-                    && (this.liquidMetadata < 0 || this.liquidMetadata == metadata)));
+                    && (this.liquid == null && this.fluid == null
+                    || this.liquid != null && this.liquid == block
+                    && (this.liquidMetadata < 0 || this.liquidMetadata == metadata)
+                    || this.fluid != null && this.fluid == fluid);
         }
 
         private ItemStack createReward(EntityPlayer player, Random random) {
@@ -511,10 +616,12 @@ public final class FishingLootPools {
 
     private static final class LiquidSelector {
         private final Block block;
+        private final Fluid fluid;
         private final int metadata;
 
-        private LiquidSelector(Block block, int metadata) {
+        private LiquidSelector(Block block, Fluid fluid, int metadata) {
             this.block = block;
+            this.fluid = fluid;
             this.metadata = metadata;
         }
     }

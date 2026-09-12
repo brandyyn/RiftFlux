@@ -2,12 +2,13 @@ package com.voidsrift.riftflux.fishing;
 
 import com.voidsrift.riftflux.ModConfig;
 import com.voidsrift.riftflux.riftflux;
+import com.voidsrift.riftflux.net.MsgFishingRetract;
+import com.voidsrift.riftflux.net.RFNetwork;
 import cpw.mods.fml.common.eventhandler.EventPriority;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.common.gameevent.TickEvent;
 import cpw.mods.fml.common.gameevent.PlayerEvent.PlayerLoggedOutEvent;
 import net.minecraft.entity.player.EntityPlayer;
-import net.minecraft.init.Items;
 import net.minecraft.item.ItemStack;
 import net.minecraftforge.event.entity.living.LivingDeathEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
@@ -25,8 +26,47 @@ public final class FishingEvents {
         }
 
         ItemStack held = event.entityPlayer.getHeldItem();
-        if (held == null || held.getItem() != Items.fishing_rod
-                || (event.entityPlayer.fishEntity != null && !event.entityPlayer.fishEntity.isDead)) {
+        if (!FishingRodCompatibility.isSupported(held)) {
+            return;
+        }
+
+        boolean activeHooks = event.entityPlayer.worldObj.isRemote
+                ? riftflux.proxy != null && riftflux.proxy.isFishingHookActive(event.entityPlayer)
+                : FishingServerController.hasActiveHooks(event.entityPlayer);
+        // Let vanilla/other mods handle block activation first when no custom
+        // hook needs reeling. This keeps chests and Hellforges accessible while
+        // a rod is held. The client charge fallback still starts a cast when
+        // a targeted block does not consume the interaction.
+        if (event.action == PlayerInteractEvent.Action.RIGHT_CLICK_BLOCK && !activeHooks) {
+            return;
+        }
+        // Preserve usable tile-entity blocks while a hook is live too. Non-
+        // container targets, including water, continue into reel/pull logic.
+        if (event.action == PlayerInteractEvent.Action.RIGHT_CLICK_BLOCK
+                && event.entityPlayer.worldObj.getBlock(event.x, event.y, event.z)
+                .hasTileEntity(event.entityPlayer.worldObj.getBlockMetadata(event.x, event.y, event.z))) {
+            return;
+        }
+        if (activeHooks) {
+            // One rod can own several bobbers.  Vanilla only retracts the single
+            // player.fishEntity reference, so handle the whole RiftFlux cast here.
+            if (event.entityPlayer.worldObj.isRemote) {
+                if (riftflux.proxy != null && riftflux.proxy.beginFishingRodCharge()) {
+                    // Attached hooks use the same hold-to-charge input as casting;
+                    // release sends their pull strength to the server.
+                    event.setCanceled(true);
+                    return;
+                }
+                if (RFNetwork.CH != null) {
+                    RFNetwork.CH.sendToServer(new MsgFishingRetract(false));
+                }
+            } else if (FishingServerController.hasAttachedHook(event.entityPlayer)) {
+                // Wait for the client's charged pull packet.  A normal right-click
+                // must not retract an attached hook before its strength is chosen.
+            } else {
+                FishingServerController.retractAll(event.entityPlayer);
+            }
+            event.setCanceled(true);
             return;
         }
 
@@ -41,11 +81,30 @@ public final class FishingEvents {
 
     @SubscribeEvent
     public void onPlayerTick(TickEvent.PlayerTickEvent event) {
-        if (event == null || event.phase != TickEvent.Phase.END || event.player == null
+        if (!ModConfig.enableFishingModule || event == null || event.phase != TickEvent.Phase.END || event.player == null
                 || event.player.worldObj == null || event.player.worldObj.isRemote) {
             return;
         }
-        FishingServerController.tick(event.player);
+
+        ItemStack held = FishingServerController.getActiveRodStack(event.player);
+        if (FishingRodCompatibility.isPotentialRod(held)) {
+            FishingServerController.tick(event.player);
+        } else {
+            // Keep the one-time unequip transition, but do not enter the fishing tick
+            // controller for players who are not holding a rod.
+            FishingServerController.deactivate(event.player);
+        }
+    }
+
+    @SubscribeEvent
+    public void onWorldTick(TickEvent.WorldTickEvent event) {
+        if (!ModConfig.enableFishingModule || event == null || event.phase != TickEvent.Phase.END
+                || event.world == null || event.world.isRemote) {
+            return;
+        }
+        // The RiftFlux hook mixin has completed bobber movement by this point;
+        // this pass only checks shadow interception and rewards.
+        FishingServerController.tickHooks(event.world);
     }
 
     @SubscribeEvent

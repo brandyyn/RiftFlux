@@ -178,8 +178,7 @@ public final class GuiClasses extends GuiScreen {
                 return;
             }
             this.closedWithButton = true;
-            this.mc.displayGuiScreen(null);
-            this.mc.setIngameFocus();
+            this.mc.displayGuiScreen(new GuiSkills(this.parentScreen, this.selectedClass));
         } else if (button.id == CANCEL) {
             this.closedWithButton = false;
             this.mc.displayGuiScreen(this.parentScreen);

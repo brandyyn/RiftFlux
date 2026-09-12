@@ -2,9 +2,12 @@ package gravestone.tileentity;
 
 import gravestone.block.enums.EnumHangedMobs;
 import gravestone.block.enums.EnumMemorials;
+import cpw.mods.fml.relauncher.Side;
+import cpw.mods.fml.relauncher.SideOnly;
 import java.util.Random;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.world.World;
+import net.minecraft.util.AxisAlignedBB;
 
 public class TileEntityGSMemorial extends TileEntityGSGrave {
    private EnumHangedMobs hangedMob = EnumHangedMobs.NONE;
@@ -56,6 +59,19 @@ public class TileEntityGSMemorial extends TileEntityGSGrave {
 
    public EnumMemorials getMemorialType() {
       return EnumMemorials.getByID(this.graveType);
+   }
+
+   @SideOnly(Side.CLIENT)
+   @Override
+   public AxisAlignedBB getRenderBoundingBox() {
+      // Memorial models extend beyond their one-block tile position (crosses
+      // reach roughly three blocks wide and five blocks high). The inherited
+      // block-derived bounds can cull the TESR when the camera looks upward
+      // from the base, making the cross pop out of view. Keep one stable
+      // envelope for every memorial shape so frustum culling covers the model.
+      return AxisAlignedBB.getBoundingBox(
+              this.xCoord - 1.0D, this.yCoord, this.zCoord - 1.0D,
+              this.xCoord + 2.0D, this.yCoord + 5.0D, this.zCoord + 2.0D);
    }
 
    public int getHangedVillagerProfession() {

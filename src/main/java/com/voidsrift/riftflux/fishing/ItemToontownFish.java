@@ -5,9 +5,12 @@ import cpw.mods.fml.relauncher.SideOnly;
 import java.util.List;
 import net.minecraft.client.renderer.texture.IIconRegister;
 import net.minecraft.creativetab.CreativeTabs;
+import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
+import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.util.IIcon;
+import net.minecraft.util.StatCollector;
 
 /** Collection item preserving each catch as metadata with a dedicated icon. */
 public final class ItemToontownFish extends Item {
@@ -31,7 +34,30 @@ public final class ItemToontownFish extends Item {
     @Override
     public String getItemStackDisplayName(ItemStack stack) {
         FishingCatch fish = FishingCatalog.get(stack == null ? 0 : stack.getItemDamage());
-        return fish == null ? "Fish" : fish.displayName;
+        if (fish == null) {
+            return "Fish";
+        }
+        String name = StatCollector.translateToLocal("item.riftflux.toontown_fish." + getTranslationId(fish) + ".name");
+        return FishingCatalog.getRarityColor(fish) + name + EnumChatFormatting.RESET;
+    }
+
+    @Override
+    @SideOnly(Side.CLIENT)
+    public void addInformation(ItemStack stack, EntityPlayer player, List list, boolean advanced) {
+        FishingCatch fish = FishingCatalog.get(stack == null ? 0 : stack.getItemDamage());
+        if (fish == null) {
+            return;
+        }
+        String rarityName = StatCollector.translateToLocal("fishing.rarity." + fish.rarity);
+        String coloredRarity = FishingCatalog.getRarityColor(fish)
+                + rarityName
+                + EnumChatFormatting.RESET;
+        String rarityLine = StatCollector.translateToLocalFormatted("fishing.tooltip.rarity", coloredRarity);
+        list.add(EnumChatFormatting.WHITE + rarityLine + EnumChatFormatting.RESET);
+    }
+
+    private static String getTranslationId(FishingCatch fish) {
+        return fish.id.startsWith("classic_") ? fish.id.substring("classic_".length()) : fish.id;
     }
 
     @Override

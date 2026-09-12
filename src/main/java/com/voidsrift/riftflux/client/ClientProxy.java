@@ -98,16 +98,27 @@ public class ClientProxy extends CommonProxy {
     }
 
     @Override
+    public boolean isFishingHookActive(EntityPlayer player) {
+        return com.voidsrift.riftflux.fishing.client.FishingClientController.hasActiveHooks(player);
+    }
+
+    @Override
     public void applyFishingStateSync(
             int ownerEntityId,
             boolean active,
             long seed,
+            int searchRadius,
+            int activeHookCount,
+            String hookTexture,
             com.voidsrift.riftflux.fishing.FishingSpot[] spots
     ) {
         com.voidsrift.riftflux.fishing.client.FishingClientController.applyServerState(
                 ownerEntityId,
                 active,
                 seed,
+                searchRadius,
+                activeHookCount,
+                hookTexture,
                 spots
         );
     }
@@ -115,6 +126,43 @@ public class ClientProxy extends CommonProxy {
     @Override
     public void showFishingCatch(ItemStack[] stacks) {
         com.voidsrift.riftflux.fishing.client.FishingClientController.showCatch(stacks);
+    }
+
+    @Override
+    public void applyFishingRodProfile(
+            int itemId,
+            boolean supported,
+            boolean requireJellybeans,
+            int jellybeanCost,
+            float minimumRange,
+            float maximumRange,
+            int chargeTicks,
+            int searchRadius,
+            int shadowCount,
+            String lootPoolId,
+            int maximumHooks,
+            float multiHookChargeThreshold,
+            int multiHookJellybeanCost,
+            float secondaryHookRangeReductionPercent,
+            String hookTexture
+    ) {
+        com.voidsrift.riftflux.fishing.client.FishingClientController.applyServerRodProfile(
+                itemId,
+                supported,
+                requireJellybeans,
+                jellybeanCost,
+                minimumRange,
+                maximumRange,
+                chargeTicks,
+                searchRadius,
+                shadowCount,
+                lootPoolId,
+                maximumHooks,
+                multiHookChargeThreshold,
+                multiHookJellybeanCost,
+                secondaryHookRangeReductionPercent,
+                hookTexture
+        );
     }
 
     @Override

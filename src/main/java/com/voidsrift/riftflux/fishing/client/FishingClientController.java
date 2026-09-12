@@ -2,9 +2,16 @@ package com.voidsrift.riftflux.fishing.client;
 
 import com.voidsrift.riftflux.ModConfig;
 import com.voidsrift.riftflux.client.ScaledResolutionCache;
+import com.voidsrift.riftflux.compat.BackhandCompat;
 import com.voidsrift.riftflux.dualhotbar.RenderHandler;
+import com.voidsrift.riftflux.fishing.FishingRodCompatibility;
+import com.voidsrift.riftflux.fishing.FishingCatch;
+import com.voidsrift.riftflux.fishing.FishingCatalog;
+import com.voidsrift.riftflux.fishing.FishingLootPools;
 import com.voidsrift.riftflux.fishing.FishingSpot;
+import com.voidsrift.riftflux.fishing.ItemToontownFish;
 import com.voidsrift.riftflux.net.MsgFishingCast;
+import com.voidsrift.riftflux.net.MsgFishingPull;
 import com.voidsrift.riftflux.net.MsgFishingRetract;
 import com.voidsrift.riftflux.net.RFNetwork;
 import cpw.mods.fml.common.FMLCommonHandler;
@@ -22,11 +29,17 @@ import net.minecraft.client.renderer.Tessellator;
 import net.minecraft.client.renderer.entity.RenderItem;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayer;
-import net.minecraft.init.Items;
+import net.minecraft.entity.projectile.EntityFishHook;
+import net.minecraft.item.EnumRarity;
+import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
+import net.minecraft.util.EnumChatFormatting;
+import net.minecraft.util.ResourceLocation;
+import net.minecraft.util.StatCollector;
 import net.minecraftforge.client.event.GuiOpenEvent;
 import net.minecraftforge.client.event.RenderWorldLastEvent;
 import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.entity.player.ItemTooltipEvent;
 import net.minecraftforge.event.world.WorldEvent;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL12;
@@ -43,7 +56,6 @@ public final class FishingClientController {
     private static final float SHADOW_EDGE_GREEN = 0.28F;
     private static final float SHADOW_EDGE_BLUE = 0.31F;
     private static final int CAST_BAR_TOOLTIP_GAP_PIXELS = 4;
-    private static final int CAST_BAR_HIDDEN_TOOLTIP_DOWN_OFFSET = 16;
     private static final float SPOT_FADE_IN_STEP = 1.0F / 8.0F;
     private static final float SPOT_FADE_OUT_STEP = 1.0F / 16.0F;
     private static final int REMOTE_STATE_TIMEOUT_TICKS = 40;
@@ -55,12 +67,21 @@ public final class FishingClientController {
     private final Int2ObjectOpenHashMap<ClientFishingSession> fishingSessions =
             new Int2ObjectOpenHashMap<ClientFishingSession>();
     private boolean casting;
+    private boolean castingPull;
+    private Item castingRodItem;
+    private boolean castingOffhand;
     private int castChargeTicks;
+    private int castBarTop = Integer.MIN_VALUE;
+    private int castBarResolutionWidth = -1;
+    private int castBarResolutionHeight = -1;
     private int catchOverlayTicks;
     private ItemStack[] catchStacks = new ItemStack[0];
     private String catchMessage;
     private String catchMessageFontText;
     private int catchMessageWidth = -1;
+    private Item localHookRodItem;
+    private boolean localHookOffhand;
+    private boolean localRetractRequested;
 
     private FishingClientController() {
     }
@@ -76,25 +97,59 @@ public final class FishingClientController {
 
     public static boolean beginCharge() {
         EntityPlayer player = INSTANCE.minecraft.thePlayer;
-        if (player == null || player.worldObj == null || !isFishingRod(player)
-                || (player.fishEntity != null && !player.fishEntity.isDead)) {
+        ItemStack rod = getFishingRod(player);
+        boolean activeHooks = hasActiveHooks(player);
+        if (player == null || player.worldObj == null || rod == null
+                || !FishingRodCompatibility.isSupported(rod)
+                || activeHooks && !hasAttachedHook(player)) {
             return false;
         }
         if (INSTANCE.casting) {
             return true;
         }
         INSTANCE.casting = true;
+        INSTANCE.castingPull = activeHooks;
+        INSTANCE.castingRodItem = rod.getItem();
+        INSTANCE.castingOffhand = BackhandCompat.isOffhandStack(player, rod);
         INSTANCE.castChargeTicks = 0;
         return true;
     }
 
-    public static void applyServerState(int ownerEntityId, boolean active, long seed, FishingSpot[] spots) {
+    public static void applyServerState(
+            int ownerEntityId,
+            boolean active,
+            long seed,
+            int searchRadius,
+            int activeHookCount,
+            String hookTexture,
+            FishingSpot[] spots
+    ) {
         ClientFishingSession session = INSTANCE.fishingSessions.get(ownerEntityId);
         if (session == null) {
             session = new ClientFishingSession();
             INSTANCE.fishingSessions.put(ownerEntityId, session);
         }
         session.ticksSinceUpdate = 0;
+        session.searchRadius = Math.max(1, searchRadius);
+        session.activeHookCount = Math.max(0, activeHookCount);
+        session.hookTexture = hookTexture == null ? "" : hookTexture.trim();
+        session.hookTextureLocation = session.hookTexture.isEmpty()
+                ? null
+                : new ResourceLocation(session.hookTexture);
+        EntityPlayer localPlayer = INSTANCE.minecraft.thePlayer;
+        if (localPlayer != null && ownerEntityId == localPlayer.getEntityId()) {
+            if (!active || session.activeHookCount <= 0) {
+                INSTANCE.localHookRodItem = null;
+                INSTANCE.localHookOffhand = false;
+                INSTANCE.localRetractRequested = false;
+            } else if (INSTANCE.localHookRodItem == null) {
+                ItemStack localRod = getFishingRod(localPlayer);
+                if (FishingRodCompatibility.isSupported(localRod)) {
+                    INSTANCE.localHookRodItem = localRod.getItem();
+                    INSTANCE.localHookOffhand = BackhandCompat.isOffhandStack(localPlayer, localRod);
+                }
+            }
+        }
         if (active && spots != null && spots.length > 0) {
             if (session.seed != seed) {
                 session.spots.clear();
@@ -125,6 +180,93 @@ public final class FishingClientController {
         }
     }
 
+    public static void applyServerRodProfile(
+            int itemId,
+            boolean supported,
+            boolean requireJellybeans,
+            int jellybeanCost,
+            float minimumRange,
+            float maximumRange,
+            int chargeTicks,
+            int searchRadius,
+            int shadowCount,
+            String lootPoolId,
+            int maximumHooks,
+            float multiHookChargeThreshold,
+            int multiHookJellybeanCost,
+            float secondaryHookRangeReductionPercent,
+            String hookTexture
+    ) {
+        FishingRodCompatibility.applyServerProfile(
+                itemId,
+                supported,
+                requireJellybeans,
+                jellybeanCost,
+                minimumRange,
+                maximumRange,
+                chargeTicks,
+                searchRadius,
+                shadowCount,
+                lootPoolId,
+                maximumHooks,
+                multiHookChargeThreshold,
+                multiHookJellybeanCost,
+                secondaryHookRangeReductionPercent,
+                hookTexture
+        );
+    }
+
+    public static boolean hasActiveHooks(EntityPlayer player) {
+        return player != null
+                && ((player.fishEntity != null && !player.fishEntity.isDead)
+                || INSTANCE.getActiveHookCount(player) > 0);
+    }
+
+    /** Finds any live hook attached to an entity, including secondary hooks. */
+    public static boolean hasAttachedHook(EntityPlayer player) {
+        if (player == null || INSTANCE.minecraft.theWorld == null) {
+            return false;
+        }
+
+        if (isAttachedHook(player.fishEntity, player)) {
+            return true;
+        }
+        for (Object entity : INSTANCE.minecraft.theWorld.loadedEntityList) {
+            if (entity instanceof EntityFishHook
+                    && isAttachedHook((EntityFishHook) entity, player)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean isAttachedHook(EntityFishHook hook, EntityPlayer player) {
+        return hook != null
+                && !hook.isDead
+                && hook.worldObj == player.worldObj
+                && hook.field_146042_b == player
+                && hook.field_146043_c != null
+                && !hook.field_146043_c.isDead;
+    }
+
+    /** Resolves server-synced hook texture for any visible rod owner. */
+    public static ResourceLocation getHookTexture(EntityFishHook hook) {
+        if (hook == null || hook.field_146042_b == null) {
+            return null;
+        }
+
+        EntityPlayer owner = hook.field_146042_b;
+        ClientFishingSession session = INSTANCE.fishingSessions.get(owner.getEntityId());
+        if (session != null) {
+            return session.hookTextureLocation;
+        }
+        // A live hook must not derive its appearance from whatever item the
+        // owner is holding now.  During a hand swap that made a Jellybean hook
+        // suddenly render with the vanilla texture before teardown arrived.
+        // Untracked hooks intentionally use the renderer's vanilla default.
+        return null;
+    }
+
     public static void showCatch(ItemStack caughtStack) {
         showCatch(caughtStack == null ? null : new ItemStack[]{caughtStack});
     }
@@ -152,7 +294,7 @@ public final class FishingClientController {
             }
             ItemStack copy = stack.copy();
             INSTANCE.catchStacks[outputIndex] = copy;
-            String name = copy.getDisplayName();
+            String name = getCatchDisplayName(copy);
             names[outputIndex] = copy.stackSize > 1
                     ? copy.stackSize + "x " + name
                     : name;
@@ -162,6 +304,24 @@ public final class FishingClientController {
         INSTANCE.catchMessageFontText = null;
         INSTANCE.catchMessageWidth = -1;
         INSTANCE.catchOverlayTicks = 80;
+    }
+
+    /** Common/white loot inherits the notification color instead of forcing white text. */
+    private static String getCatchDisplayName(ItemStack stack) {
+        String name = stack.getDisplayName();
+        if (!isWhiteTier(stack)) {
+            return name;
+        }
+        return EnumChatFormatting.getTextWithoutFormattingCodes(name);
+    }
+
+    private static boolean isWhiteTier(ItemStack stack) {
+        if (stack.getItem() instanceof ItemToontownFish) {
+            FishingCatch fish = FishingCatalog.get(stack.getItemDamage());
+            return FishingCatalog.getRarityColor(fish) == EnumChatFormatting.WHITE;
+        }
+        EnumRarity rarity = stack.getItem().getRarity(stack);
+        return rarity == null || rarity.rarityColor == EnumChatFormatting.WHITE;
     }
 
     private static String buildCatchMessage(String[] names) {
@@ -193,9 +353,11 @@ public final class FishingClientController {
             return;
         }
         this.updateFishingSessions(player);
+        this.updateLocalHookEquipment(player);
+        boolean activeHooks = hasActiveHooks(player);
         if (!this.casting && this.minecraft.currentScreen == null
                 && isFishingRod(player)
-                && (player.fishEntity == null || player.fishEntity.isDead)
+                && (!activeHooks || hasAttachedHook(player))
                 && this.minecraft.gameSettings.keyBindUseItem.getIsKeyPressed()) {
             // PlayerInteractEvent can be consumed by another client interaction handler.
             // The held-use state is vanilla's authoritative input state, so recover the
@@ -208,7 +370,12 @@ public final class FishingClientController {
             } else if (!this.minecraft.gameSettings.keyBindUseItem.getIsKeyPressed()) {
                 this.finishCharge();
             } else {
-                int cycleTicks = Math.max(1, ModConfig.fishingCastChargeTicks) * 2;
+                FishingRodCompatibility.RodProfile profile =
+                        FishingRodCompatibility.getProfile(getCastingRod(player));
+                int oneWayTicks = profile == null
+                        ? ModConfig.fishingCastChargeTicks
+                        : profile.getChargeTicks();
+                int cycleTicks = Math.max(1, oneWayTicks) * 2;
                 this.castChargeTicks = (this.castChargeTicks + 1) % cycleTicks;
             }
         }
@@ -223,8 +390,7 @@ public final class FishingClientController {
         }
 
         EntityPlayer player = this.minecraft.thePlayer;
-        boolean fishing = this.casting || (player != null
-                && player.fishEntity != null && !player.fishEntity.isDead);
+        boolean fishing = this.casting || hasActiveHooks(player);
         if (!fishing) {
             return;
         }
@@ -233,8 +399,68 @@ public final class FishingClientController {
         // This is only an input report. The dedicated/integrated server decides whether
         // the fishing config permits retraction; never trust the client config here.
         if (RFNetwork.CH != null) {
-            RFNetwork.CH.sendToServer(new MsgFishingRetract());
+            RFNetwork.CH.sendToServer(new MsgFishingRetract(true));
         }
+    }
+
+    @SubscribeEvent
+    public void onItemTooltip(ItemTooltipEvent event) {
+        if (event == null || event.itemStack == null) {
+            return;
+        }
+        FishingRodCompatibility.RodProfile profile =
+                FishingRodCompatibility.getProfile(event.itemStack);
+        if (profile != null) {
+            if (FishingRodCompatibility.isJellybeanRequirementEnabled()) {
+                event.toolTip.add(
+                        EnumChatFormatting.AQUA + "Jellybeans Required: "
+                                + profile.getJellybeanCost()
+                );
+            }
+            String poolId = profile.getLootPoolId();
+            String poolKey = FishingLootPools.getPoolDisplayKey(poolId);
+            String poolName = StatCollector.translateToLocal(poolKey);
+            if (poolName == null || poolName.equals(poolKey)) {
+                poolName = formatPoolName(poolId);
+            }
+            event.toolTip.add(EnumChatFormatting.AQUA + "Fishing Pool: " + poolName);
+            if (profile.getMaximumHooks() > 1) {
+                String special = "Special: "
+                        + profile.getMaximumHooks()
+                        + " lures above "
+                        + Math.round(profile.getMultiHookChargeThreshold() * 100.0F)
+                        + "%";
+                if (FishingRodCompatibility.isJellybeanRequirementEnabled()) {
+                    int multiHookCost = profile.getMultiHookJellybeanCost();
+                    special += ", -"
+                            + multiHookCost
+                            + " "
+                            + (multiHookCost == 1 ? "Jellybean" : "Jellybeans");
+                }
+                event.toolTip.add(
+                        EnumChatFormatting.AQUA + special
+                );
+            }
+        }
+    }
+
+    private static String formatPoolName(String poolId) {
+        if (poolId == null || poolId.length() == 0) {
+            return "Standard Fishing";
+        }
+        StringBuilder result = new StringBuilder(poolId.length() + 9);
+        boolean capitalize = true;
+        for (int index = 0; index < poolId.length(); index++) {
+            char character = poolId.charAt(index);
+            if (character == '_' || character == '-' || character == '.') {
+                result.append(' ');
+                capitalize = true;
+            } else {
+                result.append(capitalize ? Character.toUpperCase(character) : character);
+                capitalize = false;
+            }
+        }
+        return result.append(" Fishing").toString();
     }
 
     @SubscribeEvent
@@ -347,12 +573,14 @@ public final class FishingClientController {
     @SubscribeEvent
     public void onClientDisconnect(FMLNetworkEvent.ClientDisconnectionFromServerEvent event) {
         this.clearShadows();
+        FishingRodCompatibility.clearServerProfiles();
     }
 
     @SubscribeEvent
     public void onWorldUnload(WorldEvent.Unload event) {
         if (event != null && event.world != null && event.world.isRemote) {
             this.clearShadows();
+            FishingRodCompatibility.clearServerProfiles();
         }
     }
 
@@ -449,6 +677,37 @@ public final class FishingClientController {
     private void clearShadows() {
         this.fishingSessions.clear();
         this.cancelCharge();
+        this.localHookRodItem = null;
+        this.localHookOffhand = false;
+        this.localRetractRequested = false;
+        this.resetCastBarAnchor();
+    }
+
+    /** Retracts before a different held item can invoke its native hook path. */
+    private void updateLocalHookEquipment(EntityPlayer player) {
+        if (this.localHookRodItem == null || !hasActiveHooks(player)) {
+            return;
+        }
+
+        ItemStack equipped = this.localHookOffhand
+                ? BackhandCompat.getOffhandItem(player)
+                : BackhandCompat.getMainhandItem(player);
+        if (equipped != null && equipped.getItem() == this.localHookRodItem) {
+            this.localRetractRequested = false;
+            return;
+        }
+
+        this.cancelCharge();
+        if (!this.localRetractRequested && RFNetwork.CH != null) {
+            RFNetwork.CH.sendToServer(new MsgFishingRetract(false));
+        }
+        this.localRetractRequested = true;
+    }
+
+    private void resetCastBarAnchor() {
+        this.castBarTop = Integer.MIN_VALUE;
+        this.castBarResolutionWidth = -1;
+        this.castBarResolutionHeight = -1;
     }
 
     private void updateFishingSessions(EntityPlayer player) {
@@ -474,7 +733,7 @@ public final class FishingClientController {
                 if (owner != null && owner.worldObj == this.minecraft.theWorld) {
                     double ownerDistanceX = owner.posX - player.posX;
                     double ownerDistanceZ = owner.posZ - player.posZ;
-                    double radius = Math.max(1, ModConfig.fishingSearchRadius);
+                    double radius = Math.max(1, session.searchRadius);
                     if (ownerDistanceX * ownerDistanceX + ownerDistanceZ * ownerDistanceZ
                             > radius * radius) {
                         // The server stops tracking these spots immediately. This local
@@ -517,14 +776,22 @@ public final class FishingClientController {
 
     private void finishCharge() {
         float charge = this.getChargeProgress();
+        boolean pulling = this.castingPull;
         this.cancelCharge();
         if (RFNetwork.CH != null) {
-            RFNetwork.CH.sendToServer(new MsgFishingCast(charge));
+            if (pulling) {
+                RFNetwork.CH.sendToServer(new MsgFishingPull(charge));
+            } else {
+                RFNetwork.CH.sendToServer(new MsgFishingCast(charge));
+            }
         }
     }
 
     private void cancelCharge() {
         this.casting = false;
+        this.castingPull = false;
+        this.castingRodItem = null;
+        this.castingOffhand = false;
         this.castChargeTicks = 0;
     }
 
@@ -533,7 +800,13 @@ public final class FishingClientController {
     }
 
     private float getChargeProgress(float partialTicks) {
-        int oneWayTicks = Math.max(1, ModConfig.fishingCastChargeTicks);
+        FishingRodCompatibility.RodProfile profile =
+                FishingRodCompatibility.getProfile(this.minecraft.thePlayer == null
+                        ? null : getCastingRod(this.minecraft.thePlayer));
+        int oneWayTicks = profile == null
+                ? ModConfig.fishingCastChargeTicks
+                : profile.getChargeTicks();
+        oneWayTicks = Math.max(1, oneWayTicks);
         float renderPartialTicks = Math.max(0.0F, Math.min(1.0F, partialTicks));
         float phase = (this.castChargeTicks + renderPartialTicks) % (oneWayTicks * 2.0F);
         if (phase <= oneWayTicks) {
@@ -546,18 +819,25 @@ public final class FishingClientController {
         int width = 96;
         int height = 5;
         int left = resolution.getScaledWidth() / 2 - width / 2;
-        // GuiIngameForge and RiftFlux's dual-hotbar renderer can translate the held-item
-        // tooltip above extra HUD rows. Reuse that shared layout calculation instead of
-        // guessing from screen height, so this remains anchored to the visible tooltip.
-        int tooltipY = RenderHandler.getHeldItemTooltipTopY(this.minecraft, this.minecraft.thePlayer);
-        if (tooltipY == Integer.MIN_VALUE) {
-            tooltipY = resolution.getScaledHeight() - 59;
+        if (this.castBarResolutionWidth != resolution.getScaledWidth()
+                || this.castBarResolutionHeight != resolution.getScaledHeight()) {
+            this.castBarResolutionWidth = resolution.getScaledWidth();
+            this.castBarResolutionHeight = resolution.getScaledHeight();
+            this.castBarTop = Integer.MIN_VALUE;
         }
+
+        // Update anchor only while tooltip exists. Once tooltip fades, retain last
+        // real tooltip position across cancel/recast cycles. No hidden-tooltip
+        // recalculation can pull bar over HUD.
         boolean tooltipVisible = RenderHandler.isHeldItemTooltipVisible(this.minecraft, this.minecraft.thePlayer);
-        int bottom = tooltipVisible
-                ? tooltipY - CAST_BAR_TOOLTIP_GAP_PIXELS
-                : tooltipY + CAST_BAR_HIDDEN_TOOLTIP_DOWN_OFFSET;
-        int top = bottom - height;
+        if (tooltipVisible) {
+            this.castBarTop = this.getTooltipAnchoredCastBarTop(resolution, height);
+        } else if (this.castBarTop == Integer.MIN_VALUE) {
+            // First cast before tooltip became visible: use exact same anchor math
+            // once, then freeze it until tooltip/resolution/world changes.
+            this.castBarTop = this.getTooltipAnchoredCastBarTop(resolution, height);
+        }
+        int top = this.castBarTop;
 
         Gui.drawRect(left - 1, top - 1, left + width + 1, top + height + 1, 0xB0000000);
         this.renderCastGradient(left, top, width, height);
@@ -567,7 +847,7 @@ public final class FishingClientController {
         Gui.drawRect(markerX, top - 1, markerX + 1, top + height + 1, 0xFF202020);
 
         GL11.glEnable(GL11.GL_TEXTURE_2D);
-        String label = "CAST";
+        String label = this.castingPull ? "PULL" : "CAST";
         int labelWidth = this.minecraft.fontRenderer.getStringWidth(label);
         this.minecraft.fontRenderer.drawStringWithShadow(
                 label,
@@ -575,6 +855,14 @@ public final class FishingClientController {
                 top - 9,
                 0xFFFFFFFF
         );
+    }
+
+    private int getTooltipAnchoredCastBarTop(ScaledResolution resolution, int height) {
+        int tooltipY = RenderHandler.getHeldItemTooltipTopY(this.minecraft, this.minecraft.thePlayer);
+        if (tooltipY == Integer.MIN_VALUE) {
+            tooltipY = resolution.getScaledHeight() - 59;
+        }
+        return tooltipY - CAST_BAR_TOOLTIP_GAP_PIXELS - height;
     }
 
     private void renderCastGradient(int left, int top, int width, int height) {
@@ -611,9 +899,61 @@ public final class FishingClientController {
         return Math.round(first + (second - first) * amount);
     }
 
+    private static ItemStack getFishingRod(EntityPlayer player) {
+        if (player == null) {
+            return null;
+        }
+
+        ItemStack current = player.getHeldItem();
+        if ((BackhandCompat.isUsingOffhand(player)
+                || BackhandCompat.isOffhandItemInUse(player)
+                || BackhandCompat.isExecutingOffhandAction())
+                && FishingRodCompatibility.isSupported(current)) {
+            return current;
+        }
+
+        ItemStack mainhand = BackhandCompat.getMainhandItem(player);
+        if (FishingRodCompatibility.isSupported(mainhand)) {
+            return mainhand;
+        }
+
+        ItemStack offhand = BackhandCompat.getOffhandItem(player);
+        if (FishingRodCompatibility.isSupported(offhand)) {
+            return offhand;
+        }
+
+        return FishingRodCompatibility.isSupported(current) ? current : null;
+    }
+
+    private static ItemStack getCastingRod(EntityPlayer player) {
+        if (player == null) {
+            return null;
+        }
+        if (!INSTANCE.casting || INSTANCE.castingRodItem == null) {
+            return getFishingRod(player);
+        }
+
+        ItemStack selected = INSTANCE.castingOffhand
+                ? BackhandCompat.getOffhandItem(player)
+                : BackhandCompat.getMainhandItem(player);
+        if (selected != null && selected.getItem() == INSTANCE.castingRodItem) {
+            return selected;
+        }
+
+        ItemStack current = player.getHeldItem();
+        return current != null && current.getItem() == INSTANCE.castingRodItem ? current : null;
+    }
+
     private static boolean isFishingRod(EntityPlayer player) {
-        return player != null && player.getHeldItem() != null
-                && player.getHeldItem().getItem() == Items.fishing_rod;
+        ItemStack rod = INSTANCE.casting ? getCastingRod(player) : getFishingRod(player);
+        return FishingRodCompatibility.isSupported(rod);
+    }
+
+    private int getActiveHookCount(EntityPlayer player) {
+        ClientFishingSession session = player == null
+                ? null
+                : this.fishingSessions.get(player.getEntityId());
+        return session == null ? 0 : session.activeHookCount;
     }
 
     private static final class ClientFishingSession {
@@ -621,6 +961,10 @@ public final class FishingClientController {
                 new Int2ObjectOpenHashMap<ClientFishingSpot>();
         private boolean active;
         private long seed;
+        private int searchRadius = 1;
+        private int activeHookCount;
+        private String hookTexture = "";
+        private ResourceLocation hookTextureLocation;
         private int ticksSinceUpdate;
     }
 

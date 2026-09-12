@@ -2,6 +2,7 @@ package com.voidsrift.riftflux.net;
 
 import com.voidsrift.riftflux.fishing.FishingSpot;
 import com.voidsrift.riftflux.riftflux;
+import cpw.mods.fml.common.network.ByteBufUtils;
 import cpw.mods.fml.common.network.simpleimpl.IMessage;
 import cpw.mods.fml.common.network.simpleimpl.IMessageHandler;
 import cpw.mods.fml.common.network.simpleimpl.MessageContext;
@@ -12,15 +13,29 @@ public final class MsgFishingState implements IMessage {
     private int ownerEntityId;
     private boolean active;
     private long seed;
+    private int searchRadius;
+    private int activeHookCount;
+    private String hookTexture;
     private FishingSpot[] spots;
 
     public MsgFishingState() {
     }
 
-    public MsgFishingState(int ownerEntityId, boolean active, long seed, FishingSpot[] spots) {
+    public MsgFishingState(
+            int ownerEntityId,
+            boolean active,
+            long seed,
+            int searchRadius,
+            int activeHookCount,
+            String hookTexture,
+            FishingSpot[] spots
+    ) {
         this.ownerEntityId = ownerEntityId;
         this.active = active;
         this.seed = seed;
+        this.searchRadius = searchRadius;
+        this.activeHookCount = activeHookCount;
+        this.hookTexture = hookTexture == null ? "" : hookTexture;
         this.spots = spots == null ? new FishingSpot[0] : spots;
     }
 
@@ -29,6 +44,9 @@ public final class MsgFishingState implements IMessage {
         this.ownerEntityId = buf.readInt();
         this.active = buf.readBoolean();
         this.seed = buf.readLong();
+        this.searchRadius = buf.readInt();
+        this.activeHookCount = Math.max(0, Math.min(16, buf.readUnsignedByte()));
+        this.hookTexture = ByteBufUtils.readUTF8String(buf);
         int count = Math.max(0, Math.min(MAX_SPOTS, buf.readUnsignedByte()));
         this.spots = new FishingSpot[count];
         for (int index = 0; index < count; index++) {
@@ -58,6 +76,9 @@ public final class MsgFishingState implements IMessage {
         buf.writeInt(this.ownerEntityId);
         buf.writeBoolean(this.active);
         buf.writeLong(this.seed);
+        buf.writeInt(this.searchRadius);
+        buf.writeByte(Math.max(0, Math.min(16, this.activeHookCount)));
+        ByteBufUtils.writeUTF8String(buf, this.hookTexture == null ? "" : this.hookTexture);
         int count = this.spots == null ? 0 : Math.min(MAX_SPOTS, this.spots.length);
         buf.writeByte(count);
         for (int index = 0; index < count; index++) {
@@ -89,6 +110,9 @@ public final class MsgFishingState implements IMessage {
                         message.ownerEntityId,
                         message.active,
                         message.seed,
+                        message.searchRadius,
+                        message.activeHookCount,
+                        message.hookTexture,
                         message.spots
                 );
             }

@@ -5,6 +5,13 @@ tile.TA.Block.DiamondChest.name=Diamond Chest
 tile.TA.Block.GemChest.name=Gemstone Chest
 tile.TA.Block.DarknessChest.name=Darkness Chest
 
+chat.terraarts.chestLocked=Seems locked with some kind of magic, you will need a key.
+container.terraarts.chest=Chest
+container.terraarts.combiner=Tinker's Table
+gui.terraarts.combiner.title=Tinker's Table
+gui.terraarts.combiner.combine=Combine
+gui.terraarts.combiner.levels=%d Levels
+
 item.ta.key.type.ironKey.name=Iron Key
 item.ta.key.type.goldKey.name=Golden Key
 item.ta.key.type.diamondKey.name=Diamond Key

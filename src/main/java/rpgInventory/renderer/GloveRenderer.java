@@ -34,6 +34,14 @@ public class GloveRenderer implements IItemRenderer {
         GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
         GL11.glPushMatrix();
         try {
+            // Glove atlases contain transparent gaps between the panels. Keep
+            // those pixels discarded in first person; otherwise the gaps are
+            // rendered as a solid white cube when another layer leaves alpha
+            // testing disabled.
+            GL11.glEnable(GL11.GL_TEXTURE_2D);
+            GL11.glDisable(GL11.GL_BLEND);
+            GL11.glEnable(GL11.GL_ALPHA_TEST);
+            GL11.glAlphaFunc(GL11.GL_GREATER, 0.1f);
             GL11.glTranslatef(0.0f, -1.2f, -0.6f);
             GL11.glColor4f(1.0f, 1.0f, 1.0f, 1.0f);
             this.model.render(null, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0625f);

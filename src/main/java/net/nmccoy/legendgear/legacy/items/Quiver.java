@@ -335,6 +335,22 @@ public class Quiver extends Item implements IBaubleExpanded {
         return quiver == null ? null : getStoredArrow(quiver);
     }
 
+    /**
+     * Finds ammunition a vanilla bow can fire.  Special longbow arrows stay
+     * reserved for bows that explicitly support them; vanilla ItemBow always
+     * creates a normal EntityArrow and must only consume vanilla arrows.
+     */
+    public static ItemStack findNonemptyQuiverForVanillaBow(EntityPlayer player) {
+        ItemStack quiver = findMatchingNonemptyQuiverInBaublesByItem(player, Items.arrow);
+        if (quiver != null) {
+            return quiver;
+        }
+        if (player != null && player.inventory != null) {
+            return findMatchingNonemptyQuiverByItem(player.inventory, Items.arrow);
+        }
+        return null;
+    }
+
     public static ItemStack findNonemptyQuiver(EntityPlayer player) {
         ItemStack quiver = findNonemptyQuiverInBaubles(player);
         if (quiver != null) {
@@ -524,6 +540,24 @@ public class Quiver extends Item implements IBaubleExpanded {
 
     private static ItemStack findNonemptyQuiverInBaubles(EntityPlayer player) {
         return findMatchingNonemptyQuiverInBaubles(player, null);
+    }
+
+    private static ItemStack findMatchingNonemptyQuiverInBaublesByItem(EntityPlayer player, Item arrowItem) {
+        return findMatchingNonemptyQuiverByItem(getBaublesInventory(player), arrowItem);
+    }
+
+    private static ItemStack findMatchingNonemptyQuiverByItem(IInventory inventory, Item arrowItem) {
+        if (inventory == null) {
+            return null;
+        }
+        for (int i = 0; i < inventory.getSizeInventory(); i++) {
+            ItemStack quiver = inventory.getStackInSlot(i);
+            ItemStack stored = getStoredArrow(quiver);
+            if (stored != null && (arrowItem == null || stored.getItem() == arrowItem)) {
+                return quiver;
+            }
+        }
+        return null;
     }
 
     private static IInventory getBaublesInventory(EntityPlayer player) {

@@ -97,12 +97,9 @@ public class RenderRpgPlayer {
 
     @SubscribeEvent
     public void PlayerPostrenderer(RenderPlayerEvent.Post evt) {
-        ItemRpgInvArmor theShield;
-        PlayerRpgInventory inventory = PlayerRpgInventory.get(evt.entityPlayer);
-        ItemStack shield = inventory == null ? null : inventory.getShield();
-        if (shield != null && shield.getItem() instanceof ItemRpgInvArmor && (theShield = (ItemRpgInvArmor)shield.getItem()).isMantle() && evt.entityPlayer.isSneaking() && inventory.isBlocking()) {
-            this.renderMantle(evt.entityPlayer, ((ItemRpgInvArmor)shield.getItem()).getMantleTexture(), false);
-        }
+        // RPGInventory shields no longer use sneak + right-click blocking.
+        // Their protection and set effects are innate, so there is no raised
+        // shield/mantle animation to render here.
     }
 
     @SubscribeEvent
@@ -162,7 +159,9 @@ public class RenderRpgPlayer {
             GL11.glRotatef((float)(-var18 / 2.0f), (float)0.0f, (float)1.0f, (float)0.0f);
             GL11.glRotatef((float)180.0f, (float)0.0f, (float)1.0f, (float)0.0f);
             GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
-            if (cloak.getItem() == RpgInventoryMod.cloakI || cloak.getItem() instanceof ItemHexxitCape) {
+            if (cloak.getItem() instanceof ItemHexxitCape) {
+                renderHexxitCape(0.0625f);
+            } else if (cloak.getItem() == RpgInventoryMod.cloakI) {
                 playerModel.renderCloak(0.0625f);
             } else {
                 renderWoolCape(0.0625f);
@@ -170,6 +169,71 @@ public class RenderRpgPlayer {
             GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
             GL11.glPopMatrix();
         }
+    }
+
+    /**
+     * Renders Hexxit capes with the vanilla cape UV layout, but without the
+     * bottom box face. That face samples the texture's edge strip and turns
+     * the magician's tattered lower edge into a solid bar. The front, back,
+     * side, and top faces stay identical to the vanilla/scale-cape geometry.
+     */
+    private static void renderHexxitCape(float scale) {
+        float left = -5.0F * scale;
+        float right = 5.0F * scale;
+        float top = 0.0F;
+        float bottom = 16.0F * scale;
+        float front = -1.0F * scale;
+        float back = 0.0F;
+        double u0 = 0.0D / 64.0D;
+        double u1 = 1.0D / 64.0D;
+        double u11 = 11.0D / 64.0D;
+        double u12 = 12.0D / 64.0D;
+        double u22 = 22.0D / 64.0D;
+        double v0 = 0.0D;
+        double v1 = 1.0D / 32.0D;
+        double v17 = 17.0D / 32.0D;
+        Tessellator tessellator = Tessellator.instance;
+
+        tessellator.startDrawingQuads();
+
+        // Vanilla ModelBox quad 4: front face (texture x=1..11).
+        tessellator.setNormal(0.0F, 0.0F, -1.0F);
+        tessellator.addVertexWithUV(right, top, front, u11, v1);
+        tessellator.addVertexWithUV(left, top, front, u1, v1);
+        tessellator.addVertexWithUV(left, bottom, front, u1, v17);
+        tessellator.addVertexWithUV(right, bottom, front, u11, v17);
+
+        // Vanilla ModelBox quad 2: top edge (texture y=0..1). Keep this
+        // surface so the silhouette matches the scale cape; omit only the
+        // underside, whose UVs are a solid strip on the magician texture.
+        tessellator.setNormal(0.0F, -1.0F, 0.0F);
+        tessellator.addVertexWithUV(right, top, back, u11, v0);
+        tessellator.addVertexWithUV(left, top, back, u1, v0);
+        tessellator.addVertexWithUV(left, top, front, u1, v1);
+        tessellator.addVertexWithUV(right, top, front, u11, v1);
+
+        // Vanilla ModelBox quad 5: back face (texture x=12..22).
+        tessellator.setNormal(0.0F, 0.0F, 1.0F);
+        tessellator.addVertexWithUV(left, top, back, u22, v1);
+        tessellator.addVertexWithUV(right, top, back, u12, v1);
+        tessellator.addVertexWithUV(right, bottom, back, u12, v17);
+        tessellator.addVertexWithUV(left, bottom, back, u22, v17);
+
+        // Vanilla ModelBox quad 1: left edge (texture x=0..1).
+        tessellator.setNormal(-1.0F, 0.0F, 0.0F);
+        tessellator.addVertexWithUV(left, top, front, u1, v1);
+        tessellator.addVertexWithUV(left, top, back, u0, v1);
+        tessellator.addVertexWithUV(left, bottom, back, u0, v17);
+        tessellator.addVertexWithUV(left, bottom, front, u1, v17);
+
+        // Vanilla ModelBox quad 0: right edge (texture x=11..12).
+        tessellator.setNormal(1.0F, 0.0F, 0.0F);
+        tessellator.addVertexWithUV(right, top, back, u12, v1);
+        tessellator.addVertexWithUV(right, top, front, u11, v1);
+        tessellator.addVertexWithUV(right, bottom, front, u11, v17);
+        tessellator.addVertexWithUV(right, bottom, back, u12, v17);
+
+        tessellator.draw();
     }
 
     /** Renders legacy 16x16 RPG wool capes at their native pixel aspect. */
@@ -246,18 +310,30 @@ public class RenderRpgPlayer {
         float red = (float)(color >> 16 & 255) / 255.0F;
         float green = (float)(color >> 8 & 255) / 255.0F;
         float blue = (float)(color & 255) / 255.0F;
+        // Keep transparent atlas pixels from becoming a solid quad when a
+        // preceding Specials renderer leaves alpha testing disabled.
+        GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_COLOR_BUFFER_BIT);
+        GL11.glEnable(GL11.GL_TEXTURE_2D);
+        GL11.glEnable(GL11.GL_ALPHA_TEST);
+        GL11.glAlphaFunc(GL11.GL_GREATER, 0.1F);
         GL11.glPushMatrix();
-        this.copyTransform(playerModel.bipedLeftArm, this.leftglove.parts);
+        // Shape4 is the closed side gem.  Keep its authored quarter-turn
+        // while applying the moving arm transform; a plain copy overwrites
+        // that local rotation and leaves the gem as a detached slab.
+        this.copyTransform(playerModel.bipedLeftArm, this.leftglove.parts,
+                -1.5707964f, 1.5707964f);
         GL11.glColor4f(red, green, blue, 1.0f);
         this.leftglove.renderLeftGlove(0.0625f);
         GL11.glPopMatrix();
 
         GL11.glPushMatrix();
-        this.copyTransform(playerModel.bipedRightArm, this.rightglove.parts);
+        this.copyTransform(playerModel.bipedRightArm, this.rightglove.parts,
+                1.5707964f, -1.5707964f);
         GL11.glColor4f(red, green, blue, 1.0f);
         this.rightglove.renderRightGlove(0.0625f);
         GL11.glPopMatrix();
         GL11.glColor4f(1.0f, 1.0f, 1.0f, 1.0f);
+        GL11.glPopAttrib();
     }
 
     private void renderMantle(EntityPlayer player, ResourceLocation texture, boolean isFirstPerson) {
@@ -317,32 +393,84 @@ public class RenderRpgPlayer {
 
     private void renderShield(ItemStack stack, EntityPlayer player, PlayerRpgInventory inv, ModelBiped playerModel) {
         ItemRpgInvArmor armor = (ItemRpgInvArmor)stack.getItem();
+        // Specials are rendered after several third-party layers.  Restore a
+        // normal opaque depth pass so glove edges cannot leak through shields
+        // when the arm moves, and never inherit another layer's polygon
+        // offset.
+        GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_DEPTH_BUFFER_BIT | GL11.GL_POLYGON_BIT);
+        GL11.glEnable(GL11.GL_DEPTH_TEST);
+        GL11.glDepthMask(true);
+        GL11.glDepthFunc(GL11.GL_LEQUAL);
+        GL11.glDisable(GL11.GL_POLYGON_OFFSET_FILL);
         GL11.glPushMatrix();
         for (int i = 0; i < armor.getShieldModel().parts.size(); ++i) {
             ModelRenderer part = armor.getShieldModel().parts.get(i);
-            if (inv.isBlocking() && player.isSneaking() && !armor.isMantle()) {
-                part.rotateAngleX = 0.0f;
-                part.rotateAngleY = 0.0f;
-                part.rotateAngleZ = 0.0f;
-            } else {
-                part.rotateAngleX = playerModel.bipedLeftArm.rotateAngleX;
-                part.rotateAngleY = playerModel.bipedLeftArm.rotateAngleY;
-                part.rotateAngleZ = playerModel.bipedLeftArm.rotateAngleZ;
-            }
+            part.rotateAngleX = playerModel.bipedLeftArm.rotateAngleX;
+            part.rotateAngleY = playerModel.bipedLeftArm.rotateAngleY;
+            part.rotateAngleZ = playerModel.bipedLeftArm.rotateAngleZ;
             part.rotationPointX = playerModel.bipedLeftArm.rotationPointX;
             part.rotationPointY = playerModel.bipedLeftArm.rotationPointY;
             part.rotationPointZ = playerModel.bipedLeftArm.rotationPointZ;
         }
+        // VanillaShield's angled cube is Shape64 (index 63).  Its authored
+        // Z rotation is a child/local rotation, not an angle that can safely
+        // be added to the arm's Euler Z value.  Compose that local rotation
+        // with the complete arm transform so bow aim and crouching cannot
+        // pull the cube away from the shield.
         if (armor.shieldClass().contains("vanilla") && armor.getShieldModel().parts.size() > 63) {
-            armor.getShieldModel().parts.get(63).rotateAngleZ = playerModel.bipedLeftArm.rotateAngleZ + 0.356f;
-        }
-        if (inv.isBlocking() && player.isSneaking() && !armor.isMantle()) {
-            GL11.glRotatef((float)90.0f, (float)0.0f, (float)1.0f, (float)0.0f);
-            GL11.glTranslatef((float)-0.2f, (float)0.0f, (float)0.0f);
+            applyVanillaShieldDetailRotation(
+                    armor.getShieldModel().parts.get(63), playerModel.bipedLeftArm, 0.3665191f);
         }
         GL11.glColor4f((float)1.0f, (float)1.0f, (float)1.0f, (float)1.0f);
         armor.getShieldModel().renderShield(0.0625f);
         GL11.glPopMatrix();
+        GL11.glPopAttrib();
+    }
+
+    /** Compose a local Z rotation with ModelRenderer's Z-Y-X Euler transform. */
+    private static void applyVanillaShieldDetailRotation(
+            ModelRenderer detail, ModelRenderer arm, float localZ) {
+        double x = arm.rotateAngleX;
+        double y = arm.rotateAngleY;
+        double z = arm.rotateAngleZ;
+        double sx = Math.sin(x);
+        double cx = Math.cos(x);
+        double sy = Math.sin(y);
+        double cy = Math.cos(y);
+        double sz = Math.sin(z);
+        double cz = Math.cos(z);
+        double sd = Math.sin(localZ);
+        double cd = Math.cos(localZ);
+
+        // R = Rz(armZ) * Ry(armY) * Rx(armX) * Rz(localZ).
+        double p00 = cz * cy;
+        double p01 = cz * sy * sx - sz * cx;
+        double p02 = cz * sy * cx + sz * sx;
+        double p10 = sz * cy;
+        double p11 = sz * sy * sx + cz * cx;
+        double p12 = sz * sy * cx - cz * sx;
+        double p20 = -sy;
+        double p21 = cy * sx;
+        double p22 = cy * cx;
+
+        double m00 = p00 * cd + p01 * sd;
+        double m10 = p10 * cd + p11 * sd;
+        double m20 = p20 * cd + p21 * sd;
+        double m21 = -p20 * sd + p21 * cd;
+        double m22 = p22;
+        double m11 = -p10 * sd + p11 * cd;
+        double m12 = p12;
+        double combinedY = Math.asin(Math.max(-1.0D, Math.min(1.0D, -m20)));
+        double cosY = Math.cos(combinedY);
+
+        detail.rotateAngleY = (float)combinedY;
+        if (Math.abs(cosY) > 1.0E-6D) {
+            detail.rotateAngleX = (float)Math.atan2(m21, m22);
+            detail.rotateAngleZ = (float)Math.atan2(m10, m00);
+        } else {
+            detail.rotateAngleX = (float)Math.atan2(-m12, m11);
+            detail.rotateAngleZ = 0.0f;
+        }
     }
 
     private void copyTransform(ModelRenderer source, java.util.List<ModelRenderer> parts) {
@@ -353,6 +481,71 @@ public class RenderRpgPlayer {
             part.rotationPointX = source.rotationPointX;
             part.rotationPointY = source.rotationPointY;
             part.rotationPointZ = source.rotationPointZ;
+        }
+    }
+
+    /**
+     * Copies an arm transform while retaining the glove side panel's local
+     * Y rotation.  ModelRenderer applies rotations in Z-Y-X order, so compose
+     * the matrices instead of adding Euler angles (which shears the panel as
+     * the arm swings or crouches).
+     */
+    private void copyTransform(ModelRenderer source, java.util.List<ModelRenderer> parts,
+            float outerSideY, float innerSideY) {
+        this.copyTransform(source, parts);
+        // Shape2/4/8 are the outside bar, gem, and body panel.  Shape11/12/13
+        // are the matching inside pieces.  Each keeps the same local quarter
+        // turn as its authored copy of the front panel.
+        this.applyLocalYRotation(parts.get(1), source, outerSideY);
+        this.applyLocalYRotation(parts.get(3), source, outerSideY);
+        this.applyLocalYRotation(parts.get(7), source, outerSideY);
+        this.applyLocalYRotation(parts.get(10), source, innerSideY);
+        this.applyLocalYRotation(parts.get(11), source, innerSideY);
+        this.applyLocalYRotation(parts.get(12), source, innerSideY);
+    }
+
+    private void applyLocalYRotation(ModelRenderer side, ModelRenderer source, float sideLocalY) {
+        double x = source.rotateAngleX;
+        double y = source.rotateAngleY;
+        double z = source.rotateAngleZ;
+        double sx = Math.sin(x);
+        double cx = Math.cos(x);
+        double sy = Math.sin(y);
+        double cy = Math.cos(y);
+        double sz = Math.sin(z);
+        double cz = Math.cos(z);
+        double sl = Math.sin(sideLocalY);
+        double cl = Math.cos(sideLocalY);
+
+        // A = Rz(z) * Ry(y) * Rx(x), then A * Ry(sideLocalY).
+        double p00 = cz * cy;
+        double p01 = cz * sy * sx - sz * cx;
+        double p02 = cz * sy * cx + sz * sx;
+        double p10 = sz * cy;
+        double p11 = sz * sy * sx + cz * cx;
+        double p12 = sz * sy * cx - cz * sx;
+        double p20 = -sy;
+        double p21 = cy * sx;
+        double p22 = cy * cx;
+        double m00 = p00 * cl - p02 * sl;
+        double m01 = p01;
+        double m02 = p00 * sl + p02 * cl;
+        double m10 = p10 * cl - p12 * sl;
+        double m11 = p11;
+        double m12 = p10 * sl + p12 * cl;
+        double m20 = p20 * cl - p22 * sl;
+        double m21 = p21;
+        double m22 = p20 * sl + p22 * cl;
+        double combinedY = Math.asin(Math.max(-1.0D, Math.min(1.0D, -m20)));
+        double cosY = Math.cos(combinedY);
+
+        side.rotateAngleY = (float)combinedY;
+        if (Math.abs(cosY) > 1.0E-6D) {
+            side.rotateAngleX = (float)Math.atan2(m21, m22);
+            side.rotateAngleZ = (float)Math.atan2(m10, m00);
+        } else {
+            side.rotateAngleX = (float)Math.atan2(-m12, m11);
+            side.rotateAngleZ = 0.0f;
         }
     }
 

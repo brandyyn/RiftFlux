@@ -518,7 +518,10 @@ extends MainShield {
         this.Shape71.mirror = true;
         this.setRotation(this.Shape71, 0.0f, 0.0f, 0.0f);
         this.Shape72 = new ModelRenderer((ModelBase)this, 3, 17);
-        this.Shape72.addBox(3.0f, 19.0f, -1.0f, 1, 1, 4);
+        // Keep the lower center bridge off Shape51's coplanar side face.
+        // The original x=3.0 edge z-fights with Shape51 while the shield is
+        // moving, especially at the bottom point.
+        this.Shape72.addBox(3.05f, 19.05f, -0.95f, 1, 1, 4);
         this.Shape72.setRotationPoint(5.0f, 2.0f, 0.0f);
         this.Shape72.setTextureSize(64, 48);
         this.Shape72.mirror = true;
@@ -760,4 +763,3 @@ extends MainShield {
         super.setRotationAngles(f, f1, f2, f3, f4, f5, ent);
     }
 }
-

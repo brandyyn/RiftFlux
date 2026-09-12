@@ -94,7 +94,7 @@ implements IInventory {
     }
 
     public String getInvName() {
-        return "combiner";
+        return "container.terraarts.combiner";
     }
 
     public void setCustomName(String par1Str) {
@@ -168,4 +168,3 @@ implements IInventory {
     public void closeInventory() {
     }
 }
-

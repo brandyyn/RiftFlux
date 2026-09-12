@@ -154,12 +154,12 @@ public final class HexxitGearItems {
         }
     }
 
-    private static ItemArmor.ArmorMaterial material(String name, String alias) {
+    private static ItemArmor.ArmorMaterial material(String name, String registryPrefix) {
         return EnumHelper.addArmorMaterial(name, 33, new int[]{
-                ModConfig.rpgInventoryArmorProtection("hexxitgear." + alias + ".helmet", 3),
-                ModConfig.rpgInventoryArmorProtection("hexxitgear." + alias + ".chest", 8),
-                ModConfig.rpgInventoryArmorProtection("hexxitgear." + alias + ".leggings", 6),
-                ModConfig.rpgInventoryArmorProtection("hexxitgear." + alias + ".boots", 3)}, 10);
+                ModConfig.rpgInventoryArmorProtection("riftflux:" + registryPrefix + "Helmet", 3),
+                ModConfig.rpgInventoryArmorProtection("riftflux:" + registryPrefix + "Chest", 8),
+                ModConfig.rpgInventoryArmorProtection("riftflux:" + registryPrefix + "Leggings", 6),
+                ModConfig.rpgInventoryArmorProtection("riftflux:" + registryPrefix + "Boots", 3)}, 10);
     }
 
     private static Item cape(HexxitGearSet set, String registryName, String capeFile, String unlocalizedName) {

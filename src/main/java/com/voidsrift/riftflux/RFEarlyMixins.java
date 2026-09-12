@@ -145,11 +145,6 @@ public class RFEarlyMixins implements IFMLLoadingPlugin, IEarlyMixinLoader {
                 && hasClass("codechicken.nei.NEIServerUtils")) {
             mixins.add("early.nei.MixinNEIServerUtils_GravestoneNBTRecipes");
         }
-        if (ModConfig.enableRpgInventoryModule
-                && cpw.mods.fml.relauncher.FMLLaunchHandler.side() == cpw.mods.fml.relauncher.Side.CLIENT
-                && hasClass("codechicken.nei.recipe.GuiRecipe")) {
-            mixins.add("early.nei.MixinGuiRecipe_HellforgeTheme");
-        }
         if (ModConfig.enableTerraArtsModule
                 && cpw.mods.fml.relauncher.FMLLaunchHandler.side() == cpw.mods.fml.relauncher.Side.CLIENT) {
             mixins.add("early.MixinEntityRenderer_TerraArtsNightVision");
@@ -344,9 +339,6 @@ public class RFEarlyMixins implements IFMLLoadingPlugin, IEarlyMixinLoader {
                     && ModConfig.optimizeDragonAPIEntityRenderLoopFastPaths) {
                 mixins.add("early.dragonapi.MixinEntityRenderingLoopEvent_FastPath");
             }
-            if (hasClass("Reika.DragonAPI.Extras.ThrottleableEffectRenderer")) {
-                mixins.add("early.dragonapi.MixinThrottleableEffectRenderer_ClientThread");
-            }
             if (hasClass("Reika.DragonAPI.Extras.ThrottleableEffectRenderer")
                     && ModConfig.optimizeDragonAPIParticleRenderFastPaths) {
                 mixins.add("early.dragonapi.MixinThrottleableEffectRenderer_VanillaParticleLoop");
@@ -528,6 +520,7 @@ public class RFEarlyMixins implements IFMLLoadingPlugin, IEarlyMixinLoader {
         if (cpw.mods.fml.relauncher.FMLLaunchHandler.side() == cpw.mods.fml.relauncher.Side.CLIENT) {
             mixins.add("accessor.GuiChatAccessor");
             mixins.add("accessor.GuiNewChatAccessor");
+            mixins.add("accessor.GuiIngameHighlightAccessor");
             mixins.add("accessor.GuiScreenAccessor");
             mixins.add("accessor.GuiContainerAccessor");
             mixins.add("accessor.GuiContainerCreativeSlotAccessor");
@@ -761,7 +754,6 @@ public class RFEarlyMixins implements IFMLLoadingPlugin, IEarlyMixinLoader {
                 mixins.add("early.backhand.MixinGuiInventory_BackhandSlot");
                 mixins.add("early.backhand.MixinGuiInventoryRucksack_BackhandSlot");
                 mixins.add("early.backhand.MixinGuiSatchelsInventory_BackhandSlot");
-                mixins.add("early.backhand.MixinContainerPlayer_BackhandSlot");
                 mixins.add("early.backhand.MixinBackhandUtils_BlockUtilityOffhand");
                 if (ModConfig.enableIsometricPhotoMode) {
                     mixins.add("early.backhand.MixinSyncedKeybind_BackhandPhotoMode");
@@ -812,6 +804,13 @@ public class RFEarlyMixins implements IFMLLoadingPlugin, IEarlyMixinLoader {
                 mixins.add("early.baubles.MixinGuiEvents_HideBaublesGuiButton");
                 mixins.add("early.baubles.MixinKeyHandler_DisableBaublesGuiKey");
             }
+        }
+
+        // RiftFlux owns physics for its fishing hooks on every installation.  This
+        // also prevents optional hook-cancellation mixins from replacing the
+        // configured-fluid surface behavior.
+        if (ModConfig.enableFishingModule) {
+            mixins.add("early.backhand.MixinEntityFishHook_RiftFluxPhysics");
         }
 
         // vortex mixins (always enabled)

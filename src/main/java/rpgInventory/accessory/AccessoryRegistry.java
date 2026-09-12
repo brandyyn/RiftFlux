@@ -8,6 +8,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import net.minecraft.init.Blocks;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.init.Items;
@@ -87,6 +88,10 @@ public final class AccessoryRegistry {
     }
 
     private static final Map<Item, Effects> EFFECTS = new IdentityHashMap<Item, Effects>();
+    /** Built-in values keep newly added accessories functional when an existing
+     *  config predates that accessory's config entries.  Explicit config lines
+     *  still take precedence through EFFECTS. */
+    private static final Map<Item, Effects> DEFAULT_EFFECTS = new IdentityHashMap<Item, Effects>();
     private static final Map<String, Item> ITEM_BY_ALIAS = new HashMap<String, Item>();
     private static boolean initialized;
 
@@ -95,12 +100,14 @@ public final class AccessoryRegistry {
 
     public static void bootstrap() {
         EFFECTS.clear();
+        DEFAULT_EFFECTS.clear();
         ITEM_BY_ALIAS.clear();
         registerAliases();
+        registerDefaultEffects();
         MoldRecipes.clear();
-        if (!ModConfig.rpgInventoryDisableMoldRecipes) {
-            loadRecipes(ModConfig.rpgInventoryAccessoryForgeRecipes);
-        }
+        // Keep normal Hellforge accessory recipes available.  The toggle only
+        // removes the special recipes that create a mold using an iron block.
+        loadRecipes(ModConfig.rpgInventoryAccessoryForgeRecipes);
         loadEffects(ModConfig.rpgInventoryAccessoryEffects);
         initialized = true;
     }
@@ -114,6 +121,9 @@ public final class AccessoryRegistry {
             return 0.0D;
         }
         Effects effects = EFFECTS.get(stack.getItem());
+        if (effects == null) {
+            effects = DEFAULT_EFFECTS.get(stack.getItem());
+        }
         return effects == null ? 0.0D : effects.get(type);
     }
 
@@ -127,6 +137,9 @@ public final class AccessoryRegistry {
         }
         Effects effects = EFFECTS.get(stack.getItem());
         if (effects == null) {
+            effects = DEFAULT_EFFECTS.get(stack.getItem());
+        }
+        if (effects == null) {
             return;
         }
         addPositive(list, effects.speed, "% Movement Speed");
@@ -135,7 +148,7 @@ public final class AccessoryRegistry {
         addPositive(list, effects.spellDamage, " Spell Damage");
         addPositive(list, effects.dodgeChance, "% Dodge Chance");
         addPositive(list, effects.manaRegen, "% Mana Regeneration");
-        addPositive(list, effects.manaCostReduction, "% Cheaper Mana Usage");
+        addManaCostReduction(list, effects.manaCostReduction);
         addPositive(list, effects.healing, "% Healing Speed");
         addPositive(list, effects.miningSpeed, "% Mining Speed");
         if (effects.damageReduction > 0.0D) {
@@ -186,9 +199,69 @@ public final class AccessoryRegistry {
         return null;
     }
 
+    /** Registers the shipped accessory values once per bootstrap. */
+    private static void registerDefaultEffects() {
+        addDefault(RpgInventoryMod.ringgold, EffectType.SPEED, 12.5D);
+        addDefault(RpgInventoryMod.neckgold, EffectType.SPEED, 12.5D);
+        addDefault(RpgInventoryMod.glovesbutter, EffectType.SPEED, 12.5D);
+
+        addDefault(RpgInventoryMod.ringdia, EffectType.HEALING, 15.0D);
+        addDefault(RpgInventoryMod.neckdia, EffectType.HEALING, 15.0D);
+        addDefault(RpgInventoryMod.glovesdia, EffectType.HEALING, 15.0D);
+
+        addDefault(RpgInventoryMod.ringlap, EffectType.MELEE_DAMAGE, 0.5D);
+        addDefault(RpgInventoryMod.necklap, EffectType.MELEE_DAMAGE, 1.5D);
+        addDefault(RpgInventoryMod.gloveslap, EffectType.MELEE_DAMAGE, 1.0D);
+
+        addDefault(RpgInventoryMod.ringem, EffectType.MINING_SPEED, 50.0D);
+        addDefault(RpgInventoryMod.ringem, EffectType.CLEANSE, 1.0D);
+        addDefault(RpgInventoryMod.neckem, EffectType.WATER_BREATHING, 1.0D);
+        addDefault(RpgInventoryMod.glovesem, EffectType.DAMAGE_REDUCTION, 20.0D);
+
+        addDefault(RpgInventoryMod.ringpurple, EffectType.RANGED_DAMAGE, 0.5D);
+        addDefault(RpgInventoryMod.neckpurple, EffectType.RANGED_DAMAGE, 1.5D);
+        addDefault(RpgInventoryMod.glovespurple, EffectType.RANGED_DAMAGE, 1.0D);
+
+        addDefault(RpgInventoryMod.ringspell, EffectType.SPELL_DAMAGE, 0.5D);
+        addDefault(RpgInventoryMod.neckspell, EffectType.SPELL_DAMAGE, 1.0D);
+        addDefault(RpgInventoryMod.glovesspell, EffectType.SPELL_DAMAGE, 1.0D);
+
+        addDefault(RpgInventoryMod.ringopalescent, EffectType.DODGE_CHANCE, 5.0D);
+        addDefault(RpgInventoryMod.neckopalescent, EffectType.DODGE_CHANCE, 10.0D);
+        addDefault(RpgInventoryMod.glovesopalescent, EffectType.DODGE_CHANCE, 10.0D);
+
+        addDefault(RpgInventoryMod.ringradiant, EffectType.DODGE_CHANCE, 5.0D);
+        addDefault(RpgInventoryMod.ringradiant, EffectType.MANA_REGEN, 10.0D);
+        addDefault(RpgInventoryMod.ringradiant, EffectType.MANA_COST_REDUCTION, 10.0D);
+        addDefault(RpgInventoryMod.neckradiant, EffectType.DODGE_CHANCE, 5.0D);
+        addDefault(RpgInventoryMod.neckradiant, EffectType.MANA_REGEN, 10.0D);
+        addDefault(RpgInventoryMod.neckradiant, EffectType.MANA_COST_REDUCTION, 10.0D);
+        addDefault(RpgInventoryMod.glovesradiant, EffectType.DODGE_CHANCE, 5.0D);
+        addDefault(RpgInventoryMod.glovesradiant, EffectType.MANA_REGEN, 10.0D);
+        addDefault(RpgInventoryMod.glovesradiant, EffectType.MANA_COST_REDUCTION, 10.0D);
+    }
+
+    private static void addDefault(Item item, EffectType type, double amount) {
+        if (item == null) {
+            return;
+        }
+        Effects effects = DEFAULT_EFFECTS.get(item);
+        if (effects == null) {
+            effects = new Effects();
+            DEFAULT_EFFECTS.put(item, effects);
+        }
+        effects.add(type, amount);
+    }
+
     private static void addPositive(List list, double amount, String label) {
         if (amount > 0.0D) {
             list.add(EnumChatFormatting.BLUE + "+" + format(amount) + label);
+        }
+    }
+
+    private static void addManaCostReduction(List list, double amount) {
+        if (amount > 0.0D) {
+            list.add(EnumChatFormatting.BLUE + "-" + format(amount) + "% Mana Cost");
         }
     }
 
@@ -228,8 +301,21 @@ public final class AccessoryRegistry {
             if (isAmethystAccessory(output) && ingredient.getItem() == Items.fire_charge) {
                 continue;
             }
+            if (ModConfig.rpgInventoryDisableMoldRecipes && isMoldCraftingRecipe(output, catalyst)) {
+                continue;
+            }
             MoldRecipes.addRecipe(mold, ingredient, catalyst, output);
         }
+    }
+
+    private static boolean isMoldCraftingRecipe(ItemStack output, ItemStack catalyst) {
+        if (output == null || catalyst == null || catalyst.getItem() != Item.getItemFromBlock(Blocks.iron_block)) {
+            return false;
+        }
+        Item outputItem = output.getItem();
+        return outputItem == RpgInventoryMod.ringmold
+                || outputItem == RpgInventoryMod.colmold
+                || outputItem == RpgInventoryMod.wantmold;
     }
 
     private static boolean isAmethystAccessory(ItemStack stack) {

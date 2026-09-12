@@ -2,6 +2,7 @@ package com.voidsrift.riftflux.mixin.early;
 
 import com.voidsrift.riftflux.ModConfig;
 import com.voidsrift.riftflux.client.photomode.IsometricPhotoModeController;
+import com.voidsrift.riftflux.mist.CelestialSpawnEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.WorldClient;
 import net.minecraft.client.renderer.RenderGlobal;
@@ -21,17 +22,6 @@ import java.io.InputStream;
 
 @Mixin(RenderGlobal.class)
 public abstract class MixinRenderGlobal_CelestialEventTextures {
-
-    @Unique
-    private static final long rf$dayTicks = 24000L;
-    @Unique
-    private static final long rf$sunRollSalt = 0x53D15EEDBEEFL;
-    @Unique
-    private static final long rf$moonRollSalt = 0x4D00B5EEDL;
-    @Unique
-    private static final long rf$sunPickSalt = 0x53554E5049434BL;
-    @Unique
-    private static final long rf$moonPickSalt = 0x4D4F4F4E5049434BL;
 
     @Unique
     private static final ResourceLocation rf$defaultSun = new ResourceLocation("textures/environment/sun.png");
@@ -130,7 +120,9 @@ public abstract class MixinRenderGlobal_CelestialEventTextures {
 
     @Unique
     private void rf$refreshTextureSelection() {
-        long day = this.rf$getDayIndex();
+        long day = this.theWorld == null
+                ? 0L
+                : Math.floorDiv(this.theWorld.getWorldTime(), 24000L);
         long eventSeed = com.voidsrift.riftflux.client.sky.CelestialFogEventClientState.getEventSeed(this.theWorld);
         if (this.rf$textureSelectionSeed == eventSeed
                 && this.rf$textureSelectionWorld == this.theWorld
@@ -149,21 +141,19 @@ public abstract class MixinRenderGlobal_CelestialEventTextures {
             return;
         }
 
-        if (this.rf$rollForToday(ModConfig.celestialSunEventChance, rf$sunRollSalt)) {
-            this.rf$selectedSunTexture = rf$pickEventTexture(
-                    ModConfig.celestialSunEventTextures,
-                    ModConfig.celestialSunEventTexture,
-                    rf$defaultSun,
-                    rf$sunPickSalt
-            );
+        String sunTexture = CelestialSpawnEvents.getActiveSunEventTexture(this.theWorld, eventSeed);
+        if (sunTexture != null) {
+            ResourceLocation resolvedSun = this.rf$resolveVerifiedTexture(sunTexture);
+            if (resolvedSun != null) {
+                this.rf$selectedSunTexture = resolvedSun;
+            }
         }
-        if (this.rf$rollForToday(ModConfig.celestialMoonEventChance, rf$moonRollSalt)) {
-            this.rf$selectedMoonTexture = rf$pickEventTexture(
-                    ModConfig.celestialMoonEventTextures,
-                    ModConfig.celestialMoonEventTexture,
-                    rf$defaultMoon,
-                    rf$moonPickSalt
-            );
+        String moonTexture = CelestialSpawnEvents.getActiveMoonEventTexture(this.theWorld, eventSeed);
+        if (moonTexture != null) {
+            ResourceLocation resolvedMoon = this.rf$resolveVerifiedTexture(moonTexture);
+            if (resolvedMoon != null) {
+                this.rf$selectedMoonTexture = resolvedMoon;
+            }
         }
     }
 
@@ -202,57 +192,6 @@ public abstract class MixinRenderGlobal_CelestialEventTextures {
     }
 
     @Unique
-    private boolean rf$rollForToday(float chance, long salt) {
-        if (chance <= 0.0F) {
-            return false;
-        }
-        if (chance >= 1.0F) {
-            return true;
-        }
-        if (this.theWorld == null) {
-            return false;
-        }
-
-        long day = rf$getDayIndex();
-        long seed = com.voidsrift.riftflux.client.sky.CelestialFogEventClientState.getEventSeed(this.theWorld);
-        long mixed = rf$mix64(seed ^ (day * 341873128712L) ^ salt);
-        double random01 = (double) (mixed >>> 11) * 0x1.0p-53;
-        return random01 < (double) chance;
-    }
-
-    @Unique
-    private ResourceLocation rf$pickEventTexture(String[] configuredList, String legacyPath, ResourceLocation fallback, long pickSalt) {
-        boolean hasList = configuredList != null && configuredList.length > 0;
-        int total = hasList ? configuredList.length : (rf$nonEmpty(legacyPath) ? 1 : 0);
-        if (total <= 0) {
-            return fallback;
-        }
-
-        int startIndex = rf$pickIndexForToday(total, pickSalt);
-        for (int offset = 0; offset < total; offset++) {
-            int idx = (startIndex + offset) % total;
-            String candidate = hasList ? configuredList[idx] : legacyPath;
-            ResourceLocation location = rf$resolveVerifiedTexture(candidate);
-            if (location != null) {
-                return location;
-            }
-        }
-        return fallback;
-    }
-
-    @Unique
-    private int rf$pickIndexForToday(int bound, long salt) {
-        if (bound <= 1 || this.theWorld == null) {
-            return 0;
-        }
-        long day = rf$getDayIndex();
-        long seed = com.voidsrift.riftflux.client.sky.CelestialFogEventClientState.getEventSeed(this.theWorld);
-        long mixed = rf$mix64(seed ^ (day * 132897987541L) ^ salt);
-        long nonNegative = mixed & Long.MAX_VALUE;
-        return (int) (nonNegative % (long) bound);
-    }
-
-    @Unique
     private ResourceLocation rf$resolveVerifiedTexture(String rawPath) {
         String path = rawPath == null ? "" : rawPath.trim();
         if (path.isEmpty()) {
@@ -271,14 +210,6 @@ public abstract class MixinRenderGlobal_CelestialEventTextures {
         }
 
         return location;
-    }
-
-    @Unique
-    private long rf$getDayIndex() {
-        if (this.theWorld == null) {
-            return 0L;
-        }
-        return Math.floorDiv(this.theWorld.getWorldTime(), rf$dayTicks);
     }
 
     @Unique
@@ -311,15 +242,4 @@ public abstract class MixinRenderGlobal_CelestialEventTextures {
         }
     }
 
-    @Unique
-    private static boolean rf$nonEmpty(String value) {
-        return value != null && !value.trim().isEmpty();
-    }
-
-    @Unique
-    private static long rf$mix64(long value) {
-        value = (value ^ (value >>> 33)) * -49064778989728563L;
-        value = (value ^ (value >>> 33)) * -4265267296055464877L;
-        return value ^ (value >>> 33);
-    }
 }

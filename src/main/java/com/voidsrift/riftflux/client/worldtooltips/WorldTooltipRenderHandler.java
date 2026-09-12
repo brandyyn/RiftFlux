@@ -13,7 +13,6 @@ import net.minecraft.entity.item.EntityItem;
 import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.util.MovingObjectPosition;
 import net.minecraft.util.Vec3;
-import net.minecraft.world.World;
 import net.minecraftforge.client.event.RenderWorldLastEvent;
 
 @SideOnly(Side.CLIENT)
@@ -24,20 +23,6 @@ public final class WorldTooltipRenderHandler {
     private WorldTooltip cachedTooltip;
     private WorldTooltip deferredTooltip;
     private float deferredPartialTicks;
-    private EntityItem fallbackHoveredItem;
-    private World fallbackSearchWorld;
-    private EntityLivingBase fallbackSearchViewer;
-    private double fallbackSearchPosX;
-    private double fallbackSearchPosY;
-    private double fallbackSearchPosZ;
-    private float fallbackSearchYaw;
-    private float fallbackSearchPitch;
-    private int fallbackSearchCooldown;
-    private boolean fallbackSearchExpanded;
-    private double fallbackSearchMaxDistance;
-    private double fallbackSearchPadding;
-    private double fallbackSearchHorizontalExpand;
-    private double fallbackSearchVerticalExpand;
 
     public void beginDeferredRenderFrame() {
         deferredTooltip = null;
@@ -60,13 +45,11 @@ public final class WorldTooltipRenderHandler {
         }
         if (!ModConfig.enableWorldTooltips) {
             clearCachedTooltip();
-            resetFallbackSearch();
             return;
         }
         Minecraft mc = Minecraft.getMinecraft();
         if (mc == null || mc.theWorld == null || mc.renderViewEntity == null) {
             clearCachedTooltip();
-            resetFallbackSearch();
             return;
         }
         getOrCreateTooltip(getHoveredItem(mc, 1.0F));
@@ -144,29 +127,10 @@ public final class WorldTooltipRenderHandler {
         double verticalExpand = expandedSearch
                 ? Math.max(0.0D, ModConfig.worldTooltipsHoverRadiusVertical)
                 : 0.0D;
+        double directHitPadding = expandedSearch
+                ? 0.0D
+                : ModConfig.worldTooltipsDirectHitPadding;
         double queryPadding = ModConfig.worldTooltipsQueryPadding;
-        if (isFallbackSearchPoseUnchanged(viewer, mc.theWorld)
-                && isFallbackSearchConfigurationUnchanged(
-                expandedSearch,
-                maxDistance,
-                queryPadding,
-                horizontalExpand,
-                verticalExpand
-        ) && fallbackSearchCooldown > 0) {
-            fallbackSearchCooldown--;
-            return isValidFallbackItem(fallbackHoveredItem) ? fallbackHoveredItem : null;
-        }
-
-        rememberFallbackSearchState(
-                viewer,
-                mc.theWorld,
-                expandedSearch,
-                maxDistance,
-                queryPadding,
-                horizontalExpand,
-                verticalExpand
-        );
-        fallbackSearchCooldown = 2;
 
         mc.mcProfiler.startSection("riftfluxWorldTooltips");
         try {
@@ -203,6 +167,8 @@ public final class WorldTooltipRenderHandler {
                 if (expandedSearch) {
                     box = box.offset(0.0D, ENTITY_Y_OFFSET, 0.0D)
                             .expand(horizontalExpand, verticalExpand, horizontalExpand);
+                } else if (directHitPadding > 0.0D) {
+                    box = box.expand(directHitPadding, directHitPadding, directHitPadding);
                 }
                 MovingObjectPosition intercept = box.calculateIntercept(pickerOrigin, reach);
 
@@ -226,80 +192,16 @@ public final class WorldTooltipRenderHandler {
             }
 
             if (closestItem == null || closestHit == null) {
-                fallbackHoveredItem = null;
                 return null;
             }
 
             if (isOccluded(mc, viewer, partialTicks, closestHit)) {
-                fallbackHoveredItem = null;
                 return null;
             }
-            fallbackHoveredItem = closestItem;
             return closestItem;
         } finally {
             mc.mcProfiler.endSection();
         }
-    }
-
-    private boolean isFallbackSearchPoseUnchanged(EntityLivingBase viewer, World world) {
-        return fallbackSearchWorld == world
-                && fallbackSearchViewer == viewer
-                && fallbackSearchPosX == viewer.posX
-                && fallbackSearchPosY == viewer.posY
-                && fallbackSearchPosZ == viewer.posZ
-                && fallbackSearchYaw == viewer.rotationYaw
-                && fallbackSearchPitch == viewer.rotationPitch;
-    }
-
-    private boolean isFallbackSearchConfigurationUnchanged(
-            boolean expandedSearch,
-            double maxDistance,
-            double queryPadding,
-            double horizontalExpand,
-            double verticalExpand
-    ) {
-        return fallbackSearchExpanded == expandedSearch
-                && fallbackSearchMaxDistance == maxDistance
-                && fallbackSearchPadding == queryPadding
-                && fallbackSearchHorizontalExpand == horizontalExpand
-                && fallbackSearchVerticalExpand == verticalExpand;
-    }
-
-    private void rememberFallbackSearchState(
-            EntityLivingBase viewer,
-            World world,
-            boolean expandedSearch,
-            double maxDistance,
-            double queryPadding,
-            double horizontalExpand,
-            double verticalExpand
-    ) {
-        fallbackSearchViewer = viewer;
-        fallbackSearchWorld = world;
-        fallbackSearchPosX = viewer.posX;
-        fallbackSearchPosY = viewer.posY;
-        fallbackSearchPosZ = viewer.posZ;
-        fallbackSearchYaw = viewer.rotationYaw;
-        fallbackSearchPitch = viewer.rotationPitch;
-        fallbackSearchExpanded = expandedSearch;
-        fallbackSearchMaxDistance = maxDistance;
-        fallbackSearchPadding = queryPadding;
-        fallbackSearchHorizontalExpand = horizontalExpand;
-        fallbackSearchVerticalExpand = verticalExpand;
-    }
-
-    private static boolean isValidFallbackItem(EntityItem item) {
-        return item != null
-                && !item.isDead
-                && item.getEntityItem() != null
-                && item.getEntityItem().getItem() != null;
-    }
-
-    private void resetFallbackSearch() {
-        fallbackHoveredItem = null;
-        fallbackSearchWorld = null;
-        fallbackSearchViewer = null;
-        fallbackSearchCooldown = 0;
     }
 
     private static EntityItem getVanillaHoveredItem(Minecraft mc, EntityLivingBase viewer) {

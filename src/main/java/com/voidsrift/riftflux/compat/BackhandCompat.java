@@ -3,6 +3,7 @@ package com.voidsrift.riftflux.compat;
 import cpw.mods.fml.common.Loader;
 import cpw.mods.fml.common.Optional;
 import java.lang.reflect.Method;
+import java.util.function.BooleanSupplier;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.EnumAction;
 import net.minecraft.item.Item;
@@ -165,6 +166,17 @@ public final class BackhandCompat {
         setOffhandItemInUseInternal(player, inUse);
     }
 
+    /** Runs an item action with Backhand's temporary offhand slot swap active. */
+    public static boolean useOffhandItem(EntityPlayer player, BooleanSupplier action) {
+        if (action == null) {
+            return false;
+        }
+        if (!isAvailable() || player == null) {
+            return action.getAsBoolean();
+        }
+        return useOffhandItemInternal(player, action);
+    }
+
     public static boolean isOffhandStack(EntityPlayer player, ItemStack stack) {
         if (!isAvailable() || player == null || stack == null) {
             return false;
@@ -289,5 +301,10 @@ public final class BackhandCompat {
         if (player instanceof IBackhandPlayer) {
             ((IBackhandPlayer) player).setOffhandItemInUse(inUse);
         }
+    }
+
+    @Optional.Method(modid = "backhand")
+    private static boolean useOffhandItemInternal(EntityPlayer player, BooleanSupplier action) {
+        return BackhandUtils.useOffhandItem(player, false, action);
     }
 }

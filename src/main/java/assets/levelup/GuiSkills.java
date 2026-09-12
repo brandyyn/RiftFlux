@@ -32,11 +32,16 @@ extends GuiScreen {
     private final GuiScreen parentScreen;
 
     public GuiSkills() {
-        this(null);
+        this(null, (byte)-1);
     }
 
     public GuiSkills(GuiScreen parentScreen) {
+        this(parentScreen, (byte)-1);
+    }
+
+    GuiSkills(GuiScreen parentScreen, byte initialClass) {
         this.parentScreen = parentScreen;
+        this.cl = initialClass;
     }
 
     public boolean isOpenedFromInventory() {
@@ -119,7 +124,9 @@ extends GuiScreen {
         this.closedWithButton = false;
         this.buttonList.clear();
         this.updateSkillList();
-        this.cl = PlayerExtendedProperties.getPlayerClass((EntityPlayer)this.mc.thePlayer);
+        if (this.cl < 0) {
+            this.cl = PlayerExtendedProperties.getPlayerClass((EntityPlayer)this.mc.thePlayer);
+        }
         int top = this.getTop();
         this.buttonList.add(new GuiButton(0, this.width / 2 + 96, top + 220, 96, 20, StatCollector.translateToLocal((String)"gui.done")));
         this.buttonList.add(new GuiButton(100, this.width / 2 - 192, top + 220, 96, 20, StatCollector.translateToLocal((String)"gui.cancel")));

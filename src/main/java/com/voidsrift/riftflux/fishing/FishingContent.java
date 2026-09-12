@@ -1,14 +1,18 @@
 package com.voidsrift.riftflux.fishing;
 
 import com.voidsrift.riftflux.ModConfig;
+import com.voidsrift.riftflux.compat.BackhandCompat;
 import com.voidsrift.riftflux.fishing.client.FishingClientController;
 import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.common.registry.GameRegistry;
+import net.minecraft.item.ItemFishingRod;
 import net.minecraftforge.common.MinecraftForge;
 
 /** Bootstrap for RiftFlux's shadow-based fishing content. */
 public final class FishingContent {
     public static ItemToontownFish toontownFish;
+    public static ItemJellybeanPile jellybeanPile;
+    public static ItemJellybeanLace jellybeanLace;
 
     private static boolean preInitialized;
     private static boolean initialized;
@@ -30,10 +34,11 @@ public final class FishingContent {
             return;
         }
 
-        FishingCatalog.configure(ModConfig.fishingFish, ModConfig.fishingRarityWeights);
-        FishingWaterRules.configure(ModConfig.fishingWaterBlocks);
-        FishingLootPools.configure(ModConfig.fishingLootPools);
-        FishingEventRules.configure(ModConfig.fishingEventRules);
+        FishingCatalog.configure(ModConfig.fishingFish, ModConfig.fishingRarityColors);
+        jellybeanPile = new ItemJellybeanPile();
+        GameRegistry.registerItem(jellybeanPile, "jellybean_pile");
+        jellybeanLace = new ItemJellybeanLace();
+        GameRegistry.registerItem(jellybeanLace, "jellybean_lace");
         toontownFish = new ItemToontownFish();
         GameRegistry.registerItem(toontownFish, "toontown_fish");
     }
@@ -47,6 +52,16 @@ public final class FishingContent {
             return;
         }
 
+        // Parse after all mods have completed pre-init, so Forge fluid IDs from other mods exist.
+        FishingWaterRules.configure(ModConfig.fishingWaterBlocks);
+        FishingEventRules.configure(ModConfig.fishingEventRules);
+        FishingLootPools.configure(ModConfig.fishingLootPools, ModConfig.fishingLootPoolNames);
+        FishingRodCompatibility.configure(ModConfig.fishingRodRules, ModConfig.fishingRodBlacklist);
+        // Let a supported rod in Backhand's offhand receive the same right-click
+        // priority as a mainhand rod, including when the main hand holds another
+        // usable item. Blacklisted rods remain outside RiftFlux's fishing events.
+        BackhandCompat.addOffhandPriorityItems(ItemFishingRod.class);
+        FishingRodCompatibility.registerBackhandPriorityItems();
         FishingEvents events = new FishingEvents();
         MinecraftForge.EVENT_BUS.register(events);
         FMLCommonHandler.instance().bus().register(events);
@@ -65,5 +80,9 @@ public final class FishingContent {
             return;
         }
         FishingClientController.bootstrap();
+        cpw.mods.fml.client.registry.RenderingRegistry.registerEntityRenderingHandler(
+                net.minecraft.entity.projectile.EntityFishHook.class,
+                new com.voidsrift.riftflux.fishing.client.RenderRiftFluxFishHook()
+        );
     }
 }

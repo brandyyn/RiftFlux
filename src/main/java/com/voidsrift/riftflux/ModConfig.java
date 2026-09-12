@@ -132,89 +132,98 @@ public class ModConfig {
             "GOLD=0.001"
     };
     private static final String[] DEFAULT_FISHING_WATER_BLOCKS = new String[]{
-            "minecraft:water",
-            "minecraft:flowing_water"
+            "fluid:water"
     };
     private static final String[] DEFAULT_FISHING_FISH = new String[]{
-            "balloon_fish|Balloon Fish|common",
-            "hot_air_balloon_fish|Hot Air Balloon Fish|uncommon",
-            "weather_balloon_fish|Weather Balloon Fish|very_rare",
-            "water_balloon_fish|Water Balloon Fish|uncommon",
-            "red_balloon_fish|Red Balloon Fish|uncommon",
-            "peanut_butter_jellyfish|Peanut Butter & Jellyfish|common",
-            "grape_pbj_fish|Grape PB&J Fish|uncommon",
-            "crunchy_pbj_fish|Crunchy PB&J Fish|rare",
-            "strawberry_pbj_fish|Strawberry PB&J Fish|rare",
-            "concord_grape_pbj_fish|Concord Grape PB&J Fish|legendary",
-            "cat_fish|Cat Fish|common",
-            "siamese_cat_fish|Siamese Cat Fish|rare",
-            "alley_cat_fish|Alley Cat Fish|uncommon",
-            "tabby_cat_fish|Tabby Cat Fish|uncommon",
-            "tom_cat_fish|Tom Cat Fish|rare",
-            "clown_fish|Clown Fish|common",
-            "sad_clown_fish|Sad Clown Fish|uncommon",
-            "party_clown_fish|Party Clown Fish|common",
-            "circus_clown_fish|Circus Clown Fish|rare",
-            "frozen_fish|Frozen Fish|uncommon",
-            "star_fish|Star Fish|common",
-            "five_star_fish|Five Star Fish|common",
-            "rock_star_fish|Rock Star Fish|uncommon",
-            "shining_star_fish|Shining Star Fish|rare",
-            "all_star_fish|All Star Fish|legendary",
-            "holey_mackerel|Holey Mackerel|very_rare",
-            "dog_fish|Dog Fish|uncommon",
-            "bull_dog_fish|Bull Dog Fish|legendary",
-            "hot_dog_fish|Hot Dog Fish|rare",
-            "dalmatian_dog_fish|Dalmatian Dog Fish|uncommon",
-            "puppy_dog_fish|Puppy Dog Fish|common",
-            "devil_ray|Devil Ray|legendary",
-            "amore_eel|Amore Eel|common",
-            "electric_amore_eel|Electric Amore Eel|uncommon",
-            "nurse_shark|Nurse Shark|uncommon",
-            "clara_nurse_shark|Clara Nurse Shark|rare",
-            "florence_nurse_shark|Florence Nurse Shark|legendary",
-            "king_crab|King Crab|common",
-            "alaskan_king_crab|Alaskan King Crab|very_rare",
-            "old_king_crab|Old King Crab|very_rare",
-            "moon_fish|Moon Fish|common",
-            "full_moon_fish|Full Moon Fish|legendary",
-            "crescent_moon_fish|Crescent Moon Fish|rare",
-            "new_moon_fish|New Moon Fish|uncommon",
-            "half_moon_fish|Half Moon Fish|very_rare",
-            "harvest_moon_fish|Harvest Moon Fish|rare",
-            "sea_horse|Sea Horse|common",
-            "rocking_sea_horse|Rocking Sea Horse|uncommon",
-            "clydesdale_sea_horse|Clydesdale Sea Horse|rare",
-            "arabian_sea_horse|Arabian Sea Horse|very_rare",
-            "pool_shark|Pool Shark|common",
-            "kiddie_pool_shark|Kiddie Pool Shark|rare",
-            "swimming_pool_shark|Swimming Pool Shark|rare",
-            "olympic_pool_shark|Olympic Pool Shark|very_rare",
-            "brown_bear_acuda|Brown Bear Acuda|common",
-            "black_bear_acuda|Black Bear Acuda|common",
-            "koala_bear_acuda|Koala Bear Acuda|uncommon",
-            "honey_bear_acuda|Honey Bear Acuda|rare",
-            "polar_bear_acuda|Polar Bear Acuda|rare",
-            "panda_bear_acuda|Panda Bear Acuda|very_rare",
-            "kodiac_bear_acuda|Kodiac Bear Acuda|very_rare",
-            "grizzly_bear_acuda|Grizzly Bear Acuda|legendary",
-            "cutthroat_trout|Cutthroat Trout|common",
-            "captain_cutthroat_trout|Captain Cutthroat Trout|rare",
-            "scurvy_cutthroat_trout|Scurvy Cutthroat Trout|very_rare",
-            "piano_tuna|Piano Tuna|uncommon",
-            "baby_grand_piano_tuna|Baby Grand Piano Tuna|very_rare",
-            "grand_piano_tuna|Grand Piano Tuna|legendary",
-            "upright_piano_tuna|Upright Piano Tuna|rare",
-            "player_piano_tuna|Player Piano Tuna|rare"
+            "balloon_fish|common|18",
+            "hot_air_balloon_fish|uncommon|10",
+            "weather_balloon_fish|exquisite|2",
+            "water_balloon_fish|uncommon|10",
+            "red_balloon_fish|uncommon|10",
+            "peanut_butter_jellyfish|common|18",
+            "grape_pbj_fish|uncommon|10",
+            "crunchy_pbj_fish|rare|5",
+            "strawberry_pbj_fish|rare|5",
+            "concord_grape_pbj_fish|legendary|1",
+            "cat_fish|common|18",
+            "siamese_cat_fish|rare|5",
+            "alley_cat_fish|uncommon|10",
+            "tabby_cat_fish|uncommon|10",
+            "tom_cat_fish|rare|5",
+            "clown_fish|common|18",
+            "sad_clown_fish|uncommon|10",
+            "party_clown_fish|common|18",
+            "circus_clown_fish|rare|5",
+            "frozen_fish|uncommon|10",
+            "star_fish|common|18",
+            "five_star_fish|common|18",
+            "rock_star_fish|uncommon|10",
+            "shining_star_fish|rare|5",
+            "all_star_fish|legendary|1",
+            "holey_mackerel|exquisite|2",
+            "dog_fish|uncommon|10",
+            "bull_dog_fish|legendary|1",
+            "hot_dog_fish|rare|5",
+            "dalmatian_dog_fish|uncommon|10",
+            "puppy_dog_fish|common|18",
+            "devil_ray|legendary|1",
+            "amore_eel|common|18",
+            "electric_amore_eel|uncommon|10",
+            "nurse_shark|uncommon|10",
+            "clara_nurse_shark|rare|5",
+            "florence_nurse_shark|legendary|1",
+            "king_crab|common|18",
+            "alaskan_king_crab|exquisite|2",
+            "old_king_crab|exquisite|2",
+            "moon_fish|common|18",
+            "full_moon_fish|legendary|1",
+            "crescent_moon_fish|rare|5",
+            "new_moon_fish|uncommon|10",
+            "half_moon_fish|exquisite|2",
+            "harvest_moon_fish|rare|5",
+            "sea_horse|common|18",
+            "rocking_sea_horse|uncommon|10",
+            "clydesdale_sea_horse|rare|5",
+            "arabian_sea_horse|exquisite|2",
+            "pool_shark|common|18",
+            "kiddie_pool_shark|rare|5",
+            "swimming_pool_shark|rare|5",
+            "olympic_pool_shark|exquisite|2",
+            "brown_bear_acuda|common|18",
+            "black_bear_acuda|common|18",
+            "koala_bear_acuda|uncommon|10",
+            "honey_bear_acuda|rare|5",
+            "polar_bear_acuda|rare|5",
+            "panda_bear_acuda|exquisite|2",
+            "kodiac_bear_acuda|exquisite|2",
+            "grizzly_bear_acuda|legendary|1",
+            "cutthroat_trout|common|18",
+            "captain_cutthroat_trout|rare|5",
+            "scurvy_cutthroat_trout|exquisite|2",
+            "piano_tuna|uncommon|10",
+            "baby_grand_piano_tuna|exquisite|2",
+            "grand_piano_tuna|legendary|1",
+            "upright_piano_tuna|rare|5",
+            "player_piano_tuna|rare|5"
     };
-    private static final String[] DEFAULT_FISHING_RARITY_WEIGHTS = new String[]{
-            "common|18",
-            "uncommon|10",
-            "rare|5",
-            "very_rare|2",
-            "legendary|1"
+    private static final String[] DEFAULT_FISHING_RARITY_COLORS = new String[]{
+            "common|white",
+            "uncommon|green",
+            "rare|blue",
+            "exquisite|gold",
+            "legendary|red"
     };
     private static final String[] DEFAULT_FISHING_LOOT_POOLS = new String[0];
+    private static final String[] DEFAULT_FISHING_LOOT_POOL_NAMES = new String[]{
+            "standard|riftflux.fishing.pool.standard",
+            "exquisite|riftflux.fishing.pool.exquisite",
+            "dream|riftflux.fishing.pool.dream"
+    };
+    private static final String[] DEFAULT_FISHING_ROD_RULES = new String[]{
+            "*|1|global|global|global|global|global|mixed|standard|1|1.0|1|0|global",
+            "riftflux:jellybean_lace|1|global|global|global|global|global|global|global|2|0.75|1|15|riftflux:textures/entity/fishing_hook_jellybean.png"
+    };
+    private static final String[] DEFAULT_FISHING_ROD_BLACKLIST = new String[0];
     private static final String[] DEFAULT_FISHING_EVENT_RULES = new String[]{
             "normal|1.0|-1",
             "day|1.0|-1",
@@ -411,6 +420,7 @@ public class ModConfig {
     public static boolean enableHotbarSelectorTexture;
     public static boolean hotbarSelectorAboveItemText;
     public static boolean enableHeldItemTooltipRarityColor;
+    public static boolean alwaysShowHeldItemTooltip;
     public static boolean enableFenceTextureModule;
     public static boolean disableFencePumpkinConnections;
     public static boolean dualHotbarShowMountedHealth;
@@ -1412,6 +1422,7 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
 
     // Toontown-style fishing module
     public static boolean enableFishingModule;
+    public static boolean fishingRequireJellybeans;
     public static boolean fishingHideFromNEI;
     public static boolean fishingRetractOnGuiOpen;
     public static boolean fishingRemoveShadowOnCatch;
@@ -1424,14 +1435,18 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
     public static int fishingSpotCount;
     public static int fishingSearchRadius;
     public static int fishingSearchVerticalRadius;
+    public static int fishingSearchIntervalTicks;
     public static float fishingSpotMovementSpeed;
     public static int fishingSpotPauseMinimumTicks;
     public static int fishingSpotPauseMaximumTicks;
     public static float fishingShadowHitRadius;
     public static String[] fishingWaterBlocks;
     public static String[] fishingFish;
-    public static String[] fishingRarityWeights;
+    public static String[] fishingRarityColors;
     public static String[] fishingLootPools;
+    public static String[] fishingLootPoolNames;
+    public static String[] fishingRodRules;
+    public static String[] fishingRodBlacklist;
     public static String[] fishingEventRules;
 
     // Axolotl module
@@ -1830,6 +1845,7 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
     public static double worldTooltipsHoverRadiusHorizontal;
     public static double worldTooltipsHoverRadiusVertical;
     public static double worldTooltipsQueryPadding;
+    public static double worldTooltipsDirectHitPadding;
     public static int worldTooltipsBackgroundColor;
     public static int worldTooltipsOutlineColor;
 
@@ -2132,6 +2148,7 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
     public static boolean rpgInventoryLapisJewelryRepairsWeapons;
     public static boolean rpgInventoryExperimentalGloveRendering;
     public static boolean rpgInventoryDisableMoldRecipes;
+    public static int rpgInventoryMoldLootRarity;
     public static boolean rpgInventoryEnableInvisibilityCloak;
     public static float rpgInventoryBerserkerLowHealthThreshold25Percent;
     public static float rpgInventoryBerserkerLowHealthThreshold20Percent;
@@ -2163,10 +2180,10 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
     public static int rpgInventoryPaladinAbilityDurationSeconds;
     public static int rpgInventoryBeastmasterAbilityDurationSeconds;
     public static int rpgInventoryRogueAbilityDurationSeconds;
-    public static int hexxitGearTribalAbilityDurationSeconds;
-    public static int hexxitGearThiefAbilityDurationSeconds;
-    public static int hexxitGearScaleAbilityDurationSeconds;
-    public static int hexxitGearMagicianAbilityDurationSeconds;
+    public static int vortexGearTribalAbilityDurationSeconds;
+    public static int vortexGearThiefAbilityDurationSeconds;
+    public static int vortexGearScaleAbilityDurationSeconds;
+    public static int vortexGearMagicianAbilityDurationSeconds;
 
     /** Init-time lookup used while RPGInventory armor materials are created. */
     public static int rpgInventoryArmorProtection(String itemName, int fallback) {
@@ -2863,7 +2880,17 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 "DisableMoldRecipes",
                 RPG_INVENTORY_CATEGORY,
                 true,
-                "Disable RPGInventory mold/Hellforge accessory recipes by default. Set false to enable. Requires restart."
+                "Disable RPGInventory mold crafting recipes that use an iron block catalyst. "
+                        + "Hellforge accessory recipes remain available. Set false to enable. Requires restart."
+        );
+        rpgInventoryMoldLootRarity = config.getInt(
+                "MoldLootRarity",
+                RPG_INVENTORY_CATEGORY,
+                2,
+                0,
+                Integer.MAX_VALUE,
+                "Relative chest-loot weight for Ring, Amulet, and Gauntlet Molds. "
+                        + "Higher values are more common; 0 disables mold chest loot. Requires restart."
         );
         rpgInventoryHellforgeCatalystItems = config.getStringList(
                 "HellforgeCatalystItems",
@@ -2952,16 +2979,16 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                         "paladin1|220", "paladin2|320", "paladin3|300", "paladin4|260",
                         "rogue1|440", "rogue2|640", "rogue3|600", "rogue4|520",
                         "beast1|440", "beast2|640", "beast3|600", "beast4|520",
-                        "hexxitgear.tribal.helmet|363", "hexxitgear.tribal.chest|528",
-                        "hexxitgear.tribal.leggings|495", "hexxitgear.tribal.boots|429",
-                        "hexxitgear.thief.helmet|363", "hexxitgear.thief.chest|528",
-                        "hexxitgear.thief.leggings|495", "hexxitgear.thief.boots|429",
-                        "hexxitgear.scale.helmet|363", "hexxitgear.scale.chest|528",
-                        "hexxitgear.scale.leggings|495", "hexxitgear.scale.boots|429",
-                        "hexxitgear.magic.helmet|363", "hexxitgear.magic.chest|528",
-                        "hexxitgear.magic.leggings|495", "hexxitgear.magic.boots|429"
+                        "riftflux:tribalHelmet|363", "riftflux:tribalChest|528",
+                        "riftflux:tribalLeggings|495", "riftflux:tribalBoots|429",
+                        "riftflux:thiefHelmet|363", "riftflux:thiefChest|528",
+                        "riftflux:thiefLeggings|495", "riftflux:thiefBoots|429",
+                        "riftflux:scaleHelmet|363", "riftflux:scaleChest|528",
+                        "riftflux:scaleLeggings|495", "riftflux:scaleBoots|429",
+                        "riftflux:magicHelmet|363", "riftflux:magicChest|528",
+                        "riftflux:magicLeggings|495", "riftflux:magicBoots|429"
                 },
-                "RPGInventory equipment durability. Format: unlocalized-item-name|durability. 0 gives infinite durability. Requires restart."
+                "RPGInventory equipment durability. Format: item-id-or-alias|durability. Registry IDs use modid:item. 0 gives infinite durability. Requires restart."
         );
         rpgInventoryArmorProtection = config.getStringList(
                 "ArmorProtection",
@@ -2975,16 +3002,16 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                         "paladin1|4", "paladin2|7", "paladin3|2", "paladin4|1",
                         "rogue1|3", "rogue2|5", "rogue3|4", "rogue4|3",
                         "beast1|4", "beast2|5", "beast3|4", "beast4|3",
-                        "hexxitgear.tribal.helmet|3", "hexxitgear.tribal.chest|8",
-                        "hexxitgear.tribal.leggings|6", "hexxitgear.tribal.boots|3",
-                        "hexxitgear.thief.helmet|3", "hexxitgear.thief.chest|8",
-                        "hexxitgear.thief.leggings|6", "hexxitgear.thief.boots|3",
-                        "hexxitgear.scale.helmet|3", "hexxitgear.scale.chest|8",
-                        "hexxitgear.scale.leggings|6", "hexxitgear.scale.boots|3",
-                        "hexxitgear.magic.helmet|3", "hexxitgear.magic.chest|8",
-                        "hexxitgear.magic.leggings|6", "hexxitgear.magic.boots|3"
+                        "riftflux:tribalHelmet|3", "riftflux:tribalChest|8",
+                        "riftflux:tribalLeggings|6", "riftflux:tribalBoots|3",
+                        "riftflux:thiefHelmet|3", "riftflux:thiefChest|8",
+                        "riftflux:thiefLeggings|6", "riftflux:thiefBoots|3",
+                        "riftflux:scaleHelmet|3", "riftflux:scaleChest|8",
+                        "riftflux:scaleLeggings|6", "riftflux:scaleBoots|3",
+                        "riftflux:magicHelmet|3", "riftflux:magicChest|8",
+                        "riftflux:magicLeggings|6", "riftflux:magicBoots|3"
                 },
-                "Per-piece armor protection points. Format: unlocalized-item-name|points. 0 disables protection. Requires restart."
+                "Per-piece armor protection points. Format: item-id-or-alias|points. Registry IDs use modid:item. 0 disables protection. Requires restart."
         );
         rpgInventoryItemDamageAmounts = config.getStringList(
                 "ItemDamageAmounts",
@@ -3043,20 +3070,20 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 "RogueSetAbilityDurationSeconds", RPG_INVENTORY_CATEGORY, 5, 0, 3600,
                 "Cooldown duration after activating the Rogue set ability. 0 disables the cooldown."
         );
-        hexxitGearTribalAbilityDurationSeconds = config.getInt(
-                "HexxitGearTribalAbilityDurationSeconds", RPG_INVENTORY_CATEGORY, 10, 0, 3600,
+        vortexGearTribalAbilityDurationSeconds = config.getInt(
+                "VortexGearTribalAbilityDurationSeconds", RPG_INVENTORY_CATEGORY, 10, 0, 3600,
                 "How long the Tribal set ability remains active after activation."
         );
-        hexxitGearThiefAbilityDurationSeconds = config.getInt(
-                "HexxitGearThiefAbilityDurationSeconds", RPG_INVENTORY_CATEGORY, 10, 0, 3600,
+        vortexGearThiefAbilityDurationSeconds = config.getInt(
+                "VortexGearThiefAbilityDurationSeconds", RPG_INVENTORY_CATEGORY, 10, 0, 3600,
                 "How long the Thief set ability remains active after activation."
         );
-        hexxitGearScaleAbilityDurationSeconds = config.getInt(
-                "HexxitGearScaleAbilityDurationSeconds", RPG_INVENTORY_CATEGORY, 5, 0, 3600,
+        vortexGearScaleAbilityDurationSeconds = config.getInt(
+                "VortexGearScaleAbilityDurationSeconds", RPG_INVENTORY_CATEGORY, 5, 0, 3600,
                 "How long the Scale set ability remains active after activation."
         );
-        hexxitGearMagicianAbilityDurationSeconds = config.getInt(
-                "HexxitGearMagicianAbilityDurationSeconds", RPG_INVENTORY_CATEGORY, 10, 0, 3600,
+        vortexGearMagicianAbilityDurationSeconds = config.getInt(
+                "VortexGearMagicianAbilityDurationSeconds", RPG_INVENTORY_CATEGORY, 10, 0, 3600,
                 "How long the Magician set ability remains active after activation."
         );
         enableWolfArmourStorageModule = config.getBoolean(
@@ -3274,7 +3301,7 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 "OptimizeDragonAPIParticleRenderFastPaths",
                 "dragonapi",
                 true,
-                "If true, removes DragonAPI's per-particle frustum visibility gate so its particle renderer follows the same broad hot path vanilla uses. This avoids the extra culling overhead that can make DragonAPI particles slower than vanilla. Requires restart."
+                "If true, skips DragonAPI's extra per-particle frustum gate. Angelica's native particle culling remains enabled and continues to decide visibility for its own renderer. Requires restart."
         );
 
         optimizeChromatiCraftRenderEventFastPaths = config.getBoolean(
@@ -3814,6 +3841,13 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 "client",
                 true,
                 "If true, color the held-item name above the hotbar using the item's tooltip rarity color. Requires restart."
+        );
+
+        alwaysShowHeldItemTooltip = config.getBoolean(
+                "AlwaysShowHeldItemTooltip",
+                "client",
+                true,
+                "If true, keep the held-item tooltip visible for as long as the current hotbar slot contains an item. The vanilla held-item tooltip setting still disables it when turned off. Requires client restart."
         );
 
         enableFenceTextureModule = config.getBoolean(
@@ -4571,7 +4605,7 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 "WorldTooltipsExpandedSearch",
                 "client",
                 true,
-                "If true, world item tooltips use expanded entity hitboxes and hover radii. If false, they still use exact entity-ray targeting, but without radius expansion."
+                "If true, world item tooltips use expanded entity hitboxes and hover radii. If false, they use direct entity-ray targeting with WorldTooltipsDirectHitPadding."
         );
 
         double worldTooltipsQueryPaddingRaw = config.get(
@@ -4584,6 +4618,18 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 && !Double.isNaN(worldTooltipsQueryPaddingRaw)
                 && !Double.isInfinite(worldTooltipsQueryPaddingRaw)
                 ? worldTooltipsQueryPaddingRaw
+                : 0.25D;
+
+        double worldTooltipsDirectHitPaddingRaw = config.get(
+                "client",
+                "WorldTooltipsDirectHitPadding",
+                0.25D,
+                "Extra padding around dropped-item hitboxes when WorldTooltipsExpandedSearch is false. Does not change expanded-search behavior."
+        ).getDouble(0.25D);
+        worldTooltipsDirectHitPadding = worldTooltipsDirectHitPaddingRaw >= 0.0D
+                && !Double.isNaN(worldTooltipsDirectHitPaddingRaw)
+                && !Double.isInfinite(worldTooltipsDirectHitPaddingRaw)
+                ? worldTooltipsDirectHitPaddingRaw
                 : 0.25D;
 
         worldTooltipsHideModName = config.getBoolean(
@@ -4669,7 +4715,7 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 "EnableCelestialEventTextures",
                 "celestial",
                 true,
-                "If true, sun/moon textures can be swapped on random special event days."
+                "If true, the server can activate the configured sun/moon event textures. Fishing EventRules can target each exact selected texture."
         );
 
         celestialSunEventChance = config.getFloat(
@@ -4678,15 +4724,15 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 0.10F,
                 0.0F,
                 1.0F,
-                "Chance between 0.0 and 1.0 each day for the sun texture to use CelestialSunEventTexture."
+                "Chance between 0.0 and 1.0 each day for a configured sun event texture to be active."
         );
 
         celestialSunEventTextures = sanitizeCelestialTextureList(config.getStringList(
                 "CelestialSunEventTextures",
                 "celestial",
                 new String[]{"riftflux:textures/environment/sun_event.png"},
-                "List of candidate sun textures for event days. One is picked each event day.\n" +
-                        "Format per entry: namespace:path\n" +
+                "Candidate sun textures. One entry is selected deterministically for each event day.\n" +
+                        "Format: namespace:path. The exact selected string is the event identity used by fishing EventRules.\n" +
                         "If empty, falls back to CelestialSunEventTexture."
         ));
         config.getCategory("celestial")
@@ -4706,14 +4752,15 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 0.0F,
                 0.0F,
                 1.0F,
-                "Chance between 0.0 and 1.0 each day for the moon texture to use CelestialMoonEventTexture."
+                "Chance between 0.0 and 1.0 each day for a configured moon event texture to be active."
         );
 
         celestialMoonEventTextures = sanitizeCelestialTextureList(config.getStringList(
                 "CelestialMoonEventTextures",
                 "celestial",
                 new String[]{"riftflux:textures/environment/moon_event_phases.png"},
-                "List of candidate moon phase-sheet textures for event days. One is picked each event day.\n" +
+                "Candidate moon phase-sheet textures. One entry is selected deterministically for each event day.\n" +
+                        "Format: namespace:path. The exact selected string is the event identity used by fishing EventRules.\n" +
                         "Each texture must be a vanilla-style 4x2 phase sheet.\n" +
                         "A default tiled sheet based on the included moon event texture is provided.\n" +
                         "If empty, falls back to CelestialMoonEventTexture."
@@ -10253,9 +10300,8 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                         "riftflux:satchel=satchel",
                         "riftflux:pouch=pouch"
                 },
-                "Bauble slot types accepted by supported Rift Flux items. Format: item_id=slot_type,slot_type.\n" +
-                        "Known Baubles Expanded types include amulet, ring, belt, head, body, charm, cape, shield, quiver, gauntlet, earring, wings, universal, and RPGInventory gem_* types.\n" +
-                        "TerraArts artifacts use the same registry IDs and mapping, for example riftflux:wings=wings,accessories (terraarts:wings is also accepted).\n" +
+                "Bauble slot types accepted by configured Bauble items from any mod. Format: item_id=slot_type,slot_type.\n" +
+                        "Known Baubles Expanded types include amulet, ring, belt, head, body, charm, cape, shield, quiver, gauntlet, earring, wings, and universal.\n" +
                         "Example: riftflux:rucksack=wings,body. Leave the right side empty to disable Bauble equipping for that item. Requires restart."
         );
 
@@ -10523,29 +10569,46 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 "Enchanting-table power supplied by each book in a pile. Four books at the default equal one bookshelf."
         );
 
+        config.addCustomCategoryComment(
+                "fishing",
+                "RiftFlux Toontown-style fishing. The server owns shadows, casts, catches, durability, loot, event bonuses, and GUI retraction.\n" +
+                        "Player flow: hold a fishing rod near configured water or fluid, hold right-click to charge, release to cast, then keep the hook aligned with a shadow for AlignmentSeconds.\n" +
+                        "Normal defaults: 12 shadows, a 24-block horizontal search radius, a 24-block downward search depth, 0.6 seconds of alignment, and a 4-20 block cast range.\n" +
+                        "SearchVerticalRadius is downward depth from the player's head; SearchIntervalTicks limits expensive surface searches (60 ticks = 3 seconds by default).\n" +
+                        "SpotCount is the normal maximum number of shadows. EventRules can change that maximum and can add extra loot rolls.\n" +
+                        "LootPools use add for extra entries or strict/replace for a dimension/liquid-specific pool. Fluid selectors use Forge fluid IDs; block selectors remain supported.\n" +
+                        "LootPoolNames maps a pool ID to a language key. RodRules selects that pool, and its translated name is shown in the rod tooltip.\n" +
+                "RodRules can give each supported rod its own jellybean cost, cast range, selector speed, shadow radius, shadow count, loot mode, loot pool, maximum hook count, multi-hook cast threshold, multi-hook jellybean cost, secondary-hook range reduction, and hook texture. ItemFishingRod implementations are supported by default; BlacklistedRods wins and leaves those rods vanilla/native."
+        );
         enableFishingModule = config.getBoolean(
                 "Enabled",
                 "fishing",
                 true,
                 "Enable RiftFlux's Toontown-style fishing module. Requires restart."
         );
+        fishingRequireJellybeans = config.getBoolean(
+                "RequireJellybeansForFishing",
+                "fishing",
+                true,
+                "Server-side authority: if true, supported rods require their configured Jellybeans cost to cast. If false, rods cast without consuming or checking Jellybeans and the client hides the Jellybeans Required tooltip line. Requires restart."
+        );
         fishingHideFromNEI = config.getBoolean(
                 "HideFromNEI",
                 "fishing",
                 true,
-                "Hide all RiftFlux fishing fish variants from NotEnoughItems."
+                "If true, hide every RiftFlux fishing fish variant from NotEnoughItems. This only affects NEI display."
         );
         fishingRetractOnGuiOpen = config.getBoolean(
                 "RetractOnGuiOpen",
                 "fishing",
                 true,
-                "Server-side authority: retract the fishing hook when any inventory or other GUI opens."
+                "Server-side authority: if true, opening an inventory or any other GUI retracts the live fishing hook. It does not remove nearby shadows."
         );
         fishingRemoveShadowOnCatch = config.getBoolean(
                 "RemoveShadowOnCatch",
                 "fishing",
                 true,
-                "Server-side authority: remove a dark fish shadow after it awards a catch."
+                "Server-side authority: if true, a caught shadow may be removed according to ShadowDisappearChancePercent. If false, the chance setting is ignored."
         );
         fishingShadowDisappearChancePercent = config.getFloat(
                 "ShadowDisappearChancePercent",
@@ -10553,7 +10616,7 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 33.0F,
                 0.0F,
                 100.0F,
-                "Server-side authority: chance for a dark fish shadow to disappear after it awards a catch when RemoveShadowOnCatch is enabled."
+                "Server-side authority: percentage chance for a caught shadow to disappear when RemoveShadowOnCatch is true. A replacement shadow is spawned when possible."
         );
         fishingAlignmentSeconds = config.getFloat(
                 "AlignmentSeconds",
@@ -10561,7 +10624,7 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 0.6F,
                 0.05F,
                 30.0F,
-                "Seconds the vanilla hook must remain aligned with a dark fish shadow before a catch is awarded."
+                "Seconds the vanilla hook must remain inside ShadowHitRadius of one shadow before a catch is awarded. Default 0.6 seconds."
         );
         fishingVanillaLootChancePercent = config.getFloat(
                 "VanillaLootChancePercent",
@@ -10569,7 +10632,7 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 30.0F,
                 0.0F,
                 100.0F,
-                "Chance for an aligned cast to use Forge's vanilla/modded fishing loot table instead of a Toontown fish."
+                "Fallback chance per reward roll to use Forge's vanilla fishing table, including loot registered by other mods, instead of the normal RiftFlux fish catalog. Strict LootPools override this fallback."
         );
         fishingCastMinimumRange = config.getFloat(
                 "CastMinimumRange",
@@ -10577,7 +10640,7 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 4.0F,
                 1.0F,
                 64.0F,
-                "Range in blocks at the close end of the charge-cast bar."
+                "Hook range in blocks at the close/green end of the charge-cast bar."
         );
         fishingCastMaximumRange = config.getFloat(
                 "CastMaximumRange",
@@ -10585,7 +10648,7 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 20.0F,
                 1.0F,
                 128.0F,
-                "Range in blocks at the far end of the charge-cast bar."
+                "Hook range in blocks at the far/red end of the charge-cast bar."
         );
         fishingCastChargeTicks = config.getInt(
                 "CastChargeTicks",
@@ -10593,7 +10656,7 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 20,
                 1,
                 100,
-                "Ticks for the charge indicator to travel from a close cast to a far cast."
+                "Ticks for the selector to travel one way across the charge bar. The selector then travels back and repeats while right-click is held."
         );
         fishingSpotCount = config.getInt(
                 "SpotCount",
@@ -10601,23 +10664,31 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 12,
                 1,
                 64,
-                "Number of dark fish shadows shown around the player while holding a fishing rod."
+                "Base maximum number of shadows around each rod user during normal conditions. EventRules can replace this maximum for a matching event. Default normal-day value: 12."
         );
         fishingSearchRadius = config.getInt(
                 "SearchRadius",
                 "fishing",
-                48,
+                24,
                 1,
                 Integer.MAX_VALUE,
-                "Horizontal radius around the player in which visible fish shadows can spawn. The server's view distance in blocks is the effective maximum."
+                "Horizontal radius in blocks. Shadows may roam anywhere in this radius; when they leave it, the server despawns them and clients fade them out. The server view distance is the effective maximum. Default: 24."
         );
         fishingSearchVerticalRadius = config.getInt(
                 "SearchVerticalRadius",
                 "fishing",
-                4,
+                24,
                 1,
                 32,
-                "Vertical radius around the player searched for configured fishable water surfaces."
+                "Maximum depth in blocks searched downward from the player's head for a fishable surface. No blocks above the player's head are searched. Default: 24."
+        );
+        fishingSearchIntervalTicks = config.getInt(
+                "SearchIntervalTicks",
+                "fishing",
+                60,
+                1,
+                1200,
+                "Minimum delay between expensive server-side searches for fishable surfaces while a rod is held. The initial search is immediate; refills, movement refreshes, and no-water retries wait this many ticks. 20 ticks = 1 second. Default: 60 (3 seconds)."
         );
         fishingSpotMovementSpeed = config.getFloat(
                 "SpotMovementSpeed",
@@ -10625,7 +10696,7 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 0.12F,
                 0.0F,
                 2.0F,
-                "Base horizontal movement speed in blocks per tick for roaming dark spots."
+                "Base horizontal movement speed in blocks per tick for roaming shadows. Shadows move smoothly between server-selected water targets."
         );
         fishingSpotPauseMinimumTicks = config.getInt(
                 "SpotPauseMinimumTicks",
@@ -10633,7 +10704,7 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 20,
                 0,
                 1200,
-                "Minimum ticks a roaming dark spot pauses at a destination. 20 ticks = 1 second."
+                "Minimum pause at a movement destination. 20 ticks = 1 second. This creates the still moments between smooth movements."
         );
         fishingSpotPauseMaximumTicks = config.getInt(
                 "SpotPauseMaximumTicks",
@@ -10641,7 +10712,7 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 100,
                 0,
                 1200,
-                "Maximum ticks a roaming dark spot pauses at a destination. 20 ticks = 1 second."
+                "Maximum pause at a movement destination. 20 ticks = 1 second. A random pause between the minimum and maximum is chosen per movement."
         );
         fishingShadowHitRadius = config.getFloat(
                 "ShadowHitRadius",
@@ -10649,37 +10720,55 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 0.9F,
                 0.1F,
                 4.0F,
-                "Maximum distance between the vanilla hook and a dark fish shadow for alignment."
+                "Maximum distance in blocks between the hook and a shadow for alignment. Lower values require more accurate casts."
         );
         fishingWaterBlocks = config.getStringList(
                 "WaterBlocks",
                 "fishing",
                 DEFAULT_FISHING_WATER_BLOCKS,
-                "Configured fishable blocks. Use block IDs such as minecraft:water or modid:block@metadata."
+                "Fishable liquids. One entry can be a block ID such as minecraft:water or modid:block@metadata, or a Forge fluid selector such as fluid:water or fluid:modid:oil. Fluid selectors match the registered Forge Fluid identity. Vanilla flowing water (flowing_water and non-source water metadata) is never fishable."
         );
         fishingFish = config.getStringList(
                 "Fish",
                 "fishing",
                 DEFAULT_FISHING_FISH,
-                "Fish definitions use id|display name|rarity|weight. Fourth field is optional exact loot weight; omitted uses the fish rarity's RarityWeights entry. Weight 0 disables that fish."
+                "Fish catalog entries use id|rarity|weight. Names are translated in en_US.lang, not here. Weight belongs to that individual fish; weight 0 disables it. RiftFlux also creates the alternate sprite variant internally with the same displayed name."
         );
-        fishingRarityWeights = config.getStringList(
-                "RarityWeights",
+        fishingRarityColors = config.getStringList(
+                "RarityColors",
                 "fishing",
-                DEFAULT_FISHING_RARITY_WEIGHTS,
-                "Fallback fish rarity weights use rarity|weight. Higher weight means more common. Fish entries with an explicit fourth weight field ignore this table."
+                DEFAULT_FISHING_RARITY_COLORS,
+                "Fish tooltip/name colors use rarity|Minecraft color name. Rarity itself is written on each Fish row. Default groups: common white, uncommon light green (Minecraft green), rare blue, exquisite gold, legendary red."
         );
         fishingLootPools = config.getStringList(
                 "LootPools",
                 "fishing",
                 DEFAULT_FISHING_LOOT_POOLS,
-                "Optional loot pools use dimension|liquid|type|value|weight|min count|max count for legacy strict entries, or mode|dimension|liquid|type|value|weight|min count|max count. mode add combines matching entries with the normal fish/vanilla pool; strict or replace uses only the most-specific matching entries. Use * for any dimension or liquid; type is fish, item, or vanilla."
+                "Optional named loot pools. Preferred format: poolId|mode|dimension|liquid|type|value|weight|min count|max count. poolId must match a LootPoolNames ID. mode add appends entries to that pool's normal fish/vanilla pool; mode strict, replace, or override makes that pool use only the most-specific matching strict entries. Legacy rows without poolId remain in the standard pool: mode|dimension|liquid|type|value|weight|min count|max count, or dimension|liquid|type|value|weight|min count|max count. Use * for any dimension/liquid. Liquid is a block ID[@metadata] or fluid:<Forge fluid id>. type is fish, item, or vanilla. Counts are item stack counts, not fish size or ounces. Examples: exquisite|add|0|fluid:water|fish|dog_fish|5|1|1 and dream|strict|7|fluid:oil|item|minecraft:coal|1|1|1."
+        );
+        fishingLootPoolNames = config.getStringList(
+                "LootPoolNames",
+                "fishing",
+                DEFAULT_FISHING_LOOT_POOL_NAMES,
+                "Named pool display entries use poolId|language key. The language key is resolved from the lang file, so the displayed text can be edited without changing RodRules. Example: exquisite|riftflux.fishing.pool.exquisite. Every pool selected by a rod should have a name entry."
+        );
+        fishingRodRules = config.getStringList(
+                "RodRules",
+                "fishing",
+                DEFAULT_FISHING_ROD_RULES,
+                "Per-rod settings use item|jellybeans|min cast|max cast|selector ticks|shadow radius|shadow count|loot mode|loot pool|max hooks|multi-hook threshold|multi-hook jellybeans|secondary range reduction percent|hook texture. Threshold is normalized 0.0-1.0: 0.75 means the cast must release at 75% or farther into the red half. A rod below its threshold casts one hook and uses the normal jellybean cost; at/above it, it casts max hooks and uses the multi-hook jellybean cost. The secondary range reduction applies equally to each extra hook (15 means every extra hook is 15% shorter than the main hook). Hook texture is a client resource location such as riftflux:textures/entity/fishing_hook_jellybean.png; global, default, or empty keeps vanilla's hook texture. Example: riftflux:jellybean_lace|1|global|global|global|global|global|global|global|2|0.75|1|15|riftflux:textures/entity/fishing_hook_jellybean.png. The default * row applies to every ItemFishingRod, including vanilla, and global values can be kept with the word global. Jellybeans accepts a fixed count (1) or a multiplier such as x2. loot mode is mixed, catalog, or forge. The loot pool must match a LootPoolNames ID. Explicit rows can opt in compatible non-vanilla rods; standard rods must expose a normal EntityFishHook."
+        );
+        fishingRodBlacklist = config.getStringList(
+                "BlacklistedRods",
+                "fishing",
+                DEFAULT_FISHING_ROD_BLACKLIST,
+                "Registry IDs of rods that must keep their original mod behavior and never use RiftFlux fishing. Use * to disable RiftFlux fishing for every rod. The blacklist wins over RodRules."
         );
         fishingEventRules = config.getStringList(
                 "EventRules",
                 "fishing",
                 DEFAULT_FISHING_EVENT_RULES,
-                "Event rules use event|loot multiplier|maximum shadow count. Use -1 for the base SpotCount. Events include normal, day, night, rain, thunder, weather, fog, mist, day_fog, night_fog, day_mist, night_mist, sun_event, and moon_event; matching multipliers stack and the highest matching shadow count wins."
+                "Event rules use event|loot multiplier|maximum shadows. Use -1 for the base SpotCount. A multiplier of 2.0 gives two reward rolls per catch; 3.0 gives three. A positive maximum replaces SpotCount for that event. Supported conditions: normal, day, night, rain, thunder, weather, fog, mist, day_fog, night_fog, day_mist, night_mist, sun_event, and moon_event. Conditions can stack: matching multipliers multiply together, while the highest matching shadow maximum wins. Target a specific sun/moon texture with sun_event|namespace:path|multiplier|max shadows or moon_event|namespace:path|multiplier|max shadows. The path must exactly match the corresponding celestial texture list. Example: sun_event|riftflux:textures/environment/sun_event.png|2.0|16."
         );
 
         enableAxolotlModule = config.getBoolean(

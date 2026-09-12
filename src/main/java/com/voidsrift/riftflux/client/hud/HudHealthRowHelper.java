@@ -54,7 +54,8 @@ public final class HudHealthRowHelper {
                     double currentBase = maxHealthAttribute.getBaseValue();
                     boolean clientHeartStateReady = properties.hasReceivedClientHeartSync();
                     boolean attributeStillVanilla = Math.abs(currentBase - 20.0D) < 0.01D;
-                    if (clientHeartStateReady || attributeStillVanilla) {
+                    if (!properties.hasManagedHealthModifier()
+                            && (clientHeartStateReady || attributeStillVanilla)) {
                         double configuredBase = properties.getMaxHearts() * 4.0D;
                         maxHealth = configuredBase + (maxHealth - currentBase);
                     }

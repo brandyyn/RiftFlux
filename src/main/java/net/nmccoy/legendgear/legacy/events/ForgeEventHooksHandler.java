@@ -178,7 +178,7 @@ public class ForgeEventHooksHandler {
             return;
         }
 
-        if (this.findNonemptyQuiver(event.entityPlayer, LegendGear.quiver) != null) {
+        if (Quiver.findNonemptyQuiverForVanillaBow(event.entityPlayer) != null) {
             event.entityPlayer.setItemInUse(event.result, Items.bow.getMaxItemUseDuration(event.result));
             event.setCanceled(true);
         }
@@ -460,7 +460,7 @@ public class ForgeEventHooksHandler {
             return;
         }
 
-        ItemStack quiver = Quiver.findNonemptyQuiver(event.entityPlayer);
+        ItemStack quiver = Quiver.findNonemptyQuiverForVanillaBow(event.entityPlayer);
         if (quiver == null) {
             return;
         }

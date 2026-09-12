@@ -31,11 +31,13 @@ import com.voidsrift.riftflux.asgardshield.AsgardShieldHud;
 import com.voidsrift.riftflux.client.hud.HudHealthRowHelper;
 import com.voidsrift.riftflux.client.ScaledResolutionCache;
 import com.voidsrift.riftflux.legendgear.LegendGearClientState;
+import com.voidsrift.riftflux.mixin.accessor.GuiIngameHighlightAccessor;
 import net.nmccoy.legendgear.PlayerStarstatsExtension;
 
 public class RenderHandler {
     private static final ResourceLocation WIDGITS = new ResourceLocation("textures/gui/widgets.png");
     private static final ResourceLocation RIFT_SELECTOR = new ResourceLocation("riftflux:textures/gui/riftselector.png");
+    private static final int ALWAYS_SHOW_HELD_ITEM_TOOLTIP_TICKS = 10;
     private static final int SELECTOR_Y_OFFSET = 1;
     private static final int BATTLEGEAR_SLOT_MIN = 150;
     private static final int BATTLEGEAR_SLOT_MAX = 156;
@@ -44,8 +46,6 @@ public class RenderHandler {
     private boolean recievedPost = true;
 
     private static boolean battlegearOverlayErrorLogged;
-    private static boolean toolHighlightTicksFieldChecked;
-    private static Field toolHighlightTicksField;
     private static boolean overlayMessageTicksFieldChecked;
     private static Field overlayMessageTicksField;
     private static boolean overlayMessageFieldChecked;
@@ -605,9 +605,9 @@ public class RenderHandler {
         }
 
         EntityPlayer player = mc.thePlayer;
-        if (player.capabilities != null && player.capabilities.isCreativeMode) {
-            return 0;
-        }
+        // Keep the tooltip/cast-bar anchor identical in every game mode. Creative
+        // used to bypass this layout entirely, which made the cast bar jump when
+        // switching between creative and survival.
 
         ScaledResolution res = ScaledResolutionCache.get(mc);
         int screenHeight = res.getScaledHeight();
@@ -873,20 +873,25 @@ public class RenderHandler {
             return 0;
         }
 
-        if (!toolHighlightTicksFieldChecked) {
-            toolHighlightTicksFieldChecked = true;
-            toolHighlightTicksField = findField(mc.ingameGUI.getClass(), "field_92017_k", "remainingHighlightTicks");
-        }
-
-        if (toolHighlightTicksField == null) {
+        if (!(mc.ingameGUI instanceof GuiIngameHighlightAccessor)) {
             return 0;
         }
 
-        try {
-            return toolHighlightTicksField.getInt(mc.ingameGUI);
-        } catch (Exception ignored) {
-            return 0;
+        GuiIngameHighlightAccessor highlight = (GuiIngameHighlightAccessor) mc.ingameGUI;
+        if (ModConfig.alwaysShowHeldItemTooltip
+                && mc.gameSettings != null
+                && mc.gameSettings.heldItemTooltips
+                && mc.thePlayer != null) {
+            ItemStack heldItem = mc.thePlayer.getHeldItem();
+            highlight.riftflux$setHighlightingItemStack(heldItem);
+            // GuiIngameForge derives tooltip opacity from this timer
+            // (remainingTicks * 256 / 10). One tick makes the tooltip
+            // effectively invisible, so refresh a full-opacity window.
+            highlight.riftflux$setRemainingHighlightTicks(
+                    heldItem == null ? 0 : ALWAYS_SHOW_HELD_ITEM_TOOLTIP_TICKS
+            );
         }
+        return Math.max(0, highlight.riftflux$getRemainingHighlightTicks());
     }
 
     private static Field findField(Class<?> type, String... names) {

@@ -195,7 +195,7 @@ implements ISidedInventory {
     }
 
     public String getInvName() {
-        return "Chest";
+        return "container.terraarts.chest";
     }
 
     public boolean onPlaced() {

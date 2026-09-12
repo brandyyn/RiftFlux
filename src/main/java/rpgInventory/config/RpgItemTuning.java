@@ -6,6 +6,7 @@ import addonDread.RpgDreadAddon;
 import addonMasters.RpgMastersAddon;
 import com.voidsrift.riftflux.ModConfig;
 import com.voidsrift.riftflux.vortex.hexxitgear.item.HexxitGearItems;
+import com.voidsrift.riftflux.vortex.hexxitgear.item.ItemHexxitArmor;
 import cpw.mods.fml.common.FMLLog;
 import it.unimi.dsi.fastutil.objects.Object2DoubleOpenHashMap;
 import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
@@ -83,6 +84,12 @@ public final class RpgItemTuning {
     }
 
     private static String alias(Item item) {
+        if (item instanceof ItemHexxitArmor) {
+            String registryName = Item.itemRegistry.getNameForObject(item);
+            if (registryName != null) {
+                return registryName;
+            }
+        }
         String name = item.getUnlocalizedName();
         return name.startsWith("item.") ? name.substring(5) : name;
     }

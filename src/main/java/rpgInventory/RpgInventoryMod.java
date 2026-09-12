@@ -50,12 +50,12 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.util.WeightedRandomChestContent;
 import net.minecraftforge.common.ChestGenHooks;
 import net.minecraftforge.common.MinecraftForge;
+import com.voidsrift.riftflux.ModConfig;
 import rpgInventory.ToLoad;
 import rpgInventory.accessory.AccessoryRegistry;
 import rpgInventory.config.RpgConfig;
 import rpgInventory.gui.RpgInventoryTab;
 import rpgInventory.gui.rpginv.PlayerRpgInventory;
-import rpgInventory.handlers.MouseHandler;
 import rpgInventory.handlers.PlayerTracker;
 import rpgInventory.handlers.RPGEventHooks;
 import rpgInventory.handlers.ServerTickHandler;
@@ -391,17 +391,17 @@ public class RpgInventoryMod {
         developers.add("artix_all_mighty");
         developers.add("rich1051414");
         proxy.registerRenderInformation();
-        this.addChestLoot(new ItemStack(colmold), 1, 1, 15, "Necklace Mold");
-        this.addChestLoot(new ItemStack(ringmold), 1, 1, 15, "Ring Mold");
-        this.addChestLoot(new ItemStack(wantmold), 1, 1, 15, "Gloves Mold");
+        if (ModConfig.rpgInventoryMoldLootRarity > 0) {
+            int moldLootRarity = ModConfig.rpgInventoryMoldLootRarity;
+            this.addChestLoot(new ItemStack(colmold), 1, 1, moldLootRarity, "Amulet Mold");
+            this.addChestLoot(new ItemStack(ringmold), 1, 1, moldLootRarity, "Ring Mold");
+            this.addChestLoot(new ItemStack(wantmold), 1, 1, moldLootRarity, "Gauntlet Mold");
+        }
         this.addChestLoot(new ItemStack(Items.gold_ingot), 1, 3, 15, "More Golden Ingots");
         this.addChestLoot(new ItemStack(Blocks.gold_block), 1, 1, 8, "Golden Blocks");
         MinecraftForge.EVENT_BUS.register((Object)new RPGEventHooks());
         FMLCommonHandler.instance().bus().register((Object)new PlayerTracker());
         FMLCommonHandler.instance().bus().register((Object)new ServerTickHandler());
-        if (FMLCommonHandler.instance().getSide().isClient()) {
-            FMLCommonHandler.instance().bus().register((Object)new MouseHandler());
-        }
         ClientProxy.renderHandler();
     }
 

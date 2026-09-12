@@ -104,6 +104,32 @@ public class ZEventHandler {
     }
 
     @SubscribeEvent
+    public void onPlayerLoggedIn(cpw.mods.fml.common.gameevent.PlayerEvent.PlayerLoggedInEvent event) {
+        if (!Config.HEARTS_ENABLED || event == null || event.player == null) {
+            return;
+        }
+        ExtendedPlayerProperties props = ExtendedPlayerProperties.get(event.player);
+        if (props == null) {
+            ExtendedPlayerProperties.register(event.player);
+            props = ExtendedPlayerProperties.get(event.player);
+        }
+        if (props != null) {
+            props.refreshHealth();
+        }
+    }
+
+    @SubscribeEvent
+    public void onPlayerChangedDimension(cpw.mods.fml.common.gameevent.PlayerEvent.PlayerChangedDimensionEvent event) {
+        if (!Config.HEARTS_ENABLED || event == null || event.player == null) {
+            return;
+        }
+        ExtendedPlayerProperties props = ExtendedPlayerProperties.get(event.player);
+        if (props != null) {
+            props.refreshHealth();
+        }
+    }
+
+    @SubscribeEvent
     public void onPlayerClone(PlayerEvent.Clone event) {
         if (!Config.HEARTS_ENABLED) {
             return;

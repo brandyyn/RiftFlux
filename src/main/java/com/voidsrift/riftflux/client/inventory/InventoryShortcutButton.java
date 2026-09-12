@@ -61,7 +61,8 @@ final class InventoryShortcutButton extends GuiButton {
         this.drawIcon();
 
         if (hovered) {
-            GL11.glColor4f(1.0F, 1.0F, 1.0F, 0.25F);
+            GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE);
+            GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
             this.drawIcon();
         }
         GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);

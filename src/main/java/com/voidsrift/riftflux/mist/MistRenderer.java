@@ -4,6 +4,7 @@ import com.voidsrift.riftflux.client.sky.CelestialFogEventClientState;
 import com.voidsrift.riftflux.client.sky.FogStateCompat;
 import com.voidsrift.riftflux.mixin.accessor.MinecraftAccessor;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
+import java.nio.ByteBuffer;
 import java.nio.FloatBuffer;
 import net.minecraft.block.material.Material;
 import net.minecraft.client.Minecraft;
@@ -17,7 +18,9 @@ import net.minecraft.potion.Potion;
 import net.minecraft.util.MathHelper;
 import net.minecraftforge.client.event.RenderWorldLastEvent;
 import net.minecraftforge.event.world.WorldEvent;
+import net.geckominecraft.client.renderer.GlStateManager;
 import org.lwjgl.opengl.GL11;
+import org.lwjgl.opengl.GL12;
 import org.lwjgl.opengl.GL13;
 import org.lwjgl.opengl.GL14;
 import org.lwjgl.opengl.GL20;
@@ -29,8 +32,38 @@ public final class MistRenderer implements IResourceManagerReloadListener {
     private static final float LAYER_RANGE = 4.0F / PLANE_COUNT;
     private static final float COLOR_RANGE = 0.65F / PLANE_COUNT;
     private static final float PLANE_ALPHA = Math.min(1.0F, 5.0F / PLANE_COUNT);
+    private static final float TOP_TRANSITION_ENTER_FADE_DEPTH = 1.7F;
+    private static final float TOP_TRANSITION_HANDOFF_DEPTH = 4.0F;
+    // Keep the established upward exit ramp above the handoff: the screen remains white
+    // through the ceiling boundary, then fades clear over the final two blocks above it.
+    private static final float TOP_TRANSITION_EXIT_FADE_DEPTH = 2.0F;
+    private static final int CLIENT_ALL_ATTRIB_BITS = -1;
+    private static final int[] TEXTURE_ENV_PARAMS = new int[] {
+            GL11.GL_TEXTURE_ENV_MODE,
+            GL13.GL_COMBINE_RGB,
+            GL13.GL_COMBINE_ALPHA,
+            GL13.GL_SOURCE0_RGB,
+            GL13.GL_SOURCE1_RGB,
+            GL13.GL_SOURCE2_RGB,
+            GL13.GL_SOURCE0_ALPHA,
+            GL13.GL_SOURCE1_ALPHA,
+            GL13.GL_SOURCE2_ALPHA,
+            GL13.GL_OPERAND0_RGB,
+            GL13.GL_OPERAND1_RGB,
+            GL13.GL_OPERAND2_RGB,
+            GL13.GL_OPERAND0_ALPHA,
+            GL13.GL_OPERAND1_ALPHA,
+            GL13.GL_OPERAND2_ALPHA,
+            GL13.GL_RGB_SCALE,
+            GL11.GL_ALPHA_SCALE
+    };
     private static final FloatBuffer FOG_COLOR_BUFFER = BufferUtils.createFloatBuffer(4);
+    private static final ByteBuffer COLOR_MASK_BUFFER = BufferUtils.createByteBuffer(4);
     private static final MistAppearance appearance = new MistAppearance();
+    private static WorldClient transitionWorld;
+    private static double transitionEyeY = Double.NaN;
+    private static boolean topTransitionEntering;
+    private static boolean topTransitionDirectionKnown;
     private final MistShader shader = new MistShader();
     private final MistLightTexture lightTexture = new MistLightTexture();
 
@@ -44,7 +77,9 @@ public final class MistRenderer implements IResourceManagerReloadListener {
     public static float density(WorldClient world, EntityLivingBase view, float partialTicks) {
         if (!active(world, view)) return 0;
         appearance.update(world, view, renderPartialTicks(partialTicks));
-        return appearance.density;
+        // Keep vanilla sky rendering above the visible ceiling; the top-entry cover below
+        // handles the fixed four-block transition once the camera crosses into the mist.
+        return appearance.depth > 4.0F ? appearance.density : 0.0F;
     }
 
     public static boolean applyFog(WorldClient world, EntityLivingBase view, float partialTicks) {
@@ -67,6 +102,163 @@ public final class MistRenderer implements IResourceManagerReloadListener {
                 .put(1.0F)
                 .flip();
         FogStateCompat.fog(GL11.GL_FOG_COLOR, FOG_COLOR_BUFFER);
+    }
+
+    /** Track camera direction only to choose the top-entry presentation; geometry stays world-pinned. */
+    private static void updateTopTransitionDirection(WorldClient world, EntityLivingBase view,
+            float partialTicks) {
+        double eyeY = view.lastTickPosY + (view.posY - view.lastTickPosY) * partialTicks + view.getEyeHeight();
+        if (transitionWorld != world || Double.isNaN(transitionEyeY)) {
+            transitionWorld = world;
+            transitionEyeY = eyeY;
+            topTransitionEntering = false;
+            topTransitionDirectionKnown = false;
+            return;
+        }
+        if (eyeY < transitionEyeY - 0.0005D) {
+            topTransitionEntering = true;
+            topTransitionDirectionKnown = true;
+        } else if (eyeY > transitionEyeY + 0.0005D) {
+            topTransitionEntering = false;
+            topTransitionDirectionKnown = true;
+        }
+        transitionEyeY = eyeY;
+    }
+
+    private static void resetTopTransitionDirection() {
+        transitionWorld = null;
+        transitionEyeY = Double.NaN;
+        topTransitionEntering = false;
+        topTransitionDirectionKnown = false;
+    }
+
+    /**
+     * Raw Tessellator calls bypass Angelica's cached GlStateManager values. Synchronize those
+     * caches with the restored driver state before the hand/HUD renderer runs.
+     */
+    private static void synchronizeCachedRenderState(int activeTextureUnit, int clientActiveTexture) {
+        syncBooleanState(GL11.GL_ALPHA_TEST, GL11.glIsEnabled(GL11.GL_ALPHA_TEST));
+        GlStateManager.alphaFunc(GL11.glGetInteger(GL11.GL_ALPHA_TEST_FUNC),
+                GL11.glGetFloat(GL11.GL_ALPHA_TEST_REF));
+        syncBooleanState(GL11.GL_DEPTH_TEST, GL11.glIsEnabled(GL11.GL_DEPTH_TEST));
+        GlStateManager.depthFunc(GL11.glGetInteger(GL11.GL_DEPTH_FUNC));
+        GlStateManager.depthMask(GL11.glGetBoolean(GL11.GL_DEPTH_WRITEMASK));
+        syncBooleanState(GL11.GL_BLEND, GL11.glIsEnabled(GL11.GL_BLEND));
+        GlStateManager.glBlendEquation(GL11.glGetInteger(GL14.GL_BLEND_EQUATION));
+        GlStateManager.tryBlendFuncSeparate(
+                GL11.glGetInteger(GL14.GL_BLEND_SRC_RGB),
+                GL11.glGetInteger(GL14.GL_BLEND_DST_RGB),
+                GL11.glGetInteger(GL14.GL_BLEND_SRC_ALPHA),
+                GL11.glGetInteger(GL14.GL_BLEND_DST_ALPHA));
+        syncBooleanState(GL11.GL_CULL_FACE, GL11.glIsEnabled(GL11.GL_CULL_FACE));
+        syncBooleanState(GL11.GL_LIGHTING, GL11.glIsEnabled(GL11.GL_LIGHTING));
+        syncBooleanState(GL11.GL_COLOR_MATERIAL, GL11.glIsEnabled(GL11.GL_COLOR_MATERIAL));
+        syncBooleanState(GL12.GL_RESCALE_NORMAL, GL11.glIsEnabled(GL12.GL_RESCALE_NORMAL));
+        syncBooleanState(GL11.GL_NORMALIZE, GL11.glIsEnabled(GL11.GL_NORMALIZE));
+        syncBooleanState(GL11.GL_POLYGON_OFFSET_FILL, GL11.glIsEnabled(GL11.GL_POLYGON_OFFSET_FILL));
+        float polygonOffsetFactor = GL11.glGetFloat(GL11.GL_POLYGON_OFFSET_FACTOR);
+        float polygonOffsetUnits = GL11.glGetFloat(GL11.GL_POLYGON_OFFSET_UNITS);
+        GL11.glPolygonOffset(polygonOffsetFactor, polygonOffsetUnits);
+        GlStateManager.doPolygonOffset(polygonOffsetFactor, polygonOffsetUnits);
+        syncBooleanState(GL11.GL_COLOR_LOGIC_OP, GL11.glIsEnabled(GL11.GL_COLOR_LOGIC_OP));
+        int shadeModel = GL11.glGetInteger(GL11.GL_SHADE_MODEL);
+        GL11.glShadeModel(shadeModel);
+        GlStateManager.shadeModel(shadeModel);
+        COLOR_MASK_BUFFER.clear();
+        GL11.glGetBoolean(GL11.GL_COLOR_WRITEMASK, COLOR_MASK_BUFFER);
+        boolean colorMaskRed = COLOR_MASK_BUFFER.get(0) != 0;
+        boolean colorMaskGreen = COLOR_MASK_BUFFER.get(1) != 0;
+        boolean colorMaskBlue = COLOR_MASK_BUFFER.get(2) != 0;
+        boolean colorMaskAlpha = COLOR_MASK_BUFFER.get(3) != 0;
+        GL11.glColorMask(colorMaskRed, colorMaskGreen, colorMaskBlue, colorMaskAlpha);
+        GlStateManager.colorMask(colorMaskRed, colorMaskGreen, colorMaskBlue, colorMaskAlpha);
+        syncBooleanState(GL11.GL_FOG, GL11.glIsEnabled(GL11.GL_FOG));
+
+        syncTextureUnit(OpenGlHelper.defaultTexUnit);
+        syncTextureUnit(OpenGlHelper.lightmapTexUnit);
+        OpenGlHelper.setActiveTexture(activeTextureUnit);
+        GlStateManager.setActiveTexture(activeTextureUnit);
+
+        syncClientTextureArrays(OpenGlHelper.defaultTexUnit);
+        syncClientTextureArrays(OpenGlHelper.lightmapTexUnit);
+        OpenGlHelper.setClientActiveTexture(clientActiveTexture);
+
+        // HUD and GUI draws use the fixed-function current color; never leave the mist alpha
+        // in the cached value even if a driver ignores the attribute stack's current-color bit.
+        GlStateManager.resetColor();
+        GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
+        GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
+    }
+
+    private static void syncTextureUnit(int textureUnit) {
+        OpenGlHelper.setActiveTexture(textureUnit);
+        GlStateManager.setActiveTexture(textureUnit);
+        syncBooleanState(GL11.GL_TEXTURE_2D, GL11.glIsEnabled(GL11.GL_TEXTURE_2D));
+        GlStateManager.bindTexture(GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D));
+        for (int i = 0; i < TEXTURE_ENV_PARAMS.length; i++) {
+            int parameter = TEXTURE_ENV_PARAMS[i];
+            int value = GL11.glGetTexEnvi(GL11.GL_TEXTURE_ENV, parameter);
+            GL11.glTexEnvi(GL11.GL_TEXTURE_ENV, parameter, value);
+            GlStateManager.glTexEnvi(GL11.GL_TEXTURE_ENV, parameter, value);
+        }
+    }
+
+    private static void syncClientTextureArrays(int textureUnit) {
+        OpenGlHelper.setClientActiveTexture(textureUnit);
+        syncClientArray(GL11.GL_TEXTURE_COORD_ARRAY);
+        if (textureUnit == OpenGlHelper.defaultTexUnit) {
+            syncClientArray(GL11.GL_VERTEX_ARRAY);
+            syncClientArray(GL11.GL_NORMAL_ARRAY);
+            syncClientArray(GL11.GL_COLOR_ARRAY);
+        }
+    }
+
+    private static void syncClientArray(int array) {
+        if (GL11.glIsEnabled(array)) {
+            GlStateManager.glEnableClientState(array);
+        } else {
+            GlStateManager.glDisableClientState(array);
+        }
+    }
+
+    private static void syncBooleanState(int capability, boolean enabled) {
+        if (capability == GL11.GL_ALPHA_TEST) {
+            if (enabled) GlStateManager.enableAlpha();
+            else GlStateManager.disableAlpha();
+        } else if (capability == GL11.GL_DEPTH_TEST) {
+            if (enabled) GlStateManager.enableDepth();
+            else GlStateManager.disableDepth();
+        } else if (capability == GL11.GL_BLEND) {
+            if (enabled) GlStateManager.enableBlend();
+            else GlStateManager.disableBlend();
+        } else if (capability == GL11.GL_CULL_FACE) {
+            if (enabled) GlStateManager.enableCull();
+            else GlStateManager.disableCull();
+        } else if (capability == GL11.GL_LIGHTING) {
+            if (enabled) GlStateManager.enableLighting();
+            else GlStateManager.disableLighting();
+        } else if (capability == GL11.GL_COLOR_MATERIAL) {
+            if (enabled) GlStateManager.enableColorMaterial();
+            else GlStateManager.disableColorMaterial();
+        } else if (capability == GL12.GL_RESCALE_NORMAL) {
+            if (enabled) GlStateManager.enableRescaleNormal();
+            else GlStateManager.disableRescaleNormal();
+        } else if (capability == GL11.GL_NORMALIZE) {
+            if (enabled) GlStateManager.enableNormalize();
+            else GlStateManager.disableNormalize();
+        } else if (capability == GL11.GL_POLYGON_OFFSET_FILL) {
+            if (enabled) GlStateManager.enablePolygonOffset();
+            else GlStateManager.disablePolygonOffset();
+        } else if (capability == GL11.GL_COLOR_LOGIC_OP) {
+            if (enabled) GlStateManager.enableColorLogic();
+            else GlStateManager.disableColorLogic();
+        } else if (capability == GL11.GL_FOG) {
+            if (enabled) GlStateManager.enableFog();
+            else GlStateManager.disableFog();
+        } else if (capability == GL11.GL_TEXTURE_2D) {
+            if (enabled) GlStateManager.enableTexture2D();
+            else GlStateManager.disableTexture2D();
+        }
     }
 
     public static float[] color(WorldClient world, EntityLivingBase view, float partialTicks, float red, float green, float blue) {
@@ -93,9 +285,15 @@ public final class MistRenderer implements IResourceManagerReloadListener {
 
         float partialTicks = renderPartialTicks(suppliedPartialTicks);
         appearance.update(world, view, partialTicks);
+        updateTopTransitionDirection(world, view, partialTicks);
+        // Preserve the source renderer's lower-to-ceiling wall while moving upward. During
+        // downward entry, hide it so the screen-space fade is the only top transition.
+        if (appearance.depth <= 4.0F
+                || (appearance.depth < 8.0F && topTransitionEntering)) return;
         double eyeY = view.lastTickPosY + (view.posY - view.lastTickPosY) * partialTicks + view.getEyeHeight();
-        // Match SkyRendererMist: side wall reaches from world floor toward the active mist ceiling.
-        double wallHeight = (eyeY - appearance.height) * 1.1D;
+        // Sky rendering is camera-relative; pin this edge to the actual world ceiling so
+        // descending into the mist cannot drag the top edge down with the camera.
+        double wallTop = appearance.height - 4.0D - eyeY;
         double wallDepth = eyeY;
         double distance = (mc.gameSettings.renderDistanceChunks + 2) * 8.0D;
         float red = (float) appearance.fog.xCoord;
@@ -104,10 +302,13 @@ public final class MistRenderer implements IResourceManagerReloadListener {
 
         int previousMatrixMode = GL11.glGetInteger(GL11.GL_MATRIX_MODE);
         int previousProgram = GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM);
+        int previousClientTexture = GL11.glGetInteger(GL13.GL_CLIENT_ACTIVE_TEXTURE);
+        boolean previousFog = GL11.glIsEnabled(GL11.GL_FOG);
         GL20.glUseProgram(0);
         GL11.glMatrixMode(GL11.GL_MODELVIEW);
-        GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_FOG_BIT | GL11.GL_COLOR_BUFFER_BIT | GL11.GL_DEPTH_BUFFER_BIT
-                | GL11.GL_CURRENT_BIT | GL11.GL_TEXTURE_BIT | GL11.GL_TRANSFORM_BIT);
+        GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
+        GL11.glPushClientAttrib(CLIENT_ALL_ATTRIB_BITS);
+        OpenGlHelper.setClientActiveTexture(OpenGlHelper.defaultTexUnit);
         GL11.glPushMatrix();
         try {
             // Original SkyRendererMist draws this wall while fixed-function fog is off.
@@ -138,8 +339,8 @@ public final class MistRenderer implements IResourceManagerReloadListener {
                 GL11.glRotatef(360.0F / sides, 0.0F, 1.0F, 0.0F);
                 tessellator.startDrawingQuads();
                 tessellator.setColorRGBA_F(red, green, blue, 0.5F);
-                tessellator.addVertex(-offset, -wallHeight / 2.0D, -width);
-                tessellator.addVertex(-offset, -wallHeight / 2.0D, width);
+                tessellator.addVertex(-offset, wallTop, -width);
+                tessellator.addVertex(-offset, wallTop, width);
                 tessellator.addVertex(-offset, -wallDepth, width);
                 tessellator.setColorRGBA_F(red, green, blue, 1.0F);
                 tessellator.addVertex(-offset, -wallDepth, -width);
@@ -147,13 +348,94 @@ public final class MistRenderer implements IResourceManagerReloadListener {
             }
         } finally {
             GL11.glPopMatrix();
-            GL11.glMatrixMode(previousMatrixMode);
+            GL11.glPopClientAttrib();
             GL11.glPopAttrib();
-            // SkyRendererMist leaves fixed-function fog disabled after its wall. The
-            // following lower-sky draw is un-fogged too, matching that renderer.
-            FogStateCompat.disableFog();
-            GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
+            // GL_TRANSFORM_BIT restores matrix mode saved at push time. Restore caller mode
+            // after popping attributes, otherwise a projection-mode caller is left in modelview.
+            GL11.glMatrixMode(previousMatrixMode);
+            OpenGlHelper.setClientActiveTexture(previousClientTexture);
+            // Restore the caller's fog state, including Beddium's mirrored fog flag.
+            if (previousFog) FogStateCompat.enableFog();
+            else FogStateCompat.disableFog();
             GL20.glUseProgram(previousProgram);
+            synchronizeCachedRenderState(GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE),
+                    GL11.glGetInteger(GL13.GL_CLIENT_ACTIVE_TEXTURE));
+        }
+    }
+
+    /** Cover the complete top-transition band after world geometry, before hand/HUD rendering. */
+    private static void renderTopTransitionCover() {
+        // The ceiling is one continuous two-sided transition. The lower half is positional,
+        // so descending through it fades back out at the lower edge instead of staying white
+        // until the cover disappears. The upper half keeps separate speed ramps: descending
+        // uses the established fast white-in entry, while ascending reverses it.
+        if (!topTransitionDirectionKnown || appearance.depth <= 0.0F || appearance.depth >= 8.0F) return;
+        float transition;
+        if (appearance.depth >= TOP_TRANSITION_HANDOFF_DEPTH) {
+            float lowerBand = 8.0F - TOP_TRANSITION_HANDOFF_DEPTH;
+            transition = MathHelper.clamp_float(
+                    (8.0F - appearance.depth) / lowerBand, 0.0F, 1.0F);
+        } else {
+            float fadeDepth = topTransitionEntering
+                    ? TOP_TRANSITION_ENTER_FADE_DEPTH : TOP_TRANSITION_EXIT_FADE_DEPTH;
+            transition = MathHelper.clamp_float(
+                    appearance.depth / fadeDepth, 0.0F, 1.0F);
+        }
+        float alpha = transition * transition * (3.0F - 2.0F * transition);
+        if (alpha <= 0.0F) return;
+        Minecraft mc = Minecraft.getMinecraft();
+        if (mc == null || mc.displayWidth <= 0 || mc.displayHeight <= 0) return;
+
+        int previousMatrixMode = GL11.glGetInteger(GL11.GL_MATRIX_MODE);
+        int previousProgram = GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM);
+        int previousTextureUnit = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
+        int previousClientTexture = GL11.glGetInteger(GL13.GL_CLIENT_ACTIVE_TEXTURE);
+        boolean fogEnabled = GL11.glIsEnabled(GL11.GL_FOG);
+        GL20.glUseProgram(0);
+        OpenGlHelper.setActiveTexture(OpenGlHelper.defaultTexUnit);
+        GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
+        GL11.glPushClientAttrib(CLIENT_ALL_ATTRIB_BITS);
+        OpenGlHelper.setClientActiveTexture(OpenGlHelper.defaultTexUnit);
+        GL11.glMatrixMode(GL11.GL_PROJECTION);
+        GL11.glPushMatrix();
+        GL11.glMatrixMode(GL11.GL_MODELVIEW);
+        GL11.glPushMatrix();
+        try {
+            FogStateCompat.disableFog();
+            GL11.glDisable(GL11.GL_TEXTURE_2D);
+            GL11.glDisable(GL11.GL_DEPTH_TEST);
+            GL11.glDepthMask(false);
+            GL11.glEnable(GL11.GL_BLEND);
+            GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+            GL11.glMatrixMode(GL11.GL_PROJECTION);
+            GL11.glLoadIdentity();
+            GL11.glOrtho(0.0D, mc.displayWidth, mc.displayHeight, 0.0D, -1.0D, 1.0D);
+            GL11.glMatrixMode(GL11.GL_MODELVIEW);
+            GL11.glLoadIdentity();
+
+            Tessellator tessellator = Tessellator.instance;
+            tessellator.startDrawingQuads();
+            tessellator.setColorRGBA_F(1.0F, 1.0F, 1.0F, alpha);
+            tessellator.addVertex(0.0D, 0.0D, 0.0D);
+            tessellator.addVertex(0.0D, mc.displayHeight, 0.0D);
+            tessellator.addVertex(mc.displayWidth, mc.displayHeight, 0.0D);
+            tessellator.addVertex(mc.displayWidth, 0.0D, 0.0D);
+            tessellator.draw();
+        } finally {
+            GL11.glMatrixMode(GL11.GL_MODELVIEW);
+            GL11.glPopMatrix();
+            GL11.glMatrixMode(GL11.GL_PROJECTION);
+            GL11.glPopMatrix();
+            GL11.glPopClientAttrib();
+            GL11.glPopAttrib();
+            GL11.glMatrixMode(previousMatrixMode);
+            OpenGlHelper.setActiveTexture(previousTextureUnit);
+            OpenGlHelper.setClientActiveTexture(previousClientTexture);
+            if (fogEnabled) FogStateCompat.enableFog();
+            else FogStateCompat.disableFog();
+            GL20.glUseProgram(previousProgram);
+            synchronizeCachedRenderState(GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE),
+                    GL11.glGetInteger(GL13.GL_CLIENT_ACTIVE_TEXTURE));
         }
     }
 
@@ -162,9 +444,13 @@ public final class MistRenderer implements IResourceManagerReloadListener {
         Minecraft mc = Minecraft.getMinecraft();
         WorldClient world = mc.theWorld;
         EntityLivingBase view = mc.renderViewEntity;
-        if (!active(world, view)) return;
+        if (!active(world, view)) {
+            resetTopTransitionDirection();
+            return;
+        }
         float partialTicks = renderPartialTicks(event.partialTicks);
         appearance.update(world, view, partialTicks);
+        updateTopTransitionDirection(world, view, partialTicks);
         double px = view.lastTickPosX + (view.posX-view.lastTickPosX)*partialTicks;
         double py = view.lastTickPosY + (view.posY-view.lastTickPosY)*partialTicks;
         double pz = view.lastTickPosZ + (view.posZ-view.lastTickPosZ)*partialTicks;
@@ -176,9 +462,11 @@ public final class MistRenderer implements IResourceManagerReloadListener {
         double x = px-cx*16-8, z = pz-cz*16-8;
         int previousProgram = GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM);
         int previousTextureUnit = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
+        int previousClientTexture = GL11.glGetInteger(GL13.GL_CLIENT_ACTIVE_TEXTURE);
         OpenGlHelper.setActiveTexture(OpenGlHelper.defaultTexUnit);
-        GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_FOG_BIT | GL11.GL_COLOR_BUFFER_BIT | GL11.GL_DEPTH_BUFFER_BIT
-                | GL11.GL_CURRENT_BIT | GL11.GL_TEXTURE_BIT);
+        GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
+        GL11.glPushClientAttrib(CLIENT_ALL_ATTRIB_BITS);
+        OpenGlHelper.setClientActiveTexture(OpenGlHelper.defaultTexUnit);
         try {
             // RenderWorldLast is entered after vanilla disables fixed-function fog. Keep
             // that original FogRenderer contract even when another renderer leaves it set.
@@ -220,19 +508,21 @@ public final class MistRenderer implements IResourceManagerReloadListener {
                     plane(radius,x,y,z,true);
                 }
             }
+            renderTopTransitionCover();
         } finally {
             // Match the original renderer's explicit cleanup. Attribute stacks alone do not
             // reliably restore GLSM-tracked color/alpha/fog state for later HUD rendering.
-            GL20.glUseProgram(0);
+            GL11.glPopClientAttrib();
             GL11.glPopAttrib();
             OpenGlHelper.setActiveTexture(previousTextureUnit);
-            // Original FogRenderer releases shader, resets color/alpha, disables blend,
-            // then explicitly disables fixed-function fog for later hand/HUD rendering.
-            GL11.glColor4f(1.0F,1.0F,1.0F,1.0F);
-            GL11.glAlphaFunc(GL11.GL_GREATER,0.1F);
-            GL11.glDisable(GL11.GL_BLEND);
+            OpenGlHelper.setClientActiveTexture(previousClientTexture);
+            // RenderWorldLast is the world-to-hand/HUD boundary. Terrain setupFog can still
+            // be enabled here; carrying it into the overlay pass tints GUI/model rendering.
+            // End the world pass with fog disabled and synchronize both raw and cached state.
             FogStateCompat.disableFog();
             GL20.glUseProgram(previousProgram);
+            synchronizeCachedRenderState(GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE),
+                    GL11.glGetInteger(GL13.GL_CLIENT_ACTIVE_TEXTURE));
         }
     }
 
@@ -265,6 +555,9 @@ public final class MistRenderer implements IResourceManagerReloadListener {
 
     @SubscribeEvent
     public void unload(WorldEvent.Unload event) {
-        if(event.world.isRemote) lightTexture.release();
+        if(event.world.isRemote) {
+            lightTexture.release();
+            resetTopTransitionDirection();
+        }
     }
 }

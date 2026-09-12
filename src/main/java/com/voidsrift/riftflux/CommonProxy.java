@@ -36,11 +36,43 @@ public class CommonProxy {
         return false;
     }
 
-    public void applyFishingStateSync(int ownerEntityId, boolean active, long seed, FishingSpot[] spots) {
+    public boolean isFishingHookActive(EntityPlayer player) {
+        return player != null && player.fishEntity != null && !player.fishEntity.isDead;
+    }
+
+    public void applyFishingStateSync(
+            int ownerEntityId,
+            boolean active,
+            long seed,
+            int searchRadius,
+            int activeHookCount,
+            String hookTexture,
+            FishingSpot[] spots
+    ) {
         // no-op on server
     }
 
     public void showFishingCatch(ItemStack[] stacks) {
+        // no-op on server
+    }
+
+    public void applyFishingRodProfile(
+            int itemId,
+            boolean supported,
+            boolean requireJellybeans,
+            int jellybeanCost,
+            float minimumRange,
+            float maximumRange,
+            int chargeTicks,
+            int searchRadius,
+            int shadowCount,
+            String lootPoolId,
+            int maximumHooks,
+            float multiHookChargeThreshold,
+            int multiHookJellybeanCost,
+            float secondaryHookRangeReductionPercent,
+            String hookTexture
+    ) {
         // no-op on server
     }
 

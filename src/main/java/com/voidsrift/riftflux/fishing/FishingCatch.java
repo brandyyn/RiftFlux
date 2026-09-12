@@ -3,25 +3,23 @@ package com.voidsrift.riftflux.fishing;
 import java.util.Locale;
 import cpw.mods.fml.common.FMLLog;
 
-/** One fish name and texture key from the server-authoritative fish registry. */
+/** One fish id and rarity from the server-authoritative fish registry. */
 public final class FishingCatch {
     public final String id;
-    public final String displayName;
     public final String rarity;
-    /** Explicit selection weight, or -1 when the rarity fallback should be used. */
+    /** Explicit per-fish selection weight, or -1 when omitted and the default weight is used. */
     public final int lootWeight;
 
-    public FishingCatch(String id, String displayName) {
-        this(id, displayName, "common", -1);
+    public FishingCatch(String id) {
+        this(id, "common", -1);
     }
 
-    public FishingCatch(String id, String displayName, String rarity) {
-        this(id, displayName, rarity, -1);
+    public FishingCatch(String id, String rarity) {
+        this(id, rarity, -1);
     }
 
-    public FishingCatch(String id, String displayName, String rarity, int lootWeight) {
+    public FishingCatch(String id, String rarity, int lootWeight) {
         this.id = id;
-        this.displayName = displayName;
         this.rarity = normalizeRarity(rarity);
         this.lootWeight = lootWeight < 0 ? -1 : lootWeight;
     }
@@ -31,21 +29,20 @@ public final class FishingCatch {
             return null;
         }
         String[] parts = raw.split("\\|", -1);
-        if (parts.length < 2) {
+        if (parts.length < 1) {
             return null;
         }
 
         String id = sanitizeId(parts[0]);
-        String displayName = parts[1].trim();
-        if (id.isEmpty() || displayName.isEmpty()) {
+        if (id.isEmpty()) {
             return null;
         }
 
-        String rarity = parts.length > 2 ? parts[2] : "common";
+        String rarity = parts.length > 1 ? parts[1] : "common";
         int lootWeight = -1;
-        if (parts.length > 3 && !parts[3].trim().isEmpty()) {
+        if (parts.length > 2 && !parts[2].trim().isEmpty()) {
             try {
-                lootWeight = Integer.parseInt(parts[3].trim());
+                lootWeight = Integer.parseInt(parts[2].trim());
                 if (lootWeight < 0) {
                     FMLLog.warning("[RiftFlux] Fishing fish loot weight cannot be negative: %s", raw);
                     lootWeight = -1;
@@ -55,7 +52,7 @@ public final class FishingCatch {
                 lootWeight = -1;
             }
         }
-        return new FishingCatch(id, displayName, rarity, lootWeight);
+        return new FishingCatch(id, rarity, lootWeight);
     }
 
     static String normalizeRarity(String value) {

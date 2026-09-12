@@ -5,18 +5,30 @@ import codechicken.nei.PositionedStack;
 import codechicken.nei.recipe.TemplateRecipeHandler;
 import java.awt.Rectangle;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import net.minecraft.client.gui.inventory.GuiContainer;
 import net.minecraft.init.Items;
 import net.minecraft.item.ItemStack;
 import net.minecraftforge.oredict.OreDictionary;
 import org.lwjgl.opengl.GL11;
+import com.voidsrift.riftflux.ModConfig;
 import rpgInventory.block.te.MoldRecipes;
 import rpgInventory.block.te.GuiMF;
-import com.voidsrift.riftflux.ModConfig;
 
 public class RpgInventoryForgeRecipeHandler extends TemplateRecipeHandler {
     private static final String ID = "rpginventory.hellforge";
+
+    public RpgInventoryForgeRecipeHandler() {
+        super();
+        // The live GuiMF receives NEI's default (5,11) coordinate offset.
+        // Keep its hitbox separate from the recipe-page coordinates so the
+        // tooltip lands on the rendered arrow in both screens.
+        RecipeTransferRectHandler.registerRectsToGuis(
+                Collections.<Class<? extends GuiContainer>>singletonList(GuiMF.class),
+                Collections.<RecipeTransferRect>singletonList(
+                        new RecipeTransferRect(new Rectangle(109, 31, 20, 13), ID)));
+    }
 
     @Override
     public String getRecipeName() {
@@ -44,24 +56,34 @@ public class RpgInventoryForgeRecipeHandler extends TemplateRecipeHandler {
     }
 
     @Override
+    public List<Class<? extends GuiContainer>> getRecipeTransferRectGuis() {
+        // Registered explicitly in the constructor with GuiMF's offset-aware
+        // coordinates; transferRects remains dedicated to the NEI recipe page.
+        return null;
+    }
+
+    @Override
     public int recipiesPerPage() {
         return 1;
     }
 
     @Override
     public void loadTransferRects() {
-        transferRects.add(new RecipeTransferRect(new Rectangle(106, 38, 25, 24), ID));
+        // The transfer target covers the rendered arrow shaft and head, not
+        // the animated cable strip or the output slot.  These are handler-
+        // local NEI coordinates; the top is one pixel above the glyph.
+        transferRects.add(new RecipeTransferRect(new Rectangle(109, 42, 20, 13), ID));
     }
 
     @Override
     public void drawBackground(int recipe) {
-        // The GuiRecipe mixin paints the complete, clipped recipe viewport. This
-        // handler only contributes the 100px Hellforge preview at its origin.
         GuiDraw.changeTexture(getGuiTexture());
         int tint = ModConfig.rpgInventoryHellforgeGuiColor;
         GL11.glColor4f((float)(tint >> 16 & 255) / 255.0F,
                 (float)(tint >> 8 & 255) / 255.0F,
                 (float)(tint & 255) / 255.0F, 1.0F);
+        // Match the original NEI recipe viewport: crop the 5px texture border
+        // and keep the full 100px preview area inside the handler bounds.
         GuiDraw.drawTexturedModalRect(0, 0, 5, 0, 166, 100);
         GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
     }

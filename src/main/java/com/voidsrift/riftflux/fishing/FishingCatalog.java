@@ -3,13 +3,14 @@ package com.voidsrift.riftflux.fishing;
 import java.util.ArrayList;
 import java.util.Random;
 import cpw.mods.fml.common.FMLLog;
+import net.minecraft.util.EnumChatFormatting;
 
 /** Parsed fish registry used by server rolls and item names. */
 public final class FishingCatalog {
     private static final String ALTERNATE_TEXTURE_PREFIX = "classic_";
     private static FishingCatch[] catches = new FishingCatch[0];
     private static int[] catchWeights = new int[0];
-    private static RarityWeight[] rarityWeights = new RarityWeight[0];
+    private static RarityColor[] rarityColors = new RarityColor[0];
     private static int totalWeight;
 
     private FishingCatalog() {
@@ -19,16 +20,16 @@ public final class FishingCatalog {
         configure(definitions, null);
     }
 
-    public static void configure(String[] definitions, String[] rarityDefinitions) {
+    public static void configure(String[] definitions, String[] rarityColorDefinitions) {
+        rarityColors = parseRarityColors(rarityColorDefinitions);
         ArrayList<FishingCatch> parsed = new ArrayList<FishingCatch>();
         addDefinitions(parsed, definitions);
         addAutomaticAlternateTextures(parsed);
         if (parsed.isEmpty()) {
-            parsed.add(new FishingCatch("balloon_fish", "Balloon Fish"));
+            parsed.add(new FishingCatch("balloon_fish"));
         }
 
         catches = parsed.toArray(new FishingCatch[parsed.size()]);
-        rarityWeights = parseRarityWeights(rarityDefinitions);
         catchWeights = new int[catches.length];
         totalWeight = 0;
         for (int index = 0; index < catches.length; index++) {
@@ -61,7 +62,7 @@ public final class FishingCatalog {
             FishingCatch base = parsed.get(index);
             String alternateId = ALTERNATE_TEXTURE_PREFIX + base.id;
             if (!base.id.startsWith(ALTERNATE_TEXTURE_PREFIX) && !containsId(parsed, alternateId)) {
-                parsed.add(new FishingCatch(alternateId, base.displayName, base.rarity, base.lootWeight));
+                parsed.add(new FishingCatch(alternateId, base.rarity, base.lootWeight));
             }
         }
     }
@@ -75,8 +76,8 @@ public final class FishingCatalog {
         return false;
     }
 
-    private static RarityWeight[] parseRarityWeights(String[] definitions) {
-        ArrayList<RarityWeight> parsed = new ArrayList<RarityWeight>();
+    private static RarityColor[] parseRarityColors(String[] definitions) {
+        ArrayList<RarityColor> parsed = new ArrayList<RarityColor>();
         if (definitions != null) {
             for (String definition : definitions) {
                 if (definition == null || definition.trim().isEmpty()) {
@@ -84,34 +85,50 @@ public final class FishingCatalog {
                 }
                 String[] fields = definition.split("\\|", -1);
                 if (fields.length < 2) {
-                    FMLLog.warning("[RiftFlux] Ignoring invalid fishing rarity weight: %s", definition);
+                    FMLLog.warning("[RiftFlux] Ignoring invalid fishing rarity color: %s", definition);
                     continue;
                 }
                 String rarity = FishingCatch.normalizeRarity(fields[0]);
-                int weight;
-                try {
-                    weight = Integer.parseInt(fields[1].trim());
-                } catch (NumberFormatException exception) {
-                    FMLLog.warning("[RiftFlux] Ignoring invalid fishing rarity weight: %s", definition);
+                EnumChatFormatting color = parseColor(fields[1]);
+                if (color == null) {
+                    FMLLog.warning("[RiftFlux] Ignoring invalid fishing rarity color: %s", definition);
                     continue;
                 }
-                if (weight < 0 || containsRarity(parsed, rarity)) {
-                    if (weight < 0) {
-                        FMLLog.warning("[RiftFlux] Fishing rarity weight cannot be negative: %s", definition);
-                    }
+                if (containsRarity(parsed, rarity)) {
                     continue;
                 }
-                parsed.add(new RarityWeight(rarity, weight));
+                parsed.add(new RarityColor(rarity, color));
             }
         }
         if (parsed.isEmpty()) {
-            parsed.add(new RarityWeight("common", 1));
+            parsed.add(new RarityColor("common", EnumChatFormatting.WHITE));
         }
-        return parsed.toArray(new RarityWeight[parsed.size()]);
+        return parsed.toArray(new RarityColor[parsed.size()]);
     }
 
-    private static boolean containsRarity(ArrayList<RarityWeight> definitions, String rarity) {
-        for (RarityWeight definition : definitions) {
+    private static EnumChatFormatting parseColor(String value) {
+        String normalized = FishingCatch.normalizeRarity(value);
+        if ("black".equals(normalized)) return EnumChatFormatting.BLACK;
+        if ("dark_blue".equals(normalized)) return EnumChatFormatting.DARK_BLUE;
+        if ("dark_green".equals(normalized)) return EnumChatFormatting.DARK_GREEN;
+        if ("dark_aqua".equals(normalized)) return EnumChatFormatting.DARK_AQUA;
+        if ("dark_red".equals(normalized)) return EnumChatFormatting.DARK_RED;
+        if ("dark_purple".equals(normalized)) return EnumChatFormatting.DARK_PURPLE;
+        if ("gold".equals(normalized)) return EnumChatFormatting.GOLD;
+        if ("gray".equals(normalized)) return EnumChatFormatting.GRAY;
+        if ("dark_gray".equals(normalized)) return EnumChatFormatting.DARK_GRAY;
+        if ("blue".equals(normalized)) return EnumChatFormatting.BLUE;
+        if ("green".equals(normalized)) return EnumChatFormatting.GREEN;
+        if ("aqua".equals(normalized)) return EnumChatFormatting.AQUA;
+        if ("red".equals(normalized)) return EnumChatFormatting.RED;
+        if ("light_purple".equals(normalized)) return EnumChatFormatting.LIGHT_PURPLE;
+        if ("yellow".equals(normalized)) return EnumChatFormatting.YELLOW;
+        if ("white".equals(normalized)) return EnumChatFormatting.WHITE;
+        return null;
+    }
+
+    private static boolean containsRarity(ArrayList<RarityColor> definitions, String rarity) {
+        for (RarityColor definition : definitions) {
             if (definition.name.equals(rarity)) {
                 return true;
             }
@@ -119,17 +136,17 @@ public final class FishingCatalog {
         return false;
     }
 
-    private static int resolveRarityWeight(String rarity) {
-        for (RarityWeight definition : rarityWeights) {
+    private static EnumChatFormatting resolveRarityColor(String rarity) {
+        for (RarityColor definition : rarityColors) {
             if (definition.name.equals(rarity)) {
-                return definition.weight;
+                return definition.color;
             }
         }
-        return 1;
+        return EnumChatFormatting.WHITE;
     }
 
     private static int resolveWeight(FishingCatch fish) {
-        return fish.lootWeight >= 0 ? fish.lootWeight : resolveRarityWeight(fish.rarity);
+        return fish.lootWeight >= 0 ? fish.lootWeight : 1;
     }
 
     public static int size() {
@@ -140,7 +157,7 @@ public final class FishingCatalog {
         return totalWeight;
     }
 
-    /** Explicit fish weight wins; otherwise fish rarity resolves through RarityWeights. */
+    /** Each fish row owns its selection weight. Missing weights default to 1. */
     public static int getWeight(int index) {
         if (index < 0 || index >= catches.length) {
             return 0;
@@ -156,6 +173,11 @@ public final class FishingCatalog {
             return catches[0];
         }
         return catches[index];
+    }
+
+    /** Returns the configured chat color for a fish rarity. */
+    public static EnumChatFormatting getRarityColor(FishingCatch fish) {
+        return fish == null ? EnumChatFormatting.WHITE : resolveRarityColor(fish.rarity);
     }
 
     /** Resolves a config-facing fish id without allocating during fishing ticks. */
@@ -227,13 +249,13 @@ public final class FishingCatalog {
         return catches[catches.length - 1];
     }
 
-    private static final class RarityWeight {
+    private static final class RarityColor {
         private final String name;
-        private final int weight;
+        private final EnumChatFormatting color;
 
-        private RarityWeight(String name, int weight) {
+        private RarityColor(String name, EnumChatFormatting color) {
             this.name = name;
-            this.weight = weight;
+            this.color = color;
         }
     }
 }
