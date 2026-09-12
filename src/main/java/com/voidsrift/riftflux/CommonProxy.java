@@ -55,6 +55,7 @@ public class CommonProxy {
             long seed,
             int searchRadius,
             int activeHookCount,
+            boolean attachedHook,
             String hookTexture,
             FishingSpot[] spots
     ) {
@@ -62,6 +63,10 @@ public class CommonProxy {
     }
 
     public void showFishingCatch(ItemStack[] stacks) {
+        // no-op on server
+    }
+
+    public void showFishingNotice(String translationKey) {
         // no-op on server
     }
 

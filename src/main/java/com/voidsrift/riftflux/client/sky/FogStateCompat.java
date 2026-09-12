@@ -9,8 +9,8 @@ import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GLContext;
 
 /** Keeps fog calls visible to Angelica's GLSM transformer without creating an Angelica dependency.
- * The optional Angelica fog-distance mixin also mirrors NV radial mode into its shader state;
- * raw GL state alone is not enough for its generated fixed-function shaders.
+ * The optional Angelica FogState mixin also supplies Mist's radial/per-object mode to
+ * generated fixed-function shaders; raw GL state alone is not enough for that path.
  */
 public final class FogStateCompat {
     private static final String BEDDIUM_FOG_GL = "com.ventooth.beddium.modules.TerrainRendering.fog.FogGL";

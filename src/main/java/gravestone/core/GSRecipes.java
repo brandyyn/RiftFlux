@@ -8,6 +8,7 @@ import gravestone.block.enums.EnumSkullCandle;
 import gravestone.block.enums.EnumSpawner;
 import gravestone.config.GraveStoneConfig;
 import gravestone.core.recipe.SwordGravestoneRecipe;
+import gravestone.core.recipe.SwordGraveRecoveryRecipe;
 import gravestone.core.recipe.GSChiselRegistry;
 import gravestone.core.recipe.GraveStoneMaterialRecipe;
 import java.util.LinkedHashSet;
@@ -252,6 +253,9 @@ public class GSRecipes {
 
    public static void registerSwordGravestoneRecipes() {
       GraveStoneMaterialRecipe.registerOrdinaryBlockMaterials();
+      if (GraveStoneConfig.enableSwordGraveRecoveryRecipe) {
+         GameRegistry.addRecipe(new SwordGraveRecoveryRecipe());
+      }
       Set<Item> swords = new LinkedHashSet<Item>();
       for (Item configuredSword : GraveStoneHelper.swordsList) {
          if (configuredSword instanceof ItemSword) {

@@ -5,7 +5,10 @@ import com.gtnewhorizon.gtnhlib.space.XYZAddressable;
 import com.gtnewhorizon.gtnhlib.util.CoordinatePacker;
 import it.unimi.dsi.fastutil.longs.Long2IntMap;
 import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
+import it.unimi.dsi.fastutil.longs.Long2LongMap;
+import it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
+import it.unimi.dsi.fastutil.longs.LongArrayList;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
 import net.minecraft.world.ChunkCoordIntPair;
@@ -20,16 +23,20 @@ public final class StarryBlockData extends WorldSavedData {
     private static final String DATA_NAME = "riftflux_starry_blocks";
     private static final String NBT_BLOCKS = "Blocks";
     private static final String NBT_TINTS = "Tints";
+    private static final String NBT_EXPIRATIONS = "Expirations";
     private static final String NBT_SPARKLE_BLOCKS = "SparkleBlocks";
     private static final String NBT_SPARKLE_TINTS = "SparkleTints";
     private static final String NBT_SPARKLE_SEEDS = "SparkleSeeds";
     public static final int NO_TINT = -1;
     public static final int NO_VISUAL_SEED = -1;
+    public static final long NO_EXPIRATION = -1L;
 
     private final Long2ObjectOpenHashMap<HashSet3D> blocksByChunk =
             new Long2ObjectOpenHashMap<HashSet3D>();
     private final Long2ObjectOpenHashMap<Long2IntOpenHashMap> tintsByChunk =
             new Long2ObjectOpenHashMap<Long2IntOpenHashMap>();
+    private final Long2ObjectOpenHashMap<Long2LongOpenHashMap> expirationsByChunk =
+            new Long2ObjectOpenHashMap<Long2LongOpenHashMap>();
     private final Long2ObjectOpenHashMap<HashSet3D> sparkleBlocksByChunk =
             new Long2ObjectOpenHashMap<HashSet3D>();
     private final Long2ObjectOpenHashMap<Long2IntOpenHashMap> sparkleTintsByChunk =
@@ -89,6 +96,14 @@ public final class StarryBlockData extends WorldSavedData {
                 this.tintsByChunk.remove(chunkKey);
             }
         }
+        Long2LongOpenHashMap chunkExpirations = this.expirationsByChunk.get(chunkKey);
+        if (chunkExpirations != null
+                && chunkExpirations.remove(CoordinatePacker.pack(x, y, z)) != NO_EXPIRATION) {
+            changed = true;
+            if (chunkExpirations.isEmpty()) {
+                this.expirationsByChunk.remove(chunkKey);
+            }
+        }
         if (changed) {
             this.markDirty();
         }
@@ -98,6 +113,60 @@ public final class StarryBlockData extends WorldSavedData {
     public int getTint(int x, int y, int z) {
         Long2IntOpenHashMap chunkTints = this.tintsByChunk.get(chunkKey(x >> 4, z >> 4));
         return chunkTints == null ? NO_TINT : chunkTints.get(CoordinatePacker.pack(x, y, z));
+    }
+
+    public long getExpiration(int x, int y, int z) {
+        Long2LongOpenHashMap chunkExpirations = this.expirationsByChunk.get(chunkKey(x >> 4, z >> 4));
+        return chunkExpirations == null
+                ? NO_EXPIRATION
+                : chunkExpirations.get(CoordinatePacker.pack(x, y, z));
+    }
+
+    public boolean setExpiration(int x, int y, int z, long expiration) {
+        long chunkKey = chunkKey(x >> 4, z >> 4);
+        long position = CoordinatePacker.pack(x, y, z);
+        if (expiration < 0L) {
+            Long2LongOpenHashMap chunkExpirations = this.expirationsByChunk.get(chunkKey);
+            if (chunkExpirations == null
+                    || chunkExpirations.remove(position) == NO_EXPIRATION) {
+                return false;
+            }
+            if (chunkExpirations.isEmpty()) {
+                this.expirationsByChunk.remove(chunkKey);
+            }
+            this.markDirty();
+            return true;
+        }
+
+        Long2LongOpenHashMap chunkExpirations = this.expirationsByChunk.get(chunkKey);
+        if (chunkExpirations == null) {
+            chunkExpirations = newExpirationMap();
+            this.expirationsByChunk.put(chunkKey, chunkExpirations);
+        }
+        if (chunkExpirations.get(position) == expiration) {
+            return false;
+        }
+        chunkExpirations.put(position, expiration);
+        this.markDirty();
+        return true;
+    }
+
+    public LongArrayList getExpiredBlocks(long worldTime) {
+        if (this.expirationsByChunk.isEmpty()) {
+            return null;
+        }
+        LongArrayList expired = null;
+        for (Long2LongOpenHashMap chunkExpirations : this.expirationsByChunk.values()) {
+            for (Long2LongMap.Entry entry : chunkExpirations.long2LongEntrySet()) {
+                if (entry.getLongValue() <= worldTime) {
+                    if (expired == null) {
+                        expired = new LongArrayList();
+                    }
+                    expired.add(entry.getLongKey());
+                }
+            }
+        }
+        return expired;
     }
 
     public boolean setTint(int x, int y, int z, int color) {
@@ -254,6 +323,7 @@ public final class StarryBlockData extends WorldSavedData {
     public void readFromNBT(NBTTagCompound compound) {
         this.blocksByChunk.clear();
         this.tintsByChunk.clear();
+        this.expirationsByChunk.clear();
         this.sparkleBlocksByChunk.clear();
         this.sparkleTintsByChunk.clear();
         this.sparkleSeedsByChunk.clear();
@@ -286,6 +356,7 @@ public final class StarryBlockData extends WorldSavedData {
             }
             chunkTints.put(CoordinatePacker.pack(x, y, z), tint.getInteger("Color") & 0xFFFFFF);
         }
+        readExpirations(compound.getTagList(NBT_EXPIRATIONS, 10), this.expirationsByChunk);
         readBlocks(compound.getTagList(NBT_SPARKLE_BLOCKS, 10), this.sparkleBlocksByChunk);
         readTints(compound.getTagList(NBT_SPARKLE_TINTS, 10), this.sparkleTintsByChunk);
         readValues(compound.getTagList(NBT_SPARKLE_SEEDS, 10), this.sparkleSeedsByChunk, "Seed", NO_VISUAL_SEED);
@@ -321,6 +392,7 @@ public final class StarryBlockData extends WorldSavedData {
             }
         }
         compound.setTag(NBT_TINTS, tints);
+        compound.setTag(NBT_EXPIRATIONS, writeExpirations(this.expirationsByChunk));
         compound.setTag(NBT_SPARKLE_BLOCKS, writeBlocks(this.sparkleBlocksByChunk));
         compound.setTag(NBT_SPARKLE_TINTS, writeTints(this.sparkleTintsByChunk));
         compound.setTag(NBT_SPARKLE_SEEDS, writeValues(this.sparkleSeedsByChunk, "Seed"));
@@ -384,6 +456,25 @@ public final class StarryBlockData extends WorldSavedData {
             result[index++] = CoordinatePacker.unpackZ(position); result[index++] = entry.getIntValue();
         }
         return result;
+    }
+
+    private static void readExpirations(
+            NBTTagList list,
+            Long2ObjectOpenHashMap<Long2LongOpenHashMap> target
+    ) {
+        for (int i = 0; i < list.tagCount(); i++) {
+            NBTTagCompound tag = list.getCompoundTagAt(i);
+            int x = tag.getInteger("X");
+            int y = tag.getInteger("Y");
+            int z = tag.getInteger("Z");
+            long chunkKey = chunkKey(x >> 4, z >> 4);
+            Long2LongOpenHashMap expirations = target.get(chunkKey);
+            if (expirations == null) {
+                expirations = newExpirationMap();
+                target.put(chunkKey, expirations);
+            }
+            expirations.put(CoordinatePacker.pack(x, y, z), tag.getLong("ExpiresAt"));
+        }
     }
 
     private static void readBlocks(NBTTagList list, Long2ObjectOpenHashMap<HashSet3D> target) {
@@ -452,6 +543,24 @@ public final class StarryBlockData extends WorldSavedData {
         return list;
     }
 
+    private static NBTTagList writeExpirations(
+            Long2ObjectOpenHashMap<Long2LongOpenHashMap> source
+    ) {
+        NBTTagList list = new NBTTagList();
+        for (Long2LongOpenHashMap expirations : source.values()) {
+            for (Long2LongMap.Entry entry : expirations.long2LongEntrySet()) {
+                long position = entry.getLongKey();
+                NBTTagCompound tag = new NBTTagCompound();
+                tag.setInteger("X", CoordinatePacker.unpackX(position));
+                tag.setInteger("Y", CoordinatePacker.unpackY(position));
+                tag.setInteger("Z", CoordinatePacker.unpackZ(position));
+                tag.setLong("ExpiresAt", entry.getLongValue());
+                list.appendTag(tag);
+            }
+        }
+        return list;
+    }
+
     private static long chunkKey(int chunkX, int chunkZ) {
         return ChunkCoordIntPair.chunkXZ2Int(chunkX, chunkZ);
     }
@@ -459,6 +568,12 @@ public final class StarryBlockData extends WorldSavedData {
     private static Long2IntOpenHashMap newTintMap() {
         Long2IntOpenHashMap map = new Long2IntOpenHashMap();
         map.defaultReturnValue(NO_TINT);
+        return map;
+    }
+
+    private static Long2LongOpenHashMap newExpirationMap() {
+        Long2LongOpenHashMap map = new Long2LongOpenHashMap();
+        map.defaultReturnValue(NO_EXPIRATION);
         return map;
     }
 

@@ -137,13 +137,14 @@ public final class RFNetwork {
         CH.registerMessage(MsgSyncSparkleBlocks.Handler.class, MsgSyncSparkleBlocks.class, 41, Side.CLIENT);
 
         // Toontown-style fishing shadows, cast/pull input, catch presentation, GUI retract,
-        // and server-authoritative rod profiles (IDs 42-47)
+        // and server-authoritative rod profiles (IDs 42-48)
         CH.registerMessage(MsgFishingState.Handler.class, MsgFishingState.class, 42, Side.CLIENT);
         CH.registerMessage(MsgFishingCatch.Handler.class, MsgFishingCatch.class, 43, Side.CLIENT);
         CH.registerMessage(MsgFishingCast.Handler.class, MsgFishingCast.class, 44, Side.SERVER);
         CH.registerMessage(MsgFishingRetract.Handler.class, MsgFishingRetract.class, 45, Side.SERVER);
         CH.registerMessage(MsgFishingRodProfile.Handler.class, MsgFishingRodProfile.class, 46, Side.CLIENT);
         CH.registerMessage(MsgFishingPull.Handler.class, MsgFishingPull.class, 47, Side.SERVER);
+        CH.registerMessage(MsgFishingNotice.Handler.class, MsgFishingNotice.class, 48, Side.CLIENT);
 
     }
 }

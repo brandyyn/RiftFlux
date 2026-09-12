@@ -5,6 +5,8 @@ import com.voidsrift.riftflux.net.RFNetwork;
 import com.voidsrift.riftflux.ModConfig;
 import com.voidsrift.riftflux.vortex.item.ModItems;
 import com.voidsrift.riftflux.vortex.lib.helper.GlintRuneColors;
+import com.gtnewhorizon.gtnhlib.util.CoordinatePacker;
+import cpw.mods.fml.common.gameevent.TickEvent;
 import cpw.mods.fml.common.registry.GameRegistry;
 import cpw.mods.fml.common.eventhandler.EventPriority;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
@@ -21,6 +23,7 @@ import net.minecraft.potion.Potion;
 import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.util.Vec3;
 import net.minecraft.world.ChunkPosition;
+import it.unimi.dsi.fastutil.longs.LongArrayList;
 import net.minecraftforge.event.entity.player.ItemTooltipEvent;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 import net.minecraftforge.event.entity.living.LivingDeathEvent;
@@ -43,13 +46,20 @@ public class LegendGearAdditionsEvents {
         StarryBlockData data = StarryBlockData.get(event.world);
         boolean hasAppliedOverlay = data.contains(x, y, z);
         int tint = data.getTint(x, y, z);
-        if (hasAppliedOverlay || tint != StarryBlockData.NO_TINT) {
+        long expiration = data.getExpiration(x, y, z);
+        if (hasAppliedOverlay || tint != StarryBlockData.NO_TINT
+                || expiration != StarryBlockData.NO_EXPIRATION) {
             StarryBlockHelper.remove(event.world, x, y, z);
             if (hasAppliedOverlay) {
                 event.entity.getEntityData().setBoolean(StarryBlockHelper.NBT_STARRY_FALLING, true);
             }
             if (tint != StarryBlockData.NO_TINT) {
                 event.entity.getEntityData().setInteger(StarryBlockHelper.NBT_STARRY_FALLING_TINT, tint);
+            }
+            if (expiration != StarryBlockData.NO_EXPIRATION) {
+                event.entity.getEntityData().setLong(
+                        StarryBlockHelper.NBT_STARRY_FALLING_EXPIRES_AT, expiration
+                );
             }
         }
     }
@@ -179,6 +189,30 @@ public class LegendGearAdditionsEvents {
                     position.chunkPosX,
                     position.chunkPosY,
                     position.chunkPosZ
+            );
+        }
+    }
+
+    @SubscribeEvent
+    public void expireStarSpellOverlays(TickEvent.WorldTickEvent event) {
+        if (event == null || event.world == null || event.world.isRemote
+                || event.phase != TickEvent.Phase.END
+                || ModConfig.legendGearStarryBlocksPermanent) {
+            return;
+        }
+
+        LongArrayList expired = StarryBlockData.get(event.world)
+                .getExpiredBlocks(event.world.getTotalWorldTime());
+        if (expired == null) {
+            return;
+        }
+        for (int i = 0; i < expired.size(); i++) {
+            long position = expired.getLong(i);
+            StarryBlockHelper.remove(
+                    event.world,
+                    CoordinatePacker.unpackX(position),
+                    CoordinatePacker.unpackY(position),
+                    CoordinatePacker.unpackZ(position)
             );
         }
     }

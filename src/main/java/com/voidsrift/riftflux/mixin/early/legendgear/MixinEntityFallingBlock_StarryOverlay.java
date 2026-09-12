@@ -1,6 +1,7 @@
 package com.voidsrift.riftflux.mixin.early.legendgear;
 
 import com.voidsrift.riftflux.legendgear.StarryBlockHelper;
+import com.voidsrift.riftflux.legendgear.StarryBlockData;
 import com.voidsrift.riftflux.sparklestone.SparkleBlockHelper;
 import net.minecraft.block.Block;
 import net.minecraft.entity.item.EntityFallingBlock;
@@ -21,15 +22,22 @@ public abstract class MixinEntityFallingBlock_StarryOverlay {
                 .getBoolean(StarryBlockHelper.NBT_STARRY_FALLING);
         boolean hasTint = falling.getEntityData()
                 .hasKey(StarryBlockHelper.NBT_STARRY_FALLING_TINT, 3);
+        boolean hasExpiration = falling.getEntityData()
+                .hasKey(StarryBlockHelper.NBT_STARRY_FALLING_EXPIRES_AT, 4);
         boolean sparkle = falling.getEntityData().getBoolean(SparkleBlockHelper.NBT_FALLING);
         boolean sparkleTinted = falling.getEntityData().hasKey(SparkleBlockHelper.NBT_FALLING_TINT, 3);
         boolean sparkleSeeded = falling.getEntityData().hasKey(SparkleBlockHelper.NBT_FALLING_VISUAL_SEED);
         if (world == null || world.isRemote || !falling.isDead
-                || !hasAppliedOverlay && !hasTint && !sparkle && !sparkleTinted && !sparkleSeeded) {
+                || !hasAppliedOverlay && !hasTint && !hasExpiration
+                && !sparkle && !sparkleTinted && !sparkleSeeded) {
             return;
         }
 
         falling.getEntityData().removeTag(StarryBlockHelper.NBT_STARRY_FALLING);
+        long expiration = hasExpiration
+                ? falling.getEntityData().getLong(StarryBlockHelper.NBT_STARRY_FALLING_EXPIRES_AT)
+                : StarryBlockData.NO_EXPIRATION;
+        falling.getEntityData().removeTag(StarryBlockHelper.NBT_STARRY_FALLING_EXPIRES_AT);
         int tint = hasTint
                 ? falling.getEntityData().getInteger(StarryBlockHelper.NBT_STARRY_FALLING_TINT)
                 : -1;
@@ -45,7 +53,7 @@ public abstract class MixinEntityFallingBlock_StarryOverlay {
             return;
         }
         if (hasAppliedOverlay) {
-            StarryBlockHelper.decorate(world, x, targetY, z);
+            StarryBlockHelper.restoreFallingOverlay(world, x, targetY, z, expiration);
         }
         if (hasTint) {
             StarryBlockHelper.setTint(world, x, targetY, z, tint);

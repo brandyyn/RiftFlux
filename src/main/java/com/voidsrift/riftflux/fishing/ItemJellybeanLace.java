@@ -1,8 +1,9 @@
 package com.voidsrift.riftflux.fishing;
 
+import com.voidsrift.riftflux.ModConfig;
+import net.minecraft.client.renderer.texture.IIconRegister;
 import com.voidsrift.riftflux.fishing.client.FishingClientController;
 import net.minecraft.creativetab.CreativeTabs;
-import net.minecraft.client.renderer.texture.IIconRegister;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.EnumRarity;
 import net.minecraft.item.ItemFishingRod;
@@ -26,9 +27,27 @@ public final class ItemJellybeanLace extends ItemFishingRod {
     private IIcon castIcon;
 
     public ItemJellybeanLace() {
+        this.setMaxDamage(Math.max(0, ModConfig.fishingJellybeanLaceDurability));
         this.setCreativeTab(CreativeTabs.tabTools);
         this.setUnlocalizedName("riftflux.jellybean_lace");
         this.setTextureName("riftflux:jellybean_lace");
+    }
+
+    @Override
+    @SideOnly(Side.CLIENT)
+    public boolean isFull3D() {
+        return true;
+    }
+
+    @Override
+    @SideOnly(Side.CLIENT)
+    public boolean shouldRotateAroundWhenRendering() {
+        return true;
+    }
+
+    @Override
+    public int getItemEnchantability() {
+        return 1;
     }
 
     /**
@@ -67,10 +86,7 @@ public final class ItemJellybeanLace extends ItemFishingRod {
         return this.castIcon == null ? this.itemIcon : this.castIcon;
     }
 
-    /**
-     * EntityPlayer only special-cases the vanilla rod.  Select the same cast
-     * icon for this custom ItemFishingRod when RiftFlux has a live bobber.
-     */
+    /** Select the cast icon while RiftFlux owns a live bobber. */
     @Override
     @SideOnly(Side.CLIENT)
     public IIcon getIcon(

@@ -40,6 +40,7 @@ import net.minecraft.util.StatCollector;
 import net.minecraftforge.client.event.GuiOpenEvent;
 import net.minecraftforge.client.event.RenderWorldLastEvent;
 import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.entity.EntityJoinWorldEvent;
 import net.minecraftforge.event.entity.player.ItemTooltipEvent;
 import net.minecraftforge.event.world.WorldEvent;
 import org.lwjgl.opengl.GL11;
@@ -80,6 +81,7 @@ public final class FishingClientController {
     private String catchMessage;
     private String catchMessageFontText;
     private int catchMessageWidth = -1;
+    private int catchMessageColor = 0xFFFFE36E;
     private Item localHookRodItem;
     private boolean localHookOffhand;
     private boolean localRetractRequested;
@@ -129,6 +131,7 @@ public final class FishingClientController {
             long seed,
             int searchRadius,
             int activeHookCount,
+            boolean attachedHook,
             String hookTexture,
             FishingSpot[] spots
     ) {
@@ -140,6 +143,8 @@ public final class FishingClientController {
         session.ticksSinceUpdate = 0;
         session.searchRadius = Math.max(1, searchRadius);
         session.activeHookCount = Math.max(0, activeHookCount);
+        session.attachedHook = attachedHook;
+        session.attachedHookStateKnown = true;
         session.hookTexture = hookTexture == null ? "" : hookTexture.trim();
         session.hookTextureLocation = session.hookTexture.isEmpty()
                 ? null
@@ -254,6 +259,10 @@ public final class FishingClientController {
             return false;
         }
 
+        ClientFishingSession session = INSTANCE.fishingSessions.get(player.getEntityId());
+        if (session != null && session.attachedHookStateKnown) {
+            return session.attachedHook;
+        }
         if (isAttachedHook(player.fishEntity, player)) {
             return true;
         }
@@ -283,12 +292,22 @@ public final class FishingClientController {
 
         EntityPlayer owner = hook.field_146042_b;
         ClientFishingSession session = INSTANCE.fishingSessions.get(owner.getEntityId());
-        if (session != null) {
+        if (session != null && session.hookTextureLocation != null) {
             return session.hookTextureLocation;
         }
-        // A live hook must not derive its appearance from whatever item the
-        // owner is holding now.  During a hand swap that made a Jellybean hook
-        // suddenly render with the vanilla texture before teardown arrived.
+
+        // The spawn packet can render one frame before the server's fishing
+        // state packet arrives.  Resolve the configured texture from the
+        // owner's currently equipped supported rod for that short window.
+        // Once state exists, the server-sent session texture above remains
+        // authoritative across hand swaps.
+        ItemStack ownerRod = getFishingRod(owner);
+        FishingRodCompatibility.RodProfile profile =
+                FishingRodCompatibility.getProfile(ownerRod);
+        if (profile != null && profile.getHookTextureLocation() != null) {
+            return profile.getHookTextureLocation();
+        }
+
         // Untracked hooks intentionally use the renderer's vanilla default.
         return null;
     }
@@ -329,6 +348,20 @@ public final class FishingClientController {
         INSTANCE.catchMessage = buildCatchMessage(names);
         INSTANCE.catchMessageFontText = null;
         INSTANCE.catchMessageWidth = -1;
+        INSTANCE.catchMessageColor = 0xFFFFE36E;
+        INSTANCE.catchOverlayTicks = 80;
+    }
+
+    public static void showNotice(String translationKey) {
+        String message = StatCollector.translateToLocal(translationKey == null ? "" : translationKey);
+        if (message == null || message.length() == 0) {
+            return;
+        }
+        INSTANCE.catchStacks = new ItemStack[0];
+        INSTANCE.catchMessage = message;
+        INSTANCE.catchMessageFontText = null;
+        INSTANCE.catchMessageWidth = -1;
+        INSTANCE.catchMessageColor = 0xFFFF5555;
         INSTANCE.catchOverlayTicks = 80;
     }
 
@@ -429,6 +462,29 @@ public final class FishingClientController {
         }
     }
 
+    /**
+     * Network-spawned hooks receive their position through EntityFishHook's
+     * client constructor, which only calls setPosition. Seed the normal
+     * interpolation history at the entity boundary so every renderer starts
+     * from the actual launch position, just like a locally created entity.
+     */
+    @SubscribeEvent
+    public void onEntityJoinWorld(EntityJoinWorldEvent event) {
+        if (event == null || event.world == null || !event.world.isRemote
+                || !(event.entity instanceof EntityFishHook)) {
+            return;
+        }
+        EntityFishHook hook = (EntityFishHook) event.entity;
+        hook.prevPosX = hook.posX;
+        hook.prevPosY = hook.posY;
+        hook.prevPosZ = hook.posZ;
+        hook.lastTickPosX = hook.posX;
+        hook.lastTickPosY = hook.posY;
+        hook.lastTickPosZ = hook.posZ;
+        hook.prevRotationYaw = hook.rotationYaw;
+        hook.prevRotationPitch = hook.rotationPitch;
+    }
+
     @SubscribeEvent
     public void onItemTooltip(ItemTooltipEvent event) {
         if (event == null || event.itemStack == null) {
@@ -514,10 +570,6 @@ public final class FishingClientController {
         GL11.glPushMatrix();
         try {
             GL11.glTranslated(-cameraX, -cameraY, -cameraZ);
-            // RenderWorldLast runs after vanilla has disabled fixed-function fog. Fishing
-            // spots are world geometry, so reapply the mist's radial object fog for this
-            // draw only; the surrounding attribute stack restores the caller afterwards.
-            MistRenderer.applyObjectFog(event.partialTicks);
             GL11.glDisable(GL11.GL_TEXTURE_2D);
             GL11.glDisable(GL11.GL_LIGHTING);
             GL11.glDisable(GL11.GL_CULL_FACE);
@@ -539,7 +591,15 @@ public final class FishingClientController {
                 while (spots.hasNext()) {
                     ClientFishingSpot clientSpot = spots.next().getValue();
                     if (clientSpot.visibility > 0.0F && clientSpot.spot != null) {
-                        this.renderSpot(clientSpot.spot, worldTime, clientSpot.visibility);
+                        this.renderSpot(
+                                clientSpot.spot,
+                                worldTime,
+                                clientSpot.visibility,
+                                event.partialTicks,
+                                cameraX,
+                                cameraY,
+                                cameraZ
+                        );
                     }
                 }
             }
@@ -563,7 +623,7 @@ public final class FishingClientController {
         // this transient fishing UI remains visible on every frame.
         this.minecraft.entityRenderer.setupOverlayRendering();
         ScaledResolution resolution = ScaledResolutionCache.get(this.minecraft);
-        if (this.catchOverlayTicks > 0 && this.catchStacks.length > 0 && this.catchMessage != null) {
+        if (this.catchOverlayTicks > 0 && this.catchMessage != null) {
             int centerX = resolution.getScaledWidth() / 2;
             if (this.catchMessageFontText != this.catchMessage) {
                 this.catchMessageFontText = this.catchMessage;
@@ -575,23 +635,25 @@ public final class FishingClientController {
                     this.catchMessage,
                     centerX - titleWidth / 2,
                     top,
-                    0xFFFFE36E
+                    this.catchMessageColor
             );
 
             int columns = Math.min(8, this.catchStacks.length);
-            int rows = (this.catchStacks.length + columns - 1) / columns;
-            for (int row = 0; row < rows; row++) {
-                int rowStart = row * columns;
-                int rowCount = Math.min(columns, this.catchStacks.length - rowStart);
-                int rowWidth = rowCount * 16 + (rowCount - 1) * 2;
-                int rowLeft = centerX - rowWidth / 2;
-                for (int column = 0; column < rowCount; column++) {
-                    int index = rowStart + column;
-                    this.renderCatchIcon(
-                            this.catchStacks[index],
-                            rowLeft + column * 18,
-                            top + 12 + row * 18
-                    );
+            if (columns > 0) {
+                int rows = (this.catchStacks.length + columns - 1) / columns;
+                for (int row = 0; row < rows; row++) {
+                    int rowStart = row * columns;
+                    int rowCount = Math.min(columns, this.catchStacks.length - rowStart);
+                    int rowWidth = rowCount * 16 + (rowCount - 1) * 2;
+                    int rowLeft = centerX - rowWidth / 2;
+                    for (int column = 0; column < rowCount; column++) {
+                        int index = rowStart + column;
+                        this.renderCatchIcon(
+                                this.catchStacks[index],
+                                rowLeft + column * 18,
+                                top + 12 + row * 18
+                        );
+                    }
                 }
             }
         }
@@ -639,13 +701,29 @@ public final class FishingClientController {
         }
     }
 
-    private void renderSpot(FishingSpot spot, double worldTime, float visibility) {
+    private void renderSpot(
+            FishingSpot spot,
+            double worldTime,
+            float visibility,
+            float partialTicks,
+            double cameraX,
+            double cameraY,
+            double cameraZ
+    ) {
         double x = spot.getX(worldTime);
         double y = spot.getY(this.minecraft.theWorld, worldTime);
         double z = spot.getZ(worldTime);
         Tessellator tessellator = Tessellator.instance;
 
-        renderShadowCircle(tessellator, x, y, z, SHADOW_RADIUS, visibility);
+        // Each spot is its own world object. Feed its renderer-relative origin to
+        // the same per-object fog path used by entities/TESRs; a single batch fog
+        // coordinate made the shadow alpha vary with screen position.
+        MistRenderer.applyObjectFog(partialTicks, x - cameraX, y - cameraY, z - cameraZ);
+        try {
+            renderShadowCircle(tessellator, x, y, z, SHADOW_RADIUS, visibility);
+        } finally {
+            MistRenderer.clearObjectFog();
+        }
     }
 
     private static void renderShadowCircle(
@@ -994,6 +1072,8 @@ public final class FishingClientController {
         private long seed;
         private int searchRadius = 1;
         private int activeHookCount;
+        private boolean attachedHook;
+        private boolean attachedHookStateKnown;
         private String hookTexture = "";
         private ResourceLocation hookTextureLocation;
         private int ticksSinceUpdate;

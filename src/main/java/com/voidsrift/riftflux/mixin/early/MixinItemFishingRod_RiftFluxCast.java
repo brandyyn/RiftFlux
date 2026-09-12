@@ -26,9 +26,9 @@ public abstract class MixinItemFishingRod_RiftFluxCast {
             CallbackInfoReturnable<ItemStack> cir
     ) {
         if (stack != null && stack.getItem() instanceof ItemJellybeanLace) {
-            // The normal client interaction/event path starts charge.  This
-            // mixin's job is only to make a transformed/direct parent call
-            // unable to create a native bobber.
+            // The normal client interaction/event path starts charge. This
+            // mixin only prevents a transformed/direct parent call from
+            // creating a native one-bobber cast.
             cir.setReturnValue(stack);
         }
     }

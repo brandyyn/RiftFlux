@@ -16,6 +16,7 @@ public final class MsgFishingState implements IMessage {
     private long seed;
     private int searchRadius;
     private int activeHookCount;
+    private boolean attachedHook;
     private String hookTexture;
     private FishingSpot[] spots;
 
@@ -28,6 +29,7 @@ public final class MsgFishingState implements IMessage {
             long seed,
             int searchRadius,
             int activeHookCount,
+            boolean attachedHook,
             String hookTexture,
             FishingSpot[] spots
     ) {
@@ -36,6 +38,7 @@ public final class MsgFishingState implements IMessage {
         this.seed = seed;
         this.searchRadius = searchRadius;
         this.activeHookCount = activeHookCount;
+        this.attachedHook = attachedHook;
         this.hookTexture = hookTexture == null ? "" : hookTexture;
         this.spots = spots == null ? new FishingSpot[0] : spots;
     }
@@ -47,6 +50,7 @@ public final class MsgFishingState implements IMessage {
         this.seed = buf.readLong();
         this.searchRadius = buf.readInt();
         this.activeHookCount = Math.max(0, Math.min(16, buf.readUnsignedByte()));
+        this.attachedHook = buf.readBoolean();
         this.hookTexture = ByteBufUtils.readUTF8String(buf);
         int count = Math.max(0, Math.min(MAX_SPOTS, buf.readUnsignedByte()));
         this.spots = new FishingSpot[count];
@@ -79,6 +83,7 @@ public final class MsgFishingState implements IMessage {
         buf.writeLong(this.seed);
         buf.writeInt(this.searchRadius);
         buf.writeByte(Math.max(0, Math.min(16, this.activeHookCount)));
+        buf.writeBoolean(this.attachedHook);
         ByteBufUtils.writeUTF8String(buf, this.hookTexture == null ? "" : this.hookTexture);
         int count = this.spots == null ? 0 : Math.min(MAX_SPOTS, this.spots.length);
         buf.writeByte(count);
@@ -123,6 +128,7 @@ public final class MsgFishingState implements IMessage {
                                 message.seed,
                                 message.searchRadius,
                                 message.activeHookCount,
+                                message.attachedHook,
                                 message.hookTexture,
                                 message.spots
                         );

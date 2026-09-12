@@ -452,6 +452,7 @@ fishing.rarity.rare=Rare
 fishing.rarity.exquisite=Exquisite
 fishing.rarity.legendary=Legendary
 fishing.tooltip.rarity=Rarity: %s
+fishing.no_jellybeans=You have no Jellybeans!
 
 # Hexxit Gear (Vortex)
 gui.hexxitgear.set.thief=Thief Set

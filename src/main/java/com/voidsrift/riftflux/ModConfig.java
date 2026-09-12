@@ -221,7 +221,7 @@ public class ModConfig {
     };
     private static final String[] DEFAULT_FISHING_ROD_RULES = new String[]{
             "*|1|global|global|global|global|global|mixed|standard|1|1.0|1|0|global",
-            "riftflux:jellybean_lace|1|global|global|global|global|global|global|global|2|0.75|1|15|riftflux:textures/entity/fishing_hook_jellybean.png"
+            "riftflux:jellybean_lace|1|global|global|global|global|global|global|global|2|0.75|2|15|riftflux:textures/entity/fishing_hook_jellybean.png"
     };
     private static final String[] DEFAULT_FISHING_ROD_BLACKLIST = new String[0];
     private static final String[] DEFAULT_FISHING_EVENT_RULES = new String[]{
@@ -286,6 +286,8 @@ public class ModConfig {
     public static boolean disableGeoStrataCrystalSpikeFullbright;
     public static boolean disableGeoStrataArcticSpiresFreezing;
     public static boolean disableDragonAPILogging;
+    public static boolean restoreEntityPushingPlayer;
+    public static boolean restorePlayerStomping;
     public static boolean optimizeDragonAPIBlockRenderFastPaths;
     public static boolean optimizeDragonAPIEntityRenderLoopFastPaths;
     public static boolean optimizeDragonAPIParticleRenderFastPaths;
@@ -337,6 +339,14 @@ public class ModConfig {
 
     public static boolean enableMeleeDamageTooltip;
     public static boolean enableUniversalDurabilityTooltip;
+    public static boolean showInfiniteDurabilityTooltip;
+    /**
+     * Legacy Minecraft formatting sequence for the configured "Infinite"
+     * tooltip word. Keep this as a string so the early core-plugin config
+     * pass does not initialize Minecraft's EnumChatFormatting class before
+     * the launcher has finished defining vanilla classes.
+     */
+    public static String infiniteDurabilityTooltipColor;
 
     private static Map<String, String> buildRiftFluxNaturalMobConfigIds() {
         HashMap<String, String> ids = new HashMap<String, String>();
@@ -1423,6 +1433,7 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
     // Toontown-style fishing module
     public static boolean enableFishingModule;
     public static boolean fishingRequireJellybeans;
+    public static int fishingJellybeanLaceDurability;
     public static boolean fishingHideFromNEI;
     public static boolean fishingRetractOnGuiOpen;
     public static boolean fishingRemoveShadowOnCatch;
@@ -1433,6 +1444,7 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
     public static float fishingCastMinimumRange;
     public static float fishingCastMaximumRange;
     public static int fishingCastChargeTicks;
+    public static float fishingHookRenderDistance;
     public static int fishingSpotCount;
     public static int fishingSearchRadius;
     public static int fishingSearchVerticalRadius;
@@ -1590,6 +1602,8 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
     public static float legendGearDashRingAirJumpManaCost;
     public static float legendGearDescentRingManaCost;
     public static boolean legendGearSprinkleStardustRequireSneak;
+    public static int legendGearStarryBlockDurationSeconds;
+    public static boolean legendGearStarryBlocksPermanent;
     public static boolean legendGearSpottingScopeConsumesMana;
     public static boolean legendGearLoginSparkleEffectEnabled;
     public static boolean legendGearDimensionChangeSparkleEffectEnabled;
@@ -3284,6 +3298,20 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 "If true, suppresses DragonAPI's logging sinks and logger entry points with the ASM core transformer. This also silences Reika mod logging routed through DragonAPI's shared logger classes. Requires restart."
         );
 
+        restoreEntityPushingPlayer = config.getBoolean(
+                "RestoreEntityPushingPlayer",
+                "general",
+                true,
+                "If true, restores vanilla entities pushing the player while leaving broader entity-collision optimizations enabled for other entities. Requires restart."
+        );
+
+        restorePlayerStomping = config.getBoolean(
+                "RestorePlayerStomping",
+                "general",
+                true,
+                "If true, restores PushShove-style stomping: fall damage hitting nearby living entities deals three times that damage to them and is canceled for the falling entity. Requires restart."
+        );
+
         optimizeDragonAPIBlockRenderFastPaths = config.getBoolean(
                 "OptimizeDragonAPIBlockRenderFastPaths",
                 "dragonapi",
@@ -3510,6 +3538,20 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
         enableUniversalDurabilityTooltip = config.getBoolean(
                 "EnableUniversalDurabilityTooltip", "general", true,
                 "If true, any item with durability shows a gray 'Durability: current/max' tooltip line."
+        );
+
+        showInfiniteDurabilityTooltip = config.getBoolean(
+                "ShowInfiniteDurabilityTooltip", "general", true,
+                "If true, non-stackable items with zero maximum durability show a 'Durability: Infinite' tooltip line when EnableUniversalDurabilityTooltip is true."
+        );
+
+        String infiniteDurabilityTooltipColorName = config.getString(
+                "InfiniteDurabilityTooltipColor", "general", "dark_aqua",
+                "Minecraft chat color for only the word 'Infinite' in the durability tooltip. Use a color name such as cyan, aqua, gold, yellow, green, blue, red, white, gray, dark_gray, or light_purple."
+        );
+        infiniteDurabilityTooltipColor = parseMinecraftChatColor(
+                infiniteDurabilityTooltipColorName,
+                "\u00A73"
         );
 
         enableFistDamageBoost = config.getBoolean(
@@ -7856,6 +7898,21 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 "If true, Infused Stardust only sprinkles when crouch right-clicking."
         );
 
+        legendGearStarryBlockDurationSeconds = config.getInt(
+                "starryBlockDurationSeconds",
+                "legendgear",
+                10,
+                1,
+                86400,
+                "How many seconds starry block effects from Twinkle spells and falling stars last before reverting."
+        );
+        legendGearStarryBlocksPermanent = config.getBoolean(
+                "starryBlocksPermanent",
+                "legendgear",
+                false,
+                "If true, starry block effects from Twinkle spells and falling stars never expire."
+        );
+
         legendGearSpottingScopeConsumesMana = config.getBoolean(
                 "spottingScopeConsumesMana",
                 "legendgear",
@@ -10578,6 +10635,7 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                         "SearchVerticalRadius is downward depth from the player's head; SearchIntervalTicks limits expensive surface searches (60 ticks = 3 seconds by default).\n" +
                         "SpotCount is the normal maximum number of shadows. EventRules can change that maximum and can add extra loot rolls.\n" +
                         "PullMaximumMultiplier controls charged pulls on latched entities: green starts at vanilla 1.0x and red reaches this value (3.0x by default).\n" +
+                        "Jellybeans are consumed only when a cast hook settles in a configured fishable liquid/block; casts that only hit mobs or ordinary blocks do not consume them.\n" +
                         "LootPools use add for extra entries or strict/replace for a dimension/liquid-specific pool. Fluid selectors use Forge fluid IDs; block selectors remain supported.\n" +
                         "LootPoolNames maps a pool ID to a language key. RodRules selects that pool, and its translated name is shown in the rod tooltip.\n" +
                 "RodRules can give each supported rod its own jellybean cost, cast range, selector speed, shadow radius, shadow count, loot mode, loot pool, maximum hook count, multi-hook cast threshold, multi-hook jellybean cost, secondary-hook range reduction, and hook texture. ItemFishingRod implementations are supported by default; BlacklistedRods wins and leaves those rods vanilla/native."
@@ -10593,6 +10651,14 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 "fishing",
                 true,
                 "Server-side authority: if true, supported rods require their configured Jellybeans cost to cast. If false, rods cast without consuming or checking Jellybeans and the client hides the Jellybeans Required tooltip line. Requires restart."
+        );
+        fishingJellybeanLaceDurability = config.getInt(
+                "JellybeanLaceDurability",
+                "fishing",
+                0,
+                0,
+                32767,
+                "Server-side maximum durability for Jellybean Lace. 0 means infinite durability. Finite values spend one durability point per cast, including casts that latch onto mobs. Requires restart."
         );
         fishingHideFromNEI = config.getBoolean(
                 "HideFromNEI",
@@ -10667,6 +10733,14 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 1,
                 100,
                 "Ticks for the selector to travel one way across the charge bar. The selector then travels back and repeats while right-click is held."
+        );
+        fishingHookRenderDistance = config.getFloat(
+                "FishingHookRenderDistance",
+                "fishing",
+                0.75F,
+                0.0F,
+                16.0F,
+                "First-person distance in blocks from the local player at which a fishing hook starts rendering after launch. This matches BowProjectileRenderDistance's centered-projectile behavior; set to 0 to render the hook immediately."
         );
         fishingSpotCount = config.getInt(
                 "SpotCount",
@@ -10766,7 +10840,7 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 "RodRules",
                 "fishing",
                 DEFAULT_FISHING_ROD_RULES,
-                "Per-rod settings use item|jellybeans|min cast|max cast|selector ticks|shadow radius|shadow count|loot mode|loot pool|max hooks|multi-hook threshold|multi-hook jellybeans|secondary range reduction percent|hook texture. Threshold is normalized 0.0-1.0: 0.75 means the cast must release at 75% or farther into the red half. A rod below its threshold casts one hook and uses the normal jellybean cost; at/above it, it casts max hooks and uses the multi-hook jellybean cost. The secondary range reduction applies equally to each extra hook (15 means every extra hook is 15% shorter than the main hook). Hook texture is a client resource location such as riftflux:textures/entity/fishing_hook_jellybean.png; global, default, or empty keeps vanilla's hook texture. Example: riftflux:jellybean_lace|1|global|global|global|global|global|global|global|2|0.75|1|15|riftflux:textures/entity/fishing_hook_jellybean.png. The default * row applies to every ItemFishingRod, including vanilla, and global values can be kept with the word global. Jellybeans accepts a fixed count (1) or a multiplier such as x2. loot mode is mixed, catalog, or forge. The loot pool must match a LootPoolNames ID. Explicit rows can opt in compatible non-vanilla rods; standard rods must expose a normal EntityFishHook."
+                "Per-rod settings use item|jellybeans|min cast|max cast|selector ticks|shadow radius|shadow count|loot mode|loot pool|max hooks|multi-hook threshold|multi-hook jellybeans|secondary range reduction percent|hook texture. Threshold is normalized 0.0-1.0: 0.75 means the cast must release at 75% or farther into the red half. A rod below its threshold casts one hook and uses the normal jellybean cost; at/above it, it casts max hooks and uses the multi-hook jellybean cost. The secondary range reduction applies equally to each extra hook (15 means every extra hook is 15% shorter than the main hook). Hook texture is a client resource location such as riftflux:textures/entity/fishing_hook_jellybean.png; global, default, or empty keeps vanilla's hook texture. Example: riftflux:jellybean_lace|1|global|global|global|global|global|global|global|2|0.75|2|15|riftflux:textures/entity/fishing_hook_jellybean.png. The default * row applies to every ItemFishingRod, including vanilla, and global values can be kept with the word global. Jellybeans accepts a fixed count (1) or a multiplier such as x2. loot mode is mixed, catalog, or forge. The loot pool must match a LootPoolNames ID. Explicit rows can opt in compatible non-vanilla rods; standard rods must expose a normal EntityFishHook."
         );
         fishingRodBlacklist = config.getStringList(
                 "BlacklistedRods",
@@ -14071,6 +14145,44 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
     public static int parseRgbColor(String color, int fallback) {
         Integer parsed = parseRgbColorOrNull(color);
         return parsed == null ? fallback : parsed;
+    }
+
+    /** Parses legacy Minecraft tooltip color names into formatting sequences. */
+    public static String parseMinecraftChatColor(
+            String color,
+            String fallback
+    ) {
+        if (color == null) {
+            return fallback;
+        }
+
+        String normalized = color.trim().toLowerCase(Locale.ROOT)
+                .replace('-', '_')
+                .replace(' ', '_');
+        if ("cyan".equals(normalized) || "light_blue".equals(normalized)) {
+            return "\u00A7b";
+        }
+        if ("purple".equals(normalized)) {
+            return "\u00A75";
+        }
+
+        if ("black".equals(normalized)) return "\u00A70";
+        if ("dark_blue".equals(normalized)) return "\u00A71";
+        if ("dark_green".equals(normalized)) return "\u00A72";
+        if ("dark_aqua".equals(normalized)) return "\u00A73";
+        if ("dark_red".equals(normalized)) return "\u00A74";
+        if ("dark_purple".equals(normalized)) return "\u00A75";
+        if ("gold".equals(normalized)) return "\u00A76";
+        if ("gray".equals(normalized)) return "\u00A77";
+        if ("dark_gray".equals(normalized)) return "\u00A78";
+        if ("blue".equals(normalized)) return "\u00A79";
+        if ("green".equals(normalized)) return "\u00A7a";
+        if ("aqua".equals(normalized)) return "\u00A7b";
+        if ("red".equals(normalized)) return "\u00A7c";
+        if ("light_purple".equals(normalized)) return "\u00A7d";
+        if ("yellow".equals(normalized)) return "\u00A7e";
+        if ("white".equals(normalized)) return "\u00A7f";
+        return fallback;
     }
 
     public static Integer parseRgbColorOrNull(String color) {

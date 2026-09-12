@@ -119,6 +119,7 @@ public class ClientProxy extends CommonProxy {
             long seed,
             int searchRadius,
             int activeHookCount,
+            boolean attachedHook,
             String hookTexture,
             com.voidsrift.riftflux.fishing.FishingSpot[] spots
     ) {
@@ -128,6 +129,7 @@ public class ClientProxy extends CommonProxy {
                 seed,
                 searchRadius,
                 activeHookCount,
+                attachedHook,
                 hookTexture,
                 spots
         );
@@ -136,6 +138,11 @@ public class ClientProxy extends CommonProxy {
     @Override
     public void showFishingCatch(ItemStack[] stacks) {
         com.voidsrift.riftflux.fishing.client.FishingClientController.showCatch(stacks);
+    }
+
+    @Override
+    public void showFishingNotice(String translationKey) {
+        com.voidsrift.riftflux.fishing.client.FishingClientController.showNotice(translationKey);
     }
 
     @Override

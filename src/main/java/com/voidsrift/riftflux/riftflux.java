@@ -231,6 +231,9 @@ public class riftflux {
         final SyncEventHandler syncEventHandler = new SyncEventHandler();
         MinecraftForge.EVENT_BUS.register(syncEventHandler);
         FMLCommonHandler.instance().bus().register(syncEventHandler);
+        if (ModConfig.restorePlayerStomping) {
+            MinecraftForge.EVENT_BUS.register(new com.voidsrift.riftflux.entity.PlayerPushShoveEvents());
+        }
         MinecraftForge.EVENT_BUS.register(new ProtectedEntityDamageEvents(
                 ModConfig.damageProtectedEntityIds,
                 ModConfig.protectedEntityDamageSourceBlacklist,

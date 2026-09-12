@@ -92,6 +92,7 @@ public class GraveStoneConfig {
    public static boolean spawnSkullCrawlersAtMobsDeath;
    public static boolean spawnSkullCrawlersAtBoneBlockDestruction;
    public static boolean generateSwordGraves;
+   public static boolean enableSwordGraveRecoveryRecipe;
    public static int spawnChance;
    public static boolean removeEmptyGraves;
    public static boolean showGravesRemovingMessages;
@@ -221,6 +222,7 @@ public class GraveStoneConfig {
       ghostPetTransformationItems = config.get(CATEGORY_GRAVESTONE, "GhostPetTransformationItems", new String[]{"riftflux:itemMagicPowder"}, "Registry names of items that turn a ghost pet back into its normal non-ghost form when right-clicked. One item is consumed outside creative mode. Empty disables transformation.").getStringList();
       generateGravesInLava = config.get(CATEGORY_GRAVESTONE, "GenerateGravesInLava", true, "Enable or disable grave generation when an entity dies in lava.").getBoolean(true);
       generateSwordGraves = config.get(CATEGORY_GRAVESTONE, "GenerateSwordGraves", true, "Allows one sword from the player's inventory to be used as their gravestone when they die.").getBoolean(true);
+      enableSwordGraveRecoveryRecipe = config.get(CATEGORY_GRAVESTONE, "EnableSwordGraveRecoveryRecipe", true, "Allow one Sword of a Fallen Warrior gravestone to be crafted back into its original sword. Preserves the sword's mod ID, metadata, durability, enchantments, and all NBT.").getBoolean(true);
       renderGravesFlowers = config.get(CATEGORY_GRAVESTONE, "RenderGravesFlowers", true, "Enable grave flower rendering. Disable to improve rendering performance.").getBoolean(true);
       convertGrassToDirtBelowGraves = config.get(CATEGORY_GRAVESTONE, "ConvertGrassToDirtBelowGraves", true, "Convert grass and mycelium directly beneath a newly placed or generated gravestone into dirt. Disable to preserve the original ground block.").getBoolean(true);
       preventGraveDirtFromGrowingGrass = config.get(CATEGORY_GRAVESTONE, "PreventGraveDirtFromGrowingGrass", false, "Keep dirt beneath a gravestone from growing into grass or mycelium while the gravestone remains. Works independently from ConvertGrassToDirtBelowGraves, so graves placed on existing grass can leave it unchanged.").getBoolean(false);

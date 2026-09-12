@@ -80,9 +80,26 @@ public final class FishingContent {
             return;
         }
         FishingClientController.bootstrap();
+        com.voidsrift.riftflux.fishing.client.RenderRiftFluxFishHook hookRenderer =
+                new com.voidsrift.riftflux.fishing.client.RenderRiftFluxFishHook();
         cpw.mods.fml.client.registry.RenderingRegistry.registerEntityRenderingHandler(
                 net.minecraft.entity.projectile.EntityFishHook.class,
-                new com.voidsrift.riftflux.fishing.client.RenderRiftFluxFishHook()
+                hookRenderer
         );
+
+        // RenderingRegistry applies its queued handlers later.  Some client
+        // renderers replace the fish-hook entry during that startup window,
+        // which leaves RiftFlux bobbers on vanilla RenderFish.  Install the
+        // same handler in the live map now as well; this is the exact map
+        // RenderManager queries for every EntityFishHook render.
+        net.minecraft.client.renderer.entity.RenderManager renderManager =
+                net.minecraft.client.renderer.entity.RenderManager.instance;
+        if (renderManager != null) {
+            hookRenderer.setRenderManager(renderManager);
+            renderManager.entityRenderMap.put(
+                    net.minecraft.entity.projectile.EntityFishHook.class,
+                    hookRenderer
+            );
+        }
     }
 }

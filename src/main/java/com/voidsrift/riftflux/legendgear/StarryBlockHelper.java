@@ -1,5 +1,6 @@
 package com.voidsrift.riftflux.legendgear;
 
+import com.voidsrift.riftflux.ModConfig;
 import com.voidsrift.riftflux.net.MsgSyncStarryBlocks;
 import com.voidsrift.riftflux.net.RFNetwork;
 import cpw.mods.fml.common.network.NetworkRegistry;
@@ -16,6 +17,7 @@ public final class StarryBlockHelper {
     public static final String NBT_STARRY_TINT = "RiftFluxStarryTint";
     public static final String NBT_STARRY_FALLING = "RiftFluxStarryFalling";
     public static final String NBT_STARRY_FALLING_TINT = "RiftFluxStarryFallingTint";
+    public static final String NBT_STARRY_FALLING_EXPIRES_AT = "RiftFluxStarryFallingExpiresAt";
 
     private StarryBlockHelper() {
     }
@@ -86,6 +88,51 @@ public final class StarryBlockHelper {
         }
         syncDelta(world, x, y, z, true);
         return true;
+    }
+
+    public static boolean decorateFromStarSpell(World world, int x, int y, int z) {
+        if (ModConfig.legendGearStarryBlocksPermanent) {
+            return decorate(world, x, y, z);
+        }
+        if (world == null || world.isRemote || !canDecorate(world, x, y, z)) {
+            return false;
+        }
+
+        StarryBlockData data = StarryBlockData.get(world);
+        boolean added = data.add(x, y, z);
+        if (!added && data.getExpiration(x, y, z) == StarryBlockData.NO_EXPIRATION) {
+            return false;
+        }
+
+        long durationTicks = Math.max(1L, (long)ModConfig.legendGearStarryBlockDurationSeconds) * 20L;
+        boolean expirationChanged = data.setExpiration(x, y, z, world.getTotalWorldTime() + durationTicks);
+        if (added) {
+            syncDelta(world, x, y, z, true);
+        }
+        return added || expirationChanged;
+    }
+
+    public static boolean restoreFallingOverlay(
+            World world, int x, int y, int z, long expiration
+    ) {
+        if (expiration < 0L || ModConfig.legendGearStarryBlocksPermanent) {
+            return decorate(world, x, y, z);
+        }
+        if (world == null || world.isRemote || expiration <= world.getTotalWorldTime()
+                || !canDecorate(world, x, y, z)) {
+            return false;
+        }
+
+        StarryBlockData data = StarryBlockData.get(world);
+        boolean added = data.add(x, y, z);
+        if (!added && data.getExpiration(x, y, z) == StarryBlockData.NO_EXPIRATION) {
+            return false;
+        }
+        boolean expirationChanged = data.setExpiration(x, y, z, expiration);
+        if (added) {
+            syncDelta(world, x, y, z, true);
+        }
+        return added || expirationChanged;
     }
 
     public static boolean isStarry(World world, int x, int y, int z) {

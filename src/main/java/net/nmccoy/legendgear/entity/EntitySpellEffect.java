@@ -536,7 +536,7 @@ implements IEntityAdditionalSpawnData {
                 spell.worldObj.setBlock(x, y, z, Blocks.water);
             }
             if (this.element == Spell.Element.Star) {
-                com.voidsrift.riftflux.legendgear.StarryBlockHelper.decorate(spell.worldObj, x, y, z);
+                com.voidsrift.riftflux.legendgear.StarryBlockHelper.decorateFromStarSpell(spell.worldObj, x, y, z);
             }
             return false;
         }

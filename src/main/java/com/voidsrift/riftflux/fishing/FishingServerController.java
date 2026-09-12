@@ -4,6 +4,7 @@ import com.voidsrift.riftflux.ModConfig;
 import com.voidsrift.riftflux.compat.BackhandCompat;
 import com.voidsrift.riftflux.mist.CelestialSpawnEvents;
 import com.voidsrift.riftflux.net.MsgFishingCatch;
+import com.voidsrift.riftflux.net.MsgFishingNotice;
 import com.voidsrift.riftflux.net.MsgFishingRodProfile;
 import com.voidsrift.riftflux.net.MsgFishingState;
 import com.voidsrift.riftflux.net.RFNetwork;
@@ -15,6 +16,7 @@ import java.util.WeakHashMap;
 import java.util.function.BooleanSupplier;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import net.minecraft.entity.Entity;
+import net.minecraft.entity.item.EntityItem;
 import net.minecraft.enchantment.EnchantmentHelper;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
@@ -257,6 +259,7 @@ public final class FishingServerController {
                 continue;
             }
 
+            boolean attachedHookBeforeTick = hasAttachedHook(session, player);
             boolean hookStateChanged = pruneHooks(player, session);
             for (int index = 0; index < session.hooks.size();) {
                 HookState hookState = session.hooks.get(index);
@@ -281,6 +284,9 @@ public final class FishingServerController {
             if (synchronizePlayerFishEntity(player, session)) {
                 hookStateChanged = true;
             }
+            if (attachedHookBeforeTick != hasAttachedHook(session, player)) {
+                hookStateChanged = true;
+            }
             if (hookStateChanged) {
                 if (session.spots.length == 0) {
                     sendInactive(player, session);
@@ -303,9 +309,32 @@ public final class FishingServerController {
         EntityFishHook hook = hookState.hook;
         World world = player.worldObj;
         long worldTime = world.getTotalWorldTime();
+        // A mob hook is an entity interaction, not a fishing cast. It must stay
+        // free of the fishable-liquid bait charge even when the mob is in water.
+        if (hook.field_146043_c != null && !hook.field_146043_c.isDead) {
+            hookState.alignmentTicks = 0;
+            return;
+        }
+
         boolean hookInFishableLiquid = isHookInFishableLiquid(hook);
         if (!hookInFishableLiquid) {
             hookState.alignmentTicks = 0;
+            return;
+        }
+
+        CastState castState = hookState.castState;
+        if (castState != null && !castState.baitResolved) {
+            castState.baitResolved = true;
+            castState.baitAvailable = FishingRodCompatibility.consumeJellybeans(
+                    player,
+                    castState.jellybeanCost
+            );
+            if (!castState.baitAvailable) {
+                sendFishingNotice(player, "fishing.no_jellybeans");
+            }
+        }
+        if (castState != null && !castState.baitAvailable) {
+            retractHook(player, session, hookState);
             return;
         }
 
@@ -382,9 +411,7 @@ public final class FishingServerController {
 
         int hookCount = profile.getHookCountForCharge(charge);
         int jellybeanCost = profile.getJellybeanCostForCharge(charge);
-        if (!FishingRodCompatibility.hasJellybeans(player, jellybeanCost)) {
-            return;
-        }
+        CastState castState = new CastState(jellybeanCost);
 
         float minimumRange = Math.max(1.0F, profile.getMinimumRange());
         float maximumRange = Math.max(minimumRange, profile.getMaximumRange());
@@ -420,7 +447,7 @@ public final class FishingServerController {
                 return;
             }
             nativeHook.func_146035_c(directionX, directionY, directionZ, range * CAST_SPEED_PER_BLOCK, 1.0F);
-            session.hooks.add(new HookState(nativeHook));
+            session.hooks.add(new HookState(nativeHook, castState));
             spawnAdditionalHooks(
                     player,
                     session,
@@ -429,13 +456,10 @@ public final class FishingServerController {
                     directionY,
                     directionZ,
                     range,
-                    profile.getSecondaryHookRangeReductionPercent()
+                    profile.getSecondaryHookRangeReductionPercent(),
+                    castState
             );
             synchronizePlayerFishEntity(player, session);
-            if (!FishingRodCompatibility.consumeJellybeans(player, jellybeanCost)) {
-                retractAll(player);
-                return;
-            }
             syncActiveState(player, session);
             return;
         }
@@ -443,7 +467,7 @@ public final class FishingServerController {
         EntityFishHook hook = new EntityFishHook(player.worldObj, player);
         hook.func_146035_c(directionX, directionY, directionZ, range * CAST_SPEED_PER_BLOCK, 1.0F);
         if (player.worldObj.spawnEntityInWorld(hook)) {
-            session.hooks.add(new HookState(hook));
+            session.hooks.add(new HookState(hook, castState));
             spawnAdditionalHooks(
                     player,
                     session,
@@ -452,13 +476,10 @@ public final class FishingServerController {
                     directionY,
                     directionZ,
                     range,
-                    profile.getSecondaryHookRangeReductionPercent()
+                    profile.getSecondaryHookRangeReductionPercent(),
+                    castState
             );
             synchronizePlayerFishEntity(player, session);
-            if (!FishingRodCompatibility.consumeJellybeans(player, jellybeanCost)) {
-                retractAll(player);
-                return;
-            }
             player.worldObj.playSoundAtEntity(
                     player,
                     "random.bow",
@@ -482,7 +503,8 @@ public final class FishingServerController {
             double directionY,
             double directionZ,
             float mainRange,
-            float rangeReductionPercent
+            float rangeReductionPercent,
+            CastState castState
     ) {
         if (additionalHookCount <= 0) {
             return;
@@ -514,7 +536,7 @@ public final class FishingServerController {
                     1.0F
             );
             if (player.worldObj.spawnEntityInWorld(hook)) {
-                session.hooks.add(new HookState(hook));
+                session.hooks.add(new HookState(hook, castState));
             } else {
                 hook.setDead();
             }
@@ -632,6 +654,19 @@ public final class FishingServerController {
                 && !hook.field_146043_c.isDead;
     }
 
+    /** Reads attachment state without pruning or mutating session/player state. */
+    private static boolean hasAttachedHook(Session session, EntityPlayer player) {
+        if (session == null || player == null) {
+            return false;
+        }
+        for (HookState hookState : session.hooks) {
+            if (isAttachedHook(hookState == null ? null : hookState.hook, player)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** Applies vanilla's entity reel impulse, scaled by charged pull strength. */
     public static void pull(EntityPlayer player, float requestedCharge) {
         if (!ModConfig.enableFishingModule || player == null || player.worldObj == null
@@ -655,6 +690,7 @@ public final class FishingServerController {
         }
 
         boolean pulled = false;
+        ArrayList<Entity> pulledTargets = new ArrayList<Entity>(session.hooks.size());
         for (int index = session.hooks.size() - 1; index >= 0; index--) {
             HookState hookState = session.hooks.get(index);
             EntityFishHook hook = hookState == null ? null : hookState.hook;
@@ -667,7 +703,13 @@ public final class FishingServerController {
                 continue;
             }
 
-            applyPullImpulse(player, hook, attached, strength);
+            if (!containsIdentity(pulledTargets, attached)) {
+                // Sum every hook attached to this exact entity. Two hooks on
+                // one mob therefore produce two vanilla-strength impulses;
+                // hooks on different mobs are processed independently below.
+                applyPullImpulse(player, session, attached, strength);
+                pulledTargets.add(attached);
+            }
             hook.field_146043_c = null;
             hook.field_146044_a = 0;
             hook.setDead();
@@ -682,18 +724,45 @@ public final class FishingServerController {
         }
     }
 
+    private static boolean containsIdentity(ArrayList<Entity> entities, Entity target) {
+        for (Entity entity : entities) {
+            if (entity == target) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private static void applyPullImpulse(
             EntityPlayer player,
-            EntityFishHook hook,
+            Session session,
             Entity attached,
             float strength
     ) {
-        double distanceX = player.posX - hook.posX;
-        double distanceY = player.posY - hook.posY;
-        double distanceZ = player.posZ - hook.posZ;
-        double distance = MathHelper.sqrt_double(
-                distanceX * distanceX + distanceY * distanceY + distanceZ * distanceZ
-        );
+        double distanceX = 0.0D;
+        double distanceY = 0.0D;
+        double distanceZ = 0.0D;
+        double verticalArc = 0.0D;
+        for (HookState hookState : session.hooks) {
+            EntityFishHook hook = hookState == null ? null : hookState.hook;
+            if (hook == null || hook.isDead || hook.field_146043_c != attached) {
+                continue;
+            }
+
+            double hookDistanceX = player.posX - hook.posX;
+            double hookDistanceY = player.posY - hook.posY;
+            double hookDistanceZ = player.posZ - hook.posZ;
+            double hookDistance = MathHelper.sqrt_double(
+                    hookDistanceX * hookDistanceX
+                            + hookDistanceY * hookDistanceY
+                            + hookDistanceZ * hookDistanceZ
+            );
+            distanceX += hookDistanceX;
+            distanceY += hookDistanceY;
+            distanceZ += hookDistanceZ;
+            verticalArc += MathHelper.sqrt_double(hookDistance) * 0.08D;
+        }
+
         // Vanilla's reel impulse is 1x.  Charge is normalized green-to-red,
         // so minimum charge remains vanilla strength and maximum charge uses
         // the server-configured multiplier (3x by default).
@@ -705,7 +774,7 @@ public final class FishingServerController {
         double scaledStrength = 0.1D * pullMultiplier;
         attached.motionX += distanceX * scaledStrength;
         attached.motionY += distanceY * scaledStrength
-                + MathHelper.sqrt_double(distance) * 0.08D * pullMultiplier;
+                + verticalArc * pullMultiplier;
         attached.motionZ += distanceZ * scaledStrength;
     }
 
@@ -1520,6 +1589,10 @@ public final class FishingServerController {
         }
 
         hookState.alignmentTicks = 0;
+        EntityFishHook caughtHook = hookState.hook;
+        double catchX = caughtHook.posX;
+        double catchY = caughtHook.posY;
+        double catchZ = caughtHook.posZ;
         retractHook(player, session, hookState);
         player.worldObj.playSoundAtEntity(
                 player,
@@ -1547,16 +1620,42 @@ public final class FishingServerController {
             }
 
             ItemStack displayReward = reward.copy();
-            if (!player.inventory.addItemStackToInventory(reward)) {
-                player.entityDropItem(reward, 0.0F);
-            }
-            player.inventory.markDirty();
+            spawnCaughtItem(player, reward, catchX, catchY, catchZ);
             displayRewards.add(displayReward);
         }
         if (!displayRewards.isEmpty()) {
             sendCatch(player, displayRewards.toArray(new ItemStack[displayRewards.size()]));
         }
         syncActiveState(player, session);
+    }
+
+    /**
+     * Mirrors EntityFishHook.func_146034_e's vanilla reel-in arc. The reward
+     * begins at the actual hook position, then the normal EntityItem pickup
+     * path delivers it to the player instead of inserting it immediately.
+     */
+    private static void spawnCaughtItem(
+            EntityPlayer player,
+            ItemStack reward,
+            double catchX,
+            double catchY,
+            double catchZ
+    ) {
+        if (player == null || player.worldObj == null || reward == null) {
+            return;
+        }
+
+        EntityItem item = new EntityItem(player.worldObj, catchX, catchY, catchZ, reward);
+        double distanceX = player.posX - catchX;
+        double distanceY = player.posY - catchY;
+        double distanceZ = player.posZ - catchZ;
+        double distance = MathHelper.sqrt_double(
+                distanceX * distanceX + distanceY * distanceY + distanceZ * distanceZ
+        );
+        item.motionX = distanceX * 0.1D;
+        item.motionY = distanceY * 0.1D + MathHelper.sqrt_double(distance) * 0.08D;
+        item.motionZ = distanceZ * 0.1D;
+        player.worldObj.spawnEntityInWorld(item);
     }
 
     private static ItemStack rollReward(
@@ -1739,12 +1838,24 @@ public final class FishingServerController {
         player.swingItem();
     }
 
+    private static final class CastState {
+        private final int jellybeanCost;
+        private boolean baitResolved;
+        private boolean baitAvailable = true;
+
+        private CastState(int jellybeanCost) {
+            this.jellybeanCost = Math.max(0, jellybeanCost);
+        }
+    }
+
     private static final class HookState {
         private final EntityFishHook hook;
+        private final CastState castState;
         private int alignmentTicks;
 
-        private HookState(EntityFishHook hook) {
+        private HookState(EntityFishHook hook, CastState castState) {
             this.hook = hook;
+            this.castState = castState;
         }
     }
 
@@ -1785,6 +1896,7 @@ public final class FishingServerController {
                 session.spots,
                 session.searchRadius,
                 session.hooks.size(),
+                hasAttachedHook(session, player),
                 session.profile.getHookTexture()
         );
         session.nextSharedSyncAt = player.worldObj.getTotalWorldTime() + SHARED_STATE_SYNC_INTERVAL_TICKS;
@@ -1798,6 +1910,7 @@ public final class FishingServerController {
                 new FishingSpot[0],
                 session == null ? ModConfig.fishingSearchRadius : session.searchRadius,
                 session == null ? 0 : session.hooks.size(),
+                hasAttachedHook(session, player),
                 session == null ? "" : session.profile.getHookTexture()
         );
         if (session != null && player.worldObj != null) {
@@ -1877,6 +1990,7 @@ public final class FishingServerController {
             FishingSpot[] spots,
             int configuredRadius,
             int activeHookCount,
+            boolean attachedHook,
             String hookTexture
     ) {
         if (RFNetwork.CH == null || owner == null || owner.worldObj == null) {
@@ -1891,6 +2005,7 @@ public final class FishingServerController {
                 seed,
                 radius,
                 activeHookCount,
+                attachedHook,
                 hookTexture,
                 spots
         );
@@ -1910,6 +2025,15 @@ public final class FishingServerController {
     private static void sendCatch(EntityPlayer player, ItemStack[] caughtStacks) {
         if (RFNetwork.CH != null && player instanceof EntityPlayerMP) {
             RFNetwork.CH.sendTo(new MsgFishingCatch(caughtStacks), (EntityPlayerMP) player);
+        }
+    }
+
+    private static void sendFishingNotice(EntityPlayer player, String translationKey) {
+        if (RFNetwork.CH != null && player instanceof EntityPlayerMP) {
+            RFNetwork.CH.sendTo(
+                    new MsgFishingNotice(translationKey),
+                    (EntityPlayerMP) player
+            );
         }
     }
 

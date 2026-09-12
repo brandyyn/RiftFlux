@@ -18,8 +18,14 @@ public class RFEarlyMixins implements IFMLLoadingPlugin, IEarlyMixinLoader {
             "com.gtnewhorizons.angelica.loading.fml.tweakers.IncompatibleModsDisablerTweaker";
     private static final String ANGELICA_FOG_SERVICE =
             "com.gtnewhorizons.angelica.client.rendering.AngelicaFogService";
-    private static final String ANGELICA_GL_STATE_MANAGER =
-            "com.gtnewhorizons.angelica.glsm.GLStateManager";
+    private static final String ANGELICA_FOG_STATE =
+            "com.gtnewhorizons.angelica.glsm.states.FogState";
+    private static final String ANGELICA_VERTEX_SHADER_GENERATOR =
+            "com.gtnewhorizons.angelica.glsm.ffp.VertexShaderGenerator";
+    private static final String ANGELICA_FRAGMENT_SHADER_GENERATOR =
+            "com.gtnewhorizons.angelica.glsm.ffp.FragmentShaderGenerator";
+    private static final String ANGELICA_GEOMETRY_SHADER_GENERATOR =
+            "com.gtnewhorizons.angelica.glsm.ffp.GeometryShaderGenerator";
     private static final String ANGELICA_RENDER_SECTION_MANAGER =
             "com.gtnewhorizons.angelica.rendering.celeritas.AngelicaRenderSectionManager";
     private static final String ANGELICA_CHUNK_RENDERER =
@@ -113,6 +119,9 @@ public class RFEarlyMixins implements IFMLLoadingPlugin, IEarlyMixinLoader {
             mixins.add("early.MixinEntityAINearestAttackableTarget_AsyncSelection");
         }
         mixins.add("early.MixinEntityPlayer_AlwaysEat");
+        if (ModConfig.restoreEntityPushingPlayer) {
+            mixins.add("early.MixinEntityPlayer_RestorePlayerPushing");
+        }
         if (ModConfig.milkDoesNotClearPotionEffects) {
             mixins.add("early.MixinEntityLivingBase_NoMilkPotionClear");
         }
@@ -598,8 +607,18 @@ public class RFEarlyMixins implements IFMLLoadingPlugin, IEarlyMixinLoader {
             if (hasClass(ANGELICA_FOG_SERVICE)) {
                 mixins.add("early.angelica.MixinAngelicaFogService_BetaStyleFog");
             }
-            if (hasClass(ANGELICA_GL_STATE_MANAGER)) {
-                mixins.add("early.angelica.MixinAngelicaGLStateManager_FogDistance");
+            if (hasClass(ANGELICA_FOG_STATE)) {
+                mixins.add("early.angelica.MixinAngelicaFogState_RadialDistance");
+            }
+            if (hasClass(ANGELICA_VERTEX_SHADER_GENERATOR)) {
+                mixins.add("early.angelica.MixinAngelicaVertexKey_ObjectFogMode");
+                mixins.add("early.angelica.MixinAngelicaVertexShaderGenerator_FogInterpolation");
+            }
+            if (hasClass(ANGELICA_FRAGMENT_SHADER_GENERATOR)) {
+                mixins.add("early.angelica.MixinAngelicaFragmentShaderGenerator_FogInterpolation");
+            }
+            if (hasClass(ANGELICA_GEOMETRY_SHADER_GENERATOR)) {
+                mixins.add("early.angelica.MixinAngelicaGeometryShaderGenerator_FogInterpolation");
             }
             if (hasClass(BEDDIUM_FOG_STATE_SERVICE)) {
                 mixins.add("early.beddium.MixinBeddiumFogStateService_BetaStyleFog");
@@ -817,9 +836,8 @@ public class RFEarlyMixins implements IFMLLoadingPlugin, IEarlyMixinLoader {
         // also prevents optional hook-cancellation mixins from replacing the
         // configured-fluid surface behavior.
         if (ModConfig.enableFishingModule) {
-            // A few interaction/coremod paths invoke ItemFishingRod's parent
-            // method directly. Jellybean Lace must never reach that native
-            // one-bobber implementation.
+            // Jellybean Lace is a real ItemFishingRod for compatibility, but
+            // its cast is owned by RiftFlux rather than the native one-hook path.
             mixins.add("early.MixinItemFishingRod_RiftFluxCast");
             mixins.add("early.backhand.MixinEntityFishHook_RiftFluxPhysics");
         }

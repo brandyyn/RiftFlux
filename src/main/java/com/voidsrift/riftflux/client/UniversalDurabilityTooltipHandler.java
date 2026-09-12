@@ -1,20 +1,23 @@
 package com.voidsrift.riftflux.client;
 
 import com.voidsrift.riftflux.ModConfig;
+import cpw.mods.fml.common.eventhandler.EventPriority;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import net.minecraft.item.Item;
+import net.minecraft.item.ItemFishingRod;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.util.EnumChatFormatting;
+import net.minecraft.creativetab.CreativeTabs;
 import net.minecraftforge.event.entity.player.ItemTooltipEvent;
 
 import java.util.List;
 
 public class UniversalDurabilityTooltipHandler {
 
-    @SubscribeEvent
+    @SubscribeEvent(priority = EventPriority.LOWEST)
     public void onTooltip(ItemTooltipEvent event) {
-        if (event == null || !ModConfig.enableUniversalDurabilityTooltip) {
+        if (event == null || !ModConfig.enableUniversalDurabilityTooltip || event.toolTip == null) {
             return;
         }
 
@@ -23,30 +26,56 @@ public class UniversalDurabilityTooltipHandler {
             return;
         }
 
+        String durabilityLine = null;
+        List toolTip = event.toolTip;
+        for (int i = toolTip.size() - 1; i >= 0; i--) {
+            Object lineObj = toolTip.get(i);
+            if (lineObj instanceof String && isDurabilityLine((String) lineObj)) {
+                if (durabilityLine == null) {
+                    durabilityLine = (String) lineObj;
+                }
+                toolTip.remove(i);
+            }
+        }
+
+        int max = stack.getMaxDamage();
+        if (durabilityLine != null) {
+            // Vanilla and other mods may already provide the line. Keep its
+            // wording/colour, but make it the final tooltip entry.
+            toolTip.add(durabilityLine);
+            return;
+        }
+
         if (isTConstructItem(stack)) {
             return;
         }
 
-        int max = stack.getMaxDamage();
         if (max <= 0) {
+            if (ModConfig.showInfiniteDurabilityTooltip && isInfiniteDurabilityCandidate(stack)) {
+                String infiniteColor = ModConfig.infiniteDurabilityTooltipColor;
+                if (infiniteColor == null) {
+                    infiniteColor = "\u00A73";
+                }
+                toolTip.add(EnumChatFormatting.GRAY + "Durability: " + infiniteColor + "Infinite");
+            }
             return;
         }
 
-        List toolTip = event.toolTip;
-        if (toolTip != null) {
-            for (int i = 0; i < toolTip.size(); i++) {
-                Object lineObj = toolTip.get(i);
-                if (!(lineObj instanceof String)) {
-                    continue;
-                }
-                if (isDurabilityLine((String) lineObj)) {
-                    return;
-                }
-            }
+        int remaining = Math.max(0, max - stack.getItemDamage());
+        toolTip.add(EnumChatFormatting.GRAY + "Durability: " + remaining + "/" + max);
+    }
+
+    private static boolean isInfiniteDurabilityCandidate(ItemStack stack) {
+        Item item = stack.getItem();
+        if (stack.getMaxStackSize() > 1 || item.getHasSubtypes()) {
+            return false;
         }
 
-        int remaining = Math.max(0, max - stack.getItemDamage());
-        event.toolTip.add(EnumChatFormatting.GRAY + "Durability: " + remaining + "/" + max);
+        CreativeTabs tab = item.getCreativeTab();
+        return item instanceof ItemFishingRod
+                || item.isFull3D()
+                || tab == CreativeTabs.tabTools
+                || tab == CreativeTabs.tabCombat;
     }
 
     private static boolean isDurabilityLine(String text) {

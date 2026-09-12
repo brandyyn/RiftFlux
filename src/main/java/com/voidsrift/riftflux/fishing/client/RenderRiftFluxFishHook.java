@@ -1,5 +1,7 @@
 package com.voidsrift.riftflux.fishing.client;
 
+import com.voidsrift.riftflux.ModConfig;
+import com.voidsrift.riftflux.client.render.CenteredProjectileRenderHelper;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.Tessellator;
 import net.minecraft.client.renderer.entity.Render;
@@ -26,6 +28,16 @@ public final class RenderRiftFluxFishHook extends Render {
             float partialTicks
     ) {
         EntityFishHook hook = (EntityFishHook) entity;
+        if (CenteredProjectileRenderHelper.shouldHide(
+                hook.field_146042_b,
+                true,
+                ModConfig.fishingHookRenderDistance,
+                x,
+                y,
+                z
+        )) {
+            return;
+        }
         ResourceLocation texture = getEntityTexture(hook);
         boolean customTexture = texture != VANILLA_HOOK_TEXTURE;
 

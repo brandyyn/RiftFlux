@@ -2,6 +2,7 @@ package com.voidsrift.riftflux.legendgear;
 
 import com.voidsrift.riftflux.ModConfig;
 import com.voidsrift.riftflux.util.LegacyRegistryAliasHelper;
+import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.common.event.FMLInitializationEvent;
 import cpw.mods.fml.common.event.FMLPreInitializationEvent;
 import cpw.mods.fml.common.registry.GameRegistry;
@@ -50,7 +51,9 @@ public final class LegendGearAdditionsContent {
         registerItems();
         addRecipes();
 
-        MinecraftForge.EVENT_BUS.register(new LegendGearAdditionsEvents());
+        LegendGearAdditionsEvents additionsEvents = new LegendGearAdditionsEvents();
+        MinecraftForge.EVENT_BUS.register(additionsEvents);
+        FMLCommonHandler.instance().bus().register(additionsEvents);
         MinecraftForge.EVENT_BUS.register(starglassSword);
         activated = true;
     }

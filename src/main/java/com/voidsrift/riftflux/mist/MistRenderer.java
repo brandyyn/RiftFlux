@@ -13,6 +13,7 @@ import net.minecraft.client.renderer.Tessellator;
 import net.minecraft.client.renderer.OpenGlHelper;
 import net.minecraft.client.resources.IResourceManager;
 import net.minecraft.client.resources.IResourceManagerReloadListener;
+import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.potion.Potion;
 import net.minecraft.util.MathHelper;
@@ -40,9 +41,12 @@ public final class MistRenderer implements IResourceManagerReloadListener {
     private static final int GL_FOG_DISTANCE_MODE_NV = 34138;
     private static final int GL_EYE_RADIAL_NV = 34139;
     // World-last fishing spots and custom entity/TESR renderers do not inherit the
-    // terrain pass's fog setup. Give those object passes a shorter, radial falloff so
-    // they disappear into the same mist before the terrain horizon does.
-    private static final float OBJECT_FOG_DENSITY_SCALE = 2.0F;
+    // terrain pass's fog setup. Their shader path supplies the same radial distance,
+    // so the normal object path uses the terrain density exactly.
+    private static final float OBJECT_FOG_DENSITY_SCALE = 1.0F;
+    private static final String HAT_ENTITY_CLASS = "hats.common.entity.EntityHat";
+    /** Internal shader marker only; Hat pixel alpha is never replaced with this value. */
+    private static final float HAT_FOG_MARKER_ALPHA = 0.5F;
     private static final int CLIENT_ALL_ATTRIB_BITS = -1;
     private static final int[] TEXTURE_ENV_PARAMS = new int[] {
             GL11.GL_TEXTURE_ENV_MODE,
@@ -71,6 +75,8 @@ public final class MistRenderer implements IResourceManagerReloadListener {
     private static boolean topTransitionEntering;
     private static boolean topTransitionDirectionKnown;
     private static boolean worldRenderPass;
+    /** Per-object origin fog mode used by Angelica's FFP shader path. */
+    private static boolean objectFogUniform;
     private final MistShader shader = new MistShader();
     private final MistLightTexture lightTexture = new MistLightTexture();
 
@@ -110,12 +116,53 @@ public final class MistRenderer implements IResourceManagerReloadListener {
 
     /** True while EntityRenderer is traversing the world, including RenderWorldLast. */
     public static void beginWorldRender() {
+        clearObjectFog();
         worldRenderPass = true;
+        objectFogUniform = false;
     }
 
     /** Stop object fog before the first-person hand and all HUD/GUI rendering. */
     public static void endWorldRender() {
+        clearObjectFog();
         worldRenderPass = false;
+        objectFogUniform = false;
+    }
+
+    /**
+     * Angelica's FFP shader generator reads this state while selecting each vertex variant.
+     * Keep its fog coordinate radial only during an active Mist world pass; GUI and normal
+     * non-Mist rendering retain Angelica's original distance mode.
+     */
+    public static boolean shouldUseRadialFog() {
+        if (!worldRenderPass) {
+            return false;
+        }
+        Minecraft mc = Minecraft.getMinecraft();
+        if (mc == null || mc.theWorld == null || !(mc.renderViewEntity instanceof EntityLivingBase)) {
+            return false;
+        }
+        return active(mc.theWorld, (EntityLivingBase) mc.renderViewEntity);
+    }
+
+    /** Returns Angelica's fog distance mode, including RiftFlux's per-object mode 3. */
+    public static int fogDistanceMode() {
+        // Object rendering already passed the world/mist checks in applyObjectFog().
+        // Do not repeat those checks here: Angelica asks for the key while it is
+        // committing the draw, and camera/world state can legitimately differ at
+        // that point (nested renderers, view changes, or a custom renderer). The
+        // active object window itself is the authoritative scope for mode 3.
+        if (objectFogUniform) {
+            return 3;
+        }
+        if (!shouldUseRadialFog()) {
+            return -1;
+        }
+        return 0;
+    }
+
+    /** True while an entity/TESR shader should use the object fog variant. */
+    public static boolean usesUniformObjectFog() {
+        return objectFogUniform;
     }
 
     /**
@@ -126,6 +173,7 @@ public final class MistRenderer implements IResourceManagerReloadListener {
      * which was the source of the previous GUI fog/state leak.
      */
     public static boolean applyObjectFog(float partialTicks) {
+        objectFogUniform = false;
         if (!worldRenderPass) {
             return false;
         }
@@ -152,16 +200,56 @@ public final class MistRenderer implements IResourceManagerReloadListener {
         FogStateCompat.fogi(GL_FOG_DISTANCE_MODE_NV, GL_EYE_RADIAL_NV);
         FogStateCompat.fogi(GL11.GL_FOG_MODE,
                 appearance.exponentialSquared ? GL11.GL_EXP2 : GL11.GL_EXP);
-        float objectDensity = Math.min(1.0F, appearance.density * OBJECT_FOG_DENSITY_SCALE);
+        float objectDensity = appearance.density * OBJECT_FOG_DENSITY_SCALE;
         FogStateCompat.fogf(GL11.GL_FOG_DENSITY, objectDensity);
         FogStateCompat.fogi(GL_FOG_DISTANCE_MODE_NV, GL_EYE_RADIAL_NV);
         FogStateCompat.enableFog();
         return true;
     }
 
+    /**
+     * Apply object fog and select the object shader variant. The shader evaluates the
+     * radial distance from the camera at each fragment; no per-object GL fog endpoint
+     * mutation is needed.
+     */
+    public static boolean applyObjectFog(float partialTicks, double relativeX,
+            double relativeY, double relativeZ) {
+        if (!applyObjectFog(partialTicks)) {
+            return false;
+        }
+        // Keep the overload used by entity/TESR/fishing hooks. The relative origin is
+        // intentionally not converted into GL_FOG_START/END: doing that made the
+        // fixed-function state vary between object draws and reintroduced screen-edge
+        // brightness through cached shader variants.
+        objectFogUniform = true;
+        return true;
+    }
+
+    /** Apply the shared object fog while preserving Hats' own texture alpha. */
+    public static boolean applyObjectFog(float partialTicks, Entity entity, double relativeX,
+            double relativeY, double relativeZ) {
+        if (!applyObjectFog(partialTicks)) {
+            return false;
+        }
+        if (entity != null && HAT_ENTITY_CLASS.equals(entity.getClass().getName())) {
+            // The fog colour alpha is an internal shader-path marker. It does not alter
+            // the Hat texture or the rendered pixel alpha.
+            setFixedFogColor(HAT_FOG_MARKER_ALPHA);
+        }
+        objectFogUniform = true;
+        return true;
+    }
+
+    /** End one entity/TESR object draw. */
+    public static void clearObjectFog() {
+        objectFogUniform = false;
+    }
+
     /** Clear fixed-function fog and cached fog state at the world-to-hand boundary. */
     public static void finishWorldRender() {
+        clearObjectFog();
         worldRenderPass = false;
+        objectFogUniform = false;
         FogStateCompat.disableFog();
         GlStateManager.disableFog();
         GL11.glDisable(GL11.GL_FOG);
@@ -173,11 +261,15 @@ public final class MistRenderer implements IResourceManagerReloadListener {
     }
 
     private static void setFixedFogColor() {
+        setFixedFogColor(1.0F);
+    }
+
+    private static void setFixedFogColor(float alpha) {
         FOG_COLOR_BUFFER.clear();
         FOG_COLOR_BUFFER.put((float) appearance.fog.xCoord)
                 .put((float) appearance.fog.yCoord)
                 .put((float) appearance.fog.zCoord)
-                .put(1.0F)
+                .put(alpha)
                 .flip();
         FogStateCompat.fog(GL11.GL_FOG_COLOR, FOG_COLOR_BUFFER);
     }

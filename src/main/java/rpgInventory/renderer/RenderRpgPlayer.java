@@ -28,6 +28,7 @@ import net.minecraft.client.model.ModelBiped;
 import net.minecraft.client.model.ModelRenderer;
 import net.minecraft.client.renderer.OpenGlHelper;
 import net.minecraft.client.renderer.Tessellator;
+import net.minecraft.client.renderer.entity.RenderManager;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
@@ -36,6 +37,8 @@ import net.minecraft.util.ResourceLocation;
 import net.minecraftforge.client.event.RenderHandEvent;
 import net.minecraftforge.client.event.RenderPlayerEvent;
 import org.lwjgl.opengl.GL11;
+import org.lwjgl.opengl.GL12;
+import org.lwjgl.opengl.GL13;
 import rpgInventory.RpgInventoryMod;
 import rpgInventory.gui.rpginv.PlayerRpgInventory;
 import rpgInventory.item.armor.ItemRpgInvArmor;
@@ -103,26 +106,56 @@ public class RenderRpgPlayer {
     }
 
     @SubscribeEvent
+    public void PlayerRenderPreview(RenderPlayerEvent.Specials.Pre evt) {
+        // Render inventory accessories before vanilla item layers can change
+        // the card's lighting state. This is the same state used for the
+        // player model itself.
+        if (this.isInventoryPreview()) {
+            this.renderAccessories(evt.entityPlayer, evt.renderer.modelBipedMain,
+                    evt.partialRenderTick);
+        }
+    }
+
+    @SubscribeEvent
     public void PlayerRender(RenderPlayerEvent.Specials.Post evt) {
-        PlayerRpgInventory inventory = PlayerRpgInventory.get(evt.entityPlayer);
+        // Keep world rendering at its original post-specials position, but do
+        // not render the inventory preview a second time.
+        if (this.isInventoryPreview()) {
+            return;
+        }
+        this.renderAccessories(evt.entityPlayer, evt.renderer.modelBipedMain,
+                evt.partialRenderTick);
+    }
+
+    private void renderAccessories(EntityPlayer player, ModelBiped playerModel,
+            float partialRenderTick) {
+        PlayerRpgInventory inventory = PlayerRpgInventory.get(player);
         if (inventory == null) {
             return;
         }
-        ModelBiped playerModel = evt.renderer.modelBipedMain;
-        ItemStack gloves = inventory.getGloves();
-        ItemStack necklace = inventory.getNecklace();
-        ItemStack shield = inventory.getShield();
-        if (gloves != null && gloves.getItem() instanceof ItemRpgInvArmor) {
-            this.mc.renderEngine.bindTexture(((ItemRpgInvArmor)gloves.getItem()).getTexture());
-            this.renderGloves(gloves, playerModel);
-        }
-        if (necklace != null && necklace.getItem() instanceof ItemRpgInvArmor) {
-            this.mc.renderEngine.bindTexture(((ItemRpgInvArmor)necklace.getItem()).getTexture());
-            this.renderNecklace(necklace, evt.entityPlayer, playerModel);
-        }
-        if (shield != null && shield.getItem() instanceof ItemRpgInvArmor) {
-            this.mc.renderEngine.bindTexture(((ItemRpgInvArmor)shield.getItem()).getTexture());
-            this.renderShield(shield, evt.entityPlayer, inventory, playerModel);
+        int previousActiveTexture = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
+        int previousClientActiveTexture = GL11.glGetInteger(GL13.GL_CLIENT_ACTIVE_TEXTURE);
+        OpenGlHelper.setActiveTexture(OpenGlHelper.defaultTexUnit);
+        OpenGlHelper.setClientActiveTexture(OpenGlHelper.defaultTexUnit);
+        try {
+            ItemStack gloves = inventory.getGloves();
+            ItemStack necklace = inventory.getNecklace();
+            ItemStack shield = inventory.getShield();
+            if (gloves != null && gloves.getItem() instanceof ItemRpgInvArmor) {
+                this.mc.renderEngine.bindTexture(((ItemRpgInvArmor)gloves.getItem()).getTexture());
+                this.renderGloves(gloves, playerModel);
+            }
+            if (necklace != null && necklace.getItem() instanceof ItemRpgInvArmor) {
+                this.mc.renderEngine.bindTexture(((ItemRpgInvArmor)necklace.getItem()).getTexture());
+                this.renderNecklace(necklace, player, playerModel);
+            }
+            if (shield != null && shield.getItem() instanceof ItemRpgInvArmor) {
+                this.mc.renderEngine.bindTexture(((ItemRpgInvArmor)shield.getItem()).getTexture());
+                this.renderShield(shield, player, inventory, playerModel, partialRenderTick);
+            }
+        } finally {
+            OpenGlHelper.setClientActiveTexture(previousClientActiveTexture);
+            OpenGlHelper.setActiveTexture(previousActiveTexture);
         }
     }
 
@@ -311,15 +344,13 @@ public class RenderRpgPlayer {
         float green = (float)(color >> 8 & 255) / 255.0F;
         float blue = (float)(color & 255) / 255.0F;
         GL11.glPushMatrix();
-        this.copyTransform(playerModel.bipedLeftArm, this.leftglove.parts,
-                -1.5707964f, 1.5707964f);
+        this.copyTransform(playerModel.bipedLeftArm, this.leftglove.parts);
         GL11.glColor4f(red, green, blue, 1.0f);
         this.leftglove.renderLeftGlove(0.0625f);
         GL11.glPopMatrix();
 
         GL11.glPushMatrix();
-        this.copyTransform(playerModel.bipedRightArm, this.rightglove.parts,
-                1.5707964f, -1.5707964f);
+        this.copyTransform(playerModel.bipedRightArm, this.rightglove.parts);
         GL11.glColor4f(red, green, blue, 1.0f);
         this.rightglove.renderRightGlove(0.0625f);
         GL11.glPopMatrix();
@@ -381,17 +412,39 @@ public class RenderRpgPlayer {
         GL11.glColor4f(1.0f, 1.0f, 1.0f, 1.0f);
     }
 
-    private void renderShield(ItemStack stack, EntityPlayer player, PlayerRpgInventory inv, ModelBiped playerModel) {
+    private void renderShield(ItemStack stack, EntityPlayer player, PlayerRpgInventory inv,
+            ModelBiped playerModel, float partialRenderTick) {
         ItemRpgInvArmor armor = (ItemRpgInvArmor)stack.getItem();
         // Specials are rendered after several third-party layers.  Restore a
         // normal opaque depth pass so glove edges cannot leak through shields
         // when the arm moves, and never inherit another layer's polygon
         // offset.
-        GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_DEPTH_BUFFER_BIT | GL11.GL_POLYGON_BIT);
+        boolean inventoryPreview = isInventoryPreview();
+        GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_COLOR_BUFFER_BIT
+                | GL11.GL_DEPTH_BUFFER_BIT | GL11.GL_POLYGON_BIT);
         GL11.glEnable(GL11.GL_DEPTH_TEST);
         GL11.glDepthMask(true);
         GL11.glDepthFunc(GL11.GL_LEQUAL);
         GL11.glDisable(GL11.GL_POLYGON_OFFSET_FILL);
+        if (inventoryPreview) {
+            // Match the state used by the player model.  Specials.Post runs
+            // after item layers, and those layers may leave lighting,
+            // normalization, alpha, or lightmap state changed.
+            GL11.glEnable(GL11.GL_LIGHTING);
+            GL11.glEnable(GL11.GL_LIGHT0);
+            GL11.glEnable(GL11.GL_LIGHT1);
+            GL11.glEnable(GL11.GL_COLOR_MATERIAL);
+            GL11.glColorMaterial(GL11.GL_FRONT_AND_BACK, GL11.GL_AMBIENT_AND_DIFFUSE);
+            GL11.glEnable(GL12.GL_RESCALE_NORMAL);
+            GL11.glDisable(GL11.GL_BLEND);
+            GL11.glEnable(GL11.GL_ALPHA_TEST);
+            GL11.glAlphaFunc(GL11.GL_GREATER, 0.1F);
+            GL11.glEnable(GL11.GL_TEXTURE_2D);
+            GL11.glTexEnvi(GL11.GL_TEXTURE_ENV, GL11.GL_TEXTURE_ENV_MODE, GL11.GL_MODULATE);
+            int brightness = player.getBrightnessForRender(partialRenderTick);
+            OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit,
+                    brightness & 65535, brightness >>> 16);
+        }
         GL11.glPushMatrix();
         for (int i = 0; i < armor.getShieldModel().parts.size(); ++i) {
             ModelRenderer part = armor.getShieldModel().parts.get(i);
@@ -415,6 +468,11 @@ public class RenderRpgPlayer {
         armor.getShieldModel().renderShield(0.0625f);
         GL11.glPopMatrix();
         GL11.glPopAttrib();
+    }
+
+    private boolean isInventoryPreview() {
+        return this.mc.currentScreen != null
+                && Math.abs(RenderManager.instance.playerViewY - 180.0F) < 0.01F;
     }
 
     /** Compose a local Z rotation with ModelRenderer's Z-Y-X Euler transform. */
@@ -471,62 +529,6 @@ public class RenderRpgPlayer {
             part.rotationPointX = source.rotationPointX;
             part.rotationPointY = source.rotationPointY;
             part.rotationPointZ = source.rotationPointZ;
-        }
-    }
-
-    /** Copies the arm transform while retaining each side copy's local turn. */
-    private void copyTransform(ModelRenderer source, java.util.List<ModelRenderer> parts,
-            float outerSideY, float innerSideY) {
-        this.copyTransform(source, parts);
-        this.applyLocalYRotation(parts.get(1), source, outerSideY);
-        this.applyLocalYRotation(parts.get(3), source, outerSideY);
-        this.applyLocalYRotation(parts.get(7), source, outerSideY);
-        this.applyLocalYRotation(parts.get(10), source, innerSideY);
-        this.applyLocalYRotation(parts.get(11), source, innerSideY);
-        this.applyLocalYRotation(parts.get(12), source, innerSideY);
-    }
-
-    /** Composes Rz*Ry*Rx arm rotation with a side panel's local Y turn. */
-    private void applyLocalYRotation(ModelRenderer side, ModelRenderer source, float sideLocalY) {
-        double x = source.rotateAngleX;
-        double y = source.rotateAngleY;
-        double z = source.rotateAngleZ;
-        double sx = Math.sin(x);
-        double cx = Math.cos(x);
-        double sy = Math.sin(y);
-        double cy = Math.cos(y);
-        double sz = Math.sin(z);
-        double cz = Math.cos(z);
-        double sl = Math.sin(sideLocalY);
-        double cl = Math.cos(sideLocalY);
-
-        double p00 = cz * cy;
-        double p01 = cz * sy * sx - sz * cx;
-        double p02 = cz * sy * cx + sz * sx;
-        double p10 = sz * cy;
-        double p11 = sz * sy * sx + cz * cx;
-        double p12 = sz * sy * cx - cz * sx;
-        double p20 = -sy;
-        double p21 = cy * sx;
-        double p22 = cy * cx;
-        double m00 = p00 * cl - p02 * sl;
-        double m10 = p10 * cl - p12 * sl;
-        double m20 = p20 * cl - p22 * sl;
-        double m21 = p21;
-        double m22 = p20 * sl + p22 * cl;
-        double m01 = p01;
-        double m11 = p11;
-        double m12 = p12;
-        double combinedY = Math.asin(Math.max(-1.0D, Math.min(1.0D, -m20)));
-        double cosY = Math.cos(combinedY);
-
-        side.rotateAngleY = (float)combinedY;
-        if (Math.abs(cosY) > 1.0E-6D) {
-            side.rotateAngleX = (float)Math.atan2(m21, m22);
-            side.rotateAngleZ = (float)Math.atan2(m10, m00);
-        } else {
-            side.rotateAngleX = (float)Math.atan2(-m12, m11);
-            side.rotateAngleZ = 0.0f;
         }
     }
 
