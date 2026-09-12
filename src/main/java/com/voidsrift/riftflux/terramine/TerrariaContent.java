@@ -6,6 +6,7 @@ import com.voidsrift.riftflux.entity.RiftFluxEntityRegistry;
 import com.voidsrift.riftflux.riftflux;
 import com.voidsrift.riftflux.util.LegacyRegistryAliasHelper;
 import cpw.mods.fml.client.registry.RenderingRegistry;
+import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.common.event.FMLInitializationEvent;
 import cpw.mods.fml.common.event.FMLPreInitializationEvent;
 import cpw.mods.fml.common.registry.GameRegistry;
@@ -182,7 +183,9 @@ public final class TerrariaContent {
 
         if (ModConfig.enableTerraModule) {
             RenderingRegistry.registerEntityRenderingHandler(EntityDemonEye.class, new RenderDemonEye(new ModelDemonEye(), 0.5F));
-            RenderingRegistry.registerEntityRenderingHandler(EntityEyeOfCthulhu.class, new RenderEyeOfCthulhu(new ModelEyeOfCthulhu(), 0.5F));
+            RenderEyeOfCthulhu eyeRenderer = new RenderEyeOfCthulhu(new ModelEyeOfCthulhu(), 0.5F);
+            RenderingRegistry.registerEntityRenderingHandler(EntityEyeOfCthulhu.class, eyeRenderer);
+            FMLCommonHandler.instance().bus().register(eyeRenderer);
         }
         if (ModConfig.enableTerraModule || isDestroyerRequiredByInvasion()) {
             registerDestroyerRenderers();

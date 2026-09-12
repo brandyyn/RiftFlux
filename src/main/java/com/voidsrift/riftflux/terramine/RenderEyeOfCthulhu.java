@@ -9,6 +9,10 @@ import net.minecraft.entity.boss.BossStatus;
 import net.minecraft.entity.boss.IBossDisplayData;
 import net.minecraft.util.MathHelper;
 import net.minecraft.util.ResourceLocation;
+import cpw.mods.fml.common.eventhandler.SubscribeEvent;
+import cpw.mods.fml.common.gameevent.TickEvent;
+
+import java.util.List;
 
 import java.util.Collections;
 import java.util.Map;
@@ -39,7 +43,7 @@ public class RenderEyeOfCthulhu extends RenderLiving {
         EntityLivingBase living = (EntityLivingBase) entity;
         boolean wdmlaContext = isWdmlaRenderContext();
         float targetYaw = resolveFacingYaw(living, yaw);
-        float resolvedYaw = smoothYaw(living, targetYaw, partialTicks);
+        float resolvedYaw = getSmoothedYaw(living, targetYaw, partialTicks);
         float appliedYaw = wdmlaContext ? resolvedYaw + 180.0F : resolvedYaw;
         float prevRenderYawOffset = living.prevRenderYawOffset;
         float renderYawOffset = living.renderYawOffset;
@@ -74,6 +78,26 @@ public class RenderEyeOfCthulhu extends RenderLiving {
         return EYE_TEXTURE;
     }
 
+    @SubscribeEvent
+    public void onClientTick(TickEvent.ClientTickEvent event) {
+        if (event.phase != TickEvent.Phase.END || SMOOTH_YAWS.isEmpty()) {
+            return;
+        }
+
+        Minecraft mc = Minecraft.getMinecraft();
+        if (mc == null || mc.theWorld == null) {
+            return;
+        }
+
+        List<?> loadedEntities = mc.theWorld.loadedEntityList;
+        for (int i = 0; i < loadedEntities.size(); i++) {
+            Object entity = loadedEntities.get(i);
+            if (entity instanceof EntityEyeOfCthulhu) {
+                updateYawForTick((EntityLivingBase) entity);
+            }
+        }
+    }
+
     private static float resolveFacingYaw(EntityLivingBase living, float fallbackYaw) {
         if (living == null) {
             return fallbackYaw;
@@ -102,7 +126,31 @@ public class RenderEyeOfCthulhu extends RenderLiving {
         return living.rotationYaw;
     }
 
-    private static float smoothYaw(EntityLivingBase living, float target, float partialTicks) {
+    private static void updateYawForTick(EntityLivingBase living) {
+        YawSmoothingState state = SMOOTH_YAWS.get(living);
+        if (state == null || living.isDead) {
+            return;
+        }
+
+        long tick = living.ticksExisted;
+        if (state.lastTick == tick) {
+            return;
+        }
+
+        state.previousYaw = state.currentYaw;
+        float target = resolveFacingYaw(living, living.rotationYaw);
+        float delta = MathHelper.wrapAngleTo180_float(target - state.currentYaw);
+        float step = delta * 0.32F;
+        if (step > 14.0F) {
+            step = 14.0F;
+        } else if (step < -14.0F) {
+            step = -14.0F;
+        }
+        state.currentYaw += step;
+        state.lastTick = tick;
+    }
+
+    private static float getSmoothedYaw(EntityLivingBase living, float target, float partialTicks) {
         if (living == null) {
             return target;
         }
@@ -113,20 +161,6 @@ public class RenderEyeOfCthulhu extends RenderLiving {
         if (state == null) {
             state = new YawSmoothingState(tick, target, target);
             SMOOTH_YAWS.put(living, state);
-        } else if (state.lastTick != tick) {
-            state.previousYaw = state.currentYaw;
-            float delta = MathHelper.wrapAngleTo180_float(target - state.currentYaw);
-            float step = delta * 0.32F;
-            if (step > 14.0F) {
-                step = 14.0F;
-            } else if (step < -14.0F) {
-                step = -14.0F;
-            }
-            state.currentYaw += step;
-            state.lastTick = tick;
-        } else {
-            float delta = MathHelper.wrapAngleTo180_float(target - state.currentYaw);
-            state.currentYaw += delta * 0.06F;
         }
 
         float clampedPartial = partialTicks;

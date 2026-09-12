@@ -8,6 +8,7 @@ import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.client.renderer.RenderGlobal;
 import net.minecraft.client.renderer.Tessellator;
 import net.minecraft.client.renderer.culling.ICamera;
+import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.util.Vec3;
 import org.lwjgl.opengl.GL11;
 import org.spongepowered.asm.mixin.Mixin;
@@ -77,6 +78,23 @@ public abstract class MixinRenderGlobal_IsometricPhotoMode {
         }
 
         return entity.isInRangeToRender3d(x, y, z);
+    }
+
+    /** Keep the full render-distance entity pass visible in the orthographic photo view. */
+    @Redirect(
+            method = "renderEntities",
+            at = @At(
+                    value = "INVOKE",
+                    target = "Lnet/minecraft/client/renderer/culling/ICamera;isBoundingBoxInFrustum(Lnet/minecraft/util/AxisAlignedBB;)Z"
+            ),
+            require = 0
+    )
+    private boolean riftflux$disableEntityFrustumCulling(ICamera camera, AxisAlignedBB box) {
+        if (IsometricPhotoModeController.instance().isActive()) {
+            return true;
+        }
+
+        return camera.isBoundingBoxInFrustum(box);
     }
 
     @Inject(method = "renderEntities", at = @At("HEAD"), require = 0)

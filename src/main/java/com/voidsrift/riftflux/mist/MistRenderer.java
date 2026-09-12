@@ -38,6 +38,8 @@ public final class MistRenderer implements IResourceManagerReloadListener {
     // Keep the established upward exit ramp above the handoff: the screen remains white
     // through the ceiling boundary, then fades clear over the final two blocks above it.
     private static final float TOP_TRANSITION_EXIT_FADE_DEPTH = 2.0F;
+    /** Match the normal celestial fog event fade instead of toggling the mist on a tick boundary. */
+    private static final float EVENT_FADE_TICKS = 1200.0F;
     private static final int GL_FOG_DISTANCE_MODE_NV = 34138;
     private static final int GL_EYE_RADIAL_NV = 34139;
     // World-last fishing spots and custom entity/TESR renderers do not inherit the
@@ -77,34 +79,100 @@ public final class MistRenderer implements IResourceManagerReloadListener {
     private static boolean worldRenderPass;
     /** Per-object origin fog mode used by Angelica's FFP shader path. */
     private static boolean objectFogUniform;
+    private static WorldClient eventFadeWorld;
+    private static double eventFadeLastTime = Double.NaN;
+    private static float eventFadeProgress;
+    private static boolean eventFadeTarget;
+    /** Height captured for the current event, retained while its fade-out completes. */
+    private static int eventFadeHeight;
     private final MistShader shader = new MistShader();
     private final MistLightTexture lightTexture = new MistLightTexture();
 
     private static boolean active(WorldClient world, EntityLivingBase view) {
-        return world != null && view != null && CelestialFogEventClientState.isMistActive(world)
+        if (world == null || view == null) {
+            return false;
+        }
+        updateEventFade(world, renderPartialTicks(0.0F));
+        return eventFadeProgress > 0.0001F
                 && !com.voidsrift.riftflux.client.photomode.IsometricPhotoModeController.instance().isActive()
                 && !view.isPotionActive(Potion.blindness)
                 && !view.isInsideOfMaterial(Material.lava);
     }
 
+    private static void updateEventFade(WorldClient world, float partialTicks) {
+        if (eventFadeWorld != world) {
+            eventFadeWorld = world;
+            eventFadeLastTime = world.getTotalWorldTime() + partialTicks;
+            eventFadeProgress = 0.0F;
+            eventFadeTarget = false;
+            eventFadeHeight = CelestialFogEventClientState.getMistHeight(world);
+        }
+
+        boolean target = CelestialFogEventClientState.isMistActive(world);
+        if (target != eventFadeTarget) {
+            eventFadeTarget = target;
+            if (target) {
+                // The event height is rolled once per event period. Pin it for the whole
+                // visual transition so a fade-out cannot move the ceiling under the camera.
+                eventFadeHeight = CelestialFogEventClientState.getMistHeight(world);
+            }
+        }
+
+        double now = world.getTotalWorldTime() + partialTicks;
+        double elapsed = now - eventFadeLastTime;
+        if (elapsed > 0.0D) {
+            float step = MathHelper.clamp_float((float)(elapsed / EVENT_FADE_TICKS), 0.0F, 1.0F);
+            eventFadeProgress = target
+                    ? Math.min(1.0F, eventFadeProgress + step)
+                    : Math.max(0.0F, eventFadeProgress - step);
+        }
+        eventFadeLastTime = now;
+    }
+
+    private static float eventFadeStrength(WorldClient world) {
+        if (world == null) {
+            return 0.0F;
+        }
+        updateEventFade(world, renderPartialTicks(0.0F));
+        float t = MathHelper.clamp_float(eventFadeProgress, 0.0F, 1.0F);
+        return t * t * (3.0F - 2.0F * t);
+    }
+
+    static int getMistHeightForRender(WorldClient world) {
+        if (world == eventFadeWorld && eventFadeProgress > 0.0001F) {
+            return eventFadeHeight;
+        }
+        return CelestialFogEventClientState.getMistHeight(world);
+    }
+
+    private static void resetEventFade() {
+        eventFadeWorld = null;
+        eventFadeLastTime = Double.NaN;
+        eventFadeProgress = 0.0F;
+        eventFadeTarget = false;
+        eventFadeHeight = 0;
+    }
+
     public static float density(WorldClient world, EntityLivingBase view, float partialTicks) {
         if (!active(world, view)) return 0;
         appearance.update(world, view, renderPartialTicks(partialTicks));
+        float fade = eventFadeStrength(world);
         // Keep vanilla sky rendering above the visible ceiling; the top-entry cover below
         // handles the fixed four-block transition once the camera crosses into the mist.
-        return appearance.depth > 4.0F ? appearance.density : 0.0F;
+        return appearance.depth > 4.0F ? appearance.density * fade : 0.0F;
     }
 
     public static boolean applyFog(WorldClient world, EntityLivingBase view, float partialTicks) {
         partialTicks = renderPartialTicks(partialTicks);
-        if (density(world, view, partialTicks) == 0) return false;
+        float mistDensity = density(world, view, partialTicks);
+        if (mistDensity == 0) return false;
         setFixedFogColor();
         // Vanilla's default is eye-plane Z distance, which makes an object fade at a
         // different range depending on where it sits in the screen. Misty World uses
         // radial eye distance; reassert it here because optimized renderers can reset it.
         FogStateCompat.fogi(GL_FOG_DISTANCE_MODE_NV, GL_EYE_RADIAL_NV);
         FogStateCompat.fogi(GL11.GL_FOG_MODE, appearance.exponentialSquared ? GL11.GL_EXP2 : GL11.GL_EXP);
-        FogStateCompat.fogf(GL11.GL_FOG_DENSITY, appearance.density);
+        FogStateCompat.fogf(GL11.GL_FOG_DENSITY, mistDensity);
         // Leave radial mode as the final fog parameter. Some optimized renderers reapply
         // their mode/density state while entering the object pass.
         FogStateCompat.fogi(GL_FOG_DISTANCE_MODE_NV, GL_EYE_RADIAL_NV);
@@ -200,7 +268,7 @@ public final class MistRenderer implements IResourceManagerReloadListener {
         FogStateCompat.fogi(GL_FOG_DISTANCE_MODE_NV, GL_EYE_RADIAL_NV);
         FogStateCompat.fogi(GL11.GL_FOG_MODE,
                 appearance.exponentialSquared ? GL11.GL_EXP2 : GL11.GL_EXP);
-        float objectDensity = appearance.density * OBJECT_FOG_DENSITY_SCALE;
+        float objectDensity = appearance.density * eventFadeStrength(world) * OBJECT_FOG_DENSITY_SCALE;
         FogStateCompat.fogf(GL11.GL_FOG_DENSITY, objectDensity);
         FogStateCompat.fogi(GL_FOG_DISTANCE_MODE_NV, GL_EYE_RADIAL_NV);
         FogStateCompat.enableFog();
@@ -434,7 +502,12 @@ public final class MistRenderer implements IResourceManagerReloadListener {
     public static float[] color(WorldClient world, EntityLivingBase view, float partialTicks, float red, float green, float blue) {
         partialTicks = renderPartialTicks(partialTicks);
         if (density(world, view, partialTicks) == 0) return null;
-        return new float[] {(float)appearance.fog.xCoord, (float)appearance.fog.yCoord, (float)appearance.fog.zCoord};
+        float fade = eventFadeStrength(world);
+        return new float[] {
+                red + ((float)appearance.fog.xCoord - red) * fade,
+                green + ((float)appearance.fog.yCoord - green) * fade,
+                blue + ((float)appearance.fog.zCoord - blue) * fade
+        };
     }
 
     /** Draw the same solid, fixed-function fog wall used by Misty World's sky renderer. */
@@ -455,6 +528,7 @@ public final class MistRenderer implements IResourceManagerReloadListener {
 
         float partialTicks = renderPartialTicks(suppliedPartialTicks);
         appearance.update(world, view, partialTicks);
+        float fade = eventFadeStrength(world);
         updateTopTransitionDirection(world, view, partialTicks);
         // Preserve the source renderer's lower-to-ceiling wall while moving upward. During
         // downward entry, hide it so the screen-space fade is the only top transition.
@@ -508,11 +582,11 @@ public final class MistRenderer implements IResourceManagerReloadListener {
             for (int side = 0; side < 360; side += 360 / sides) {
                 GL11.glRotatef(360.0F / sides, 0.0F, 1.0F, 0.0F);
                 tessellator.startDrawingQuads();
-                tessellator.setColorRGBA_F(red, green, blue, 0.5F);
+                tessellator.setColorRGBA_F(red, green, blue, 0.5F * fade);
                 tessellator.addVertex(-offset, wallTop, -width);
                 tessellator.addVertex(-offset, wallTop, width);
                 tessellator.addVertex(-offset, -wallDepth, width);
-                tessellator.setColorRGBA_F(red, green, blue, 1.0F);
+                tessellator.setColorRGBA_F(red, green, blue, fade);
                 tessellator.addVertex(-offset, -wallDepth, -width);
                 tessellator.draw();
             }
@@ -555,6 +629,8 @@ public final class MistRenderer implements IResourceManagerReloadListener {
         if (alpha <= 0.0F) return;
         Minecraft mc = Minecraft.getMinecraft();
         if (mc == null || mc.displayWidth <= 0 || mc.displayHeight <= 0) return;
+        alpha *= eventFadeStrength(mc.theWorld);
+        if (alpha <= 0.0F) return;
 
         int previousMatrixMode = GL11.glGetInteger(GL11.GL_MATRIX_MODE);
         int previousProgram = GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM);
@@ -620,6 +696,7 @@ public final class MistRenderer implements IResourceManagerReloadListener {
         }
         float partialTicks = renderPartialTicks(event.partialTicks);
         appearance.update(world, view, partialTicks);
+        float fade = eventFadeStrength(world);
         updateTopTransitionDirection(world, view, partialTicks);
         double px = view.lastTickPosX + (view.posX-view.lastTickPosX)*partialTicks;
         double py = view.lastTickPosY + (view.posY-view.lastTickPosY)*partialTicks;
@@ -644,7 +721,7 @@ public final class MistRenderer implements IResourceManagerReloadListener {
             lightTexture.bind(world,cx,cz,offset,sample,appearance.depth<4 ? -1 : 1);
             shader.bind();
             shader.integer("fog_mode",appearance.exponentialSquared ? 1 : 0);
-            shader.value("fog_density",appearance.density);
+            shader.value("fog_density",appearance.density * fade);
             shader.color("fog_color",appearance.fog);
             shader.color("main_color",appearance.layer);
             shader.pair("tex_size",lightTexture.size,lightTexture.size);
@@ -662,7 +739,7 @@ public final class MistRenderer implements IResourceManagerReloadListener {
                 shader.value("offset",0.65F-n*COLOR_RANGE);
                 double y=appearance.height-4-py+layerOffset;
                 if (y-view.getEyeHeight() < -0.1) {
-                    shader.value("alpha",PLANE_ALPHA);
+                    shader.value("alpha",PLANE_ALPHA * fade);
                     shader.value("deep",appearance.height-4+layerOffset-MathHelper.floor_float(appearance.height-0.0025F));
                     plane(radius,x,y,z,false);
                 }
@@ -672,7 +749,7 @@ public final class MistRenderer implements IResourceManagerReloadListener {
                 y=appearance.height-4-py-layerOffset;
                 if (y-view.getEyeHeight() > 0.1) {
                     shader.value("alpha",Math.min(1.0F,
-                            PLANE_ALPHA + Math.max(0.0F,(float)y / 100.0F)));
+                            PLANE_ALPHA + Math.max(0.0F,(float)y / 100.0F)) * fade);
                     shader.value("deep",MathHelper.ceiling_float_int(appearance.height-8+0.0025F)
                             -appearance.height+4+layerOffset);
                     plane(radius,x,y,z,true);
@@ -728,6 +805,7 @@ public final class MistRenderer implements IResourceManagerReloadListener {
         if(event.world.isRemote) {
             lightTexture.release();
             resetTopTransitionDirection();
+            resetEventFade();
         }
     }
 }

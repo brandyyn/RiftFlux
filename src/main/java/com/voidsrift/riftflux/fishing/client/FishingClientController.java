@@ -259,10 +259,10 @@ public final class FishingClientController {
             return false;
         }
 
-        ClientFishingSession session = INSTANCE.fishingSessions.get(player.getEntityId());
-        if (session != null && session.attachedHookStateKnown) {
-            return session.attachedHook;
-        }
+        // The shared attachment flag is sent periodically, so it can still be
+        // false for a few ticks after the client bobber has latched onto a mob.
+        // Check the live hook entities first; otherwise the interaction path
+        // mistakes a newly attached hook for a plain cast and retracts it.
         if (isAttachedHook(player.fishEntity, player)) {
             return true;
         }
@@ -271,6 +271,11 @@ public final class FishingClientController {
                     && isAttachedHook((EntityFishHook) entity, player)) {
                 return true;
             }
+        }
+
+        ClientFishingSession session = INSTANCE.fishingSessions.get(player.getEntityId());
+        if (session != null && session.attachedHookStateKnown) {
+            return session.attachedHook;
         }
         return false;
     }

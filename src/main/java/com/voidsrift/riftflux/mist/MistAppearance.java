@@ -1,6 +1,5 @@
 package com.voidsrift.riftflux.mist;
 
-import com.voidsrift.riftflux.client.sky.CelestialFogEventClientState;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.WorldClient;
 import net.minecraft.entity.Entity;
@@ -30,7 +29,7 @@ final class MistAppearance {
         // Keep FogRenderer.fogHeight's original coordinate convention: it is four blocks
         // above the actual mist ceiling, while the layered planes use fogHeight - 4.
         // The configured value is the upper bound of the eight-block daily tide.
-        height = CelestialFogEventClientState.getMistHeight(world) + 4
+        height = MistRenderer.getMistHeightForRender(world) + 4
                 + MathHelper.clamp_float(MathHelper.cos(angle - 0.35F) * 16 + 4, 0, 8)
                 - world.getRainStrength(partial);
         depth = (float)(height - (view.lastTickPosY + (view.posY-view.lastTickPosY)*partial + view.getEyeHeight()));

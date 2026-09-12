@@ -6,7 +6,6 @@ import net.minecraft.client.renderer.RenderGlobal;
 import net.minecraft.client.renderer.WorldRenderer;
 import net.minecraft.client.renderer.culling.ICamera;
 import net.minecraft.entity.EntityLivingBase;
-import net.minecraft.util.AxisAlignedBB;
 import org.objectweb.asm.Opcodes;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -28,22 +27,6 @@ public abstract class MixinRenderGlobal_VanillaPhotoModeFallback {
 
     @Shadow
     private boolean occlusionEnabled;
-
-    @Redirect(
-            method = "renderEntities",
-            at = @At(
-                    value = "INVOKE",
-                    target = "Lnet/minecraft/client/renderer/culling/ICamera;isBoundingBoxInFrustum(Lnet/minecraft/util/AxisAlignedBB;)Z"
-            ),
-            require = 0
-    )
-    private boolean riftflux$disableEntityFrustumCulling(ICamera camera, AxisAlignedBB box) {
-        if (IsometricPhotoModeController.instance().isActive()) {
-            return true;
-        }
-
-        return camera.isBoundingBoxInFrustum(box);
-    }
 
     @ModifyVariable(method = "sortAndRender", at = @At("HEAD"), ordinal = 0, argsOnly = true, require = 0)
     private EntityLivingBase riftflux$anchorChunkGridToPlayer(EntityLivingBase renderViewEntity) {

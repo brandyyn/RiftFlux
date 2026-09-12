@@ -10631,7 +10631,7 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 "fishing",
                 "RiftFlux Toontown-style fishing. The server owns shadows, casts, catches, durability, loot, event bonuses, and GUI retraction.\n" +
                         "Player flow: hold a fishing rod near configured water or fluid, hold right-click to charge, release to cast, then keep the hook aligned with a shadow for AlignmentSeconds.\n" +
-                        "Normal defaults: 12 shadows, a 24-block horizontal search radius, a 24-block downward search depth, 0.6 seconds of alignment, and a 4-20 block cast range.\n" +
+                        "Normal defaults: 10 shadows, a 24-block horizontal search radius, a 24-block downward search depth, 0.6 seconds of alignment, and a 4-20 block cast range.\n" +
                         "SearchVerticalRadius is downward depth from the player's head; SearchIntervalTicks limits expensive surface searches (60 ticks = 3 seconds by default).\n" +
                         "SpotCount is the normal maximum number of shadows. EventRules can change that maximum and can add extra loot rolls.\n" +
                         "PullMaximumMultiplier controls charged pulls on latched entities: green starts at vanilla 1.0x and red reaches this value (3.0x by default).\n" +
@@ -10745,10 +10745,10 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
         fishingSpotCount = config.getInt(
                 "SpotCount",
                 "fishing",
-                12,
+                10,
                 1,
                 64,
-                "Base maximum number of shadows around each rod user during normal conditions. EventRules can replace this maximum for a matching event. Default normal-day value: 12."
+                "Base maximum number of shadows around each rod user during normal conditions. EventRules can replace this maximum for a matching event. Default normal-day value: 10."
         );
         fishingSearchRadius = config.getInt(
                 "SearchRadius",

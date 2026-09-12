@@ -643,6 +643,9 @@ public class RFEarlyMixins implements IFMLLoadingPlugin, IEarlyMixinLoader {
                 mixins.add("early.MixinMinecraft_IsometricPhotoMode");
                 mixins.add("early.MixinMovementInputFromOptions_IsometricPhotoMode");
                 mixins.add("early.MixinRenderGlobal_IsometricPhotoMode");
+                if (hasCeleritasStack()) {
+                    mixins.add("early.MixinRenderGlobal_CeleritasPhotoModeDistance");
+                }
                 if (!hasCeleritasStack()) {
                     mixins.add("early.MixinRenderGlobal_VanillaPhotoModeFallback");
                 }

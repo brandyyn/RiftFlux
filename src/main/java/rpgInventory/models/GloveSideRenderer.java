@@ -27,13 +27,23 @@ public final class GloveSideRenderer extends ModelRenderer {
 
     public GloveSideRenderer(ModelBase model, int textureOffsetX, int textureOffsetY,
             float x, float y, float z, int height) {
+        this(model, textureOffsetX, textureOffsetY, x, y, z, 1.0f, height, 4.0f);
+    }
+
+    public GloveSideRenderer(ModelBase model, int textureOffsetX, int textureOffsetY,
+            float x, float y, float z, int height, float depth) {
+        this(model, textureOffsetX, textureOffsetY, x, y, z, 1.0f, height, depth);
+    }
+
+    public GloveSideRenderer(ModelBase model, int textureOffsetX, int textureOffsetY,
+            float x, float y, float z, float width, float height, float depth) {
         super(model, textureOffsetX, textureOffsetY);
         this.minX = x;
         this.minY = y;
         this.minZ = z;
-        this.maxX = x + 1.0f;
+        this.maxX = x + width;
         this.maxY = y + height;
-        this.maxZ = z + 4.0f;
+        this.maxZ = z + depth;
         this.textureOffsetX = textureOffsetX;
         this.textureOffsetY = textureOffsetY;
         this.textureWidth = model.textureWidth;

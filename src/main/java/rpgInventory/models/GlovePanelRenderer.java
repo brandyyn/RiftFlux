@@ -26,6 +26,20 @@ public final class GlovePanelRenderer extends ModelRenderer {
 
     public GlovePanelRenderer(ModelBase model, int textureOffsetX, int textureOffsetY,
             float x, float y, float z, int width, int height, float depth, int sourceDepth) {
+        this(model, textureOffsetX, textureOffsetY, x, y, z, (float)width, height, depth,
+                sourceDepth, width);
+    }
+
+    public GlovePanelRenderer(ModelBase model, int textureOffsetX, int textureOffsetY,
+            float x, float y, float z, int width, int height, float depth,
+            int sourceDepth, int sourceWidth) {
+        this(model, textureOffsetX, textureOffsetY, x, y, z, (float)width, height, depth,
+                sourceDepth, sourceWidth);
+    }
+
+    public GlovePanelRenderer(ModelBase model, int textureOffsetX, int textureOffsetY,
+            float x, float y, float z, float width, int height, float depth,
+            int sourceDepth, int sourceWidth) {
         super(model, textureOffsetX, textureOffsetY);
         this.minX = x;
         this.minY = y;
@@ -35,7 +49,7 @@ public final class GlovePanelRenderer extends ModelRenderer {
         this.maxZ = z + depth;
         this.textureOffsetX = textureOffsetX;
         this.textureOffsetY = textureOffsetY;
-        this.sourceWidth = width;
+        this.sourceWidth = sourceWidth;
         this.sourceHeight = height;
         this.sourceDepth = sourceDepth;
         this.textureWidth = model.textureWidth;
