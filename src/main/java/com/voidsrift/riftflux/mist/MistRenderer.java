@@ -2,6 +2,7 @@ package com.voidsrift.riftflux.mist;
 
 import com.voidsrift.riftflux.client.sky.CelestialFogEventClientState;
 import com.voidsrift.riftflux.client.sky.FogStateCompat;
+import com.voidsrift.riftflux.client.photomode.IsometricPhotoModeController;
 import com.voidsrift.riftflux.mixin.accessor.MinecraftAccessor;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import java.nio.ByteBuffer;
@@ -38,8 +39,6 @@ public final class MistRenderer implements IResourceManagerReloadListener {
     // Keep the established upward exit ramp above the handoff: the screen remains white
     // through the ceiling boundary, then fades clear over the final two blocks above it.
     private static final float TOP_TRANSITION_EXIT_FADE_DEPTH = 2.0F;
-    /** Match the normal celestial fog event fade instead of toggling the mist on a tick boundary. */
-    private static final float EVENT_FADE_TICKS = 1200.0F;
     private static final int GL_FOG_DISTANCE_MODE_NV = 34138;
     private static final int GL_EYE_RADIAL_NV = 34139;
     // World-last fishing spots and custom entity/TESR renderers do not inherit the
@@ -94,7 +93,7 @@ public final class MistRenderer implements IResourceManagerReloadListener {
         }
         updateEventFade(world, renderPartialTicks(0.0F));
         return eventFadeProgress > 0.0001F
-                && !com.voidsrift.riftflux.client.photomode.IsometricPhotoModeController.instance().isActive()
+                && !IsometricPhotoModeController.instance().isActive()
                 && !view.isPotionActive(Potion.blindness)
                 && !view.isInsideOfMaterial(Material.lava);
     }
@@ -121,10 +120,15 @@ public final class MistRenderer implements IResourceManagerReloadListener {
         double now = world.getTotalWorldTime() + partialTicks;
         double elapsed = now - eventFadeLastTime;
         if (elapsed > 0.0D) {
-            float step = MathHelper.clamp_float((float)(elapsed / EVENT_FADE_TICKS), 0.0F, 1.0F);
-            eventFadeProgress = target
-                    ? Math.min(1.0F, eventFadeProgress + step)
-                    : Math.max(0.0F, eventFadeProgress - step);
+            float durationTicks = (target ? MistConfig.transitionInSeconds : MistConfig.transitionOutSeconds) * 20.0F;
+            if (durationTicks <= 0.0001F) {
+                eventFadeProgress = target ? 1.0F : 0.0F;
+            } else {
+                float step = MathHelper.clamp_float((float)(elapsed / durationTicks), 0.0F, 1.0F);
+                eventFadeProgress = target
+                        ? Math.min(1.0F, eventFadeProgress + step)
+                        : Math.max(0.0F, eventFadeProgress - step);
+            }
         }
         eventFadeLastTime = now;
     }
@@ -522,13 +526,16 @@ public final class MistRenderer implements IResourceManagerReloadListener {
         }
         WorldClient world = mc.theWorld;
         EntityLivingBase view = (EntityLivingBase) mc.renderViewEntity;
-        if (!active(world, view)) {
+        // The sky wall is the far-side mask used by the original Misty World renderer.
+        // Keep its visibility tied to the event switch itself: the layered ceiling can
+        // animate its opacity, but this mask must snap on/off with that same event so it
+        // never drifts out of sync or follows the photo camera during a fade.
+        if (!active(world, view) || !eventFadeTarget) {
             return;
         }
 
         float partialTicks = renderPartialTicks(suppliedPartialTicks);
         appearance.update(world, view, partialTicks);
-        float fade = eventFadeStrength(world);
         updateTopTransitionDirection(world, view, partialTicks);
         // Preserve the source renderer's lower-to-ceiling wall while moving upward. During
         // downward entry, hide it so the screen-space fade is the only top transition.
@@ -582,11 +589,13 @@ public final class MistRenderer implements IResourceManagerReloadListener {
             for (int side = 0; side < 360; side += 360 / sides) {
                 GL11.glRotatef(360.0F / sides, 0.0F, 1.0F, 0.0F);
                 tessellator.startDrawingQuads();
-                tessellator.setColorRGBA_F(red, green, blue, 0.5F * fade);
+                // Match SkyRendererMist: the wall itself is not animated. Event timing is
+                // shared through eventFadeTarget above; only the volumetric ceiling fades.
+                tessellator.setColorRGBA_F(red, green, blue, 0.5F);
                 tessellator.addVertex(-offset, wallTop, -width);
                 tessellator.addVertex(-offset, wallTop, width);
                 tessellator.addVertex(-offset, -wallDepth, width);
-                tessellator.setColorRGBA_F(red, green, blue, fade);
+                tessellator.setColorRGBA_F(red, green, blue, 1.0F);
                 tessellator.addVertex(-offset, -wallDepth, -width);
                 tessellator.draw();
             }
@@ -721,7 +730,10 @@ public final class MistRenderer implements IResourceManagerReloadListener {
             lightTexture.bind(world,cx,cz,offset,sample,appearance.depth<4 ? -1 : 1);
             shader.bind();
             shader.integer("fog_mode",appearance.exponentialSquared ? 1 : 0);
-            shader.value("fog_density",appearance.density * fade);
+            // Fade the volume through its layer alpha. Keeping the shader's distance
+            // curve intact avoids multiplying the fade twice (which made the mist look
+            // absent until the event transition was almost complete).
+            shader.value("fog_density",appearance.density);
             shader.color("fog_color",appearance.fog);
             shader.color("main_color",appearance.layer);
             shader.pair("tex_size",lightTexture.size,lightTexture.size);
