@@ -36,13 +36,15 @@ public class ModelMemorialCross extends ModelMemorial {
       this.setRotation(this.VerticalPart, 0.0F, 0.0F, 0.0F);
       this.RightHorisontalPart = new ModelRenderer(this, 128, 54);
       this.RightHorisontalPart.addBox(0.0F, 0.0F, 0.0F, 20, 10, 10);
-      this.RightHorisontalPart.setRotationPoint(5.0F, -36.0F, -5.0F);
+      // Raise the cross arms by one model pixel so they align with the
+      // memorial texture and vertical post.
+      this.RightHorisontalPart.setRotationPoint(5.0F, -37.0F, -5.0F);
       this.RightHorisontalPart.setTextureSize(64, 32);
       this.RightHorisontalPart.mirror = true;
       this.setRotation(this.RightHorisontalPart, 0.0F, 0.0F, 0.0F);
       this.LeftHorisontalPart = new ModelRenderer(this, 128, 54);
       this.LeftHorisontalPart.addBox(0.0F, 0.0F, 0.0F, 20, 10, 10);
-      this.LeftHorisontalPart.setRotationPoint(-25.0F, -36.0F, -5.0F);
+      this.LeftHorisontalPart.setRotationPoint(-25.0F, -37.0F, -5.0F);
       this.LeftHorisontalPart.setTextureSize(64, 32);
       this.LeftHorisontalPart.mirror = true;
       this.setRotation(this.LeftHorisontalPart, 0.0F, 0.0F, 0.0F);

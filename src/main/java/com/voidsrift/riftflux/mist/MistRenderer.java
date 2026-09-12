@@ -37,6 +37,12 @@ public final class MistRenderer implements IResourceManagerReloadListener {
     // Keep the established upward exit ramp above the handoff: the screen remains white
     // through the ceiling boundary, then fades clear over the final two blocks above it.
     private static final float TOP_TRANSITION_EXIT_FADE_DEPTH = 2.0F;
+    private static final int GL_FOG_DISTANCE_MODE_NV = 34138;
+    private static final int GL_EYE_RADIAL_NV = 34139;
+    // World-last fishing spots and custom entity/TESR renderers do not inherit the
+    // terrain pass's fog setup. Give those object passes a shorter, radial falloff so
+    // they disappear into the same mist before the terrain horizon does.
+    private static final float OBJECT_FOG_DENSITY_SCALE = 2.0F;
     private static final int CLIENT_ALL_ATTRIB_BITS = -1;
     private static final int[] TEXTURE_ENV_PARAMS = new int[] {
             GL11.GL_TEXTURE_ENV_MODE,
@@ -64,6 +70,7 @@ public final class MistRenderer implements IResourceManagerReloadListener {
     private static double transitionEyeY = Double.NaN;
     private static boolean topTransitionEntering;
     private static boolean topTransitionDirectionKnown;
+    private static boolean worldRenderPass;
     private final MistShader shader = new MistShader();
     private final MistLightTexture lightTexture = new MistLightTexture();
 
@@ -86,12 +93,83 @@ public final class MistRenderer implements IResourceManagerReloadListener {
         partialTicks = renderPartialTicks(partialTicks);
         if (density(world, view, partialTicks) == 0) return false;
         setFixedFogColor();
+        // Vanilla's default is eye-plane Z distance, which makes an object fade at a
+        // different range depending on where it sits in the screen. Misty World uses
+        // radial eye distance; reassert it here because optimized renderers can reset it.
+        FogStateCompat.fogi(GL_FOG_DISTANCE_MODE_NV, GL_EYE_RADIAL_NV);
         FogStateCompat.fogi(GL11.GL_FOG_MODE, appearance.exponentialSquared ? GL11.GL_EXP2 : GL11.GL_EXP);
         FogStateCompat.fogf(GL11.GL_FOG_DENSITY, appearance.density);
+        // Leave radial mode as the final fog parameter. Some optimized renderers reapply
+        // their mode/density state while entering the object pass.
+        FogStateCompat.fogi(GL_FOG_DISTANCE_MODE_NV, GL_EYE_RADIAL_NV);
         // Optimized renderers can leave fixed-function fog disabled between sky and terrain
         // passes. Misty World relies on this pass to hide geometry outside its horizontal layers.
         FogStateCompat.enableFog();
         return true;
+    }
+
+    /** True while EntityRenderer is traversing the world, including RenderWorldLast. */
+    public static void beginWorldRender() {
+        worldRenderPass = true;
+    }
+
+    /** Stop object fog before the first-person hand and all HUD/GUI rendering. */
+    public static void endWorldRender() {
+        worldRenderPass = false;
+    }
+
+    /**
+     * Reapply mist fog immediately before a custom entity/TESR/world-last object draw.
+     *
+     * RenderManager is also used by inventory screens for the player preview. The
+     * world-pass gate is deliberate: it keeps this hook out of those GUI model draws,
+     * which was the source of the previous GUI fog/state leak.
+     */
+    public static boolean applyObjectFog(float partialTicks) {
+        if (!worldRenderPass) {
+            return false;
+        }
+        Minecraft mc = Minecraft.getMinecraft();
+        if (mc == null || mc.theWorld == null || !(mc.renderViewEntity instanceof EntityLivingBase)) {
+            return false;
+        }
+        WorldClient world = mc.theWorld;
+        EntityLivingBase view = (EntityLivingBase) mc.renderViewEntity;
+        if (!active(world, view)) {
+            return false;
+        }
+
+        partialTicks = renderPartialTicks(partialTicks);
+        appearance.update(world, view, partialTicks);
+        // Keep object fog active through the four-block ceiling transition. A custom
+        // world-last renderer can run after the screen cover, so relying on draw order
+        // alone would leave fishing spots/TESRs visible on top of the transition.
+        if (appearance.depth <= 0.0F) {
+            return false;
+        }
+
+        setFixedFogColor();
+        FogStateCompat.fogi(GL_FOG_DISTANCE_MODE_NV, GL_EYE_RADIAL_NV);
+        FogStateCompat.fogi(GL11.GL_FOG_MODE,
+                appearance.exponentialSquared ? GL11.GL_EXP2 : GL11.GL_EXP);
+        float objectDensity = Math.min(1.0F, appearance.density * OBJECT_FOG_DENSITY_SCALE);
+        FogStateCompat.fogf(GL11.GL_FOG_DENSITY, objectDensity);
+        FogStateCompat.fogi(GL_FOG_DISTANCE_MODE_NV, GL_EYE_RADIAL_NV);
+        FogStateCompat.enableFog();
+        return true;
+    }
+
+    /** Clear fixed-function fog and cached fog state at the world-to-hand boundary. */
+    public static void finishWorldRender() {
+        worldRenderPass = false;
+        FogStateCompat.disableFog();
+        GlStateManager.disableFog();
+        GL11.glDisable(GL11.GL_FOG);
+        GlStateManager.resetColor();
+        GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
+        GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
+        synchronizeCachedRenderState(GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE),
+                GL11.glGetInteger(GL13.GL_CLIENT_ACTIVE_TEXTURE));
     }
 
     private static void setFixedFogColor() {

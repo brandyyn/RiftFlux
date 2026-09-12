@@ -6,6 +6,7 @@ import cpw.mods.fml.common.network.simpleimpl.IMessage;
 import cpw.mods.fml.common.network.simpleimpl.IMessageHandler;
 import cpw.mods.fml.common.network.simpleimpl.MessageContext;
 import io.netty.buffer.ByteBuf;
+import net.minecraft.client.Minecraft;
 import net.minecraft.item.ItemStack;
 
 public final class MsgFishingCatch implements IMessage {
@@ -47,10 +48,18 @@ public final class MsgFishingCatch implements IMessage {
 
     public static final class Handler implements IMessageHandler<MsgFishingCatch, IMessage> {
         @Override
-        public IMessage onMessage(MsgFishingCatch message, MessageContext context) {
-            if (riftflux.proxy != null) {
-                riftflux.proxy.showFishingCatch(message.caughtStacks);
+        public IMessage onMessage(final MsgFishingCatch message, MessageContext context) {
+            if (message == null || riftflux.proxy == null) {
+                return null;
             }
+            Minecraft.getMinecraft().func_152344_a(new Runnable() {
+                @Override
+                public void run() {
+                    if (riftflux.proxy != null) {
+                        riftflux.proxy.showFishingCatch(message.caughtStacks);
+                    }
+                }
+            });
             return null;
         }
     }

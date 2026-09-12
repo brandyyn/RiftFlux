@@ -13,6 +13,7 @@ import java.util.Map;
 import java.util.Random;
 import java.util.WeakHashMap;
 import java.util.function.BooleanSupplier;
+import java.util.concurrent.ConcurrentLinkedQueue;
 import net.minecraft.entity.Entity;
 import net.minecraft.enchantment.EnchantmentHelper;
 import net.minecraft.entity.player.EntityPlayer;
@@ -32,8 +33,52 @@ public final class FishingServerController {
     private static final Map<EntityPlayer, Session> SESSIONS = new WeakHashMap<EntityPlayer, Session>();
     private static final Map<EntityPlayer, net.minecraft.item.Item> LAST_PROFILE_ITEMS =
             new WeakHashMap<EntityPlayer, net.minecraft.item.Item>();
+    /** Rod selected on the initial press, retained until its release packet arrives. */
+    private static final Map<EntityPlayer, net.minecraft.item.Item> PENDING_CAST_RODS =
+            new WeakHashMap<EntityPlayer, net.minecraft.item.Item>();
+    private static final ConcurrentLinkedQueue<PendingAction> PENDING_ACTIONS =
+            new ConcurrentLinkedQueue<PendingAction>();
 
     private FishingServerController() {
+    }
+
+    public static void queueCast(EntityPlayer player, float charge) {
+        if (player != null) {
+            PENDING_ACTIONS.add(PendingAction.cast(player, charge));
+        }
+    }
+
+    public static void queuePull(EntityPlayer player, float charge) {
+        if (player != null) {
+            PENDING_ACTIONS.add(PendingAction.pull(player, charge));
+        }
+    }
+
+    public static void queueRetract(EntityPlayer player, boolean guiOpen) {
+        if (player != null) {
+            PENDING_ACTIONS.add(PendingAction.retract(player, guiOpen));
+        }
+    }
+
+    /** Runs network input on the logical server thread, never on Netty's thread. */
+    public static void processPendingActions() {
+        PendingAction action;
+        while ((action = PENDING_ACTIONS.poll()) != null) {
+            EntityPlayer player = action.player;
+            if (player == null || player.worldObj == null || player.worldObj.isRemote
+                    || player.isDead || !player.worldObj.playerEntities.contains(player)) {
+                continue;
+            }
+            if (action.type == PendingAction.CAST) {
+                cast(player, action.charge);
+            } else if (action.type == PendingAction.PULL) {
+                pull(player, action.charge);
+            } else if (action.guiOpen) {
+                retract(player);
+            } else {
+                retractAll(player);
+            }
+        }
     }
 
     /**
@@ -43,6 +88,11 @@ public final class FishingServerController {
      * the selected hand and resolve the live stack here.
      */
     public static ItemStack getActiveRodStack(EntityPlayer player) {
+        return getActiveRodStack(player, null);
+    }
+
+    /** Resolves the exact interaction stack before a transient hand swap wins. */
+    public static ItemStack getActiveRodStack(EntityPlayer player, ItemStack preferred) {
         if (player == null) {
             return null;
         }
@@ -54,13 +104,71 @@ public final class FishingServerController {
                 return bound;
             }
         }
+
+        if (FishingRodCompatibility.isSupported(preferred)) {
+            return preferred;
+        }
+
         return getActiveRodStackWithoutSession(player);
+    }
+
+    /** Returns the press-selected rod without making ordinary player ticks use it. */
+    public static ItemStack getPendingCastRod(EntityPlayer player) {
+        if (player == null) {
+            return null;
+        }
+        net.minecraft.item.Item pendingItem = PENDING_CAST_RODS.get(player);
+        ItemStack pending = findEquippedItem(player, pendingItem);
+        if (FishingRodCompatibility.isSupported(pending)) {
+            return pending;
+        }
+        if (pendingItem != null) {
+            PENDING_CAST_RODS.remove(player);
+        }
+        return null;
+    }
+
+    /** Retains the server-side press selection until the client releases charge. */
+    public static void rememberCastRod(EntityPlayer player, ItemStack rodStack) {
+        if (player == null || !FishingRodCompatibility.isSupported(rodStack)) {
+            return;
+        }
+        PENDING_CAST_RODS.put(player, rodStack.getItem());
+    }
+
+    private static ItemStack findEquippedItem(EntityPlayer player, net.minecraft.item.Item item) {
+        if (player == null || item == null) {
+            return null;
+        }
+        ItemStack current = player.getHeldItem();
+        if (current != null && current.getItem() == item) {
+            return current;
+        }
+        ItemStack mainhand = BackhandCompat.getMainhandItem(player);
+        if (mainhand != null && mainhand.getItem() == item) {
+            return mainhand;
+        }
+        ItemStack offhand = BackhandCompat.getOffhandItem(player);
+        return offhand != null && offhand.getItem() == item ? offhand : null;
     }
 
     private static ItemStack getActiveRodStackWithoutSession(EntityPlayer player) {
         ItemStack current = player.getHeldItem();
-        if (FishingRodCompatibility.isSupported(current)) {
-            return current;
+        boolean offhandAction = BackhandCompat.isUsingOffhand(player)
+                || BackhandCompat.isOffhandItemInUse(player)
+                || BackhandCompat.isExecutingOffhandAction();
+        if (offhandAction) {
+            // Backhand can expose its temporary action stack through
+            // getHeldItem(), or leave getHeldItem() unchanged and expose the
+            // real stack through its offhand accessor. Prefer either view
+            // before allowing the mainhand rod to win.
+            if (FishingRodCompatibility.isSupported(current)) {
+                return current;
+            }
+            ItemStack offhand = BackhandCompat.getOffhandItem(player);
+            if (FishingRodCompatibility.isSupported(offhand)) {
+                return offhand;
+            }
         }
 
         ItemStack mainhand = BackhandCompat.getMainhandItem(player);
@@ -71,6 +179,10 @@ public final class FishingServerController {
         ItemStack offhand = BackhandCompat.getOffhandItem(player);
         if (FishingRodCompatibility.isSupported(offhand)) {
             return offhand;
+        }
+
+        if (FishingRodCompatibility.isSupported(current)) {
+            return current;
         }
 
         // Preserve the unsupported-rod profile reset path for blacklisted or
@@ -218,10 +330,28 @@ public final class FishingServerController {
         }
 
         Session session = SESSIONS.get(player);
-        ItemStack held = session == null ? getActiveRodStack(player) : session.getRodStack(player);
-        if (!FishingRodCompatibility.isPotentialRod(held)) {
-            held = getActiveRodStackWithoutSession(player);
+        ItemStack held;
+        if (session == null) {
+            net.minecraft.item.Item pendingItem = PENDING_CAST_RODS.get(player);
+            held = pendingItem == null
+                    ? getActiveRodStack(player)
+                    : findEquippedItem(player, pendingItem);
+            if (pendingItem != null && held == null) {
+                PENDING_CAST_RODS.remove(player);
+                return;
+            }
+        } else {
+            // Never replace a missing session-bound rod with whatever happens
+            // to be in another hand.  A late/stale cast packet during a hand
+            // swap must not create a vanilla hook or reuse Jellybean Lace's
+            // multi-hook profile for a different rod.
+            held = session.getRodStack(player);
+            if (held == null) {
+                retractAll(player);
+                return;
+            }
         }
+        PENDING_CAST_RODS.remove(player);
         FishingRodCompatibility.RodProfile profile = session == null
                 ? FishingRodCompatibility.getProfile(held)
                 : session.profile;
@@ -395,6 +525,7 @@ public final class FishingServerController {
         if (player != null) {
             Session session = SESSIONS.remove(player);
             LAST_PROFILE_ITEMS.remove(player);
+            PENDING_CAST_RODS.remove(player);
             if (session != null) {
                 sendInactive(player, session);
             }
@@ -420,19 +551,56 @@ public final class FishingServerController {
     }
 
     public static boolean hasActiveHooks(EntityPlayer player) {
+        return hasActiveHooks(player, null);
+    }
+
+    /**
+     * Checks active hooks for the selected rod and discards an orphaned native
+     * bobber left by an older Jellybean cast path instead of treating it as a
+     * live RiftFlux cast.
+     */
+    public static boolean hasActiveHooks(EntityPlayer player, ItemStack selectedRod) {
         if (player == null) {
             return false;
         }
         Session session = SESSIONS.get(player);
         if (session != null) {
-            boolean liveFishEntity = player.fishEntity != null && !player.fishEntity.isDead;
             pruneHooks(player, session);
-            // pruneHooks synchronizes fishEntity to the tracked primary hook.
-            // Keep the pre-sync result so an orphaned native hook still blocks
-            // vanilla from spawning/replacing it during retraction.
-            return !session.hooks.isEmpty() || liveFishEntity;
+            // pruneHooks removes/retracts any orphaned native hook and restores
+            // fishEntity to tracked primary hook.  Read state after that repair;
+            // the old pre-repair flag made a stale vanilla bobber consume the
+            // next right-click instead of starting Jellybean Lace's cast.
+            return !session.hooks.isEmpty();
+        }
+        if (player.fishEntity != null && !player.fishEntity.isDead
+                && selectedRod != null
+                && selectedRod.getItem() instanceof ItemJellybeanLace) {
+            // A Jellybean session always tracks its bobbers.  An untracked
+            // player.fishEntity here is a stale vanilla hook; remove it
+            // without invoking vanilla's loot/reel method, then permit the
+            // requested Jellybean cast to proceed.
+            player.fishEntity.setDead();
+            player.fishEntity = null;
+            return false;
         }
         return player.fishEntity != null && !player.fishEntity.isDead;
+    }
+
+    /** True when this exact bobber is tracked by a RiftFlux fishing session. */
+    public static boolean ownsHook(EntityFishHook hook) {
+        if (hook == null || hook.field_146042_b == null) {
+            return false;
+        }
+        Session session = SESSIONS.get(hook.field_146042_b);
+        if (session == null) {
+            return false;
+        }
+        for (HookState hookState : session.hooks) {
+            if (hookState != null && hookState.hook == hook) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** True when at least one live RiftFlux bobber is attached to an entity. */
@@ -526,10 +694,18 @@ public final class FishingServerController {
         double distance = MathHelper.sqrt_double(
                 distanceX * distanceX + distanceY * distanceY + distanceZ * distanceZ
         );
-        double scaledStrength = 0.1D * strength;
+        // Vanilla's reel impulse is 1x.  Charge is normalized green-to-red,
+        // so minimum charge remains vanilla strength and maximum charge uses
+        // the server-configured multiplier (3x by default).
+        double maximumMultiplier = Math.max(1.0D, Math.min(
+                16.0D,
+                (double) ModConfig.fishingPullMaximumMultiplier
+        ));
+        double pullMultiplier = 1.0D + (maximumMultiplier - 1.0D) * strength;
+        double scaledStrength = 0.1D * pullMultiplier;
         attached.motionX += distanceX * scaledStrength;
         attached.motionY += distanceY * scaledStrength
-                + MathHelper.sqrt_double(distance) * 0.08D * strength;
+                + MathHelper.sqrt_double(distance) * 0.08D * pullMultiplier;
         attached.motionZ += distanceZ * scaledStrength;
     }
 
@@ -574,6 +750,8 @@ public final class FishingServerController {
     public static void clearAll() {
         SESSIONS.clear();
         LAST_PROFILE_ITEMS.clear();
+        PENDING_CAST_RODS.clear();
+        PENDING_ACTIONS.clear();
     }
 
     private static Session ensureSession(
@@ -1735,6 +1913,36 @@ public final class FishingServerController {
         }
     }
 
+    private static final class PendingAction {
+        private static final int CAST = 0;
+        private static final int PULL = 1;
+        private static final int RETRACT = 2;
+
+        private final EntityPlayer player;
+        private final int type;
+        private final float charge;
+        private final boolean guiOpen;
+
+        private PendingAction(EntityPlayer player, int type, float charge, boolean guiOpen) {
+            this.player = player;
+            this.type = type;
+            this.charge = charge;
+            this.guiOpen = guiOpen;
+        }
+
+        private static PendingAction cast(EntityPlayer player, float charge) {
+            return new PendingAction(player, CAST, charge, false);
+        }
+
+        private static PendingAction pull(EntityPlayer player, float charge) {
+            return new PendingAction(player, PULL, charge, false);
+        }
+
+        private static PendingAction retract(EntityPlayer player, boolean guiOpen) {
+            return new PendingAction(player, RETRACT, 0.0F, guiOpen);
+        }
+    }
+
     private static final class SpotTarget {
         private final EntityPlayer owner;
         private final Session session;
@@ -1816,7 +2024,19 @@ public final class FishingServerController {
             // During Backhand's right-click swap getHeldItem() is the reliable
             // live reference even before its hand flags are restored.
             ItemStack current = player.getHeldItem();
-            return current != null && current.getItem() == this.rodItem ? current : null;
+            if (current != null && current.getItem() == this.rodItem) {
+                return current;
+            }
+
+            // Backhand can expose neither its bound hand nor getHeldItem for a
+            // brief part of a swap.  Confirm the same rod in the other logical
+            // hand before treating that transient view as an unequip.
+            ItemStack mainhand = BackhandCompat.getMainhandItem(player);
+            if (mainhand != null && mainhand.getItem() == this.rodItem) {
+                return mainhand;
+            }
+            ItemStack offhand = BackhandCompat.getOffhandItem(player);
+            return offhand != null && offhand.getItem() == this.rodItem ? offhand : null;
         }
 
         private boolean usesOffhandRod() {

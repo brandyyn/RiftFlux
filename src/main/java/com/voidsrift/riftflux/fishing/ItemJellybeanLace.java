@@ -37,6 +37,13 @@ public final class ItemJellybeanLace extends ItemFishingRod {
      */
     @Override
     public ItemStack onItemRightClick(ItemStack stack, World world, EntityPlayer player) {
+        // This is also the fallback when Backhand or another interaction
+        // handler consumes/uncancels PlayerInteractEvent.  Start the same
+        // client charge state here, but never call ItemFishingRod's native
+        // implementation, which would create one vanilla bobber.
+        if (world != null && world.isRemote) {
+            FishingClientController.beginCharge(stack);
+        }
         return stack;
     }
 

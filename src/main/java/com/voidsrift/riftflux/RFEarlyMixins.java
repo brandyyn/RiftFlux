@@ -18,6 +18,8 @@ public class RFEarlyMixins implements IFMLLoadingPlugin, IEarlyMixinLoader {
             "com.gtnewhorizons.angelica.loading.fml.tweakers.IncompatibleModsDisablerTweaker";
     private static final String ANGELICA_FOG_SERVICE =
             "com.gtnewhorizons.angelica.client.rendering.AngelicaFogService";
+    private static final String ANGELICA_GL_STATE_MANAGER =
+            "com.gtnewhorizons.angelica.glsm.GLStateManager";
     private static final String ANGELICA_RENDER_SECTION_MANAGER =
             "com.gtnewhorizons.angelica.rendering.celeritas.AngelicaRenderSectionManager";
     private static final String ANGELICA_CHUNK_RENDERER =
@@ -576,6 +578,8 @@ public class RFEarlyMixins implements IFMLLoadingPlugin, IEarlyMixinLoader {
             mixins.add("early.MixinRenderGlobal_MistSkyFog");
             mixins.add("early.MixinEntityRenderer_BlackNightFog");
             mixins.add("early.MixinEntityRenderer_BetaStyleFogDistance");
+            mixins.add("early.MixinRenderManager_MistObjectFog");
+            mixins.add("early.MixinTileEntityRendererDispatcher_MistObjectFog");
             if (hasClass("thaumcraft.common.lib.world.biomes.BiomeGenEerie")
                     && hasClass("thaumcraft.common.lib.world.biomes.BiomeGenTaint")) {
                 mixins.add("early.thaumcraft.MixinBiomeGenEerie_Atmosphere");
@@ -593,6 +597,9 @@ public class RFEarlyMixins implements IFMLLoadingPlugin, IEarlyMixinLoader {
             }
             if (hasClass(ANGELICA_FOG_SERVICE)) {
                 mixins.add("early.angelica.MixinAngelicaFogService_BetaStyleFog");
+            }
+            if (hasClass(ANGELICA_GL_STATE_MANAGER)) {
+                mixins.add("early.angelica.MixinAngelicaGLStateManager_FogDistance");
             }
             if (hasClass(BEDDIUM_FOG_STATE_SERVICE)) {
                 mixins.add("early.beddium.MixinBeddiumFogStateService_BetaStyleFog");
@@ -810,6 +817,10 @@ public class RFEarlyMixins implements IFMLLoadingPlugin, IEarlyMixinLoader {
         // also prevents optional hook-cancellation mixins from replacing the
         // configured-fluid surface behavior.
         if (ModConfig.enableFishingModule) {
+            // A few interaction/coremod paths invoke ItemFishingRod's parent
+            // method directly. Jellybean Lace must never reach that native
+            // one-bobber implementation.
+            mixins.add("early.MixinItemFishingRod_RiftFluxCast");
             mixins.add("early.backhand.MixinEntityFishHook_RiftFluxPhysics");
         }
 

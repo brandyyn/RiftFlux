@@ -33,7 +33,7 @@ public final class MsgFishingCast implements IMessage {
         public IMessage onMessage(MsgFishingCast message, MessageContext context) {
             if (message != null && context != null && context.getServerHandler() != null) {
                 EntityPlayerMP player = context.getServerHandler().playerEntity;
-                FishingServerController.cast(player, message.charge);
+                FishingServerController.queueCast(player, message.charge);
             }
             return null;
         }

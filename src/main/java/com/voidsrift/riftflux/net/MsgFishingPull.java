@@ -33,7 +33,7 @@ public final class MsgFishingPull implements IMessage {
         public IMessage onMessage(MsgFishingPull message, MessageContext context) {
             if (message != null && context != null && context.getServerHandler() != null) {
                 EntityPlayerMP player = context.getServerHandler().playerEntity;
-                FishingServerController.pull(player, message.charge);
+                FishingServerController.queuePull(player, message.charge);
             }
             return null;
         }

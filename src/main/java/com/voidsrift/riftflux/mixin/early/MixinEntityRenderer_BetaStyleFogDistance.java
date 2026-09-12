@@ -37,6 +37,26 @@ public abstract class MixinEntityRenderer_BetaStyleFogDistance {
     @Shadow
     protected abstract float getFOVModifier(float partialTicks, boolean useFovSetting);
 
+    @Inject(method = "renderWorld(FJ)V", at = @At("HEAD"))
+    private void riftflux$beginMistWorldRender(
+            float partialTicks,
+            long finishTimeNano,
+            CallbackInfo ci
+    ) {
+        com.voidsrift.riftflux.mist.MistRenderer.beginWorldRender();
+    }
+
+    @Inject(method = "renderHand(FI)V", at = @At("HEAD"))
+    private void riftflux$finishMistWorldRender(
+            float partialTicks,
+            int renderPass,
+            CallbackInfo ci
+    ) {
+        // renderHand is the real world-to-hand boundary in 1.7.10. Clear both raw
+        // and cached fog here so inventory/HUD rendering cannot inherit object fog.
+        com.voidsrift.riftflux.mist.MistRenderer.finishWorldRender();
+    }
+
     @Inject(method = "setupFog(IF)V", at = @At("RETURN"))
     private void riftflux$adjustBetaStyleFogDistance(int fogMode, float partialTicks, CallbackInfo ci) {
         WorldClient world = this.mc == null ? null : this.mc.theWorld;

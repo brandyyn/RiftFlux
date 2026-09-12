@@ -34,11 +34,7 @@ public final class MsgFishingRetract implements IMessage {
         public IMessage onMessage(MsgFishingRetract message, MessageContext context) {
             if (context != null && context.getServerHandler() != null) {
                 EntityPlayerMP player = context.getServerHandler().playerEntity;
-                if (message != null && message.guiOpen) {
-                    FishingServerController.retract(player);
-                } else {
-                    FishingServerController.retractAll(player);
-                }
+                FishingServerController.queueRetract(player, message != null && message.guiOpen);
             }
             return null;
         }

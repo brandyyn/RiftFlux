@@ -36,8 +36,17 @@ public class CommonProxy {
         return false;
     }
 
+    /** Starts a fishing charge for the exact stack that caused the interaction. */
+    public boolean beginFishingRodCharge(ItemStack preferredRod) {
+        return beginFishingRodCharge();
+    }
+
     public boolean isFishingHookActive(EntityPlayer player) {
         return player != null && player.fishEntity != null && !player.fishEntity.isDead;
+    }
+
+    public boolean isFishingHookActive(EntityPlayer player, ItemStack selectedRod) {
+        return isFishingHookActive(player);
     }
 
     public void applyFishingStateSync(

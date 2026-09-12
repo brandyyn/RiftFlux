@@ -876,7 +876,8 @@ public class BlockGSMemorial extends BlockContainer {
          // while the single box avoids the old stair-edge snagging.
          addCollisionBox(list, query, x, y, z, -1.0D, 0.0D, -1.0D, 2.0D, 1.0D, 2.0D);
          addOrientedCollisionBox(list, query, x, y, z, metaDirection(world, x, y, z), 0.1875D, 0.6875D, 0.1875D, 0.8125D, 4.9375D, 0.8125D);
-         addOrientedCollisionBox(list, query, x, y, z, metaDirection(world, x, y, z), -1.0625D, 3.125D, 0.1875D, 2.0625D, 3.75D, 0.8125D);
+         // Keep collision aligned with the one-pixel-raised model arms.
+         addOrientedCollisionBox(list, query, x, y, z, metaDirection(world, x, y, z), -1.0625D, 3.1875D, 0.1875D, 2.0625D, 3.8125D, 0.8125D);
          return;
       case WOODEN_OBELISK:
       case SANDSTONE_OBELISK:

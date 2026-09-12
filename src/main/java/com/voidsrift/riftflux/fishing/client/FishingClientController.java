@@ -9,6 +9,7 @@ import com.voidsrift.riftflux.fishing.FishingCatch;
 import com.voidsrift.riftflux.fishing.FishingCatalog;
 import com.voidsrift.riftflux.fishing.FishingLootPools;
 import com.voidsrift.riftflux.fishing.FishingSpot;
+import com.voidsrift.riftflux.mist.MistRenderer;
 import com.voidsrift.riftflux.fishing.ItemToontownFish;
 import com.voidsrift.riftflux.net.MsgFishingCast;
 import com.voidsrift.riftflux.net.MsgFishingPull;
@@ -96,9 +97,16 @@ public final class FishingClientController {
     }
 
     public static boolean beginCharge() {
+        return beginCharge(null);
+    }
+
+    /** Starts from the interaction's exact stack so Backhand cannot select another rod. */
+    public static boolean beginCharge(ItemStack preferredRod) {
         EntityPlayer player = INSTANCE.minecraft.thePlayer;
-        ItemStack rod = getFishingRod(player);
-        boolean activeHooks = hasActiveHooks(player);
+        ItemStack rod = FishingRodCompatibility.isSupported(preferredRod)
+                ? preferredRod
+                : getFishingRod(player);
+        boolean activeHooks = hasActiveHooks(player, rod);
         if (player == null || player.worldObj == null || rod == null
                 || !FishingRodCompatibility.isSupported(rod)
                 || activeHooks && !hasAttachedHook(player)) {
@@ -217,9 +225,27 @@ public final class FishingClientController {
     }
 
     public static boolean hasActiveHooks(EntityPlayer player) {
-        return player != null
-                && ((player.fishEntity != null && !player.fishEntity.isDead)
-                || INSTANCE.getActiveHookCount(player) > 0);
+        return hasActiveHooks(player, null);
+    }
+
+    /** Ignores an orphaned native Jellybean bobber while its server state is absent. */
+    public static boolean hasActiveHooks(EntityPlayer player, ItemStack selectedRod) {
+        if (player == null) {
+            return false;
+        }
+        ClientFishingSession session = INSTANCE.fishingSessions.get(player.getEntityId());
+        if (session != null) {
+            // Server state is authoritative for RiftFlux hooks.  Do not let a
+            // stale player.fishEntity reference from an earlier native cast
+            // block Jellybean Lace's next charge or trigger a random retract.
+            return session.activeHookCount > 0;
+        }
+        if (player.fishEntity != null && !player.fishEntity.isDead
+                && selectedRod != null
+                && selectedRod.getItem() instanceof com.voidsrift.riftflux.fishing.ItemJellybeanLace) {
+            return false;
+        }
+        return player.fishEntity != null && !player.fishEntity.isDead;
     }
 
     /** Finds any live hook attached to an entity, including secondary hooks. */
@@ -484,10 +510,14 @@ public final class FishingClientController {
         double worldTime = this.minecraft.theWorld.getTotalWorldTime() + partialTicks;
 
         GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_COLOR_BUFFER_BIT | GL11.GL_CURRENT_BIT
-                | GL11.GL_DEPTH_BUFFER_BIT | GL11.GL_LINE_BIT);
+                | GL11.GL_DEPTH_BUFFER_BIT | GL11.GL_LINE_BIT | GL11.GL_FOG_BIT);
         GL11.glPushMatrix();
         try {
             GL11.glTranslated(-cameraX, -cameraY, -cameraZ);
+            // RenderWorldLast runs after vanilla has disabled fixed-function fog. Fishing
+            // spots are world geometry, so reapply the mist's radial object fog for this
+            // draw only; the surrounding attribute stack restores the caller afterwards.
+            MistRenderer.applyObjectFog(event.partialTicks);
             GL11.glDisable(GL11.GL_TEXTURE_2D);
             GL11.glDisable(GL11.GL_LIGHTING);
             GL11.glDisable(GL11.GL_CULL_FACE);
@@ -692,7 +722,11 @@ public final class FishingClientController {
         ItemStack equipped = this.localHookOffhand
                 ? BackhandCompat.getOffhandItem(player)
                 : BackhandCompat.getMainhandItem(player);
-        if (equipped != null && equipped.getItem() == this.localHookRodItem) {
+        ItemStack current = player.getHeldItem();
+        ItemStack otherHand = this.localHookOffhand
+                ? BackhandCompat.getMainhandItem(player)
+                : BackhandCompat.getOffhandItem(player);
+        if (hasRodItem(equipped) || hasRodItem(current) || hasRodItem(otherHand)) {
             this.localRetractRequested = false;
             return;
         }
@@ -702,6 +736,10 @@ public final class FishingClientController {
             RFNetwork.CH.sendToServer(new MsgFishingRetract(false));
         }
         this.localRetractRequested = true;
+    }
+
+    private boolean hasRodItem(ItemStack stack) {
+        return stack != null && stack.getItem() == this.localHookRodItem;
     }
 
     private void resetCastBarAnchor() {
@@ -947,13 +985,6 @@ public final class FishingClientController {
     private static boolean isFishingRod(EntityPlayer player) {
         ItemStack rod = INSTANCE.casting ? getCastingRod(player) : getFishingRod(player);
         return FishingRodCompatibility.isSupported(rod);
-    }
-
-    private int getActiveHookCount(EntityPlayer player) {
-        ClientFishingSession session = player == null
-                ? null
-                : this.fishingSessions.get(player.getEntityId());
-        return session == null ? 0 : session.activeHookCount;
     }
 
     private static final class ClientFishingSession {

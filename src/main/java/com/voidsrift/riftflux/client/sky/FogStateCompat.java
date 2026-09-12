@@ -8,7 +8,10 @@ import java.nio.FloatBuffer;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GLContext;
 
-/** Keeps fog calls visible to Angelica's GLSM transformer without creating an Angelica dependency. */
+/** Keeps fog calls visible to Angelica's GLSM transformer without creating an Angelica dependency.
+ * The optional Angelica fog-distance mixin also mirrors NV radial mode into its shader state;
+ * raw GL state alone is not enough for its generated fixed-function shaders.
+ */
 public final class FogStateCompat {
     private static final String BEDDIUM_FOG_GL = "com.ventooth.beddium.modules.TerrainRendering.fog.FogGL";
     private static final String BEDDIUM_FOG_STATE = "com.ventooth.beddium.modules.TerrainRendering.fog.FogState";

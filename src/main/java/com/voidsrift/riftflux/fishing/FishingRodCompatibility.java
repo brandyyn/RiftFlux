@@ -155,7 +155,7 @@ public final class FishingRodCompatibility {
      */
     public static boolean usesRiftFluxCast(ItemStack stack) {
         return isVanillaRod(stack)
-                || stack != null && stack.getItem() == FishingContent.jellybeanLace;
+                || stack != null && stack.getItem() instanceof ItemJellybeanLace;
     }
 
     public static boolean hasJellybeans(EntityPlayer player, int required) {

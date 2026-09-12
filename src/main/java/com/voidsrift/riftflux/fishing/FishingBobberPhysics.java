@@ -10,7 +10,6 @@ import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.projectile.EntityFishHook;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.AxisAlignedBB;
-import net.minecraft.util.DamageSource;
 import net.minecraft.util.MathHelper;
 import net.minecraft.util.MovingObjectPosition;
 import net.minecraft.util.Vec3;
@@ -44,10 +43,16 @@ public final class FishingBobberPhysics {
     private FishingBobberPhysics() {
     }
 
-    /** True only for the main-hand RiftFlux rod hooks owned by this system. */
+    /** True for every bobber tracked by RiftFlux, including secondary hooks. */
     public static boolean isRiftFluxHook(EntityFishHook hook) {
         if (!ModConfig.enableFishingModule || hook == null || hook.field_146042_b == null) {
             return false;
+        }
+        // The server must identify a hook by the session that spawned it.  A
+        // currently held item is not enough: changing hands between ticks can
+        // otherwise make a live Jellybean hook fall back to vanilla physics.
+        if (!hook.worldObj.isRemote) {
+            return FishingServerController.ownsHook(hook);
         }
         ItemStack held = FishingServerController.getActiveRodStack(hook.field_146042_b);
         return FishingRodCompatibility.isSupported(held);
@@ -76,7 +81,7 @@ public final class FishingBobberPhysics {
 
         EntityPlayer owner = hook.field_146042_b;
         if (!hook.worldObj.isRemote && (owner == null || owner.isDead
-                || !owner.isEntityAlive() || !isRod(FishingServerController.getActiveRodStack(owner))
+                || !owner.isEntityAlive() || !FishingServerController.ownsHook(hook)
                 || hook.getDistanceSqToEntity(owner) > 1024.0D)) {
             hook.setDead();
             STATES.remove(hook);
@@ -151,10 +156,6 @@ public final class FishingBobberPhysics {
         }
 
         updateRotation(hook);
-    }
-
-    private static boolean isRod(ItemStack stack) {
-        return FishingRodCompatibility.isSupported(stack);
     }
 
     private static Surface findSurface(EntityFishHook hook) {
@@ -245,13 +246,10 @@ public final class FishingBobberPhysics {
         Entity entityHit = findEntityHit(hook, start, entityEnd, state.flightTicks);
         if (entityHit != null) {
             MovingObjectPosition hit = new MovingObjectPosition(entityHit);
-            // Fire vanilla's zero-damage hook event, but retain attachment even
-            // when another mod rejects that harmless damage event.  Vanilla's
-            // collision test has already accepted this collidable entity.
-            hit.entityHit.attackEntityFrom(
-                    DamageSource.causeThrownDamage(hook, hook.field_146042_b),
-                    0.0F
-            );
+            // Fishing hooks are utility attachments, not attack projectiles.
+            // Vanilla sends a zero-damage attack event here; that still lets
+            // mods trigger hurt effects, aggro, shields, or other damage-side
+            // behavior.  Attach directly after the collision test instead.
             hook.field_146043_c = hit.entityHit;
 
             // Vanilla still advances the hook for this tick after an entity

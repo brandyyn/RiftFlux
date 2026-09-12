@@ -98,8 +98,18 @@ public class ClientProxy extends CommonProxy {
     }
 
     @Override
+    public boolean beginFishingRodCharge(ItemStack preferredRod) {
+        return com.voidsrift.riftflux.fishing.client.FishingClientController.beginCharge(preferredRod);
+    }
+
+    @Override
     public boolean isFishingHookActive(EntityPlayer player) {
         return com.voidsrift.riftflux.fishing.client.FishingClientController.hasActiveHooks(player);
+    }
+
+    @Override
+    public boolean isFishingHookActive(EntityPlayer player, ItemStack selectedRod) {
+        return com.voidsrift.riftflux.fishing.client.FishingClientController.hasActiveHooks(player, selectedRod);
     }
 
     @Override

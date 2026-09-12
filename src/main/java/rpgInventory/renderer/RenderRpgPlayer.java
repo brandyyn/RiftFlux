@@ -310,16 +310,7 @@ public class RenderRpgPlayer {
         float red = (float)(color >> 16 & 255) / 255.0F;
         float green = (float)(color >> 8 & 255) / 255.0F;
         float blue = (float)(color & 255) / 255.0F;
-        // Keep transparent atlas pixels from becoming a solid quad when a
-        // preceding Specials renderer leaves alpha testing disabled.
-        GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_COLOR_BUFFER_BIT);
-        GL11.glEnable(GL11.GL_TEXTURE_2D);
-        GL11.glEnable(GL11.GL_ALPHA_TEST);
-        GL11.glAlphaFunc(GL11.GL_GREATER, 0.1F);
         GL11.glPushMatrix();
-        // Shape4 is the closed side gem.  Keep its authored quarter-turn
-        // while applying the moving arm transform; a plain copy overwrites
-        // that local rotation and leaves the gem as a detached slab.
         this.copyTransform(playerModel.bipedLeftArm, this.leftglove.parts,
                 -1.5707964f, 1.5707964f);
         GL11.glColor4f(red, green, blue, 1.0f);
@@ -333,7 +324,6 @@ public class RenderRpgPlayer {
         this.rightglove.renderRightGlove(0.0625f);
         GL11.glPopMatrix();
         GL11.glColor4f(1.0f, 1.0f, 1.0f, 1.0f);
-        GL11.glPopAttrib();
     }
 
     private void renderMantle(EntityPlayer player, ResourceLocation texture, boolean isFirstPerson) {
@@ -484,18 +474,10 @@ public class RenderRpgPlayer {
         }
     }
 
-    /**
-     * Copies an arm transform while retaining the glove side panel's local
-     * Y rotation.  ModelRenderer applies rotations in Z-Y-X order, so compose
-     * the matrices instead of adding Euler angles (which shears the panel as
-     * the arm swings or crouches).
-     */
+    /** Copies the arm transform while retaining each side copy's local turn. */
     private void copyTransform(ModelRenderer source, java.util.List<ModelRenderer> parts,
             float outerSideY, float innerSideY) {
         this.copyTransform(source, parts);
-        // Shape2/4/8 are the outside bar, gem, and body panel.  Shape11/12/13
-        // are the matching inside pieces.  Each keeps the same local quarter
-        // turn as its authored copy of the front panel.
         this.applyLocalYRotation(parts.get(1), source, outerSideY);
         this.applyLocalYRotation(parts.get(3), source, outerSideY);
         this.applyLocalYRotation(parts.get(7), source, outerSideY);
@@ -504,6 +486,7 @@ public class RenderRpgPlayer {
         this.applyLocalYRotation(parts.get(12), source, innerSideY);
     }
 
+    /** Composes Rz*Ry*Rx arm rotation with a side panel's local Y turn. */
     private void applyLocalYRotation(ModelRenderer side, ModelRenderer source, float sideLocalY) {
         double x = source.rotateAngleX;
         double y = source.rotateAngleY;
@@ -517,7 +500,6 @@ public class RenderRpgPlayer {
         double sl = Math.sin(sideLocalY);
         double cl = Math.cos(sideLocalY);
 
-        // A = Rz(z) * Ry(y) * Rx(x), then A * Ry(sideLocalY).
         double p00 = cz * cy;
         double p01 = cz * sy * sx - sz * cx;
         double p02 = cz * sy * cx + sz * sx;
@@ -528,14 +510,13 @@ public class RenderRpgPlayer {
         double p21 = cy * sx;
         double p22 = cy * cx;
         double m00 = p00 * cl - p02 * sl;
-        double m01 = p01;
-        double m02 = p00 * sl + p02 * cl;
         double m10 = p10 * cl - p12 * sl;
-        double m11 = p11;
-        double m12 = p10 * sl + p12 * cl;
         double m20 = p20 * cl - p22 * sl;
         double m21 = p21;
         double m22 = p20 * sl + p22 * cl;
+        double m01 = p01;
+        double m11 = p11;
+        double m12 = p12;
         double combinedY = Math.asin(Math.max(-1.0D, Math.min(1.0D, -m20)));
         double cosY = Math.cos(combinedY);
 

@@ -1428,6 +1428,7 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
     public static boolean fishingRemoveShadowOnCatch;
     public static float fishingShadowDisappearChancePercent;
     public static float fishingAlignmentSeconds;
+    public static float fishingPullMaximumMultiplier;
     public static float fishingVanillaLootChancePercent;
     public static float fishingCastMinimumRange;
     public static float fishingCastMaximumRange;
@@ -10576,6 +10577,7 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                         "Normal defaults: 12 shadows, a 24-block horizontal search radius, a 24-block downward search depth, 0.6 seconds of alignment, and a 4-20 block cast range.\n" +
                         "SearchVerticalRadius is downward depth from the player's head; SearchIntervalTicks limits expensive surface searches (60 ticks = 3 seconds by default).\n" +
                         "SpotCount is the normal maximum number of shadows. EventRules can change that maximum and can add extra loot rolls.\n" +
+                        "PullMaximumMultiplier controls charged pulls on latched entities: green starts at vanilla 1.0x and red reaches this value (3.0x by default).\n" +
                         "LootPools use add for extra entries or strict/replace for a dimension/liquid-specific pool. Fluid selectors use Forge fluid IDs; block selectors remain supported.\n" +
                         "LootPoolNames maps a pool ID to a language key. RodRules selects that pool, and its translated name is shown in the rod tooltip.\n" +
                 "RodRules can give each supported rod its own jellybean cost, cast range, selector speed, shadow radius, shadow count, loot mode, loot pool, maximum hook count, multi-hook cast threshold, multi-hook jellybean cost, secondary-hook range reduction, and hook texture. ItemFishingRod implementations are supported by default; BlacklistedRods wins and leaves those rods vanilla/native."
@@ -10625,6 +10627,14 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 0.05F,
                 30.0F,
                 "Seconds the vanilla hook must remain inside ShadowHitRadius of one shadow before a catch is awarded. Default 0.6 seconds."
+        );
+        fishingPullMaximumMultiplier = config.getFloat(
+                "PullMaximumMultiplier",
+                "fishing",
+                3.0F,
+                1.0F,
+                16.0F,
+                "Server-side maximum pull strength for an entity latched by a RiftFlux fishing hook. Pull starts at 1.0x vanilla at the close/green end and scales smoothly to this value at the far/red end. Default: 3.0x."
         );
         fishingVanillaLootChancePercent = config.getFloat(
                 "VanillaLootChancePercent",
