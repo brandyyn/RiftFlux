@@ -36,7 +36,8 @@ public abstract class MixinEmbeddiumShaderChunkRenderer_PhotoMode {
 
     @Inject(method = "getShaderComponents", at = @At("HEAD"), cancellable = true, require = 0)
     private void riftflux$forceNoFogShaderComponent(CallbackInfoReturnable<List<ChunkShaderComponent.Factory<?>>> cir) {
-        if (!IsometricPhotoModeController.instance().isActive()) {
+        IsometricPhotoModeController controller = IsometricPhotoModeController.instance();
+        if (!controller.isActive() || controller.isCameraInsideFluid()) {
             return;
         }
 

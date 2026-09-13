@@ -32,6 +32,7 @@ item.glintrune_14.name=Red Rune
 item.glintrune_15.name=Black Rune
 item.glintrune_16.name=Blank Rune
 tooltip.riftflux.glintrune=The rune glints with an enchanting sparkle
+death.attack.riftflux.stomp=%1$s was stomped to death by %2$s
 
 tile.glow_carpet.name=Glow Carpet
 tile.glow_carpet1.name=Glow Carpet

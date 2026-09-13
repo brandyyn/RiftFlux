@@ -6,7 +6,9 @@ import com.voidsrift.riftflux.ModConfig;
 
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import net.minecraft.entity.EntityLivingBase;
+import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.util.DamageSource;
+import net.minecraft.util.EntityDamageSource;
 import net.minecraftforge.event.entity.living.LivingHurtEvent;
 
 /**
@@ -19,11 +21,11 @@ import net.minecraftforge.event.entity.living.LivingHurtEvent;
  */
 public final class PlayerPushShoveEvents {
     private static final double COLLISION_RADIUS = 0.20000000298023224D;
-    private static final float STOMP_DAMAGE_MULTIPLIER = 3.0F;
+    private static final String STOMP_DAMAGE_TYPE = "riftflux.stomp";
 
     @SubscribeEvent
     public void onLivingHurt(LivingHurtEvent event) {
-        if (!ModConfig.restorePlayerStomping
+        if (!ModConfig.playerStomping
                 || event == null
                 || event.entityLiving == null
                 || event.entityLiving.worldObj == null
@@ -32,6 +34,21 @@ public final class PlayerPushShoveEvents {
         }
 
         EntityLivingBase faller = event.entityLiving;
+        if (ModConfig.playerStompingOnlyPlayers && !(faller instanceof EntityPlayer)) {
+            return;
+        }
+
+        boolean playerStomper = faller instanceof EntityPlayer;
+        float stompDamageMultiplier = playerStomper
+                ? ModConfig.playerStompingDamageMultiplier
+                : ModConfig.mobStompingDamageMultiplier;
+        float fallDamageMultiplier = playerStomper
+                ? ModConfig.playerStompingFallDamageMultiplier
+                : ModConfig.mobStompingFallDamageMultiplier;
+        DamageSource stompDamageSource = playerStomper
+                ? DamageSource.causeMobDamage(faller)
+                : new EntityDamageSource(STOMP_DAMAGE_TYPE, faller);
+
         List<EntityLivingBase> nearby = faller.worldObj.getEntitiesWithinAABB(
                 EntityLivingBase.class,
                 faller.boundingBox.expand(COLLISION_RADIUS, 0.0D, COLLISION_RADIUS));
@@ -44,13 +61,17 @@ public final class PlayerPushShoveEvents {
             if (other != faller && !other.isDead) {
                 hitLivingEntity = true;
                 other.attackEntityFrom(
-                        DamageSource.causeMobDamage(faller),
-                        event.ammount * STOMP_DAMAGE_MULTIPLIER);
+                        stompDamageSource,
+                        event.ammount * stompDamageMultiplier);
             }
         }
 
         if (hitLivingEntity) {
-            event.setCanceled(true);
+            if (fallDamageMultiplier <= 0.0F) {
+                event.setCanceled(true);
+            } else {
+                event.ammount *= fallDamageMultiplier;
+            }
         }
     }
 }

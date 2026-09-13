@@ -2,7 +2,6 @@ package com.voidsrift.riftflux.earthworks;
 
 import com.voidsrift.riftflux.ModConfig;
 import cpw.mods.fml.common.FMLCommonHandler;
-import cpw.mods.fml.common.Loader;
 import cpw.mods.fml.common.event.FMLPreInitializationEvent;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.common.gameevent.PlayerEvent;
@@ -223,34 +222,30 @@ public final class EarthworksContent {
                 icon("shingle_jungle"), icon("shingle_acacia"), icon("shingle_dark_oak")),
                 EarthworksItems.MetadataBlockItem.class);
 
-        if (!Loader.isModLoaded("quark") || ModConfig.earthworksPersistentPlanks) {
-            registerBlock("block_planks_vert", new EarthworksBlockTypes.MetadataTextureBlock(
-                    "block_planks_vert", Material.wood, 2.0F, 3.33F, Block.soundTypeWood,
-                    icon("planks_vert/oak/planks_vert_oak"), icon("planks_vert/planks_vert_spruce"),
-                    icon("planks_vert/planks_vert_birch"), icon("planks_vert/planks_vert_jungle"),
-                    icon("planks_vert/planks_vert_acacia"), icon("planks_vert/planks_vert_dark_oak")),
-                    EarthworksItems.MetadataBlockItem.class);
-            OreDictionary.registerOre("plankWood", getBlock("block_planks_vert"));
-        }
+        registerBlock("block_planks_vert", new EarthworksBlockTypes.MetadataTextureBlock(
+                "block_planks_vert", Material.wood, 2.0F, 3.33F, Block.soundTypeWood,
+                icon("planks_vert/oak/planks_vert_oak"), icon("planks_vert/planks_vert_spruce"),
+                icon("planks_vert/planks_vert_birch"), icon("planks_vert/planks_vert_jungle"),
+                icon("planks_vert/planks_vert_acacia"), icon("planks_vert/planks_vert_dark_oak")),
+                EarthworksItems.MetadataBlockItem.class);
+        OreDictionary.registerOre("plankWood", getBlock("block_planks_vert"));
 
         registerFences();
         registerSlabs(timbers);
         registerStairs(timbers);
         registerWalls(timbers);
 
-        if (ModConfig.earthworksQuark) {
-            registerBlock("block_reed", new EarthworksBlockTypes.TexturedBlock(
-                    "block_reed", Material.plants, 0.8F, 1.0F, Block.soundTypeCloth, icon("block_reed")));
-            registerBlock("block_thatch", new EarthworksBlockTypes.RotatedBlock(
-                    "block_thatch", Material.plants, 0.8F, 1.0F, Block.soundTypeCloth,
-                    icon("thatch0"), icon("thatch_top")));
-            registerSlab("slab_reed", getBlock("block_reed"), icon("block_reed"));
-            registerSlab("slab_thatch", getBlock("block_thatch"), icon("thatch0"));
-            registerStair("stair_reed", getBlock("block_reed"), icon("block_reed"));
-            registerStair("stair_thatch", getBlock("block_thatch"), icon("thatch0"));
-            registerWall("wall_reed", getBlock("block_reed"));
-            registerWall("wall_thatch", getBlock("block_thatch"));
-        }
+        registerBlock("block_reed", new EarthworksBlockTypes.TexturedBlock(
+                "block_reed", Material.plants, 0.8F, 1.0F, Block.soundTypeCloth, icon("block_reed")));
+        registerBlock("block_thatch", new EarthworksBlockTypes.RotatedBlock(
+                "block_thatch", Material.plants, 0.8F, 1.0F, Block.soundTypeCloth,
+                icon("thatch0"), icon("thatch_top")));
+        registerSlab("slab_reed", getBlock("block_reed"), icon("block_reed"));
+        registerSlab("slab_thatch", getBlock("block_thatch"), icon("thatch0"));
+        registerStair("stair_reed", getBlock("block_reed"), icon("block_reed"));
+        registerStair("stair_thatch", getBlock("block_thatch"), icon("thatch0"));
+        registerWall("wall_reed", getBlock("block_reed"));
+        registerWall("wall_thatch", getBlock("block_thatch"));
     }
 
     private static void registerItems() {
@@ -261,10 +256,8 @@ public final class EarthworksContent {
         registerItem("item_chalk", new EarthworksItems.SimpleItem("item_chalk", itemIcon("chalk")));
         registerItem("item_quicklime", new EarthworksItems.SimpleItem("item_quicklime", itemIcon("quicklime")));
         registerItem("item_slaked_lime", new EarthworksItems.SimpleItem("item_slaked_lime", itemIcon("slaked_lime")));
-        if (ModConfig.earthworksBetterWithMods) {
-            registerItem("item_dirt", new EarthworksItems.SimpleItem("item_dirt", itemIcon("item_dirt")));
-            registerItem("item_sand", new EarthworksItems.SimpleItem("item_sand", itemIcon("sand")));
-        }
+        registerItem("item_dirt", new EarthworksItems.SimpleItem("item_dirt", itemIcon("item_dirt")));
+        registerItem("item_sand", new EarthworksItems.SimpleItem("item_sand", itemIcon("sand")));
     }
 
     private static void registerFences() {
@@ -447,10 +440,8 @@ public final class EarthworksContent {
     }
 
     private static void registerOreDictionary() {
-        if (ModConfig.earthworksBetterWithMods) {
-            OreDictionary.registerOre("pileDirt", getItem("item_dirt"));
-            OreDictionary.registerOre("pileSand", getItem("item_sand"));
-        }
+        OreDictionary.registerOre("pileDirt", getItem("item_dirt"));
+        OreDictionary.registerOre("pileSand", getItem("item_sand"));
         for (String variant : WOOD_VARIANTS) {
             String blockName = variant.equals("oak") ? "block_timber" : "block_timber_" + variant;
             OreDictionary.registerOre("logTimber", getBlock(blockName));

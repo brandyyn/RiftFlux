@@ -300,28 +300,36 @@ public final class StarryOverlayRenderer {
             return;
         }
 
-        textureManager.bindTexture(TextureMap.locationBlocksTexture);
-        GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_COLOR_BUFFER_BIT | GL11.GL_DEPTH_BUFFER_BIT);
-        GL11.glDisable(GL11.GL_LIGHTING);
-        GL11.glDisable(GL11.GL_DEPTH_TEST);
-        GL11.glEnable(GL11.GL_ALPHA_TEST);
-        GL11.glEnable(GL11.GL_BLEND);
-        OpenGlHelper.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA, 1, 0);
+        int previousTexture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+        GL11.glPushAttrib(GL11.GL_ENABLE_BIT
+                | GL11.GL_COLOR_BUFFER_BIT
+                | GL11.GL_DEPTH_BUFFER_BIT
+                | GL11.GL_TEXTURE_BIT
+                | GL11.GL_CURRENT_BIT);
+        try {
+            textureManager.bindTexture(TextureMap.locationBlocksTexture);
+            GL11.glDisable(GL11.GL_LIGHTING);
+            GL11.glDisable(GL11.GL_DEPTH_TEST);
+            GL11.glEnable(GL11.GL_ALPHA_TEST);
+            GL11.glEnable(GL11.GL_BLEND);
+            OpenGlHelper.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA, 1, 0);
 
-        int tint = getStackTint(stack);
-        if (tint == StarryBlockData.NO_TINT) {
-            GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
-        } else {
-            GL11.glColor4f(
-                    (tint >> 16 & 255) / 255.0F,
-                    (tint >> 8 & 255) / 255.0F,
-                    (tint & 255) / 255.0F,
-                    1.0F
-            );
+            int tint = getStackTint(stack);
+            if (tint == StarryBlockData.NO_TINT) {
+                GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
+            } else {
+                GL11.glColor4f(
+                        (tint >> 16 & 255) / 255.0F,
+                        (tint >> 8 & 255) / 255.0F,
+                        (tint & 255) / 255.0F,
+                        1.0F
+                );
+            }
+            renderer.renderIcon(x, y, getStackOverlayIcon(stack), 16, 16);
+        } finally {
+            GL11.glPopAttrib();
+            GL11.glBindTexture(GL11.GL_TEXTURE_2D, previousTexture);
         }
-        renderer.renderIcon(x, y, getStackOverlayIcon(stack), 16, 16);
-        GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
-        GL11.glPopAttrib();
     }
 
     public static void beginInventoryBlock(ItemStack stack) {

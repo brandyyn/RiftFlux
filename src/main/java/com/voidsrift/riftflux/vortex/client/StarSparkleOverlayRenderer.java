@@ -62,61 +62,77 @@ public final class StarSparkleOverlayRenderer {
         if (!hasOverlay(stack)) {
             return;
         }
-        textureManager.bindTexture(TextureMap.locationItemsTexture);
-        GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_COLOR_BUFFER_BIT | GL11.GL_DEPTH_BUFFER_BIT);
-        GL11.glDisable(GL11.GL_LIGHTING);
-        GL11.glDisable(GL11.GL_DEPTH_TEST);
-        GL11.glDisable(GL11.GL_ALPHA_TEST);
-        GL11.glDisable(GL11.GL_BLEND);
-        GL11.glColorMask(false, false, false, true);
-        GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
-        renderer.renderIcon(x, y, stack.getIconIndex(), 16, 16);
-        GL11.glColorMask(true, true, true, false);
-        GL11.glEnable(GL11.GL_BLEND);
-        GL11.glBlendFunc(GL11.GL_DST_ALPHA, GL11.GL_ONE);
-        renderer.renderIcon(x, y, overlayIcon, 16, 16);
-        GL11.glColorMask(true, true, true, true);
-        GL11.glPopAttrib();
+        int previousTexture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+        GL11.glPushAttrib(GL11.GL_ENABLE_BIT
+                | GL11.GL_COLOR_BUFFER_BIT
+                | GL11.GL_DEPTH_BUFFER_BIT
+                | GL11.GL_TEXTURE_BIT
+                | GL11.GL_CURRENT_BIT);
+        try {
+            textureManager.bindTexture(TextureMap.locationItemsTexture);
+            GL11.glDisable(GL11.GL_LIGHTING);
+            GL11.glDisable(GL11.GL_DEPTH_TEST);
+            GL11.glDisable(GL11.GL_ALPHA_TEST);
+            GL11.glDisable(GL11.GL_BLEND);
+            GL11.glColorMask(false, false, false, true);
+            GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
+            renderer.renderIcon(x, y, stack.getIconIndex(), 16, 16);
+            GL11.glColorMask(true, true, true, false);
+            GL11.glEnable(GL11.GL_BLEND);
+            GL11.glBlendFunc(GL11.GL_DST_ALPHA, GL11.GL_ONE);
+            renderer.renderIcon(x, y, overlayIcon, 16, 16);
+        } finally {
+            GL11.glPopAttrib();
+            GL11.glBindTexture(GL11.GL_TEXTURE_2D, previousTexture);
+        }
     }
 
     public static void renderHeldOverlay(Tessellator tessellator, int width, int height, float thickness, ItemStack stack) {
         if (!hasOverlay(stack)) {
             return;
         }
-        Minecraft.getMinecraft().getTextureManager().bindTexture(TextureMap.locationItemsTexture);
-        GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_COLOR_BUFFER_BIT | GL11.GL_DEPTH_BUFFER_BIT);
-        GL11.glDisable(GL11.GL_LIGHTING);
-        GL11.glDisable(GL11.GL_DEPTH_TEST);
-        GL11.glDisable(GL11.GL_ALPHA_TEST);
-        GL11.glDisable(GL11.GL_BLEND);
-        GL11.glColorMask(false, false, false, true);
-        GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
-        IIcon baseIcon = stack.getIconIndex();
-        ItemRenderer.renderItemIn2D(
-                tessellator,
-                baseIcon.getMinU(),
-                baseIcon.getMaxU(),
-                baseIcon.getMinV(),
-                baseIcon.getMaxV(),
-                width,
-                height,
-                thickness
-        );
-        GL11.glColorMask(true, true, true, false);
-        GL11.glEnable(GL11.GL_BLEND);
-        GL11.glBlendFunc(GL11.GL_DST_ALPHA, GL11.GL_ONE);
-        GL11.glDepthMask(false);
-        ItemRenderer.renderItemIn2D(
-                tessellator,
-                overlayIcon.getMinU(),
-                overlayIcon.getMaxU(),
-                overlayIcon.getMinV(),
-                overlayIcon.getMaxV(),
-                width,
-                height,
-                thickness
-        );
-        GL11.glColorMask(true, true, true, true);
-        GL11.glPopAttrib();
+        int previousTexture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+        GL11.glPushAttrib(GL11.GL_ENABLE_BIT
+                | GL11.GL_COLOR_BUFFER_BIT
+                | GL11.GL_DEPTH_BUFFER_BIT
+                | GL11.GL_TEXTURE_BIT
+                | GL11.GL_CURRENT_BIT);
+        try {
+            Minecraft.getMinecraft().getTextureManager().bindTexture(TextureMap.locationItemsTexture);
+            GL11.glDisable(GL11.GL_LIGHTING);
+            GL11.glDisable(GL11.GL_DEPTH_TEST);
+            GL11.glDisable(GL11.GL_ALPHA_TEST);
+            GL11.glDisable(GL11.GL_BLEND);
+            GL11.glColorMask(false, false, false, true);
+            GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
+            IIcon baseIcon = stack.getIconIndex();
+            ItemRenderer.renderItemIn2D(
+                    tessellator,
+                    baseIcon.getMinU(),
+                    baseIcon.getMaxU(),
+                    baseIcon.getMinV(),
+                    baseIcon.getMaxV(),
+                    width,
+                    height,
+                    thickness
+            );
+            GL11.glColorMask(true, true, true, false);
+            GL11.glEnable(GL11.GL_BLEND);
+            GL11.glBlendFunc(GL11.GL_DST_ALPHA, GL11.GL_ONE);
+            GL11.glDepthMask(false);
+            ItemRenderer.renderItemIn2D(
+                    tessellator,
+                    overlayIcon.getMinU(),
+                    overlayIcon.getMaxU(),
+                    overlayIcon.getMinV(),
+                    overlayIcon.getMaxV(),
+                    width,
+                    height,
+                    thickness
+            );
+        } finally {
+            GL11.glPopAttrib();
+            GL11.glBindTexture(GL11.GL_TEXTURE_2D, previousTexture);
+        }
     }
 }

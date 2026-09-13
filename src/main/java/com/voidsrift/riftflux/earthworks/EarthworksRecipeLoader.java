@@ -4,8 +4,6 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import com.voidsrift.riftflux.ModConfig;
-import cpw.mods.fml.common.Loader;
 import cpw.mods.fml.common.registry.GameRegistry;
 import java.io.File;
 import java.io.FileInputStream;
@@ -204,19 +202,7 @@ final class EarthworksRecipeLoader {
         for (JsonElement conditionElement : conditions) {
             JsonObject condition = conditionElement.getAsJsonObject();
             String type = requiredString(condition, "type", name + ":condition");
-            if ("quark_compat".equals(type) && !ModConfig.earthworksQuark) {
-                return false;
-            }
-            if ("bwm_compat".equals(type) && !ModConfig.earthworksBetterWithMods) {
-                return false;
-            }
-            if ("vert_planks".equals(type)
-                    && Loader.isModLoaded("quark")
-                    && !ModConfig.earthworksPersistentPlanks) {
-                return false;
-            }
-            if ("quark_planks".equals(type)
-                    && (!Loader.isModLoaded("quark") || ModConfig.earthworksPersistentPlanks)) {
+            if ("quark_planks".equals(type)) {
                 return false;
             }
         }

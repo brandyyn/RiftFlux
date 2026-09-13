@@ -77,6 +77,22 @@ public class RFEarlyMixins implements IFMLLoadingPlugin, IEarlyMixinLoader {
                 mixins.add("early.itlt.MixinItlt_WindowIcon");
             }
         }
+        if (ModConfig.skinPortRenderArmBackfaces
+                && cpw.mods.fml.relauncher.FMLLaunchHandler.side() == cpw.mods.fml.relauncher.Side.CLIENT
+                && hasClass("lain.mods.skinport.impl.forge.SkinPortModelPlayer")) {
+            mixins.add("early.skinport.MixinSkinPortModelPlayer_Backfaces");
+            mixins.add("early.skinport.MixinSkinPortRenderPlayer_Backfaces");
+            boolean angelicaEntityBatching =
+                    hasClass("com.gtnewhorizons.angelica.rendering.tesr.ModelPartBatcher");
+            if (angelicaEntityBatching) {
+                mixins.add("early.skinport.MixinModelRenderer_SkinPortBackfaces_Angelica");
+            } else {
+                mixins.add("early.skinport.MixinModelRenderer_SkinPortBackfaces");
+            }
+            if (angelicaEntityBatching) {
+                mixins.add("early.skinport.MixinAngelicaModelPartBatcher_SkinPortBackfaces");
+            }
+        }
         if (ModConfig.lowTpsTimerCompensationEnabled) {
             mixins.add("early.MixinEntityLivingBase_LowTpsTimers");
             mixins.add("early.MixinBlock_LowTpsBreakSpeed");
@@ -563,8 +579,9 @@ public class RFEarlyMixins implements IFMLLoadingPlugin, IEarlyMixinLoader {
                 }
                 if (hasClass(FLUIDLOGGED_FL_UTIL)) {
                     mixins.add("early.fluidlogged.MixinFLUtil_WaterloggedLookup");
+                } else {
+                    mixins.add("early.MixinRenderBlocks_WaterloggedFluidLookup");
                 }
-                mixins.add("early.MixinRenderBlocks_WaterloggedFluidLookup");
             }
             if (ModConfig.allowSugarcaneInWater
                     || ModConfig.enableGravestoneModule && ModConfig.waterlogGravestones) {

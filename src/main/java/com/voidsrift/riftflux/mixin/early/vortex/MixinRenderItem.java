@@ -128,11 +128,15 @@ public abstract class MixinRenderItem {
    )
    public int onDraw(Tessellator tessellator) {
       if (hasCustomGlintGuiStack) {
-         beginCustomGlintPass(doSubtractGuiStack);
-         GL11.glColor4f(customColorsGuiStack[0], customColorsGuiStack[1], customColorsGuiStack[2], 1.0F);
-         int result = tessellator.draw();
-         endCustomGlintPass(doSubtractGuiStack);
-         return result;
+         GL11.glPushAttrib(GL11.GL_COLOR_BUFFER_BIT | GL11.GL_CURRENT_BIT);
+         try {
+            beginCustomGlintPass(doSubtractGuiStack);
+            GL11.glColor4f(customColorsGuiStack[0], customColorsGuiStack[1], customColorsGuiStack[2], 1.0F);
+            return tessellator.draw();
+         } finally {
+            endCustomGlintPass(doSubtractGuiStack);
+            GL11.glPopAttrib();
+         }
       } else {
          return tessellator.draw();
       }
@@ -240,10 +244,15 @@ public abstract class MixinRenderItem {
    public void onRenderItemIn2D(Tessellator p_78439_0_, float p_78439_1_, float p_78439_2_, float p_78439_3_, float p_78439_4_, int p_78439_5_, int p_78439_6_, float p_78439_7_) {
       if (hasCustomGlintDroppedStack) {
          if (!doNullDroppedStack) {
-            beginCustomGlintPass(doSubtractDroppedStack);
-            GL11.glColor4f(customColorsDroppedStack[0], customColorsDroppedStack[1], customColorsDroppedStack[2], 1.0F);
-         ItemRenderer.renderItemIn2D(p_78439_0_, p_78439_1_, p_78439_2_, p_78439_3_, p_78439_4_, p_78439_5_, p_78439_6_, p_78439_7_);
-         endCustomGlintPass(doSubtractDroppedStack);
+            GL11.glPushAttrib(GL11.GL_COLOR_BUFFER_BIT | GL11.GL_CURRENT_BIT);
+            try {
+               beginCustomGlintPass(doSubtractDroppedStack);
+               GL11.glColor4f(customColorsDroppedStack[0], customColorsDroppedStack[1], customColorsDroppedStack[2], 1.0F);
+               ItemRenderer.renderItemIn2D(p_78439_0_, p_78439_1_, p_78439_2_, p_78439_3_, p_78439_4_, p_78439_5_, p_78439_6_, p_78439_7_);
+            } finally {
+               endCustomGlintPass(doSubtractDroppedStack);
+               GL11.glPopAttrib();
+            }
          }
       } else {
          ItemRenderer.renderItemIn2D(p_78439_0_, p_78439_1_, p_78439_2_, p_78439_3_, p_78439_4_, p_78439_5_, p_78439_6_, p_78439_7_);

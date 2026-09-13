@@ -28,7 +28,8 @@ public abstract class MixinRenderGlobal_IsometricPhotoMode {
 
     @Inject(method = "renderSky(F)V", at = @At("HEAD"), require = 0)
     private void riftflux$disableFogBeforeSkyPass(float partialTicks, CallbackInfo ci) {
-        if (IsometricPhotoModeController.instance().isActive()) {
+        if (IsometricPhotoModeController.instance().isActive()
+                && !IsometricPhotoModeController.instance().isCameraInsideFluid()) {
             this.riftflux$drawPhotoModeSkyBackdrop(partialTicks);
             AngelicaPhotoModeCompat.enforceNoFog();
             GL11.glDisable(GL11.GL_FOG);
@@ -37,7 +38,8 @@ public abstract class MixinRenderGlobal_IsometricPhotoMode {
 
     @Inject(method = "renderSky(F)V", at = @At("RETURN"), require = 0)
     private void riftflux$disableFogAfterSkyPass(float partialTicks, CallbackInfo ci) {
-        if (IsometricPhotoModeController.instance().isActive()) {
+        if (IsometricPhotoModeController.instance().isActive()
+                && !IsometricPhotoModeController.instance().isCameraInsideFluid()) {
             AngelicaPhotoModeCompat.enforceNoFog();
             GL11.glDisable(GL11.GL_FOG);
         }
@@ -99,7 +101,8 @@ public abstract class MixinRenderGlobal_IsometricPhotoMode {
 
     @Inject(method = "renderEntities", at = @At("HEAD"), require = 0)
     private void riftflux$disableFogBeforeEntityPass(EntityLivingBase viewEntity, ICamera camera, float partialTicks, CallbackInfo ci) {
-        if (IsometricPhotoModeController.instance().isActive()) {
+        if (IsometricPhotoModeController.instance().isActive()
+                && !IsometricPhotoModeController.instance().isCameraInsideFluid()) {
             AngelicaPhotoModeCompat.enforceNoFog();
             GL11.glDisable(GL11.GL_FOG);
         }

@@ -42,13 +42,13 @@ public class ModConfig {
     private static final String BETTER_STORAGE_ENCHANTMENT_CATEGORY = "BetterStorage.enchantment";
     private static final String BETTER_STORAGE_GENERAL_CATEGORY = "BetterStorage.general";
     private static final String RPG_INVENTORY_CATEGORY = "RPGInventory";
+    private static final String SKINPORT_CATEGORY = "SkinPort";
     private static final String WOLF_ARMOUR_STORAGE_CATEGORY = "WolfArmourStorage";
     private static final String TERRA_ARTS_CATEGORY = "TerraArts";
     private static final String TERRA_ARTS_WORLD_CATEGORY = "TerraArts.world";
     private static final String TERRA_ARTS_ACCESSORIES_CATEGORY = "TerraArts.accessories";
     private static final String EARTHWORKS_CATEGORY = "Earthworks";
     private static final String EARTHWORKS_WORLD_CATEGORY = "Earthworks.world";
-    private static final String EARTHWORKS_COMPAT_CATEGORY = "Earthworks.compat";
     private static final String FERRETS_CATEGORY = "Ferrets";
     private static final String ISOMETRIC_PHOTO_MODE_CATEGORY = "Isometric Photo Mode";
     private static final String CHRONOS_CATEGORY = "chronos";
@@ -272,6 +272,7 @@ public class ModConfig {
     public static double playerOnlyHurtSoundOofChance;
     public static boolean otherPlayersOOF;
     public static boolean hasShader;
+    public static boolean skinPortRenderArmBackfaces;
 
     public static boolean disableStrataVents;
 
@@ -287,7 +288,12 @@ public class ModConfig {
     public static boolean disableGeoStrataArcticSpiresFreezing;
     public static boolean disableDragonAPILogging;
     public static boolean restoreEntityPushingPlayer;
-    public static boolean restorePlayerStomping;
+    public static boolean playerStomping;
+    public static boolean playerStompingOnlyPlayers;
+    public static float playerStompingDamageMultiplier;
+    public static float playerStompingFallDamageMultiplier;
+    public static float mobStompingDamageMultiplier;
+    public static float mobStompingFallDamageMultiplier;
     public static boolean optimizeDragonAPIBlockRenderFastPaths;
     public static boolean optimizeDragonAPIEntityRenderLoopFastPaths;
     public static boolean optimizeDragonAPIParticleRenderFastPaths;
@@ -2127,9 +2133,6 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
     public static int earthworksSlateMinSpawn;
     public static int earthworksSlateMaxSpawn;
     public static int earthworksSlateVeinSize;
-    public static boolean earthworksQuark;
-    public static boolean earthworksPersistentPlanks;
-    public static boolean earthworksBetterWithMods;
     public static int terraArtsFallingStarEntityId;
     public static int terraArtsChestGenerationAttempts;
     public static int terraArtsWoodChestMinY;
@@ -2712,7 +2715,6 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 "Enables RiftFlux's native Earthworks module. Requires restart."
         );
         config.addCustomCategoryComment(EARTHWORKS_WORLD_CATEGORY, "World Gen Configs");
-        config.addCustomCategoryComment(EARTHWORKS_COMPAT_CATEGORY, "Mod Compatibility Configs");
         earthworksChalkSpawnRate = config.getInt(
                 "chalk_spawn_rate", EARTHWORKS_WORLD_CATEGORY, 3, 0, 42,
                 "Attempts the world generator will make to spawn a CHALK vein per chunk.  Set to 0 to turn off CHALK."
@@ -2745,18 +2747,6 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 "slate_vein_size", EARTHWORKS_WORLD_CATEGORY, 33, 0, 33,
                 "Vein size that SLATE can spawn in."
         );
-        earthworksQuark = config.getBoolean(
-                "quark", EARTHWORKS_COMPAT_CATEGORY, true,
-                "Set this to FALSE to DISABLE Earthworks blocks that Quark also adds.  Currently includes: Thatch, and Reed Blocks."
-        );
-        earthworksPersistentPlanks = config.getBoolean(
-                "persistant_planks", EARTHWORKS_COMPAT_CATEGORY, false,
-                "Set this to true to force Earthworks VERTICAL PLANKS to register when Quark is also installed. This is for cases where you've already started a world with Earthworks, and are adding Quark after the fact.  Of if you just like redundant blocks."
-        );
-        earthworksBetterWithMods = config.getBoolean(
-                "betterwithmods", EARTHWORKS_COMPAT_CATEGORY, true,
-                "Set this to FALSE to DISABLE Earthworks blocks and items that Better with Mods also adds.  Currently this includes: Dirt and Sand Items."
-        );
         enableBetterStorageModule = config.getBoolean(
                 "EnableModule",
                 BETTER_STORAGE_CATEGORY,
@@ -2781,6 +2771,14 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 true,
                 "Enables RiftFlux's native RPGInventory module and bundled class addons. Requires restart."
         );
+        Property skinPortArmBackfacesProperty = config.get(
+                SKINPORT_CATEGORY,
+                "RenderArmBackfaces",
+                true,
+                "Render both winding directions for SkinPort arm layers, matching modern Minecraft's hand-layer rendering. Requires restart."
+        );
+        skinPortArmBackfacesProperty.setRequiresMcRestart(true);
+        skinPortRenderArmBackfaces = skinPortArmBackfacesProperty.getBoolean(true);
         rpgInventoryRender3DItems = config.getBoolean(
                 "Render3DItems",
                 RPG_INVENTORY_CATEGORY,
@@ -3305,11 +3303,54 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 "If true, restores vanilla entities pushing the player while leaving broader entity-collision optimizations enabled for other entities. Requires restart."
         );
 
-        restorePlayerStomping = config.getBoolean(
-                "RestorePlayerStomping",
+        playerStomping = config.getBoolean(
+                "PlayerStomping",
                 "general",
                 true,
-                "If true, restores PushShove-style stomping: fall damage hitting nearby living entities deals three times that damage to them and is canceled for the falling entity. Requires restart."
+                "If true, falling onto nearby living entities damages them and applies the configured fall-damage multiplier to the falling entity. Requires restart."
+        );
+
+        playerStompingOnlyPlayers = config.getBoolean(
+                "PlayerStompingOnlyPlayers",
+                "general",
+                false,
+                "If true, only players can stomp nearby living entities. If false, all living entities can stomp. Requires restart."
+        );
+
+        playerStompingDamageMultiplier = config.getFloat(
+                "PlayerStompingDamageMultiplier",
+                "general",
+                3.0F,
+                0.0F,
+                1024.0F,
+                "Damage multiplier applied to nearby living entities when a player lands on them. 1 is normal fall damage. Requires restart."
+        );
+
+        playerStompingFallDamageMultiplier = config.getFloat(
+                "PlayerStompingFallDamageMultiplier",
+                "general",
+                0.5F,
+                0.0F,
+                1024.0F,
+                "Multiplier applied to fall damage received by a player after landing on a nearby living entity. 0 cancels it, 0.5 is half damage, and 1 is normal damage. Requires restart."
+        );
+
+        mobStompingDamageMultiplier = config.getFloat(
+                "MobStompingDamageMultiplier",
+                "general",
+                3.0F,
+                0.0F,
+                1024.0F,
+                "Damage multiplier applied to nearby living entities when a non-player living entity lands on them. 1 is normal fall damage. Requires restart."
+        );
+
+        mobStompingFallDamageMultiplier = config.getFloat(
+                "MobStompingFallDamageMultiplier",
+                "general",
+                0.5F,
+                0.0F,
+                1024.0F,
+                "Multiplier applied to fall damage received by a non-player living entity after landing on a nearby living entity. 0 cancels it, 0.5 is half damage, and 1 is normal damage. Requires restart."
         );
 
         optimizeDragonAPIBlockRenderFastPaths = config.getBoolean(
@@ -10367,8 +10408,9 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 "BaubleSlotTypeMappings",
                 "baubles",
                 new String[0],
-                "Cross-compatible Baubles slot types. Format: slot_type=slot_type,slot_type. " +
-                        "RPGInventory items remain restricted to their gem_* slots. Add relationships only for explicitly desired cross-family item compatibility. Requires restart."
+                "Makes one Baubles slot type accept items from another slot type. Format: existing_type=additional_type,additional_type.\n" +
+                        "Example: ring=charm means items for ring slots can also use charm slots, and charm items can use ring slots. The relationship works both ways, so charm=ring has the same result.\n" +
+                        "Use slot type names on both sides, not item IDs. This affects all items using those types; it does not create slots. RPGInventory gem_* slots remain separate. Requires restart."
         );
 
         customBaubleSlots = config.getStringList(

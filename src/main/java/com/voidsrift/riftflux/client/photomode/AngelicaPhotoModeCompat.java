@@ -18,6 +18,8 @@ public final class AngelicaPhotoModeCompat {
     }
 
     public static void enforceNoFog() {
-        FogStateCompat.disableFog();
+        if (!IsometricPhotoModeController.instance().isCameraInsideFluid()) {
+            FogStateCompat.disableFog();
+        }
     }
 }

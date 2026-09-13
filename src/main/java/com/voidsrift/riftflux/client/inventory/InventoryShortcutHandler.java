@@ -48,6 +48,7 @@ public final class InventoryShortcutHandler {
             Keyboard.KEY_O,
             "RiftFlux"
     );
+    private static boolean xaeroMinimapLoaded;
     private static boolean bootstrapped;
     private long lastConfigCheckMillis;
     private long lastConfigModified = CONFIG_FILE.lastModified();
@@ -60,6 +61,7 @@ public final class InventoryShortcutHandler {
             return;
         }
         bootstrapped = true;
+        xaeroMinimapLoaded = Loader.isModLoaded("XaeroMinimap");
         ClientRegistry.registerKeyBinding(PET_ROSTER_KEY);
         MinecraftForge.EVENT_BUS.register(INSTANCE);
         FMLCommonHandler.instance().bus().register(INSTANCE);
@@ -109,7 +111,7 @@ public final class InventoryShortcutHandler {
         } else if (screen instanceof GuiClasses && ((GuiClasses) screen).isOpenedFromInventory()) {
             mc.displayGuiScreen(new GuiInventory(mc.thePlayer));
             event.setCanceled(true);
-        } else if (XaeroWaypointsShortcut.returnToInventory(screen)) {
+        } else if (xaeroMinimapLoaded && XaeroWaypointsShortcut.returnToInventory(screen)) {
             event.setCanceled(true);
         }
     }

@@ -112,10 +112,15 @@ public abstract class MixinItemRenderer {
    public void onRenderItemIn2D(Tessellator p_78439_0_, float p_78439_1_, float p_78439_2_, float p_78439_3_, float p_78439_4_, int p_78439_5_, int p_78439_6_, float p_78439_7_) {
       if (hasCustomGlint) {
          if (!doNull) {
-            beginCustomGlintPass(doSubtract);
-            GL11.glColor4f(customColors[0], customColors[1], customColors[2], 1.0F);
-            ItemRenderer.renderItemIn2D(p_78439_0_, p_78439_1_, p_78439_2_, p_78439_3_, p_78439_4_, p_78439_5_, p_78439_6_, p_78439_7_);
-            endCustomGlintPass(doSubtract);
+            GL11.glPushAttrib(GL11.GL_COLOR_BUFFER_BIT | GL11.GL_CURRENT_BIT);
+            try {
+               beginCustomGlintPass(doSubtract);
+               GL11.glColor4f(customColors[0], customColors[1], customColors[2], 1.0F);
+               ItemRenderer.renderItemIn2D(p_78439_0_, p_78439_1_, p_78439_2_, p_78439_3_, p_78439_4_, p_78439_5_, p_78439_6_, p_78439_7_);
+            } finally {
+               endCustomGlintPass(doSubtract);
+               GL11.glPopAttrib();
+            }
          }
       } else {
          ItemRenderer.renderItemIn2D(p_78439_0_, p_78439_1_, p_78439_2_, p_78439_3_, p_78439_4_, p_78439_5_, p_78439_6_, p_78439_7_);

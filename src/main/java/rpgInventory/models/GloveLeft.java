@@ -28,6 +28,7 @@ extends ModelBase {
     public ModelRenderer Shape11;
     public ModelRenderer Shape12;
     public ModelRenderer Shape13;
+    public ModelRenderer Shape14;
     public ArrayList<ModelRenderer> parts = new ArrayList();
 
     public GloveLeft() {
@@ -98,6 +99,12 @@ extends ModelBase {
         this.Shape13.setTextureSize(64, 32);
         this.Shape13.mirror = true;
         this.setRotation(this.Shape13, 0.0f, 0.0f, 0.0f);
+        this.Shape14 = new GlovePanelRenderer((ModelBase)this, 0, 0, -1.3f, 4.98f, -2.3f,
+                4.6f, 5.3f, 4.6f, 4, 4, 1);
+        this.Shape14.setRotationPoint(5.0f, 2.0f, 0.0f);
+        this.Shape14.setTextureSize(64, 32);
+        this.Shape14.mirror = true;
+        this.setRotation(this.Shape14, 0.0f, 0.0f, 0.0f);
         this.parts.add(this.Shape1);
         this.parts.add(this.Shape2);
         this.parts.add(this.Shape3);
@@ -111,6 +118,7 @@ extends ModelBase {
         this.parts.add(this.Shape11);
         this.parts.add(this.Shape12);
         this.parts.add(this.Shape13);
+        this.parts.add(this.Shape14);
     }
 
     public void render(Entity entity, float f, float f1, float f2, float f3, float f4, float f5) {
@@ -129,6 +137,7 @@ extends ModelBase {
         this.Shape11.render(f5);
         this.Shape12.render(f5);
         this.Shape13.render(f5);
+        this.Shape14.render(f5);
     }
 
     public void renderLeftGlove(float f5) {
@@ -145,6 +154,7 @@ extends ModelBase {
         this.Shape11.render(f5);
         this.Shape12.render(f5);
         this.Shape13.render(f5);
+        this.Shape14.render(f5);
     }
 
     private void setRotation(ModelRenderer model, float x, float y, float z) {

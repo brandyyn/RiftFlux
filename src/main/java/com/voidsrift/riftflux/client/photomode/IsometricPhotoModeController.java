@@ -5,6 +5,7 @@ import com.voidsrift.riftflux.client.ScaledResolutionCache;
 import java.nio.FloatBuffer;
 import java.nio.IntBuffer;
 import net.minecraft.block.Block;
+import net.minecraft.block.material.Material;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.FontRenderer;
 import net.minecraft.client.gui.ScaledResolution;
@@ -65,6 +66,8 @@ public final class IsometricPhotoModeController {
     private boolean clientStateCaptured;
     private int previousPerspective = 0;
     private boolean previousHideGui;
+    /** Cached fluid type used to rebuild optimized terrain shaders at the fluid boundary. */
+    private int previousCameraFluidKind = -1;
     private int yawIndex;
     private float pitch = DEFAULT_PITCH;
     private double focusX;
@@ -255,6 +258,7 @@ public final class IsometricPhotoModeController {
             this.reloadRenderers();
         }
         AngelicaPhotoModeCompat.enforceNoFog();
+        this.refreshCameraFluidRenderState();
         this.tickControlStatusMessage();
         this.tickAnimation();
 
@@ -456,6 +460,47 @@ public final class IsometricPhotoModeController {
                 && this.mc.renderViewEntity == this.cameraEntity
                 && this.mc.theWorld != null
                 && this.cameraEntity.worldObj == this.mc.theWorld;
+    }
+
+    /**
+     * Photo mode suppresses distance fog, but vanilla fluid fog must remain active when
+     * the photo camera is actually submerged. The camera entity is positioned at the
+     * rendered eye, so its normal material check is the correct water boundary test.
+     */
+    public boolean isCameraInsideFluid() {
+        if (!this.isActive()) {
+            return false;
+        }
+        return this.cameraEntity.isInsideOfMaterial(Material.water)
+                || this.cameraEntity.isInsideOfMaterial(Material.lava);
+    }
+
+    /**
+     * Optimized terrain shaders bake their fog component when they are built. Rebuild only when
+     * the photo camera crosses an air/water/lava boundary so the shader can switch between the
+     * photo-mode no-fog variant and vanilla fluid fog without per-frame renderer churn.
+     */
+    private void refreshCameraFluidRenderState() {
+        int fluidKind = this.getCameraFluidKind();
+        if (fluidKind == this.previousCameraFluidKind) {
+            return;
+        }
+
+        this.previousCameraFluidKind = fluidKind;
+        this.reloadRenderers();
+    }
+
+    private int getCameraFluidKind() {
+        if (!this.isActive()) {
+            return -1;
+        }
+        if (this.cameraEntity.isInsideOfMaterial(Material.water)) {
+            return 1;
+        }
+        if (this.cameraEntity.isInsideOfMaterial(Material.lava)) {
+            return 2;
+        }
+        return 0;
     }
 
     public boolean isPlayerControlled() {
@@ -1368,6 +1413,7 @@ public final class IsometricPhotoModeController {
         this.clientStateCaptured = false;
         this.previousPerspective = 0;
         this.previousHideGui = false;
+        this.previousCameraFluidKind = -1;
         this.previousOrthographicViewHeight = DEFAULT_ORTHOGRAPHIC_VIEW_HEIGHT;
         this.orthographicViewHeight = DEFAULT_ORTHOGRAPHIC_VIEW_HEIGHT;
         this.targetOrthographicViewHeight = DEFAULT_ORTHOGRAPHIC_VIEW_HEIGHT;

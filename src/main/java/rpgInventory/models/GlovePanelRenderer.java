@@ -40,6 +40,19 @@ public final class GlovePanelRenderer extends ModelRenderer {
     public GlovePanelRenderer(ModelBase model, int textureOffsetX, int textureOffsetY,
             float x, float y, float z, float width, int height, float depth,
             int sourceDepth, int sourceWidth) {
+        this(model, textureOffsetX, textureOffsetY, x, y, z, width, height, depth,
+                sourceDepth, sourceWidth, height);
+    }
+
+    /**
+     * Creates a panel with a texture rectangle whose height is independent
+     * from the model-space height.  The tall inner gold cube uses one solid
+     * gold atlas row across all of its faces instead of sampling transparent
+     * rows below the authored one-pixel cube texture.
+     */
+    public GlovePanelRenderer(ModelBase model, int textureOffsetX, int textureOffsetY,
+            float x, float y, float z, float width, float height, float depth,
+            int sourceDepth, int sourceWidth, int sourceHeight) {
         super(model, textureOffsetX, textureOffsetY);
         this.minX = x;
         this.minY = y;
@@ -50,7 +63,7 @@ public final class GlovePanelRenderer extends ModelRenderer {
         this.textureOffsetX = textureOffsetX;
         this.textureOffsetY = textureOffsetY;
         this.sourceWidth = sourceWidth;
-        this.sourceHeight = height;
+        this.sourceHeight = sourceHeight;
         this.sourceDepth = sourceDepth;
         this.textureWidth = model.textureWidth;
         this.textureHeight = model.textureHeight;

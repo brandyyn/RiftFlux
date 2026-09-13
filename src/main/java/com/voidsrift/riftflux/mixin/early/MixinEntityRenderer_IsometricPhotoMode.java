@@ -22,13 +22,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(EntityRenderer.class)
 public abstract class MixinEntityRenderer_IsometricPhotoMode {
 
-    private static final boolean RIFTFLUX_HAS_CELERITAS_STACK =
-            riftflux$hasClass("com.gtnewhorizons.angelica.AngelicaMod")
-                    || riftflux$hasClass("com.ventooth.beddium.modules.TerrainRendering.CeleritasWorldRenderer");
-
-    private boolean riftflux$photoModeCullFaceWasEnabled;
-    private boolean riftflux$restoreCullFaceAfterPhotoWorld;
-
     @Shadow
     private Minecraft mc;
 
@@ -145,32 +138,26 @@ public abstract class MixinEntityRenderer_IsometricPhotoMode {
         effectRenderer.renderLitParticles(this.riftflux$getPhotoViewEntity(entity), partialTicks);
     }
 
+    /**
+     * Keep vanilla face culling for the complete world pass. The old no-Angelica
+     * workaround disabled it globally, which made translucent water and crossed
+     * vegetation render their back faces and stack dark layers underwater.
+     * Boundary faces are supplied by the block-renderer mixins instead.
+     */
     @Inject(method = "renderWorld(FJ)V", at = @At("HEAD"))
-    private void riftflux$disableCullFaceForPhotoWorld(float partialTicks, long finishTimeNano, CallbackInfo ci) {
+    private void riftflux$preparePhotoWorld(float partialTicks, long finishTimeNano, CallbackInfo ci) {
         IsometricPhotoModeController.instance().applyRenderTweenState(partialTicks);
         if (IsometricPhotoModeController.instance().isActive()) {
-            AngelicaPhotoModeCompat.enforceNoFog();
-            GL11.glDisable(GL11.GL_FOG);
-            if (this.riftflux$shouldDisableCullFaceForPhotoWorld()) {
-                this.riftflux$photoModeCullFaceWasEnabled = GL11.glIsEnabled(GL11.GL_CULL_FACE);
-                this.riftflux$restoreCullFaceAfterPhotoWorld = true;
-                GL11.glDisable(GL11.GL_CULL_FACE);
+            if (!IsometricPhotoModeController.instance().isCameraInsideFluid()) {
+                AngelicaPhotoModeCompat.enforceNoFog();
+                GL11.glDisable(GL11.GL_FOG);
             }
         }
     }
 
     @Inject(method = "renderWorld(FJ)V", at = @At("RETURN"))
-    private void riftflux$restoreCullFaceAfterPhotoWorld(float partialTicks, long finishTimeNano, CallbackInfo ci) {
+    private void riftflux$restorePhotoWorld(float partialTicks, long finishTimeNano, CallbackInfo ci) {
         IsometricPhotoModeController.instance().restoreRenderTweenState();
-        if (this.riftflux$restoreCullFaceAfterPhotoWorld) {
-            if (this.riftflux$photoModeCullFaceWasEnabled) {
-                GL11.glEnable(GL11.GL_CULL_FACE);
-            } else {
-                GL11.glDisable(GL11.GL_CULL_FACE);
-            }
-            this.riftflux$restoreCullFaceAfterPhotoWorld = false;
-            this.riftflux$photoModeCullFaceWasEnabled = false;
-        }
     }
 
     @Inject(
@@ -188,7 +175,8 @@ public abstract class MixinEntityRenderer_IsometricPhotoMode {
 
     @Inject(method = "setupFog(IF)V", at = @At("HEAD"), cancellable = true)
     private void riftflux$disableFogInPhotoMode(int fogMode, float partialTicks, CallbackInfo ci) {
-        if (IsometricPhotoModeController.instance().isActive()) {
+        if (IsometricPhotoModeController.instance().isActive()
+                && !IsometricPhotoModeController.instance().isCameraInsideFluid()) {
             AngelicaPhotoModeCompat.enforceNoFog();
             GL11.glDisable(GL11.GL_FOG);
             ci.cancel();
@@ -205,7 +193,9 @@ public abstract class MixinEntityRenderer_IsometricPhotoMode {
             require = 0
     )
     private void riftflux$preventFogEnableInSetupFog(int capability) {
-        if (IsometricPhotoModeController.instance().isActive() && capability == GL11.GL_FOG) {
+        if (IsometricPhotoModeController.instance().isActive()
+                && !IsometricPhotoModeController.instance().isCameraInsideFluid()
+                && capability == GL11.GL_FOG) {
             return;
         }
 
@@ -222,10 +212,9 @@ public abstract class MixinEntityRenderer_IsometricPhotoMode {
             require = 0
     )
     private void riftflux$preventFogEnableInRenderWorld(int capability) {
-        if (IsometricPhotoModeController.instance().isActive() && capability == GL11.GL_FOG) {
-            return;
-        }
-        if (capability == GL11.GL_CULL_FACE && this.riftflux$shouldDisableCullFaceForPhotoWorld()) {
+        if (IsometricPhotoModeController.instance().isActive()
+                && !IsometricPhotoModeController.instance().isCameraInsideFluid()
+                && capability == GL11.GL_FOG) {
             return;
         }
 
@@ -287,21 +276,4 @@ public abstract class MixinEntityRenderer_IsometricPhotoMode {
         GL11.glMatrixMode(GL11.GL_MODELVIEW);
     }
 
-    private boolean riftflux$shouldDisableCullFaceForPhotoWorld() {
-        return IsometricPhotoModeController.instance().isActive()
-                && !RIFTFLUX_HAS_CELERITAS_STACK
-                && (this.mc == null
-                || this.mc.theWorld == null
-                || this.mc.theWorld.provider == null
-                || (!this.mc.theWorld.provider.isHellWorld && this.mc.theWorld.provider.dimensionId != -1));
-    }
-
-    private static boolean riftflux$hasClass(String className) {
-        try {
-            ClassLoader loader = MixinEntityRenderer_IsometricPhotoMode.class.getClassLoader();
-            return loader.getResource(className.replace('.', '/') + ".class") != null;
-        } catch (Throwable ignored) {
-            return false;
-        }
-    }
 }

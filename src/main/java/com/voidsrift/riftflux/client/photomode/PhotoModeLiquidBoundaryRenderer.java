@@ -49,6 +49,15 @@ public final class PhotoModeLiquidBoundaryRenderer {
             return;
         }
 
+        // These faces are the photo-mode render-grid safety shell. They are only needed
+        // when the camera is looking through air; drawing the shell while submerged puts
+        // cached, translucent water walls on top of the normal underwater terrain pass.
+        // That produces the large diagonal slabs and the dark/black foliage seen underwater.
+        if (controller.isCameraInsideFluid()) {
+            clearCache();
+            return;
+        }
+
         ensureCache(world, bounds);
 
         float partialTicks = event.partialTicks;

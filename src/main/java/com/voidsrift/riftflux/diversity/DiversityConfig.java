@@ -68,7 +68,10 @@ public final class DiversityConfig {
         BIOME_GROUPS.put("LAKESIDE_VILLAGE", "6");
 
         for (String key : BIOME_GROUPS.keySet()) {
-            BIOME_BLACKLISTS.put(key, "");
+            // Diversity structures/caves should not land in ocean biomes by
+            // default. Shroom caves generate around Y=42, below sea level, so
+            // keep them eligible for ocean biomes unless user blacklists them.
+            BIOME_BLACKLISTS.put(key, "SHROOM_CAVE".equals(key) ? "" : "type:OCEAN");
             BIOME_DEFAULT_WEIGHTS.put(key, 10);
             BIOME_WEIGHT_RULES.put(key, "");
         }
