@@ -4,9 +4,9 @@
     "textures": {
       "bottom": "minecraft:blocks/log_spruce_top",
       "top": "minecraft:blocks/log_spruce_top",
-      "side": "earthworks:blocks/timber_spruce",
-      "sideTop": "earthworks:blocks/interior_spruce",
-      "particle": "earthworks:blocks/timber_spruce"
+      "side": "minecraft:blocks/log_spruce",
+      "sideTop": "minecraft:blocks/log_spruce",
+      "particle": "minecraft:blocks/log_spruce"
     }
   },
 

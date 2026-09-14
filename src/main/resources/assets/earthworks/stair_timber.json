@@ -4,9 +4,9 @@
     "textures": {
       "bottom": "minecraft:blocks/log_oak_top",
       "top": "minecraft:blocks/log_oak_top",
-      "side": "earthworks:blocks/timber_oak",
-      "sideTop": "earthworks:blocks/interior_oak",
-      "particle": "earthworks:blocks/timber_oak"
+      "side": "minecraft:blocks/log_oak",
+      "sideTop": "minecraft:blocks/log_oak",
+      "particle": "minecraft:blocks/log_oak"
     }
   },
 

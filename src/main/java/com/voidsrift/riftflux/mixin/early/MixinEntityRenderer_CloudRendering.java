@@ -1,6 +1,7 @@
 package com.voidsrift.riftflux.mixin.early;
 
 import com.voidsrift.riftflux.client.photomode.IsometricPhotoModeController;
+import com.voidsrift.riftflux.mist.MistRenderer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.EntityRenderer;
 import net.minecraft.client.renderer.RenderGlobal;
@@ -50,7 +51,10 @@ public abstract class MixinEntityRenderer_CloudRendering {
             return;
         }
 
-        if (!this.riftflux$terrainRenderingStarted) {
+        // Mist's volume is drawn by RenderWorldLast. Keep the cloud pass after that volume
+        // so clouds use the same fog and cannot sit visibly over the mist. Outside an active
+        // Mist event retain vanilla ordering for both terrain and sky rendering.
+        if (!this.riftflux$terrainRenderingStarted || MistRenderer.shouldDeferCloudsUntilAfterMist()) {
             this.riftflux$deferredCloudRender = true;
             return;
         }
@@ -89,7 +93,39 @@ public abstract class MixinEntityRenderer_CloudRendering {
             long finishTimeNano,
             CallbackInfo ci
     ) {
+        if (!this.riftflux$deferredCloudRender
+                || IsometricPhotoModeController.instance().isActive()
+                || MistRenderer.shouldDeferCloudsUntilAfterMist()) {
+            return;
+        }
+
+        this.riftflux$deferredCloudRender = false;
+        this.renderCloudsCheck(this.mc.renderGlobal, partialTicks);
+    }
+
+    @Inject(
+            method = "renderWorld(FJ)V",
+            at = @At(
+                    value = "INVOKE",
+                    target = "Lnet/minecraftforge/client/ForgeHooksClient;dispatchRenderLast(Lnet/minecraft/client/renderer/RenderGlobal;F)V",
+                    shift = At.Shift.AFTER,
+                    remap = false
+            ),
+            require = 1
+    )
+    private void riftflux$renderMistCloudsAfterWorldLast(
+            float partialTicks,
+            long finishTimeNano,
+            CallbackInfo ci
+    ) {
         if (!this.riftflux$deferredCloudRender || IsometricPhotoModeController.instance().isActive()) {
+            return;
+        }
+
+        // Only the Mist path needs clouds after RenderWorldLast. The before-dispatch hook
+        // leaves this flag set while Mist is active; all normal lower-cloud rendering keeps
+        // vanilla's original order.
+        if (!MistRenderer.shouldDeferCloudsUntilAfterMist()) {
             return;
         }
 

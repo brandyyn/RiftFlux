@@ -1,10 +1,10 @@
 package com.voidsrift.riftflux.wheatfield;
 
 import com.voidsrift.riftflux.ModConfig;
+import com.voidsrift.riftflux.util.RegistryIdGuard;
 import com.voidsrift.riftflux.wheatfield.client.RenderWheatfieldBarley;
 import com.voidsrift.riftflux.wheatfield.world.WheatfieldTerrainHandler;
 import cpw.mods.fml.client.registry.RenderingRegistry;
-import cpw.mods.fml.common.FMLLog;
 import cpw.mods.fml.common.event.FMLInitializationEvent;
 import cpw.mods.fml.common.event.FMLPreInitializationEvent;
 import cpw.mods.fml.common.registry.GameRegistry;
@@ -41,13 +41,19 @@ public final class WheatfieldContent {
             return;
         }
 
+        RegistryIdGuard.requireFreeBiomeId(
+                ModConfig.wheatfieldBiomeId,
+                "Wheatfield",
+                "wheatfield.BiomeId"
+        );
+
         wheatfieldBarley = new BlockWheatfieldBarley();
         GameRegistry.registerBlock(wheatfieldBarley, ItemBlockWheatfieldBarley.class, "barley");
 
-        int biomeId = resolveBiomeId(ModConfig.wheatfieldBiomeId);
-        if (biomeId >= 0) {
-            wheatfieldBiome = new BiomeGenWheatfield(biomeId, (BlockWheatfieldBarley) wheatfieldBarley);
-        }
+        wheatfieldBiome = new BiomeGenWheatfield(
+                ModConfig.wheatfieldBiomeId,
+                (BlockWheatfieldBarley) wheatfieldBarley
+        );
     }
 
     public static void init(FMLInitializationEvent event) {
@@ -98,47 +104,6 @@ public final class WheatfieldContent {
             WheatfieldRenderIds.barleyRenderId = RenderingRegistry.getNextAvailableRenderId();
             RenderingRegistry.registerBlockHandler(new RenderWheatfieldBarley(WheatfieldRenderIds.barleyRenderId));
         }
-    }
-
-    private static int resolveBiomeId(int configuredId) {
-        BiomeGenBase[] biomes = BiomeGenBase.getBiomeGenArray();
-        if (biomes == null || biomes.length == 0) {
-            FMLLog.severe("[RiftFlux] Unable to register Wheatfield biome: biome array is unavailable.");
-            return -1;
-        }
-
-        if (isFreeBiomeId(biomes, configuredId)) {
-            return configuredId;
-        }
-
-        for (int i = Math.max(0, configuredId + 1); i < biomes.length; i++) {
-            if (biomes[i] == null) {
-                logBiomeFallback(configuredId, biomes, i);
-                return i;
-            }
-        }
-
-        for (int i = 0; i < biomes.length; i++) {
-            if (biomes[i] == null) {
-                logBiomeFallback(configuredId, biomes, i);
-                return i;
-            }
-        }
-
-        FMLLog.severe("[RiftFlux] Unable to register Wheatfield biome: no free biome IDs remain.");
-        return -1;
-    }
-
-    private static void logBiomeFallback(int configuredId, BiomeGenBase[] biomes, int fallbackId) {
-        String occupiedBy = "unknown biome";
-        if (configuredId >= 0 && configuredId < biomes.length && biomes[configuredId] != null && biomes[configuredId].biomeName != null) {
-            occupiedBy = biomes[configuredId].biomeName;
-        }
-        FMLLog.warning("[RiftFlux] Wheatfield biome ID %d is occupied by %s; using free biome ID %d instead.", configuredId, occupiedBy, fallbackId);
-    }
-
-    private static boolean isFreeBiomeId(BiomeGenBase[] biomes, int id) {
-        return id >= 0 && id < biomes.length && biomes[id] == null;
     }
 
 }

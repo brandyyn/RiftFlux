@@ -13,6 +13,7 @@ import addonDread.packets.PacketPalaSpecial;
 import addonDread.packets.PacketSpawnMinion;
 import addonDread.richutils.potions.DecomposePotion;
 import addonDread.richutils.potions.MasochismPotion;
+import com.voidsrift.riftflux.util.RegistryIdGuard;
 import com.voidsrift.riftflux.entity.RiftFluxEntityRegistry;
 import com.voidsrift.riftflux.riftflux;
 import cpw.mods.fml.common.FMLCommonHandler;
@@ -156,17 +157,19 @@ public class RpgDreadAddon {
     }
 
     private static void registerPotions() {
-        int decomposeId = findFreePotionId();
-        if (decomposeId >= 0) {
-            decomposePotion = new DecomposePotion(decomposeId);
-        }
-        int masochismId = findFreePotionId();
-        if (masochismId >= 0) {
-            masochismPotion = new MasochismPotion(masochismId);
-        }
-        if (decomposePotion == null || masochismPotion == null) {
-            throw new IllegalStateException("RPGInventory requires two free potion IDs");
-        }
+        RegistryIdGuard.requireFreePotionId(
+                ModConfig.rpgInventoryDreadDecomposePotionId,
+                "RPGInventory Dread Decompose",
+                "RPGInventory.DreadDecomposePotionId"
+        );
+        decomposePotion = new DecomposePotion(ModConfig.rpgInventoryDreadDecomposePotionId);
+
+        RegistryIdGuard.requireFreePotionId(
+                ModConfig.rpgInventoryDreadMasochismPotionId,
+                "RPGInventory Dread Masochism",
+                "RPGInventory.DreadMasochismPotionId"
+        );
+        masochismPotion = new MasochismPotion(ModConfig.rpgInventoryDreadMasochismPotionId);
         RPGEventHooks.negativeEffects.add(decomposePotion.id);
         int[] vanillaNegativeEffects = {2, 4, 9, 15, 17, 18, 19, 20};
         for (int id : vanillaNegativeEffects) {
@@ -174,15 +177,6 @@ public class RpgDreadAddon {
                 RPGEventHooks.negativeEffects.add(id);
             }
         }
-    }
-
-    private static int findFreePotionId() {
-        for (int id = Potion.potionTypes.length - 1; id >= 0; --id) {
-            if (Potion.potionTypes[id] == null) {
-                return id;
-            }
-        }
-        return -1;
     }
 
     public static class PlusTab extends CreativeTabs {

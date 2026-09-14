@@ -74,7 +74,7 @@ public class EnchantmentBetterStorage extends Enchantment {
 		int id = BetterStorage.globalConfig.getInteger(configName);
 		if (id <= 0) return null;
 		EnchantmentIdGuard.requireFree(id, "BetterStorage " + name,
-				"BetterStorage.enchantment." + configName);
+				"BetterStorage." + configName);
 		return new EnchantmentBetterStorage(name, type, id, weight, maxLevel, minBase, minScaling, maxBase, maxScaling);
 	}
 	

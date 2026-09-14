@@ -51,7 +51,6 @@ import cpw.mods.fml.common.registry.GameRegistry;
 import cpw.mods.fml.relauncher.Side;
 import net.minecraft.block.Block;
 import net.minecraft.creativetab.CreativeTabs;
-import net.minecraft.enchantment.Enchantment;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.init.Blocks;
 import net.minecraft.init.Items;
@@ -295,28 +294,6 @@ public class LegendGear2 {
     public static Achievement achievementSunfireDiamond;
     public static Fortunes fortunes;
 
-    public static int scanEnchantmentID(int base) {
-        int capacity = Enchantment.enchantmentsList.length;
-        if (capacity == 0) {
-            throw new RuntimeException("No enchantment IDs are available!");
-        }
-        if (base < 0 || base >= capacity) {
-            throw new RuntimeException("Configured enchantment ID " + base
-                    + " is outside the live registry (0-" + (capacity - 1) + ")!");
-        }
-        int scan = base;
-        for (int checked = 0; checked < capacity; checked++) {
-            if (Enchantment.enchantmentsList[scan] == null) {
-                return scan;
-            }
-            scan++;
-            if (scan == capacity) {
-                scan = 0;
-            }
-        }
-        throw new RuntimeException("Out of enchantment IDs!");
-    }
-
     public static Potion resolveConfiguredPotion(int configuredId, Potion fallback) {
         if (configuredId >= 0 && configuredId < Potion.potionTypes.length) {
             Potion configured = Potion.potionTypes[configuredId];
@@ -380,7 +357,8 @@ public class LegendGear2 {
     private static int[] getConfiguredPotionIdList(String key, String legacyKey, int defaultId, String comment) {
         String[] defaults = new String[]{String.valueOf(defaultId)};
         if (!config.hasKey("general", key) && config.hasKey("general", legacyKey)) {
-            defaults = new String[]{String.valueOf(config.getInt(legacyKey, "general", defaultId, 0, 65535, comment + " EndlessIDs-compatible (0-65535)."))};
+            defaults = new String[]{String.valueOf(config.getInt(legacyKey, "general", defaultId, 0, 65535,
+                    comment + " Vanilla Minecraft supports IDs 0-31; Forge 1.7.10 commonly exposes IDs 0-255. IDs above 255 require EndlessIDs or an equivalent ID-extension mod. EndlessIDs supports IDs 0-65535."))};
         }
         return ConfigResolver.parseIntegerList(config.getStringList(key, "general", defaults, comment));
     }
@@ -397,10 +375,10 @@ public class LegendGear2 {
     }
 
     public static void syncConfig() {
-        enchMagicProtectionID = config.getInt("magicProtectionID", "general", LegendGear2.scanEnchantmentID(110), 0, 32767, "Enchantment ID for Magic Protection. EndlessIDs-compatible (0-32767); must be unused.");
-        enchSpellReachID = config.getInt("spellReachID", "general", LegendGear2.scanEnchantmentID(111), 0, 32767, "Enchantment ID for Reach. EndlessIDs-compatible (0-32767); must be unused.");
-        enchSpellSpreadID = config.getInt("spellSpreadID", "general", LegendGear2.scanEnchantmentID(112), 0, 32767, "Enchantment ID for Spread. EndlessIDs-compatible (0-32767); must be unused.");
-        enchSpellArmoredID = config.getInt("spellArmoredID", "general", LegendGear2.scanEnchantmentID(113), 0, 32767, "Enchantment ID for Fortitude. EndlessIDs-compatible (0-32767); must be unused.");
+        enchMagicProtectionID = config.getInt("magicProtectionID", "general", 110, 0, 32767, "Configured enchantment ID for Magic Protection. Vanilla/Forge supports IDs 0-255; IDs above 255 require EndlessIDs or an equivalent ID-extension mod. EndlessIDs supports IDs 0-32767. The configured ID is never changed automatically; startup stops if it is occupied.");
+        enchSpellReachID = config.getInt("spellReachID", "general", 111, 0, 32767, "Configured enchantment ID for Reach. Vanilla/Forge supports IDs 0-255; IDs above 255 require EndlessIDs or an equivalent ID-extension mod. EndlessIDs supports IDs 0-32767. The configured ID is never changed automatically; startup stops if it is occupied.");
+        enchSpellSpreadID = config.getInt("spellSpreadID", "general", 112, 0, 32767, "Configured enchantment ID for Spread. Vanilla/Forge supports IDs 0-255; IDs above 255 require EndlessIDs or an equivalent ID-extension mod. EndlessIDs supports IDs 0-32767. The configured ID is never changed automatically; startup stops if it is occupied.");
+        enchSpellArmoredID = config.getInt("spellArmoredID", "general", 113, 0, 32767, "Configured enchantment ID for Fortitude. Vanilla/Forge supports IDs 0-255; IDs above 255 require EndlessIDs or an equivalent ID-extension mod. EndlessIDs supports IDs 0-32767. The configured ID is never changed automatically; startup stops if it is occupied.");
         CONFIG_ALLOW_EMERALD_DROPS = config.getBoolean("allowEmeraldDrops", "general", true, "allow emerald shard drops from mobs and grass");
         CONFIG_ALLOW_HEART_DROPS = config.getBoolean("allowHeartDrops", "general", true, "allow heart drops from mobs and grass");
         CONFIG_PICKUP_SOUND_VOLUME = config.getFloat("itemSoundVolume", "general", 0.3f, 0.0f, 1.0f, "volume of heart/emerald sounds");
@@ -424,8 +402,8 @@ public class LegendGear2 {
         CONFIG_DESCENT_RING_MANA_COST = config.getFloat("descentRingManaCost", "general", 1.5f, 0.0f, 1024.0f, "Mana cost per excess fall block prevented by the Descent Ring");
         CONFIG_SPRINKLE_STARDUST_REQUIRE_SNEAK = config.getBoolean("sprinkleStardustRequireSneak", "general", false, "If true, infused stardust requires sneaking to sprinkle");
         CONFIG_SPOTTING_SCOPE_CONSUMES_MANA = config.getBoolean("spottingScopeConsumesMana", "general", true, "If false, spotting scope pings do not consume mana");
-        CONFIG_MANA_REGEN_POTION_ID = config.getInt("manaRegenPotionId", "general", 24, 0, 65535, "Potion ID reserved for the LegendGear mana regeneration effect. EndlessIDs-compatible (0-65535).");
-        CONFIG_GROUNDED_POTION_ID = config.getInt("groundedPotionId", "general", 25, 0, 65535, "Potion ID reserved for the LegendGear Grounded jump-penalty effect. EndlessIDs-compatible (0-65535).");
+        CONFIG_MANA_REGEN_POTION_ID = config.getInt("manaRegenPotionId", "general", 24, 0, 65535, "Potion ID reserved for the LegendGear mana regeneration effect. Vanilla Minecraft supports IDs 0-31; Forge 1.7.10 commonly exposes IDs 0-255. IDs above 255 require EndlessIDs or an equivalent ID-extension mod. EndlessIDs supports IDs 0-65535.");
+        CONFIG_GROUNDED_POTION_ID = config.getInt("groundedPotionId", "general", 25, 0, 65535, "Potion ID reserved for the LegendGear Grounded jump-penalty effect. Vanilla Minecraft supports IDs 0-31; Forge 1.7.10 commonly exposes IDs 0-255. IDs above 255 require EndlessIDs or an equivalent ID-extension mod. EndlessIDs supports IDs 0-65535.");
         CONFIG_MANA_REGEN_POTION_PER_SECOND = config.getFloat("manaRegenPotionManaPerSecond", "general", 1.0f, 0.0f, 100.0f, "Mana restored per second by the LegendGear mana regeneration potion effect at amplifier 0");
         CONFIG_STONESKIN_RESISTANCE_POTION_ID = resolveConfiguredPotionIdList(getConfiguredPotionIdList("stoneskinResistancePotionIds", "stoneskinResistancePotionId", VANILLA_POTION_ID_RESISTANCE, "Potion IDs considered for the Stoneskin ritual. The first ID in the list is used."), VANILLA_POTION_ID_RESISTANCE);
         CONFIG_CALTROPS_BREAK_ON_TRIGGER = config.getBoolean("caltropsBreakOnTrigger", "general", true, "If true, caltrops break when triggered. If false, they stay placed and can trigger again after a short cooldown");

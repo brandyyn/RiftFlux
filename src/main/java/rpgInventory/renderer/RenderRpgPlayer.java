@@ -39,6 +39,7 @@ import net.minecraftforge.client.event.RenderPlayerEvent;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL12;
 import org.lwjgl.opengl.GL13;
+import com.voidsrift.riftflux.client.GlTextureStateCompat;
 import rpgInventory.RpgInventoryMod;
 import rpgInventory.gui.rpginv.PlayerRpgInventory;
 import rpgInventory.item.armor.ItemRpgInvArmor;
@@ -135,8 +136,11 @@ public class RenderRpgPlayer {
         }
         int previousActiveTexture = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
         int previousClientActiveTexture = GL11.glGetInteger(GL13.GL_CLIENT_ACTIVE_TEXTURE);
-        OpenGlHelper.setActiveTexture(OpenGlHelper.defaultTexUnit);
-        OpenGlHelper.setClientActiveTexture(OpenGlHelper.defaultTexUnit);
+        GlTextureStateCompat.activate(OpenGlHelper.defaultTexUnit);
+        GlTextureStateCompat.activateClient(OpenGlHelper.defaultTexUnit);
+        int previousTexture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+        GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_COLOR_BUFFER_BIT
+                | GL11.GL_DEPTH_BUFFER_BIT | GL11.GL_TEXTURE_BIT | GL11.GL_CURRENT_BIT);
         try {
             ItemStack gloves = inventory.getGloves();
             ItemStack necklace = inventory.getNecklace();
@@ -154,53 +158,62 @@ public class RenderRpgPlayer {
                 this.renderShield(shield, player, inventory, playerModel, partialRenderTick);
             }
         } finally {
-            OpenGlHelper.setClientActiveTexture(previousClientActiveTexture);
-            OpenGlHelper.setActiveTexture(previousActiveTexture);
+            GL11.glPopAttrib();
+            GlTextureStateCompat.restore(previousTexture);
+            GlTextureStateCompat.activateClient(previousClientActiveTexture);
+            GlTextureStateCompat.activate(previousActiveTexture);
         }
     }
 
     private void rendercape(EntityPlayer player, ItemStack cloak, float partialTick, ModelBiped playerModel) {
         if (cloak != null && cloak.getItem() != null) {
+            int previousTexture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+            GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
             GL11.glPushMatrix();
-            this.mc.renderEngine.bindTexture(((ItemRpgInvArmor)cloak.getItem()).getTexture());
-            GL11.glTranslatef((float)0.0f, (float)0.0f, (float)0.125f);
-            double var22 = player.field_71091_bM + (player.field_71094_bP - player.field_71091_bM) * (double)partialTick - (player.prevPosX + (player.posX - player.prevPosX) * (double)partialTick);
-            double var24 = player.field_71096_bN + (player.field_71095_bQ - player.field_71096_bN) * (double)partialTick - (player.prevPosY + (player.posY - player.prevPosY) * (double)partialTick);
-            double var9 = player.field_71097_bO + (player.field_71085_bR - player.field_71097_bO) * (double)partialTick - (player.prevPosZ + (player.posZ - player.prevPosZ) * (double)partialTick);
-            float var11 = player.prevRenderYawOffset + (player.renderYawOffset - player.prevRenderYawOffset) * partialTick;
-            double var12 = MathHelper.sin((float)(var11 * (float)Math.PI / 180.0f));
-            double var14 = -MathHelper.cos((float)(var11 * (float)Math.PI / 180.0f));
-            float var16 = (float)var24 * 10.0f;
-            if (var16 < -6.0f) {
-                var16 = -6.0f;
+            try {
+                this.mc.renderEngine.bindTexture(((ItemRpgInvArmor)cloak.getItem()).getTexture());
+                GL11.glTranslatef((float)0.0f, (float)0.0f, (float)0.125f);
+                double var22 = player.field_71091_bM + (player.field_71094_bP - player.field_71091_bM) * (double)partialTick - (player.prevPosX + (player.posX - player.prevPosX) * (double)partialTick);
+                double var24 = player.field_71096_bN + (player.field_71095_bQ - player.field_71096_bN) * (double)partialTick - (player.prevPosY + (player.posY - player.prevPosY) * (double)partialTick);
+                double var9 = player.field_71097_bO + (player.field_71085_bR - player.field_71097_bO) * (double)partialTick - (player.prevPosZ + (player.posZ - player.prevPosZ) * (double)partialTick);
+                float var11 = player.prevRenderYawOffset + (player.renderYawOffset - player.prevRenderYawOffset) * partialTick;
+                double var12 = MathHelper.sin((float)(var11 * (float)Math.PI / 180.0f));
+                double var14 = -MathHelper.cos((float)(var11 * (float)Math.PI / 180.0f));
+                float var16 = (float)var24 * 10.0f;
+                if (var16 < -6.0f) {
+                    var16 = -6.0f;
+                }
+                if (var16 > 32.0f) {
+                    var16 = 32.0f;
+                }
+                float var17 = (float)(var22 * var12 + var9 * var14) * 100.0f;
+                float var18 = (float)(var22 * var14 - var9 * var12) * 100.0f;
+                if (var17 < 0.0f) {
+                    var17 = 0.0f;
+                }
+                float var19 = player.prevCameraYaw + (player.cameraYaw - player.prevCameraYaw) * partialTick;
+                var16 += MathHelper.sin((float)((player.prevDistanceWalkedModified + (player.distanceWalkedModified - player.prevDistanceWalkedModified) * partialTick) * 6.0f)) * 32.0f * var19;
+                if (player.isSneaking()) {
+                    var16 += 25.0f;
+                }
+                GL11.glRotatef((float)(6.0f + var17 / 2.0f + var16), (float)1.0f, (float)0.0f, (float)0.0f);
+                GL11.glRotatef((float)(var18 / 2.0f), (float)0.0f, (float)0.0f, (float)1.0f);
+                GL11.glRotatef((float)(-var18 / 2.0f), (float)0.0f, (float)1.0f, (float)0.0f);
+                GL11.glRotatef((float)180.0f, (float)0.0f, (float)1.0f, (float)0.0f);
+                GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
+                if (cloak.getItem() instanceof ItemHexxitCape) {
+                    renderHexxitCape(0.0625f);
+                } else if (cloak.getItem() == RpgInventoryMod.cloakI) {
+                    playerModel.renderCloak(0.0625f);
+                } else {
+                    renderWoolCape(0.0625f);
+                }
+            } finally {
+                GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
+                GL11.glPopMatrix();
+                GL11.glPopAttrib();
+                GlTextureStateCompat.restore(previousTexture);
             }
-            if (var16 > 32.0f) {
-                var16 = 32.0f;
-            }
-            float var17 = (float)(var22 * var12 + var9 * var14) * 100.0f;
-            float var18 = (float)(var22 * var14 - var9 * var12) * 100.0f;
-            if (var17 < 0.0f) {
-                var17 = 0.0f;
-            }
-            float var19 = player.prevCameraYaw + (player.cameraYaw - player.prevCameraYaw) * partialTick;
-            var16 += MathHelper.sin((float)((player.prevDistanceWalkedModified + (player.distanceWalkedModified - player.prevDistanceWalkedModified) * partialTick) * 6.0f)) * 32.0f * var19;
-            if (player.isSneaking()) {
-                var16 += 25.0f;
-            }
-            GL11.glRotatef((float)(6.0f + var17 / 2.0f + var16), (float)1.0f, (float)0.0f, (float)0.0f);
-            GL11.glRotatef((float)(var18 / 2.0f), (float)0.0f, (float)0.0f, (float)1.0f);
-            GL11.glRotatef((float)(-var18 / 2.0f), (float)0.0f, (float)1.0f, (float)0.0f);
-            GL11.glRotatef((float)180.0f, (float)0.0f, (float)1.0f, (float)0.0f);
-            GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
-            if (cloak.getItem() instanceof ItemHexxitCape) {
-                renderHexxitCape(0.0625f);
-            } else if (cloak.getItem() == RpgInventoryMod.cloakI) {
-                playerModel.renderCloak(0.0625f);
-            } else {
-                renderWoolCape(0.0625f);
-            }
-            GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
-            GL11.glPopMatrix();
         }
     }
 
@@ -344,17 +357,24 @@ public class RenderRpgPlayer {
         float green = (float)(color >> 8 & 255) / 255.0F;
         float blue = (float)(color & 255) / 255.0F;
         GL11.glPushMatrix();
-        this.copyTransform(playerModel.bipedLeftArm, this.leftglove.parts);
-        GL11.glColor4f(red, green, blue, 1.0f);
-        this.leftglove.renderLeftGlove(0.0625f);
-        GL11.glPopMatrix();
+        try {
+            this.copyTransform(playerModel.bipedLeftArm, this.leftglove.parts);
+            GL11.glColor4f(red, green, blue, 1.0f);
+            this.leftglove.renderLeftGlove(0.0625f);
+        } finally {
+            GL11.glColor4f(1.0f, 1.0f, 1.0f, 1.0f);
+            GL11.glPopMatrix();
+        }
 
         GL11.glPushMatrix();
-        this.copyTransform(playerModel.bipedRightArm, this.rightglove.parts);
-        GL11.glColor4f(red, green, blue, 1.0f);
-        this.rightglove.renderRightGlove(0.0625f);
-        GL11.glPopMatrix();
-        GL11.glColor4f(1.0f, 1.0f, 1.0f, 1.0f);
+        try {
+            this.copyTransform(playerModel.bipedRightArm, this.rightglove.parts);
+            GL11.glColor4f(red, green, blue, 1.0f);
+            this.rightglove.renderRightGlove(0.0625f);
+        } finally {
+            GL11.glColor4f(1.0f, 1.0f, 1.0f, 1.0f);
+            GL11.glPopMatrix();
+        }
     }
 
     private void renderMantle(EntityPlayer player, ResourceLocation texture, boolean isFirstPerson) {
@@ -362,54 +382,62 @@ public class RenderRpgPlayer {
         if (this.rotation == 360.0f) {
             this.rotation = 0.0f;
         }
-        this.mc.renderEngine.bindTexture(texture);
+        int previousTexture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
         GL11.glPushAttrib((int)1048575);
         GL11.glPushMatrix();
-        GL11.glScalef((float)3.0f, (float)3.0f, (float)3.0f);
-        if (isFirstPerson) {
-            GL11.glTranslatef((float)-0.5f, (float)-0.5f, (float)-0.3f);
-        } else {
-            GL11.glTranslatef((float)-0.5f, (float)-0.65f, (float)-0.5f);
-        }
-        if (player == Minecraft.getMinecraft().thePlayer) {
-            if (!(Minecraft.getMinecraft().currentScreen instanceof GuiScreen)) {
+        try {
+            this.mc.renderEngine.bindTexture(texture);
+            GL11.glScalef((float)3.0f, (float)3.0f, (float)3.0f);
+            if (isFirstPerson) {
+                GL11.glTranslatef((float)-0.5f, (float)-0.5f, (float)-0.3f);
+            } else {
+                GL11.glTranslatef((float)-0.5f, (float)-0.65f, (float)-0.5f);
+            }
+            if (player == Minecraft.getMinecraft().thePlayer) {
+                if (!(Minecraft.getMinecraft().currentScreen instanceof GuiScreen)) {
+                    GL11.glEnable((int)3042);
+                    GL11.glDisable((int)2896);
+                    GL11.glEnable((int)3553);
+                    GL11.glEnable((int)3008);
+                    GL11.glBlendFunc((int)1, (int)771);
+                    GL11.glColor4f((float)1.0f, (float)1.0f, (float)1.0f, (float)0.5f);
+                    GL11.glRotatef((float)this.rotation, (float)1.0f, (float)1.0f, (float)1.0f);
+                    GL11.glCallList((int)RpgInventoryMod.proxy.getSphereID(isFirstPerson));
+                }
+            } else {
                 GL11.glEnable((int)3042);
-                GL11.glDisable((int)2896);
-                GL11.glEnable((int)3553);
-                GL11.glEnable((int)3008);
                 GL11.glBlendFunc((int)1, (int)771);
                 GL11.glColor4f((float)1.0f, (float)1.0f, (float)1.0f, (float)0.5f);
                 GL11.glRotatef((float)this.rotation, (float)1.0f, (float)1.0f, (float)1.0f);
                 GL11.glCallList((int)RpgInventoryMod.proxy.getSphereID(isFirstPerson));
             }
-        } else {
-            GL11.glEnable((int)3042);
-            GL11.glBlendFunc((int)1, (int)771);
-            GL11.glColor4f((float)1.0f, (float)1.0f, (float)1.0f, (float)0.5f);
-            GL11.glRotatef((float)this.rotation, (float)1.0f, (float)1.0f, (float)1.0f);
-            GL11.glCallList((int)RpgInventoryMod.proxy.getSphereID(isFirstPerson));
+        } finally {
+            GL11.glColor4f((float)1.0f, (float)1.0f, (float)1.0f, (float)1.0f);
+            GL11.glPopMatrix();
+            GL11.glPopAttrib();
+            GlTextureStateCompat.restore(previousTexture);
         }
-        GL11.glColor4f((float)1.0f, (float)1.0f, (float)1.0f, (float)1.0f);
-        GL11.glPopMatrix();
-        GL11.glPopAttrib();
     }
 
     private void renderNecklace(ItemStack stack, EntityPlayer player, ModelBiped playerModel) {
         ItemStack chest = player.inventory.armorItemInSlot(2);
         GL11.glPushMatrix();
-        this.copyTransform(playerModel.bipedBody, this.necklace.parts);
-        if (chest != null) {
-            GL11.glTranslatef((float)0.0f, (float)0.0f, (float)-0.06f);
-        } else {
-            GL11.glTranslatef((float)0.0f, (float)0.0f, (float)0.0f);
+        try {
+            this.copyTransform(playerModel.bipedBody, this.necklace.parts);
+            if (chest != null) {
+                GL11.glTranslatef((float)0.0f, (float)0.0f, (float)-0.06f);
+            } else {
+                GL11.glTranslatef((float)0.0f, (float)0.0f, (float)0.0f);
+            }
+            int color = ((ItemRpgInvArmor)stack.getItem()).getRenderColor();
+            GL11.glColor4f((float)(color >> 16 & 255) / 255.0F,
+                    (float)(color >> 8 & 255) / 255.0F,
+                    (float)(color & 255) / 255.0F, 1.0F);
+            this.necklace.renderNecklace(0.0625f);
+        } finally {
+            GL11.glColor4f(1.0f, 1.0f, 1.0f, 1.0f);
+            GL11.glPopMatrix();
         }
-        int color = ((ItemRpgInvArmor)stack.getItem()).getRenderColor();
-        GL11.glColor4f((float)(color >> 16 & 255) / 255.0F,
-                (float)(color >> 8 & 255) / 255.0F,
-                (float)(color & 255) / 255.0F, 1.0F);
-        this.necklace.renderNecklace(0.0625f);
-        GL11.glPopMatrix();
-        GL11.glColor4f(1.0f, 1.0f, 1.0f, 1.0f);
     }
 
     private void renderShield(ItemStack stack, EntityPlayer player, PlayerRpgInventory inv,
@@ -420,54 +448,67 @@ public class RenderRpgPlayer {
         // when the arm moves, and never inherit another layer's polygon
         // offset.
         boolean inventoryPreview = isInventoryPreview();
-        GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_COLOR_BUFFER_BIT
-                | GL11.GL_DEPTH_BUFFER_BIT | GL11.GL_POLYGON_BIT);
-        GL11.glEnable(GL11.GL_DEPTH_TEST);
-        GL11.glDepthMask(true);
-        GL11.glDepthFunc(GL11.GL_LEQUAL);
-        GL11.glDisable(GL11.GL_POLYGON_OFFSET_FILL);
-        if (inventoryPreview) {
-            // Match the state used by the player model.  Specials.Post runs
-            // after item layers, and those layers may leave lighting,
-            // normalization, alpha, or lightmap state changed.
-            GL11.glEnable(GL11.GL_LIGHTING);
-            GL11.glEnable(GL11.GL_LIGHT0);
-            GL11.glEnable(GL11.GL_LIGHT1);
-            GL11.glEnable(GL11.GL_COLOR_MATERIAL);
-            GL11.glColorMaterial(GL11.GL_FRONT_AND_BACK, GL11.GL_AMBIENT_AND_DIFFUSE);
-            GL11.glEnable(GL12.GL_RESCALE_NORMAL);
-            GL11.glDisable(GL11.GL_BLEND);
-            GL11.glEnable(GL11.GL_ALPHA_TEST);
-            GL11.glAlphaFunc(GL11.GL_GREATER, 0.1F);
-            GL11.glEnable(GL11.GL_TEXTURE_2D);
-            GL11.glTexEnvi(GL11.GL_TEXTURE_ENV, GL11.GL_TEXTURE_ENV_MODE, GL11.GL_MODULATE);
-            int brightness = player.getBrightnessForRender(partialRenderTick);
-            OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit,
-                    brightness & 65535, brightness >>> 16);
-        }
+        float previousBrightnessX = OpenGlHelper.lastBrightnessX;
+        float previousBrightnessY = OpenGlHelper.lastBrightnessY;
+        int previousMatrixMode = GL11.glGetInteger(GL11.GL_MATRIX_MODE);
+        GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
         GL11.glPushMatrix();
-        for (int i = 0; i < armor.getShieldModel().parts.size(); ++i) {
-            ModelRenderer part = armor.getShieldModel().parts.get(i);
-            part.rotateAngleX = playerModel.bipedLeftArm.rotateAngleX;
-            part.rotateAngleY = playerModel.bipedLeftArm.rotateAngleY;
-            part.rotateAngleZ = playerModel.bipedLeftArm.rotateAngleZ;
-            part.rotationPointX = playerModel.bipedLeftArm.rotationPointX;
-            part.rotationPointY = playerModel.bipedLeftArm.rotationPointY;
-            part.rotationPointZ = playerModel.bipedLeftArm.rotationPointZ;
+        try {
+            GL11.glEnable(GL11.GL_DEPTH_TEST);
+            GL11.glDepthMask(true);
+            GL11.glDepthFunc(GL11.GL_LEQUAL);
+            GL11.glDisable(GL11.GL_POLYGON_OFFSET_FILL);
+            if (inventoryPreview) {
+                // Match the state used by the player model.  Specials.Post runs
+                // after item layers, and those layers may leave lighting,
+                // normalization, alpha, or lightmap state changed.
+                GL11.glEnable(GL11.GL_LIGHTING);
+                GL11.glEnable(GL11.GL_LIGHT0);
+                GL11.glEnable(GL11.GL_LIGHT1);
+                GL11.glEnable(GL11.GL_COLOR_MATERIAL);
+                GL11.glColorMaterial(GL11.GL_FRONT_AND_BACK, GL11.GL_AMBIENT_AND_DIFFUSE);
+                GL11.glEnable(GL12.GL_RESCALE_NORMAL);
+                GL11.glDisable(GL11.GL_BLEND);
+                GL11.glEnable(GL11.GL_ALPHA_TEST);
+                GL11.glAlphaFunc(GL11.GL_GREATER, 0.1F);
+                GL11.glEnable(GL11.GL_TEXTURE_2D);
+                GL11.glTexEnvi(GL11.GL_TEXTURE_ENV, GL11.GL_TEXTURE_ENV_MODE, GL11.GL_MODULATE);
+                int brightness = player.getBrightnessForRender(partialRenderTick);
+                OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit,
+                        brightness & 65535, brightness >>> 16);
+            }
+            for (int i = 0; i < armor.getShieldModel().parts.size(); ++i) {
+                ModelRenderer part = armor.getShieldModel().parts.get(i);
+                part.rotateAngleX = playerModel.bipedLeftArm.rotateAngleX;
+                part.rotateAngleY = playerModel.bipedLeftArm.rotateAngleY;
+                part.rotateAngleZ = playerModel.bipedLeftArm.rotateAngleZ;
+                part.rotationPointX = playerModel.bipedLeftArm.rotationPointX;
+                part.rotationPointY = playerModel.bipedLeftArm.rotationPointY;
+                part.rotationPointZ = playerModel.bipedLeftArm.rotationPointZ;
+            }
+            // VanillaShield's angled cube is Shape64 (index 63).  Its authored
+            // Z rotation is a child/local rotation, not an angle that can safely
+            // be added to the arm's Euler Z value.  Compose that local rotation
+            // with the complete arm transform so bow aim and crouching cannot
+            // pull the cube away from the shield.
+            if (armor.shieldClass().contains("vanilla") && armor.getShieldModel().parts.size() > 63) {
+                applyVanillaShieldDetailRotation(
+                        armor.getShieldModel().parts.get(63), playerModel.bipedLeftArm, 0.3665191f);
+            }
+            GL11.glColor4f((float)1.0f, (float)1.0f, (float)1.0f, (float)1.0f);
+            armor.getShieldModel().renderShield(0.0625f);
+        } finally {
+            GL11.glColor4f((float)1.0f, (float)1.0f, (float)1.0f, (float)1.0f);
+            GL11.glMatrixMode(previousMatrixMode);
+            GL11.glPopMatrix();
+            GL11.glPopAttrib();
+            OpenGlHelper.setLightmapTextureCoords(
+                    OpenGlHelper.lightmapTexUnit,
+                    previousBrightnessX,
+                    previousBrightnessY
+            );
+            GL11.glMatrixMode(previousMatrixMode);
         }
-        // VanillaShield's angled cube is Shape64 (index 63).  Its authored
-        // Z rotation is a child/local rotation, not an angle that can safely
-        // be added to the arm's Euler Z value.  Compose that local rotation
-        // with the complete arm transform so bow aim and crouching cannot
-        // pull the cube away from the shield.
-        if (armor.shieldClass().contains("vanilla") && armor.getShieldModel().parts.size() > 63) {
-            applyVanillaShieldDetailRotation(
-                    armor.getShieldModel().parts.get(63), playerModel.bipedLeftArm, 0.3665191f);
-        }
-        GL11.glColor4f((float)1.0f, (float)1.0f, (float)1.0f, (float)1.0f);
-        armor.getShieldModel().renderShield(0.0625f);
-        GL11.glPopMatrix();
-        GL11.glPopAttrib();
     }
 
     private boolean isInventoryPreview() {

@@ -1,6 +1,7 @@
 package com.voidsrift.riftflux.client.blockhighlight;
 
 import com.voidsrift.riftflux.ModConfig;
+import com.voidsrift.riftflux.client.GlTextureStateCompat;
 import com.voidsrift.riftflux.client.PostProcessRenderer;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
@@ -133,7 +134,7 @@ public final class BlockHighlightRenderer {
         int previousActiveTexture = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
         boolean shaderSupported = GLContext.getCapabilities().OpenGL20;
         int previousProgram = shaderSupported ? GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM) : 0;
-        OpenGlHelper.setActiveTexture(OpenGlHelper.defaultTexUnit);
+        GlTextureStateCompat.activate(OpenGlHelper.defaultTexUnit);
         if (shaderSupported) {
             GL20.glUseProgram(0);
         }
@@ -186,7 +187,7 @@ public final class BlockHighlightRenderer {
             if (shaderSupported) {
                 GL20.glUseProgram(previousProgram);
             }
-            OpenGlHelper.setActiveTexture(previousActiveTexture);
+            GlTextureStateCompat.activate(previousActiveTexture);
         }
     }
 

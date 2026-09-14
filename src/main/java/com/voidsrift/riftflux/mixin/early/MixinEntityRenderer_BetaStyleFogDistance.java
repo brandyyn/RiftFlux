@@ -62,7 +62,6 @@ public abstract class MixinEntityRenderer_BetaStyleFogDistance {
         WorldClient world = this.mc == null ? null : this.mc.theWorld;
         if (this.mc == null
                 || !(this.mc.renderViewEntity instanceof EntityLivingBase)
-                || this.cloudFog
                 || fogMode == 999) {
             FogDistanceGradientState.invalidate(world);
             return;
@@ -80,6 +79,15 @@ public abstract class MixinEntityRenderer_BetaStyleFogDistance {
         // viewpoint-fluid early return so shallow water at the player's feet cannot switch
         // the event off; eyes-in-water still receive Mist's intended visual atmosphere.
         if (com.voidsrift.riftflux.mist.MistRenderer.applyFog(world, view, partialTicks)) {
+            FogDistanceGradientState.invalidate(world);
+            return;
+        }
+
+        // Vanilla normally owns the cloud-fog branch. During a Mist event it must never
+        // win over the event fog: otherwise the cloud pass keeps its blue cloud/water fog
+        // and remains visible through the mist. The event check above already returned when
+        // Mist is active, so this preserves vanilla cloud fog outside the event.
+        if (this.cloudFog) {
             FogDistanceGradientState.invalidate(world);
             return;
         }

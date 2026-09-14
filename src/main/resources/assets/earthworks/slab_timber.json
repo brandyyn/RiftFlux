@@ -5,7 +5,7 @@
     "textures": {
       "bottom": "minecraft:blocks/log_oak_top",
       "top": "minecraft:blocks/log_oak_top",
-      "side": "earthworks:blocks/timber_oak"
+      "side": "minecraft:blocks/log_oak"
     },
     "transform": "forge:default-block"
   },

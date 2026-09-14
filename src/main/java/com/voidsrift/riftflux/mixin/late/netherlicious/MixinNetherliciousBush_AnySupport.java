@@ -1,4 +1,4 @@
-package com.voidsrift.riftflux.mixin.early;
+package com.voidsrift.riftflux.mixin.late.netherlicious;
 
 import com.voidsrift.riftflux.ModConfig;
 import com.voidsrift.riftflux.util.RFPlantContext;

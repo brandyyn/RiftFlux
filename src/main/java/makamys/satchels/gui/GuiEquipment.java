@@ -1,5 +1,6 @@
 package makamys.satchels.gui;
 
+import com.voidsrift.riftflux.client.GlTextureStateCompat;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL12;
 
@@ -111,8 +112,8 @@ public class GuiEquipment extends InventoryEffectRenderer
         GL11.glPopMatrix();
         RenderHelper.disableStandardItemLighting();
         GL11.glDisable(GL12.GL_RESCALE_NORMAL);
-        OpenGlHelper.setActiveTexture(OpenGlHelper.lightmapTexUnit);
+        GlTextureStateCompat.activate(OpenGlHelper.lightmapTexUnit);
         GL11.glDisable(GL11.GL_TEXTURE_2D);
-        OpenGlHelper.setActiveTexture(OpenGlHelper.defaultTexUnit);
+        GlTextureStateCompat.activate(OpenGlHelper.defaultTexUnit);
     }
 }

@@ -1,5 +1,6 @@
 package com.voidsrift.riftflux.mist;
 
+import com.voidsrift.riftflux.client.GlTextureStateCompat;
 import java.nio.IntBuffer;
 import net.minecraft.client.multiplayer.WorldClient;
 import net.minecraft.client.renderer.texture.TextureUtil;
@@ -27,7 +28,7 @@ final class MistLightTexture {
             pixels = BufferUtils.createIntBuffer(size * size);
             TextureUtil.allocateTexture(texture, size, size);
         }
-        GL11.glBindTexture(GL11.GL_TEXTURE_2D, texture);
+        GlTextureStateCompat.bind(texture);
         long tick = world.getTotalWorldTime();
         if (!resized && lastWorld == world && cx == centerX && cz == centerZ && height == sampleY
                 && direction == step && tick >= refreshTick && tick - refreshTick < 20) return;

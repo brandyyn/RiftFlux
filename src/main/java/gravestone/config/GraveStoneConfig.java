@@ -249,7 +249,7 @@ public class GraveStoneConfig {
       enableNightStone = config.get(CATEGORY_GRAVESTONE, "EnableNightStone", true, "Enable or disable the Night Stone's time-changing effect.").getBoolean(true);
       enableThunderStone = config.get(CATEGORY_GRAVESTONE, "EnableThunderStone", true, "Enable or disable the Thunder Stone's weather-changing effect.").getBoolean(true);
       showNightStoneMessage = config.get(CATEGORY_GRAVESTONE, "ShowNightStoneMessage", true, "Enable or disable messages when the Night Stone changes time.").getBoolean(true);
-      cursePotionEffectId = config.get(CATEGORY_GRAVESTONE, "CursePotionEffectId", 135, "Preferred potion effect ID for the Gravestone curse. If occupied, the next free potion ID is used.").getInt();
+      cursePotionEffectId = config.get(CATEGORY_GRAVESTONE, "CursePotionEffectId", 26, "Configured potion effect ID for the Gravestone curse. Vanilla Minecraft supports IDs 0-31; Forge 1.7.10 commonly exposes IDs 0-255. IDs above 255 require EndlessIDs or an equivalent ID-extension mod. EndlessIDs supports IDs 0-65535. The configured ID is never changed automatically; startup stops if it is occupied.").getInt();
       enableCreeperStatuesRecipes = config.get(CATEGORY_GRAVESTONE, "EnableCreeperStatuesRecipes", true, "Enable or disable creeper statue crafting recipes.").getBoolean(true);
       enableBossSpawnerCraftingRecipe = config.get(CATEGORY_GRAVESTONE, "EnableBossSpawnerCraftingRecipe", false, "Enable or disable the Wither spawner crafting recipe.").getBoolean(false);
       enableSpawnerCraftingRecipe = config.get(CATEGORY_GRAVESTONE, "EnableMonsterSpawnerCraftingRecipe", false, "Enable or disable monster spawner crafting recipes.").getBoolean(false);

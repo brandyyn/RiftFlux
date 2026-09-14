@@ -1,5 +1,6 @@
 package com.voidsrift.riftflux.client.chatbubbles;
 
+import com.voidsrift.riftflux.client.GlTextureStateCompat;
 import com.voidsrift.riftflux.Constants;
 import com.voidsrift.riftflux.ModConfig;
 import com.voidsrift.riftflux.chatbubbles.ChatBubbleColorManager;
@@ -81,7 +82,7 @@ public final class ChatBubbleRenderer {
         int previousMatrixMode = GL11.glGetInteger(GL11.GL_MATRIX_MODE);
         float previousBrightnessX = OpenGlHelper.lastBrightnessX;
         float previousBrightnessY = OpenGlHelper.lastBrightnessY;
-        OpenGlHelper.setActiveTexture(OpenGlHelper.defaultTexUnit);
+        GlTextureStateCompat.activate(OpenGlHelper.defaultTexUnit);
         GL11.glMatrixMode(GL11.GL_MODELVIEW);
         GL11.glPushAttrib(ATTRIB_MASK);
         try {
@@ -94,7 +95,7 @@ public final class ChatBubbleRenderer {
         } finally {
             GL11.glPopAttrib();
             OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, previousBrightnessX, previousBrightnessY);
-            OpenGlHelper.setActiveTexture(previousActiveTexture);
+            GlTextureStateCompat.activate(previousActiveTexture);
             GL11.glMatrixMode(previousMatrixMode);
         }
     }

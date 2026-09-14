@@ -61,6 +61,7 @@ import com.voidsrift.riftflux.wolfarmor.WolfArmourStorageContent;
 import com.voidsrift.riftflux.pets.PetRosterContent;
 import com.voidsrift.riftflux.sparklestone.SparklestoneContent;
 import com.voidsrift.riftflux.util.LegacyRegistryAliasHelper;
+import com.voidsrift.riftflux.util.EnchantmentIdGuard;
 import de.rinonline.korinrpg.Springmain;
 import de.sanandrew.mods.claysoldiers.util.ClaySoldiersMod;
 import zelda.Core;
@@ -112,6 +113,7 @@ public class riftflux {
 
     @EventHandler
     public void preInit(FMLPreInitializationEvent event) {
+        EnchantmentIdGuard.installCrashReportCallable();
         ModConfig.init(event.getSuggestedConfigurationFile());
         if (ModConfig.enableBetterStorageModule) {
             net.mcft.copy.betterstorage.BetterStorage.preInit(

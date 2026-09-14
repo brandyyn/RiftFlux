@@ -236,8 +236,12 @@ public final class EarthworksBlockTypes {
     public static class RotatedBlock extends BlockRotatedPillar {
         private final String sideIconName;
         private final String topIconName;
+        private final Block liveTextureBlock;
+        private final int liveTextureMetadata;
         private IIcon sideIcon;
         private IIcon topIcon;
+        private IIcon liveSideIcon;
+        private IIcon liveTopIcon;
 
         public RotatedBlock(
                 String name,
@@ -248,9 +252,44 @@ public final class EarthworksBlockTypes {
                 String sideIconName,
                 String topIconName
         ) {
+            this(name, material, hardness, resistance, sound,
+                    sideIconName, topIconName, null, -1);
+        }
+
+        /**
+         * Construct a rotated timber block backed by a vanilla log's live
+         * icons. The top icon is intentionally used on every timber-block
+         * face; derived stairs and slabs can still request the live side icon.
+         */
+        public RotatedBlock(
+                String name,
+                Material material,
+                float hardness,
+                float resistance,
+                SoundType sound,
+                Block liveTextureBlock,
+                int liveTextureMetadata
+        ) {
+            this(name, material, hardness, resistance, sound,
+                    null, null, liveTextureBlock, liveTextureMetadata);
+        }
+
+        private RotatedBlock(
+                String name,
+                Material material,
+                float hardness,
+                float resistance,
+                SoundType sound,
+                String sideIconName,
+                String topIconName,
+                Block liveTextureBlock,
+                int liveTextureMetadata
+        ) {
             super(material);
             this.sideIconName = sideIconName;
             this.topIconName = topIconName;
+            this.liveTextureBlock = liveTextureBlock;
+            this.liveTextureMetadata = liveTextureMetadata;
             setBlockName("earthworks." + name);
             setHardness(hardness);
             setResistance(resistance);
@@ -261,8 +300,16 @@ public final class EarthworksBlockTypes {
         @Override
         @SideOnly(Side.CLIENT)
         public void registerBlockIcons(IIconRegister register) {
-            sideIcon = register.registerIcon(sideIconName);
-            topIcon = register.registerIcon(topIconName);
+            if (liveTextureBlock != null) {
+                liveSideIcon = liveTextureBlock.getIcon(2, liveTextureMetadata);
+                liveTopIcon = liveTextureBlock.getIcon(1, liveTextureMetadata);
+                // Timber blocks use log-end texture on every face.
+                sideIcon = liveTopIcon;
+                topIcon = liveTopIcon;
+            } else {
+                sideIcon = register.registerIcon(sideIconName);
+                topIcon = register.registerIcon(topIconName);
+            }
         }
 
         @Override
@@ -283,6 +330,73 @@ public final class EarthworksBlockTypes {
 
         public float configuredResistance() {
             return blockResistance;
+        }
+
+        @SideOnly(Side.CLIENT)
+        public boolean usesLiveTexture() {
+            return liveTextureBlock != null;
+        }
+
+        @SideOnly(Side.CLIENT)
+        public IIcon getLiveSideIcon() {
+            return liveSideIcon;
+        }
+
+        @SideOnly(Side.CLIENT)
+        public IIcon getLiveTopIcon() {
+            return liveTopIcon;
+        }
+
+        @Override
+        public boolean rotateBlock(World world, int x, int y, int z, ForgeDirection axis) {
+            if (world.isRemote || axis == null) {
+                return false;
+            }
+
+            int metadata = world.getBlockMetadata(x, y, z);
+            int variant = metadata & 3;
+            ForgeDirection current = timberAxisFromMetadata(metadata);
+            ForgeDirection rotated = current.getRotation(axis);
+            if (rotated == ForgeDirection.UNKNOWN) {
+                return false;
+            }
+
+            // Vanilla logs store one positive direction per axis.
+            if (rotated.offsetX + rotated.offsetY + rotated.offsetZ < 0) {
+                rotated = rotated.getOpposite();
+            }
+            world.setBlockMetadataWithNotify(
+                    x, y, z, variant | timberMetadataFromAxis(rotated), 3);
+            return true;
+        }
+
+        @Override
+        public ForgeDirection[] getValidRotations(World world, int x, int y, int z) {
+            return ForgeDirection.VALID_DIRECTIONS;
+        }
+
+        private static ForgeDirection timberAxisFromMetadata(int metadata) {
+            switch (metadata & 12) {
+                case 4:
+                    return ForgeDirection.EAST;
+                case 8:
+                    return ForgeDirection.SOUTH;
+                default:
+                    return ForgeDirection.UP;
+            }
+        }
+
+        private static int timberMetadataFromAxis(ForgeDirection axis) {
+            switch (axis) {
+                case EAST:
+                case WEST:
+                    return 4;
+                case NORTH:
+                case SOUTH:
+                    return 8;
+                default:
+                    return 0;
+            }
         }
     }
 
@@ -770,6 +884,8 @@ public final class EarthworksBlockTypes {
         private final String iconName;
         private final String itemName;
         private IIcon icon;
+        private IIcon liveSideIcon;
+        private IIcon liveTopIcon;
 
         public SlabBlock(String name, Block modelBlock, String iconName) {
             super(false, modelBlock.getMaterial());
@@ -793,12 +909,22 @@ public final class EarthworksBlockTypes {
         @Override
         @SideOnly(Side.CLIENT)
         public void registerBlockIcons(IIconRegister register) {
-            icon = register.registerIcon(iconName);
+            if (modelBlock instanceof RotatedBlock
+                    && ((RotatedBlock) modelBlock).usesLiveTexture()) {
+                RotatedBlock timber = (RotatedBlock) modelBlock;
+                liveSideIcon = timber.getLiveSideIcon();
+                liveTopIcon = timber.getLiveTopIcon();
+            } else {
+                icon = register.registerIcon(iconName);
+            }
         }
 
         @Override
         @SideOnly(Side.CLIENT)
         public IIcon getIcon(int side, int metadata) {
+            if (liveSideIcon != null) {
+                return side == 0 || side == 1 ? liveTopIcon : liveSideIcon;
+            }
             return icon == null ? modelBlock.getIcon(side, metadata) : icon;
         }
 
@@ -845,6 +971,8 @@ public final class EarthworksBlockTypes {
         private final SlabBlock slabBlock;
         private final String iconName;
         private IIcon icon;
+        private IIcon liveSideIcon;
+        private IIcon liveTopIcon;
 
         public DoubleSlabBlock(String name, SlabBlock slabBlock, String iconName) {
             super(true, slabBlock.getMaterial());
@@ -865,12 +993,20 @@ public final class EarthworksBlockTypes {
         @Override
         @SideOnly(Side.CLIENT)
         public void registerBlockIcons(IIconRegister register) {
-            icon = register.registerIcon(iconName);
+            if (slabBlock.liveSideIcon != null) {
+                liveSideIcon = slabBlock.liveSideIcon;
+                liveTopIcon = slabBlock.liveTopIcon;
+            } else {
+                icon = register.registerIcon(iconName);
+            }
         }
 
         @Override
         @SideOnly(Side.CLIENT)
         public IIcon getIcon(int side, int metadata) {
+            if (liveSideIcon != null) {
+                return side == 0 || side == 1 ? liveTopIcon : liveSideIcon;
+            }
             return icon == null ? slabBlock.getIcon(side, metadata) : icon;
         }
 
@@ -891,11 +1027,15 @@ public final class EarthworksBlockTypes {
     }
 
     public static class StairBlock extends BlockStairs {
+        private final Block modelBlock;
         private final String iconName;
         private IIcon icon;
+        private IIcon liveSideIcon;
+        private IIcon liveTopIcon;
 
         public StairBlock(String name, Block modelBlock, String iconName) {
             super(modelBlock, 0);
+            this.modelBlock = modelBlock;
             this.iconName = iconName;
             setBlockName("earthworks." + name);
             setHardness(configuredHardness(modelBlock));
@@ -917,12 +1057,22 @@ public final class EarthworksBlockTypes {
         @Override
         @SideOnly(Side.CLIENT)
         public void registerBlockIcons(IIconRegister register) {
-            icon = register.registerIcon(iconName);
+            if (modelBlock instanceof RotatedBlock
+                    && ((RotatedBlock) modelBlock).usesLiveTexture()) {
+                RotatedBlock timber = (RotatedBlock) modelBlock;
+                liveSideIcon = timber.getLiveSideIcon();
+                liveTopIcon = timber.getLiveTopIcon();
+            } else {
+                icon = register.registerIcon(iconName);
+            }
         }
 
         @Override
         @SideOnly(Side.CLIENT)
         public IIcon getIcon(int side, int metadata) {
+            if (liveSideIcon != null) {
+                return side == 0 || side == 1 ? liveTopIcon : liveSideIcon;
+            }
             return icon;
         }
 

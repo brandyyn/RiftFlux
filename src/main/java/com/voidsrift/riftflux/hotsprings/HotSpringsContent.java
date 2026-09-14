@@ -1,7 +1,7 @@
 package com.voidsrift.riftflux.hotsprings;
 
 import com.voidsrift.riftflux.ModConfig;
-import cpw.mods.fml.common.FMLLog;
+import com.voidsrift.riftflux.util.RegistryIdGuard;
 import cpw.mods.fml.common.event.FMLInitializationEvent;
 import cpw.mods.fml.common.event.FMLPreInitializationEvent;
 import cpw.mods.fml.common.eventhandler.Event.Result;
@@ -51,6 +51,12 @@ public final class HotSpringsContent {
             return;
         }
 
+        RegistryIdGuard.requireFreeBiomeId(
+                ModConfig.hotSpringsBiomeId,
+                "Hot Springs",
+                "hotsprings.BiomeId"
+        );
+
         springWaterFluid = FluidRegistry.getFluid(FLUID_NAME);
         if (springWaterFluid == null) {
             springWaterFluid = new Fluid(FLUID_NAME)
@@ -76,10 +82,7 @@ public final class HotSpringsContent {
                 new ItemStack(Items.bucket)
         );
 
-        int biomeId = resolveBiomeId(ModConfig.hotSpringsBiomeId);
-        if (biomeId >= 0) {
-            hotSpringsBiome = new BiomeGenHotSprings(biomeId);
-        }
+        hotSpringsBiome = new BiomeGenHotSprings(ModConfig.hotSpringsBiomeId);
 
         MinecraftForge.EVENT_BUS.register(new BucketHandler());
     }
@@ -115,51 +118,6 @@ public final class HotSpringsContent {
         if (ModConfig.hotSpringsAllowVillages) {
             BiomeManager.addVillageBiome(hotSpringsBiome, true);
         }
-    }
-
-    private static int resolveBiomeId(int configuredId) {
-        BiomeGenBase[] biomes = BiomeGenBase.getBiomeGenArray();
-        if (biomes == null || biomes.length == 0) {
-            FMLLog.severe("[RiftFlux] Unable to register Hot Springs biome: biome array is unavailable.");
-            return -1;
-        }
-        if (isFreeBiomeId(biomes, configuredId)) {
-            return configuredId;
-        }
-        for (int i = Math.max(0, configuredId + 1); i < biomes.length; i++) {
-            if (biomes[i] == null) {
-                logBiomeFallback(configuredId, biomes, i);
-                return i;
-            }
-        }
-        for (int i = 0; i < biomes.length; i++) {
-            if (biomes[i] == null) {
-                logBiomeFallback(configuredId, biomes, i);
-                return i;
-            }
-        }
-        FMLLog.severe("[RiftFlux] Unable to register Hot Springs biome: no free biome IDs remain.");
-        return -1;
-    }
-
-    private static void logBiomeFallback(int configuredId, BiomeGenBase[] biomes, int fallbackId) {
-        String occupiedBy = "unknown biome";
-        if (configuredId >= 0
-                && configuredId < biomes.length
-                && biomes[configuredId] != null
-                && biomes[configuredId].biomeName != null) {
-            occupiedBy = biomes[configuredId].biomeName;
-        }
-        FMLLog.warning(
-                "[RiftFlux] Hot Springs biome ID %d is occupied by %s; using free biome ID %d instead.",
-                configuredId,
-                occupiedBy,
-                fallbackId
-        );
-    }
-
-    private static boolean isFreeBiomeId(BiomeGenBase[] biomes, int id) {
-        return id >= 0 && id < biomes.length && biomes[id] == null;
     }
 
     public static final class BucketHandler {

@@ -1,5 +1,7 @@
 package com.voidsrift.riftflux.mist;
 
+import com.voidsrift.riftflux.ModConfig;
+import com.voidsrift.riftflux.client.GlTextureStateCompat;
 import com.voidsrift.riftflux.client.sky.CelestialFogEventClientState;
 import com.voidsrift.riftflux.client.sky.FogStateCompat;
 import com.voidsrift.riftflux.client.photomode.IsometricPhotoModeController;
@@ -10,6 +12,7 @@ import java.nio.FloatBuffer;
 import net.minecraft.block.material.Material;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.WorldClient;
+import net.minecraft.client.renderer.ActiveRenderInfo;
 import net.minecraft.client.renderer.Tessellator;
 import net.minecraft.client.renderer.OpenGlHelper;
 import net.minecraft.client.resources.IResourceManager;
@@ -69,7 +72,10 @@ public final class MistRenderer implements IResourceManagerReloadListener {
             GL11.GL_ALPHA_SCALE
     };
     private static final FloatBuffer FOG_COLOR_BUFFER = BufferUtils.createFloatBuffer(4);
-    private static final ByteBuffer COLOR_MASK_BUFFER = BufferUtils.createByteBuffer(4);
+    // LWJGL's glGetBoolean(pname, ByteBuffer) validates the buffer against the
+    // maximum 16-element return size even for GL_COLOR_WRITEMASK's four values.
+    // A four-byte buffer therefore crashes at the world/HUD boundary.
+    private static final ByteBuffer COLOR_MASK_BUFFER = BufferUtils.createByteBuffer(16);
     private static final MistAppearance appearance = new MistAppearance();
     private static WorldClient transitionWorld;
     private static double transitionEyeY = Double.NaN;
@@ -163,13 +169,32 @@ public final class MistRenderer implements IResourceManagerReloadListener {
         float fade = eventFadeStrength(world);
         // Keep vanilla sky rendering above the visible ceiling; the top-entry cover below
         // handles the fixed four-block transition once the camera crosses into the mist.
-        return appearance.depth > 4.0F ? appearance.density * fade : 0.0F;
+        // A water viewpoint is different: vanilla switches to its blue water fog before
+        // the mist wall/ceiling pass can cover the sky. Keep the event fog active there so
+        // the underwater sky and terrain use the same white mist as the dry-world pass.
+        return appearance.depth > 4.0F || isWaterView(world, view, partialTicks)
+                ? appearance.density * fade : 0.0F;
+    }
+
+    private static boolean isWaterView(WorldClient world, EntityLivingBase view, float partialTicks) {
+        if (world == null || view == null) {
+            return false;
+        }
+        if (view.isInsideOfMaterial(Material.water)) {
+            return true;
+        }
+        net.minecraft.block.Block block = ActiveRenderInfo.getBlockAtEntityViewpoint(
+                world, view, renderPartialTicks(partialTicks));
+        return block != null && block.getMaterial() == Material.water;
     }
 
     public static boolean applyFog(WorldClient world, EntityLivingBase view, float partialTicks) {
         partialTicks = renderPartialTicks(partialTicks);
         float mistDensity = density(world, view, partialTicks);
         if (mistDensity == 0) return false;
+        // The event owns both density and colour while it is active. Leaving vanilla's
+        // water colour here makes the underwater cloud/terrain pass blue and lets that
+        // blue layer reach the world edge instead of being absorbed by the white mist.
         setFixedFogColor();
         // Vanilla's default is eye-plane Z distance, which makes an object fade at a
         // different range depending on where it sits in the screen. Misty World uses
@@ -213,7 +238,8 @@ public final class MistRenderer implements IResourceManagerReloadListener {
         if (mc == null || mc.theWorld == null || !(mc.renderViewEntity instanceof EntityLivingBase)) {
             return false;
         }
-        return active(mc.theWorld, (EntityLivingBase) mc.renderViewEntity);
+        EntityLivingBase view = (EntityLivingBase) mc.renderViewEntity;
+        return active(mc.theWorld, view);
     }
 
     /** Returns Angelica's fog distance mode, including RiftFlux's per-object mode 3. */
@@ -258,7 +284,6 @@ public final class MistRenderer implements IResourceManagerReloadListener {
         if (!active(world, view)) {
             return false;
         }
-
         partialTicks = renderPartialTicks(partialTicks);
         appearance.update(world, view, partialTicks);
         // Keep object fog active through the four-block ceiling transition. A custom
@@ -268,6 +293,8 @@ public final class MistRenderer implements IResourceManagerReloadListener {
             return false;
         }
 
+        // Object renders use the same event colour as terrain, including when the camera
+        // is submerged; vanilla water fog otherwise leaves mobs/TESRs blue on top of mist.
         setFixedFogColor();
         FogStateCompat.fogi(GL_FOG_DISTANCE_MODE_NV, GL_EYE_RADIAL_NV);
         FogStateCompat.fogi(GL11.GL_FOG_MODE,
@@ -418,12 +445,11 @@ public final class MistRenderer implements IResourceManagerReloadListener {
 
         syncTextureUnit(OpenGlHelper.defaultTexUnit);
         syncTextureUnit(OpenGlHelper.lightmapTexUnit);
-        OpenGlHelper.setActiveTexture(activeTextureUnit);
-        GlStateManager.setActiveTexture(activeTextureUnit);
+        GlTextureStateCompat.activate(activeTextureUnit);
 
         syncClientTextureArrays(OpenGlHelper.defaultTexUnit);
         syncClientTextureArrays(OpenGlHelper.lightmapTexUnit);
-        OpenGlHelper.setClientActiveTexture(clientActiveTexture);
+        GlTextureStateCompat.activateClient(clientActiveTexture);
 
         // HUD and GUI draws use the fixed-function current color; never leave the mist alpha
         // in the cached value even if a driver ignores the attribute stack's current-color bit.
@@ -433,10 +459,9 @@ public final class MistRenderer implements IResourceManagerReloadListener {
     }
 
     private static void syncTextureUnit(int textureUnit) {
-        OpenGlHelper.setActiveTexture(textureUnit);
-        GlStateManager.setActiveTexture(textureUnit);
+        GlTextureStateCompat.activate(textureUnit);
         syncBooleanState(GL11.GL_TEXTURE_2D, GL11.glIsEnabled(GL11.GL_TEXTURE_2D));
-        GlStateManager.bindTexture(GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D));
+        GlTextureStateCompat.restore(GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D));
         for (int i = 0; i < TEXTURE_ENV_PARAMS.length; i++) {
             int parameter = TEXTURE_ENV_PARAMS[i];
             int value = GL11.glGetTexEnvi(GL11.GL_TEXTURE_ENV, parameter);
@@ -446,7 +471,7 @@ public final class MistRenderer implements IResourceManagerReloadListener {
     }
 
     private static void syncClientTextureArrays(int textureUnit) {
-        OpenGlHelper.setClientActiveTexture(textureUnit);
+        GlTextureStateCompat.activateClient(textureUnit);
         syncClientArray(GL11.GL_TEXTURE_COORD_ARRAY);
         if (textureUnit == OpenGlHelper.defaultTexUnit) {
             syncClientArray(GL11.GL_VERTEX_ARRAY);
@@ -514,6 +539,38 @@ public final class MistRenderer implements IResourceManagerReloadListener {
         };
     }
 
+    /** Vanilla's final sky2 list is the same far-horizon pass controlled by Angelica. */
+    public static boolean shouldSuppressVanillaHorizon() {
+        if (ModConfig.disableVanillaHorizon) {
+            return true;
+        }
+        Minecraft mc = Minecraft.getMinecraft();
+        return shouldSuppressMistHorizon(mc);
+    }
+
+    /**
+     * Deep mist has no screen transition cover to hide the cloud pass. Move those clouds
+     * behind the completed RenderWorldLast volume only in that band; the four-block ceiling
+     * transition keeps vanilla cloud order so its white cover remains the final layer.
+     */
+    public static boolean shouldDeferCloudsUntilAfterMist() {
+        Minecraft mc = Minecraft.getMinecraft();
+        if (!shouldSuppressMistHorizon(mc)) {
+            return false;
+        }
+        EntityLivingBase view = (EntityLivingBase) mc.renderViewEntity;
+        appearance.update(mc.theWorld, view, renderPartialTicks(0.0F));
+        return appearance.depth >= 8.0F;
+    }
+
+    private static boolean shouldSuppressMistHorizon(Minecraft mc) {
+        if (mc == null || mc.theWorld == null
+                || !(mc.renderViewEntity instanceof EntityLivingBase)) {
+            return false;
+        }
+        return active(mc.theWorld, (EntityLivingBase) mc.renderViewEntity) && eventFadeTarget;
+    }
+
     /** Draw the same solid, fixed-function fog wall used by Misty World's sky renderer. */
     public static void renderSkyFogWall(float suppliedPartialTicks) {
         renderFogWall(suppliedPartialTicks);
@@ -559,7 +616,7 @@ public final class MistRenderer implements IResourceManagerReloadListener {
         GL11.glMatrixMode(GL11.GL_MODELVIEW);
         GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
         GL11.glPushClientAttrib(CLIENT_ALL_ATTRIB_BITS);
-        OpenGlHelper.setClientActiveTexture(OpenGlHelper.defaultTexUnit);
+        GlTextureStateCompat.activateClient(OpenGlHelper.defaultTexUnit);
         GL11.glPushMatrix();
         try {
             // Original SkyRendererMist draws this wall while fixed-function fog is off.
@@ -606,7 +663,7 @@ public final class MistRenderer implements IResourceManagerReloadListener {
             // GL_TRANSFORM_BIT restores matrix mode saved at push time. Restore caller mode
             // after popping attributes, otherwise a projection-mode caller is left in modelview.
             GL11.glMatrixMode(previousMatrixMode);
-            OpenGlHelper.setClientActiveTexture(previousClientTexture);
+            GlTextureStateCompat.activateClient(previousClientTexture);
             // Restore the caller's fog state, including Beddium's mirrored fog flag.
             if (previousFog) FogStateCompat.enableFog();
             else FogStateCompat.disableFog();
@@ -647,10 +704,10 @@ public final class MistRenderer implements IResourceManagerReloadListener {
         int previousClientTexture = GL11.glGetInteger(GL13.GL_CLIENT_ACTIVE_TEXTURE);
         boolean fogEnabled = GL11.glIsEnabled(GL11.GL_FOG);
         GL20.glUseProgram(0);
-        OpenGlHelper.setActiveTexture(OpenGlHelper.defaultTexUnit);
+        GlTextureStateCompat.activate(OpenGlHelper.defaultTexUnit);
         GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
         GL11.glPushClientAttrib(CLIENT_ALL_ATTRIB_BITS);
-        OpenGlHelper.setClientActiveTexture(OpenGlHelper.defaultTexUnit);
+        GlTextureStateCompat.activateClient(OpenGlHelper.defaultTexUnit);
         GL11.glMatrixMode(GL11.GL_PROJECTION);
         GL11.glPushMatrix();
         GL11.glMatrixMode(GL11.GL_MODELVIEW);
@@ -684,8 +741,8 @@ public final class MistRenderer implements IResourceManagerReloadListener {
             GL11.glPopClientAttrib();
             GL11.glPopAttrib();
             GL11.glMatrixMode(previousMatrixMode);
-            OpenGlHelper.setActiveTexture(previousTextureUnit);
-            OpenGlHelper.setClientActiveTexture(previousClientTexture);
+            GlTextureStateCompat.activate(previousTextureUnit);
+            GlTextureStateCompat.activateClient(previousClientTexture);
             if (fogEnabled) FogStateCompat.enableFog();
             else FogStateCompat.disableFog();
             GL20.glUseProgram(previousProgram);
@@ -719,10 +776,10 @@ public final class MistRenderer implements IResourceManagerReloadListener {
         int previousProgram = GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM);
         int previousTextureUnit = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
         int previousClientTexture = GL11.glGetInteger(GL13.GL_CLIENT_ACTIVE_TEXTURE);
-        OpenGlHelper.setActiveTexture(OpenGlHelper.defaultTexUnit);
+        GlTextureStateCompat.activate(OpenGlHelper.defaultTexUnit);
         GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
         GL11.glPushClientAttrib(CLIENT_ALL_ATTRIB_BITS);
-        OpenGlHelper.setClientActiveTexture(OpenGlHelper.defaultTexUnit);
+        GlTextureStateCompat.activateClient(OpenGlHelper.defaultTexUnit);
         try {
             // RenderWorldLast is entered after vanilla disables fixed-function fog. Keep
             // that original FogRenderer contract even when another renderer leaves it set.
@@ -773,8 +830,8 @@ public final class MistRenderer implements IResourceManagerReloadListener {
             // reliably restore GLSM-tracked color/alpha/fog state for later HUD rendering.
             GL11.glPopClientAttrib();
             GL11.glPopAttrib();
-            OpenGlHelper.setActiveTexture(previousTextureUnit);
-            OpenGlHelper.setClientActiveTexture(previousClientTexture);
+            GlTextureStateCompat.activate(previousTextureUnit);
+            GlTextureStateCompat.activateClient(previousClientTexture);
             // RenderWorldLast is the world-to-hand/HUD boundary. Terrain setupFog can still
             // be enabled here; carrying it into the overlay pass tints GUI/model rendering.
             // End the world pass with fog disabled and synchronize both raw and cached state.

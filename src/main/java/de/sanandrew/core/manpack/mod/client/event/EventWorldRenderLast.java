@@ -24,9 +24,12 @@ public class EventWorldRenderLast {
         Minecraft mc = Minecraft.getMinecraft();
         if (mc.entityRenderer.debugViewDirection == 0) {
             mc.entityRenderer.enableLightmap(event.partialTicks);
-            SAPEffectRenderer.INSTANCE.renderParticles(Minecraft.getMinecraft().renderViewEntity, event.partialTicks, false);
-            SAPEffectRenderer.INSTANCE.renderParticles(Minecraft.getMinecraft().renderViewEntity, event.partialTicks, true);
-            mc.entityRenderer.disableLightmap(event.partialTicks);
+            try {
+                SAPEffectRenderer.INSTANCE.renderParticles(Minecraft.getMinecraft().renderViewEntity, event.partialTicks, false);
+                SAPEffectRenderer.INSTANCE.renderParticles(Minecraft.getMinecraft().renderViewEntity, event.partialTicks, true);
+            } finally {
+                mc.entityRenderer.disableLightmap(event.partialTicks);
+            }
         }
     }
 
@@ -37,4 +40,3 @@ public class EventWorldRenderLast {
         }
     }
 }
-

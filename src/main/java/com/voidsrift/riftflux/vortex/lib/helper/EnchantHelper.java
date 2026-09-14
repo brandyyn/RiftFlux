@@ -43,6 +43,19 @@ public class EnchantHelper {
               && Items.enchanted_book.func_92110_g(itemStack).tagCount() > 0;
    }
 
+   /** Returns true when stack contains normal or enchanted-book enchantments. */
+   public static boolean hasAnyEnchantments(ItemStack itemStack) {
+      if (itemStack == null || !itemStack.hasTagCompound()) {
+         return false;
+      }
+      NBTTagCompound tag = itemStack.getTagCompound();
+      if (tag.hasKey("ench", 9) && tag.getTagList("ench", 10).tagCount() > 0) {
+         return true;
+      }
+      return tag.hasKey("StoredEnchantments", 9)
+              && tag.getTagList("StoredEnchantments", 10).tagCount() > 0;
+   }
+
    public static boolean isRandomGlintEligible(ItemStack itemStack) {
       return itemStack != null && (itemStack.isItemEnchanted() || hasStoredEnchantments(itemStack));
    }

@@ -1,5 +1,6 @@
 package com.voidsrift.riftflux.avatar.glider;
 
+import com.voidsrift.riftflux.client.GlTextureStateCompat;
 import com.voidsrift.riftflux.ModConfig;
 import com.voidsrift.riftflux.avatar.util.FileLocation;
 import com.voidsrift.riftflux.avatar.glider.GliderState;
@@ -16,6 +17,7 @@ import net.minecraft.util.IIcon;
 import net.minecraft.util.ResourceLocation;
 import net.minecraftforge.client.IItemRenderer;
 import org.lwjgl.opengl.GL11;
+import org.lwjgl.opengl.GL13;
 
 public class RenderGliderInHand implements IItemRenderer {
     private final ModelAirStaffClosed model = new ModelAirStaffClosed();
@@ -53,18 +55,29 @@ public class RenderGliderInHand implements IItemRenderer {
         }
 
         if (ModConfig.gliderUseItemInHand) {
+            int previousActiveTexture = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
+            int previousClientActiveTexture = GL11.glGetInteger(GL13.GL_CLIENT_ACTIVE_TEXTURE);
+            int previousTexture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+            int previousMatrixMode = GL11.glGetInteger(GL11.GL_MATRIX_MODE);
+            GlTextureStateCompat.activate(OpenGlHelper.defaultTexUnit);
+            GL11.glMatrixMode(GL11.GL_MODELVIEW);
             GL11.glPushMatrix();
             GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
             try {
                 renderFlatItem(item, living);
             } finally {
-                GL11.glMatrixMode(GL11.GL_MODELVIEW);
-                GL11.glPopMatrix();
-                GL11.glPopAttrib();
+                restoreRenderState(previousActiveTexture, previousClientActiveTexture,
+                        previousTexture, previousMatrixMode);
             }
             return;
         }
 
+        int previousActiveTexture = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
+        int previousClientActiveTexture = GL11.glGetInteger(GL13.GL_CLIENT_ACTIVE_TEXTURE);
+        int previousTexture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+        int previousMatrixMode = GL11.glGetInteger(GL11.GL_MATRIX_MODE);
+        GlTextureStateCompat.activate(OpenGlHelper.defaultTexUnit);
+        GL11.glMatrixMode(GL11.GL_MODELVIEW);
         GL11.glPushMatrix();
         GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
         try {
@@ -74,9 +87,8 @@ public class RenderGliderInHand implements IItemRenderer {
             Minecraft.getMinecraft().renderEngine.bindTexture(AIR_STAFF_CLOSED);
             this.model.render((Entity) data[1], 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0625f);
         } finally {
-            GL11.glMatrixMode(GL11.GL_MODELVIEW);
-            GL11.glPopMatrix();
-            GL11.glPopAttrib();
+            restoreRenderState(previousActiveTexture, previousClientActiveTexture,
+                    previousTexture, previousMatrixMode);
         }
     }
 
@@ -133,23 +145,45 @@ public class RenderGliderInHand implements IItemRenderer {
         GL11.glColor4f(0.5f * tint, 0.25f * tint, 0.8f * tint, 1.0f);
         GL11.glMatrixMode(GL11.GL_TEXTURE);
         GL11.glPushMatrix();
-        float scale = 0.125f;
-        GL11.glScalef(scale, scale, scale);
-        float scroll = (float) (Minecraft.getSystemTime() % 3000L) / 3000.0f * 8.0f;
-        GL11.glTranslatef(scroll, 0.0f, 0.0f);
-        GL11.glRotatef(-50.0f, 0.0f, 0.0f, 1.0f);
-        ItemRenderer.renderItemIn2D(tessellator, 0.0f, 0.0f, 1.0f, 1.0f, 256, 256, 0.0625f);
-        GL11.glPopMatrix();
+        try {
+            float scale = 0.125f;
+            GL11.glScalef(scale, scale, scale);
+            float scroll = (float) (Minecraft.getSystemTime() % 3000L) / 3000.0f * 8.0f;
+            GL11.glTranslatef(scroll, 0.0f, 0.0f);
+            GL11.glRotatef(-50.0f, 0.0f, 0.0f, 1.0f);
+            ItemRenderer.renderItemIn2D(tessellator, 0.0f, 0.0f, 1.0f, 1.0f, 256, 256, 0.0625f);
+        } finally {
+            GL11.glPopMatrix();
+        }
         GL11.glPushMatrix();
-        GL11.glScalef(scale, scale, scale);
-        scroll = (float) (Minecraft.getSystemTime() % 4873L) / 4873.0f * 8.0f;
-        GL11.glTranslatef(-scroll, 0.0f, 0.0f);
-        GL11.glRotatef(10.0f, 0.0f, 0.0f, 1.0f);
-        ItemRenderer.renderItemIn2D(tessellator, 0.0f, 0.0f, 1.0f, 1.0f, 256, 256, 0.0625f);
-        GL11.glPopMatrix();
+        try {
+            float scale = 0.125f;
+            GL11.glScalef(scale, scale, scale);
+            float scroll = (float) (Minecraft.getSystemTime() % 4873L) / 4873.0f * 8.0f;
+            GL11.glTranslatef(-scroll, 0.0f, 0.0f);
+            GL11.glRotatef(10.0f, 0.0f, 0.0f, 1.0f);
+            ItemRenderer.renderItemIn2D(tessellator, 0.0f, 0.0f, 1.0f, 1.0f, 256, 256, 0.0625f);
+        } finally {
+            GL11.glPopMatrix();
+        }
         GL11.glMatrixMode(GL11.GL_MODELVIEW);
         GL11.glDisable(GL11.GL_BLEND);
         GL11.glEnable(GL11.GL_LIGHTING);
         GL11.glDepthFunc(GL11.GL_LEQUAL);
+    }
+
+    private static void restoreRenderState(
+            int previousActiveTexture,
+            int previousClientActiveTexture,
+            int previousTexture,
+            int previousMatrixMode
+    ) {
+        GL11.glMatrixMode(GL11.GL_MODELVIEW);
+        GL11.glPopMatrix();
+        GL11.glPopAttrib();
+        GlTextureStateCompat.activate(previousActiveTexture);
+        GlTextureStateCompat.restore(previousTexture);
+        GlTextureStateCompat.activateClient(previousClientActiveTexture);
+        GL11.glMatrixMode(previousMatrixMode);
     }
 }

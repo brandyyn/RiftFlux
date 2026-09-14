@@ -12,6 +12,7 @@
  */
 package de.sanandrew.core.manpack.mod.client.particle;
 
+import com.voidsrift.riftflux.client.GlTextureStateCompat;
 import com.google.common.collect.ArrayListMultimap;
 import com.google.common.collect.Multimap;
 import cpw.mods.fml.common.eventhandler.Event;
@@ -33,6 +34,7 @@ import net.minecraft.client.renderer.texture.TextureManager;
 import net.minecraft.entity.Entity;
 import net.minecraft.util.ResourceLocation;
 import org.lwjgl.opengl.GL11;
+import org.lwjgl.opengl.GL13;
 
 @SideOnly(value=Side.CLIENT)
 public class SAPEffectRenderer {
@@ -77,6 +79,15 @@ public class SAPEffectRenderer {
     }
 
     public void renderParticles(Entity viewingEntity, float partTicks, boolean alpha) {
+        int previousActiveTexture = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
+        int previousClientActiveTexture = GL11.glGetInteger(GL13.GL_CLIENT_ACTIVE_TEXTURE);
+        int previousTexture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+        int previousMatrixMode = GL11.glGetInteger(GL11.GL_MATRIX_MODE);
+        GlTextureStateCompat.activate(OpenGlHelper.defaultTexUnit);
+        GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
+        GL11.glMatrixMode(GL11.GL_MODELVIEW);
+        GL11.glPushMatrix();
+        try {
         float rotX = ActiveRenderInfo.rotationX;
         float rotZ = ActiveRenderInfo.rotationZ;
         float rotYZ = ActiveRenderInfo.rotationYZ;
@@ -114,6 +125,15 @@ public class SAPEffectRenderer {
             SAPUtils.EVENT_BUS.post((Event)new SAPFxLayerRenderEvent.Post(layerId));
             if (!layerData.getValue1()) continue;
             GL11.glDisable((int)3042);
+        }
+        } finally {
+            GL11.glMatrixMode(GL11.GL_MODELVIEW);
+            GL11.glPopMatrix();
+            GL11.glPopAttrib();
+            GlTextureStateCompat.activate(previousActiveTexture);
+            GlTextureStateCompat.restore(previousTexture);
+            GlTextureStateCompat.activateClient(previousClientActiveTexture);
+            GL11.glMatrixMode(previousMatrixMode);
         }
     }
 

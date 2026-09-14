@@ -1,6 +1,9 @@
 package net.nmccoy.legendgear.legacy.render;
 
+import com.voidsrift.riftflux.client.GlTextureStateCompat;
+import net.minecraft.client.renderer.OpenGlHelper;
 import org.lwjgl.opengl.GL11;
+import org.lwjgl.opengl.GL13;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.ItemRenderer;
@@ -31,8 +34,16 @@ public class TileEntityPedestalRender extends TileEntitySpecialRenderer {
 		TileEntityPedestal tep = (TileEntityPedestal)var1;
 		if(tep.contents != null)
 		{
+			int previousActiveTexture = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
+			int previousClientActiveTexture = GL11.glGetInteger(GL13.GL_CLIENT_ACTIVE_TEXTURE);
+			int previousTexture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+			int previousMatrixMode = GL11.glGetInteger(GL11.GL_MATRIX_MODE);
+			GlTextureStateCompat.activate(OpenGlHelper.defaultTexUnit);
+			GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
+			GL11.glMatrixMode(GL11.GL_MODELVIEW);
 			GL11.glPushMatrix();
-	        GL11.glTranslatef((float)var2+0.5f, (float)var4+0.9f, (float)var6+0.5f);
+			try {
+		        GL11.glTranslatef((float)var2+0.5f, (float)var4+0.9f, (float)var6+0.5f);
 	       
 	        float yaw = 0;
 	        if((tep.getBlockMetadata() & 2) == 0) yaw = 90;
@@ -50,7 +61,6 @@ public class TileEntityPedestalRender extends TileEntitySpecialRenderer {
 				icon = tep.contents.getIconIndex();
 			}
 			if (icon == null) {
-				GL11.glPopMatrix();
 				return;
 			}
 
@@ -79,22 +89,36 @@ public class TileEntityPedestalRender extends TileEntitySpecialRenderer {
                 float var16 = (float)(now % 3000L) / 3000.0F * 8.0F;
                 GL11.glTranslatef(var16, 0.0F, 0.0F);
                 GL11.glRotatef(-50.0F, 0.0F, 0.0F, 1.0F);
-                ItemRenderer.renderItemIn2D(Tessellator.instance, 0.0F, 0.0F, 1.0F, 1.0F, 256, 256, 0.0625F);
-                GL11.glPopMatrix();
+                try {
+                    ItemRenderer.renderItemIn2D(Tessellator.instance, 0.0F, 0.0F, 1.0F, 1.0F, 256, 256, 0.0625F);
+                } finally {
+                    GL11.glPopMatrix();
+                }
                 GL11.glPushMatrix();
                 GL11.glScalef(var15, var15, var15);
                 var16 = (float)(now % 4873L) / 4873.0F * 8.0F;
                 GL11.glTranslatef(-var16, 0.0F, 0.0F);
                 GL11.glRotatef(10.0F, 0.0F, 0.0F, 1.0F);
-                ItemRenderer.renderItemIn2D(Tessellator.instance, 0.0F, 0.0F, 1.0F, 1.0F, 256, 256, 0.0625F);
-                GL11.glPopMatrix();
+                try {
+                    ItemRenderer.renderItemIn2D(Tessellator.instance, 0.0F, 0.0F, 1.0F, 1.0F, 256, 256, 0.0625F);
+                } finally {
+                    GL11.glPopMatrix();
+                }
                 GL11.glMatrixMode(GL11.GL_MODELVIEW);
                 GL11.glDisable(GL11.GL_BLEND);
                 GL11.glEnable(GL11.GL_LIGHTING);
                 GL11.glDepthFunc(GL11.GL_LEQUAL);
             }
 	        
-	        GL11.glPopMatrix();
+			} finally {
+				GL11.glMatrixMode(GL11.GL_MODELVIEW);
+				GL11.glPopMatrix();
+				GL11.glPopAttrib();
+				GlTextureStateCompat.activate(previousActiveTexture);
+				GlTextureStateCompat.restore(previousTexture);
+				GlTextureStateCompat.activateClient(previousClientActiveTexture);
+				GL11.glMatrixMode(previousMatrixMode);
+			}
 		}
 		
 	}

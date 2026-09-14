@@ -17,6 +17,7 @@ import com.voidsrift.riftflux.vortex.item.ItemStarmetalHoe;
 import com.voidsrift.riftflux.vortex.item.ItemStarmetalPickaxe;
 import com.voidsrift.riftflux.vortex.item.ItemStarmetalSpade;
 import com.voidsrift.riftflux.vortex.item.ItemStarmetalSword;
+import com.voidsrift.riftflux.vortex.item.ModItems;
 
 /** Common registration and stack checks for Star Sparkle. */
 public final class StarSparkleContent {
@@ -68,6 +69,16 @@ public final class StarSparkleContent {
     }
 
     public static boolean isInnateStarmetalTool(Item item) {
+        // Check the registered instances first.  This is the authoritative item
+        // identity and still works if another item implementation subclasses or
+        // wraps one of the Starmetal tool classes.
+        if (item == ModItems.starmetalSword
+                || item == ModItems.starmetalShovel
+                || item == ModItems.starmetalPickaxe
+                || item == ModItems.starmetalAxe
+                || item == ModItems.starmetalHoe) {
+            return true;
+        }
         return item instanceof ItemStarmetalSword
                 || item instanceof ItemStarmetalSpade
                 || item instanceof ItemStarmetalPickaxe

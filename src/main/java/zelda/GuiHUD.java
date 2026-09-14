@@ -142,7 +142,7 @@ extends Gui {
             int top = height - left_height;
             left_height += healthRows * rowHeight;
             int regen = -1;
-            if (this.mc.thePlayer.isPotionActive(Potion.regeneration)) {
+            if (Config.REGENERATION_HEART_SHAKE_ENABLED && this.mc.thePlayer.isPotionActive(Potion.regeneration)) {
                 regen = compactHearts
                         ? this.getCompactRegenerationHeartIndex(health)
                         : this.mc.ingameGUI.getUpdateCounter() % 25;
@@ -178,7 +178,7 @@ extends Gui {
                     int row = MathHelper.ceiling_float_int((float)((float)(i + 1) / 10.0f)) - 1;
                     int x = left + i % 10 * 8;
                     int y = top - row * rowHeight;
-                    if (health <= 4) {
+                    if (Config.LOW_HEALTH_HEART_SHAKE_ENABLED && health <= 4) {
                         y += this.rand.nextInt(2);
                     }
                     if (i == regen) {
@@ -247,7 +247,7 @@ extends Gui {
             int row,
             int overlayRows
     ) {
-        int jitter = health <= 4 ? this.rand.nextInt(2) : 0;
+        int jitter = Config.LOW_HEALTH_HEART_SHAKE_ENABLED && health <= 4 ? this.rand.nextInt(2) : 0;
         int rows = Math.max(1, overlayRows);
         int normalRows = Math.max(1, Math.min(rows,
                 MathHelper.ceiling_float_int((float)baseHearts / 10.0f)));

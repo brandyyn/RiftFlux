@@ -24,7 +24,9 @@ public enum ConfigBiomeGroup {
     INN(BiomeGenBase.plains),
     JUNGLE_VALLEY(BiomeGenBase.jungle, BiomeGenBase.jungleHills),
     SHROOM_CAVE(BiomeGenBase.swampland),
-    YETI_DEN(BiomeGenBase.iceMountains, BiomeGenBase.icePlains.createMutation()),
+    // Vanilla creates the Ice Plains mutation during BiomeGenBase initialization;
+    // resolve its existing ID instead of constructing a second biome at that ID.
+    YETI_DEN(BiomeGenBase.iceMountains, BiomeGenBase.getBiome(BiomeGenBase.icePlains.biomeID + 128)),
     SPIDER_DEN(BiomeGenBase.roofedForest),
     DWARVEN_CAVE(BiomeGenBase.extremeHills, BiomeGenBase.extremeHillsPlus),
     APACHE_VILLAGE(BiomeGenBase.mesaPlateau, BiomeGenBase.mesaPlateau_F),

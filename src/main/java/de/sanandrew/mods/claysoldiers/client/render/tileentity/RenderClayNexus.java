@@ -18,6 +18,7 @@ import de.sanandrew.mods.claysoldiers.util.RegistryItems;
 import de.sanandrew.mods.claysoldiers.util.soldier.upgrade.ASoldierUpgrade;
 import de.sanandrew.mods.claysoldiers.util.soldier.upgrade.IThrowableUpgrade;
 import de.sanandrew.mods.claysoldiers.util.soldier.upgrade.SoldierUpgrades;
+import com.voidsrift.riftflux.client.GlTextureStateCompat;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.OpenGlHelper;
 import net.minecraft.client.renderer.Tessellator;
@@ -26,6 +27,7 @@ import net.minecraft.client.renderer.tileentity.TileEntitySpecialRenderer;
 import net.minecraft.item.ItemStack;
 import net.minecraft.tileentity.TileEntity;
 import org.lwjgl.opengl.GL11;
+import org.lwjgl.opengl.GL13;
 
 @SideOnly(value=Side.CLIENT)
 public class RenderClayNexus
@@ -36,24 +38,47 @@ extends TileEntitySpecialRenderer {
     public void renderTileEntityAt(TileEntity tileEntity, double x, double y, double z, float partTicks) {
         ItemStack heldItem;
         TileEntityClayNexus nexus = (TileEntityClayNexus)tileEntity;
+        int previousActiveTexture = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
+        int previousClientActiveTexture = GL11.glGetInteger(GL13.GL_CLIENT_ACTIVE_TEXTURE);
+        int previousTexture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+        int previousMatrixMode = GL11.glGetInteger(GL11.GL_MATRIX_MODE);
+        float previousBrightnessX = OpenGlHelper.lastBrightnessX;
+        float previousBrightnessY = OpenGlHelper.lastBrightnessY;
+        GlTextureStateCompat.activate(OpenGlHelper.defaultTexUnit);
+        GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
+        GL11.glMatrixMode(GL11.GL_MODELVIEW);
         GL11.glPushMatrix();
-        GL11.glTranslatef((float)((float)x + 0.5f), (float)((float)y + 1.5f), (float)((float)z + 0.5f));
-        GL11.glRotatef((float)180.0f, (float)1.0f, (float)0.0f, (float)0.0f);
-        this.bindTexture(Textures.NEXUS_TEXTURE);
-        this.nexusModel.renderTileEntity();
-        this.renderGlowmap(nexus);
-        ItemStack soldierStack = nexus.getStackInSlot(0);
-        if (soldierStack != null) {
-            RenderClayNexus.renderSoldierItem(nexus, soldierStack, partTicks);
+        try {
+            GL11.glTranslatef((float)((float)x + 0.5f), (float)((float)y + 1.5f), (float)((float)z + 0.5f));
+            GL11.glRotatef((float)180.0f, (float)1.0f, (float)0.0f, (float)0.0f);
+            this.bindTexture(Textures.NEXUS_TEXTURE);
+            this.nexusModel.renderTileEntity();
+            this.renderGlowmap(nexus);
+            ItemStack soldierStack = nexus.getStackInSlot(0);
+            if (soldierStack != null) {
+                RenderClayNexus.renderSoldierItem(nexus, soldierStack, partTicks);
+            }
+            ItemStack throwableStack = nexus.getStackInSlot(1);
+            if (throwableStack != null) {
+                RenderClayNexus.renderThrowableItem(nexus, throwableStack, partTicks);
+            }
+            if ((heldItem = Minecraft.getMinecraft().thePlayer.getCurrentEquippedItem()) != null && heldItem.getItem() == RegistryItems.statDisplay) {
+                RenderClayNexus.renderHealth(nexus);
+            }
+        } finally {
+            OpenGlHelper.setLightmapTextureCoords(
+                    OpenGlHelper.lightmapTexUnit,
+                    previousBrightnessX,
+                    previousBrightnessY
+            );
+            GL11.glMatrixMode(GL11.GL_MODELVIEW);
+            GL11.glPopMatrix();
+            GL11.glPopAttrib();
+            GlTextureStateCompat.activateClient(previousClientActiveTexture);
+            GlTextureStateCompat.activate(previousActiveTexture);
+            GlTextureStateCompat.restore(previousTexture);
+            GL11.glMatrixMode(previousMatrixMode);
         }
-        ItemStack throwableStack = nexus.getStackInSlot(1);
-        if (throwableStack != null) {
-            RenderClayNexus.renderThrowableItem(nexus, throwableStack, partTicks);
-        }
-        if ((heldItem = Minecraft.getMinecraft().thePlayer.getCurrentEquippedItem()) != null && heldItem.getItem() == RegistryItems.statDisplay) {
-            RenderClayNexus.renderHealth(nexus);
-        }
-        GL11.glPopMatrix();
     }
 
     private void renderGlowmap(TileEntityClayNexus nexus) {

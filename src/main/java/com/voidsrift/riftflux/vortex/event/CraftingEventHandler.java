@@ -39,9 +39,13 @@ public class CraftingEventHandler {
    public void onAnvilUpdate(AnvilUpdateEvent event) {
       ItemStack leftInput = event.left;
       ItemStack rightInput = event.right;
-      // Apply Quark Glint Runes to any item via anvil. (Original OA limited this to enchanted
-      // items, but RiftFlux expects it to work for any item.)
+      // Apply Quark Glint Runes via anvil. Config can require an existing enchantment.
       if (leftInput != null && rightInput != null && rightInput.getItem() == ModItems.glintRune) {
+         if (!com.voidsrift.riftflux.ModConfig.glintRuneOnUnenchantedItems
+               && !EnchantHelper.hasAnyEnchantments(leftInput)) {
+            event.setCanceled(true);
+            return;
+         }
          ItemStack output = leftInput.copy();
          if (output.getTagCompound() == null) {
             output.setTagCompound(new net.minecraft.nbt.NBTTagCompound());

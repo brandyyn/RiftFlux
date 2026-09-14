@@ -15,6 +15,12 @@ import org.objectweb.asm.tree.*;
 import java.io.File;
 
 public class BasicTransformer implements IClassTransformer {
+    private static final String LITELOADER_CLASS_TRANSFORMER =
+            "com.mumfrey.liteloader.transformers.ClassTransformer";
+    private static final String OBJECTWEB_CLASS_WRITER = "org/objectweb/asm/ClassWriter";
+    private static final String RIFTFLUX_SAFE_CLASS_WRITER =
+            "com/voidsrift/riftflux/core/BasicTransformer$SafeClassWriter";
+
 
     public static final Logger LOG = LogManager.getLogger("RiftCore");
 
@@ -25,6 +31,11 @@ public class BasicTransformer implements IClassTransformer {
         if (basicClass == null) {
             return null;
         }
+
+        if (LITELOADER_CLASS_TRANSFORMER.equals(transformedName)) {
+            return patchLiteLoaderClassWriter(basicClass);
+        }
+
         ensureConfigLoaded();
         byte[] transformed = basicClass;
         if (ModConfig.disableFalseCrashImprover
@@ -48,6 +59,47 @@ public class BasicTransformer implements IClassTransformer {
         if(transformedName.equals("Reika.DragonAPI.Auxiliary.DragonAPIEventWatcher"))
             transformed = transformDragonAPI(transformedName, transformed);
         return transformed;
+    }
+
+    /**
+     * LiteLoader's event transformer uses ClassWriter.COMPUTE_FRAMES. Its default
+     * common-superclass lookup can recursively load a class while that same class
+     * is being transformed, which produces ClassCircularityError. Keep LiteLoader
+     * intact, but make its writer use the safe lookup already used by RiftFlux.
+     */
+    private static byte[] patchLiteLoaderClassWriter(byte[] classBytes) {
+        ClassNode classNode = new ClassNode();
+        new ClassReader(classBytes).accept(classNode, 0);
+
+        boolean modified = false;
+        for (MethodNode method : classNode.methods) {
+            for (AbstractInsnNode instruction : method.instructions.toArray()) {
+                if (instruction.getOpcode() == Opcodes.NEW && instruction instanceof TypeInsnNode) {
+                    TypeInsnNode typeInstruction = (TypeInsnNode) instruction;
+                    if (OBJECTWEB_CLASS_WRITER.equals(typeInstruction.desc)) {
+                        typeInstruction.desc = RIFTFLUX_SAFE_CLASS_WRITER;
+                        modified = true;
+                    }
+                } else if (instruction.getOpcode() == Opcodes.INVOKESPECIAL
+                        && instruction instanceof MethodInsnNode) {
+                    MethodInsnNode methodInstruction = (MethodInsnNode) instruction;
+                    if (OBJECTWEB_CLASS_WRITER.equals(methodInstruction.owner)
+                            && "<init>".equals(methodInstruction.name)) {
+                        methodInstruction.owner = RIFTFLUX_SAFE_CLASS_WRITER;
+                        modified = true;
+                    }
+                }
+            }
+        }
+
+        if (!modified) {
+            return classBytes;
+        }
+
+        ClassWriter writer = new ClassWriter(0);
+        classNode.accept(writer);
+        LOG.info("Patched LiteLoader ClassTransformer to use RiftFlux SafeClassWriter");
+        return writer.toByteArray();
     }
 
     private static void ensureConfigLoaded() {
@@ -211,9 +263,13 @@ public class BasicTransformer implements IClassTransformer {
      * DragonAPI classes can reference optional mod APIs (for example Mystcraft). When those APIs are absent,
      * ASM frame recomputation can throw while resolving common supertypes. Fall back to Object in that case.
      */
-    private static final class SafeClassWriter extends ClassWriter {
-        private SafeClassWriter(int flags) {
+    public static final class SafeClassWriter extends ClassWriter {
+        public SafeClassWriter(int flags) {
             super(flags);
+        }
+
+        public SafeClassWriter(ClassReader classReader, int flags) {
+            super(classReader, flags);
         }
 
         @Override

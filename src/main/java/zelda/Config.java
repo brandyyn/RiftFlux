@@ -5,6 +5,8 @@ import com.voidsrift.riftflux.ModConfig;
 public class Config {
     public static boolean HEARTS_ENABLED = true;
     public static boolean HEART_COLOR_TIERS_ENABLED = true;
+    public static boolean REGENERATION_HEART_SHAKE_ENABLED = false;
+    public static boolean LOW_HEALTH_HEART_SHAKE_ENABLED = true;
     public static int HEART_COLOR_OVERLAY_ROWS = 2;
     public static int[] HEART_COLOR_TIER_THRESHOLDS = new int[]{0};
     public static int[] HEART_COLOR_TIER_COLORS = new int[]{0xFFFFFF};
@@ -23,6 +25,8 @@ public class Config {
     public static void syncFromModConfig() {
         HEARTS_ENABLED = ModConfig.zeldaHeartsEnabled;
         HEART_COLOR_TIERS_ENABLED = ModConfig.zeldaHeartColorTiersEnabled;
+        REGENERATION_HEART_SHAKE_ENABLED = ModConfig.zeldaHeartRegenerationShakeEnabled;
+        LOW_HEALTH_HEART_SHAKE_ENABLED = ModConfig.zeldaHeartLowHealthShakeEnabled;
         HEART_COLOR_OVERLAY_ROWS = Math.max(1, ModConfig.zeldaHeartColorOverlayRows);
         HEART_COLOR_TIER_THRESHOLDS = ModConfig.zeldaHeartColorTierThresholds != null
                 ? ModConfig.zeldaHeartColorTierThresholds.clone()

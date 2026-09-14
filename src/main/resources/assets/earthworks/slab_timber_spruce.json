@@ -5,7 +5,7 @@
     "textures": {
       "bottom": "minecraft:blocks/log_spruce_top",
       "top": "minecraft:blocks/log_spruce_top",
-      "side": "earthworks:blocks/timber_spruce"
+      "side": "minecraft:blocks/log_spruce"
     },
     "transform": "forge:default-block"
   },

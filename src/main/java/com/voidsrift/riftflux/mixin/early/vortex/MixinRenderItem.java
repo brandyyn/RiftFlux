@@ -96,9 +96,9 @@ public abstract class MixinRenderItem {
                doSubtractGuiStack = true;
                break;
             case 16:
-               customColorsDroppedStack[0] = 0.0F;
-               customColorsDroppedStack[1] = 0.0F;
-               customColorsDroppedStack[2] = 0.0F;
+               customColorsGuiStack[0] = 0.0F;
+               customColorsGuiStack[1] = 0.0F;
+               customColorsGuiStack[2] = 0.0F;
                doNullGuiStack = true;
             }
          }
@@ -242,8 +242,7 @@ public abstract class MixinRenderItem {
 )
    )
    public void onRenderItemIn2D(Tessellator p_78439_0_, float p_78439_1_, float p_78439_2_, float p_78439_3_, float p_78439_4_, int p_78439_5_, int p_78439_6_, float p_78439_7_) {
-      if (hasCustomGlintDroppedStack) {
-         if (!doNullDroppedStack) {
+      if (hasCustomGlintDroppedStack && !doNullDroppedStack) {
             GL11.glPushAttrib(GL11.GL_COLOR_BUFFER_BIT | GL11.GL_CURRENT_BIT);
             try {
                beginCustomGlintPass(doSubtractDroppedStack);
@@ -253,7 +252,6 @@ public abstract class MixinRenderItem {
                endCustomGlintPass(doSubtractDroppedStack);
                GL11.glPopAttrib();
             }
-         }
       } else {
          ItemRenderer.renderItemIn2D(p_78439_0_, p_78439_1_, p_78439_2_, p_78439_3_, p_78439_4_, p_78439_5_, p_78439_6_, p_78439_7_);
       }

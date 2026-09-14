@@ -3,6 +3,7 @@ package gravestone.renderer.item;
 import com.voidsrift.riftflux.client.pets.GhostPetRenderer;
 import com.voidsrift.riftflux.client.pets.PetPreviewRenderHelper;
 import com.voidsrift.riftflux.pets.GhostPetState;
+import com.voidsrift.riftflux.client.GlTextureStateCompat;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.common.network.FMLNetworkEvent;
 import gravestone.core.GSItem;
@@ -10,6 +11,7 @@ import gravestone.item.corpse.CorpseHelper;
 import java.util.Map;
 import java.util.WeakHashMap;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.OpenGlHelper;
 import net.minecraft.client.renderer.entity.RenderManager;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityList;
@@ -20,6 +22,7 @@ import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.world.World;
 import net.minecraftforge.client.IItemRenderer;
 import org.lwjgl.opengl.GL11;
+import org.lwjgl.opengl.GL13;
 
 public class ItemGSCorpseRenderer implements IItemRenderer {
    private static final Map<NBTTagCompound, CorpsePreview> PREVIEWS =
@@ -61,8 +64,16 @@ public class ItemGSCorpseRenderer implements IItemRenderer {
       setPreviewRotation(entity, type == ItemRenderType.EQUIPPED_FIRST_PERSON ? 180.0F : 0.0F);
 
       float scale = PetPreviewRenderHelper.getNormalizedWorldScale(entity);
+      int previousActiveTexture = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
+      int previousClientActiveTexture = GL11.glGetInteger(GL13.GL_CLIENT_ACTIVE_TEXTURE);
+      int previousTexture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+      int previousMatrixMode = GL11.glGetInteger(GL11.GL_MATRIX_MODE);
+      float previousBrightnessX = OpenGlHelper.lastBrightnessX;
+      float previousBrightnessY = OpenGlHelper.lastBrightnessY;
+      GlTextureStateCompat.activate(OpenGlHelper.defaultTexUnit);
+      GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
+      GL11.glMatrixMode(GL11.GL_MODELVIEW);
       GL11.glPushMatrix();
-      GL11.glPushAttrib(GL11.GL_DEPTH_BUFFER_BIT | GL11.GL_ENABLE_BIT);
       GhostPetRenderer.beginDepthWritingPreview();
       try {
          GL11.glEnable(GL11.GL_DEPTH_TEST);
@@ -76,8 +87,15 @@ public class ItemGSCorpseRenderer implements IItemRenderer {
          RenderManager.instance.renderEntityWithPosYaw(entity, 0.0D, 0.0D, 0.0D, 0.0F, 0.0F);
       } finally {
          GhostPetRenderer.endDepthWritingPreview();
-         GL11.glPopAttrib();
+         OpenGlHelper.setLightmapTextureCoords(
+               OpenGlHelper.lightmapTexUnit, previousBrightnessX, previousBrightnessY);
+         GL11.glMatrixMode(GL11.GL_MODELVIEW);
          GL11.glPopMatrix();
+         GL11.glPopAttrib();
+         GlTextureStateCompat.activate(previousActiveTexture);
+         GlTextureStateCompat.restore(previousTexture);
+         GlTextureStateCompat.activateClient(previousClientActiveTexture);
+         GL11.glMatrixMode(previousMatrixMode);
       }
    }
 

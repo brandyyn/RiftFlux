@@ -118,8 +118,7 @@ public abstract class MixinRendererLivingEntity {
 )
    )
    private void onRender(ModelBase modelBase, Entity p_78088_1_, float p_78088_2_, float p_78088_3_, float p_78088_4_, float p_78088_5_, float p_78088_6_, float p_78088_7_) {
-      if (hasCustomGlint) {
-         if (!doNull) {
+      if (hasCustomGlint && !doNull) {
             GL11.glPushAttrib(GL11.GL_COLOR_BUFFER_BIT | GL11.GL_CURRENT_BIT);
             try {
                if (doSubtract) {
@@ -134,7 +133,6 @@ public abstract class MixinRendererLivingEntity {
                }
                GL11.glPopAttrib();
             }
-         }
       } else {
          modelBase.render(p_78088_1_, p_78088_2_, p_78088_3_, p_78088_4_, p_78088_5_, p_78088_6_, p_78088_7_);
       }

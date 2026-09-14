@@ -19,6 +19,7 @@ import gravestone.models.block.graves.ModelSwordGrave;
 import gravestone.models.block.graves.ModelVerticalPlateGraveStone;
 import gravestone.renderer.GSGlintAnimation;
 import gravestone.tileentity.TileEntityGSGraveStone;
+import com.voidsrift.riftflux.client.GlTextureStateCompat;
 import com.voidsrift.riftflux.vortex.lib.helper.EnchantHelper;
 import com.voidsrift.riftflux.placeditem.VanillaToolRenderContext;
 import java.util.Map;
@@ -53,6 +54,7 @@ import net.minecraftforge.client.MinecraftForgeClient;
 import org.apache.logging.log4j.Level;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL14;
+import org.lwjgl.opengl.GL13;
 
 @SideOnly(Side.CLIENT)
 public class TileEntityGSGraveStoneRenderer extends TileEntityGSRenderer {
@@ -174,27 +176,37 @@ public class TileEntityGSGraveStoneRenderer extends TileEntityGSRenderer {
       GL11.glScalef(1.5F, -1.5F, -1.5F);
       GL11.glRotatef(135.0F, 0.0F, 0.0F, 1.0F);
 
+      int previousActiveTexture = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
+      int previousTexture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+      int previousMatrixMode = GL11.glGetInteger(GL11.GL_MATRIX_MODE);
       GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
-      GL11.glEnable(GL11.GL_TEXTURE_2D);
-      GL11.glEnable(GL11.GL_ALPHA_TEST);
-      GL11.glEnable(GL11.GL_DEPTH_TEST);
-      GL11.glDepthMask(true);
-      GL11.glDepthFunc(GL11.GL_LEQUAL);
-      GL11.glDisable(GL11.GL_BLEND);
-      GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
-      // Sword icons are thin, two-sided sprites. Fixed GUI lights make one face bright and
-      // the opposite face dark regardless of the grave's world lighting. The lightmap still
-      // supplies the local block/sky brightness while disabling directional GL lights keeps
-      // both faces equally lit and also makes inventory rendering independent of GUI state.
-      GL11.glDisable(GL11.GL_LIGHTING);
+      try {
+         GL11.glEnable(GL11.GL_TEXTURE_2D);
+         GL11.glEnable(GL11.GL_ALPHA_TEST);
+         GL11.glEnable(GL11.GL_DEPTH_TEST);
+         GL11.glDepthMask(true);
+         GL11.glDepthFunc(GL11.GL_LEQUAL);
+         GL11.glDisable(GL11.GL_BLEND);
+         GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
+         // Sword icons are thin, two-sided sprites. Fixed GUI lights make one face bright and
+         // the opposite face dark regardless of the grave's world lighting. The lightmap still
+         // supplies the local block/sky brightness while disabling directional GL lights keeps
+         // both faces equally lit and also makes inventory rendering independent of GUI state.
+         GL11.glDisable(GL11.GL_LIGHTING);
 
-      IItemRenderer customRenderer = MinecraftForgeClient.getItemRenderer(renderSword, IItemRenderer.ItemRenderType.ENTITY);
-      if (renderSword.isItemEnchanted() && customRenderer == null) {
-         this.renderVanillaEnchantedSword(renderSword);
-      } else {
-         this.renderSwordEntity(renderWorld, renderSword);
+         IItemRenderer customRenderer = MinecraftForgeClient.getItemRenderer(renderSword, IItemRenderer.ItemRenderType.ENTITY);
+         if (renderSword.isItemEnchanted() && customRenderer == null) {
+            this.renderVanillaEnchantedSword(renderSword);
+         } else {
+            this.renderSwordEntity(renderWorld, renderSword);
+         }
+      } finally {
+         GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
+         GL11.glPopAttrib();
+         GlTextureStateCompat.activate(previousActiveTexture);
+         GlTextureStateCompat.restore(previousTexture);
+         GL11.glMatrixMode(previousMatrixMode);
       }
-      GL11.glPopAttrib();
    }
 
    private void renderVanillaEnchantedSword(ItemStack sword) {

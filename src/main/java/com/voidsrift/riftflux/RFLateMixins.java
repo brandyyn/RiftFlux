@@ -43,7 +43,7 @@ public class RFLateMixins implements ILateMixinLoader {
                     mixins.add("late.geostrata.MixinGeoEvents_DisableArcticSpiresAirOverlay");
                 }
                 mixins.add("late.geostrata.MixinDecoGenRenderer_CrystalSpikeWater");
-                mixins.add("late.geostrata.MixinBlockCreepvine_PhotoModeCutoutPass");
+                mixins.add("late.geostrata.MixinBlockCreepvine_VanillaCutoutPass");
                 mixins.add("late.geostrata.MixinGeoClient_DecoGenItemRenderer");
                 mixins.add("late.geostrata.MixinBlockDecoGen_ParticleIcons");
             }
@@ -97,6 +97,7 @@ public class RFLateMixins implements ILateMixinLoader {
         }
 
         if (loadedMods.contains("netherlicious")) {
+            mixins.add("late.netherlicious.MixinNetherliciousBush_AnySupport");
             mixins.add("late.netherlicious.MixinNetherWorldProvider_CustomHeight");
             mixins.add("late.netherlicious.MixinMaxHeightNetherChunkProvider_CustomHeight");
         }

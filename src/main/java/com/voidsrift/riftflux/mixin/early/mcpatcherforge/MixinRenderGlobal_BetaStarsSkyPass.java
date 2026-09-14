@@ -81,21 +81,24 @@ public abstract class MixinRenderGlobal_BetaStarsSkyPass {
             return;
         }
 
-        GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_CURRENT_BIT | GL11.GL_DEPTH_BUFFER_BIT);
-        GL11.glDisable(GL11.GL_TEXTURE_2D);
-        GL11.glEnable(GL11.GL_BLEND);
-        GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
-        GL11.glDepthMask(false);
-        GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
+        GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_COLOR_BUFFER_BIT
+                | GL11.GL_CURRENT_BIT | GL11.GL_DEPTH_BUFFER_BIT);
         GL11.glPushMatrix();
-        if (!ModConfig.betaStarsSpinWithSunMoon) {
-            BetaStarsRenderHelper.undoSunMoonRotation(partialTicks);
+        try {
+            GL11.glDisable(GL11.GL_TEXTURE_2D);
+            GL11.glEnable(GL11.GL_BLEND);
+            GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+            GL11.glDepthMask(false);
+            GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
+            if (!ModConfig.betaStarsSpinWithSunMoon) {
+                BetaStarsRenderHelper.undoSunMoonRotation(partialTicks);
+            }
+            BetaStarsRenderHelper.renderBetaStars(starCount, starBrightness, partialTicks);
+            BetaStarsRenderHelper.markRenderedThisSkyPass();
+        } finally {
+            GL11.glPopMatrix();
+            GL11.glPopAttrib();
         }
-        BetaStarsRenderHelper.renderBetaStars(starCount, starBrightness, partialTicks);
-        GL11.glPopMatrix();
-        BetaStarsRenderHelper.markRenderedThisSkyPass();
-        GL11.glDepthMask(true);
-        GL11.glPopAttrib();
     }
 
     @Inject(method = "renderSky(F)V", at = @At("RETURN"))
@@ -125,20 +128,23 @@ public abstract class MixinRenderGlobal_BetaStarsSkyPass {
             return;
         }
 
-        GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_CURRENT_BIT | GL11.GL_DEPTH_BUFFER_BIT);
-        GL11.glDisable(GL11.GL_TEXTURE_2D);
-        GL11.glEnable(GL11.GL_BLEND);
-        GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
-        GL11.glDepthMask(false);
-        GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
+        GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_COLOR_BUFFER_BIT
+                | GL11.GL_CURRENT_BIT | GL11.GL_DEPTH_BUFFER_BIT);
         GL11.glPushMatrix();
-        if (ModConfig.betaStarsSpinWithSunMoon) {
-            BetaStarsRenderHelper.applySunMoonRotation(partialTicks);
+        try {
+            GL11.glDisable(GL11.GL_TEXTURE_2D);
+            GL11.glEnable(GL11.GL_BLEND);
+            GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+            GL11.glDepthMask(false);
+            GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
+            if (ModConfig.betaStarsSpinWithSunMoon) {
+                BetaStarsRenderHelper.applySunMoonRotation(partialTicks);
+            }
+            BetaStarsRenderHelper.renderBetaStars(starCount, starBrightness, partialTicks);
+            BetaStarsRenderHelper.markRenderedThisSkyPass();
+        } finally {
+            GL11.glPopMatrix();
+            GL11.glPopAttrib();
         }
-        BetaStarsRenderHelper.renderBetaStars(starCount, starBrightness, partialTicks);
-        GL11.glPopMatrix();
-        BetaStarsRenderHelper.markRenderedThisSkyPass();
-        GL11.glDepthMask(true);
-        GL11.glPopAttrib();
     }
 }

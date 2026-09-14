@@ -15,6 +15,8 @@ import java.util.List;
  */
 public final class BaubleSlotRegistry {
     private static final String UNKNOWN = "unknown";
+    // Registered names are only the type vocabulary. Native slot assignments
+    // belong to Baubles and its addons; do not seed or remove them here.
     private static final List<String> REGISTERED_TYPES = new ArrayList<String>(Arrays.asList(
             UNKNOWN, "ring", "amulet", "belt", "universal", "head", "body", "charm",
             "cape", "shield", "quiver", "gauntlet", "earring", "wings",
@@ -23,7 +25,7 @@ public final class BaubleSlotRegistry {
     private static final List<String> ASSIGNED_SLOTS = new ArrayList<String>();
 
     static {
-        // Preserve Baubles Expanded's built-in vanilla assignments. Custom
+        // Preserve only Baubles Expanded's built-in assignments. Custom
         // types are appended after these slots during pre-initialization.
         ASSIGNED_SLOTS.add("amulet");
         ASSIGNED_SLOTS.add("ring");

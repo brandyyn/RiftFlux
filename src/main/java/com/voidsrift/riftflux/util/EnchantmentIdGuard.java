@@ -6,10 +6,20 @@ public final class EnchantmentIdGuard {
     private EnchantmentIdGuard() {
     }
 
+    /**
+     * Registers a Forge crash-report field before any RiftFlux content is
+     * initialized. The normal FML logger can fail while reporting the
+     * original throwable, so the conflict text must be available directly to
+     * CrashReport as well.
+     */
+    public static void installCrashReportCallable() {
+        RegistryIdGuard.installCrashReportCallable();
+    }
+
     public static void requireFree(int id, String displayName, String configKey) {
         String conflict = describeConflict(id, displayName, configKey);
         if (conflict != null) {
-            throw new IllegalStateException(conflict);
+            throw RegistryIdGuard.conflict(conflict);
         }
     }
 
@@ -27,8 +37,8 @@ public final class EnchantmentIdGuard {
 
         return "Enchantment ID conflict for " + displayName + ": id " + id
                 + " (config: " + configKey + ") is already used by "
-                + describeEnchantment(existing) + ". Pick a free enchantment id"
-                + suggestedFreeIdSuffix() + ".";
+                + describeEnchantment(existing) + ". Enchantment table size: "
+                + Enchantment.enchantmentsList.length + ". Set the configured ID to a free value.";
     }
 
     private static String describeEnchantment(Enchantment enchantment) {
@@ -48,12 +58,4 @@ public final class EnchantmentIdGuard {
         }
     }
 
-    private static String suggestedFreeIdSuffix() {
-        for (int i = 0; i < Enchantment.enchantmentsList.length; i++) {
-            if (Enchantment.enchantmentsList[i] == null) {
-                return "; suggested free id: " + i;
-            }
-        }
-        return "";
-    }
 }

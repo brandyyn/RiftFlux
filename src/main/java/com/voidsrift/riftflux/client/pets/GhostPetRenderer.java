@@ -1,14 +1,17 @@
 package com.voidsrift.riftflux.client.pets;
 
+import com.voidsrift.riftflux.client.GlTextureStateCompat;
 import com.voidsrift.riftflux.pets.GhostPetState;
 import com.voidsrift.riftflux.vortex.lib.helper.GlintRuneColors;
 import gravestone.config.GraveStoneConfig;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import net.minecraft.client.model.ModelBase;
+import net.minecraft.client.renderer.OpenGlHelper;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLivingBase;
 import org.lwjgl.opengl.GL11;
+import org.lwjgl.opengl.GL13;
 
 public final class GhostPetRenderer {
     private static final float SHELL_SCALE = 1.10F;
@@ -43,7 +46,13 @@ public final class GhostPetRenderer {
                 headPitch,
                 scale
         ));
+        int previousActiveTexture = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
+        int previousClientActiveTexture = GL11.glGetInteger(GL13.GL_CLIENT_ACTIVE_TEXTURE);
+        int previousTexture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+        int previousMatrixMode = GL11.glGetInteger(GL11.GL_MATRIX_MODE);
+        GlTextureStateCompat.activate(OpenGlHelper.defaultTexUnit);
         GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
+        GL11.glMatrixMode(GL11.GL_MODELVIEW);
         GL11.glPushMatrix();
         EntityLivingBase living = (EntityLivingBase)entity;
         float centerY = MODEL_GROUND_Y - living.height * 0.5F;
@@ -63,14 +72,27 @@ public final class GhostPetRenderer {
                 : DEFAULT_GLOW_COLOR;
         GL11.glColor4f(glowColor[0], glowColor[1], glowColor[2], SHELL_ALPHA);
         shellCenterY = centerY;
+        int previousShellModelPartDepth = shellModelPartDepth;
+        boolean shellRenderCompleted = false;
         ++shellRenderDepth;
         try {
             model.render(entity, limbSwing, limbSwingAmount, ageInTicks, netHeadYaw, headPitch, scale);
+            shellRenderCompleted = true;
         } finally {
             --shellRenderDepth;
+            shellModelPartDepth = previousShellModelPartDepth;
+            GL11.glMatrixMode(GL11.GL_MODELVIEW);
+            GL11.glPopMatrix();
+            GL11.glPopAttrib();
+            GlTextureStateCompat.activate(previousActiveTexture);
+            GlTextureStateCompat.restore(previousTexture);
+            GlTextureStateCompat.activateClient(previousClientActiveTexture);
+            GL11.glMatrixMode(previousMatrixMode);
+            if (!shellRenderCompleted && !PENDING_INNER_RENDERS.isEmpty()
+                    && PENDING_INNER_RENDERS.peek().entity == entity) {
+                PENDING_INNER_RENDERS.pop();
+            }
         }
-        GL11.glPopMatrix();
-        GL11.glPopAttrib();
     }
 
     public static boolean hasPendingInnerRender(EntityLivingBase entity) {
@@ -94,24 +116,40 @@ public final class GhostPetRenderer {
             blue = RUNE_GLOW_COLORS[runeColor][2];
         }
 
+        int previousActiveTexture = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
+        int previousClientActiveTexture = GL11.glGetInteger(GL13.GL_CLIENT_ACTIVE_TEXTURE);
+        int previousTexture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+        int previousMatrixMode = GL11.glGetInteger(GL11.GL_MATRIX_MODE);
+        GlTextureStateCompat.activate(OpenGlHelper.defaultTexUnit);
         GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
-        GL11.glEnable(GL11.GL_TEXTURE_2D);
-        GL11.glBindTexture(GL11.GL_TEXTURE_2D, pending.textureId);
-        GL11.glEnable(GL11.GL_BLEND);
-        GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
-        GL11.glDepthMask(depthWritingPreviewDepth > 0);
-        GL11.glAlphaFunc(GL11.GL_GREATER, 1.0F / 255.0F);
-        GL11.glColor4f(red, green, blue, (float)GraveStoneConfig.ghostPetInnerOpacity);
-        pending.model.render(
-                entity,
-                pending.limbSwing,
-                pending.limbSwingAmount,
-                pending.ageInTicks,
-                pending.netHeadYaw,
-                pending.headPitch,
-                pending.scale
-        );
-        GL11.glPopAttrib();
+        GL11.glMatrixMode(GL11.GL_MODELVIEW);
+        GL11.glPushMatrix();
+        try {
+            GL11.glEnable(GL11.GL_TEXTURE_2D);
+            GlTextureStateCompat.bind(pending.textureId);
+            GL11.glEnable(GL11.GL_BLEND);
+            GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+            GL11.glDepthMask(depthWritingPreviewDepth > 0);
+            GL11.glAlphaFunc(GL11.GL_GREATER, 1.0F / 255.0F);
+            GL11.glColor4f(red, green, blue, (float)GraveStoneConfig.ghostPetInnerOpacity);
+            pending.model.render(
+                    entity,
+                    pending.limbSwing,
+                    pending.limbSwingAmount,
+                    pending.ageInTicks,
+                    pending.netHeadYaw,
+                    pending.headPitch,
+                    pending.scale
+            );
+        } finally {
+            GL11.glMatrixMode(GL11.GL_MODELVIEW);
+            GL11.glPopMatrix();
+            GL11.glPopAttrib();
+            GlTextureStateCompat.activate(previousActiveTexture);
+            GlTextureStateCompat.restore(previousTexture);
+            GlTextureStateCompat.activateClient(previousClientActiveTexture);
+            GL11.glMatrixMode(previousMatrixMode);
+        }
     }
 
     public static void beginDepthWritingPreview() {

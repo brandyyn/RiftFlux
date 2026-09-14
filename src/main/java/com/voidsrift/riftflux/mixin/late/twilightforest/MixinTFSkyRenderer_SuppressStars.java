@@ -56,19 +56,22 @@ public abstract class MixinTFSkyRenderer_SuppressStars {
         float starBrightness = 1.0F - mc.theWorld.getRainStrength(riftflux$partialTicks);
         GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_CURRENT_BIT
                 | GL11.GL_DEPTH_BUFFER_BIT | GL11.GL_COLOR_BUFFER_BIT);
-        GL11.glDisable(GL11.GL_TEXTURE_2D);
-        GL11.glEnable(GL11.GL_BLEND);
-        GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
-        GL11.glDepthMask(false);
-        GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
         GL11.glPushMatrix();
-        if (!ModConfig.betaStarsSpinWithSunMoon) {
-            GL11.glRotatef(-riftflux$getRealCelestialAngle(mc, riftflux$partialTicks) * 360.0F, 1.0F, 0.0F, 0.0F);
-            GL11.glRotatef(90.0F, 0.0F, 1.0F, 0.0F);
+        try {
+            GL11.glDisable(GL11.GL_TEXTURE_2D);
+            GL11.glEnable(GL11.GL_BLEND);
+            GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+            GL11.glDepthMask(false);
+            GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
+            if (!ModConfig.betaStarsSpinWithSunMoon) {
+                GL11.glRotatef(-riftflux$getRealCelestialAngle(mc, riftflux$partialTicks) * 360.0F, 1.0F, 0.0F, 0.0F);
+                GL11.glRotatef(90.0F, 0.0F, 1.0F, 0.0F);
+            }
+            BetaStarsRenderHelper.renderBetaStars(starCount, starBrightness, riftflux$partialTicks);
+        } finally {
+            GL11.glPopMatrix();
+            GL11.glPopAttrib();
         }
-        BetaStarsRenderHelper.renderBetaStars(starCount, starBrightness, riftflux$partialTicks);
-        GL11.glPopMatrix();
-        GL11.glPopAttrib();
         BetaStarsRenderHelper.markRenderedThisSkyPass();
     }
 

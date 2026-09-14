@@ -1,5 +1,6 @@
 package com.voidsrift.riftflux.terramine;
 
+import com.voidsrift.riftflux.client.GlTextureStateCompat;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import net.minecraft.client.Minecraft;
@@ -56,10 +57,13 @@ public class RenderTerraModelItem implements IItemRenderer {
     @Override
     public void renderItem(ItemRenderType type, ItemStack item, Object... data) {
         int previousActiveTexture = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
+        int previousClientActiveTexture = GL11.glGetInteger(GL13.GL_CLIENT_ACTIVE_TEXTURE);
         int previousMatrixMode = GL11.glGetInteger(GL11.GL_MATRIX_MODE);
         boolean rescaleNormalEnabled = GL11.glIsEnabled(GL12.GL_RESCALE_NORMAL);
-        OpenGlHelper.setActiveTexture(OpenGlHelper.defaultTexUnit);
+        GlTextureStateCompat.activate(OpenGlHelper.defaultTexUnit);
+        int previousTexture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
         boolean texture2dEnabled = GL11.glIsEnabled(GL11.GL_TEXTURE_2D);
+        GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
         GL11.glMatrixMode(GL11.GL_MODELVIEW);
         GL11.glPushMatrix();
         try {
@@ -102,13 +106,17 @@ public class RenderTerraModelItem implements IItemRenderer {
                 this.model.renderAll();
             }
         } finally {
-            OpenGlHelper.setActiveTexture(OpenGlHelper.defaultTexUnit);
+            GlTextureStateCompat.activate(OpenGlHelper.defaultTexUnit);
             setEnabled(GL11.GL_TEXTURE_2D, texture2dEnabled);
             setEnabled(GL12.GL_RESCALE_NORMAL, rescaleNormalEnabled);
             GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
             GL11.glMatrixMode(GL11.GL_MODELVIEW);
             GL11.glPopMatrix();
-            OpenGlHelper.setActiveTexture(previousActiveTexture);
+            GL11.glPopAttrib();
+            GlTextureStateCompat.activate(OpenGlHelper.defaultTexUnit);
+            GlTextureStateCompat.restore(previousTexture);
+            GlTextureStateCompat.activate(previousActiveTexture);
+            GlTextureStateCompat.activateClient(previousClientActiveTexture);
             GL11.glMatrixMode(previousMatrixMode);
         }
     }

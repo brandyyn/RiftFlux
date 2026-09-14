@@ -1,6 +1,7 @@
 package com.voidsrift.riftflux.client.sky;
 
 import com.voidsrift.riftflux.ModConfig;
+import com.voidsrift.riftflux.client.GlTextureStateCompat;
 import cpw.mods.fml.common.FMLLog;
 import cpw.mods.fml.common.eventhandler.EventPriority;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
@@ -101,22 +102,34 @@ public class FogDistanceGradientRenderer {
     }
 
     private int createTexture(int width, int height) {
+        int previousActiveTexture = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
+        int previousTexture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
         int texture = GL11.glGenTextures();
-        GL11.glBindTexture(GL11.GL_TEXTURE_2D, texture);
-        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_NEAREST);
-        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_NEAREST);
-        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S, GL12.GL_CLAMP_TO_EDGE);
-        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, GL12.GL_CLAMP_TO_EDGE);
-        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL14.GL_TEXTURE_COMPARE_MODE, GL11.GL_NONE);
-        GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL14.GL_DEPTH_COMPONENT24, width, height, 0, GL11.GL_DEPTH_COMPONENT, GL11.GL_UNSIGNED_INT, (ByteBuffer) null);
-        GL11.glBindTexture(GL11.GL_TEXTURE_2D, 0);
+        try {
+            GlTextureStateCompat.bind(texture);
+            GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_NEAREST);
+            GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_NEAREST);
+            GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S, GL12.GL_CLAMP_TO_EDGE);
+            GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, GL12.GL_CLAMP_TO_EDGE);
+            GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL14.GL_TEXTURE_COMPARE_MODE, GL11.GL_NONE);
+            GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL14.GL_DEPTH_COMPONENT24, width, height, 0, GL11.GL_DEPTH_COMPONENT, GL11.GL_UNSIGNED_INT, (ByteBuffer) null);
+        } finally {
+            GlTextureStateCompat.activate(previousActiveTexture);
+            GlTextureStateCompat.restore(previousTexture);
+        }
         return texture;
     }
 
     private void copyDepthTexture(int width, int height) {
-        GL11.glBindTexture(GL11.GL_TEXTURE_2D, depthTexture);
-        GL11.glCopyTexSubImage2D(GL11.GL_TEXTURE_2D, 0, 0, 0, 0, 0, width, height);
-        GL11.glBindTexture(GL11.GL_TEXTURE_2D, 0);
+        int previousActiveTexture = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
+        int previousTexture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+        try {
+            GlTextureStateCompat.bind(depthTexture);
+            GL11.glCopyTexSubImage2D(GL11.GL_TEXTURE_2D, 0, 0, 0, 0, 0, width, height);
+        } finally {
+            GlTextureStateCompat.activate(previousActiveTexture);
+            GlTextureStateCompat.restore(previousTexture);
+        }
     }
 
     private void renderGradient(int program, float[] baseColor, float[] farColor) {
@@ -131,61 +144,77 @@ public class FogDistanceGradientRenderer {
         float projectionFar = Math.max(FogDistanceGradientState.getProjectionFar(), fogEnd + 1.0F);
         float strength = clamp01(ModConfig.celestialFogDistanceGradientStrengthPercent / 100.0F);
 
-        GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_COLOR_BUFFER_BIT | GL11.GL_DEPTH_BUFFER_BIT | GL11.GL_TEXTURE_BIT | GL11.GL_CURRENT_BIT);
-        GL11.glDisable(GL11.GL_DEPTH_TEST);
-        GL11.glDepthMask(false);
-        GL11.glDisable(GL11.GL_ALPHA_TEST);
-        GL11.glDisable(GL11.GL_LIGHTING);
-        GL11.glDisable(GL11.GL_FOG);
-        GL11.glEnable(GL11.GL_BLEND);
-        GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+        int previousActiveTexture = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
+        int previousTexture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+        int previousMatrixMode = GL11.glGetInteger(GL11.GL_MATRIX_MODE);
+        int previousProgram = GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM);
+        boolean projectionPushed = false;
+        boolean modelviewPushed = false;
 
-        GL11.glMatrixMode(GL11.GL_PROJECTION);
-        GL11.glPushMatrix();
-        GL11.glLoadIdentity();
-        GL11.glOrtho(0.0D, 1.0D, 0.0D, 1.0D, -1.0D, 1.0D);
-        GL11.glMatrixMode(GL11.GL_MODELVIEW);
-        GL11.glPushMatrix();
-        GL11.glLoadIdentity();
+        GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_COLOR_BUFFER_BIT | GL11.GL_DEPTH_BUFFER_BIT
+                | GL11.GL_TEXTURE_BIT | GL11.GL_CURRENT_BIT);
+        try {
+            GL11.glDisable(GL11.GL_DEPTH_TEST);
+            GL11.glDepthMask(false);
+            GL11.glDisable(GL11.GL_ALPHA_TEST);
+            GL11.glDisable(GL11.GL_LIGHTING);
+            GL11.glDisable(GL11.GL_FOG);
+            GL11.glEnable(GL11.GL_BLEND);
+            GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
 
-        GL13.glActiveTexture(GL13.GL_TEXTURE0);
-        GL11.glEnable(GL11.GL_TEXTURE_2D);
-        GL11.glBindTexture(GL11.GL_TEXTURE_2D, depthTexture);
+            GL11.glMatrixMode(GL11.GL_PROJECTION);
+            GL11.glPushMatrix();
+            projectionPushed = true;
+            GL11.glLoadIdentity();
+            GL11.glOrtho(0.0D, 1.0D, 0.0D, 1.0D, -1.0D, 1.0D);
+            GL11.glMatrixMode(GL11.GL_MODELVIEW);
+            GL11.glPushMatrix();
+            modelviewPushed = true;
+            GL11.glLoadIdentity();
 
-        GL20.glUseProgram(program);
-        GL20.glUniform1i(uniformDepth, 0);
-        GL20.glUniform1f(uniformNearPlane, NEAR_PLANE);
-        GL20.glUniform1f(uniformFarPlane, projectionFar);
-        GL20.glUniform1f(uniformProjectionScaleX, FogDistanceGradientState.getProjectionScaleX());
-        GL20.glUniform1f(uniformProjectionScaleY, FogDistanceGradientState.getProjectionScaleY());
-        GL20.glUniform1f(uniformFogStart, fogStart);
-        GL20.glUniform1f(uniformFogEnd, fogEnd);
-        GL20.glUniform1f(uniformGradientStart, gradientStart);
-        GL20.glUniform1f(uniformGradientEnd, gradientEnd);
-        GL20.glUniform1f(uniformStrength, strength);
-        GL20.glUniform3f(uniformBaseColor, baseColor[0], baseColor[1], baseColor[2]);
-        GL20.glUniform3f(uniformFarColor, farColor[0], farColor[1], farColor[2]);
+            GlTextureStateCompat.activate(GL13.GL_TEXTURE0);
+            GL11.glEnable(GL11.GL_TEXTURE_2D);
+            GlTextureStateCompat.bind(depthTexture);
 
-        GL11.glBegin(GL11.GL_QUADS);
-        GL11.glTexCoord2f(0.0F, 0.0F);
-        GL11.glVertex2f(0.0F, 0.0F);
-        GL11.glTexCoord2f(1.0F, 0.0F);
-        GL11.glVertex2f(1.0F, 0.0F);
-        GL11.glTexCoord2f(1.0F, 1.0F);
-        GL11.glVertex2f(1.0F, 1.0F);
-        GL11.glTexCoord2f(0.0F, 1.0F);
-        GL11.glVertex2f(0.0F, 1.0F);
-        GL11.glEnd();
+            GL20.glUseProgram(program);
+            GL20.glUniform1i(uniformDepth, 0);
+            GL20.glUniform1f(uniformNearPlane, NEAR_PLANE);
+            GL20.glUniform1f(uniformFarPlane, projectionFar);
+            GL20.glUniform1f(uniformProjectionScaleX, FogDistanceGradientState.getProjectionScaleX());
+            GL20.glUniform1f(uniformProjectionScaleY, FogDistanceGradientState.getProjectionScaleY());
+            GL20.glUniform1f(uniformFogStart, fogStart);
+            GL20.glUniform1f(uniformFogEnd, fogEnd);
+            GL20.glUniform1f(uniformGradientStart, gradientStart);
+            GL20.glUniform1f(uniformGradientEnd, gradientEnd);
+            GL20.glUniform1f(uniformStrength, strength);
+            GL20.glUniform3f(uniformBaseColor, baseColor[0], baseColor[1], baseColor[2]);
+            GL20.glUniform3f(uniformFarColor, farColor[0], farColor[1], farColor[2]);
 
-        GL20.glUseProgram(0);
-        GL13.glActiveTexture(GL13.GL_TEXTURE0);
-        GL11.glBindTexture(GL11.GL_TEXTURE_2D, 0);
-        GL11.glPopMatrix();
-        GL11.glMatrixMode(GL11.GL_PROJECTION);
-        GL11.glPopMatrix();
-        GL11.glMatrixMode(GL11.GL_MODELVIEW);
-        GL11.glDepthMask(true);
-        GL11.glPopAttrib();
+            GL11.glBegin(GL11.GL_QUADS);
+            GL11.glTexCoord2f(0.0F, 0.0F);
+            GL11.glVertex2f(0.0F, 0.0F);
+            GL11.glTexCoord2f(1.0F, 0.0F);
+            GL11.glVertex2f(1.0F, 0.0F);
+            GL11.glTexCoord2f(1.0F, 1.0F);
+            GL11.glVertex2f(1.0F, 1.0F);
+            GL11.glTexCoord2f(0.0F, 1.0F);
+            GL11.glVertex2f(0.0F, 1.0F);
+            GL11.glEnd();
+        } finally {
+            if (modelviewPushed) {
+                GL11.glMatrixMode(GL11.GL_MODELVIEW);
+                GL11.glPopMatrix();
+            }
+            if (projectionPushed) {
+                GL11.glMatrixMode(GL11.GL_PROJECTION);
+                GL11.glPopMatrix();
+            }
+            GL20.glUseProgram(previousProgram);
+            GL11.glPopAttrib();
+            GlTextureStateCompat.activate(previousActiveTexture);
+            GlTextureStateCompat.restore(previousTexture);
+            GL11.glMatrixMode(previousMatrixMode);
+        }
     }
 
     private int getShaderProgram() {

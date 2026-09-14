@@ -203,13 +203,11 @@ public final class EarthworksContent {
                 "block_slate_tile_purple", Material.rock, 1.2F, 10.0F, Block.soundTypeStone, icon("slate_tile_purple")));
 
         Block[] timbers = new Block[WOOD_VARIANTS.length];
-        String[] timberIcons = {"timber_oak", "timber_spruce", "timber_birch", "timber_jungle", "timber_acacia", "timber_big_oak"};
-        String[] timberTopIcons = {"interior_oak", "interior_spruce", "interior_birch", "interior_jungle", "interior_acacia", "interior_dark_oak"};
         for (int i = 0; i < WOOD_VARIANTS.length; i++) {
             String name = i == 0 ? "block_timber" : "block_timber_" + WOOD_VARIANTS[i];
             timbers[i] = registerBlock(name, new EarthworksBlockTypes.RotatedBlock(
                     name, Material.wood, 2.0F, 3.33F, Block.soundTypeWood,
-                    icon(timberIcons[i]), icon(timberTopIcons[i])));
+                    vanillaTimberLog(i), vanillaTimberLogMetadata(i)));
         }
 
         registerBlock("block_wattle", new EarthworksBlockTypes.TexturedBlock(
@@ -464,6 +462,14 @@ public final class EarthworksContent {
     private static String icon(String path) {
         // 1.7.10's block TextureMap already prefixes textures/blocks.
         return ORIGINAL_NAMESPACE + ":" + path;
+    }
+
+    private static Block vanillaTimberLog(int index) {
+        return index >= 4 ? Blocks.log2 : Blocks.log;
+    }
+
+    private static int vanillaTimberLogMetadata(int index) {
+        return index >= 4 ? index - 4 : index;
     }
 
     static String patternIcon(boolean daub, int patternId, int face) {

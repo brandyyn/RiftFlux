@@ -3,6 +3,7 @@ package com.voidsrift.riftflux.mixin.early;
 import com.voidsrift.riftflux.client.sky.FogStateCompat;
 import com.voidsrift.riftflux.client.sky.SunriseSkyTintHelper;
 import com.voidsrift.riftflux.client.thaumcraft.ThaumcraftBiomeAtmosphere;
+import com.voidsrift.riftflux.mist.MistRenderer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.WorldClient;
 import net.minecraft.client.renderer.RenderGlobal;
@@ -124,9 +125,13 @@ public abstract class MixinRenderGlobal_SunriseTint {
         float[] skyTint = this.riftflux$resolveSkyPassTint(partialTicks);
         float[] fogTint = this.riftflux$resolveActiveFogColor(partialTicks);
         if (skyTint != null && fogTint != null) {
-            riftflux$setFogColor(skyTint);
-            GL11.glCallList(list);
-            riftflux$setFogColor(fogTint);
+            GL11.glPushAttrib(GL11.GL_FOG_BIT);
+            try {
+                riftflux$setFogColor(skyTint);
+                GL11.glCallList(list);
+            } finally {
+                GL11.glPopAttrib();
+            }
             return;
         }
         GL11.glCallList(list);
@@ -143,18 +148,28 @@ public abstract class MixinRenderGlobal_SunriseTint {
             require = 0
     )
     private void riftflux$forceLowerSkyCallColor(int list, float partialTicks) {
-        float[] tint = this.riftflux$resolveSkyPassTint(partialTicks);
-        if (tint != null && tint.length >= 3) {
-            GL11.glColor3f(tint[0], tint[1], tint[2]);
-        }
-        float[] fogTint = this.riftflux$resolveActiveFogColor(partialTicks);
-        if (tint != null && fogTint != null) {
-            riftflux$setFogColor(tint);
-            GL11.glCallList(list);
-            riftflux$setFogColor(fogTint);
+        // This is the existing redirect for RenderGlobal's final sky2 draw (the
+        // Angelica horizon pass).  Suppress it here so the setting composes with
+        // the other sky-color redirect instead of competing for the same call.
+        if (MistRenderer.shouldSuppressVanillaHorizon()) {
             return;
         }
-        GL11.glCallList(list);
+        float[] tint = this.riftflux$resolveSkyPassTint(partialTicks);
+        float[] fogTint = this.riftflux$resolveActiveFogColor(partialTicks);
+        GL11.glPushAttrib(GL11.GL_CURRENT_BIT | GL11.GL_FOG_BIT);
+        try {
+            if (tint != null && tint.length >= 3) {
+                GL11.glColor3f(tint[0], tint[1], tint[2]);
+            }
+            if (tint != null && fogTint != null) {
+                riftflux$setFogColor(tint);
+            }
+            GL11.glCallList(list);
+        } finally {
+            GL11.glPopAttrib();
+            // renderSky leaves the lower-sky color active; entity/item renders need white.
+            GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
+        }
     }
 
     private float[] riftflux$resolveActiveFogColor(float partialTicks) {

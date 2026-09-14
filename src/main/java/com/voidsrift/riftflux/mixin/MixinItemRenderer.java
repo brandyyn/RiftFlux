@@ -107,8 +107,7 @@ public abstract class MixinItemRenderer {
 )
    )
    public void onRenderItemIn2D(Tessellator p_78439_0_, float p_78439_1_, float p_78439_2_, float p_78439_3_, float p_78439_4_, int p_78439_5_, int p_78439_6_, float p_78439_7_) {
-      if (hasCustomGlint) {
-         if (!doNull) {
+      if (hasCustomGlint && !doNull) {
             if (doSubtract) {
                GL14.glBlendEquation(32779);
             }
@@ -118,7 +117,6 @@ public abstract class MixinItemRenderer {
             if (doSubtract) {
                GL14.glBlendEquation(32774);
             }
-         }
       } else {
          ItemRenderer.renderItemIn2D(p_78439_0_, p_78439_1_, p_78439_2_, p_78439_3_, p_78439_4_, p_78439_5_, p_78439_6_, p_78439_7_);
       }

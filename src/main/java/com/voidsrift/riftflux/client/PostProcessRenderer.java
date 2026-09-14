@@ -554,13 +554,19 @@ public final class PostProcessRenderer {
         worldColorTextures[0] = createPersistentColorTexture(width, height);
         worldColorTextures[1] = createPersistentColorTexture(width, height);
         worldDepthTexture = GL11.glGenTextures();
-        GL11.glBindTexture(GL11.GL_TEXTURE_2D, worldDepthTexture);
-        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_NEAREST);
-        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_NEAREST);
-        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S, GL12.GL_CLAMP_TO_EDGE);
-        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, GL12.GL_CLAMP_TO_EDGE);
-        GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, 33190, width, height, 0, GL11.GL_DEPTH_COMPONENT, GL11.GL_UNSIGNED_INT, (ByteBuffer) null);
-        GL11.glBindTexture(GL11.GL_TEXTURE_2D, 0);
+        int previousActiveTexture = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
+        int previousTexture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+        try {
+            GlTextureStateCompat.bind(worldDepthTexture);
+            GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_NEAREST);
+            GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_NEAREST);
+            GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S, GL12.GL_CLAMP_TO_EDGE);
+            GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, GL12.GL_CLAMP_TO_EDGE);
+            GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, 33190, width, height, 0, GL11.GL_DEPTH_COMPONENT, GL11.GL_UNSIGNED_INT, (ByteBuffer) null);
+        } finally {
+            GlTextureStateCompat.activate(previousActiveTexture);
+            GlTextureStateCompat.restore(previousTexture);
+        }
 
         OpenGlHelper.func_153171_g(OpenGlHelper.field_153198_e, worldFramebuffer);
         GL11.glReadBuffer(GL_COLOR_ATTACHMENT0);
@@ -581,14 +587,20 @@ public final class PostProcessRenderer {
     }
 
     private int createPersistentColorTexture(int width, int height) {
+        int previousActiveTexture = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
+        int previousTexture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
         int texture = GL11.glGenTextures();
-        GL11.glBindTexture(GL11.GL_TEXTURE_2D, texture);
-        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_LINEAR);
-        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_LINEAR);
-        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S, GL12.GL_CLAMP_TO_EDGE);
-        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, GL12.GL_CLAMP_TO_EDGE);
-        GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL11.GL_RGBA8, width, height, 0, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, (ByteBuffer) null);
-        GL11.glBindTexture(GL11.GL_TEXTURE_2D, 0);
+        try {
+            GlTextureStateCompat.bind(texture);
+            GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_LINEAR);
+            GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_LINEAR);
+            GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S, GL12.GL_CLAMP_TO_EDGE);
+            GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, GL12.GL_CLAMP_TO_EDGE);
+            GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL11.GL_RGBA8, width, height, 0, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, (ByteBuffer) null);
+        } finally {
+            GlTextureStateCompat.activate(previousActiveTexture);
+            GlTextureStateCompat.restore(previousTexture);
+        }
         return texture;
     }
 
@@ -645,23 +657,28 @@ public final class PostProcessRenderer {
 
         textureWidth = width;
         textureHeight = height;
-        sceneTexture = GL11.glGenTextures();
-        GL11.glBindTexture(GL11.GL_TEXTURE_2D, sceneTexture);
-        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_LINEAR);
-        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_LINEAR);
-        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S, GL12.GL_CLAMP_TO_EDGE);
-        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, GL12.GL_CLAMP_TO_EDGE);
-        GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL11.GL_RGBA8, width, height, 0, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, (ByteBuffer) null);
-        GL11.glBindTexture(GL11.GL_TEXTURE_2D, 0);
+        int previousActiveTexture = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
+        int previousTexture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+        try {
+            sceneTexture = GL11.glGenTextures();
+            GlTextureStateCompat.bind(sceneTexture);
+            GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_LINEAR);
+            GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_LINEAR);
+            GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S, GL12.GL_CLAMP_TO_EDGE);
+            GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, GL12.GL_CLAMP_TO_EDGE);
+            GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL11.GL_RGBA8, width, height, 0, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, (ByteBuffer) null);
 
-        depthTexture = GL11.glGenTextures();
-        GL11.glBindTexture(GL11.GL_TEXTURE_2D, depthTexture);
-        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_NEAREST);
-        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_NEAREST);
-        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S, GL12.GL_CLAMP_TO_EDGE);
-        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, GL12.GL_CLAMP_TO_EDGE);
-        GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL11.GL_DEPTH_COMPONENT, width, height, 0, GL11.GL_DEPTH_COMPONENT, GL11.GL_FLOAT, (ByteBuffer) null);
-        GL11.glBindTexture(GL11.GL_TEXTURE_2D, 0);
+            depthTexture = GL11.glGenTextures();
+            GlTextureStateCompat.bind(depthTexture);
+            GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_NEAREST);
+            GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_NEAREST);
+            GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S, GL12.GL_CLAMP_TO_EDGE);
+            GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, GL12.GL_CLAMP_TO_EDGE);
+            GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL11.GL_DEPTH_COMPONENT, width, height, 0, GL11.GL_DEPTH_COMPONENT, GL11.GL_FLOAT, (ByteBuffer) null);
+        } finally {
+            GlTextureStateCompat.activate(previousActiveTexture);
+            GlTextureStateCompat.restore(previousTexture);
+        }
     }
 
     private boolean ensureBloomFramebuffer(int width, int height) {
@@ -712,16 +729,22 @@ public final class PostProcessRenderer {
         bloomTextureHeight = height;
         bloomTextureHighPrecision = highPrecision;
         bloomTexturePacked = packed;
-        bloomTexture = GL11.glGenTextures();
-        GL11.glBindTexture(GL11.GL_TEXTURE_2D, bloomTexture);
-        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_LINEAR);
-        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_LINEAR);
-        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S, GL12.GL_CLAMP_TO_EDGE);
-        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, GL12.GL_CLAMP_TO_EDGE);
-        int internalFormat = packed ? GL_RGB10_A2_INTERNAL_FORMAT : highPrecision ? GL_RGBA16_INTERNAL_FORMAT : GL11.GL_RGBA8;
-        int pixelType = packed ? GL_UNSIGNED_INT_2_10_10_10_REV : highPrecision ? GL11.GL_UNSIGNED_SHORT : GL11.GL_UNSIGNED_BYTE;
-        GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, internalFormat, width, height, 0, GL11.GL_RGBA, pixelType, (ByteBuffer) null);
-        GL11.glBindTexture(GL11.GL_TEXTURE_2D, 0);
+        int previousActiveTexture = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
+        int previousTexture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+        try {
+            bloomTexture = GL11.glGenTextures();
+            GlTextureStateCompat.bind(bloomTexture);
+            GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_LINEAR);
+            GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_LINEAR);
+            GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S, GL12.GL_CLAMP_TO_EDGE);
+            GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, GL12.GL_CLAMP_TO_EDGE);
+            int internalFormat = packed ? GL_RGB10_A2_INTERNAL_FORMAT : highPrecision ? GL_RGBA16_INTERNAL_FORMAT : GL11.GL_RGBA8;
+            int pixelType = packed ? GL_UNSIGNED_INT_2_10_10_10_REV : highPrecision ? GL11.GL_UNSIGNED_SHORT : GL11.GL_UNSIGNED_BYTE;
+            GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, internalFormat, width, height, 0, GL11.GL_RGBA, pixelType, (ByteBuffer) null);
+        } finally {
+            GlTextureStateCompat.activate(previousActiveTexture);
+            GlTextureStateCompat.restore(previousTexture);
+        }
     }
 
     private boolean attachAndValidateBloomFramebuffer() {
@@ -742,17 +765,29 @@ public final class PostProcessRenderer {
     private void copySceneTexture(int width, int height) {
         int previousReadBuffer = GL11.glGetInteger(GL11.GL_READ_BUFFER);
         int currentFramebuffer = GL11.glGetInteger(GL_FRAMEBUFFER_BINDING);
-        GL11.glBindTexture(GL11.GL_TEXTURE_2D, sceneTexture);
-        GL11.glReadBuffer(currentFramebuffer == 0 ? GL11.GL_BACK : GL_COLOR_ATTACHMENT0);
-        GL11.glCopyTexSubImage2D(GL11.GL_TEXTURE_2D, 0, 0, 0, 0, 0, width, height);
-        GL11.glReadBuffer(previousReadBuffer);
-        GL11.glBindTexture(GL11.GL_TEXTURE_2D, 0);
+        int previousActiveTexture = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
+        int previousTexture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+        try {
+            GlTextureStateCompat.bind(sceneTexture);
+            GL11.glReadBuffer(currentFramebuffer == 0 ? GL11.GL_BACK : GL_COLOR_ATTACHMENT0);
+            GL11.glCopyTexSubImage2D(GL11.GL_TEXTURE_2D, 0, 0, 0, 0, 0, width, height);
+        } finally {
+            GL11.glReadBuffer(previousReadBuffer);
+            GlTextureStateCompat.activate(previousActiveTexture);
+            GlTextureStateCompat.restore(previousTexture);
+        }
     }
 
     private void copyDepthTexture(int width, int height) {
-        GL11.glBindTexture(GL11.GL_TEXTURE_2D, depthTexture);
-        GL11.glCopyTexSubImage2D(GL11.GL_TEXTURE_2D, 0, 0, 0, 0, 0, width, height);
-        GL11.glBindTexture(GL11.GL_TEXTURE_2D, 0);
+        int previousActiveTexture = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
+        int previousTexture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+        try {
+            GlTextureStateCompat.bind(depthTexture);
+            GL11.glCopyTexSubImage2D(GL11.GL_TEXTURE_2D, 0, 0, 0, 0, 0, width, height);
+        } finally {
+            GlTextureStateCompat.activate(previousActiveTexture);
+            GlTextureStateCompat.restore(previousTexture);
+        }
     }
 
     private static boolean isDisplayListRecording() {
@@ -800,6 +835,9 @@ public final class PostProcessRenderer {
         PostProcessDimensionSettings settings = currentSettings();
         int previousProgram = GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM);
         int previousActiveTexture = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
+        int previousDefaultTexture = getTextureBinding(OpenGlHelper.defaultTexUnit);
+        int previousBloomTexture = getTextureBinding(BLOOM_TEXTURE_UNIT);
+        int previousDepthTexture = getTextureBinding(DEPTH_TEXTURE_UNIT);
         int previousMatrixMode = GL11.glGetInteger(GL11.GL_MATRIX_MODE);
 
         GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_COLOR_BUFFER_BIT | GL11.GL_DEPTH_BUFFER_BIT | GL11.GL_TEXTURE_BIT | GL11.GL_CURRENT_BIT | GL11.GL_VIEWPORT_BIT);
@@ -821,21 +859,21 @@ public final class PostProcessRenderer {
 
         boolean depthTextureBound = applyBloom && !celestialOnly;
         try {
-            OpenGlHelper.setActiveTexture(OpenGlHelper.defaultTexUnit);
+            GlTextureStateCompat.activate(OpenGlHelper.defaultTexUnit);
             GL11.glEnable(GL11.GL_TEXTURE_2D);
-            GL11.glBindTexture(GL11.GL_TEXTURE_2D, activeRenderSceneTexture > 0 ? activeRenderSceneTexture : sceneTexture);
+            GlTextureStateCompat.bind(activeRenderSceneTexture > 0 ? activeRenderSceneTexture : sceneTexture);
             if (useBloomTexture) {
-                OpenGlHelper.setActiveTexture(BLOOM_TEXTURE_UNIT);
+                GlTextureStateCompat.activate(BLOOM_TEXTURE_UNIT);
                 GL11.glEnable(GL11.GL_TEXTURE_2D);
-                GL11.glBindTexture(GL11.GL_TEXTURE_2D, bloomTexture);
+                GlTextureStateCompat.bind(bloomTexture);
             }
             if (depthTextureBound) {
-                OpenGlHelper.setActiveTexture(DEPTH_TEXTURE_UNIT);
+                GlTextureStateCompat.activate(DEPTH_TEXTURE_UNIT);
                 GL11.glEnable(GL11.GL_TEXTURE_2D);
-                GL11.glBindTexture(GL11.GL_TEXTURE_2D, activeRenderDepthTexture > 0 ? activeRenderDepthTexture : depthTexture);
+                GlTextureStateCompat.bind(activeRenderDepthTexture > 0 ? activeRenderDepthTexture : depthTexture);
             }
             if (useBloomTexture || depthTextureBound) {
-                OpenGlHelper.setActiveTexture(OpenGlHelper.defaultTexUnit);
+                GlTextureStateCompat.activate(OpenGlHelper.defaultTexUnit);
             }
 
             GL20.glUseProgram(program);
@@ -895,26 +933,30 @@ public final class PostProcessRenderer {
             }
         } finally {
             GL20.glUseProgram(previousProgram);
-            if (useBloomTexture) {
-                OpenGlHelper.setActiveTexture(BLOOM_TEXTURE_UNIT);
-                GL11.glBindTexture(GL11.GL_TEXTURE_2D, 0);
-                GL11.glDisable(GL11.GL_TEXTURE_2D);
-            }
-            if (depthTextureBound) {
-                OpenGlHelper.setActiveTexture(DEPTH_TEXTURE_UNIT);
-                GL11.glBindTexture(GL11.GL_TEXTURE_2D, 0);
-                GL11.glDisable(GL11.GL_TEXTURE_2D);
-            }
-            OpenGlHelper.setActiveTexture(OpenGlHelper.defaultTexUnit);
-            GL11.glBindTexture(GL11.GL_TEXTURE_2D, 0);
-            OpenGlHelper.setActiveTexture(previousActiveTexture);
             GL11.glMatrixMode(GL11.GL_MODELVIEW);
             GL11.glPopMatrix();
             GL11.glMatrixMode(GL11.GL_PROJECTION);
             GL11.glPopMatrix();
             GL11.glMatrixMode(previousMatrixMode);
             GL11.glPopAttrib();
+            restoreTextureBinding(OpenGlHelper.defaultTexUnit, previousDefaultTexture);
+            restoreTextureBinding(BLOOM_TEXTURE_UNIT, previousBloomTexture);
+            restoreTextureBinding(DEPTH_TEXTURE_UNIT, previousDepthTexture);
+            GlTextureStateCompat.activate(previousActiveTexture);
         }
+    }
+
+    private static int getTextureBinding(int textureUnit) {
+        int previousActiveTexture = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
+        GlTextureStateCompat.activate(textureUnit);
+        int texture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+        GlTextureStateCompat.activate(previousActiveTexture);
+        return texture;
+    }
+
+    private static void restoreTextureBinding(int textureUnit, int texture) {
+        GlTextureStateCompat.activate(textureUnit);
+        GlTextureStateCompat.restore(texture);
     }
 
     /**
@@ -933,7 +975,7 @@ public final class PostProcessRenderer {
         try {
             GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, fullscreenQuadBuffer);
             GL11.glEnableClientState(GL11.GL_VERTEX_ARRAY);
-            GL13.glClientActiveTexture(OpenGlHelper.defaultTexUnit);
+            GlTextureStateCompat.activateClient(OpenGlHelper.defaultTexUnit);
             GL11.glEnableClientState(GL11.GL_TEXTURE_COORD_ARRAY);
             GL11.glVertexPointer(3, GL11.GL_FLOAT, 20, 0L);
             GL11.glTexCoordPointer(2, GL11.GL_FLOAT, 20, 12L);
@@ -941,7 +983,7 @@ public final class PostProcessRenderer {
             return true;
         } finally {
             GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, previousArrayBuffer);
-            GL13.glClientActiveTexture(previousClientTexture);
+            GlTextureStateCompat.activateClient(previousClientTexture);
             GL11.glPopClientAttrib();
         }
     }

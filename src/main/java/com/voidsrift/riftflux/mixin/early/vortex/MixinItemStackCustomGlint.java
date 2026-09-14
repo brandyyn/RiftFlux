@@ -16,26 +16,49 @@ public abstract class MixinItemStackCustomGlint {
 
     @Inject(method = "func_77962_s", at = @At("HEAD"), cancellable = true)
     private void riftflux$forceGlintWhenCustom(CallbackInfoReturnable<Boolean> cir) {
-        try {
-            ItemStack self = (ItemStack) (Object) this;
-            if (EnchantHelper.hasCustomGlint(self)
-                    && (!StarSparkleContent.hasOnlyStarSparkle(self)
-                    || EnchantHelper.hasGlintRune(self))) {
-                cir.setReturnValue(true);
-            }
-        } catch (Throwable ignored) {
+        ItemStack self = (ItemStack) (Object) this;
+        if (riftflux$shouldRenderCustomGlint(self)) {
+            cir.setReturnValue(true);
         }
     }
 
     @Inject(method = "func_77962_s", at = @At("RETURN"), cancellable = true)
     private void riftflux$hideInnateStarSparkleGlint(CallbackInfoReturnable<Boolean> cir) {
-        try {
-            ItemStack self = (ItemStack) (Object) this;
-            if (StarSparkleContent.hasOnlyStarSparkle(self)
-                    && !EnchantHelper.hasGlintRune(self)) {
-                cir.setReturnValue(false);
-            }
-        } catch (Throwable ignored) {
+        ItemStack self = (ItemStack) (Object) this;
+        if (riftflux$shouldHideInnateStarSparkleGlint(self)) {
+            cir.setReturnValue(false);
         }
+    }
+
+    /**
+     * Forge's renderer uses the pass-sensitive overload for inventory, dropped,
+     * and first-person rendering.  The legacy no-argument overload above is
+     * retained for callers that still use it.
+     */
+    @Inject(method = "hasEffect(I)Z", at = @At("HEAD"), cancellable = true, remap = false)
+    private void riftflux$forceGlintWhenCustomPass(int pass, CallbackInfoReturnable<Boolean> cir) {
+        ItemStack self = (ItemStack) (Object) this;
+        if (riftflux$shouldRenderCustomGlint(self)) {
+            cir.setReturnValue(true);
+        }
+    }
+
+    @Inject(method = "hasEffect(I)Z", at = @At("RETURN"), cancellable = true, remap = false)
+    private void riftflux$hideInnateStarSparkleGlintPass(int pass, CallbackInfoReturnable<Boolean> cir) {
+        ItemStack self = (ItemStack) (Object) this;
+        if (riftflux$shouldHideInnateStarSparkleGlint(self)) {
+            cir.setReturnValue(false);
+        }
+    }
+
+    private static boolean riftflux$shouldRenderCustomGlint(ItemStack stack) {
+        return EnchantHelper.hasCustomGlint(stack)
+                && (!StarSparkleContent.hasOnlyStarSparkle(stack)
+                || EnchantHelper.hasGlintRune(stack));
+    }
+
+    private static boolean riftflux$shouldHideInnateStarSparkleGlint(ItemStack stack) {
+        return StarSparkleContent.hasOnlyStarSparkle(stack)
+                && !EnchantHelper.hasGlintRune(stack);
     }
 }

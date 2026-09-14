@@ -19,6 +19,7 @@
  */
 package zairus.worldexplorer.core.gui;
 
+import com.voidsrift.riftflux.client.GlTextureStateCompat;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiButton;
 import net.minecraft.client.gui.inventory.GuiContainer;
@@ -121,13 +122,12 @@ extends GuiContainer {
         GL11.glPopMatrix();
         RenderHelper.disableStandardItemLighting();
         GL11.glDisable((int)32826);
-        OpenGlHelper.setActiveTexture((int)OpenGlHelper.lightmapTexUnit);
+        GlTextureStateCompat.activate((int)OpenGlHelper.lightmapTexUnit);
         GL11.glDisable((int)3553);
-        OpenGlHelper.setActiveTexture((int)OpenGlHelper.defaultTexUnit);
+        GlTextureStateCompat.activate((int)OpenGlHelper.defaultTexUnit);
     }
 
     public boolean doesGuiPauseGame() {
         return false;
     }
 }
-

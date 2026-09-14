@@ -1,5 +1,6 @@
 package com.voidsrift.riftflux.terramine;
 
+import com.voidsrift.riftflux.client.GlTextureStateCompat;
 import net.minecraft.client.model.ModelBase;
 import net.minecraft.client.renderer.OpenGlHelper;
 import net.minecraft.client.renderer.entity.RenderLiving;
@@ -56,7 +57,7 @@ public class RenderDestroyerSegment extends RenderLiving {
     }
 
     private static void resetLocalRenderState() {
-        OpenGlHelper.setActiveTexture(OpenGlHelper.defaultTexUnit);
+        GlTextureStateCompat.activate(OpenGlHelper.defaultTexUnit);
         GL11.glEnable(GL11.GL_TEXTURE_2D);
         GL11.glDisable(GL11.GL_BLEND);
         GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);

@@ -16,14 +16,15 @@ import org.lwjgl.opengl.GL11;
 public final class ParticleRenderDispatcher {
     public static void dispatch() {
         Tessellator tessellator = Tessellator.instance;
-        GL11.glDepthMask((boolean)false);
-        GL11.glEnable((int)3042);
-        GL11.glBlendFunc((int)770, (int)1);
-        GL11.glAlphaFunc((int)516, (float)0.003921569f);
-        ParticleNexusFX.dispatchQueuedRenders(tessellator);
-        GL11.glAlphaFunc((int)516, (float)0.1f);
-        GL11.glDisable((int)3042);
-        GL11.glDepthMask((boolean)true);
+        GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
+        try {
+            GL11.glDepthMask((boolean)false);
+            GL11.glEnable((int)3042);
+            GL11.glBlendFunc((int)770, (int)1);
+            GL11.glAlphaFunc((int)516, (float)0.003921569f);
+            ParticleNexusFX.dispatchQueuedRenders(tessellator);
+        } finally {
+            GL11.glPopAttrib();
+        }
     }
 }
-

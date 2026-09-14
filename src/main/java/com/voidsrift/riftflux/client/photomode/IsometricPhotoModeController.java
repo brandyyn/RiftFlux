@@ -66,8 +66,6 @@ public final class IsometricPhotoModeController {
     private boolean clientStateCaptured;
     private int previousPerspective = 0;
     private boolean previousHideGui;
-    /** Cached fluid type used to rebuild optimized terrain shaders at the fluid boundary. */
-    private int previousCameraFluidKind = -1;
     private int yawIndex;
     private float pitch = DEFAULT_PITCH;
     private double focusX;
@@ -258,7 +256,6 @@ public final class IsometricPhotoModeController {
             this.reloadRenderers();
         }
         AngelicaPhotoModeCompat.enforceNoFog();
-        this.refreshCameraFluidRenderState();
         this.tickControlStatusMessage();
         this.tickAnimation();
 
@@ -473,34 +470,6 @@ public final class IsometricPhotoModeController {
         }
         return this.cameraEntity.isInsideOfMaterial(Material.water)
                 || this.cameraEntity.isInsideOfMaterial(Material.lava);
-    }
-
-    /**
-     * Optimized terrain shaders bake their fog component when they are built. Rebuild only when
-     * the photo camera crosses an air/water/lava boundary so the shader can switch between the
-     * photo-mode no-fog variant and vanilla fluid fog without per-frame renderer churn.
-     */
-    private void refreshCameraFluidRenderState() {
-        int fluidKind = this.getCameraFluidKind();
-        if (fluidKind == this.previousCameraFluidKind) {
-            return;
-        }
-
-        this.previousCameraFluidKind = fluidKind;
-        this.reloadRenderers();
-    }
-
-    private int getCameraFluidKind() {
-        if (!this.isActive()) {
-            return -1;
-        }
-        if (this.cameraEntity.isInsideOfMaterial(Material.water)) {
-            return 1;
-        }
-        if (this.cameraEntity.isInsideOfMaterial(Material.lava)) {
-            return 2;
-        }
-        return 0;
     }
 
     public boolean isPlayerControlled() {
@@ -1413,7 +1382,6 @@ public final class IsometricPhotoModeController {
         this.clientStateCaptured = false;
         this.previousPerspective = 0;
         this.previousHideGui = false;
-        this.previousCameraFluidKind = -1;
         this.previousOrthographicViewHeight = DEFAULT_ORTHOGRAPHIC_VIEW_HEIGHT;
         this.orthographicViewHeight = DEFAULT_ORTHOGRAPHIC_VIEW_HEIGHT;
         this.targetOrthographicViewHeight = DEFAULT_ORTHOGRAPHIC_VIEW_HEIGHT;

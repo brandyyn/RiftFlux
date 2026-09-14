@@ -11,6 +11,7 @@ import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
 import net.minecraft.world.World;
 import net.minecraftforge.event.entity.living.LivingHurtEvent;
+import net.minecraftforge.event.entity.player.AttackEntityEvent;
 import net.minecraftforge.event.world.BlockEvent;
 import net.minecraftforge.event.world.ExplosionEvent;
 import net.nmccoy.legendgear.LegendGear2;
@@ -27,22 +28,47 @@ public final class StarSparkleEvents {
     @SubscribeEvent
     public void onLivingHurt(LivingHurtEvent event) {
         if (event.entityLiving == null || event.entityLiving instanceof EntityPlayer
-                || event.entityLiving.worldObj.isRemote || LegendGear2.starDust == null) {
+                || event.entityLiving.worldObj.isRemote) {
             return;
         }
 
         Entity sourceEntity = event.source == null ? null : event.source.getEntity();
-        if (!(sourceEntity instanceof EntityLivingBase)) {
+        // Player melee attacks are handled from AttackEntityEvent below.  That
+        // event is the reliable player-hit hook; keeping this path for non-player
+        // attackers preserves Star Sparkle on mobs without double procs.
+        if (!(sourceEntity instanceof EntityLivingBase) || sourceEntity instanceof EntityPlayer) {
             return;
         }
         EntityLivingBase attacker = (EntityLivingBase) sourceEntity;
+        spawnCombatStar(attacker, event.entityLiving);
+    }
+
+    /**
+     * Forge fires AttackEntityEvent for a player's direct melee swing before
+     * downstream damage handlers.  This makes intrinsic Starmetal tools behave
+     * exactly like an NBT-enchanted Starglass Sword.
+     */
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public void onPlayerAttack(AttackEntityEvent event) {
+        if (event == null || event.isCanceled() || event.entityPlayer == null
+                || event.target == null || !(event.target instanceof EntityLivingBase)
+                || event.target instanceof EntityPlayer || event.entityPlayer.worldObj.isRemote) {
+            return;
+        }
+        spawnCombatStar(event.entityPlayer, (EntityLivingBase) event.target);
+    }
+
+    private static void spawnCombatStar(EntityLivingBase attacker, EntityLivingBase target) {
+        if (attacker == null || target == null || attacker.worldObj == null
+                || attacker.worldObj.isRemote || target instanceof EntityPlayer) {
+            return;
+        }
         ItemStack held = attacker.getHeldItem();
         if (!StarSparkleContent.has(held)
                 || !roll(attacker.worldObj, ModConfig.starSparkleFallingStarChancePercent)) {
             return;
         }
-
-        attacker.worldObj.spawnEntityInWorld(new EntityStarSparkle(attacker.worldObj, event.entityLiving));
+        attacker.worldObj.spawnEntityInWorld(new EntityStarSparkle(attacker.worldObj, target));
     }
 
     @SubscribeEvent(priority = EventPriority.HIGHEST)

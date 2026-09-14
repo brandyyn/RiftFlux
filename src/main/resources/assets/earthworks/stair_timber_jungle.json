@@ -4,9 +4,9 @@
     "textures": {
       "bottom": "minecraft:blocks/log_jungle_top",
       "top": "minecraft:blocks/log_jungle_top",
-      "side": "earthworks:blocks/timber_jungle",
-      "sideTop": "earthworks:blocks/interior_jungle",
-      "particle": "earthworks:blocks/timber_jungle"
+      "side": "minecraft:blocks/log_jungle",
+      "sideTop": "minecraft:blocks/log_jungle",
+      "particle": "minecraft:blocks/log_jungle"
     }
   },
 

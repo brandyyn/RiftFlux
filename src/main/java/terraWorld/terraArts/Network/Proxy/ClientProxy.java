@@ -3,6 +3,7 @@ package terraWorld.terraArts.Network.Proxy;
 import com.voidsrift.riftflux.ModConfig;
 import cpw.mods.fml.client.registry.RenderingRegistry;
 import cpw.mods.fml.common.FMLCommonHandler;
+import cpw.mods.fml.common.registry.VillagerRegistry;
 import net.minecraft.client.gui.inventory.GuiChest;
 import net.minecraft.client.renderer.entity.RenderSnowball;
 import net.minecraft.entity.player.EntityPlayer;
@@ -99,6 +100,10 @@ public class ClientProxy extends CommonProxy {
             initialized = true;
             FMLCommonHandler.instance().bus().register(new TAClientTickHandler());
             RenderingRegistry.registerEntityRenderingHandler(EntityFallingStar.class, new RenderSnowball(Items.nether_star));
+            VillagerRegistry.instance().registerVillagerSkin(
+                    com.voidsrift.riftflux.terraarts.TerraArtsGoblinTinkererContent.PROFESSION_ID,
+                    new net.minecraft.util.ResourceLocation("terraarts", "textures/entity/YE3TE2y.png")
+            );
             terraWorld.terraArts.Client.Render.TerraArtsRenderBootstrap.init(BlockRegistry.chests);
         }
     }

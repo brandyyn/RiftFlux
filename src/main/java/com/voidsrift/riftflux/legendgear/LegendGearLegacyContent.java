@@ -375,8 +375,18 @@ public final class LegendGearLegacyContent {
         LegendGear.bombableBlockOreIds = resolveLegacyBombableOreIds(ModConfig.legendGearLegacyBombableBlocks);
         LegendGear.quiverLeakBows = new int[0];
         LegendGear.alsoCountAsSwords = new int[0];
-        LegendGear.enchantmentFocusID = LegendGear2.scanEnchantmentID(ModConfig.legendGearLegacyFocusEnchantmentId);
-        LegendGear.enchantmentSoulTetherID = LegendGear2.scanEnchantmentID(ModConfig.legendGearLegacySoulTetherEnchantmentId);
+        EnchantmentIdGuard.requireFree(
+                ModConfig.legendGearLegacyFocusEnchantmentId,
+                "LegendGear legacy Focus",
+                "legendgear.legacyFocusEnchantmentId"
+        );
+        LegendGear.enchantmentFocusID = ModConfig.legendGearLegacyFocusEnchantmentId;
+        EnchantmentIdGuard.requireFree(
+                ModConfig.legendGearLegacySoulTetherEnchantmentId,
+                "LegendGear legacy Soul Tether",
+                "legendgear.legacySoulTetherEnchantmentId"
+        );
+        LegendGear.enchantmentSoulTetherID = ModConfig.legendGearLegacySoulTetherEnchantmentId;
         LegendGear.normalizeCompatibilityLists();
     }
 

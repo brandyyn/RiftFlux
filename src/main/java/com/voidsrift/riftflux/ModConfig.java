@@ -241,6 +241,7 @@ public class ModConfig {
     public static boolean enableConfigHotReload;
     public static boolean replaceWindowIcon;
     public static String windowIconPath;
+    public static boolean disableVanillaHorizon;
     public static boolean keepMountWhenTeleporting;
     public static boolean alwaysEatWhenFull;
     public static boolean milkDoesNotClearPotionEffects;
@@ -541,6 +542,8 @@ public class ModConfig {
     // Zelda
     public static boolean zeldaHeartsEnabled;
     public static boolean zeldaHeartColorTiersEnabled;
+    public static boolean zeldaHeartRegenerationShakeEnabled;
+    public static boolean zeldaHeartLowHealthShakeEnabled;
     public static int zeldaHeartColorOverlayRows;
     public static String[] zeldaHeartColorTierEntries;
     public static int[] zeldaHeartColorTierThresholds;
@@ -2049,6 +2052,7 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
     public static int poptartDungeonLootWeight;
     public static boolean vortexGlintRuneDungeonLoot;
     public static boolean randomizeEnchantedGlintColors;
+    public static boolean glintRuneOnUnenchantedItems;
     public static int starSparkleEnchantmentId;
     public static float starSparkleFallingStarChancePercent;
     public static float starSparkleExplosionRadius;
@@ -2123,6 +2127,8 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
     public static float betterStorageEndermanEnderBackpackChancePercent;
     public static float betterStorageFriendermanEnderBackpackDropChancePercent;
     public static boolean enableRpgInventoryModule;
+    public static int rpgInventoryDreadDecomposePotionId;
+    public static int rpgInventoryDreadMasochismPotionId;
     public static boolean enableTerraArtsModule;
     public static boolean enableEarthworksModule;
     public static int earthworksChalkSpawnRate;
@@ -2436,7 +2442,8 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
      * registry and checks collisions.
      */
     private static int getEnchantmentId(String key, String category, int defaultValue, String comment) {
-        Property property = config.get(category, key, defaultValue, comment + " Valid range with EndlessIDs is 0-32767. Requires restart.");
+        Property property = config.get(category, key, defaultValue,
+                comment + " Vanilla/Forge supports IDs 0-255; IDs above 255 require EndlessIDs or an equivalent ID-extension mod. EndlessIDs supports IDs 0-32767. Requires restart.");
         property.setMinValue(0);
         property.setMaxValue(ENDLESS_IDS_ENCHANTMENT_MAX_ID);
         property.setRequiresMcRestart(true);
@@ -2445,7 +2452,7 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
 
     private static int getBetterStorageEnchantmentId(String key, int defaultValue, String displayName) {
         Property property = config.get(BETTER_STORAGE_ENCHANTMENT_CATEGORY, key, defaultValue,
-                "Numeric ID used by BetterStorage's " + displayName + " enchantment. Valid range with EndlessIDs is 0-32767. Requires restart.");
+                "Numeric ID used by BetterStorage's " + displayName + " enchantment. Vanilla/Forge supports IDs 0-255; IDs above 255 require EndlessIDs or an equivalent ID-extension mod. EndlessIDs supports IDs 0-32767. Requires restart.");
         property.setMinValue(0);
         property.setMaxValue(ENDLESS_IDS_ENCHANTMENT_MAX_ID);
         property.setRequiresMcRestart(true);
@@ -2559,6 +2566,12 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 DISPLAY_CATEGORY,
                 "config/itlt/icon.png",
                 "PNG file used for the window icon. Relative paths resolve from the Minecraft game directory; absolute paths are also supported. Defaults to ITLT's config/itlt/icon.png. Requires restart."
+        );
+        disableVanillaHorizon = config.getBoolean(
+                "DisableVanillaHorizon",
+                DISPLAY_CATEGORY,
+                true,
+                "If true, disables Minecraft's far horizon sky plane, matching Angelica's Horizon setting. Angelica can still disable the same horizon independently."
         );
         keepMountWhenTeleporting = config.getBoolean(
                 "KeepMountWhenTeleporting",
@@ -2770,6 +2783,22 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 RPG_INVENTORY_CATEGORY,
                 true,
                 "Enables RiftFlux's native RPGInventory module and bundled class addons. Requires restart."
+        );
+        rpgInventoryDreadDecomposePotionId = config.getInt(
+                "DreadDecomposePotionId",
+                RPG_INVENTORY_CATEGORY,
+                29,
+                0,
+                ENDLESS_IDS_POTION_MAX_ID,
+                "Configured potion ID for the RPGInventory Dread Decompose effect. Default 29 is within vanilla Minecraft's potion ID range. Vanilla Minecraft supports IDs 0-31; Forge 1.7.10 commonly exposes IDs 0-255. IDs above 255 require EndlessIDs or an equivalent ID-extension mod. EndlessIDs supports IDs 0-65535. The configured ID is never changed automatically; startup stops if it is occupied."
+        );
+        rpgInventoryDreadMasochismPotionId = config.getInt(
+                "DreadMasochismPotionId",
+                RPG_INVENTORY_CATEGORY,
+                30,
+                0,
+                ENDLESS_IDS_POTION_MAX_ID,
+                "Configured potion ID for the RPGInventory Dread Masochism effect. Default 30 is within vanilla Minecraft's potion ID range. Vanilla Minecraft supports IDs 0-31; Forge 1.7.10 commonly exposes IDs 0-255. IDs above 255 require EndlessIDs or an equivalent ID-extension mod. EndlessIDs supports IDs 0-65535. The configured ID is never changed automatically; startup stops if it is occupied."
         );
         Property skinPortArmBackfacesProperty = config.get(
                 SKINPORT_CATEGORY,
@@ -5193,6 +5222,20 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 "If true, compact Zelda HUD overlap borders use configured visual-heart tiers. "
                         + "Eaten heart fills keep their crystal colour. HeartColorOverlayRows controls how many rows "
                         + "remain separate before later rows overlap and each tier spans one complete row group."
+        );
+
+        zeldaHeartRegenerationShakeEnabled = config.getBoolean(
+                "EnableRegenerationHeartShake",
+                "zelda",
+                false,
+                "If true, one heart bobs while the player has regeneration. If false, regeneration does not animate the heart HUD."
+        );
+
+        zeldaHeartLowHealthShakeEnabled = config.getBoolean(
+                "EnableLowHealthHeartShake",
+                "zelda",
+                true,
+                "If true, hearts jitter while health is low. If false, low health does not animate the heart HUD."
         );
 
         zeldaHeartColorOverlayRows = config.getInt(
@@ -8093,7 +8136,7 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 24,
                 0,
                 ENDLESS_IDS_POTION_MAX_ID,
-                "Potion ID reserved for the LegendGear mana regeneration effect. EndlessIDs-compatible (0-65535). If occupied, the next free ID is used."
+                "Configured potion ID for the LegendGear mana regeneration effect. Vanilla Minecraft supports IDs 0-31; Forge 1.7.10 commonly exposes IDs 0-255. IDs above 255 require EndlessIDs or an equivalent ID-extension mod. EndlessIDs supports IDs 0-65535. The configured ID is never changed automatically."
         );
         legendGearGroundedPotionId = config.getInt(
                 "groundedPotionId",
@@ -8101,7 +8144,7 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 25,
                 0,
                 ENDLESS_IDS_POTION_MAX_ID,
-                "Potion ID reserved for the LegendGear Grounded jump-penalty effect. EndlessIDs-compatible (0-65535). If occupied, the next free ID is used."
+                "Configured potion ID for the LegendGear Grounded jump-penalty effect. Vanilla Minecraft supports IDs 0-31; Forge 1.7.10 commonly exposes IDs 0-255. IDs above 255 require EndlessIDs or an equivalent ID-extension mod. EndlessIDs supports IDs 0-65535. The configured ID is never changed automatically."
         );
         legendGearManaRegenPotionManaPerSecond = config.getFloat(
                 "manaRegenPotionManaPerSecond",
@@ -8563,7 +8606,7 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 192,
                 0,
                 ENDLESS_IDS_BIOME_MAX_ID,
-                "Preferred biome ID for Wheatfield. EndlessIDs-compatible (0-65535). RiftFlux will fall back to a free ID if this slot is occupied."
+                "Configured biome ID for Wheatfield. Vanilla/Forge supports IDs 0-255; IDs above 255 require EndlessIDs or an equivalent ID-extension mod. EndlessIDs supports IDs 0-65535. The configured ID is never changed automatically; startup stops if it is occupied."
         );
 
         wheatfieldBiomeWeight = config.getInt(
@@ -8629,7 +8672,7 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 193,
                 0,
                 ENDLESS_IDS_BIOME_MAX_ID,
-                "Preferred biome ID for Hot Springs. EndlessIDs-compatible (0-65535). RiftFlux will fall back to a free ID if this slot is occupied."
+                "Configured biome ID for Hot Springs. Vanilla/Forge supports IDs 0-255; IDs above 255 require EndlessIDs or an equivalent ID-extension mod. EndlessIDs supports IDs 0-65535. The configured ID is never changed automatically; startup stops if it is occupied."
         );
 
         hotSpringsBiomeWeight = config.getInt(
@@ -9341,10 +9384,10 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
         offLawnBrightSunflowerHappyPotionId = config.getInt(
                 "BrightSunflowerHappyPotionId",
                 "offlawn",
-                223,
+                27,
                 0,
                 65535,
-                "Potion ID preferred by the Bright Sunflower Happy! speed effect. If occupied, the next free ID is used."
+                "Configured potion ID for the Bright Sunflower Happy! speed effect. Vanilla Minecraft supports IDs 0-31; Forge 1.7.10 commonly exposes IDs 0-255. IDs above 255 require EndlessIDs or an equivalent ID-extension mod. EndlessIDs supports IDs 0-65535. The configured ID is never changed automatically; startup stops if it is occupied."
         );
 
         offLawnBrightSunflowerSpeedBoostRadius = config.getFloat(
@@ -12915,6 +12958,13 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 "If true, enchanted items without a custom glint rune color get a random Quark-style glint color when they are first enchanted or generated as loot."
         );
 
+        glintRuneOnUnenchantedItems = config.getBoolean(
+                "glintRuneOnUnenchantedItems",
+                "vortex",
+                true,
+                "If true, Glint Runes can be applied to items with no enchantments. If false, the anvil rejects Glint Runes on unenchanted items."
+        );
+
         starSparkleEnchantmentId = getEnchantmentId(
                 "starSparkleEnchantmentId",
                 "vortex",
@@ -13000,10 +13050,10 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
         highlanderPotionEffectId = config.getInt(
                 "HighlanderPotionEffectId",
                 "vortex",
-                222,
+                28,
                 0,
                 ENDLESS_IDS_POTION_MAX_ID,
-                "Potion ID to use for the Highland Spirit head buff effect. EndlessIDs-compatible (0-65535). If the ID is occupied, the next free ID is used."
+                "Configured potion ID for the Highland Spirit head buff effect. Vanilla Minecraft supports IDs 0-31; Forge 1.7.10 commonly exposes IDs 0-255. IDs above 255 require EndlessIDs or an equivalent ID-extension mod. EndlessIDs supports IDs 0-65535. The configured ID is never changed automatically; startup stops if it is occupied."
         );
 
         DualHotbarConfig.syncFromModConfig();
@@ -13653,7 +13703,7 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
         config.get(category, "EnableNightStone", true, "Enable or disable the Night Stone's time-changing effect.");
         config.get(category, "EnableThunderStone", true, "Enable or disable the Thunder Stone's weather-changing effect.");
         config.get(category, "ShowNightStoneMessage", true, "Enable or disable messages when the Night Stone changes time.");
-        config.get(category, "CursePotionEffectId", 135, "Preferred potion effect ID for the Gravestone curse. If occupied, the next free potion ID is used.");
+        config.get(category, "CursePotionEffectId", 26, "Configured potion effect ID for the Gravestone curse. Vanilla Minecraft supports IDs 0-31; Forge 1.7.10 commonly exposes IDs 0-255. IDs above 255 require EndlessIDs or an equivalent ID-extension mod. EndlessIDs supports IDs 0-65535. The configured ID is never changed automatically; startup stops if it is occupied.");
         config.get(category, "EnableCreeperStatuesRecipes", true, "Enable or disable creeper statue crafting recipes.");
         config.get(category, "EnableBossSpawnerCraftingRecipe", false, "Enable or disable the Wither spawner crafting recipe.");
         config.get(category, "EnableMonsterSpawnerCraftingRecipe", false, "Enable or disable monster spawner crafting recipes.");
@@ -14672,7 +14722,7 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
 
     private static int getLegendGearPotionId(String key, int defaultId, String comment) {
         return config.getInt(key, "legendgear", defaultId, 0, ENDLESS_IDS_POTION_MAX_ID,
-                comment + " EndlessIDs-compatible (0-65535).");
+                comment + " Vanilla/Forge supports IDs 0-255; IDs above 255 require EndlessIDs or an equivalent ID-extension mod. EndlessIDs supports IDs 0-65535.");
     }
 
     private static double[] getTerraArtsRarityThresholds() {

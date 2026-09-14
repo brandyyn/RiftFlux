@@ -1,6 +1,7 @@
 package com.attributestudios.wolfarmor.client.renderer;
 
 import com.attributestudios.wolfarmor.WolfArmorMod;
+import com.voidsrift.riftflux.client.GlTextureStateCompat;
 import com.attributestudios.wolfarmor.client.model.ModelWolfArmor;
 import com.attributestudios.wolfarmor.client.model.ModelWolfBackpack;
 import com.attributestudios.wolfarmor.entity.passive.WolfArmorCarrier;
@@ -16,6 +17,7 @@ import net.minecraft.entity.passive.EntityWolf;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.ResourceLocation;
 import org.lwjgl.opengl.GL11;
+import org.lwjgl.opengl.GL13;
 
 @SideOnly(Side.CLIENT)
 public final class WolfArmorLayerRenderer {
@@ -49,6 +51,12 @@ public final class WolfArmorLayerRenderer {
         }
         WolfArmorCarrier carrier = (WolfArmorCarrier) wolf;
 
+        int previousActiveTexture = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
+        int previousMatrixMode = GL11.glGetInteger(GL11.GL_MATRIX_MODE);
+        GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
+        GL11.glMatrixMode(GL11.GL_TEXTURE);
+        GL11.glPushMatrix();
+        GL11.glMatrixMode(GL11.GL_MODELVIEW);
         GL11.glPushMatrix();
         try {
             if (WolfArmorMod.getConfiguration().getIsWolfArmorRenderEnabled()) {
@@ -61,9 +69,13 @@ public final class WolfArmorLayerRenderer {
             }
         } finally {
             GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
-            GL11.glDepthMask(true);
-            GL11.glDisable(GL11.GL_BLEND);
+            GL11.glMatrixMode(GL11.GL_MODELVIEW);
             GL11.glPopMatrix();
+            GL11.glMatrixMode(GL11.GL_TEXTURE);
+            GL11.glPopMatrix();
+            GL11.glPopAttrib();
+            GlTextureStateCompat.activate(previousActiveTexture);
+            GL11.glMatrixMode(previousMatrixMode);
         }
     }
 

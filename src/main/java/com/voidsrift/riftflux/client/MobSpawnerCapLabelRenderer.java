@@ -88,7 +88,7 @@ public final class MobSpawnerCapLabelRenderer {
         float previousBrightnessX = OpenGlHelper.lastBrightnessX;
         float previousBrightnessY = OpenGlHelper.lastBrightnessY;
 
-        OpenGlHelper.setActiveTexture(OpenGlHelper.defaultTexUnit);
+        GlTextureStateCompat.activate(OpenGlHelper.defaultTexUnit);
         GL11.glMatrixMode(GL11.GL_MODELVIEW);
         GL11.glPushAttrib(ATTRIB_MASK);
         GL11.glPushMatrix();
@@ -133,7 +133,7 @@ public final class MobSpawnerCapLabelRenderer {
                     previousBrightnessX,
                     previousBrightnessY
             );
-            OpenGlHelper.setActiveTexture(previousActiveTexture);
+            GlTextureStateCompat.activate(previousActiveTexture);
             GL11.glMatrixMode(previousMatrixMode);
         }
     }

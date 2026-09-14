@@ -43,7 +43,11 @@ public final class RpgInventoryBaubleBridge {
     private RpgInventoryBaubleBridge() {
     }
 
-    /** Registers the dedicated RPGInventory slots before Baubles registers icons. */
+    /**
+     * Registers only dedicated RPGInventory slots before Baubles registers
+     * icons. Native Baubles types remain available alongside the distinct
+     * gem_* family, but are never assigned or removed by this bridge.
+     */
     public static void ensureDedicatedSlotTypes() {
         if (!ModConfig.enableRpgInventoryModule) {
             return;
@@ -60,23 +64,7 @@ public final class RpgInventoryBaubleBridge {
         BaubleExpandedSlots.tryAssignSlotsUpToMinimum(TYPE_GAUNTLET, 1);
         BaubleExpandedSlots.tryAssignSlotsUpToMinimum(TYPE_RING, 2);
         BaubleExpandedSlots.tryAssignSlotsUpToMinimum(TYPE_CHARM, 1);
-        removeNativeAccessorySlots();
         mappingReady = false;
-    }
-
-    /**
-     * RPGInventory owns the gem_* accessory family. The similarly named
-     * native Baubles accessory slots are not part of that family and must not
-     * remain visible when an old/manual Baubles assignment lists them.
-     */
-    public static void removeNativeAccessorySlots() {
-        if (!ModConfig.enableRpgInventoryModule) {
-            return;
-        }
-        BaubleSlotRegistry.tryUnassignSlotsDownToMaximum("shield", 0);
-        BaubleSlotRegistry.tryUnassignSlotsDownToMaximum("cape", 0);
-        BaubleSlotRegistry.tryUnassignSlotsDownToMaximum("gauntlet", 0);
-        BaubleSlotRegistry.tryUnassignSlotsDownToMaximum("charm", 0);
     }
 
     /** Refreshes the fixed RPG-to-Baubles mapping after Baubles config loading. */

@@ -1,5 +1,6 @@
 package com.voidsrift.riftflux.duckling;
 
+import com.voidsrift.riftflux.client.GlTextureStateCompat;
 import com.voidsrift.riftflux.util.CaseInsensitiveString;
 
 import java.nio.ByteBuffer;
@@ -246,7 +247,7 @@ final class DucklingRenderState {
     }
 
     static void prepareForRender() {
-        OpenGlHelper.setClientActiveTexture(OpenGlHelper.defaultTexUnit);
+        GlTextureStateCompat.activateClient(OpenGlHelper.defaultTexUnit);
         setActiveTextureUnit(OpenGlHelper.defaultTexUnit);
         resetClientArrays();
         GL11.glMatrixMode(GL11.GL_MODELVIEW);
@@ -352,7 +353,7 @@ final class DucklingRenderState {
     private static void restoreSnapshot(Snapshot snapshot) {
         restoreGlState(snapshot);
         restoreLightmap(snapshot);
-        OpenGlHelper.setClientActiveTexture(snapshot.clientActiveTextureUnit);
+        GlTextureStateCompat.activateClient(snapshot.clientActiveTextureUnit);
         restoreTextureUnit(OpenGlHelper.defaultTexUnit, snapshot.defaultTexture2D, snapshot.defaultTextureBinding, snapshot.defaultTextureEnv);
         restoreTextureUnit(OpenGlHelper.lightmapTexUnit, snapshot.lightmapTexture2D, snapshot.lightmapTextureBinding, snapshot.lightmapTextureEnv);
         setActiveTextureUnit(snapshot.activeTextureUnit);
@@ -470,8 +471,7 @@ final class DucklingRenderState {
         } else {
             GlStateManager.disableTexture2D();
         }
-        GL11.glBindTexture(GL11.GL_TEXTURE_2D, textureBinding);
-        GlStateManager.bindTexture(textureBinding);
+        GlTextureStateCompat.restore(textureBinding);
         restoreTextureEnv(textureEnv);
     }
 
@@ -519,18 +519,18 @@ final class DucklingRenderState {
     }
 
     private static void restoreRawActiveTexture(int textureUnit) {
-        OpenGlHelper.setActiveTexture(textureUnit);
+        GlTextureStateCompat.activate(textureUnit);
     }
 
     private static void resetClientArrays() {
-        OpenGlHelper.setClientActiveTexture(OpenGlHelper.defaultTexUnit);
+        GlTextureStateCompat.activateClient(OpenGlHelper.defaultTexUnit);
         disableClientState(GL11.GL_VERTEX_ARRAY);
         disableClientState(GL11.GL_NORMAL_ARRAY);
         disableClientState(GL11.GL_COLOR_ARRAY);
         disableClientState(GL11.GL_TEXTURE_COORD_ARRAY);
-        OpenGlHelper.setClientActiveTexture(OpenGlHelper.lightmapTexUnit);
+        GlTextureStateCompat.activateClient(OpenGlHelper.lightmapTexUnit);
         disableClientState(GL11.GL_TEXTURE_COORD_ARRAY);
-        OpenGlHelper.setClientActiveTexture(OpenGlHelper.defaultTexUnit);
+        GlTextureStateCompat.activateClient(OpenGlHelper.defaultTexUnit);
     }
 
     private static void disableClientState(int capability) {
@@ -638,7 +638,7 @@ final class DucklingRenderState {
 
     private static void normalizeAfterEntityRender() {
         resetClientArrays();
-        OpenGlHelper.setClientActiveTexture(OpenGlHelper.defaultTexUnit);
+        GlTextureStateCompat.activateClient(OpenGlHelper.defaultTexUnit);
 
         if (!LIGHTMAP_COMPAT.usesPackedLightmap()) {
             prepareLightmapTextureUnit();
@@ -660,8 +660,7 @@ final class DucklingRenderState {
     }
 
     private static void setActiveTextureUnit(int textureUnit) {
-        OpenGlHelper.setActiveTexture(textureUnit);
-        GlStateManager.setActiveTexture(textureUnit);
+        GlTextureStateCompat.activate(textureUnit);
     }
 
     private static void resetColorToOpaqueWhite() {

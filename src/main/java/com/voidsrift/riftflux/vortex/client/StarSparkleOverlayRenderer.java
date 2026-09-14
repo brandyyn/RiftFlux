@@ -1,12 +1,14 @@
 package com.voidsrift.riftflux.vortex.client;
 
 import com.voidsrift.riftflux.vortex.client.texture.StarmetalTexture;
+import com.voidsrift.riftflux.client.GlTextureStateCompat;
 import com.voidsrift.riftflux.vortex.enchantment.StarSparkleContent;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.ItemRenderer;
+import net.minecraft.client.renderer.OpenGlHelper;
 import net.minecraft.client.renderer.Tessellator;
 import net.minecraft.client.renderer.entity.RenderItem;
 import net.minecraft.client.renderer.texture.TextureManager;
@@ -16,6 +18,7 @@ import net.minecraft.util.IIcon;
 import net.minecraftforge.client.event.TextureStitchEvent;
 import net.minecraftforge.common.MinecraftForge;
 import org.lwjgl.opengl.GL11;
+import org.lwjgl.opengl.GL13;
 
 @SideOnly(Side.CLIENT)
 public final class StarSparkleOverlayRenderer {
@@ -62,7 +65,10 @@ public final class StarSparkleOverlayRenderer {
         if (!hasOverlay(stack)) {
             return;
         }
+        int previousActiveTexture = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
+        int previousClientActiveTexture = GL11.glGetInteger(GL13.GL_CLIENT_ACTIVE_TEXTURE);
         int previousTexture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+        GlTextureStateCompat.activate(OpenGlHelper.defaultTexUnit);
         GL11.glPushAttrib(GL11.GL_ENABLE_BIT
                 | GL11.GL_COLOR_BUFFER_BIT
                 | GL11.GL_DEPTH_BUFFER_BIT
@@ -83,7 +89,9 @@ public final class StarSparkleOverlayRenderer {
             renderer.renderIcon(x, y, overlayIcon, 16, 16);
         } finally {
             GL11.glPopAttrib();
-            GL11.glBindTexture(GL11.GL_TEXTURE_2D, previousTexture);
+            GlTextureStateCompat.activate(previousActiveTexture);
+            GlTextureStateCompat.restore(previousTexture);
+            GlTextureStateCompat.activateClient(previousClientActiveTexture);
         }
     }
 
@@ -91,7 +99,10 @@ public final class StarSparkleOverlayRenderer {
         if (!hasOverlay(stack)) {
             return;
         }
+        int previousActiveTexture = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
+        int previousClientActiveTexture = GL11.glGetInteger(GL13.GL_CLIENT_ACTIVE_TEXTURE);
         int previousTexture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+        GlTextureStateCompat.activate(OpenGlHelper.defaultTexUnit);
         GL11.glPushAttrib(GL11.GL_ENABLE_BIT
                 | GL11.GL_COLOR_BUFFER_BIT
                 | GL11.GL_DEPTH_BUFFER_BIT
@@ -132,7 +143,9 @@ public final class StarSparkleOverlayRenderer {
             );
         } finally {
             GL11.glPopAttrib();
-            GL11.glBindTexture(GL11.GL_TEXTURE_2D, previousTexture);
+            GlTextureStateCompat.activate(previousActiveTexture);
+            GlTextureStateCompat.restore(previousTexture);
+            GlTextureStateCompat.activateClient(previousClientActiveTexture);
         }
     }
 }

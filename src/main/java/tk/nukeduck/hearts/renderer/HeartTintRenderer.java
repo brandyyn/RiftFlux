@@ -1,5 +1,6 @@
 package tk.nukeduck.hearts.renderer;
 
+import com.voidsrift.riftflux.client.GlTextureStateCompat;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
@@ -529,8 +530,8 @@ public final class HeartTintRenderer {
         int previousClientActiveTexture = GL11.glGetInteger(GL13.GL_CLIENT_ACTIVE_TEXTURE);
         GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
 
-        GL13.glActiveTexture(GL13.GL_TEXTURE0);
-        GL13.glClientActiveTexture(GL13.GL_TEXTURE0);
+        GlTextureStateCompat.activate(GL13.GL_TEXTURE0);
+        GlTextureStateCompat.activateClient(GL13.GL_TEXTURE0);
         GL11.glEnable(GL11.GL_TEXTURE_2D);
         GL11.glTexEnvi(GL11.GL_TEXTURE_ENV, GL11.GL_TEXTURE_ENV_MODE, GL11.GL_MODULATE);
         GL11.glEnable(GL11.GL_ALPHA_TEST);
@@ -548,8 +549,8 @@ public final class HeartTintRenderer {
         GL11.glTexEnvi(GL11.GL_TEXTURE_ENV, GL11.GL_TEXTURE_ENV_MODE, GL11.GL_MODULATE);
         GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
         GL11.glPopAttrib();
-        GL13.glActiveTexture(state.previousActiveTexture);
-        GL13.glClientActiveTexture(state.previousClientActiveTexture);
+        GlTextureStateCompat.activate(state.previousActiveTexture);
+        GlTextureStateCompat.activateClient(state.previousClientActiveTexture);
     }
 
     private static void drawItemIn2D(IIcon icon, float depth) {
@@ -581,7 +582,7 @@ public final class HeartTintRenderer {
 
     private static void drawQuad(float minX, float minY, float maxX, float maxY, float z,
             float minU, float minV, float maxU, float maxV) {
-        GL13.glClientActiveTexture(GL13.GL_TEXTURE0);
+        GlTextureStateCompat.activateClient(GL13.GL_TEXTURE0);
         GL11.glBegin(GL11.GL_QUADS);
         GL11.glNormal3f(0.0F, 0.0F, 1.0F);
         // Gui.drawTexturedModalRect maps the source texture's top edge to minV.

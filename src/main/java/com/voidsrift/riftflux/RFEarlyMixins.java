@@ -5,8 +5,12 @@ import com.voidsrift.riftflux.dualhotbar.DualHotbarTransformer;
 import com.gtnewhorizon.gtnhmixins.IEarlyMixinLoader;
 import cpw.mods.fml.relauncher.IFMLLoadingPlugin;
 import net.minecraft.launchwrapper.Launch;
+import org.objectweb.asm.ClassReader;
+import org.objectweb.asm.tree.ClassNode;
+import org.objectweb.asm.tree.MethodNode;
 
 import java.io.File;
+import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -251,7 +255,6 @@ public class RFEarlyMixins implements IFMLLoadingPlugin, IEarlyMixinLoader {
         // mod config has finished loading.
         mixins.add("early.MixinBlockDoublePlant_AnySupport");
         mixins.add("early.MixinBlockBush_AnySupport");
-        mixins.add("early.MixinNetherliciousBush_AnySupport");
         mixins.add("early.MixinBiomeGenBase_WorldGenContext");
         if (ModConfig.allowPumpkinsOnAnyBlock) {
             mixins.add("early.MixinBlockPumpkin_AnySupport");
@@ -711,7 +714,11 @@ public class RFEarlyMixins implements IFMLLoadingPlugin, IEarlyMixinLoader {
                 if (hasClass("org.embeddedt.embeddium.impl.render.viewport.frustum.SimpleFrustum")) {
                     mixins.add("early.angelica.MixinEmbeddiumSimpleFrustum_PhotoMode");
                 }
-                if (hasClass("org.embeddedt.embeddium.impl.render.chunk.occlusion.OcclusionCuller")) {
+                // Angelica 2.2.13 replaced OcclusionCuller#getRenderSection and changed
+                // findVisible's signature. Only register the legacy mixin when both
+                // bytecode signatures exist; loading it against the new API aborts
+                // class transformation before the client can join a world.
+                if (hasLegacyEmbeddiumOcclusionCullerApi()) {
                     mixins.add("early.angelica.MixinEmbeddiumOcclusionCuller_PhotoMode");
                 }
                 if (hasClass("org.embeddedt.embeddium.impl.render.terrain.SimpleWorldRenderer")) {
@@ -880,6 +887,7 @@ public class RFEarlyMixins implements IFMLLoadingPlugin, IEarlyMixinLoader {
         mixins.add("early.vortex.MixinItemStack_RucksackBreakDrop");
         mixins.add("early.vortex.MixinRenderItem");
         if (cpw.mods.fml.relauncher.FMLLaunchHandler.side() == cpw.mods.fml.relauncher.Side.CLIENT) {
+            mixins.add("early.MixinTextureManager_TextureState");
             mixins.add("early.vortex.MixinGuiContainer");
             mixins.add("early.vortex.MixinGuiInventory");
             mixins.add("early.vortex.MixinGuiScreen");
@@ -925,6 +933,50 @@ public class RFEarlyMixins implements IFMLLoadingPlugin, IEarlyMixinLoader {
             String resourceName = className.replace('.', '/') + ".class";
             return loader.getResource(resourceName) != null;
         } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
+    /**
+     * Checks optional renderer API signatures from class bytes without loading the
+     * target class. Loading an optional mixin target here would prevent Mixin from
+     * transforming it later in the launch sequence.
+     */
+    private static boolean hasLegacyEmbeddiumOcclusionCullerApi() {
+        final String owner = "org.embeddedt.embeddium.impl.render.chunk.occlusion.OcclusionCuller";
+        return hasMethod(owner, "getRenderSection",
+                "(III)Lorg/embeddedt/embeddium/impl/render/chunk/occlusion/OcclusionNode;")
+                && hasMethod(owner, "findVisible",
+                "(Lorg/embeddedt/embeddium/impl/render/chunk/occlusion/OcclusionCuller$Visitor;"
+                        + "Lorg/embeddedt/embeddium/impl/render/viewport/Viewport;FZIZ)V");
+    }
+
+    private static boolean hasMethod(String className, String methodName, String descriptor) {
+        if (className == null || methodName == null || descriptor == null) {
+            return false;
+        }
+        try {
+            ClassLoader loader = RFEarlyMixins.class.getClassLoader();
+            String resourceName = className.replace('.', '/') + ".class";
+            InputStream stream = loader.getResourceAsStream(resourceName);
+            if (stream == null) {
+                return false;
+            }
+            try {
+                ClassNode classNode = new ClassNode();
+                new ClassReader(stream).accept(classNode,
+                        ClassReader.SKIP_CODE | ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
+                for (MethodNode method : classNode.methods) {
+                    if (methodName.equals(method.name) && descriptor.equals(method.desc)) {
+                        return true;
+                    }
+                }
+                return false;
+            } finally {
+                stream.close();
+            }
+        } catch (Throwable ignored) {
+            // Optional renderer integration must not prevent the base client from loading.
             return false;
         }
     }

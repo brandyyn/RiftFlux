@@ -113,8 +113,7 @@ public abstract class MixinItemRendererOF {
       remap = false
    )
    public void onRenderItemIn2D(Tessellator p_78439_0_, float p_78439_1_, float p_78439_2_, float p_78439_3_, float p_78439_4_, int p_78439_5_, int p_78439_6_, float p_78439_7_) {
-      if (hasCustomGlint) {
-         if (!doNull) {
+      if (hasCustomGlint && !doNull) {
             GL11.glPushAttrib(GL11.GL_COLOR_BUFFER_BIT | GL11.GL_CURRENT_BIT);
             try {
                if (doSubtract) {
@@ -129,7 +128,6 @@ public abstract class MixinItemRendererOF {
                }
                GL11.glPopAttrib();
             }
-         }
       } else {
          ItemRenderer.renderItemIn2D(p_78439_0_, p_78439_1_, p_78439_2_, p_78439_3_, p_78439_4_, p_78439_5_, p_78439_6_, p_78439_7_);
       }

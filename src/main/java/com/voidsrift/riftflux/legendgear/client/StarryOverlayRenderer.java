@@ -1,5 +1,6 @@
 package com.voidsrift.riftflux.legendgear.client;
 
+import com.voidsrift.riftflux.client.GlTextureStateCompat;
 import com.voidsrift.riftflux.legendgear.StarryBlockHelper;
 import com.voidsrift.riftflux.legendgear.StarryBlockData;
 import com.voidsrift.riftflux.util.RFBlockAccessWorldResolver;
@@ -25,6 +26,7 @@ import net.minecraftforge.client.event.TextureStitchEvent;
 import net.minecraftforge.common.MinecraftForge;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import org.lwjgl.opengl.GL11;
+import org.lwjgl.opengl.GL13;
 import java.util.Random;
 
 @SideOnly(Side.CLIENT)
@@ -300,7 +302,10 @@ public final class StarryOverlayRenderer {
             return;
         }
 
+        int previousActiveTexture = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
+        int previousClientActiveTexture = GL11.glGetInteger(GL13.GL_CLIENT_ACTIVE_TEXTURE);
         int previousTexture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+        GlTextureStateCompat.activate(OpenGlHelper.defaultTexUnit);
         GL11.glPushAttrib(GL11.GL_ENABLE_BIT
                 | GL11.GL_COLOR_BUFFER_BIT
                 | GL11.GL_DEPTH_BUFFER_BIT
@@ -328,7 +333,9 @@ public final class StarryOverlayRenderer {
             renderer.renderIcon(x, y, getStackOverlayIcon(stack), 16, 16);
         } finally {
             GL11.glPopAttrib();
-            GL11.glBindTexture(GL11.GL_TEXTURE_2D, previousTexture);
+            GlTextureStateCompat.activate(previousActiveTexture);
+            GlTextureStateCompat.restore(previousTexture);
+            GlTextureStateCompat.activateClient(previousClientActiveTexture);
         }
     }
 
@@ -354,48 +361,55 @@ public final class StarryOverlayRenderer {
         renderingInventoryBlockOverlay = true;
         IIcon previousOverride = renderer.overrideBlockTexture;
         boolean previousInventoryTint = renderer.useInventoryTint;
-        GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_COLOR_BUFFER_BIT | GL11.GL_DEPTH_BUFFER_BIT);
-        GL11.glEnable(GL11.GL_ALPHA_TEST);
-        GL11.glEnable(GL11.GL_BLEND);
-        GL11.glDepthMask(false);
-        OpenGlHelper.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA, 1, 0);
+        GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_COLOR_BUFFER_BIT
+                | GL11.GL_DEPTH_BUFFER_BIT | GL11.GL_TEXTURE_BIT | GL11.GL_CURRENT_BIT);
+        try {
+            GL11.glEnable(GL11.GL_ALPHA_TEST);
+            GL11.glEnable(GL11.GL_BLEND);
+            GL11.glDepthMask(false);
+            OpenGlHelper.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA, 1, 0);
 
-        int tint = getStackTint(stack);
-        if (tint == StarryBlockData.NO_TINT) {
+            int tint = getStackTint(stack);
+            if (tint == StarryBlockData.NO_TINT) {
+                GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
+            } else {
+                GL11.glColor4f(
+                        (tint >> 16 & 255) / 255.0F,
+                        (tint >> 8 & 255) / 255.0F,
+                        (tint & 255) / 255.0F,
+                        1.0F
+                );
+            }
+
+            renderer.useInventoryTint = false;
+            int layers = SparkleBlockHelper.isStack(stack)
+                    ? Math.max(1, ModConfig.sparklestoneMinGlowLayers) : 1;
+            BlockSparklestone sparkleSource = SparkleBlockHelper.isStack(stack)
+                    ? (BlockSparklestone) SparklestoneContent.sparklestone : null;
+            for (int layer = 0; layer < layers; layer++) {
+                IIcon icon = sparkleSource == null ? overlayIcon
+                        : sparkleSource.getOverlayIcon(1, 0, 0, 0, layer & 7);
+                renderer.setOverrideBlockTexture(icon);
+                GL11.glPushMatrix();
+                try {
+                    float scale = 1.002F + layer * 0.0005F;
+                    GL11.glScalef(scale, scale, scale);
+                    renderer.renderBlockAsItem(block, metadata, 1.0F);
+                } finally {
+                    GL11.glPopMatrix();
+                }
+            }
+        } finally {
+            if (previousOverride == null) {
+                renderer.clearOverrideBlockTexture();
+            } else {
+                renderer.setOverrideBlockTexture(previousOverride);
+            }
+            renderer.useInventoryTint = previousInventoryTint;
             GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
-        } else {
-            GL11.glColor4f(
-                    (tint >> 16 & 255) / 255.0F,
-                    (tint >> 8 & 255) / 255.0F,
-                    (tint & 255) / 255.0F,
-                    1.0F
-            );
+            GL11.glPopAttrib();
+            renderingInventoryBlockOverlay = false;
         }
-
-        renderer.useInventoryTint = false;
-        int layers = SparkleBlockHelper.isStack(stack)
-                ? Math.max(1, ModConfig.sparklestoneMinGlowLayers) : 1;
-        BlockSparklestone sparkleSource = SparkleBlockHelper.isStack(stack)
-                ? (BlockSparklestone) SparklestoneContent.sparklestone : null;
-        for (int layer = 0; layer < layers; layer++) {
-            IIcon icon = sparkleSource == null ? overlayIcon
-                    : sparkleSource.getOverlayIcon(1, 0, 0, 0, layer & 7);
-            renderer.setOverrideBlockTexture(icon);
-            GL11.glPushMatrix();
-            float scale = 1.002F + layer * 0.0005F;
-            GL11.glScalef(scale, scale, scale);
-            renderer.renderBlockAsItem(block, metadata, 1.0F);
-            GL11.glPopMatrix();
-        }
-        if (previousOverride == null) {
-            renderer.clearOverrideBlockTexture();
-        } else {
-            renderer.setOverrideBlockTexture(previousOverride);
-        }
-        renderer.useInventoryTint = previousInventoryTint;
-        GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
-        GL11.glPopAttrib();
-        renderingInventoryBlockOverlay = false;
     }
 
     private static boolean isThreeDimensionalBlockItem(ItemStack stack) {

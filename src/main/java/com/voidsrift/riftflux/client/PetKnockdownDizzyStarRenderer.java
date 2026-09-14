@@ -82,7 +82,7 @@ public final class PetKnockdownDizzyStarRenderer {
         int previousActiveTexture = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
         float previousBrightnessX = OpenGlHelper.lastBrightnessX;
         float previousBrightnessY = OpenGlHelper.lastBrightnessY;
-        OpenGlHelper.setActiveTexture(OpenGlHelper.defaultTexUnit);
+        GlTextureStateCompat.activate(OpenGlHelper.defaultTexUnit);
         mc.getTextureManager().bindTexture(STAR_TEXTURE);
         OpenGlHelper.setLightmapTextureCoords(
                 OpenGlHelper.lightmapTexUnit,
@@ -126,7 +126,7 @@ public final class PetKnockdownDizzyStarRenderer {
                     previousBrightnessX,
                     previousBrightnessY
             );
-            OpenGlHelper.setActiveTexture(previousActiveTexture);
+            GlTextureStateCompat.activate(previousActiveTexture);
         }
     }
 
