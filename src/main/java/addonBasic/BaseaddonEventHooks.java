@@ -22,6 +22,7 @@ package addonBasic;
 import addonBasic.RpgBaseAddon;
 import com.voidsrift.riftflux.ModConfig;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
+import cpw.mods.fml.common.gameevent.TickEvent;
 import java.util.Map;
 import net.minecraft.enchantment.Enchantment;
 import net.minecraft.enchantment.EnchantmentHelper;
@@ -179,16 +180,24 @@ public class BaseaddonEventHooks {
         }
         if (evt.entityLiving instanceof EntityPlayer && (p = (EntityPlayer)evt.entityLiving) != null) {
             PlayerRpgInventory.get(p);
-            float jumpboost = p.jumpMovementFactor;
-            if (RpgInventoryMod.playerHasClass(p, RpgBaseAddon.CLASSARCHER)) {
-                jumpboost = Math.max(jumpboost, 0.04f);
-            } else if (Math.abs(jumpboost - 0.04f) < 0.0001f) {
-                jumpboost = 0.02f;
-            }
-            p.jumpMovementFactor = jumpboost;
             if (RpgInventoryMod.playerHasClass(p, RpgBaseAddon.CLASSALCHEMISTSHIELD)) {
                 p.fallDistance = 0.0f;
             }
         }
+    }
+
+    /** Applies the archer air-control bonus after vanilla resets movement factors. */
+    @SubscribeEvent
+    public void PlayerTick(TickEvent.PlayerTickEvent evt) {
+        if (evt.phase != TickEvent.Phase.END || evt.player == null) {
+            return;
+        }
+        float jumpboost = evt.player.jumpMovementFactor;
+        if (RpgInventoryMod.playerHasClass(evt.player, RpgBaseAddon.CLASSARCHER)) {
+            jumpboost = Math.max(jumpboost, 0.04f);
+        } else if (Math.abs(jumpboost - 0.04f) < 0.0001f) {
+            jumpboost = 0.02f;
+        }
+        evt.player.jumpMovementFactor = jumpboost;
     }
 }

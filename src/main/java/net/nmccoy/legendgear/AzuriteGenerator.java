@@ -30,6 +30,8 @@ implements IWorldGenerator {
     public static final int minAltitude = 100;
     public static final int maxAltitude = 110;
     public static final float density = 0.5f;
+    private static final int SAFE_CHUNK_BORDER = 2;
+    private static final int SAFE_CHUNK_SPAN = 16 - SAFE_CHUNK_BORDER * 2;
 
     private boolean canBlockBreathe(World world, int x, int y, int z) {
         if (world.isAirBlock(x + 1, y, z)) {
@@ -61,8 +63,8 @@ implements IWorldGenerator {
             for (y = coreY - h; y <= coreY + h; ++y) {
                 for (int z = coreZ - r; z <= coreZ + r; ++z) {
                     if (!(random.nextFloat() < 0.5f) || world.getBlock(x, y, z) != Blocks.stone || !world.isAirBlock(x + airDirection.offsetX, y, z) || !isBiomeAllowed(world, x, z)) continue;
-                    world.setBlock(x, y, z, (Block)azurineOre);
-                    world.setBlock(x + airDirection.offsetX, y, z, azurineCrystal);
+                    world.setBlock(x, y, z, (Block)azurineOre, 0, 2);
+                    world.setBlock(x + airDirection.offsetX, y, z, azurineCrystal, 0, 2);
                 }
             }
         }
@@ -71,14 +73,17 @@ implements IWorldGenerator {
             for (y = coreY - h; y <= coreY + h; ++y) {
                 for (int x = coreX - r; x <= coreX + r; ++x) {
                     if (!(random.nextFloat() < 0.5f) || world.getBlock(x, y, z) != Blocks.stone || !world.isAirBlock(x, y, z + airDirection.offsetZ) || !isBiomeAllowed(world, x, z)) continue;
-                    world.setBlock(x, y, z, (Block)azurineOre);
-                    world.setBlock(x, y, z + airDirection.offsetZ, azurineCrystal);
+                    world.setBlock(x, y, z, (Block)azurineOre, 0, 2);
+                    world.setBlock(x, y, z + airDirection.offsetZ, azurineCrystal, 0, 2);
                 }
             }
         }
     }
 
     public void generate(Random random, int chunkX, int chunkZ, World world, IChunkProvider chunkGenerator, IChunkProvider chunkProvider) {
+        if (world == null || world.provider == null || LegendGear2.azuriteOreBlock == null) {
+            return;
+        }
         if (world.provider.dimensionId == 0) {
             for (int i = 0; i < 1; ++i) {
                 Block b;
@@ -87,8 +92,13 @@ implements IWorldGenerator {
                 int x;
                 int localZ;
                 int y = random.nextInt(11) + 100;
-                int localX = random.nextInt(16);
-                for (localZ = 0; localZ < 16; ++localZ) {
+                // Ore/crystal strips extend two blocks sideways and one block
+                // toward the exposed face.  Keep their complete footprint in
+                // the generating chunk to avoid cascading neighbor loads.
+                int localX = random.nextInt(SAFE_CHUNK_SPAN) + SAFE_CHUNK_BORDER;
+                // z + 1 is sampled below; omit the final local row so it
+                // cannot touch the next chunk.
+                for (localZ = 0; localZ < 15; ++localZ) {
                     x = localX + chunkX * 16;
                     z = localZ + chunkZ * 16;
                     a = world.getBlock(x, y, z);
@@ -99,8 +109,9 @@ implements IWorldGenerator {
                     if (a != Blocks.air || b != Blocks.stone) continue;
                     this.generateOres(random, world, x, y, z + 1, ForgeDirection.NORTH);
                 }
-                localZ = random.nextInt(16);
-                for (localX = 0; localX < 16; ++localX) {
+                localZ = random.nextInt(SAFE_CHUNK_SPAN) + SAFE_CHUNK_BORDER;
+                // Likewise, the east-facing probe reads x + 1.
+                for (localX = 0; localX < 15; ++localX) {
                     x = localX + chunkX * 16;
                     z = localZ + chunkZ * 16;
                     a = world.getBlock(x, y, z);

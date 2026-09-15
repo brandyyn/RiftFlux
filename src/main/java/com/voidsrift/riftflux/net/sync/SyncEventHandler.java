@@ -1,5 +1,7 @@
 package com.voidsrift.riftflux.net.sync;
 
+import com.voidsrift.riftflux.ModConfig;
+import com.voidsrift.riftflux.legendgear.locallooks.LocalLooksPlayerData;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.common.eventhandler.EventPriority;
 import cpw.mods.fml.common.gameevent.PlayerEvent;
@@ -77,6 +79,13 @@ public class SyncEventHandler {
         Object zeldaHeartProps = player.getExtendedProperties(zelda.ExtendedPlayerProperties.EXT_PROP_NAME);
         if (zeldaHeartProps instanceof IPlayerSyncData) {
             PlayerSyncHelper.syncTo(player, (IPlayerSyncData) zeldaHeartProps, target);
+        }
+
+        if (ModConfig.enableLocalLooksModule) {
+            Object localLooksProps = player.getExtendedProperties(LocalLooksPlayerData.EXT_PROP_NAME);
+            if (localLooksProps instanceof IPlayerSyncData) {
+                PlayerSyncHelper.syncTo(player, (IPlayerSyncData) localLooksProps, target);
+            }
         }
     }
 }

@@ -4,6 +4,7 @@ import com.voidsrift.riftflux.Constants;
 import com.voidsrift.riftflux.ModConfig;
 import com.voidsrift.riftflux.compat.BackhandCompat;
 import com.voidsrift.riftflux.entity.RiftFluxEntityRegistry;
+import com.voidsrift.riftflux.legendgear.locallooks.LocalLooksContent;
 import com.voidsrift.riftflux.util.EnchantmentIdGuard;
 import com.voidsrift.riftflux.util.LegacyRegistryAliasHelper;
 import com.voidsrift.riftflux.wheatfield.WheatfieldContent;
@@ -18,6 +19,7 @@ import cpw.mods.fml.common.registry.GameRegistry;
 import cpw.mods.fml.relauncher.Side;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockDispenser;
+import net.minecraft.creativetab.CreativeTabs;
 import net.minecraft.init.Blocks;
 import net.minecraft.init.Items;
 import net.minecraft.item.Item;
@@ -102,6 +104,7 @@ public final class LegendGearLegacyContent {
     private static boolean initialized;
     private static boolean postInited;
     private static boolean activated;
+    private static boolean localLooksOnly;
 
     private LegendGearLegacyContent() {
     }
@@ -110,11 +113,15 @@ public final class LegendGearLegacyContent {
         if (preInited) {
             return;
         }
-        preInited = true;
 
         if (!LegendGear2.CONFIG_ENABLE_LEGACY_LEGENDGEAR) {
+            if (ModConfig.enableLocalLooksModule) {
+                preInitLocalLooks(event);
+            }
             return;
         }
+
+        preInited = true;
 
         seedDefaults();
         ensureProxy();
@@ -124,6 +131,25 @@ public final class LegendGearLegacyContent {
         registerEnchantments();
         registerRecipes();
         registerEventHandlers();
+        if (ModConfig.enableLocalLooksModule) {
+            LocalLooksContent.preInit();
+        }
+        activated = true;
+    }
+
+    /** Registers only the shared Magic Mirror when LocalLooks is enabled by itself. */
+    public static void preInitLocalLooks(FMLPreInitializationEvent event) {
+        if (preInited) {
+            return;
+        }
+        preInited = true;
+        localLooksOnly = true;
+        LegendGear.creativeTab = CreativeTabs.tabTransport;
+        LegendGear.magicMirrorAllowed = true;
+        LegendGear.magicMirrorDurability = 0;
+        ensureProxy();
+        LegendGear.magicMirror = registerItem(new MagicMirror(), "magicMirror");
+        LocalLooksContent.preInit();
         activated = true;
     }
 
@@ -132,6 +158,9 @@ public final class LegendGearLegacyContent {
             return;
         }
         initialized = true;
+        if (localLooksOnly) {
+            return;
+        }
         registerEntities();
         registerWorldGenerators();
     }
@@ -141,6 +170,9 @@ public final class LegendGearLegacyContent {
             return;
         }
         postInited = true;
+        if (localLooksOnly) {
+            return;
+        }
         LegendGear.proxy.registerRenderers();
     }
 
@@ -151,6 +183,9 @@ public final class LegendGearLegacyContent {
         String key = aliasKey(fullName);
         if ("magicmirror".equals(key)) {
             return LegendGear.magicMirror;
+        }
+        if (localLooksOnly) {
+            return null;
         }
         if ("quiver".equals(key)) {
             return LegendGear.quiver;
@@ -220,6 +255,9 @@ public final class LegendGearLegacyContent {
         if (!activated || fullName == null) {
             return null;
         }
+        if (localLooksOnly) {
+            return null;
+        }
         String key = aliasKey(fullName);
         if ("mysticshrub".equals(key) || "mysticshrubblock".equals(key)) {
             return LegendGear.mysticShrub;
@@ -250,6 +288,13 @@ public final class LegendGearLegacyContent {
 
     public static void registerLegacyAliases() {
         if (!activated) {
+            return;
+        }
+
+        if (localLooksOnly) {
+            for (String namespace : LEGENDGEAR_NAMESPACES) {
+                registerItemAlias(LegendGear.magicMirror, namespace + ":magicMirror");
+            }
             return;
         }
 

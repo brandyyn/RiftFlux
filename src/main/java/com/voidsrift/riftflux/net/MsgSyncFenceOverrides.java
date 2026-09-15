@@ -57,9 +57,20 @@ public class MsgSyncFenceOverrides implements IMessage {
     public static class Handler implements IMessageHandler<MsgSyncFenceOverrides, IMessage> {
         @Override
         public IMessage onMessage(MsgSyncFenceOverrides message, MessageContext ctx) {
-            if (riftflux.proxy != null) {
-                riftflux.proxy.applyFenceOverrideSync(message.fullSync, message.dimensionId, message.enabled, message.coordinates);
-            }
+            final boolean fullSync = message.fullSync;
+            final int dimensionId = message.dimensionId;
+            final boolean enabled = message.enabled;
+            final int[] coordinates = message.coordinates == null
+                    ? new int[0]
+                    : message.coordinates.clone();
+            ClientPacketScheduler.enqueue(new Runnable() {
+                @Override
+                public void run() {
+                    if (riftflux.proxy != null) {
+                        riftflux.proxy.applyFenceOverrideSync(fullSync, dimensionId, enabled, coordinates);
+                    }
+                }
+            });
             return null;
         }
     }

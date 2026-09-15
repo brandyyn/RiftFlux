@@ -3,6 +3,7 @@ package com.voidsrift.riftflux.vortex.enchantment;
 import net.minecraft.enchantment.Enchantment;
 import net.minecraft.enchantment.EnumEnchantmentType;
 import net.minecraft.item.ItemStack;
+import net.minecraft.util.EnumChatFormatting;
 
 /** Star Sparkle marks an item for Starmetal effects. */
 public final class EnchantmentStarSparkle extends Enchantment {
@@ -24,6 +25,11 @@ public final class EnchantmentStarSparkle extends Enchantment {
     @Override
     public int getMaxLevel() {
         return 1;
+    }
+
+    @Override
+    public String getTranslatedName(int level) {
+        return EnumChatFormatting.WHITE + super.getTranslatedName(level);
     }
 
     @Override

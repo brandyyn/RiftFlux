@@ -9,6 +9,8 @@ import net.minecraft.world.chunk.IChunkProvider;
 import cpw.mods.fml.common.IWorldGenerator;
 
 public class ShrubGenerator implements IWorldGenerator {
+	private static final int CLUSTER_RADIUS = 3;
+	private static final int SAFE_CHUNK_SPAN = 16 - CLUSTER_RADIUS * 2;
 
 	@Override
 	public void generate(Random random, int chunkX, int chunkZ, World world,
@@ -16,8 +18,11 @@ public class ShrubGenerator implements IWorldGenerator {
 		// TODO Auto-generated method stub
 		if(ModConfig.isLegendGearMysticShrubDimensionAllowed(world.provider.dimensionId) && random.nextInt(LegendGear.shrubRarity) == 0)
 		{
-			int x = chunkX*16+random.nextInt(16);
-			int z = chunkZ*16+random.nextInt(16);
+			// Clusters reach three blocks from their origin.  Keep the full
+			// cluster in the generating chunk instead of loading a neighbor at an
+			// edge.
+			int x = chunkX*16 + CLUSTER_RADIUS + random.nextInt(SAFE_CHUNK_SPAN);
+			int z = chunkZ*16 + CLUSTER_RADIUS + random.nextInt(SAFE_CHUNK_SPAN);
 			int biome = world.provider.getBiomeGenForCoords(x, z).biomeID;
 			if(containsBiome(LegendGear.shrubBiomeBlacklist, biome)) return;
 			if(LegendGear.shrubBiomeWhitelist.length > 0 && !containsBiome(LegendGear.shrubBiomeWhitelist, biome)) return;

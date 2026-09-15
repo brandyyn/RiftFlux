@@ -44,8 +44,9 @@ public abstract class MixinEntityAINearestAttackableTarget_AsyncSelection
         double distance = ((IEntityAITarget_AsyncAccess)(Object)this).riftflux$getTargetDistance();
         AsyncMobDecisionPlanning.TargetDispatchResult result =
                 AsyncMobDecisionPlanning.requestNearestTarget(this, taskOwner, null);
+        List candidates = null;
         if (result.status == AsyncMobDecisionPlanning.DECLINE) {
-            List candidates = world.selectEntitiesWithinAABB(
+            candidates = world.selectEntitiesWithinAABB(
                     this.targetClass,
                     taskOwner.boundingBox.expand(distance, 4.0D, distance),
                     this.targetEntitySelector
@@ -63,6 +64,24 @@ public abstract class MixinEntityAINearestAttackableTarget_AsyncSelection
                 AsyncMobDecisionPlanning.rejectNearestTarget(this);
                 cir.setReturnValue(false);
             }
+        } else if (result.status == AsyncMobDecisionPlanning.DECLINE) {
+            // Keep small candidate lists on the server thread. The list was already
+            // filtered by vanilla's selector, so this avoids a second AABB scan.
+            EntityLivingBase nearest = null;
+            double nearestDistance = Double.MAX_VALUE;
+            for (Object value : candidates) {
+                if (!(value instanceof EntityLivingBase)) {
+                    continue;
+                }
+                EntityLivingBase candidate = (EntityLivingBase) value;
+                double candidateDistance = taskOwner.getDistanceSqToEntity(candidate);
+                if (candidateDistance < nearestDistance) {
+                    nearest = candidate;
+                    nearestDistance = candidateDistance;
+                }
+            }
+            this.targetEntity = nearest;
+            cir.setReturnValue(nearest != null);
         } else if (result.status == AsyncMobDecisionPlanning.PENDING
                 || result.status == AsyncMobDecisionPlanning.NO_RESULT) {
             cir.setReturnValue(false);

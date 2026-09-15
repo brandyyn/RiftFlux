@@ -31,15 +31,23 @@ public class MsgStarbeamRailJump implements IMessage {
     public static class Handler implements IMessageHandler<MsgStarbeamRailJump, IMessage> {
         @Override
         public IMessage onMessage(MsgStarbeamRailJump msg, MessageContext ctx) {
-            EntityPlayerMP player = ctx.getServerHandler().playerEntity;
+            if (msg == null || ctx == null || ctx.getServerHandler() == null) {
+                return null;
+            }
+            final EntityPlayerMP player = ctx.getServerHandler().playerEntity;
             if (player == null) {
                 return null;
             }
-
-            EntityGrindStar star = resolveStar(player, msg.entityId);
-            if (star != null) {
-                star.handleServerJumpInput(player);
-            }
+            final int entityId = msg.entityId;
+            ServerPacketScheduler.enqueue(new Runnable() {
+                @Override
+                public void run() {
+                    EntityGrindStar star = resolveStar(player, entityId);
+                    if (star != null) {
+                        star.handleServerJumpInput(player);
+                    }
+                }
+            });
             return null;
         }
 

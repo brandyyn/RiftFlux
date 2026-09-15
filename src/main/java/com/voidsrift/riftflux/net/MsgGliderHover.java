@@ -30,12 +30,20 @@ public class MsgGliderHover implements IMessage {
     public static class Handler implements IMessageHandler<MsgGliderHover, IMessage> {
         @Override
         public IMessage onMessage(MsgGliderHover msg, MessageContext ctx) {
-            EntityPlayerMP player = ctx.getServerHandler().playerEntity;
+            if (msg == null || ctx == null || ctx.getServerHandler() == null) {
+                return null;
+            }
+            final EntityPlayerMP player = ctx.getServerHandler().playerEntity;
             if (player == null) {
                 return null;
             }
-            String name = player.getDisplayName();
-            GliderState.setPlayerHovering(name, msg.hovering);
+            final boolean hovering = msg.hovering;
+            ServerPacketScheduler.enqueue(new Runnable() {
+                @Override
+                public void run() {
+                    GliderState.setPlayerHovering(player.getDisplayName(), hovering);
+                }
+            });
             return null;
         }
     }

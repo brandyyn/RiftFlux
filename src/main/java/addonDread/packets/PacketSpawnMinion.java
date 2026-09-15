@@ -22,6 +22,7 @@ import addonDread.CommonTickHandlerRpgPlus;
 import addonDread.RpgDreadAddon;
 import addonDread.minions.EntityMinionS;
 import addonDread.minions.EntityMinionZ;
+import com.voidsrift.riftflux.net.ServerPacketScheduler;
 import cpw.mods.fml.common.network.simpleimpl.IMessage;
 import cpw.mods.fml.common.network.simpleimpl.IMessageHandler;
 import cpw.mods.fml.common.network.simpleimpl.MessageContext;
@@ -49,7 +50,21 @@ implements IMessage {
     public static class HandlerPacketSpawnMinion
     implements IMessageHandler<PacketSpawnMinion, IMessage> {
         public IMessage onMessage(PacketSpawnMinion message, MessageContext ctx) {
-            EntityPlayerMP p = ctx.getServerHandler().playerEntity;
+            if (ctx == null || !ctx.side.isServer() || ctx.getServerHandler() == null
+                    || ctx.getServerHandler().playerEntity == null) {
+                return null;
+            }
+            final EntityPlayerMP p = ctx.getServerHandler().playerEntity;
+            ServerPacketScheduler.enqueue(new Runnable() {
+                @Override
+                public void run() {
+                    activate(p);
+                }
+            });
+            return null;
+        }
+
+        private static void activate(EntityPlayerMP p) {
             PlayerRpgInventory inv = PlayerRpgInventory.get((EntityPlayer)p);
             ItemStack weapon = p.getCurrentEquippedItem();
             if (weapon != null && weapon.getItem().equals(RpgDreadAddon.necroSkull)
@@ -92,7 +107,6 @@ implements IMessage {
                     p.addChatMessage((IChatComponent)new ChatComponentText("You must wait for energy to replenish, left: " + Math.floor(1 + CommonTickHandlerRpgPlus.getCooldown(p) / 20) + " seconds"));
                 }
             }
-            return null;
         }
     }
 }

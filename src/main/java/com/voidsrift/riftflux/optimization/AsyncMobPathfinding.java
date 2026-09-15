@@ -49,10 +49,13 @@ public final class AsyncMobPathfinding {
     private static final Int2DoubleOpenHashMap REQUESTED_SPEEDS = new Int2DoubleOpenHashMap();
     private static final Int2IntOpenHashMap SUBMISSIONS_BY_DIMENSION = new Int2IntOpenHashMap();
     private static final ConcurrentLinkedQueue<CompletedSearch> COMPLETED = new ConcurrentLinkedQueue<CompletedSearch>();
+    private static final int MAX_COMPLETIONS_PER_TICK = 8;
 
     private static long nextRequestId = 1L;
     private static long serverTick;
     private static int submissionsThisTick;
+    private static long snapshotBlocksThisTick;
+    private static long snapshotNanosThisTick;
 
     private AsyncMobPathfinding() {}
 
@@ -85,6 +88,8 @@ public final class AsyncMobPathfinding {
         COMPLETED.clear();
         serverTick = 0L;
         submissionsThisTick = 0;
+        snapshotBlocksThisTick = 0L;
+        snapshotNanosThisTick = 0L;
     }
 
     public static void recordRequestedSpeed(EntityLiving entity, double speed) {
@@ -133,6 +138,7 @@ public final class AsyncMobPathfinding {
             return new DispatchResult(PENDING, null);
         }
         if (pending != null) {
+            pending.task.cancel();
             PENDING_REQUESTS.remove(entityId);
         }
 
@@ -152,6 +158,22 @@ public final class AsyncMobPathfinding {
                 || AsyncOptimizationExecutor.remainingCapacity() == 0) {
             return new DispatchResult(PENDING, null);
         }
+        long estimatedSnapshotBlocks = estimateSnapshotBlocks(entity, targetX, targetY, targetZ);
+        long maxSnapshotBlocksPerTick = Math.max(
+                1L, ModConfig.multithreadedMobPathfindingMaxSnapshotBlocksPerTick
+        );
+        if (estimatedSnapshotBlocks <= 0L
+                || estimatedSnapshotBlocks > ModConfig.multithreadedMobPathfindingMaxSnapshotBlocks
+                || snapshotBlocksThisTick > maxSnapshotBlocksPerTick - estimatedSnapshotBlocks) {
+            return new DispatchResult(PENDING, null);
+        }
+        long maxSnapshotNanosPerTick = Math.max(
+                1L, ModConfig.multithreadedMobPathfindingMaxSnapshotMillisecondsPerTick
+        ) * 1_000_000L;
+        if (snapshotNanosThisTick >= maxSnapshotNanosPerTick) {
+            return new DispatchResult(PENDING, null);
+        }
+        long snapshotStartNanos = System.nanoTime();
         PathSnapshot snapshot = snapshot(
                 entity,
                 blocks,
@@ -164,15 +186,23 @@ public final class AsyncMobPathfinding {
                 pathingInWater,
                 canDrown
         );
+        snapshotNanosThisTick += Math.max(0L, System.nanoTime() - snapshotStartNanos);
         if (snapshot == null) {
             return new DispatchResult(DECLINE, null);
         }
+        snapshotBlocksThisTick += snapshot.collision.length;
 
         submissionsThisTick++;
         SUBMISSIONS_BY_DIMENSION.put(dimensionId, SUBMISSIONS_BY_DIMENSION.get(dimensionId) + 1);
 
         long requestId = nextRequestId++;
-        RequestState state = new RequestState(
+        AsyncOptimizationExecutor.TaskHandle task = AsyncOptimizationExecutor.submitTask(
+                new SearchTask(entityId, requestId, snapshot)
+        );
+        if (task == null) {
+            return new DispatchResult(DECLINE, null);
+        }
+        PENDING_REQUESTS.put(entityId, new RequestState(
                 requestId,
                 entity,
                 targetX,
@@ -180,22 +210,27 @@ public final class AsyncMobPathfinding {
                 targetZ,
                 requestedSpeed,
                 snapshot,
-                serverTick
-        );
-        PENDING_REQUESTS.put(entityId, state);
-        if (!AsyncOptimizationExecutor.submit(new SearchTask(entityId, requestId, snapshot))) {
-            PENDING_REQUESTS.remove(entityId);
-            return new DispatchResult(DECLINE, null);
-        }
+                serverTick,
+                task
+        ));
         return new DispatchResult(PENDING, null);
     }
 
     public static void drainCompleted() {
         serverTick++;
         submissionsThisTick = 0;
+        snapshotBlocksThisTick = 0L;
+        snapshotNanosThisTick = 0L;
         SUBMISSIONS_BY_DIMENSION.clear();
         CompletedSearch completed;
-        while ((completed = COMPLETED.poll()) != null) {
+        int completedCount = 0;
+        while (completedCount < MAX_COMPLETIONS_PER_TICK
+                && (completed = COMPLETED.poll()) != null) {
+            if (!AsyncOptimizationExecutor.tryClaimCompletion()) {
+                COMPLETED.offer(completed);
+                break;
+            }
+            completedCount++;
             RequestState state = PENDING_REQUESTS.get(completed.entityId);
             if (state == null || state.requestId != completed.requestId) {
                 continue;
@@ -296,6 +331,7 @@ public final class AsyncMobPathfinding {
             int entityId = iterator.nextInt();
             RequestState request = PENDING_REQUESTS.get(entityId);
             if (request.entity == null || request.entity.isDead || serverTick - request.submittedAtTick > 200L) {
+                request.task.cancel();
                 iterator.remove();
             }
         }
@@ -377,6 +413,40 @@ public final class AsyncMobPathfinding {
                 inWater,
                 inLava
         );
+    }
+
+    private static long estimateSnapshotBlocks(
+            Entity entity,
+            double targetX,
+            double targetY,
+            double targetZ
+    ) {
+        int startX = MathHelper.floor_double(entity.boundingBox.minX);
+        int startY = MathHelper.floor_double(entity.boundingBox.minY + 0.5D);
+        int startZ = MathHelper.floor_double(entity.boundingBox.minZ);
+        int targetBlockX = MathHelper.floor_double(targetX - entity.width / 2.0F);
+        int targetBlockY = MathHelper.floor_double(targetY);
+        int targetBlockZ = MathHelper.floor_double(targetZ - entity.width / 2.0F);
+        int entityWidth = MathHelper.floor_float(entity.width + 1.0F);
+        int entityHeight = MathHelper.floor_float(entity.height + 1.0F);
+        int horizontalMargin = 8;
+        int minX = Math.min(startX, targetBlockX) - horizontalMargin;
+        int maxX = Math.max(startX, targetBlockX) + horizontalMargin + entityWidth;
+        int minY = Math.max(0, Math.min(startY, targetBlockY) - 8);
+        int maxY = Math.min(255, Math.max(startY, targetBlockY) + 8 + entityHeight);
+        int minZ = Math.min(startZ, targetBlockZ) - horizontalMargin;
+        int maxZ = Math.max(startZ, targetBlockZ) + horizontalMargin + entityWidth;
+        long width = (long)maxX - minX + 1L;
+        long height = (long)maxY - minY + 1L;
+        long depth = (long)maxZ - minZ + 1L;
+        if (width <= 0L || height <= 0L || depth <= 0L) {
+            return 0L;
+        }
+        if (width > Long.MAX_VALUE / height) {
+            return Long.MAX_VALUE;
+        }
+        long area = width * height;
+        return area > Long.MAX_VALUE / depth ? Long.MAX_VALUE : area * depth;
     }
 
     /**
@@ -534,6 +604,9 @@ public final class AsyncMobPathfinding {
             QueueEntry entry = open.poll();
             Node current = entry.node;
             if (current.closed || entry.score != current.f) continue;
+            if ((visited & 255) == 0 && Thread.currentThread().isInterrupted()) {
+                return null;
+            }
             if (current.x == target.x && current.y == target.y && current.z == target.z) {
                 return buildPath(current);
             }
@@ -565,8 +638,9 @@ public final class AsyncMobPathfinding {
     ) {
         int safeY = snapshot.safeY(x, y, z, stepUp);
         if (safeY == Integer.MIN_VALUE) return;
-        float targetDistance = (float) Math.sqrt(distanceSq(x, safeY, z, target.x, target.y, target.z));
-        if (targetDistance >= snapshot.maxDistance) return;
+        float maxDistanceSq = snapshot.maxDistance * snapshot.maxDistance;
+        if (snapshot.maxDistance <= 0.0F
+                || distanceSq(x, safeY, z, target.x, target.y, target.z) >= maxDistanceSq) return;
 
         int hash = PathPoint.makeHash(x, safeY, z);
         Node node = nodes.get(hash);
@@ -781,10 +855,12 @@ public final class AsyncMobPathfinding {
         final boolean movementBlockAllowed;
         final boolean pathingInWater;
         final boolean inLava;
+        final AsyncOptimizationExecutor.TaskHandle task;
         final long submittedAtTick;
 
         RequestState(long requestId, Entity entity, double targetX, double targetY, double targetZ, double speed,
-                PathSnapshot snapshot, long submittedAtTick) {
+                PathSnapshot snapshot, long submittedAtTick,
+                AsyncOptimizationExecutor.TaskHandle task) {
             this.requestId = requestId;
             this.entity = entity;
             this.world = entity.worldObj;
@@ -802,6 +878,7 @@ public final class AsyncMobPathfinding {
             this.pathingInWater = snapshot.pathingInWater;
             this.inLava = snapshot.inLava;
             this.submittedAtTick = submittedAtTick;
+            this.task = task;
         }
 
         boolean matches(World currentWorld, double x, double y, double z) {

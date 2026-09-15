@@ -1354,10 +1354,17 @@ static int GetFirstEmptyIndexInContainerInventory()
     		this.destIndex = destIndex;
     	}
 
-    	@Override
+        @Override
         public void run()
         {
-        	Swap(srcIndex, destIndex);
+            mc.func_152344_a(new Runnable()
+            {
+                @Override
+                public void run()
+                {
+                    Swap(srcIndex, destIndex);
+                }
+            });
         }
     }
 }

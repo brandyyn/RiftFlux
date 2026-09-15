@@ -13,6 +13,7 @@ import cpw.mods.fml.common.event.FMLPreInitializationEvent;
 import cpw.mods.fml.common.event.FMLServerStoppingEvent;
 import rpgInventory.RpgInventoryMod;
 import rpgInventory.config.RpgItemTuning;
+import rpgInventory.handlers.RPGEventHooks;
 import rpgVanillaShields.RpgVanillaShields;
 
 public final class RPGInventoryContent {
@@ -110,6 +111,7 @@ public final class RPGInventoryContent {
     }
 
     public static void serverStopping(FMLServerStoppingEvent event) {
+        RPGEventHooks.clearOnlinePlayers();
         if (isEnabled() && mastersAddon != null) {
             mastersAddon.onServerStopping(event);
         }

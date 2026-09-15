@@ -76,6 +76,11 @@ public abstract class MixinRenderGlobal_SunriseTint {
             require = 0
     )
     private void riftflux$tintSkyColorLowerColored(float red, float green, float blue, float partialTicks) {
+        float[] mist = this.riftflux$resolveMistSkyColor(partialTicks, red, green, blue);
+        if (mist != null) {
+            GL11.glColor3f(mist[0], mist[1], mist[2]);
+            return;
+        }
         float[] atmosphere = this.riftflux$resolveThaumcraftAtmosphereColor(partialTicks);
         if (atmosphere != null) {
             GL11.glColor3f(atmosphere[0], atmosphere[1], atmosphere[2]);
@@ -99,6 +104,11 @@ public abstract class MixinRenderGlobal_SunriseTint {
             require = 0
     )
     private void riftflux$tintSkyColorLowerVanilla(float red, float green, float blue, float partialTicks) {
+        float[] mist = this.riftflux$resolveMistSkyColor(partialTicks, red, green, blue);
+        if (mist != null) {
+            GL11.glColor3f(mist[0], mist[1], mist[2]);
+            return;
+        }
         float[] atmosphere = this.riftflux$resolveThaumcraftAtmosphereColor(partialTicks);
         if (atmosphere != null) {
             GL11.glColor3f(atmosphere[0], atmosphere[1], atmosphere[2]);
@@ -148,9 +158,6 @@ public abstract class MixinRenderGlobal_SunriseTint {
             require = 0
     )
     private void riftflux$forceLowerSkyCallColor(int list, float partialTicks) {
-        // This is the existing redirect for RenderGlobal's final sky2 draw (the
-        // Angelica horizon pass).  Suppress it here so the setting composes with
-        // the other sky-color redirect instead of competing for the same call.
         if (MistRenderer.shouldSuppressVanillaHorizon()) {
             return;
         }
@@ -197,19 +204,36 @@ public abstract class MixinRenderGlobal_SunriseTint {
         return null;
     }
 
+    private float[] riftflux$resolveMistSkyColor(float partialTicks,
+            float red, float green, float blue) {
+        Minecraft mc = Minecraft.getMinecraft();
+        if (mc == null || mc.theWorld == null || mc.renderViewEntity == null) {
+            return null;
+        }
+        return MistRenderer.color(mc.theWorld, mc.renderViewEntity, partialTicks,
+                red, green, blue);
+    }
+
     private float[] riftflux$resolveSkyPassTint(float partialTicks) {
         Minecraft mc = Minecraft.getMinecraft();
         if (this.theWorld == null || mc == null) {
             return null;
         }
+        float[] tint;
         float[] atmosphere = this.riftflux$resolveThaumcraftAtmosphereColor(partialTicks);
         if (atmosphere != null) {
-            return atmosphere;
+            tint = atmosphere;
+        } else if (SunriseSkyTintHelper.shouldUseBetaStyleBiomeFog(this.theWorld)) {
+            tint = SunriseSkyTintHelper.resolveBetaStyleClearColor(this.theWorld, mc, partialTicks);
+        } else {
+            tint = SunriseSkyTintHelper.resolveSkyTintedColor(this.theWorld, mc, partialTicks);
         }
-        if (SunriseSkyTintHelper.shouldUseBetaStyleBiomeFog(this.theWorld)) {
-            return SunriseSkyTintHelper.resolveBetaStyleClearColor(this.theWorld, mc, partialTicks);
+        if (tint == null || tint.length < 3 || mc.renderViewEntity == null) {
+            return tint;
         }
-        return SunriseSkyTintHelper.resolveSkyTintedColor(this.theWorld, mc, partialTicks);
+        float[] mist = MistRenderer.color(this.theWorld, mc.renderViewEntity, partialTicks,
+                tint[0], tint[1], tint[2]);
+        return mist == null ? tint : mist;
     }
 
     private float[] riftflux$resolveThaumcraftAtmosphereColor(float partialTicks) {

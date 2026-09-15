@@ -9,7 +9,8 @@
   "type": "minecraft:crafting_shaped",
   "key": {
     "B": {
-      "item": "earthworks:block_timber_spruce"
+      "item": "minecraft:log",
+      "data": 1
     }
   }
 }

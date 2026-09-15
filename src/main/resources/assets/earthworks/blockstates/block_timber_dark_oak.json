@@ -3,9 +3,9 @@
   "defaults": {
     "model": "minecraft:cube_bottom_top",
     "textures": {
-      "bottom": "minecraft:blocks/log_big_oak_top",
-      "top": "minecraft:blocks/log_big_oak_top",
-      "side": "earthworks:blocks/timber_big_oak"
+      "bottom": "earthworks:blocks/interior_dark_oak",
+      "top": "earthworks:blocks/interior_dark_oak",
+      "side": "earthworks:blocks/interior_dark_oak"
     }
   },
   "variants": {

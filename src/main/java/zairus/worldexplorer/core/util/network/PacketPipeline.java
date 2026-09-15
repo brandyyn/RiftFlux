@@ -25,6 +25,7 @@
  */
 package zairus.worldexplorer.core.util.network;
 
+import com.voidsrift.riftflux.net.ServerPacketScheduler;
 import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.common.network.FMLEmbeddedChannel;
 import cpw.mods.fml.common.network.FMLOutboundHandler;
@@ -107,7 +108,16 @@ extends MessageToMessageCodec<FMLProxyPacket, AbstractPacket> {
             case SERVER: {
                 INetHandler netHandler = (INetHandler)ctx.channel().attr(NetworkRegistry.NET_HANDLER).get();
                 EntityPlayerMP player = ((NetHandlerPlayServer)netHandler).playerEntity;
-                pkt.handleServerSide((EntityPlayer)player);
+                final AbstractPacket packet = pkt;
+                final EntityPlayer serverPlayer = player;
+                ServerPacketScheduler.enqueue(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (serverPlayer != null) {
+                            packet.handleServerSide(serverPlayer);
+                        }
+                    }
+                });
                 break;
             }
         }

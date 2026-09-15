@@ -2,9 +2,9 @@
   "forge_marker": 1,
   "defaults": {
     "textures": {
-      "bottom": "minecraft:blocks/log_jungle_top",
-      "top": "minecraft:blocks/log_jungle_top",
-      "side": "earthworks:blocks/timber_jungle"
+      "bottom": "minecraft:blocks/log_jungle",
+      "top": "minecraft:blocks/log_jungle",
+      "side": "minecraft:blocks/log_jungle"
     }
   },
   "variants": {

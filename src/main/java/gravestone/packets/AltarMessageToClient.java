@@ -1,5 +1,6 @@
 package gravestone.packets;
 
+import com.voidsrift.riftflux.net.ClientPacketScheduler;
 import cpw.mods.fml.common.network.simpleimpl.IMessage;
 import cpw.mods.fml.common.network.simpleimpl.IMessageHandler;
 import cpw.mods.fml.common.network.simpleimpl.MessageContext;
@@ -16,7 +17,12 @@ public class AltarMessageToClient implements IMessage, IMessageHandler<AltarMess
 
    public IMessage onMessage(AltarMessageToClient message, MessageContext ctx) {
       if (ctx.side.isClient()) {
-         Minecraft.getMinecraft().displayGuiScreen((GuiScreen)null);
+         ClientPacketScheduler.enqueue(new Runnable() {
+            @Override
+            public void run() {
+               Minecraft.getMinecraft().displayGuiScreen((GuiScreen)null);
+            }
+         });
       }
 
       return null;

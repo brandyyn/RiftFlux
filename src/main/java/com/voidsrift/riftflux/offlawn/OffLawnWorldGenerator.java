@@ -183,11 +183,20 @@ public class OffLawnWorldGenerator implements IWorldGenerator {
         if (!world.isAirBlock(x, y + 1, z)) {
             return false;
         }
+        // Clearance checks inspect the four horizontal neighbors.  Never
+        // probe a chunk edge here: World.getBlock would provide an unloaded
+        // neighbor during chunk generation.
+        if (isChunkBorder(x, z)) {
+            return false;
+        }
         if (!hasPlacementClearance(world, x, y, z)) {
             return false;
         }
         if (replacingBarley) {
-            world.setBlockToAir(x, y, z);
+            // Avoid setBlockToAir's flag-3 neighbor notification while the
+            // chunk is being populated; that notification can ask the world
+            // for an adjacent chunk at the edge of generation.
+            world.setBlock(x, y, z, Blocks.air, 0, 2);
         }
         Block sunflower = getSunflowerBlockForMode(mode, random);
         if (sunflower == null) {
@@ -241,6 +250,13 @@ public class OffLawnWorldGenerator implements IWorldGenerator {
 
     private static boolean isInChunk(int x, int z, int chunkX, int chunkZ) {
         return x >> 4 == chunkX && z >> 4 == chunkZ;
+    }
+
+    private static boolean isChunkBorder(int x, int z) {
+        int localX = x & (CHUNK_SIZE - 1);
+        int localZ = z & (CHUNK_SIZE - 1);
+        return localX == 0 || localX == CHUNK_SIZE - 1
+                || localZ == 0 || localZ == CHUNK_SIZE - 1;
     }
 
     private static boolean isTargetBiome(BiomeGenBase biome, PatchSettings settings) {

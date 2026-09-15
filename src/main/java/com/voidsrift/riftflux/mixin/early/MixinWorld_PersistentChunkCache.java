@@ -32,6 +32,22 @@ public abstract class MixinWorld_PersistentChunkCache implements PersistentChunk
         }
     }
 
+    @Inject(method = "getPersistentChunks", at = @At("RETURN"), require = 0, remap = false)
+    private void riftflux$rememberPersistentChunks(
+            CallbackInfoReturnable<ImmutableSetMultimap<ChunkCoordIntPair, ForgeChunkManager.Ticket>> cir) {
+        if (!ModConfig.persistentChunkCacheEnabled || !((Object) this instanceof WorldServer)) {
+            return;
+        }
+        ImmutableSetMultimap<ChunkCoordIntPair, ForgeChunkManager.Ticket> result = cir.getReturnValue();
+        if (result != null) {
+            // Populate on the first vanilla lookup. This removes the old one-tick
+            // window where repeated callers could rebuild Forge's view before the
+            // END-world refresh ran, while ticket events still invalidate it.
+            this.riftflux$persistentChunks = result;
+            this.riftflux$persistentChunksDirty = false;
+        }
+    }
+
     @Override
     public void riftflux$invalidatePersistentChunkCache() {
         this.riftflux$persistentChunksDirty = true;

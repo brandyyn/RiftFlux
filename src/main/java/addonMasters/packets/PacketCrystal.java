@@ -19,6 +19,7 @@
 package addonMasters.packets;
 
 import addonMasters.RpgMastersAddon;
+import com.voidsrift.riftflux.net.ServerPacketScheduler;
 import cpw.mods.fml.common.network.simpleimpl.IMessage;
 import cpw.mods.fml.common.network.simpleimpl.IMessageHandler;
 import cpw.mods.fml.common.network.simpleimpl.MessageContext;
@@ -55,11 +56,26 @@ implements IMessage {
     public static class HandlerPacketCrystal
     implements IMessageHandler<PacketCrystal, IMessage> {
         public IMessage onMessage(PacketCrystal message, MessageContext ctx) {
-            EntityPlayerMP p = ctx.getServerHandler().playerEntity;
-            if (message.entityID == 0) {
+            if (message == null || ctx == null || !ctx.side.isServer() || ctx.getServerHandler() == null
+                    || ctx.getServerHandler().playerEntity == null) {
+                return null;
+            }
+            final EntityPlayerMP p = ctx.getServerHandler().playerEntity;
+            final int entityId = message.entityID;
+            ServerPacketScheduler.enqueue(new Runnable() {
+                @Override
+                public void run() {
+                    activate(p, entityId);
+                }
+            });
+            return null;
+        }
+
+        private static void activate(EntityPlayerMP p, int entityId) {
+            if (entityId == 0) {
                 p.attackEntityFrom(DamageSource.magic, 1.0f);
             } else {
-                Entity e = p.worldObj.getEntityByID(message.entityID);
+                Entity e = p.worldObj.getEntityByID(entityId);
                 if (e != null) {
                     if (e instanceof EntityPig) {
                         ItemStack is = new ItemStack(RpgMastersAddon.crystal, 1, 1);
@@ -80,8 +96,6 @@ implements IMessage {
                     }
                 }
             }
-            return null;
         }
     }
 }
-

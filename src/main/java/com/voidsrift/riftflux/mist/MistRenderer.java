@@ -359,6 +359,13 @@ public final class MistRenderer implements IResourceManagerReloadListener {
                 GL11.glGetInteger(GL13.GL_CLIENT_ACTIVE_TEXTURE));
     }
 
+    /** Restore GLSM's cached state after a weather pass replayed after the mist volume. */
+    public static void finishDeferredWeatherRender() {
+        FogStateCompat.disableFog();
+        synchronizeCachedRenderState(GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE),
+                GL11.glGetInteger(GL13.GL_CLIENT_ACTIVE_TEXTURE));
+    }
+
     private static void setFixedFogColor() {
         setFixedFogColor(1.0F);
     }
@@ -541,7 +548,11 @@ public final class MistRenderer implements IResourceManagerReloadListener {
 
     /** Vanilla's final sky2 list is the same far-horizon pass controlled by Angelica. */
     public static boolean shouldSuppressVanillaHorizon() {
-        if (ModConfig.disableVanillaHorizon) {
+        // Photo mode uses an orthographic camera and its own sky backdrop. Vanilla's
+        // perspective horizon plane is invalid there even when the user leaves the
+        // normal horizon setting enabled.
+        if (ModConfig.disableVanillaHorizon
+                || IsometricPhotoModeController.instance().isActive()) {
             return true;
         }
         Minecraft mc = Minecraft.getMinecraft();
@@ -549,18 +560,51 @@ public final class MistRenderer implements IResourceManagerReloadListener {
     }
 
     /**
-     * Deep mist has no screen transition cover to hide the cloud pass. Move those clouds
-     * behind the completed RenderWorldLast volume only in that band; the four-block ceiling
-     * transition keeps vanilla cloud order so its white cover remains the final layer.
+     * Weather is drawn before RenderWorldLast in vanilla. During the event that puts
+     * precipitation behind the layered ceiling, defer that pass until the volume has
+     * finished so rain/snow remains visible through the mist like normal weather.
      */
-    public static boolean shouldDeferCloudsUntilAfterMist() {
+    public static boolean shouldDeferRainUntilAfterMist() {
         Minecraft mc = Minecraft.getMinecraft();
-        if (!shouldSuppressMistHorizon(mc)) {
+        if (mc == null || mc.theWorld == null
+                || !(mc.renderViewEntity instanceof EntityLivingBase)) {
             return false;
         }
         EntityLivingBase view = (EntityLivingBase) mc.renderViewEntity;
+        if (!active(mc.theWorld, view)) {
+            return false;
+        }
+        // Keep vanilla's water composition when the camera is submerged. Water is a
+        // translucent pass that normally follows weather; replaying weather afterward
+        // would put rain over the water surface and expose the underwater sky layer.
+        if (view.isInsideOfMaterial(Material.water)) {
+            return false;
+        }
+        // Above the actual ceiling there is no mist volume to cover precipitation. Keep
+        // vanilla's weather/cloud ordering there; defer only while the camera is inside
+        // the ceiling transition or the mist body that can overwrite the rain pass.
         appearance.update(mc.theWorld, view, renderPartialTicks(0.0F));
-        return appearance.depth >= 8.0F;
+        return appearance.depth > 0.0F;
+    }
+
+    /**
+     * Clouds still need depth testing against terrain, but they must not write a nearer
+     * depth value than the final mist wall. Otherwise the wall fails its depth test and
+     * vanilla cloud geometry remains visible through the mist.
+     */
+    public static boolean shouldDisableCloudDepthWrites() {
+        Minecraft mc = Minecraft.getMinecraft();
+        if (mc == null || mc.theWorld == null
+                || !(mc.renderViewEntity instanceof EntityLivingBase)
+                || !eventFadeTarget) {
+            return false;
+        }
+        EntityLivingBase view = (EntityLivingBase) mc.renderViewEntity;
+        if (!active(mc.theWorld, view)) {
+            return false;
+        }
+        appearance.update(mc.theWorld, view, renderPartialTicks(0.0F));
+        return appearance.depth > 0.0F;
     }
 
     private static boolean shouldSuppressMistHorizon(Minecraft mc) {
@@ -594,14 +638,20 @@ public final class MistRenderer implements IResourceManagerReloadListener {
         float partialTicks = renderPartialTicks(suppliedPartialTicks);
         appearance.update(world, view, partialTicks);
         updateTopTransitionDirection(world, view, partialTicks);
-        // Preserve the source renderer's lower-to-ceiling wall while moving upward. During
-        // downward entry, hide it so the screen-space fade is the only top transition.
-        if (appearance.depth <= 4.0F
-                || (appearance.depth < 8.0F && topTransitionEntering)) return;
+        // Keep the wall present for the whole positional handoff. The screen cover handles
+        // the transition's opacity, while this pinned wall must still mask the lower sky in
+        // the first four blocks below the ceiling; skipping that band creates a visible gap
+        // while descending through the top edge. Above the ceiling, leave the vanilla sky
+        // untouched.
+        if (appearance.depth <= 0.0F) return;
         double eyeY = view.lastTickPosY + (view.posY - view.lastTickPosY) * partialTicks + view.getEyeHeight();
         // Sky rendering is camera-relative; pin this edge to the actual world ceiling so
         // descending into the mist cannot drag the top edge down with the camera.
-        double wallTop = appearance.height - 4.0D - eyeY;
+        // Match Misty World's SkyRendererMist: its upper edge is the fogHeight
+        // distance scaled by 1.1 and split around the camera. Using the full
+        // ceiling distance here put the wall too high and made a separate band
+        // visible against the sky.
+        double wallTop = (appearance.height - eyeY) * 0.55D;
         double wallDepth = eyeY;
         double distance = (mc.gameSettings.renderDistanceChunks + 2) * 8.0D;
         float red = (float) appearance.fog.xCoord;
@@ -631,10 +681,14 @@ public final class MistRenderer implements IResourceManagerReloadListener {
             // culling for the wall so every inward-facing panel is rendered; leaving the
             // vanilla state here drops alternating panels and creates radial seams.
             GL11.glDisable(GL11.GL_CULL_FACE);
-            // The wall is part of the sky pass. It must not write a depth shell around the
-            // camera, otherwise the later terrain pass is clipped by the shell.
+            // This wall is also repainted after vanilla clouds. Depth testing keeps that
+            // late repaint behind nearer terrain/entities instead of making a camera-sized
+            // shell, while still allowing it to cover the sky/cloud layer.
             GL11.glEnable(GL11.GL_DEPTH_TEST);
+            GL11.glDepthFunc(GL11.GL_LEQUAL);
             GL11.glDepthMask(false);
+            GL11.glDisable(GL11.GL_LIGHTING);
+            GL11.glDisable(GL11.GL_COLOR_MATERIAL);
 
             Tessellator tessellator = Tessellator.instance;
             int sides = 16;
@@ -648,9 +702,11 @@ public final class MistRenderer implements IResourceManagerReloadListener {
                 tessellator.startDrawingQuads();
                 // Match SkyRendererMist: the wall itself is not animated. Event timing is
                 // shared through eventFadeTarget above; only the volumetric ceiling fades.
+                GL11.glColor4f(red, green, blue, 1.0F);
                 tessellator.setColorRGBA_F(red, green, blue, 0.5F);
                 tessellator.addVertex(-offset, wallTop, -width);
                 tessellator.addVertex(-offset, wallTop, width);
+                tessellator.setColorRGBA_F(red, green, blue, 0.5F);
                 tessellator.addVertex(-offset, -wallDepth, width);
                 tessellator.setColorRGBA_F(red, green, blue, 1.0F);
                 tessellator.addVertex(-offset, -wallDepth, -width);
@@ -676,9 +732,9 @@ public final class MistRenderer implements IResourceManagerReloadListener {
     /** Cover the complete top-transition band after world geometry, before hand/HUD rendering. */
     private static void renderTopTransitionCover() {
         // The ceiling is one continuous two-sided transition. The lower half is positional,
-        // so descending through it fades back out at the lower edge instead of staying white
+        // so descending through it fades back out at the lower edge instead of staying opaque
         // until the cover disappears. The upper half keeps separate speed ramps: descending
-        // uses the established fast white-in entry, while ascending reverses it.
+        // uses the established fast entry, while ascending reverses it.
         if (!topTransitionDirectionKnown || appearance.depth <= 0.0F || appearance.depth >= 8.0F) return;
         float transition;
         if (appearance.depth >= TOP_TRANSITION_HANDOFF_DEPTH) {
@@ -715,6 +771,11 @@ public final class MistRenderer implements IResourceManagerReloadListener {
         try {
             FogStateCompat.disableFog();
             GL11.glDisable(GL11.GL_TEXTURE_2D);
+            // The vanilla sky path normally has lighting disabled, but clouds can leave
+            // the fixed-function lighting bit enabled on optimized renderers. The cover's
+            // vertex colour is the live mist colour and must not be lightmap-modulated.
+            GL11.glDisable(GL11.GL_LIGHTING);
+            GL11.glDisable(GL11.GL_COLOR_MATERIAL);
             GL11.glDisable(GL11.GL_DEPTH_TEST);
             GL11.glDepthMask(false);
             GL11.glEnable(GL11.GL_BLEND);
@@ -727,7 +788,11 @@ public final class MistRenderer implements IResourceManagerReloadListener {
 
             Tessellator tessellator = Tessellator.instance;
             tessellator.startDrawingQuads();
-            tessellator.setColorRGBA_F(1.0F, 1.0F, 1.0F, alpha);
+            tessellator.setColorRGBA_F(
+                    (float) appearance.fog.xCoord,
+                    (float) appearance.fog.yCoord,
+                    (float) appearance.fog.zCoord,
+                    alpha);
             tessellator.addVertex(0.0D, 0.0D, 0.0D);
             tessellator.addVertex(0.0D, mc.displayHeight, 0.0D);
             tessellator.addVertex(mc.displayWidth, mc.displayHeight, 0.0D);
@@ -800,8 +865,10 @@ public final class MistRenderer implements IResourceManagerReloadListener {
             GL11.glEnable(GL11.GL_DEPTH_TEST);
             GL11.glEnable(GL11.GL_ALPHA_TEST);
             GL11.glAlphaFunc(GL11.GL_GREATER,0);
-            // Match Misty World's renderer: planes depth-test and write depth in their draw order.
-            GL11.glDepthMask(true);
+            // Keep the volume out of the depth buffer. It is a color/fog layer, not a
+            // solid shell; retaining only the terrain/water depth lets the deferred
+            // weather pass remain depth-correct instead of disappearing behind the ceiling.
+            GL11.glDepthMask(false);
             GL14.glBlendFuncSeparate(GL11.GL_SRC_ALPHA,GL11.GL_ONE_MINUS_SRC_ALPHA,GL11.GL_ONE,GL11.GL_ZERO);
             for (int n=0;n<=PLANE_COUNT;n++) {
                 float layerOffset=-0.0035F+n*LAYER_RANGE;
@@ -824,6 +891,10 @@ public final class MistRenderer implements IResourceManagerReloadListener {
                     plane(radius,x,y,z,true);
                 }
             }
+            // Vanilla clouds are complete before RenderWorldLast. Draw the fixed
+            // world-pinned wall now so it occludes those clouds without changing
+            // the transition cover or GUI state.
+            renderFogWall(partialTicks);
             renderTopTransitionCover();
         } finally {
             // Match the original renderer's explicit cleanup. Attribute stacks alone do not

@@ -147,7 +147,7 @@ public final class AccessoryRegistry {
         addPositive(list, effects.rangedDamage, " Ranged Damage");
         addPositive(list, effects.spellDamage, " Spell Damage");
         addPositive(list, effects.dodgeChance, "% Dodge Chance");
-        addPositive(list, effects.manaRegen, "% Mana Regeneration");
+        addPositive(list, effects.manaRegen, "% Mana Regen");
         addManaCostReduction(list, effects.manaCostReduction);
         addPositive(list, effects.healing, "% Healing Speed");
         addPositive(list, effects.miningSpeed, "% Mining Speed");

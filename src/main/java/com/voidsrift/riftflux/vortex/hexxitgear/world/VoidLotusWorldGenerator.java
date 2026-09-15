@@ -1,20 +1,21 @@
 package com.voidsrift.riftflux.vortex.hexxitgear.world;
 
 import com.voidsrift.riftflux.util.ConfigResolver;
-import com.voidsrift.riftflux.vortex.hexxitgear.HexxitGearContent;
 import cpw.mods.fml.common.IWorldGenerator;
 import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 import it.unimi.dsi.fastutil.ints.IntSet;
+import net.minecraft.block.Block;
 import net.minecraft.world.World;
 import net.minecraft.world.biome.BiomeGenBase;
 import net.minecraft.world.chunk.IChunkProvider;
 
 import java.util.Random;
 
-/** Generates Void Lotus on valid natural surfaces, with config-resolved filters. */
+/** Generates a configured Void Lotus variant on valid natural surfaces. */
 public final class VoidLotusWorldGenerator implements IWorldGenerator {
     private static final int ATTEMPTS_PER_CHUNK = 8;
 
+    private final Block flower;
     private final IntSet biomeWhitelist;
     private final IntSet biomeBlacklist;
     private final boolean hasBiomeWhitelist;
@@ -23,8 +24,9 @@ public final class VoidLotusWorldGenerator implements IWorldGenerator {
     private final boolean hasDimensionWhitelist;
     private final int rarity;
 
-    public VoidLotusWorldGenerator(String[] biomeWhitelist, String[] biomeBlacklist,
+    public VoidLotusWorldGenerator(Block flower, String[] biomeWhitelist, String[] biomeBlacklist,
                                    int[] dimensionWhitelist, int[] dimensionBlacklist, int rarity) {
+        this.flower = flower;
         this.biomeWhitelist = resolveBiomeIds(biomeWhitelist);
         this.biomeBlacklist = resolveBiomeIds(biomeBlacklist);
         this.hasBiomeWhitelist = hasEntries(biomeWhitelist);
@@ -50,8 +52,8 @@ public final class VoidLotusWorldGenerator implements IWorldGenerator {
             if (!isBiomeAllowed(biome)) continue;
             int y = world.getPrecipitationHeight(x, z);
             if (y <= 0 || !world.isAirBlock(x, y, z)
-                    || !HexxitGearContent.voidLotus.canPlaceBlockAt(world, x, y, z)) continue;
-            world.setBlock(x, y, z, HexxitGearContent.voidLotus, 0, 2);
+                    || !flower.canPlaceBlockAt(world, x, y, z)) continue;
+            world.setBlock(x, y, z, flower, 0, 2);
             return;
         }
     }

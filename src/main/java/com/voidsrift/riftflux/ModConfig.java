@@ -298,6 +298,7 @@ public class ModConfig {
     public static boolean optimizeDragonAPIBlockRenderFastPaths;
     public static boolean optimizeDragonAPIEntityRenderLoopFastPaths;
     public static boolean optimizeDragonAPIParticleRenderFastPaths;
+    public static boolean limitDragonAPIParticleRenderDistance;
     public static boolean optimizeChromatiCraftRenderEventFastPaths;
     public static boolean optimizeChromatiCraftCliffsChunkGeneration;
     public static boolean disableChromatiCraftItemFabricator;
@@ -831,6 +832,7 @@ public class ModConfig {
     public static int hotSpringsBiomeWeight;
     public static boolean hotSpringsAllowVillages;
     public static String[] hotSpringsPotionEffects;
+    public static int hotSpringsManaRegenLevel;
     public static float hotSpringsSteamParticleChancePercent;
     public static int hotSpringsSteamParticlesPerDisplayTick;
     public static float hotSpringsSteamParticleRenderDistance;
@@ -1505,6 +1507,7 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
 
     // LegendGear module
     public static boolean enableLegendGearModule;
+    public static boolean enableLocalLooksModule;
     public static String legendGearStardustRemovalItem;
     public static int legendGearMagicProtectionId;
     public static int legendGearSpellReachId;
@@ -1553,6 +1556,9 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
     public static boolean legendGearLegacyHeartsAllowed;
     public static boolean legendGearLegacyMagicMirrorAllowed;
     public static int legendGearLegacyMagicMirrorDurability;
+    public static boolean legendGearLegacyMagicMirrorInventoryOnly;
+    public static boolean legendGearLegacyMagicMirrorManaEnabled;
+    public static float legendGearLegacyMagicMirrorManaCost;
     public static String[] legendGearFortuneCookiePotionEffects;
     public static String[] legendGearSweetSnackPotionEffects;
     public static boolean legendGearLegacyMedallionsAllowed;
@@ -1774,9 +1780,7 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
     public static int     safeEntityTickSkipTicks;
     public static int     safeEntityTickMaxErrorsBeforeRemove;
 
-    public static boolean enableStackOverflowGuard;
     public static boolean disableFalseCrashImprover;
-    public static int     stackOverflowMaxDepth;
 
     public static boolean protectItemsFromExplosions;
 
@@ -2025,19 +2029,31 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
     public static String[] voidLotusBiomeBlacklist;
     public static int[] voidLotusDimensionWhitelist;
     public static int[] voidLotusDimensionBlacklist;
+    public static String[] moonlightVoidLotusBiomeWhitelist;
+    public static String[] moonlightVoidLotusBiomeBlacklist;
+    public static int[] moonlightVoidLotusDimensionWhitelist;
+    public static int[] moonlightVoidLotusDimensionBlacklist;
     public static int voidLotusGenerationRarity;
+    public static int moonlightVoidLotusGenerationRarity;
+    public static int voidLotusDropChancePercent;
+    public static int moonlightVoidLotusDropChancePercent;
     public static boolean placeableGunpowderSetsFireBelow;
     public static boolean placeableGunpowderEmitsRedstone;
     public static boolean placeableGunpowderIgnitesHbmBarrels;
     public static int butterflyKnifeDurability;
     public static float butterflyKnifeDamage;
     public static float butterflyKnifeBackstabDamage;
+    public static float butterflyKnifeBackstabManaRegen;
     public static boolean butterflyKnifeStaminaBoost;
     public static float butterflyKnifeStaminaBoostAmount;
     public static boolean butterflyKnifeShowBackstabCounter;
     public static String butterflyKnifeBackstabCounterLabel;
     public static String[] butterflyKnifeFlickBoostEffects;
-    public static int butterflyKnifeFlickBoostWindowTicks;
+    public static String[] butterflyKnifeNormalFlickBoostEffects;
+    public static int butterflyKnifeBackstabFlickBoostWindowTicks;
+    public static int butterflyKnifeNormalFlickBoostWindowTicks;
+    public static float butterflyKnifeNormalFlickManaCost;
+    public static float butterflyKnifeBackstabFlickManaCost;
     public static boolean butterflyKnifeFlickParry;
     public static int butterflyKnifeFlickParryWindowTicks;
     public static int butterflyKnifeFlickCooldownTicks;
@@ -2260,6 +2276,8 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
     public static int multithreadedMobPathfindingMaxSubmissionsPerTick;
     public static int multithreadedMobPathfindingMaxSubmissionsPerDimensionPerTick;
     public static int multithreadedMobPathfindingMaxSnapshotBlocks;
+    public static int multithreadedMobPathfindingMaxSnapshotBlocksPerTick;
+    public static int multithreadedMobPathfindingMaxSnapshotMillisecondsPerTick;
     public static int multithreadedMobPathfindingMaxVisitedNodes;
     public static int multithreadedMobPathfindingNoPathBackoffTicks;
     public static boolean multithreadedMobDecisionPlanningEnabled;
@@ -2268,6 +2286,7 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
     public static boolean multithreadedSootTargetPlanningEnabled;
     public static int multithreadedSootTargetPlanningMaxSubmissionsPerTick;
     public static int multithreadedSootTargetPlanningMaxSubmissionsPerDimensionPerTick;
+    public static int multithreadedSootTargetPlanningMaxCandidates;
     public static boolean multithreadedInvasionDensityPlanningEnabled;
     public static int multithreadedInvasionDensityPlanningMaxSubmissionsPerTick;
     public static int multithreadedInvasionDensityPlanningMaxSubmissionsPerDimensionPerTick;
@@ -2280,6 +2299,10 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
     public static boolean fastMathApproximationsEnabled;
     public static boolean adaptiveServerTickLoopEnabled;
     public static int adaptiveServerTickLoopCatchUpMilliseconds;
+    public static int serverPacketSchedulerMaxActionsPerTick;
+    public static int serverPacketSchedulerMaxMillisecondsPerTick;
+    public static int serverPacketSchedulerMaxQueueSize;
+    public static int asyncOptimizationMaxResultApplicationsPerTick;
 
     public static synchronized void init(File file){
         if (config != null) {
@@ -2569,7 +2592,7 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
         );
         disableVanillaHorizon = config.getBoolean(
                 "DisableVanillaHorizon",
-                DISPLAY_CATEGORY,
+                "celestial",
                 true,
                 "If true, disables Minecraft's far horizon sky plane, matching Angelica's Horizon setting. Angelica can still disable the same horizon independently."
         );
@@ -3400,7 +3423,14 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 "OptimizeDragonAPIParticleRenderFastPaths",
                 "dragonapi",
                 true,
-                "If true, skips DragonAPI's extra per-particle frustum gate. Angelica's native particle culling remains enabled and continues to decide visibility for its own renderer. Requires restart."
+                "If true, skips DragonAPI's extra per-particle frustum gate after the optional render-distance check. Angelica's native particle culling remains enabled and continues to decide visibility for its own renderer. Requires restart."
+        );
+
+        limitDragonAPIParticleRenderDistance = config.getBoolean(
+                "LimitDragonAPIParticleRenderDistance",
+                "dragonapi",
+                true,
+                "If true, prevents DragonAPI particles from rendering beyond Minecraft's current render-distance setting. Requires restart."
         );
 
         optimizeChromatiCraftRenderEventFastPaths = config.getBoolean(
@@ -6030,10 +6060,10 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
         blessingsPillarGenChance = config.getInt(
                 "BlessingsPillarGenChance",
                 "Blessings",
-                33,
+                333,
                 1,
                 Integer.MAX_VALUE,
-                "1 in N chance per newly generated chunk to place one alien artifact. The default 33 is one chance per 33 chunks. A successful roll places at most one artifact."
+                "Literal 1 in N chance per newly generated chunk to place one alien artifact. The default 333 is one chance per 333 chunks. A successful roll places at most one artifact."
         );
 
         alienArtifactMinYLevel = config.getInt(
@@ -7132,6 +7162,13 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 "Master switch for integrated LegendGear content (items, blocks, entities, rituals, mana, and worldgen)."
         );
 
+        enableLocalLooksModule = config.getBoolean(
+                "EnableLocalLooksModule",
+                "locallooks",
+                true,
+                "If true, crouch-right-clicking the LegendGear Magic Mirror opens the LocalLooks per-server skin editor while normal right-click teleportation remains enabled."
+        );
+
         legendGearEnableLegacyLegendGear = config.getBoolean(
                 "EnableLegacyLegendGear",
                 "legendgear",
@@ -7497,6 +7534,29 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 0,
                 32767,
                 "Durability for the legacy Magic Mirror. Set to 0 for unlimited uses."
+        );
+
+        legendGearLegacyMagicMirrorInventoryOnly = config.getBoolean(
+                "legacyMagicMirrorInventoryOnly",
+                "legendgear",
+                true,
+                "Server-authoritative Magic Mirror rule. If true, position capture, use, and teleportation only work while the exact mirror stack is in the player's main inventory or supported offhand."
+        );
+
+        legendGearLegacyMagicMirrorManaEnabled = config.getBoolean(
+                "legacyMagicMirrorManaEnabled",
+                "legendgear",
+                true,
+                "If true, holding the legacy Magic Mirror drains LegendGear mana continuously during its 70-tick use. The teleport is cancelled when the configured cost cannot be paid."
+        );
+
+        legendGearLegacyMagicMirrorManaCost = config.getFloat(
+                "legacyMagicMirrorManaCost",
+                "legendgear",
+                20.0F,
+                0.0F,
+                20.0F,
+                "Total LegendGear mana drained over one Magic Mirror use. 20 is a full mana bar; 10 is half a bar; 0 disables the cost."
         );
 
         legendGearFortuneCookiePotionEffects = config.getStringList(
@@ -8136,7 +8196,7 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 24,
                 0,
                 ENDLESS_IDS_POTION_MAX_ID,
-                "Configured potion ID for the LegendGear mana regeneration effect. Vanilla Minecraft supports IDs 0-31; Forge 1.7.10 commonly exposes IDs 0-255. IDs above 255 require EndlessIDs or an equivalent ID-extension mod. EndlessIDs supports IDs 0-65535. The configured ID is never changed automatically."
+                "Configured potion ID for the LegendGear Mana Regen effect. Vanilla Minecraft supports IDs 0-31; Forge 1.7.10 commonly exposes IDs 0-255. IDs above 255 require EndlessIDs or an equivalent ID-extension mod. EndlessIDs supports IDs 0-65535. The configured ID is never changed automatically."
         );
         legendGearGroundedPotionId = config.getInt(
                 "groundedPotionId",
@@ -8152,7 +8212,7 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 0.5F,
                 0.0F,
                 100.0F,
-                "Mana restored per second by the LegendGear mana regeneration potion effect at amplifier 0."
+                "Mana restored per second by the LegendGear Mana Regen potion effect at amplifier 0."
         );
         legendGearStoneskinResistancePotionId = getLegendGearPotionId(
                 "stoneskinResistancePotionId",
@@ -8698,6 +8758,16 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 "Potion effects applied to living entities in spring water.\n" +
                         "Format per entry: potionNameOrId,level,durationSeconds\n" +
                         "Example: regeneration,3,3. Leave empty to disable spring-water effects."
+        );
+
+        hotSpringsManaRegenLevel = config.getInt(
+                "ManaRegenLevel",
+                "hotsprings",
+                1,
+                0,
+                255,
+                "One-based level of the LegendGear Mana Regen effect applied by Hotspring Water. " +
+                        "The effect lasts while touching the water and refreshes automatically; 0 disables it."
         );
 
         hotSpringsSteamParticleChancePercent = config.getFloat(
@@ -11576,14 +11646,14 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 "Max number of pickup notifications kept on-screen at once."
         );
 
-        enableSafeEntityTick = config.get("general", "EnableSafeEntityTick", true,
-                        "Catch NullPointerExceptions from entity ticks and temporarily skip those entities\n" +
-                                "instead of crashing the game/server.")
-                .getBoolean(true);
+        enableSafeEntityTick = config.get("general", "EnableSafeEntityTick", false,
+                        "Defensive opt-in: catch NullPointerExceptions from entity ticks and temporarily skip those entities. " +
+                                "Disabled by default because it wraps every server entity tick.")
+                .getBoolean(false);
 
-        safeEntityTickLog = config.get("general", "SafeEntityTickLog", true,
+        safeEntityTickLog = config.get("general", "SafeEntityTickLog", false,
                         "Log when an entity tick NPE is suppressed and a cooldown is applied.")
-                .getBoolean(true);
+                .getBoolean(false);
 
         float skipSeconds = config.getFloat(
                 "SafeEntityTickSkipSeconds", "general", 2.0f, 0.05f, 60f,
@@ -11596,15 +11666,9 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                                 "Set to 0 to never remove (only skip).")
                 .getInt(0);
 
-        enableStackOverflowGuard = config.get("general", "EnableStackOverflowGuard", true,
-                "Avoids StackOverflowError in crash reporting and deep world lookups.").getBoolean(true);
-
         disableFalseCrashImprover = config.get("general", "DisableFalseCrashImprover", true,
                         "If true, prevents FalsePatternLib from appending the full latest FML log to crash reports.")
                 .getBoolean(true);
-
-        stackOverflowMaxDepth = config.get("general", "StackOverflowMaxDepth", 512,
-                "Max recursion depth for World.getBlock before returning air.").getInt(512);
 
         protectItemsFromExplosions = config.get("general", "protectItemsFromExplosions", true,
                 "Stops explosions from deleting items").getBoolean(true);
@@ -12748,24 +12812,53 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
 
         voidLotusBiomeWhitelist = config.getStringList(
                 "voidLotusBiomeWhitelist", "vortex", new String[0],
-                "Biome entries where Void Lotus may generate. Empty allows every biome. "
+                "Biome entries where Void Lotus and Moonlight Void Lotus may generate. Empty allows every biome. "
                         + "Entries accept biome IDs, names, types, or dictionary tags."
         );
         voidLotusBiomeBlacklist = config.getStringList(
                 "voidLotusBiomeBlacklist", "vortex", new String[0],
-                "Biome entries where Void Lotus must never generate. Blacklist takes precedence."
+                "Biome entries where Void Lotus and Moonlight Void Lotus must never generate. Blacklist takes precedence."
         );
         voidLotusDimensionWhitelist = config.get(
                 "vortex", "voidLotusDimensionWhitelist", new int[0],
-                "Dimension IDs where Void Lotus may generate. Empty allows every dimension."
+                "Dimension IDs where Void Lotus and Moonlight Void Lotus may generate. Empty allows every dimension."
         ).getIntList();
         voidLotusDimensionBlacklist = config.get(
                 "vortex", "voidLotusDimensionBlacklist", new int[0],
-                "Dimension IDs where Void Lotus must never generate. Blacklist takes precedence."
+                "Dimension IDs where Void Lotus and Moonlight Void Lotus must never generate. Blacklist takes precedence."
+        ).getIntList();
+        moonlightVoidLotusBiomeWhitelist = config.getStringList(
+                "moonlightVoidLotusBiomeWhitelist", "vortex", new String[0],
+                "Biome entries where Moonlight Void Lotus may generate. Empty allows every biome. "
+                        + "Entries accept biome IDs, names, types, or dictionary tags."
+        );
+        moonlightVoidLotusBiomeBlacklist = config.getStringList(
+                "moonlightVoidLotusBiomeBlacklist", "vortex", new String[0],
+                "Biome entries where Moonlight Void Lotus must never generate. Blacklist takes precedence."
+        );
+        moonlightVoidLotusDimensionWhitelist = config.get(
+                "vortex", "moonlightVoidLotusDimensionWhitelist", new int[0],
+                "Dimension IDs where Moonlight Void Lotus may generate. Empty allows every dimension."
+        ).getIntList();
+        moonlightVoidLotusDimensionBlacklist = config.get(
+                "vortex", "moonlightVoidLotusDimensionBlacklist", new int[0],
+                "Dimension IDs where Moonlight Void Lotus must never generate. Blacklist takes precedence."
         ).getIntList();
         voidLotusGenerationRarity = config.getInt(
-                "voidLotusGenerationRarity", "vortex", 100, 1, Integer.MAX_VALUE,
-                "One Void Lotus generation roll per this many chunks, after biome and dimension filters."
+                "voidLotusGenerationRarity", "vortex", 150, 1, Integer.MAX_VALUE,
+                "Literal 1 in N chance per newly generated chunk for Void Lotus, after biome and dimension filters. The default 150 is approximately 33% less likely than the original 1-in-100 rate."
+        );
+        moonlightVoidLotusGenerationRarity = config.getInt(
+                "moonlightVoidLotusGenerationRarity", "vortex", 150, 1, Integer.MAX_VALUE,
+                "Literal 1 in N chance per newly generated chunk for Moonlight Void Lotus, after biome and dimension filters."
+        );
+        voidLotusDropChancePercent = config.getInt(
+                "voidLotusDropChancePercent", "vortex", 33, 0, 100,
+                "Percent chance for a Void Lotus to drop Void Essence when broken."
+        );
+        moonlightVoidLotusDropChancePercent = config.getInt(
+                "moonlightVoidLotusDropChancePercent", "vortex", 66, 0, 100,
+                "Percent chance for a Moonlight Void Lotus to drop Void Essence when broken."
         );
 
         placeableGunpowderSetsFireBelow = config.getBoolean(
@@ -12816,6 +12909,15 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 "Damage dealt on a successful backstab (sneak attack from behind, ignores armor)."
         );
 
+        butterflyKnifeBackstabManaRegen = config.getFloat(
+                "butterflyKnifeBackstabManaRegen",
+                "vortex",
+                7.0F,
+                0.0F,
+                Float.MAX_VALUE,
+                "Mana restored by a successful butterfly-knife backstab. Set to 0 to disable the reward."
+        );
+
         butterflyKnifeStaminaBoost = config.getBoolean(
                 "butterflyKnifeStaminaBoost",
                 "dss",
@@ -12855,15 +12957,52 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                         "Example: speed,5,1.0"
         );
 
-        float flickWindowSeconds = config.getFloat(
-                "butterflyKnifeFlickBoostWindowSeconds",
+        butterflyKnifeNormalFlickBoostEffects = config.getStringList(
+                "butterflyKnifeNormalFlickBoostEffects",
+                "vortex",
+                new String[]{"speed,5,1.0"},
+                "Potion effects applied when flicking shortly after a successful normal hit.\n" +
+                        "Format per entry: potionNameOrId,level,durationSeconds.\n" +
+                        "The default copies butterflyKnifeFlickBoostEffects."
+        );
+
+        float backstabFlickWindowSeconds = config.getFloat(
+                "butterflyKnifeBackstabFlickBoostWindowSeconds",
                 "vortex",
                 1.0F,
                 0.0F,
                 60.0F,
-                "Time window (in seconds) after a successful backstab in which a flick grants the boost."
+                "Time window (in seconds) after a successful backstab in which a flick grants the backstab boost."
         );
-        butterflyKnifeFlickBoostWindowTicks = Math.max(0, Math.round(flickWindowSeconds * 20.0F));
+        butterflyKnifeBackstabFlickBoostWindowTicks = Math.max(0, Math.round(backstabFlickWindowSeconds * 20.0F));
+
+        float normalFlickWindowSeconds = config.getFloat(
+                "butterflyKnifeNormalFlickBoostWindowSeconds",
+                "vortex",
+                1.0F,
+                0.0F,
+                60.0F,
+                "Time window (in seconds) after a successful normal hit in which a flick grants the normal-hit boost."
+        );
+        butterflyKnifeNormalFlickBoostWindowTicks = Math.max(0, Math.round(normalFlickWindowSeconds * 20.0F));
+
+        butterflyKnifeNormalFlickManaCost = config.getFloat(
+                "butterflyKnifeNormalFlickManaCost",
+                "vortex",
+                5.0F,
+                0.0F,
+                Float.MAX_VALUE,
+                "LegendGear Mana Cost for the normal-hit flick boost. Set to 0 for a free activation."
+        );
+
+        butterflyKnifeBackstabFlickManaCost = config.getFloat(
+                "butterflyKnifeBackstabFlickManaCost",
+                "vortex",
+                0.0F,
+                0.0F,
+                Float.MAX_VALUE,
+                "LegendGear Mana Cost for the backstab flick boost. Defaults to 0 (free); set above 0 to charge mana."
+        );
 
         butterflyKnifeFlickParry = config.getBoolean(
                 "butterflyKnifeFlickParry",
@@ -13067,8 +13206,9 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
     private static void syncServersideOptimizationsConfig() {
         config.setCategoryComment(
                 SERVERSIDE_OPTIMIZATIONS_CATEGORY,
-                "Dedicated/integrated-server performance features. The default profile enables threaded pathfinding and immutable "
-                        + "mob decision planning; those planners share one bounded worker pool, while low-TPS compensation is independent. "
+                "Dedicated/integrated-server performance features. Worker planners use immutable snapshots and bounded, cancellable "
+                        + "queues; snapshot creation and result application remain on the server thread. Packet ingress and result application "
+                        + "are budgeted to prevent backlog spikes. Low-TPS compensation is independent. "
                         + "Chunk/dimension caches and constructor/math redirects also require a restart."
         );
 
@@ -13096,7 +13236,7 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 "Hard cap on virtual timer ticks applied in one server tick. Prevents catch-up bursts after stalls."
         );
         lowTpsPotionTimers = config.getBoolean("LowTpsPotionEffectTimers", SERVERSIDE_OPTIMIZATIONS_CATEGORY, true,
-                "Compensate server-side potion effect durations.");
+                "Compensate server-side potion effect durations without replaying potion effects or damage.");
         lowTpsBlockBreaking = config.getBoolean("LowTpsBlockBreaking", SERVERSIDE_OPTIMIZATIONS_CATEGORY, true,
                 "Compensate server-side player block-breaking progress.");
         lowTpsMobAgeTimers = config.getBoolean("LowTpsMobGrowthAndBreedingTimers", SERVERSIDE_OPTIMIZATIONS_CATEGORY, true,
@@ -13113,6 +13253,38 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 "Compensate vanilla primed TNT fuses. This changes explosion timing during lag and is enabled in the default performance profile.");
         lowTpsWorldTime = config.getBoolean("LowTpsWorldTime", SERVERSIDE_OPTIMIZATIONS_CATEGORY, true,
                 "Compensate daylight time when Chronos is not active. Chronos retains ownership when its time-control module is enabled.");
+        serverPacketSchedulerMaxActionsPerTick = config.getInt(
+                "ServerPacketSchedulerMaxActionsPerTick",
+                SERVERSIDE_OPTIMIZATIONS_CATEGORY,
+                2048,
+                64,
+                16384,
+                "Maximum queued server packet actions executed in one tick. Excess actions remain queued for later ticks to prevent packet bursts from monopolizing the server thread."
+        );
+        serverPacketSchedulerMaxMillisecondsPerTick = config.getInt(
+                "ServerPacketSchedulerMaxMillisecondsPerTick",
+                SERVERSIDE_OPTIMIZATIONS_CATEGORY,
+                2,
+                1,
+                20,
+                "Server-thread wall-time budget for queued packet actions per tick. A single action may finish after the budget; later actions wait for the next tick."
+        );
+        serverPacketSchedulerMaxQueueSize = config.getInt(
+                "ServerPacketSchedulerMaxQueueSize",
+                SERVERSIDE_OPTIMIZATIONS_CATEGORY,
+                16384,
+                1024,
+                262144,
+                "Maximum queued server packet actions. New actions are discarded through their onDiscard callback when this bound is reached, preventing unbounded packet backlog memory use."
+        );
+        asyncOptimizationMaxResultApplicationsPerTick = config.getInt(
+                "AsyncOptimizationMaxResultApplicationsPerTick",
+                SERVERSIDE_OPTIMIZATIONS_CATEGORY,
+                64,
+                8,
+                1024,
+                "Global cap on completed async planner results applied on the server thread in one tick. Remaining results stay queued for later ticks to prevent completion bursts."
+        );
 
         Property threadedPathfinding = config.get(
                 SERVERSIDE_OPTIMIZATIONS_CATEGORY,
@@ -13162,6 +13334,24 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 4096,
                 1048576,
                 "Largest immutable collision snapshot accepted. Larger searches fall back to vanilla pathfinding."
+        );
+        multithreadedMobPathfindingMaxSnapshotBlocksPerTick = config.getInt(
+                "MultithreadedMobPathfindingMaxSnapshotBlocksPerTick",
+                SERVERSIDE_OPTIMIZATIONS_CATEGORY,
+                524288,
+                4096,
+                8388608,
+                "Global server-thread budget for copying collision blocks into path snapshots each tick. "
+                        + "This bounds snapshot spikes while leaving the worker A* searches asynchronous."
+        );
+        multithreadedMobPathfindingMaxSnapshotMillisecondsPerTick = config.getInt(
+                "MultithreadedMobPathfindingMaxSnapshotMillisecondsPerTick",
+                SERVERSIDE_OPTIMIZATIONS_CATEGORY,
+                2,
+                1,
+                20,
+                "Server-thread wall-time budget for copying path collision snapshots each tick. "
+                        + "When exhausted, new snapshots wait for the next tick while worker searches continue."
         );
         multithreadedMobPathfindingMaxVisitedNodes = config.getInt(
                 "MultithreadedMobPathfindingMaxVisitedNodes",
@@ -13232,6 +13422,15 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 1,
                 128,
                 "Per-dimension Soot target snapshot budget. Keeps one busy dimension from starving others."
+        );
+        multithreadedSootTargetPlanningMaxCandidates = config.getInt(
+                "MultithreadedSootTargetPlanningMaxCandidates",
+                SERVERSIDE_OPTIMIZATIONS_CATEGORY,
+                256,
+                16,
+                4096,
+                "Maximum Soot item/inventory candidates copied into one immutable worker snapshot. "
+                        + "The nearest candidates are retained exactly; this bounds allocation in item-dense areas."
         );
 
         Property invasionDensityPlanning = config.get(

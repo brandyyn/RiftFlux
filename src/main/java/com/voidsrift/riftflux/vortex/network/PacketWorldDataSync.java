@@ -1,5 +1,6 @@
 package com.voidsrift.riftflux.vortex.network;
 
+import com.voidsrift.riftflux.net.ClientPacketScheduler;
 import cpw.mods.fml.common.network.ByteBufUtils;
 import cpw.mods.fml.common.network.simpleimpl.IMessage;
 import cpw.mods.fml.common.network.simpleimpl.IMessageHandler;
@@ -42,11 +43,23 @@ public class PacketWorldDataSync implements IMessage, IMessageHandler<PacketWorl
    @SideOnly(Side.CLIENT)
    public IMessage onMessage(PacketWorldDataSync message, MessageContext ctx) {
       if (ctx.side == Side.CLIENT) {
-         CustomWorldData worldData = WorldHelper.getGlobalCustomData(Minecraft.getMinecraft().theWorld);
-         worldData.setData(message.data);
-         if (message.disableGui && Minecraft.getMinecraft().currentScreen != null) {
-            Minecraft.getMinecraft().displayGuiScreen((GuiScreen)null);
-         }
+         final NBTTagCompound data = message.data == null
+               ? null
+               : (NBTTagCompound) message.data.copy();
+         final boolean disableGui = message.disableGui;
+         ClientPacketScheduler.enqueue(new Runnable() {
+            @Override
+            public void run() {
+               if (Minecraft.getMinecraft().theWorld == null || data == null) {
+                  return;
+               }
+               CustomWorldData worldData = WorldHelper.getGlobalCustomData(Minecraft.getMinecraft().theWorld);
+               worldData.setData(data);
+               if (disableGui && Minecraft.getMinecraft().currentScreen != null) {
+                  Minecraft.getMinecraft().displayGuiScreen((GuiScreen)null);
+               }
+            }
+         });
       }
 
       return null;

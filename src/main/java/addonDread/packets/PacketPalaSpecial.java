@@ -23,6 +23,7 @@ package addonDread.packets;
 
 import addonDread.RpgDreadAddon;
 import com.voidsrift.riftflux.ModConfig;
+import com.voidsrift.riftflux.net.ServerPacketScheduler;
 import cpw.mods.fml.common.network.simpleimpl.IMessage;
 import cpw.mods.fml.common.network.simpleimpl.IMessageHandler;
 import cpw.mods.fml.common.network.simpleimpl.MessageContext;
@@ -54,14 +55,28 @@ implements IMessage {
     public static class HandlerPacketPalaSpecial
     implements IMessageHandler<PacketPalaSpecial, IMessage> {
         public IMessage onMessage(PacketPalaSpecial message, MessageContext ctx) {
-            EntityPlayerMP p = ctx.getServerHandler().playerEntity;
+            if (ctx == null || !ctx.side.isServer() || ctx.getServerHandler() == null
+                    || ctx.getServerHandler().playerEntity == null) {
+                return null;
+            }
+            final EntityPlayerMP p = ctx.getServerHandler().playerEntity;
+            ServerPacketScheduler.enqueue(new Runnable() {
+                @Override
+                public void run() {
+                    activate(p);
+                }
+            });
+            return null;
+        }
+
+        private static void activate(EntityPlayerMP p) {
             PlayerRpgInventory inv = PlayerRpgInventory.get((EntityPlayer)p);
             ItemStack weapon = p.getCurrentEquippedItem();
             inv.markDirty();
             if (weapon == null || weapon.getItem() != RpgDreadAddon.paladinSword
                     || !RpgInventoryMod.isDeveloper(p.getDisplayName())
                     && !RpgInventoryMod.playerHasClass(p, RpgDreadAddon.CLASSPALADIN)) {
-                return null;
+                return;
             }
             if (ServerTickHandler.tryStartGlobalCooldown(p,
                     ModConfig.rpgInventoryPaladinAbilityDurationSeconds * 20)) {
@@ -96,7 +111,6 @@ implements IMessage {
             } else {
                 p.addChatMessage((IChatComponent)new ChatComponentText("You must wait for energy to replenish, left: " + Math.floor(1 + ServerTickHandler.getGlobalCooldown(p) / 20) + " seconds"));
             }
-            return null;
         }
     }
 }

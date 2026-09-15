@@ -1,9 +1,9 @@
 {
   "parent": "block/half_slab",
   "textures": {
-    "top": "minecraft:blocks/log_jungle_top",
-    "side": "earthworks:blocks/timber_jungle",
-    "bottom": "minecraft:blocks/log_jungle_top",
-    "particle": "earthworks:blocks/timber_jungle"
+    "top": "minecraft:blocks/log_jungle",
+    "side": "minecraft:blocks/log_jungle",
+    "bottom": "minecraft:blocks/log_jungle",
+    "particle": "minecraft:blocks/log_jungle"
   }
 }

@@ -9,7 +9,9 @@ package de.sanandrew.core.manpack.network;
 
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.common.network.FMLNetworkEvent;
+import com.voidsrift.riftflux.net.ServerPacketScheduler;
 import de.sanandrew.core.manpack.network.NetworkManager;
+import io.netty.buffer.ByteBuf;
 import net.minecraft.network.NetHandlerPlayServer;
 
 public final class ServerPacketHandler {
@@ -23,10 +25,26 @@ public final class ServerPacketHandler {
 
     @SubscribeEvent
     public void onServerPacket(FMLNetworkEvent.ServerCustomPacketEvent event) {
-        NetHandlerPlayServer netHandlerPlayServer = (NetHandlerPlayServer)event.handler;
-        if (event.packet.channel().equals(this.channel)) {
-            NetworkManager.getPacketProcessor(this.modId).processPacket(event.packet.payload(), netHandlerPlayServer);
+        if (event == null || event.packet == null || !(event.handler instanceof NetHandlerPlayServer)
+                || !event.packet.channel().equals(this.channel)) {
+            return;
         }
+        final NetHandlerPlayServer netHandlerPlayServer = (NetHandlerPlayServer)event.handler;
+        final ByteBuf payload = event.packet.payload().copy();
+        ServerPacketScheduler.enqueue(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    NetworkManager.getPacketProcessor(modId).processPacket(payload, netHandlerPlayServer);
+                } finally {
+                    payload.release();
+                }
+            }
+        }, new Runnable() {
+            @Override
+            public void run() {
+                payload.release();
+            }
+        });
     }
 }
-

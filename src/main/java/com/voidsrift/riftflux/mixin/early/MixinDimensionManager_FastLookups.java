@@ -28,16 +28,19 @@ public abstract class MixinDimensionManager_FastLookups {
     private static Integer[] riftflux$loadedDimensionIdSnapshot = new Integer[0];
 
     @Unique
-    private static boolean riftflux$loadedDimensionIdSnapshotValid;
+    private static boolean riftflux$loadedDimensionIdSnapshotDirty = true;
 
     @Inject(method = "getWorld", at = @At("HEAD"), cancellable = true, require = 0, remap = false)
     private static void riftflux$readWorldCache(
             int dimensionId,
             CallbackInfoReturnable<WorldServer> cir) {
-        if (!riftflux$isEnabled() || !riftflux$worlds.containsKey(dimensionId)) {
+        if (!riftflux$isEnabled()) {
             return;
         }
-        cir.setReturnValue(riftflux$worlds.get(dimensionId));
+        WorldServer cached = riftflux$worlds.get(dimensionId);
+        if (cached != null) {
+            cir.setReturnValue(cached);
+        }
     }
 
     @Inject(method = "getWorld", at = @At("RETURN"), require = 0, remap = false)
@@ -45,9 +48,11 @@ public abstract class MixinDimensionManager_FastLookups {
             int dimensionId,
             CallbackInfoReturnable<WorldServer> cir) {
         if (riftflux$isEnabled() && cir.getReturnValue() != null) {
-            riftflux$worlds.put(dimensionId, cir.getReturnValue());
-            riftflux$loadedDimensionIds.add(dimensionId);
-            riftflux$rebuildDimensionSnapshot();
+            WorldServer world = cir.getReturnValue();
+            if (riftflux$worlds.put(dimensionId, world) != world) {
+                riftflux$loadedDimensionIds.add(dimensionId);
+                riftflux$loadedDimensionIdSnapshotDirty = true;
+            }
         }
     }
 
@@ -59,25 +64,35 @@ public abstract class MixinDimensionManager_FastLookups {
         if (world == null) {
             riftflux$worlds.remove(dimensionId);
             riftflux$loadedDimensionIds.remove(dimensionId);
+            riftflux$loadedDimensionIdSnapshotDirty = true;
         } else {
-            riftflux$worlds.put(dimensionId, world);
-            riftflux$loadedDimensionIds.add(dimensionId);
+            if (riftflux$worlds.put(dimensionId, world) != world) {
+                riftflux$loadedDimensionIds.add(dimensionId);
+                riftflux$loadedDimensionIdSnapshotDirty = true;
+            }
         }
-        riftflux$rebuildDimensionSnapshot();
     }
 
     @Inject(method = "getIDs()[Ljava/lang/Integer;", at = @At("HEAD"), cancellable = true, require = 0, remap = false)
     private static void riftflux$readDimensionSnapshot(CallbackInfoReturnable<Integer[]> cir) {
-        if (riftflux$isEnabled() && riftflux$loadedDimensionIdSnapshotValid) {
+        if (riftflux$isEnabled() && !riftflux$loadedDimensionIdSnapshotDirty) {
             cir.setReturnValue(riftflux$loadedDimensionIdSnapshot.clone());
         }
     }
 
     @Inject(method = "getIDs()[Ljava/lang/Integer;", at = @At("RETURN"), require = 0, remap = false)
     private static void riftflux$rememberDimensionSnapshot(CallbackInfoReturnable<Integer[]> cir) {
-        if (riftflux$isEnabled() && !riftflux$loadedDimensionIdSnapshotValid) {
-            riftflux$loadedDimensionIdSnapshot = cir.getReturnValue().clone();
-            riftflux$loadedDimensionIdSnapshotValid = true;
+        if (riftflux$isEnabled() && riftflux$loadedDimensionIdSnapshotDirty) {
+            Integer[] ids = cir.getReturnValue();
+            riftflux$loadedDimensionIds.clear();
+            if (ids != null) {
+                for (Integer id : ids) {
+                    if (id != null) {
+                        riftflux$loadedDimensionIds.add(id.intValue());
+                    }
+                }
+            }
+            riftflux$rebuildDimensionSnapshot();
         }
     }
 
@@ -90,7 +105,7 @@ public abstract class MixinDimensionManager_FastLookups {
             snapshot[index] = Integer.valueOf(ids[index]);
         }
         riftflux$loadedDimensionIdSnapshot = snapshot;
-        riftflux$loadedDimensionIdSnapshotValid = true;
+        riftflux$loadedDimensionIdSnapshotDirty = false;
     }
 
     @Unique

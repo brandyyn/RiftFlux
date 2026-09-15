@@ -73,6 +73,7 @@ import com.voidsrift.riftflux.ModConfig;
 import com.voidsrift.riftflux.vortex.hexxitgear.core.HexxitGearSet;
 
 public class RpgInventoryMod {
+    private static final int MIN_SET_PIECES = 3;
     public static final String name = "rpginventorymod";
     public static final String ID = "Rpg Inventory";
     protected static final String version = "1.7.2";
@@ -191,7 +192,7 @@ public class RpgInventoryMod {
         if (player == null || className == null || className.isEmpty()) {
             return false;
         }
-        if (countClassPieces(player, className) >= 3) {
+        if (countClassPieces(player, className) >= MIN_SET_PIECES) {
             return true;
         }
         PlayerRpgInventory inventory = PlayerRpgInventory.get(player);
@@ -209,7 +210,7 @@ public class RpgInventoryMod {
             // Vanilla/general shields are standalone equipment, not class sets.
             return true;
         }
-        return countArmorPieces(player, boundClass) + 1 >= 3;
+        return countArmorPieces(player, boundClass) + 1 >= MIN_SET_PIECES;
     }
 
     /** Applies the highest active magical set discount to a LegendGear mana cost. */
@@ -273,7 +274,7 @@ public class RpgInventoryMod {
         }
         String boundClass = shield.bindShieldToArmorClass();
         return boundClass == null || "none".equals(boundClass)
-                || countArmorPieces(player, boundClass) + 1 >= 3;
+                || countArmorPieces(player, boundClass) + 1 >= MIN_SET_PIECES;
     }
 
     /** Counts all equipped pieces belonging to a normal RPGInventory armor class. */
@@ -334,22 +335,29 @@ public class RpgInventoryMod {
         if (player == null || player.inventory == null) {
             return "none";
         }
-        String armorClass = null;
         for (ItemStack armor : player.inventory.armorInventory) {
             if (armor == null || !(armor.getItem() instanceof AbstractArmor)) {
-                return "none";
+                continue;
             }
             String slotClass = ((AbstractArmor)armor.getItem()).armorClassName();
-            if (slotClass == null || slotClass.isEmpty()) {
-                return "none";
-            }
-            if (armorClass == null) {
-                armorClass = slotClass;
-            } else if (!armorClass.equals(slotClass)) {
-                return "none";
+            if (slotClass != null && !slotClass.isEmpty()
+                    && countArmorPieces(player, slotClass) >= MIN_SET_PIECES) {
+                return slotClass;
             }
         }
-        return armorClass == null ? "none" : armorClass;
+
+        // A class shield is the third piece when two matching armor pieces are
+        // equipped. Keep the base-class identity usable for shielded effects.
+        PlayerRpgInventory inventory = PlayerRpgInventory.get(player);
+        ItemStack shieldStack = inventory == null ? null : inventory.getShield();
+        if (shieldStack != null && shieldStack.getItem() instanceof ItemRpgInvArmor) {
+            String boundClass = ((ItemRpgInvArmor)shieldStack.getItem()).bindShieldToArmorClass();
+            if (boundClass != null && !"none".equals(boundClass)
+                    && countArmorPieces(player, boundClass) + 1 >= MIN_SET_PIECES) {
+                return boundClass;
+            }
+        }
+        return "none";
     }
 
     private static ItemRpgInvArmor getActiveShield(EntityPlayer player, String baseClass) {

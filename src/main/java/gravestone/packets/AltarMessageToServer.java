@@ -1,5 +1,6 @@
 package gravestone.packets;
 
+import com.voidsrift.riftflux.net.ServerPacketScheduler;
 import cpw.mods.fml.common.network.simpleimpl.IMessage;
 import cpw.mods.fml.common.network.simpleimpl.IMessageHandler;
 import cpw.mods.fml.common.network.simpleimpl.MessageContext;
@@ -54,14 +55,35 @@ public class AltarMessageToServer implements IMessage, IMessageHandler<AltarMess
    }
 
    public IMessage onMessage(AltarMessageToServer message, MessageContext ctx) {
-      if (ctx.side.isServer()) {
-         World world = DimensionManager.getWorld(message.dimensionID);
-         if (world == null || ctx.getServerHandler().playerEntity != null && ctx.getServerHandler().playerEntity.getEntityId() != message.playerID) {
-            return null;
+      if (message == null || ctx == null || !ctx.side.isServer() || ctx.getServerHandler() == null
+            || ctx.getServerHandler().playerEntity == null
+            || ctx.getServerHandler().playerEntity.getEntityId() != message.playerID) {
+         return null;
+      }
+      final int playerId = message.playerID;
+      final int dimension = message.dimensionID;
+      final int altarX = message.x;
+      final int altarY = message.y;
+      final int altarZ = message.z;
+      ServerPacketScheduler.enqueue(new Runnable() {
+         @Override
+         public void run() {
+            activate(playerId, dimension, altarX, altarY, altarZ);
          }
+      });
+      return null;
+   }
 
-         EntityPlayer player = (EntityPlayer)world.getEntityByID(message.playerID);
-         TileEntity te = world.getTileEntity(message.x, message.y, message.z);
+   private static void activate(int playerId, int dimension, int x, int y, int z) {
+         World world = DimensionManager.getWorld(dimension);
+         if (world == null) {
+            return;
+         }
+         EntityPlayer player = (EntityPlayer)world.getEntityByID(playerId);
+         if (player == null) {
+            return;
+         }
+         TileEntity te = world.getTileEntity(x, y, z);
          if (te != null && te instanceof TileEntityGSAltar) {
             TileEntityGSAltar tileEntity = (TileEntityGSAltar)te;
             if (tileEntity.hasCorpse()) {
@@ -77,9 +99,6 @@ public class AltarMessageToServer implements IMessage, IMessageHandler<AltarMess
                }
             }
          }
-      }
-
-      return null;
    }
 
    public static enum MOB_TYPE {

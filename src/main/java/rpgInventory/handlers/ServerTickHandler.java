@@ -19,7 +19,6 @@ import it.unimi.dsi.fastutil.objects.ObjectIterator;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.item.ItemStack;
-import net.minecraft.server.MinecraftServer;
 import java.util.UUID;
 import rpgInventory.RpgInventoryMod;
 import rpgInventory.config.RpgConfig;
@@ -191,15 +190,6 @@ public class ServerTickHandler {
     }
 
     private static EntityPlayerMP findOnlinePlayer(UUID uuid) {
-        if (uuid == null || MinecraftServer.getServer() == null
-                || MinecraftServer.getServer().getConfigurationManager() == null) {
-            return null;
-        }
-        for (Object object : MinecraftServer.getServer().getConfigurationManager().playerEntityList) {
-            if (object instanceof EntityPlayerMP && uuid.equals(((EntityPlayerMP)object).getUniqueID())) {
-                return (EntityPlayerMP)object;
-            }
-        }
-        return null;
+        return RPGEventHooks.findOnlinePlayer(uuid);
     }
 }

@@ -72,16 +72,16 @@ implements IWorldGenerator {
             int dx = i % 3 - 1;
             int dz = i / 3 - 1;
             if (dx != 0 || dz != 0) {
-                world.setBlock(x + dx, y - 1, z + dz, (Block)LegendGear2.starwellFrameBlock);
+                world.setBlock(x + dx, y - 1, z + dz, (Block)LegendGear2.starwellFrameBlock, 0, 2);
             }
-            world.setBlock(x + dx, y, z + dz, Blocks.air);
+            world.setBlock(x + dx, y, z + dz, Blocks.air, 0, 2);
         }
-        world.setBlock(x, y - 1, z, Blocks.air);
-        world.setBlock(x - 1, y - 2, z, (Block)LegendGear2.starwellFrameBlock);
-        world.setBlock(x + 1, y - 2, z, (Block)LegendGear2.starwellFrameBlock);
-        world.setBlock(x, y - 2, z - 1, (Block)LegendGear2.starwellFrameBlock);
-        world.setBlock(x, y - 2, z + 1, (Block)LegendGear2.starwellFrameBlock);
-        world.setBlock(x, y - 2, z, (Block)LegendGear2.starwellBlock, 1, 3);
+        world.setBlock(x, y - 1, z, Blocks.air, 0, 2);
+        world.setBlock(x - 1, y - 2, z, (Block)LegendGear2.starwellFrameBlock, 0, 2);
+        world.setBlock(x + 1, y - 2, z, (Block)LegendGear2.starwellFrameBlock, 0, 2);
+        world.setBlock(x, y - 2, z - 1, (Block)LegendGear2.starwellFrameBlock, 0, 2);
+        world.setBlock(x, y - 2, z + 1, (Block)LegendGear2.starwellFrameBlock, 0, 2);
+        world.setBlock(x, y - 2, z, (Block)LegendGear2.starwellBlock, 1, 2);
     }
 
     public void generate(Random random, int chunkX, int chunkZ, World world, IChunkProvider chunkGenerator, IChunkProvider chunkProvider) {

@@ -54,8 +54,10 @@ extends WorldGenerator {
 
     public static void generate(World world, Random rand, int chunkX, int chunkZ) {
         int z;
-        int x = (chunkX << 4) + rand.nextInt(16);
-        int y = WorldGenClayHut.getSuitableY(world, x, z = (chunkZ << 4) + rand.nextInt(16));
+        // The hut reaches two blocks in every horizontal direction.  Keep its
+        // 5x5 footprint inside the source chunk instead of loading neighbors.
+        int x = (chunkX << 4) + 2 + rand.nextInt(12);
+        int y = WorldGenClayHut.getSuitableY(world, x, z = (chunkZ << 4) + 2 + rand.nextInt(12));
         if (y > 0) {
             FMLLog.info((String)"Structure WorldGenClayHut: %d | %d | %d", (Object[])new Object[]{x, y, z});
             new WorldGenClayHut().generate(world, rand, x, y, z);
@@ -117,10 +119,10 @@ extends WorldGenerator {
             world.setBlock(x + windowDir.offsetX * 2, y + 1, z + windowDir.offsetZ * 2, Blocks.stained_glass, color, 2);
         }
         ForgeDirection torchDir = doorDir.getOpposite();
-        world.setBlock(x + torchDir.offsetX, y + 2, z + torchDir.offsetZ, Blocks.torch, 0, 3);
-        world.setBlock(x + torchDir.offsetX + torchDir.offsetZ, y + 1, z + torchDir.offsetZ + torchDir.offsetX, Blocks.chest, 0, 3);
+        world.setBlock(x + torchDir.offsetX, y + 2, z + torchDir.offsetZ, Blocks.torch, 0, 2);
+        world.setBlock(x + torchDir.offsetX + torchDir.offsetZ, y + 1, z + torchDir.offsetZ + torchDir.offsetX, Blocks.chest, 0, 2);
         WorldGenClayHut.insertChestLoot(world, rand, x + torchDir.offsetX + torchDir.offsetZ, y + 1, z + torchDir.offsetZ + torchDir.offsetX);
-        world.setBlock(x + torchDir.offsetX - torchDir.offsetZ, y + 1, z + torchDir.offsetZ - torchDir.offsetX, Blocks.flower_pot, 0, 3);
+        world.setBlock(x + torchDir.offsetX - torchDir.offsetZ, y + 1, z + torchDir.offsetZ - torchDir.offsetX, Blocks.flower_pot, 0, 2);
         WorldGenClayHut.insertFlower(world, x + torchDir.offsetX - torchDir.offsetZ, y + 1, z + torchDir.offsetZ - torchDir.offsetX, flower);
     }
 
@@ -129,7 +131,7 @@ extends WorldGenerator {
         int soldiers = rand.nextInt(2) + 2;
         boolean bl = zombified = ModConfig.clayHutZombieChance > 0 && rand.nextInt(ModConfig.clayHutZombieChance) == 0;
         if (zombified) {
-            world.setBlock(x, y + 4, z, Blocks.redstone_torch, 0, 3);
+            world.setBlock(x, y + 4, z, Blocks.redstone_torch, 0, 2);
         }
         for (int i = 0; i < soldiers; ++i) {
             double sldX = (float)x + rand.nextFloat();
@@ -196,4 +198,3 @@ extends WorldGenerator {
         }
     }
 }
-

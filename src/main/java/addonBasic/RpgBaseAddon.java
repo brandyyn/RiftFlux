@@ -135,7 +135,12 @@ public class RpgBaseAddon {
         RpgUtility.registerAbilityWeapon(elfbow);
         RiftFluxEntityRegistry.registerModEntity(EntityHellArrow.class, "rpgInventoryHellArrow", riftflux.instance, 250, 1, true);
         FMLCommonHandler.instance().bus().register((Object)new TickHandlerServer());
-        MinecraftForge.EVENT_BUS.register((Object)new BaseaddonEventHooks());
+        BaseaddonEventHooks eventHooks = new BaseaddonEventHooks();
+        MinecraftForge.EVENT_BUS.register((Object)eventHooks);
+        // PlayerTickEvent is dispatched on the FML bus; this keeps movement
+        // bonuses applied after vanilla's per-tick reset without duplicating
+        // the living-event handlers on the Forge bus.
+        FMLCommonHandler.instance().bus().register((Object)eventHooks);
     }
 
     @Mod.EventHandler

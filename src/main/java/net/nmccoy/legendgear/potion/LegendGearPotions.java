@@ -18,7 +18,7 @@ public final class LegendGearPotions {
         if (LegendGear2.manaRegenPotion == null) {
             RegistryIdGuard.requireFreePotionId(
                     LegendGear2.CONFIG_MANA_REGEN_POTION_ID,
-                    "LegendGear mana regeneration",
+                    "LegendGear Mana Regen",
                     "legendgear.manaRegenPotionId"
             );
             LegendGear2.manaRegenPotion = new PotionManaRegen(

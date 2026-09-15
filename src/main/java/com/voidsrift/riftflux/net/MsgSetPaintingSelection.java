@@ -31,7 +31,10 @@ public class MsgSetPaintingSelection implements IMessage {
     public static class Handler implements IMessageHandler<MsgSetPaintingSelection, IMessage> {
         @Override
         public IMessage onMessage(MsgSetPaintingSelection msg, MessageContext ctx) {
-            EntityPlayerMP player = ctx.getServerHandler().playerEntity;
+            if (msg == null || ctx == null || ctx.getServerHandler() == null) {
+                return null;
+            }
+            final EntityPlayerMP player = ctx.getServerHandler().playerEntity;
             if (player == null) {
                 return null;
             }
@@ -44,7 +47,13 @@ public class MsgSetPaintingSelection implements IMessage {
                 }
             }
 
-            PaintingSelectionData.setSelectedMotive(player, motive);
+            final String selectedMotive = motive;
+            ServerPacketScheduler.enqueue(new Runnable() {
+                @Override
+                public void run() {
+                    PaintingSelectionData.setSelectedMotive(player, selectedMotive);
+                }
+            });
             return null;
         }
     }

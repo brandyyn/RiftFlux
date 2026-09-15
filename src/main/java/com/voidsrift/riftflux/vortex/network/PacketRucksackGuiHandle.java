@@ -1,5 +1,6 @@
 package com.voidsrift.riftflux.vortex.network;
 
+import com.voidsrift.riftflux.net.ServerPacketScheduler;
 import cpw.mods.fml.common.network.simpleimpl.IMessage;
 import cpw.mods.fml.common.network.simpleimpl.IMessageHandler;
 import cpw.mods.fml.common.network.simpleimpl.MessageContext;
@@ -42,29 +43,44 @@ public class PacketRucksackGuiHandle implements IMessage, IMessageHandler<Packet
       buf.writeBoolean(this.open);
    }
 
-   public IMessage onMessage(PacketRucksackGuiHandle message, MessageContext ctx) {
-      World world = DimensionManager.getWorld(message.dim);
-      if (world != null && (ctx.getServerHandler().playerEntity == null || ctx.getServerHandler().playerEntity.getEntityId() == message.playerID)) {
-         Entity entity = world.getEntityByID(message.playerID);
-         if (entity != null && entity instanceof EntityPlayer) {
+   public IMessage onMessage(final PacketRucksackGuiHandle message, MessageContext ctx) {
+      if (message == null || ctx == null || ctx.getServerHandler() == null) {
+         return null;
+      }
+      final EntityPlayer sender = ctx.getServerHandler().playerEntity;
+      final int dimension = message.dim;
+      final int playerId = message.playerID;
+      final boolean open = message.open;
+      ServerPacketScheduler.enqueue(new Runnable() {
+         @Override
+         public void run() {
+            World world = DimensionManager.getWorld(dimension);
+            if (world == null || sender == null
+                  || (sender.getEntityId() != playerId)) {
+               return;
+            }
+            Entity entity = world.getEntityByID(playerId);
+            if (!(entity instanceof EntityPlayer)) {
+               return;
+            }
             EntityPlayer player = (EntityPlayer)entity;
-            if (message.open) {
+            if (open) {
                ItemStack armor = com.voidsrift.riftflux.vortex.item.ItemRucksack.getEquippedRucksack(player);
                if (armor != null && armor.getItem() == ModItems.rucksack) {
                   try {
                      NBTTagCompound tag = armor.getTagCompound();
-                        if (tag == null) {
-                           tag = new NBTTagCompound();
-                           armor.setTagCompound(tag);
+                     if (tag == null) {
+                        tag = new NBTTagCompound();
+                        armor.setTagCompound(tag);
+                     }
+                     if (!tag.hasKey("rucksackGuiId", 3)) {
+                        int id = new java.util.Random().nextInt();
+                        tag.setInteger("rucksackGuiId", id);
+                        if (player instanceof net.minecraft.entity.player.EntityPlayerMP) {
+                           net.minecraft.entity.player.EntityPlayerMP mp = (net.minecraft.entity.player.EntityPlayerMP) player;
+                           ModPackets.instance.sendTo(new PacketRucksackSync(player, id), mp);
                         }
-                        if (!tag.hasKey("rucksackGuiId", 3)) {
-                           int id = new java.util.Random().nextInt();
-                           tag.setInteger("rucksackGuiId", id);
-                           if (player instanceof net.minecraft.entity.player.EntityPlayerMP) {
-                              net.minecraft.entity.player.EntityPlayerMP mp = (net.minecraft.entity.player.EntityPlayerMP) player;
-                              ModPackets.instance.sendTo(new PacketRucksackSync(player, id), mp);
-                           }
-                        }
+                     }
                   } catch (Throwable ignored) {
                   }
                   player.openGui(riftflux.instance, GuiProxy.rucksackId, world, 0, 0, 0);
@@ -86,10 +102,7 @@ public class PacketRucksackGuiHandle implements IMessage, IMessageHandler<Packet
                player.openContainer = player.inventoryContainer;
             }
          }
-
-         return null;
-      } else {
-         return null;
-      }
+      });
+      return null;
    }
 }

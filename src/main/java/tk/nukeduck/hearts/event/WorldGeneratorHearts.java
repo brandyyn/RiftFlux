@@ -70,7 +70,7 @@ implements IWorldGenerator {
                 continue;
             }
 
-            world.setBlock(x, candidateY, z, (Block)HeartsBlocks.crystal, 0, 3);
+            world.setBlock(x, candidateY, z, (Block)HeartsBlocks.crystal, 0, 2);
             TileEntity tileEntity = world.getTileEntity(x, candidateY, z);
             if (tileEntity instanceof TileEntityHeartCrystal) {
                 TileEntityHeartCrystal crystal = (TileEntityHeartCrystal) tileEntity;

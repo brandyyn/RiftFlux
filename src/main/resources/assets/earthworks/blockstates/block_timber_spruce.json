@@ -3,9 +3,9 @@
   "defaults": {
     "model": "minecraft:cube_bottom_top",
     "textures": {
-      "bottom": "minecraft:blocks/log_spruce_top",
-      "top": "minecraft:blocks/log_spruce_top",
-      "side": "earthworks:blocks/timber_spruce"
+      "bottom": "earthworks:blocks/interior_spruce",
+      "top": "earthworks:blocks/interior_spruce",
+      "side": "earthworks:blocks/interior_spruce"
     }
   },
   "variants": {

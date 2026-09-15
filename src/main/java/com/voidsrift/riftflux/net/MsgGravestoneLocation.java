@@ -43,9 +43,20 @@ public class MsgGravestoneLocation implements IMessage {
     public static class Handler implements IMessageHandler<MsgGravestoneLocation, IMessage> {
         @Override
         public IMessage onMessage(MsgGravestoneLocation message, MessageContext ctx) {
-            GravestoneWaypointTracker.receive(message.x, message.y, message.z, message.dimensionId);
-            EntityPlayer player = Minecraft.getMinecraft().thePlayer;
-            GravestoneWaypointTracker.createPendingXaeroDeathpoint(player);
+            final int x = message.x;
+            final int y = message.y;
+            final int z = message.z;
+            final int dimensionId = message.dimensionId;
+            ClientPacketScheduler.enqueue(new Runnable() {
+                @Override
+                public void run() {
+                    GravestoneWaypointTracker.receive(x, y, z, dimensionId);
+                    EntityPlayer player = Minecraft.getMinecraft().thePlayer;
+                    if (player != null) {
+                        GravestoneWaypointTracker.createPendingXaeroDeathpoint(player);
+                    }
+                }
+            });
             return null;
         }
     }

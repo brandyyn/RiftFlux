@@ -2,8 +2,8 @@
   "forge_marker": 1,
   "defaults": {
     "textures": {
-      "bottom": "minecraft:blocks/log_spruce_top",
-      "top": "minecraft:blocks/log_spruce_top",
+      "bottom": "minecraft:blocks/log_spruce",
+      "top": "minecraft:blocks/log_spruce",
       "side": "earthworks:blocks/timber_spruce",
       "sideTop": "earthworks:blocks/interior_spruce",
       "particle": "earthworks:blocks/timber_spruce"

@@ -2,8 +2,8 @@
   "forge_marker": 1,
   "defaults": {
     "textures": {
-      "bottom": "minecraft:blocks/log_acacia_top",
-      "top": "minecraft:blocks/log_acacia_top",
+      "bottom": "minecraft:blocks/log_acacia",
+      "top": "minecraft:blocks/log_acacia",
       "side": "minecraft:blocks/log_acacia",
       "sideTop": "minecraft:blocks/log_acacia",
       "particle": "minecraft:blocks/log_acacia"

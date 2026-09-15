@@ -55,10 +55,17 @@ public class MsgSetChatBubblesConfig implements IMessage {
     public static class Handler implements IMessageHandler<MsgSetChatBubblesConfig, IMessage> {
         @Override
         public IMessage onMessage(MsgSetChatBubblesConfig message, MessageContext ctx) {
-            try {
-                ModConfig.applyChatBubblesConfigValue(message.setting, message.value, true);
-            } catch (IllegalArgumentException ignored) {
-            }
+            final String setting = message.setting;
+            final String value = message.value;
+            ClientPacketScheduler.enqueue(new Runnable() {
+                @Override
+                public void run() {
+                    try {
+                        ModConfig.applyChatBubblesConfigValue(setting, value, true);
+                    } catch (IllegalArgumentException ignored) {
+                    }
+                }
+            });
             return null;
         }
     }

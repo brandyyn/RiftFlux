@@ -44,11 +44,33 @@ public class TAWorldGen
 implements IWorldGenerator {
     public void generate(Random random, int chunkX, int chunkZ, World world, IChunkProvider chunkGenerator, IChunkProvider chunkProvider) {
         if (world == null || world.provider == null
+                || TAConfig.attemptsToGenerate <= 0
                 || !TAConfig.isChestDimensionAllowed(world.provider.dimensionId)) {
             return;
         }
         TerraArtsChestDimensionSettings dimensionSettings =
                 TAConfig.getChestDimensionSettings(world.provider.dimensionId);
+        int actualMaxY = world.getActualHeight() - 1;
+        int woodMinY = dimensionSettings == null ? TAConfig.woodChestMinY : dimensionSettings.woodMinY;
+        int woodMaxY = dimensionSettings == null ? TAConfig.woodChestMaxY : dimensionSettings.woodMaxY;
+        int goldMinY = dimensionSettings == null ? TAConfig.goldChestMinY : dimensionSettings.goldMinY;
+        int goldMaxY = dimensionSettings == null ? TAConfig.goldChestMaxY : dimensionSettings.goldMaxY;
+        if (woodMinY > woodMaxY) {
+            int swap = woodMinY;
+            woodMinY = woodMaxY;
+            woodMaxY = swap;
+        }
+        if (goldMinY > goldMaxY) {
+            int swap = goldMinY;
+            goldMinY = goldMaxY;
+            goldMaxY = swap;
+        }
+        woodMaxY = Math.min(woodMaxY, actualMaxY);
+        goldMaxY = Math.min(goldMaxY, actualMaxY);
+        // BlockTAChest also samples all four neighbors while choosing its
+        // facing, so keep every generated chest one block from the border.
+        int horizontalBorder = 1;
+        int horizontalSpan = 16 - horizontalBorder * 2;
         for (int j = 0; j < TAConfig.attemptsToGenerate; ++j) {
             int rarity = 0;
             float floatRarity = random.nextFloat();
@@ -67,27 +89,26 @@ implements IWorldGenerator {
             if ((double)floatRarity <= TAConfig.chestRarities[3]) {
                 rarity = 4;
             }
-            int x = chunkX * 16 + random.nextInt(16);
-            int z = chunkZ * 16 + random.nextInt(16);
+            // The chest itself is one block, but the optional 3x3 support
+            // platform must stay inside this generator's chunk.  Choosing a
+            // one-block interior keeps the complete platform without making
+            // World.setBlock provide a neighboring chunk during generation.
+            int x = chunkX * 16 + horizontalBorder + random.nextInt(horizontalSpan);
+            int z = chunkZ * 16 + horizontalBorder + random.nextInt(horizontalSpan);
             boolean goldChest = rarity >= 3;
             int minChestY = goldChest
-                    ? (dimensionSettings == null ? TAConfig.goldChestMinY : dimensionSettings.goldMinY)
-                    : (dimensionSettings == null ? TAConfig.woodChestMinY : dimensionSettings.woodMinY);
+                    ? goldMinY
+                    : woodMinY;
             int maxChestY = goldChest
-                    ? (dimensionSettings == null ? TAConfig.goldChestMaxY : dimensionSettings.goldMaxY)
-                    : (dimensionSettings == null ? TAConfig.woodChestMaxY : dimensionSettings.woodMaxY);
-            if (minChestY > maxChestY) {
-                int swap = minChestY;
-                minChestY = maxChestY;
-                maxChestY = swap;
-            }
-            maxChestY = Math.min(maxChestY, world.getActualHeight() - 1);
+                    ? goldMaxY
+                    : woodMaxY;
             if (maxChestY < minChestY) continue;
             int chestY = minChestY + random.nextInt(maxChestY - minChestY + 1);
             int supportY = chestY - 1;
+            if (supportY < 0) continue;
             Block supportBlock = world.getBlock(x, supportY, z);
             Block chestSpace = world.getBlock(x, chestY, z);
-            if (supportY < 0 || supportBlock == null || !supportBlock.isOpaqueCube()
+            if (supportBlock == null || !supportBlock.isOpaqueCube()
                     || supportBlock.isAir((IBlockAccess)world, x, supportY, z)
                     || supportBlock == Blocks.bedrock
                     || chestSpace != null && !chestSpace.isAir((IBlockAccess)world, x, chestY, z)
@@ -100,7 +121,7 @@ implements IWorldGenerator {
             if (TAConfig.chestsGeneratePlatform) {
                 for (int dx = -1; dx <= 1; ++dx) {
                     for (int dz = -1; dz <= 1; ++dz) {
-                        world.setBlock(x + dx, supportY, z + dz, Blocks.planks, 0, 3);
+                        world.setBlock(x + dx, supportY, z + dz, Blocks.planks, 0, 2);
                     }
                 }
             }

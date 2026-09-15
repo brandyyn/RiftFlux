@@ -47,58 +47,66 @@ public final class MsgPickup implements IMessage {
     public static final class ClientHandler implements IMessageHandler<MsgPickup, IMessage> {
         @Override
         public IMessage onMessage(MsgPickup msg, MessageContext ctx) {
-            if (msg.stack != null) {
-                Minecraft mc = Minecraft.getMinecraft();
-                EntityPlayer player = mc.thePlayer;
+            final ItemStack packetStack = msg.stack == null ? null : msg.stack.copy();
+            final int count = msg.count;
+            ClientPacketScheduler.enqueue(new Runnable() {
+                @Override
+                public void run() {
+                    if (packetStack == null) {
+                        return;
+                    }
+                    Minecraft mc = Minecraft.getMinecraft();
+                    EntityPlayer player = mc.thePlayer;
 
-                ItemStack display = msg.stack;
+                    ItemStack display = packetStack;
 
-                // Try to find a "better" stack in the player's inventory:
-                // same item/meta, but with full NBT (e.g. anvil renamed).
-                if (player != null && msg.stack.getItem() != null) {
-                    ItemStack base = msg.stack;
-                    ItemStack best = null;
+                    // Try to find a "better" stack in the player's inventory:
+                    // same item/meta, but with full NBT (e.g. anvil renamed).
+                    if (player != null && packetStack.getItem() != null) {
+                        ItemStack base = packetStack;
+                        ItemStack best = null;
 
-                    for (ItemStack inv : player.inventory.mainInventory) {
-                        if (inv == null || inv.getItem() == null) continue;
-                        if (inv.getItem() != base.getItem()) continue;
+                        for (ItemStack inv : player.inventory.mainInventory) {
+                            if (inv == null || inv.getItem() == null) continue;
+                            if (inv.getItem() != base.getItem()) continue;
 
-                        // If non-damageable, meta must match;
-                        // if damageable, we ignore damage (durability changes).
-                        if (!inv.isItemStackDamageable() &&
-                                inv.getItemDamage() != base.getItemDamage()) {
-                            continue;
-                        }
+                            // If non-damageable, meta must match;
+                            // if damageable, we ignore damage (durability changes).
+                            if (!inv.isItemStackDamageable() &&
+                                    inv.getItemDamage() != base.getItemDamage()) {
+                                continue;
+                            }
 
-                        if (best == null) {
-                            best = inv;
-                        } else {
-                            // Prefer stacks with a custom name over ones without
-                            if (!best.hasDisplayName() && inv.hasDisplayName()) {
+                            if (best == null) {
                                 best = inv;
+                            } else {
+                                // Prefer stacks with a custom name over ones without
+                                if (!best.hasDisplayName() && inv.hasDisplayName()) {
+                                    best = inv;
+                                }
                             }
                         }
-                    }
 
-                    if (best != null) {
-                        // Use the inventory stack (with rename/NBT) as the visual basis
-                        display = best.copy();
-                        display.stackSize = Math.max(1, msg.count);
+                        if (best != null) {
+                            // Use the inventory stack (with rename/NBT) as the visual basis
+                            display = best.copy();
+                            display.stackSize = Math.max(1, count);
+                        } else {
+                            // Fallback: make sure count is sane on the original
+                            display = packetStack.copy();
+                            display.stackSize = Math.max(1, count);
+                        }
                     } else {
-                        // Fallback: make sure count is sane on the original
-                        display = msg.stack.copy();
-                        display.stackSize = Math.max(1, msg.count);
+                        // No player or weird state: just clamp count and use original
+                        display = packetStack.copy();
+                        display.stackSize = Math.max(1, count);
                     }
-                } else {
-                    // No player or weird state: just clamp count and use original
-                    display = msg.stack.copy();
-                    display.stackSize = Math.max(1, msg.count);
-                }
 
-                // Star overlay + HUD use the same chosen display stack
-                PickupStarClientTracker.enqueue(display);
-                PickupNotifierHud.enqueue(display, msg.count);
-            }
+                    // Star overlay + HUD use the same chosen display stack
+                    PickupStarClientTracker.enqueue(display);
+                    PickupNotifierHud.enqueue(display, count);
+                }
+            });
             return null;
         }
     }

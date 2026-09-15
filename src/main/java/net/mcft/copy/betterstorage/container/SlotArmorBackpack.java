@@ -42,7 +42,14 @@ public class SlotArmorBackpack extends Slot {
 	@Override
 	public boolean canTakeStack(EntityPlayer player) { 
 		ItemStack backpack = getStack();
-		return ((backpack == null) || !(backpack.getItem() instanceof ItemBackpack));
+		// BetterStorage normally keeps an equipped backpack in the chest slot so
+		// it can only be removed by placing it back into the world.  Creative
+		// inventory actions are authoritative and must still be able to extract
+		// the stack; otherwise a shift-click equip leaves the backpack trapped in
+		// the chest slot forever.
+		return player != null && player.capabilities.isCreativeMode
+				|| backpack == null
+				|| !(backpack.getItem() instanceof ItemBackpack);
 	}
 	
 }

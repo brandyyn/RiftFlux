@@ -26,8 +26,14 @@ public final class LegendGearContent {
         }
         preInited = true;
 
-        if (!ModConfig.enableLegendGearModule) {
+        if (!ModConfig.enableLegendGearModule && !ModConfig.enableLocalLooksModule) {
             LegendGear2.unregisterCreativeTab();
+            return;
+        }
+
+        if (!ModConfig.enableLegendGearModule) {
+            LegendGearLegacyContent.preInitLocalLooks(event);
+            activated = true;
             return;
         }
 

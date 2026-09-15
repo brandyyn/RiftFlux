@@ -94,6 +94,10 @@ public class CommonProxy {
         // no-op on server
     }
 
+    public void openMagicMirrorLocalLooksGui(EntityPlayer player, boolean offhand) {
+        // no-op on server
+    }
+
     public void applyBlessingSync(String blessing, boolean hasSource, int x, int y, int z, int dim) {
         // no-op on server
     }

@@ -488,6 +488,7 @@ tooltip.hexxitgear.ability.shield=Blocks incoming living attacks for 5 seconds
 tooltip.hexxitgear.ability.regeneration=Grants rapid Regeneration for 10 seconds
 key.activateArmourSetAbility=Activate Armour Set Ability
 tile.hexxitgear.flora.voidlotus.name=Void Lotus
+tile.hexxitgear.flora.moonlightvoidlotus.name=Moonlight Void Lotus
 item.hexxitgear.voidessence.name=Void Essence
 item.hexxitgear.voiddiamond.name=Void Diamond
 item.hexxitgear.tribalCape.name=Tribal Cape

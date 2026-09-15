@@ -3,8 +3,8 @@
   "defaults": {
     "model": "minecraft:half_slab",
     "textures": {
-      "bottom": "minecraft:blocks/log_spruce_top",
-      "top": "minecraft:blocks/log_spruce_top",
+      "bottom": "minecraft:blocks/log_spruce",
+      "top": "minecraft:blocks/log_spruce",
       "side": "minecraft:blocks/log_spruce"
     },
     "transform": "forge:default-block"

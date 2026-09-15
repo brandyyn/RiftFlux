@@ -34,15 +34,22 @@ public class MsgSetChatBubbleColor implements IMessage {
     public static class Handler implements IMessageHandler<MsgSetChatBubbleColor, IMessage> {
         @Override
         public IMessage onMessage(MsgSetChatBubbleColor message, MessageContext ctx) {
-            if (ctx == null || ctx.getServerHandler() == null) {
+            if (message == null || ctx == null || ctx.getServerHandler() == null) {
                 return null;
             }
-            EntityPlayerMP player = ctx.getServerHandler().playerEntity;
-            if (message.hasColor) {
-                ChatBubbleColorManager.setServerColor(player, message.color);
-            } else {
-                ChatBubbleColorManager.clearServerColor(player);
-            }
+            final EntityPlayerMP player = ctx.getServerHandler().playerEntity;
+            final boolean hasColor = message.hasColor;
+            final int color = message.color;
+            ServerPacketScheduler.enqueue(new Runnable() {
+                @Override
+                public void run() {
+                    if (hasColor) {
+                        ChatBubbleColorManager.setServerColor(player, color);
+                    } else {
+                        ChatBubbleColorManager.clearServerColor(player);
+                    }
+                }
+            });
             return null;
         }
     }

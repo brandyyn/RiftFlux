@@ -50,6 +50,7 @@ import com.voidsrift.riftflux.wheatfield.WheatfieldContent;
 import com.voidsrift.riftflux.sparklestone.SparklestoneContent;
 import com.voidsrift.riftflux.legendgear.client.ClientStarryBlockState;
 import com.voidsrift.riftflux.legendgear.client.StarryOverlayRenderer;
+import com.voidsrift.riftflux.legendgear.locallooks.client.LookCustomizationScreen;
 import cpw.mods.fml.common.Loader;
 import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.client.registry.RenderingRegistry;
@@ -195,6 +196,14 @@ public class ClientProxy extends CommonProxy {
             return;
         }
         mc.displayGuiScreen(new GuiPaintingSelector());
+    }
+
+    @Override
+    public void openMagicMirrorLocalLooksGui(EntityPlayer player, boolean offhand) {
+        Minecraft mc = Minecraft.getMinecraft();
+        if (mc != null && mc.thePlayer == player) {
+            mc.displayGuiScreen(new LookCustomizationScreen(offhand));
+        }
     }
 
     @Override

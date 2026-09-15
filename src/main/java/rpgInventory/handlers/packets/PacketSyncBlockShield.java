@@ -11,6 +11,7 @@
  */
 package rpgInventory.handlers.packets;
 
+import com.voidsrift.riftflux.net.ServerPacketScheduler;
 import cpw.mods.fml.common.network.simpleimpl.IMessage;
 import cpw.mods.fml.common.network.simpleimpl.IMessageHandler;
 import cpw.mods.fml.common.network.simpleimpl.MessageContext;
@@ -41,10 +42,22 @@ implements IMessage {
     public static class HandlerSyncBlockShield
     implements IMessageHandler<PacketSyncBlockShield, IMessage> {
         public IMessage onMessage(PacketSyncBlockShield message, MessageContext ctx) {
-            EntityPlayerMP p = ctx.getServerHandler().playerEntity;
-            PlayerRpgInventory.get((EntityPlayer)p).setBlocking(message.b);
+            if (message == null || ctx == null || ctx.side == null || !ctx.side.isServer()
+                    || ctx.getServerHandler() == null || ctx.getServerHandler().playerEntity == null) {
+                return null;
+            }
+            final EntityPlayerMP p = ctx.getServerHandler().playerEntity;
+            final boolean blocking = message.b;
+            ServerPacketScheduler.enqueue(new Runnable() {
+                @Override
+                public void run() {
+                    PlayerRpgInventory inventory = PlayerRpgInventory.get((EntityPlayer) p);
+                    if (inventory != null) {
+                        inventory.setBlocking(blocking);
+                    }
+                }
+            });
             return null;
         }
     }
 }
-

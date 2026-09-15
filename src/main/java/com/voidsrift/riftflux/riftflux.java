@@ -197,6 +197,7 @@ public class riftflux {
             net.mcft.copy.betterstorage.BetterStorage.load(event);
         }
         ClaySoldiersMod.init(event);
+        com.voidsrift.riftflux.net.ServerPacketScheduler.bootstrap();
         com.voidsrift.riftflux.net.RFNetwork.init();
         FishingContent.init();
         if (Loader.isModLoaded("Waila")) {
@@ -332,6 +333,7 @@ public class riftflux {
 
     @EventHandler
     public void serverStopping(FMLServerStoppingEvent event) {
+        com.voidsrift.riftflux.net.ServerPacketScheduler.clear();
         AsyncMobPathfinding.stop();
         AsyncMobDecisionPlanning.stop();
         LowTpsCompensator.reset();
@@ -352,6 +354,7 @@ public class riftflux {
 
     @EventHandler
     public void serverStarting(FMLServerStartingEvent event) {
+        com.voidsrift.riftflux.net.ServerPacketScheduler.start();
         LowTpsCompensator.reset();
         AsyncMobPathfinding.start();
         AsyncMobDecisionPlanning.start();

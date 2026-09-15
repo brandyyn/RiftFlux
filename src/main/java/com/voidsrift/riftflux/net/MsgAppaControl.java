@@ -39,14 +39,25 @@ public class MsgAppaControl implements IMessage {
     public static class Handler implements IMessageHandler<MsgAppaControl, IMessage> {
         @Override
         public IMessage onMessage(MsgAppaControl msg, MessageContext ctx) {
-            EntityPlayerMP player = ctx.getServerHandler().playerEntity;
+            if (msg == null || ctx == null || ctx.getServerHandler() == null) {
+                return null;
+            }
+            final EntityPlayerMP player = ctx.getServerHandler().playerEntity;
             if (player == null) {
                 return null;
             }
-            Entity entity = player.worldObj.getEntityByID(msg.entityId);
-            if (entity instanceof EntityBison && entity.riddenByEntity == player) {
-                ((EntityBison) entity).setGlideControls(msg.up, msg.down);
-            }
+            final int entityId = msg.entityId;
+            final boolean up = msg.up;
+            final boolean down = msg.down;
+            ServerPacketScheduler.enqueue(new Runnable() {
+                @Override
+                public void run() {
+                    Entity entity = player.worldObj.getEntityByID(entityId);
+                    if (entity instanceof EntityBison && entity.riddenByEntity == player) {
+                        ((EntityBison) entity).setGlideControls(up, down);
+                    }
+                }
+            });
             return null;
         }
     }

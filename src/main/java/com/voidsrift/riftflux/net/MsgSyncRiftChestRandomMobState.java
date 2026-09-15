@@ -52,24 +52,28 @@ public class MsgSyncRiftChestRandomMobState implements IMessage {
     public static class Handler implements IMessageHandler<MsgSyncRiftChestRandomMobState, IMessage> {
         @Override
         public IMessage onMessage(MsgSyncRiftChestRandomMobState message, MessageContext ctx) {
-            Minecraft mc = Minecraft.getMinecraft();
-            if (mc == null) {
-                return null;
-            }
-            World world = mc.theWorld;
-            if (world == null) {
-                return null;
-            }
-            Entity entity = world.getEntityByID(message.entityId);
-            if (entity instanceof IRiftChestRandomMobState) {
-                ((IRiftChestRandomMobState) entity).rf$setRiftChestRandomMobState(
-                        message.initialX,
-                        message.initialY,
-                        message.initialZ,
-                        message.biomeId,
-                        message.randomSeed
-                );
-            }
+            final int entityId = message.entityId;
+            final int initialX = message.initialX;
+            final int initialY = message.initialY;
+            final int initialZ = message.initialZ;
+            final int biomeId = message.biomeId;
+            final int randomSeed = message.randomSeed;
+            ClientPacketScheduler.enqueue(new Runnable() {
+                @Override
+                public void run() {
+                    Minecraft mc = Minecraft.getMinecraft();
+                    if (mc == null || mc.theWorld == null) {
+                        return;
+                    }
+                    World world = mc.theWorld;
+                    Entity entity = world.getEntityByID(entityId);
+                    if (entity instanceof IRiftChestRandomMobState) {
+                        ((IRiftChestRandomMobState) entity).rf$setRiftChestRandomMobState(
+                                initialX, initialY, initialZ, biomeId, randomSeed
+                        );
+                    }
+                }
+            });
             return null;
         }
     }

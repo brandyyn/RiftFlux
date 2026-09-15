@@ -37,18 +37,22 @@ public class MsgSyncPetKnockdownTimeout implements IMessage {
     public static class Handler implements IMessageHandler<MsgSyncPetKnockdownTimeout, IMessage> {
         @Override
         public IMessage onMessage(MsgSyncPetKnockdownTimeout message, MessageContext ctx) {
-            Minecraft mc = Minecraft.getMinecraft();
-            if (mc == null) {
-                return null;
-            }
-            World world = mc.theWorld;
-            if (world == null) {
-                return null;
-            }
-            Entity entity = world.getEntityByID(message.entityId);
-            if (entity instanceof EntityLivingBase) {
-                PetKnockdownTimeout.applyClientSync((EntityLivingBase) entity, message.remainingTicks);
-            }
+            final int entityId = message.entityId;
+            final int remainingTicks = message.remainingTicks;
+            ClientPacketScheduler.enqueue(new Runnable() {
+                @Override
+                public void run() {
+                    Minecraft mc = Minecraft.getMinecraft();
+                    if (mc == null || mc.theWorld == null) {
+                        return;
+                    }
+                    World world = mc.theWorld;
+                    Entity entity = world.getEntityByID(entityId);
+                    if (entity instanceof EntityLivingBase) {
+                        PetKnockdownTimeout.applyClientSync((EntityLivingBase) entity, remainingTicks);
+                    }
+                }
+            });
             return null;
         }
     }

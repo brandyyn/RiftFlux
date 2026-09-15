@@ -37,6 +37,7 @@ import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.item.EntityItem;
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.init.Blocks;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
@@ -96,10 +97,15 @@ extends BlockContainer {
 
     private void setDefaultDirection(World par1World, int x, int y, int z) {
         if (!par1World.isRemote) {
-            Block block = par1World.getBlock(x, y, z - 1);
-            Block block1 = par1World.getBlock(x, y, z + 1);
-            Block block2 = par1World.getBlock(x - 1, y, z);
-            Block block3 = par1World.getBlock(x + 1, y, z);
+            // World.getBlock() provides a missing chunk.  Chests can also be
+            // placed by other mods or structures, so the generator's interior
+            // spawn range is not sufficient protection here.  Treat an
+            // unloaded neighbor as air; this preserves the default facing and
+            // keeps onBlockAdded from cascading chunk generation.
+            Block block = getLoadedNeighbor(par1World, x, y, z - 1);
+            Block block1 = getLoadedNeighbor(par1World, x, y, z + 1);
+            Block block2 = getLoadedNeighbor(par1World, x - 1, y, z);
+            Block block3 = getLoadedNeighbor(par1World, x + 1, y, z);
             int b0 = 3;
             if (block.func_149730_j() && !block1.func_149730_j()) {
                 b0 = 3;
@@ -115,6 +121,10 @@ extends BlockContainer {
             }
             par1World.setBlockMetadataWithNotify(x, y, z, b0, 2);
         }
+    }
+
+    private static Block getLoadedNeighbor(World world, int x, int y, int z) {
+        return world.blockExists(x, y, z) ? world.getBlock(x, y, z) : Blocks.air;
     }
 
     @SideOnly(value=Side.CLIENT)

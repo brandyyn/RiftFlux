@@ -21,27 +21,28 @@ public abstract class MixinWorldSafeEntityTick {
             at = @At(value = "INVOKE", target = "Lnet/minecraft/entity/Entity;onUpdate()V")
     )
     private void rf$wrapEntityOnUpdate(Entity entity) {
-        if (!ModConfig.enableSafeEntityTick) {
-            entity.onUpdate();
-            return;
-        }
-
-        final long now = entity != null && entity.worldObj != null ? entity.worldObj.getTotalWorldTime() : 0L;
         final ISafeTickFlag flag = (ISafeTickFlag) entity;
+        final long skipUntil = flag.rf$getSkipUntil();
 
-        // Still cooling down from a previous fault? Skip quietly.
-        if (flag.rf$getSkipUntil() > now) return;
+        // Healthy entities take one interface read and one direct vanilla call.
+        // Read world time only for entities that previously faulted.
+        if (skipUntil != 0L) {
+            final long now = entity.worldObj.getTotalWorldTime();
+            if (skipUntil > now) return;
+        }
 
         try {
             entity.onUpdate();
-            // success: clear error state
-            flag.rf$setSkipUntil(0L);
-            flag.rf$clearErrors();
+            // Clear state only on the first successful tick after a cooldown.
+            if (skipUntil != 0L) {
+                flag.rf$setSkipUntil(0L);
+                flag.rf$clearErrors();
+            }
         } catch (NullPointerException npe) {
             flag.rf$incErrorCount();
             final int errs = flag.rf$getErrorCount();
 
-            final long cooloff = now + ModConfig.safeEntityTickSkipTicks;
+            final long cooloff = entity.worldObj.getTotalWorldTime() + ModConfig.safeEntityTickSkipTicks;
             flag.rf$setSkipUntil(cooloff);
 
             if (ModConfig.safeEntityTickLog) {

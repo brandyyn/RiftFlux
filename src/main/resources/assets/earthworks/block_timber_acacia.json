@@ -3,9 +3,9 @@
   "defaults": {
     "model": "minecraft:cube_bottom_top",
     "textures": {
-      "bottom": "minecraft:blocks/log_acacia_top",
-      "top": "minecraft:blocks/log_acacia_top",
-      "side": "minecraft:blocks/log_acacia_top"
+      "bottom": "earthworks:blocks/interior_acacia",
+      "top": "earthworks:blocks/interior_acacia",
+      "side": "earthworks:blocks/interior_acacia"
     }
   },
   "variants": {

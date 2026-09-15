@@ -38,18 +38,24 @@ public class MsgSyncEntityData implements IMessage {
     public static class Handler implements IMessageHandler<MsgSyncEntityData, IMessage> {
         @Override
         public IMessage onMessage(MsgSyncEntityData message, MessageContext ctx) {
-            Minecraft mc = Minecraft.getMinecraft();
-            if (mc == null) {
-                return null;
-            }
-            World world = mc.theWorld;
-            if (world == null) {
-                return null;
-            }
-            Entity entity = world.getEntityByID(message.entityId);
-            if (entity instanceof IEntitySyncData && message.tag != null) {
-                ((IEntitySyncData) entity).rf$readSyncData(message.tag);
-            }
+            final int entityId = message.entityId;
+            final NBTTagCompound tag = message.tag == null
+                    ? null
+                    : (NBTTagCompound) message.tag.copy();
+            ClientPacketScheduler.enqueue(new Runnable() {
+                @Override
+                public void run() {
+                    Minecraft mc = Minecraft.getMinecraft();
+                    if (mc == null || mc.theWorld == null || tag == null) {
+                        return;
+                    }
+                    World world = mc.theWorld;
+                    Entity entity = world.getEntityByID(entityId);
+                    if (entity instanceof IEntitySyncData) {
+                        ((IEntitySyncData) entity).rf$readSyncData(tag);
+                    }
+                }
+            });
             return null;
         }
     }

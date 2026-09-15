@@ -11,7 +11,8 @@
   "type": "minecraft:crafting_shaped",
   "key": {
     "B": {
-      "item": "earthworks:block_timber_birch"
+      "item": "minecraft:log",
+      "data": 2
     }
   }
 }

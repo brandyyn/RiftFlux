@@ -20,6 +20,7 @@ package addonBasic.packets;
 import addonBasic.EntityHellArrow;
 import addonBasic.RpgBaseAddon;
 import com.voidsrift.riftflux.ModConfig;
+import com.voidsrift.riftflux.net.ServerPacketScheduler;
 import cpw.mods.fml.common.network.simpleimpl.IMessage;
 import cpw.mods.fml.common.network.simpleimpl.IMessageHandler;
 import cpw.mods.fml.common.network.simpleimpl.MessageContext;
@@ -66,7 +67,24 @@ implements IMessage {
     public static class HandlerPacketArcher
     implements IMessageHandler<PacketArcher, IMessage> {
         public IMessage onMessage(PacketArcher message, MessageContext ctx) {
-            EntityPlayerMP p = ctx.getServerHandler().playerEntity;
+            if (message == null || ctx == null || !ctx.side.isServer() || ctx.getServerHandler() == null
+                    || ctx.getServerHandler().playerEntity == null) {
+                return null;
+            }
+            final EntityPlayerMP p = ctx.getServerHandler().playerEntity;
+            final double x = message.xx;
+            final double y = message.yy;
+            final double z = message.zz;
+            ServerPacketScheduler.enqueue(new Runnable() {
+                @Override
+                public void run() {
+                    activate(p, x, y, z);
+                }
+            });
+            return null;
+        }
+
+        private static void activate(EntityPlayerMP p, double x, double y, double z) {
             World world = p.worldObj;
             if (!world.isRemote) {
                 ItemStack bow = p.getCurrentEquippedItem();
@@ -76,10 +94,10 @@ implements IMessage {
                 ItemStack bottom = p.inventory.armorItemInSlot(0);
                 if (!RpgInventoryMod.isDeveloper(p.getDisplayName())) {
                     if (bow == null || top == null || middle == null || middle2 == null || bottom == null) {
-                        return null;
+                        return;
                     }
                     if (bow.getItem() != RpgBaseAddon.elfbow || top.getItem() != RpgBaseAddon.archerhood || middle.getItem() != RpgBaseAddon.archerchest || middle2.getItem() != RpgBaseAddon.archerpants || bottom.getItem() != RpgBaseAddon.archerboots) {
-                        return null;
+                        return;
                     }
                 }
                 if (ServerTickHandler.tryStartGlobalCooldown(p,
@@ -90,10 +108,10 @@ implements IMessage {
                     for (int x1 = -10; x1 < 10; ++x1) {
                         for (int z1 = -10; z1 < 10; ++z1) {
                             Vec3 posArrow;
-                            Vec3 posStart = Vec3.createVectorHelper((double)message.xx, (double)message.yy, (double)message.zz);
+                            Vec3 posStart = Vec3.createVectorHelper(x, y, z);
                             Double dist = posStart.distanceTo(posArrow = posStart.addVector((double)x1, 0.0, (double)z1));
                             if (!(dist < 10.0) || !(dist < 15.0)) continue;
-                            EntityHellArrow var8 = new EntityHellArrow(p.worldObj, message.xx + (double)x1, message.yy + 100.0, message.zz + (double)z1);
+                            EntityHellArrow var8 = new EntityHellArrow(p.worldObj, x + (double)x1, y + 100.0, z + (double)z1);
                             var8.setIsCritical(true);
                             var8.setDamage(10.0);
                             var8.setKnockbackStrength(5);
@@ -108,7 +126,6 @@ implements IMessage {
                     p.addChatMessage((IChatComponent)new ChatComponentText("You must wait for energy to replenish, left: " + Math.floor(1 + ServerTickHandler.getGlobalCooldown(p) / 20) + " seconds"));
                 }
             }
-            return null;
         }
     }
 }

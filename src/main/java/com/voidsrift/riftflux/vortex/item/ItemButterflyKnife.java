@@ -1,6 +1,6 @@
 package com.voidsrift.riftflux.vortex.item;
 
-import com.voidsrift.riftflux.util.ConfigResolver;
+import com.voidsrift.riftflux.legendgear.LegendGearContent;
 import com.voidsrift.riftflux.util.ConfiguredPotionEffectHelper;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
@@ -21,6 +21,7 @@ import net.minecraft.util.IIcon;
 import net.minecraft.util.MathHelper;
 import net.minecraft.world.World;
 import de.rinonline.korinrpg.Helper.NBT.RINPlayer2;
+import net.nmccoy.legendgear.PlayerStarstatsExtension;
 
 public class ItemButterflyKnife extends ItemSword {
    public IIcon icon;
@@ -31,8 +32,12 @@ public class ItemButterflyKnife extends ItemSword {
    private static final String TAG_FLICK_COOLDOWN_UNTIL = "rf_flick_cooldown_until";
    private static final String TAG_FLICK_ALT = "rf_flick_alt";
    private static final String TAG_LAST_BACKSTAB = "rf_last_backstab";
+   private static final String TAG_LAST_NORMAL_HIT = "rf_last_normal_hit";
    private static final String TAG_BACKSTAB_COUNT = "rf_backtrak";
    private static final int FLICK_TICKS = 12;
+   private static final int BOOST_NONE = 0;
+   private static final int BOOST_BACKSTAB = 1;
+   private static final int BOOST_NORMAL = 2;
 
    public ItemButterflyKnife(ToolMaterial material) {
       super(material);
@@ -75,6 +80,15 @@ public class ItemButterflyKnife extends ItemSword {
          if (now < tag.getLong(TAG_FLICK_COOLDOWN_UNTIL)) {
             return p_77659_1_;
          }
+         int boostType = getRecentBoostType(tag, now);
+         if (!p_77659_2_.isRemote && boostType != BOOST_NONE) {
+            float manaCost = boostType == BOOST_BACKSTAB
+                    ? com.voidsrift.riftflux.ModConfig.butterflyKnifeBackstabFlickManaCost
+                    : com.voidsrift.riftflux.ModConfig.butterflyKnifeNormalFlickManaCost;
+            if (!hasEnoughLegendGearMana(p_77659_3_, manaCost)) {
+               return p_77659_1_;
+            }
+         }
          tag.setLong(TAG_FLICK_UNTIL, now + FLICK_TICKS - 1L);
          tag.setLong(
                  TAG_PARRY_UNTIL,
@@ -91,7 +105,11 @@ public class ItemButterflyKnife extends ItemSword {
          p_77659_1_.setTagCompound(tag);
          if (!p_77659_2_.isRemote) {
             p_77659_2_.playSoundAtEntity(p_77659_3_, "riftflux:butterflyknife_flick", 0.6F, 1.0F);
-            maybeApplyBackstabBoost(p_77659_1_, p_77659_2_, p_77659_3_);
+            if (boostType == BOOST_BACKSTAB) {
+               maybeApplyBackstabBoost(p_77659_1_, p_77659_2_, p_77659_3_);
+            } else if (boostType == BOOST_NORMAL) {
+               maybeApplyNormalFlickBoost(p_77659_1_, p_77659_2_, p_77659_3_);
+            }
          }
       }
       return p_77659_1_;
@@ -112,6 +130,7 @@ public class ItemButterflyKnife extends ItemSword {
          player.worldObj.playSoundAtEntity(entity, "riftflux:backstab", 0.4F, 1.0F);
          stack.damageItem(1, player);
          markBackstabSuccess(stack, player.worldObj);
+         restoreBackstabMana(player);
          return true;
       } else {
          return super.onLeftClickEntity(stack, player, entity);
@@ -124,6 +143,11 @@ public boolean hitEntity(ItemStack stack, net.minecraft.entity.EntityLivingBase 
     // Consume durability on successful melee hit
     if (stack != null) {
         stack.damageItem(1, attacker);
+    }
+    if (attacker instanceof EntityPlayer
+            && attacker.worldObj != null
+            && !attacker.worldObj.isRemote) {
+        markNormalHit(stack, attacker.worldObj);
     }
     return true;
 }
@@ -149,7 +173,7 @@ private boolean isBackstab(EntityPlayer attacker, EntityLivingBase target) {
       if (com.voidsrift.riftflux.ModConfig.butterflyKnifeFlickParry) {
          list.add("Flick at the moment of impact to parry");
       }
-      list.add("Flipping after a successful backstab gives a boost");
+      list.add("Flipping after a successful hit gives a configurable boost");
       if (com.voidsrift.riftflux.ModConfig.butterflyKnifeShowBackstabCounter) {
          int count = getBackstabCount(stack);
          String label = com.voidsrift.riftflux.ModConfig.butterflyKnifeBackstabCounterLabel;
@@ -213,8 +237,20 @@ private boolean isBackstab(EntityPlayer attacker, EntityLivingBase target) {
          tag = new net.minecraft.nbt.NBTTagCompound();
       }
       tag.setLong(TAG_LAST_BACKSTAB, world.getTotalWorldTime());
+      tag.removeTag(TAG_LAST_NORMAL_HIT);
       int count = tag.getInteger(TAG_BACKSTAB_COUNT);
       tag.setInteger(TAG_BACKSTAB_COUNT, Math.max(0, count + 1));
+      stack.setTagCompound(tag);
+   }
+
+   private static void markNormalHit(ItemStack stack, World world) {
+      if (stack == null || world == null) return;
+      net.minecraft.nbt.NBTTagCompound tag = stack.getTagCompound();
+      if (tag == null) {
+         tag = new net.minecraft.nbt.NBTTagCompound();
+      }
+      tag.setLong(TAG_LAST_NORMAL_HIT, world.getTotalWorldTime());
+      tag.removeTag(TAG_LAST_BACKSTAB);
       stack.setTagCompound(tag);
    }
 
@@ -226,22 +262,62 @@ private boolean isBackstab(EntityPlayer attacker, EntityLivingBase target) {
 
    private static void maybeApplyBackstabBoost(ItemStack stack, World world, EntityPlayer player) {
       if (stack == null || world == null || player == null) return;
-      if (com.voidsrift.riftflux.ModConfig.butterflyKnifeFlickBoostWindowTicks <= 0) return;
       net.minecraft.nbt.NBTTagCompound tag = stack.getTagCompound();
       if (tag == null || !tag.hasKey(TAG_LAST_BACKSTAB, 4)) return;
       long last = tag.getLong(TAG_LAST_BACKSTAB);
-      if (world.getTotalWorldTime() - last > com.voidsrift.riftflux.ModConfig.butterflyKnifeFlickBoostWindowTicks) {
+      if (!isWithinWindow(world.getTotalWorldTime(), last,
+              com.voidsrift.riftflux.ModConfig.butterflyKnifeBackstabFlickBoostWindowTicks)) {
          return;
       }
-      List<PotionEffect> effects = buildBoostEffects();
-      for (PotionEffect effect : effects) {
-         if (effect != null) {
-            player.addPotionEffect(new PotionEffect(effect.getPotionID(), effect.getDuration(), effect.getAmplifier(), true));
-         }
-      }
+      applyBoostEffects(player, buildBackstabBoostEffects());
       maybeApplyStaminaBoost(player);
+      spendLegendGearMana(stack, player, com.voidsrift.riftflux.ModConfig.butterflyKnifeBackstabFlickManaCost);
       tag.removeTag(TAG_LAST_BACKSTAB);
       stack.setTagCompound(tag.hasNoTags() ? null : tag);
+   }
+
+   private static void maybeApplyNormalFlickBoost(ItemStack stack, World world, EntityPlayer player) {
+      if (stack == null || world == null || player == null) return;
+      net.minecraft.nbt.NBTTagCompound tag = stack.getTagCompound();
+      if (tag == null || !tag.hasKey(TAG_LAST_NORMAL_HIT, 4)) return;
+      long last = tag.getLong(TAG_LAST_NORMAL_HIT);
+      if (!isWithinWindow(world.getTotalWorldTime(), last,
+              com.voidsrift.riftflux.ModConfig.butterflyKnifeNormalFlickBoostWindowTicks)) {
+         return;
+      }
+      applyBoostEffects(player, buildNormalBoostEffects());
+      spendLegendGearMana(stack, player, com.voidsrift.riftflux.ModConfig.butterflyKnifeNormalFlickManaCost);
+      tag.removeTag(TAG_LAST_NORMAL_HIT);
+      stack.setTagCompound(tag.hasNoTags() ? null : tag);
+   }
+
+   private static int getRecentBoostType(net.minecraft.nbt.NBTTagCompound tag, long now) {
+      if (tag == null) return BOOST_NONE;
+      if (tag.hasKey(TAG_LAST_BACKSTAB, 4)
+              && isWithinWindow(now, tag.getLong(TAG_LAST_BACKSTAB),
+              com.voidsrift.riftflux.ModConfig.butterflyKnifeBackstabFlickBoostWindowTicks)) {
+         return BOOST_BACKSTAB;
+      }
+      if (tag.hasKey(TAG_LAST_NORMAL_HIT, 4)
+              && isWithinWindow(now, tag.getLong(TAG_LAST_NORMAL_HIT),
+              com.voidsrift.riftflux.ModConfig.butterflyKnifeNormalFlickBoostWindowTicks)) {
+         return BOOST_NORMAL;
+      }
+      return BOOST_NONE;
+   }
+
+   private static boolean isWithinWindow(long now, long eventTime, int windowTicks) {
+      return windowTicks > 0 && now >= eventTime && now - eventTime <= windowTicks;
+   }
+
+   private static void applyBoostEffects(EntityPlayer player, List<PotionEffect> effects) {
+      if (player == null || effects == null) return;
+      for (PotionEffect effect : effects) {
+         if (effect != null) {
+            player.addPotionEffect(new PotionEffect(
+                    effect.getPotionID(), effect.getDuration(), effect.getAmplifier(), true));
+         }
+      }
    }
 
    private static void maybeApplyStaminaBoost(EntityPlayer player) {
@@ -258,6 +334,48 @@ private boolean isBackstab(EntityPlayer attacker, EntityLivingBase target) {
    private static List<PotionEffect> buildBoostEffects() {
       return ConfiguredPotionEffectHelper.parseEffects(
               com.voidsrift.riftflux.ModConfig.butterflyKnifeFlickBoostEffects);
+   }
+
+   private static List<PotionEffect> buildBackstabBoostEffects() {
+      return buildBoostEffects();
+   }
+
+   private static List<PotionEffect> buildNormalBoostEffects() {
+      return ConfiguredPotionEffectHelper.parseEffects(
+              com.voidsrift.riftflux.ModConfig.butterflyKnifeNormalFlickBoostEffects);
+   }
+
+   private static boolean hasEnoughLegendGearMana(EntityPlayer player, float amount) {
+      if (player == null || player.capabilities.isCreativeMode || amount <= 0.0F
+              || !LegendGearContent.isEnabled()) {
+         return true;
+      }
+      PlayerStarstatsExtension stats = PlayerStarstatsExtension.get(player);
+      return stats != null && PlayerStarstatsExtension.availableMana(player) + 1.0e-4F >= amount;
+   }
+
+   private static void spendLegendGearMana(ItemStack stack, EntityPlayer player, float amount) {
+      if (player == null || player.capabilities.isCreativeMode || amount <= 0.0F
+              || !LegendGearContent.isEnabled()) {
+         return;
+      }
+      PlayerStarstatsExtension stats = PlayerStarstatsExtension.get(player);
+      if (stats != null) {
+         stats.expendMana(stack, amount);
+      }
+   }
+
+   private static void restoreBackstabMana(EntityPlayer player) {
+      if (player == null || player.capabilities.isCreativeMode
+              || !LegendGearContent.isEnabled()) {
+         return;
+      }
+      float amount = com.voidsrift.riftflux.ModConfig.butterflyKnifeBackstabManaRegen;
+      if (amount <= 0.0F) return;
+      PlayerStarstatsExtension stats = PlayerStarstatsExtension.get(player);
+      if (stats != null) {
+         stats.adjustManaFatigue(-amount);
+      }
    }
 
    @Override

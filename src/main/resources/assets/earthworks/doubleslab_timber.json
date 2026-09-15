@@ -2,9 +2,9 @@
   "forge_marker": 1,
   "defaults": {
     "textures": {
-      "bottom": "minecraft:blocks/log_oak_top",
-      "top": "minecraft:blocks/log_oak_top",
-      "side": "earthworks:blocks/timber_oak"
+      "bottom": "minecraft:blocks/log_oak",
+      "top": "minecraft:blocks/log_oak",
+      "side": "minecraft:blocks/log_oak"
     }
   },
   "variants": {

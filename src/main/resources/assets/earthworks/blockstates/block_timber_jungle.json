@@ -3,9 +3,9 @@
   "defaults": {
     "model": "minecraft:cube_bottom_top",
     "textures": {
-      "bottom": "minecraft:blocks/log_jungle_top",
-      "top": "minecraft:blocks/log_jungle_top",
-      "side": "earthworks:blocks/timber_jungle"
+      "bottom": "earthworks:blocks/interior_jungle",
+      "top": "earthworks:blocks/interior_jungle",
+      "side": "earthworks:blocks/interior_jungle"
     }
   },
   "variants": {

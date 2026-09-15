@@ -32,6 +32,8 @@ import cpw.mods.fml.common.FMLCommonHandler;
 import com.voidsrift.riftflux.combat.RangedAttackHelper;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.common.eventhandler.EventPriority;
+import cpw.mods.fml.common.gameevent.PlayerEvent.PlayerLoggedInEvent;
+import cpw.mods.fml.common.gameevent.PlayerEvent.PlayerLoggedOutEvent;
 import cpw.mods.fml.common.network.simpleimpl.IMessage;
 import java.util.ArrayList;
 import java.util.List;
@@ -39,6 +41,7 @@ import java.util.Random;
 import java.util.UUID;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
+import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
 import net.minecraft.block.material.Material;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLivingBase;
@@ -75,6 +78,8 @@ public class RPGEventHooks {
     public static final Object2IntOpenHashMap<UUID> DiamondTick = new Object2IntOpenHashMap<UUID>();
     public static final Object2IntOpenHashMap<UUID> LapisTick = new Object2IntOpenHashMap<UUID>();
     public static final IntArrayList negativeEffects = new IntArrayList();
+    private static final Object2ObjectOpenHashMap<UUID, EntityPlayerMP> ONLINE_PLAYERS =
+            new Object2ObjectOpenHashMap<UUID, EntityPlayerMP>();
     private static Random rand = new Random();
     private static final UUID JEWEL_SPEED_UUID = UUID.fromString("8fc62950-ec78-4e22-8709-39d1c36ed7d1");
 
@@ -94,6 +99,47 @@ public class RPGEventHooks {
     }
 
     @SubscribeEvent
+    public void onPlayerLoggedIn(PlayerLoggedInEvent event) {
+        if (event == null || !(event.player instanceof EntityPlayerMP)) {
+            return;
+        }
+        UUID uuid = event.player.getUniqueID();
+        if (uuid != null) {
+            ONLINE_PLAYERS.put(uuid, (EntityPlayerMP) event.player);
+        }
+    }
+
+    @SubscribeEvent
+    public void onPlayerLoggedOut(PlayerLoggedOutEvent event) {
+        if (event == null || event.player == null) {
+            return;
+        }
+        UUID uuid = event.player.getUniqueID();
+        if (uuid != null) {
+            ONLINE_PLAYERS.remove(uuid);
+        }
+    }
+
+    /** O(1) server-player lookup for cooldown/healing timers. */
+    public static EntityPlayerMP findOnlinePlayer(UUID uuid) {
+        if (uuid == null) {
+            return null;
+        }
+        EntityPlayerMP player = ONLINE_PLAYERS.get(uuid);
+        if (player == null || player.isDead || player.worldObj == null || player.worldObj.isRemote) {
+            if (player != null) {
+                ONLINE_PLAYERS.remove(uuid);
+            }
+            return null;
+        }
+        return player;
+    }
+
+    public static void clearOnlinePlayers() {
+        ONLINE_PLAYERS.clear();
+    }
+
+    @SubscribeEvent
     public void incomingPlayer(PlayerEvent.StartTracking e) {
         if (e.target instanceof EntityPlayer) {
             RpgInventoryMod.SNW.sendTo((IMessage)new PacketSyncOtherInventory((EntityPlayer)e.target), (EntityPlayerMP)e.entityPlayer);
@@ -102,6 +148,18 @@ public class RPGEventHooks {
 
     @SubscribeEvent
     public void onClone(PlayerEvent.Clone evt) {
+        if (evt != null && evt.original != null) {
+            UUID oldUuid = evt.original.getUniqueID();
+            if (oldUuid != null) {
+                ONLINE_PLAYERS.remove(oldUuid);
+            }
+        }
+        if (evt != null && evt.entityPlayer instanceof EntityPlayerMP) {
+            UUID uuid = evt.entityPlayer.getUniqueID();
+            if (uuid != null) {
+                ONLINE_PLAYERS.put(uuid, (EntityPlayerMP) evt.entityPlayer);
+            }
+        }
         if (evt.entityPlayer.worldObj.getGameRules().getGameRuleBooleanValue("keepInventory")) {
             NBTTagCompound tag = new NBTTagCompound();
             PlayerRpgInventory.get(evt.original).writeToNBT(tag);

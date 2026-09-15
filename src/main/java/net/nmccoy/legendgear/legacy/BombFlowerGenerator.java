@@ -11,6 +11,11 @@ import net.minecraft.world.chunk.IChunkProvider;
 import cpw.mods.fml.common.IWorldGenerator;
 
 public class BombFlowerGenerator implements IWorldGenerator {
+	private static final int SPREAD = 9;
+	private static final int SPREAD_RADIUS = SPREAD / 2;
+	private static final int PROBE_RADIUS = 1;
+	private static final int SAFE_CHUNK_BORDER = SPREAD_RADIUS + PROBE_RADIUS;
+	private static final int SAFE_CHUNK_SPAN = 16 - SAFE_CHUNK_BORDER * 2;
 
 	@Override
 	public void generate(Random random, int chunkX, int chunkZ, World world,
@@ -20,12 +25,14 @@ public class BombFlowerGenerator implements IWorldGenerator {
 			return;
 
 		int tries = 8;
-		int spread = 9;
+		int spread = SPREAD;
 		float spreadchance = 0.5f;
 		for(int i = 0; i < tries; i++)
 		{
-			int x = chunkX*16+random.nextInt(16);
-			int z = chunkZ*16+random.nextInt(16);
+			// The 9x9 patch reaches four blocks and each placement probe reaches
+			// one more. Keep the complete patch and probes in this chunk.
+			int x = chunkX*16 + SAFE_CHUNK_BORDER + random.nextInt(SAFE_CHUNK_SPAN);
+			int z = chunkZ*16 + SAFE_CHUNK_BORDER + random.nextInt(SAFE_CHUNK_SPAN);
 			int y;
 	        for (y=1; !world.isAirBlock(x, y, z); ++y)
 	        {

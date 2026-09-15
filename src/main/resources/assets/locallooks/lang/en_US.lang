@@ -1,0 +1,14 @@
+item.magicMirror.localLooks=Sneak-right-click to change your skin on this server
+gui.locallooks.mirror_title=Magic Mirror
+gui.locallooks.enter_url=Skin URL:
+gui.locallooks.refresh=Refresh
+gui.locallooks.select_file=Select File
+gui.locallooks.toggle_arms=Toggle Slim Arms
+gui.locallooks.reset=Reset Skin
+gui.locallooks.local_skin_selection=Local Skins
+gui.locallooks.open_folder=Open Folder
+gui.locallooks.select=Select
+gui.locallooks.url_warning_1=That is not a readable image.
+gui.locallooks.url_warning_2=That URL is invalid.
+gui.locallooks.url_warning_3=Could not load that image.
+gui.locallooks.url_warning_4=This file is not a square skin.

@@ -82,9 +82,22 @@ public class MsgSyncBlessing implements IMessage {
     public static class Handler implements IMessageHandler<MsgSyncBlessing, IMessage> {
         @Override
         public IMessage onMessage(MsgSyncBlessing msg, MessageContext ctx) {
-            if (riftflux.proxy != null) {
-                riftflux.proxy.applyBlessingSync(msg.blessing, msg.hasSource, msg.sourceX, msg.sourceY, msg.sourceZ, msg.sourceDim);
-            }
+            final String blessing = msg.blessing;
+            final boolean hasSource = msg.hasSource;
+            final int sourceX = msg.sourceX;
+            final int sourceY = msg.sourceY;
+            final int sourceZ = msg.sourceZ;
+            final int sourceDim = msg.sourceDim;
+            ClientPacketScheduler.enqueue(new Runnable() {
+                @Override
+                public void run() {
+                    if (riftflux.proxy != null) {
+                        riftflux.proxy.applyBlessingSync(
+                                blessing, hasSource, sourceX, sourceY, sourceZ, sourceDim
+                        );
+                    }
+                }
+            });
             return null;
         }
     }

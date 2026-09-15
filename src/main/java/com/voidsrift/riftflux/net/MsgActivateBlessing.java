@@ -40,16 +40,29 @@ public class MsgActivateBlessing implements IMessage {
     public static class Handler implements IMessageHandler<MsgActivateBlessing, IMessage> {
         @Override
         public IMessage onMessage(MsgActivateBlessing msg, MessageContext ctx) {
-            EntityPlayerMP player = ctx.getServerHandler().playerEntity;
+            if (ctx == null || ctx.getServerHandler() == null) {
+                return null;
+            }
+            final EntityPlayerMP player = ctx.getServerHandler().playerEntity;
             if (player == null) {
                 return null;
             }
+            ServerPacketScheduler.enqueue(new Runnable() {
+                @Override
+                public void run() {
+                    activate(player);
+                }
+            });
+            return null;
+        }
+
+        private void activate(EntityPlayerMP player) {
             if (!ModConfig.blessingsEnabled) {
-                return null;
+                return;
             }
             String blessing = BlessingHelper.getBlessing(player);
             if (blessing == null) {
-                return null;
+                return;
             }
 
             BlessingHelper.ensureBlessingState(player);
@@ -59,7 +72,7 @@ public class MsgActivateBlessing implements IMessage {
             if (cooldown > 0) {
                 int seconds = cooldown / 20;
                 player.addChatComponentMessage(new ChatComponentText("Blessing is on cooldown. (" + seconds + "s)"));
-                return null;
+                return;
             }
 
             if ("Berserker".equals(blessing)) {
@@ -78,16 +91,15 @@ public class MsgActivateBlessing implements IMessage {
                     BlessingHelper.setTimer(player, 0);
                     player.addChatComponentMessage(new ChatComponentText("You calm down."));
                 }
-                return null;
+                return;
             }
 
             if ("Mechanic".equals(blessing)) {
                 player.addChatComponentMessage(new ChatComponentText("No selected trap."));
-                return null;
+                return;
             }
 
             player.addChatComponentMessage(new ChatComponentText("Your blessing has no active ability."));
-            return null;
         }
     }
 }

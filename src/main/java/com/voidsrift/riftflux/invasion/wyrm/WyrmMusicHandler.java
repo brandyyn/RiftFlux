@@ -8,6 +8,7 @@ import cpw.mods.fml.relauncher.SideOnly;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.audio.ISound;
 import net.minecraft.client.audio.SoundCategory;
+import net.minecraft.util.ResourceLocation;
 import net.minecraftforge.client.event.sound.PlaySoundEvent17;
 
 @SideOnly(value=Side.CLIENT)
@@ -40,7 +41,6 @@ public class WyrmMusicHandler {
     @SubscribeEvent
     @SideOnly(value=Side.CLIENT)
     public void onPlaySound(PlaySoundEvent17 event) {
-        String name;
         ISound sound = event.result;
         if (sound == null) {
             return;
@@ -48,8 +48,13 @@ public class WyrmMusicHandler {
         if (event.category != SoundCategory.MUSIC) {
             return;
         }
-        if (this.musicTicker.isPlayingBossMusic() && !(name = sound.getPositionedSoundLocation().toString()).equals("riftflux:void_wyrm_boss_music")) {
-            event.result = null;
+        if (this.musicTicker.isPlayingBossMusic()) {
+            ResourceLocation location = sound.getPositionedSoundLocation();
+            if (location == null
+                    || !"riftflux".equals(location.getResourceDomain())
+                    || !"void_wyrm_boss_music".equals(location.getResourcePath())) {
+                event.result = null;
+            }
         }
     }
 }

@@ -30,9 +30,12 @@ public class WorldGenBurial
 implements IWorldGenerator {
     public void generate(Random random, int chunkX, int chunkZ, World world, IChunkProvider chunkGenerator, IChunkProvider chunkProvider) {
         if (world.provider.dimensionId == 0 && random.nextInt(100) > 80) {
-            int x = random.nextInt(16) + chunkX * 16;
+            // Chests inspect all four neighbors while choosing their facing.
+            // The tomb uses a two-block X footprint, so leave a one-block
+            // border around both chest positions.
+            int x = random.nextInt(13) + 1 + chunkX * 16;
             int y = random.nextInt(128);
-            int z = random.nextInt(16) + chunkZ * 16;
+            int z = random.nextInt(14) + 1 + chunkZ * 16;
             boolean generate = true;
             if (world.getBlock(x, y, z).getMaterial().isSolid()) {
                 int depth = 6;
@@ -44,8 +47,8 @@ implements IWorldGenerator {
                     generate = false;
                 }
                 if (generate) {
-                    world.setBlock(x, y + depth - 1, z, Blocks.dirt, 1, 1);
-                    world.setBlock(x + 1, y + depth - 1, z, Blocks.dirt, 1, 1);
+                    world.setBlock(x, y + depth - 1, z, Blocks.dirt, 1, 2);
+                    world.setBlock(x + 1, y + depth - 1, z, Blocks.dirt, 1, 2);
                     world.setBlock(x, y, z, (Block)Blocks.chest, 0, 2);
                     world.setBlock(x + 1, y, z, (Block)Blocks.chest, 0, 2);
                     TileEntityChest tileentitychest = (TileEntityChest)world.getTileEntity(x, y, z);
@@ -71,4 +74,3 @@ implements IWorldGenerator {
         }
     }
 }
-

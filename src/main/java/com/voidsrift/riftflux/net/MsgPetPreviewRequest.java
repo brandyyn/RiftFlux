@@ -34,16 +34,32 @@ public final class MsgPetPreviewRequest implements IMessage {
     public static final class Handler implements IMessageHandler<MsgPetPreviewRequest, IMessage> {
         @Override
         public IMessage onMessage(MsgPetPreviewRequest message, MessageContext context) {
-            EntityPlayerMP player = context.getServerHandler().playerEntity;
+            if (message == null || context == null || context.getServerHandler() == null) {
+                return null;
+            }
+            final EntityPlayerMP player = context.getServerHandler().playerEntity;
+            final UUID petUuid = message.petUuid;
+            if (player == null) {
+                return null;
+            }
+            ServerPacketScheduler.enqueue(new Runnable() {
+                @Override
+                public void run() {
+                    sendPreview(player, petUuid);
+                }
+            });
+            return null;
+        }
+
+        private void sendPreview(EntityPlayerMP player, UUID petUuid) {
             PetRosterData data = player == null ? null : PetRosterData.get(player.worldObj);
-            PetRosterEntry entry = data == null ? null : data.get(message.petUuid);
-            if (player != null && entry != null && PetRosterService.owns(player, entry)) {
+            PetRosterEntry entry = data == null ? null : data.get(petUuid);
+            if (entry != null && PetRosterService.owns(player, entry) && RFNetwork.CH != null) {
                 RFNetwork.CH.sendTo(new MsgPetPreviewSync(
                         entry.petUuid,
                         PetRosterService.createPreviewSnapshot(entry)
                 ), player);
             }
-            return null;
         }
     }
 }

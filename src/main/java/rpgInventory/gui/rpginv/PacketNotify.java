@@ -13,6 +13,7 @@
  */
 package rpgInventory.gui.rpginv;
 
+import com.voidsrift.riftflux.net.ServerPacketScheduler;
 import cpw.mods.fml.common.network.ByteBufUtils;
 import cpw.mods.fml.common.network.simpleimpl.IMessage;
 import cpw.mods.fml.common.network.simpleimpl.IMessageHandler;
@@ -24,32 +25,41 @@ import net.minecraft.util.IChatComponent;
 
 public class PacketNotify
 implements IMessage {
-    public static String message;
+    public String message;
 
     public PacketNotify() {
     }
 
     public PacketNotify(String message) {
-        PacketNotify.message = message;
+        this.message = message;
     }
 
     public void fromBytes(ByteBuf buf) {
-        message = ByteBufUtils.readUTF8String((ByteBuf)buf);
+        this.message = ByteBufUtils.readUTF8String((ByteBuf)buf);
     }
 
     public void toBytes(ByteBuf buf) {
-        ByteBufUtils.writeUTF8String((ByteBuf)buf, (String)message);
+        ByteBufUtils.writeUTF8String((ByteBuf)buf, (String)this.message);
     }
 
     public static class HandlerPacketNotify
     implements IMessageHandler<PacketNotify, IMessage> {
         public IMessage onMessage(PacketNotify message, MessageContext ctx) {
-            EntityPlayerMP p = ctx.getServerHandler().playerEntity;
-            if (!p.worldObj.isRemote) {
-                p.addChatComponentMessage((IChatComponent)new ChatComponentText(PacketNotify.message));
+            if (message == null || ctx == null || !ctx.side.isServer() || ctx.getServerHandler() == null
+                    || ctx.getServerHandler().playerEntity == null) {
+                return null;
             }
+            final EntityPlayerMP p = ctx.getServerHandler().playerEntity;
+            final String text = message.message;
+            ServerPacketScheduler.enqueue(new Runnable() {
+                @Override
+                public void run() {
+                    if (p.worldObj != null && !p.worldObj.isRemote) {
+                        p.addChatComponentMessage((IChatComponent)new ChatComponentText(text));
+                    }
+                }
+            });
             return null;
         }
     }
 }
-

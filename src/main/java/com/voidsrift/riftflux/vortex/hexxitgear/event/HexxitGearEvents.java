@@ -2,6 +2,7 @@ package com.voidsrift.riftflux.vortex.hexxitgear.event;
 
 import com.voidsrift.riftflux.vortex.hexxitgear.HexxitGearContent;
 import com.voidsrift.riftflux.vortex.hexxitgear.core.HexxitGearSet;
+import cpw.mods.fml.common.gameevent.TickEvent;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import net.minecraft.entity.EntityLiving;
 import net.minecraft.entity.SharedMonsterAttributes;
@@ -18,11 +19,11 @@ import net.minecraftforge.event.entity.living.LivingAttackEvent;
 import net.minecraftforge.event.entity.living.LivingEvent;
 
 import java.util.List;
-import java.util.Map;
-import java.util.WeakHashMap;
 import java.util.UUID;
 
 public final class HexxitGearEvents {
+    private static final HexxitGearSet[] SETS = HexxitGearSet.values();
+    private static final int MIN_SET_PIECES = 3;
     private static final String NBT_ABILITIES = "RiftFluxHexxitAbilities";
     private static final String[] ACTIVE_TAGS = {
             "TribalActive", "ThiefActive", "ScaleActive", "MagicianActive"
@@ -36,10 +37,7 @@ public final class HexxitGearEvents {
     private static final UUID THIEF_SPEED_ID = UUID.fromString("8b9a1cb2-3ba1-4de7-a09d-f3fb496915e7");
     private static final AttributeModifier THIEF_SPEED = new AttributeModifier(
             THIEF_SPEED_ID, "Hexxit thief set speed", 0.5D, 2).setSaved(false);
-    private static final int SET_BONUS_REFRESH_TICKS = 10;
     private static final int THIEF_MASK = 1 << HexxitGearSet.THIEF.ordinal();
-    private static final Map<EntityPlayer, PlayerGearState> PLAYER_STATES =
-            new WeakHashMap<EntityPlayer, PlayerGearState>();
 
     @SubscribeEvent
     public void onLivingUpdate(LivingEvent.LivingUpdateEvent event) {
@@ -47,31 +45,31 @@ public final class HexxitGearEvents {
             return;
         }
         EntityPlayer player = (EntityPlayer) event.entityLiving;
-        PlayerGearState state = PLAYER_STATES.get(player);
-        if (state == null) {
-            state = new PlayerGearState();
-            PLAYER_STATES.put(player, state);
-        }
-
-        boolean refreshedGearState = false;
-        if (state.mask < 0 || player.ticksExisted >= state.nextRefreshTick) {
-            state.mask = getEquippedMask(player);
-            state.nextRefreshTick = player.ticksExisted + SET_BONUS_REFRESH_TICKS;
-            updateThiefMovement(player, (state.mask & THIEF_MASK) != 0);
-            refreshedGearState = true;
-        }
-
         if (player.worldObj.isRemote) {
             return;
         }
-        if (refreshedGearState || player.ticksExisted % SET_BONUS_REFRESH_TICKS == 0) {
-            for (HexxitGearSet set : HexxitGearSet.values()) {
-                if ((state.mask & (1 << set.ordinal())) != 0) {
-                    set.applySetBonus(player);
-                }
+        int equippedMask = getEquippedMask(player);
+        for (HexxitGearSet set : SETS) {
+            if ((equippedMask & (1 << set.ordinal())) != 0) {
+                set.applySetBonus(player);
             }
         }
         tickAbility(player);
+    }
+
+    /**
+     * LivingUpdateEvent is posted before EntityPlayer restores vanilla movement
+     * factors. Apply this at the end of the player tick so the thief air
+     * momentum and step height survive the vanilla update (and inventory swaps
+     * take effect immediately).
+     */
+    @SubscribeEvent
+    public void onPlayerTick(TickEvent.PlayerTickEvent event) {
+        if (event.phase != TickEvent.Phase.END || event.player == null) {
+            return;
+        }
+        EntityPlayer player = event.player;
+        updateThiefMovement(player, (getEquippedMask(player) & THIEF_MASK) != 0);
     }
 
     @SubscribeEvent
@@ -93,7 +91,7 @@ public final class HexxitGearEvents {
         NBTTagCompound data = player.getEntityData();
         NBTTagCompound abilities = getAbilities(data);
         boolean activated = false;
-        for (HexxitGearSet set : HexxitGearSet.values()) {
+        for (HexxitGearSet set : SETS) {
             if (!set.isEquipped(player) || getActiveTicks(abilities, set) > 0
                     || getCooldownTicks(abilities, set) > 0) {
                 continue;
@@ -119,7 +117,7 @@ public final class HexxitGearEvents {
         NBTTagCompound data = player.getEntityData();
         NBTTagCompound abilities = getAbilities(data);
         boolean changed = false;
-        for (HexxitGearSet set : HexxitGearSet.values()) {
+        for (HexxitGearSet set : SETS) {
             int active = getActiveTicks(abilities, set);
             if (active > 0) {
                 applyActiveAbility(player, set);
@@ -172,17 +170,12 @@ public final class HexxitGearEvents {
 
     private static int getEquippedMask(EntityPlayer player) {
         int mask = 0;
-        for (HexxitGearSet set : HexxitGearSet.values()) {
+        for (HexxitGearSet set : SETS) {
             if (set.isEquipped(player)) {
                 mask |= 1 << set.ordinal();
             }
         }
         return mask;
-    }
-
-    private static final class PlayerGearState {
-        private int mask = -1;
-        private int nextRefreshTick;
     }
 
     private static int getActiveTicks(NBTTagCompound abilities, HexxitGearSet set) {

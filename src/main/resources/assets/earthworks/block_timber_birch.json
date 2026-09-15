@@ -3,9 +3,9 @@
   "defaults": {
     "model": "minecraft:cube_bottom_top",
     "textures": {
-      "bottom": "minecraft:blocks/log_birch_top",
-      "top": "minecraft:blocks/log_birch_top",
-      "side": "minecraft:blocks/log_birch_top"
+      "bottom": "earthworks:blocks/interior_birch",
+      "top": "earthworks:blocks/interior_birch",
+      "side": "earthworks:blocks/interior_birch"
     }
   },
   "variants": {

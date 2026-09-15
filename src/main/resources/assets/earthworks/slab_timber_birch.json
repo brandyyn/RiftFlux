@@ -3,8 +3,8 @@
   "defaults": {
     "model": "minecraft:half_slab",
     "textures": {
-      "bottom": "minecraft:blocks/log_birch_top",
-      "top": "minecraft:blocks/log_birch_top",
+      "bottom": "minecraft:blocks/log_birch",
+      "top": "minecraft:blocks/log_birch",
       "side": "minecraft:blocks/log_birch"
     },
     "transform": "forge:default-block"

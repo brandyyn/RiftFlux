@@ -63,23 +63,43 @@ public final class MsgPetRosterAction implements IMessage {
     public static final class Handler implements IMessageHandler<MsgPetRosterAction, IMessage> {
         @Override
         public IMessage onMessage(MsgPetRosterAction message, MessageContext context) {
-            EntityPlayerMP player = context.getServerHandler().playerEntity;
-            PetRosterData data = player == null ? null : PetRosterData.get(player.worldObj);
-            PetRosterEntry entry = data == null ? null : data.get(message.petUuid);
-            if (player == null || entry == null || !PetRosterService.owns(player, entry)) {
+            if (message == null || context == null || context.getServerHandler() == null) {
                 return null;
             }
-            if ((message.action == SUMMON || message.action == SEND_HOME)
+            final EntityPlayerMP player = context.getServerHandler().playerEntity;
+            final UUID petUuid = message.petUuid;
+            final int action = message.action;
+            final int value = message.value;
+            final String text = message.text;
+            if (player == null) {
+                return null;
+            }
+            ServerPacketScheduler.enqueue(new Runnable() {
+                @Override
+                public void run() {
+                    apply(player, petUuid, action, value, text);
+                }
+            });
+            return null;
+        }
+
+        private void apply(EntityPlayerMP player, UUID petUuid, int action, int value, String text) {
+            PetRosterData data = player == null ? null : PetRosterData.get(player.worldObj);
+            PetRosterEntry entry = data == null ? null : data.get(petUuid);
+            if (entry == null || !PetRosterService.owns(player, entry)) {
+                return;
+            }
+            if ((action == SUMMON || action == SEND_HOME)
                     && ModConfig.petTeleportRequiresLinkedOcarina
                     && !ItemPetOcarina.playerHasTeleportItemFor(player, entry)) {
                 player.addChatMessage(new ChatComponentText(
                         "You need " + entry.name + "'s linked "
                                 + (PetRosterService.isAppa(entry) ? "Appa Whistle" : "ocarina") + " on you."
                 ));
-                return null;
+                return;
             }
             PetRosterService.TeleportResult teleportResult = null;
-            switch (message.action) {
+            switch (action) {
                 case SUMMON:
                     teleportResult = PetRosterService.summon(player, entry);
                     if (teleportResult == PetRosterService.TeleportResult.SUCCESS) {
@@ -93,22 +113,22 @@ public final class MsgPetRosterAction implements IMessage {
                     }
                     break;
                 case SET_MODE:
-                    PetRosterService.setMode(player, entry, PetBehaviorMode.fromOrdinal(message.value));
+                    PetRosterService.setMode(player, entry, PetBehaviorMode.fromOrdinal(value));
                     break;
                 case SET_RADIUS:
-                    PetRosterService.setWanderRadius(player, entry, message.value);
+                    PetRosterService.setWanderRadius(player, entry, value);
                     break;
                 case RENAME:
-                    PetRosterService.rename(player, entry, message.text);
+                    PetRosterService.rename(player, entry, text);
                     break;
                 case SET_PINNED:
-                    PetRosterService.setPinned(player, entry, message.value != 0);
+                    PetRosterService.setPinned(player, entry, value != 0);
                     break;
                 case SET_NAME_COLOR:
-                    PetRosterService.setNameColor(player, entry, message.value);
+                    PetRosterService.setNameColor(player, entry, value);
                     break;
                 default:
-                    return null;
+                    return;
             }
             if (teleportResult == PetRosterService.TeleportResult.COOLDOWN) {
                 player.addChatMessage(new ChatComponentText(
@@ -118,11 +138,12 @@ public final class MsgPetRosterAction implements IMessage {
             }
             if (teleportResult != null) {
                 // A shared cooldown changes every pet row, so refresh all metadata.
-                RFNetwork.CH.sendTo(MsgPetRosterSync.forPlayer(player), player);
-            } else {
+                if (RFNetwork.CH != null) {
+                    RFNetwork.CH.sendTo(MsgPetRosterSync.forPlayer(player), player);
+                }
+            } else if (RFNetwork.CH != null) {
                 RFNetwork.CH.sendTo(new MsgPetRosterUpdate(player, entry), player);
             }
-            return null;
         }
     }
 }

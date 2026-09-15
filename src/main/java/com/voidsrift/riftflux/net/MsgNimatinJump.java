@@ -50,19 +50,30 @@ public class MsgNimatinJump implements IMessage {
     public static class Handler implements IMessageHandler<MsgNimatinJump, IMessage> {
         @Override
         public IMessage onMessage(MsgNimatinJump msg, MessageContext ctx) {
-            EntityPlayerMP player = ctx.getServerHandler().playerEntity;
+            if (msg == null || ctx == null || ctx.getServerHandler() == null) {
+                return null;
+            }
+            final EntityPlayerMP player = ctx.getServerHandler().playerEntity;
             if (player == null) {
                 return null;
             }
-            EntityNimatin nimatin = resolveNimatin(player, msg.entityId);
-            if (nimatin == null || !nimatin.forceDirectRider(player)) {
-                return null;
-            }
-            if (msg.action == ACTION_DOUBLE_JUMP) {
-                nimatin.tryDoubleJump(player);
-            } else {
-                nimatin.setJumpPower(msg.jumpCharge);
-            }
+            final byte action = msg.action;
+            final int entityId = msg.entityId;
+            final int jumpCharge = msg.jumpCharge;
+            ServerPacketScheduler.enqueue(new Runnable() {
+                @Override
+                public void run() {
+                    EntityNimatin nimatin = resolveNimatin(player, entityId);
+                    if (nimatin == null || !nimatin.forceDirectRider(player)) {
+                        return;
+                    }
+                    if (action == ACTION_DOUBLE_JUMP) {
+                        nimatin.tryDoubleJump(player);
+                    } else {
+                        nimatin.setJumpPower(jumpCharge);
+                    }
+                }
+            });
             return null;
         }
 

@@ -93,8 +93,10 @@ extends MainShield {
         this.textureHeight = 48;
         this.Shape1 = new ModelRenderer((ModelBase)this, 0, 0);
         // Inset the core plate slightly so its border faces do not share
-        // depth planes with the surrounding thorn pieces.
-        this.Shape1.addBox(3.05f, -6.0f, -5.95f, 1, 25, 14);
+        // depth planes with the surrounding thorn pieces.  The lower edge
+        // is also lowered by a tenth so it clears the two same-facing
+        // plates at y=19 (Shape54 and Shape61).
+        this.Shape1.addBox(3.05f, -6.1f, -5.95f, 1, 25, 14);
         this.Shape1.setRotationPoint(5.0f, 2.0f, 0.0f);
         this.Shape1.setTextureSize(64, 48);
         this.Shape1.mirror = true;

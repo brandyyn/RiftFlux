@@ -29,9 +29,15 @@ public class MsgSyncRespawnDelay implements IMessage {
     public static class Handler implements IMessageHandler<MsgSyncRespawnDelay, IMessage> {
         @Override
         public IMessage onMessage(MsgSyncRespawnDelay message, MessageContext ctx) {
-            if (riftflux.proxy != null) {
-                riftflux.proxy.applyRespawnDelaySync(message.remainingMs);
-            }
+            final long remainingMs = message.remainingMs;
+            ClientPacketScheduler.enqueue(new Runnable() {
+                @Override
+                public void run() {
+                    if (riftflux.proxy != null) {
+                        riftflux.proxy.applyRespawnDelaySync(remainingMs);
+                    }
+                }
+            });
             return null;
         }
     }

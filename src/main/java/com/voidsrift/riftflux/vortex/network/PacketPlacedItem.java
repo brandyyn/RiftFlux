@@ -1,6 +1,7 @@
 package com.voidsrift.riftflux.vortex.network;
 
 import com.voidsrift.riftflux.ModConfig;
+import com.voidsrift.riftflux.net.ServerPacketScheduler;
 import com.voidsrift.riftflux.placeditem.PlacedItemContent;
 import com.voidsrift.riftflux.placeditem.TilePlacedItem;
 import cpw.mods.fml.common.network.simpleimpl.IMessage;
@@ -52,56 +53,72 @@ public class PacketPlacedItem implements IMessage, IMessageHandler<PacketPlacedI
     }
 
     @Override
-    public IMessage onMessage(PacketPlacedItem message, MessageContext ctx) {
-        if (!ModConfig.enablePlacedItem) {
+    public IMessage onMessage(final PacketPlacedItem message, MessageContext ctx) {
+        if (message == null || ctx == null || ctx.getServerHandler() == null) {
             return null;
         }
-        EntityPlayerMP player = ctx.getServerHandler().playerEntity;
+        final EntityPlayerMP player = ctx.getServerHandler().playerEntity;
         if (player == null) {
             return null;
         }
+        final byte side = message.side;
+        final int blockX = message.blockX;
+        final int blockY = message.blockY;
+        final int blockZ = message.blockZ;
+        ServerPacketScheduler.enqueue(new Runnable() {
+            @Override
+            public void run() {
+                place(player, side, blockX, blockY, blockZ);
+            }
+        });
+        return null;
+    }
+
+    private static void place(EntityPlayerMP player, byte side, int blockX, int blockY, int blockZ) {
+        if (!ModConfig.enablePlacedItem) {
+            return;
+        }
+        if (side < 0 || side >= Facing.oppositeSide.length) {
+            return;
+        }
         World world = player.worldObj;
-        ForgeDirection dir = ForgeDirection.getOrientation(message.side);
-        int x = message.blockX + dir.offsetX;
-        int y = message.blockY + dir.offsetY;
-        int z = message.blockZ + dir.offsetZ;
+        ForgeDirection dir = ForgeDirection.getOrientation(side);
+        int x = blockX + dir.offsetX;
+        int y = blockY + dir.offsetY;
+        int z = blockZ + dir.offsetZ;
         if (!world.isAirBlock(x, y, z)) {
-            return null;
+            return;
         }
         ItemStack held = player.getHeldItem();
-        if (held == null) {
-            return null;
-        }
-        if (PlacedItemContent.placedItemBlock == null) {
-            return null;
+        if (held == null || PlacedItemContent.placedItemBlock == null) {
+            return;
         }
 
         BlockSnapshot snapshot = new BlockSnapshot(world, x, y, z, PlacedItemContent.placedItemBlock, 0);
         BlockEvent.PlaceEvent placeEvent = new BlockEvent.PlaceEvent(
                 snapshot,
-                world.getBlock(message.blockX, message.blockY, message.blockZ),
+                world.getBlock(blockX, blockY, blockZ),
                 player
         );
         MinecraftForge.EVENT_BUS.post(placeEvent);
         if (placeEvent.isCanceled()) {
-            return null;
+            return;
         }
 
-        int placedMeta = Facing.oppositeSide[message.side];
+        int placedMeta = Facing.oppositeSide[side];
         world.setBlock(x, y, z, PlacedItemContent.placedItemBlock, placedMeta, 2);
         TileEntity te = world.getTileEntity(x, y, z);
         if (!(te instanceof TilePlacedItem)) {
             world.setBlockToAir(x, y, z);
-            return null;
+            return;
         }
         TilePlacedItem placedItem = (TilePlacedItem) te;
-        placedItem.rotation = getInitialRotation(player, message.side, held);
+        placedItem.rotation = getInitialRotation(player, side, held);
         ItemStack placedStack = held.copy();
         placedItem.setStack(placedStack);
         if (!player.capabilities.isCreativeMode) {
             player.destroyCurrentEquippedItem();
         }
-        return null;
     }
 
     private static float getInitialRotation(EntityPlayerMP player, byte side, ItemStack stack) {

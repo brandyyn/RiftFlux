@@ -12,6 +12,7 @@
  */
 package rpgInventory.handlers.packets;
 
+import com.voidsrift.riftflux.net.ClientPacketScheduler;
 import cpw.mods.fml.common.network.ByteBufUtils;
 import cpw.mods.fml.common.network.simpleimpl.IMessage;
 import cpw.mods.fml.common.network.simpleimpl.IMessageHandler;
@@ -55,12 +56,26 @@ implements IMessage {
     public static class HandlerSyncOwnInventory
     implements IMessageHandler<PacketSyncOwnInventory, IMessage> {
         public IMessage onMessage(PacketSyncOwnInventory message, MessageContext ctx) {
-            PlayerRpgInventory rpg = PlayerRpgInventory.get(RpgInventoryMod.proxy.getClientPlayer());
-            for (int i = 0; i < 7; ++i) {
-                rpg.setInventorySlotContents(i, message.stack[i]);
+            final ItemStack[] stacks = new ItemStack[7];
+            for (int i = 0; i < stacks.length; ++i) {
+                stacks[i] = message.stack[i] == null ? null : message.stack[i].copy();
             }
+            ClientPacketScheduler.enqueue(new Runnable() {
+                @Override
+                public void run() {
+                    if (RpgInventoryMod.proxy == null || RpgInventoryMod.proxy.getClientPlayer() == null) {
+                        return;
+                    }
+                    PlayerRpgInventory rpg = PlayerRpgInventory.get(RpgInventoryMod.proxy.getClientPlayer());
+                    if (rpg == null) {
+                        return;
+                    }
+                    for (int i = 0; i < 7; ++i) {
+                        rpg.setInventorySlotContents(i, stacks[i]);
+                    }
+                }
+            });
             return null;
         }
     }
 }
-

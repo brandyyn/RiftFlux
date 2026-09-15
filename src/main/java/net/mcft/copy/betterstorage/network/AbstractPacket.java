@@ -5,6 +5,8 @@ import io.netty.buffer.ByteBuf;
 import java.io.IOException;
 
 import net.mcft.copy.betterstorage.utils.PlayerUtils;
+import com.voidsrift.riftflux.net.ServerPacketScheduler;
+import net.minecraft.client.Minecraft;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.network.PacketBuffer;
 import cpw.mods.fml.common.network.simpleimpl.IMessage;
@@ -36,9 +38,36 @@ public abstract class AbstractPacket<T extends AbstractPacket<T>> implements IMe
 	// IMessageHandler implementation
 	
 	@Override
-	public final IMessage onMessage(T message, MessageContext context) {
-		message.handle(context.side.isServer() ? context.getServerHandler().playerEntity
-		                                       : PlayerUtils.getLocalPlayer());
+	public final IMessage onMessage(final T message, MessageContext context) {
+		if (context == null || message == null) {
+			return null;
+		}
+		if (context.side.isClient()) {
+			// SimpleNetworkWrapper invokes client handlers on a Netty thread. Queue every
+			// client packet because several handlers touch world, GUI, and particle state.
+			// In particular, particle packets must not mutate EffectRenderer while the
+			// client render thread is iterating its particle lists.
+			Minecraft.getMinecraft().func_152344_a(new Runnable() {
+				@Override
+				public void run() {
+					EntityPlayer player = PlayerUtils.getLocalPlayer();
+					if (player != null) {
+						message.handle(player);
+					}
+				}
+			});
+		} else {
+			final EntityPlayer player = context.getServerHandler() == null
+					? null : context.getServerHandler().playerEntity;
+			ServerPacketScheduler.enqueue(new Runnable() {
+				@Override
+				public void run() {
+					if (player != null) {
+						message.handle(player);
+					}
+				}
+			});
+		}
 		return null;
 	}
 	

@@ -1,6 +1,7 @@
 package com.voidsrift.riftflux.hotsprings;
 
 import com.voidsrift.riftflux.ModConfig;
+import com.voidsrift.riftflux.legendgear.LegendGearContent;
 import com.voidsrift.riftflux.util.ConfiguredPotionEffectHelper;
 import com.voidsrift.riftflux.waterlogging.RiftFluxFluidloggedLookup;
 import cpw.mods.fml.relauncher.Side;
@@ -10,6 +11,7 @@ import net.minecraft.block.material.Material;
 import net.minecraft.client.renderer.texture.IIconRegister;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLivingBase;
+import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.potion.Potion;
 import net.minecraft.potion.PotionEffect;
 import net.minecraft.util.IIcon;
@@ -17,11 +19,13 @@ import net.minecraft.world.IBlockAccess;
 import net.minecraft.world.World;
 import net.minecraftforge.fluids.BlockFluidClassic;
 import net.minecraftforge.fluids.Fluid;
+import net.nmccoy.legendgear.LegendGear2;
 
 import java.util.Random;
 import java.util.List;
 
 public final class BlockSpringWater extends BlockFluidClassic {
+    private static final int MANA_REGEN_DURATION_TICKS = 60;
     private IIcon stillIcon;
     private IIcon flowingIcon;
     private String[] cachedEffectEntries;
@@ -62,7 +66,32 @@ public final class BlockSpringWater extends BlockFluidClassic {
                         true
                 ));
             }
+            applyManaRegen(living);
         }
+    }
+
+    private static void applyManaRegen(EntityLivingBase living) {
+        if (!(living instanceof EntityPlayer)
+                || ModConfig.hotSpringsManaRegenLevel <= 0
+                || !LegendGearContent.isEnabled()
+                || LegendGear2.manaRegenPotion == null) {
+            return;
+        }
+
+        Potion manaRegen = LegendGear2.manaRegenPotion;
+        int amplifier = ModConfig.hotSpringsManaRegenLevel - 1;
+        PotionEffect active = living.getActivePotionEffect(manaRegen);
+        if (active != null
+                && active.getAmplifier() == amplifier
+                && active.getDuration() > MANA_REGEN_DURATION_TICKS / 2) {
+            return;
+        }
+        living.addPotionEffect(new PotionEffect(
+                manaRegen.id,
+                MANA_REGEN_DURATION_TICKS,
+                amplifier,
+                true
+        ));
     }
 
     private List<PotionEffect> getConfiguredEffects() {

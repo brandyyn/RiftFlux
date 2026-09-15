@@ -17,7 +17,8 @@ import java.util.concurrent.atomic.AtomicInteger;
  * callers still enforce their own per-kind and per-dimension admission budgets.</p>
  */
 final class AsyncOptimizationExecutor {
-    private static ThreadPoolExecutor executor;
+    private static volatile ThreadPoolExecutor executor;
+    private static int completionApplicationsThisTick;
 
     private AsyncOptimizationExecutor() {
     }
@@ -41,7 +42,13 @@ final class AsyncOptimizationExecutor {
             }
         };
 
-        int workerCount = Math.max(1, Math.min(16, ModConfig.multithreadedMobPathfindingThreads));
+        // Leave one logical processor for the Minecraft server thread whenever the
+        // machine has more than one. Async work must reduce tick cost, not simply
+        // move the contention to another runnable queue.
+        int availableProcessors = Math.max(1, Runtime.getRuntime().availableProcessors());
+        int maxWorkerCount = Math.max(1, Math.min(16, availableProcessors - 1));
+        int workerCount = Math.max(1, Math.min(maxWorkerCount,
+                ModConfig.multithreadedMobPathfindingThreads));
         int queueSize = Math.max(16, Math.min(8192, ModConfig.multithreadedMobPathfindingQueueSize));
         executor = new ThreadPoolExecutor(
                 workerCount,
@@ -60,25 +67,92 @@ final class AsyncOptimizationExecutor {
             executor.shutdownNow();
             executor = null;
         }
+        completionApplicationsThisTick = 0;
     }
 
-    static synchronized boolean isRunning() {
-        return executor != null && !executor.isShutdown();
+    static synchronized void beginServerTick() {
+        completionApplicationsThisTick = 0;
     }
 
-    static synchronized int remainingCapacity() {
-        return executor == null ? 0 : executor.getQueue().remainingCapacity();
-    }
-
-    static synchronized boolean submit(Runnable task) {
-        if (executor == null || executor.isShutdown()) {
+    static synchronized boolean tryClaimCompletion() {
+        if (completionApplicationsThisTick
+                >= Math.max(1, ModConfig.asyncOptimizationMaxResultApplicationsPerTick)) {
             return false;
         }
+        completionApplicationsThisTick++;
+        return true;
+    }
+
+    static boolean isRunning() {
+        ThreadPoolExecutor current = executor;
+        return current != null && !current.isShutdown();
+    }
+
+    static int remainingCapacity() {
+        ThreadPoolExecutor current = executor;
+        return current == null || current.isShutdown() ? 0 : current.getQueue().remainingCapacity();
+    }
+
+    /**
+     * Submits a cancellable immutable-snapshot task. Cancelling removes queued
+     * work immediately and interrupts an in-progress worker so stale searches
+     * do not consume the shared pool after a newer request supersedes them.
+     */
+    static TaskHandle submitTask(Runnable task) {
+        ThreadPoolExecutor current = executor;
+        if (current == null || current.isShutdown() || task == null) {
+            return null;
+        }
+        TaskHandle handle = new TaskHandle(task);
         try {
-            executor.execute(task);
-            return true;
+            current.execute(handle);
+            return handle;
         } catch (RejectedExecutionException rejected) {
-            return false;
+            return null;
+        }
+    }
+
+    static boolean submit(Runnable task) {
+        return submitTask(task) != null;
+    }
+
+    static final class TaskHandle implements Runnable {
+        private final Runnable task;
+        private volatile boolean cancelled;
+        private volatile Thread runningThread;
+
+        private TaskHandle(Runnable task) {
+            this.task = task;
+        }
+
+        void cancel() {
+            cancelled = true;
+            Thread running = runningThread;
+            if (running != null) {
+                running.interrupt();
+            }
+            ThreadPoolExecutor current = executor;
+            if (current != null) {
+                current.remove(this);
+            }
+        }
+
+        @Override
+        public void run() {
+            if (cancelled) {
+                return;
+            }
+            runningThread = Thread.currentThread();
+            try {
+                if (!cancelled) {
+                    task.run();
+                }
+            } finally {
+                runningThread = null;
+                // A cancelled task may interrupt the worker while it is inside
+                // a pure search. Do not leak that flag into the next task.
+                Thread.interrupted();
+            }
         }
     }
 }

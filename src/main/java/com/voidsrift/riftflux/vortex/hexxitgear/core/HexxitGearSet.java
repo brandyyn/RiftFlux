@@ -37,6 +37,9 @@ public enum HexxitGearSet {
                     "tooltip.hexxitgear.set.magician.nightVision"
             }, "tooltip.hexxitgear.ability.regeneration", "magiccape.png", 200, 100);
 
+    private static final int MIN_SET_PIECES = 3;
+    private static final HexxitGearSet[] SETS = values();
+
     private final String tooltipKey;
     private final String abilityKey;
     private final String[] bonusKeys;
@@ -122,7 +125,7 @@ public enum HexxitGearSet {
         if (player == null) {
             return null;
         }
-        for (HexxitGearSet set : values()) {
+        for (HexxitGearSet set : SETS) {
             if (set.matches(player)) {
                 return set;
             }
@@ -139,7 +142,7 @@ public enum HexxitGearSet {
         PlayerRpgInventory inventory = PlayerRpgInventory.get(player);
         if (inventory != null && is(inventory.getCloak(), cape())) pieces++;
         if (this == MAGICIAN && inventory != null && isMagicalRpgAccessory(inventory.getShield())) pieces++;
-        return pieces >= 3;
+        return pieces >= MIN_SET_PIECES;
     }
 
     private static boolean isMagicalRpgAccessory(ItemStack stack) {

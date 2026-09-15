@@ -44,6 +44,7 @@ public final class AsyncMobDecisionPlanning {
     private static final byte WATER = 2;
     private static final byte LIQUID = 3;
     private static final int FISHING_SEARCH_RADIUS = 10;
+    private static final int MIN_ASYNC_TARGET_CANDIDATES = 8;
     private static final byte SOOT_ITEM_TARGET = 1;
     private static final byte SOOT_INVENTORY_TARGET = 2;
 
@@ -89,7 +90,11 @@ public final class AsyncMobDecisionPlanning {
             new ConcurrentLinkedQueue<CompletedTargetSearch>();
     private static final Long2ObjectOpenHashMap<TargetSelectionHandle> TARGET_HANDLES_BY_REQUEST =
             new Long2ObjectOpenHashMap<TargetSelectionHandle>();
+    private static final Long2ObjectOpenHashMap<AsyncOptimizationExecutor.TaskHandle>
+            TASK_HANDLES_BY_REQUEST =
+            new Long2ObjectOpenHashMap<AsyncOptimizationExecutor.TaskHandle>();
     private static final Int2IntOpenHashMap TARGET_SUBMISSIONS_BY_DIMENSION = new Int2IntOpenHashMap();
+    private static final int MAX_COMPLETIONS_PER_KIND_PER_TICK = 16;
 
     private static long nextRequestId = 1L;
     private static long serverTick;
@@ -193,21 +198,6 @@ public final class AsyncMobDecisionPlanning {
         }
     }
 
-    /** Immutable entity position captured before vanilla target selection is offloaded. */
-    public static final class TargetCandidate {
-        public final int entityId;
-        public final double x;
-        public final double y;
-        public final double z;
-
-        public TargetCandidate(int entityId, double x, double y, double z) {
-            this.entityId = entityId;
-            this.x = x;
-            this.y = y;
-            this.z = z;
-        }
-    }
-
     public static final class TargetDispatchResult {
         public final int status;
         public final int targetEntityId;
@@ -262,12 +252,24 @@ public final class AsyncMobDecisionPlanning {
         TARGET_NO_RESULT_UNTIL.clear();
         COMPLETED_TARGETS.clear();
         TARGET_HANDLES_BY_REQUEST.clear();
+        TASK_HANDLES_BY_REQUEST.clear();
         TARGET_SUBMISSIONS_BY_DIMENSION.clear();
         serverTick = 0L;
         submissionsThisTick = 0;
         sootSubmissionsThisTick = 0;
         invasionDensitySubmissionsThisTick = 0;
         targetSubmissionsThisTick = 0;
+    }
+
+    private static void cancelTask(long requestId) {
+        AsyncOptimizationExecutor.TaskHandle task = TASK_HANDLES_BY_REQUEST.remove(requestId);
+        if (task != null) {
+            task.cancel();
+        }
+    }
+
+    private static void forgetTask(long requestId) {
+        TASK_HANDLES_BY_REQUEST.remove(requestId);
     }
 
     public static DispatchResult requestFishingSpot(EntityQuackling quackling) {
@@ -304,6 +306,7 @@ public final class AsyncMobDecisionPlanning {
             return new DispatchResult(PENDING, (FishingSpot)null);
         }
         if (pending != null) {
+            cancelTask(pending.requestId);
             PENDING_REQUESTS.remove(entityId);
         }
 
@@ -331,10 +334,14 @@ public final class AsyncMobDecisionPlanning {
                 quackling.posZ,
                 serverTick
         ));
-        if (!AsyncOptimizationExecutor.submit(new FishingSearchTask(entityId, requestId, snapshot))) {
+        AsyncOptimizationExecutor.TaskHandle task = AsyncOptimizationExecutor.submitTask(
+                new FishingSearchTask(entityId, requestId, snapshot)
+        );
+        if (task == null) {
             PENDING_REQUESTS.remove(entityId);
             return new DispatchResult(PENDING, (FishingSpot)null);
         }
+        TASK_HANDLES_BY_REQUEST.put(requestId, task);
         return new DispatchResult(PENDING, (FishingSpot)null);
     }
 
@@ -384,6 +391,7 @@ public final class AsyncMobDecisionPlanning {
             return new DispatchResult(PENDING, (EntityItem)null);
         }
         if (pending != null) {
+            cancelTask(pending.requestId);
             SOOT_PENDING_REQUESTS.remove(entityId);
         }
 
@@ -409,17 +417,19 @@ public final class AsyncMobDecisionPlanning {
                 serverTick
         );
         SOOT_PENDING_REQUESTS.put(entityId, state);
-        if (!AsyncOptimizationExecutor.submit(new SootItemSearchTask(
+        AsyncOptimizationExecutor.TaskHandle task = AsyncOptimizationExecutor.submitTask(new SootItemSearchTask(
                     entityId,
                     requestId,
                     candidates,
                     sprite.posX,
                     sprite.posY,
                     sprite.posZ
-            ))) {
+            ));
+        if (task == null) {
             SOOT_PENDING_REQUESTS.remove(entityId);
             return new DispatchResult(PENDING, (EntityItem)null);
         }
+        TASK_HANDLES_BY_REQUEST.put(requestId, task);
         return new DispatchResult(PENDING, (EntityItem)null);
     }
 
@@ -480,6 +490,7 @@ public final class AsyncMobDecisionPlanning {
             return new DispatchResult(PENDING, 0, 0, 0);
         }
         if (pending != null) {
+            cancelTask(pending.requestId);
             SOOT_PENDING_REQUESTS.remove(entityId);
         }
 
@@ -506,17 +517,19 @@ public final class AsyncMobDecisionPlanning {
                 serverTick
         );
         SOOT_PENDING_REQUESTS.put(entityId, state);
-        if (!AsyncOptimizationExecutor.submit(new SootInventorySearchTask(
+        AsyncOptimizationExecutor.TaskHandle task = AsyncOptimizationExecutor.submitTask(new SootInventorySearchTask(
                     entityId,
                     requestId,
                     candidates,
                     sprite.posX,
                     sprite.posY,
                     sprite.posZ
-            ))) {
+            ));
+        if (task == null) {
             SOOT_PENDING_REQUESTS.remove(entityId);
             return new DispatchResult(PENDING, 0, 0, 0);
         }
+        TASK_HANDLES_BY_REQUEST.put(requestId, task);
         return new DispatchResult(PENDING, 0, 0, 0);
     }
 
@@ -558,6 +571,7 @@ public final class AsyncMobDecisionPlanning {
             return new InvasionDensityDispatchResult(PENDING, null);
         }
         if (pending != null) {
+            cancelTask(pending.requestId);
             INVASION_DENSITY_PENDING.remove(handle);
             INVASION_DENSITY_HANDLES_BY_REQUEST.remove(pending.requestId);
         }
@@ -580,11 +594,15 @@ public final class AsyncMobDecisionPlanning {
         long requestId = nextRequestId++;
         INVASION_DENSITY_PENDING.put(handle, new InvasionDensityRequestState(requestId, world, serverTick));
         INVASION_DENSITY_HANDLES_BY_REQUEST.put(requestId, handle);
-        if (!AsyncOptimizationExecutor.submit(new InvasionDensitySearchTask(requestId, coordinateHashes))) {
+        AsyncOptimizationExecutor.TaskHandle task = AsyncOptimizationExecutor.submitTask(
+                new InvasionDensitySearchTask(requestId, coordinateHashes)
+        );
+        if (task == null) {
             INVASION_DENSITY_PENDING.remove(handle);
             INVASION_DENSITY_HANDLES_BY_REQUEST.remove(requestId);
             return new InvasionDensityDispatchResult(PENDING, null);
         }
+        TASK_HANDLES_BY_REQUEST.put(requestId, task);
         return new InvasionDensityDispatchResult(PENDING, null);
     }
 
@@ -688,6 +706,7 @@ public final class AsyncMobDecisionPlanning {
             return new TargetDispatchResult(PENDING, -1);
         }
         if (pending != null) {
+            cancelTask(pending.requestId);
             TARGET_PENDING_REQUESTS.remove(handle);
             TARGET_HANDLES_BY_REQUEST.remove(pending.requestId);
         }
@@ -703,8 +722,13 @@ public final class AsyncMobDecisionPlanning {
         if (candidates == null) {
             return new TargetDispatchResult(DECLINE, -1);
         }
+        // Small candidate lists cost less to score synchronously than to allocate,
+        // queue, await, and validate across a worker boundary.
+        if (candidates.size() <= MIN_ASYNC_TARGET_CANDIDATES) {
+            return new TargetDispatchResult(DECLINE, -1);
+        }
 
-        TargetCandidate[] snapshot = captureTargetCandidates(candidates);
+        TargetCandidateSnapshot snapshot = captureTargetCandidates(candidates);
         targetSubmissionsThisTick++;
         TARGET_SUBMISSIONS_BY_DIMENSION.put(
                 dimensionId,
@@ -720,17 +744,19 @@ public final class AsyncMobDecisionPlanning {
                 serverTick
         ));
         TARGET_HANDLES_BY_REQUEST.put(requestId, handle);
-        if (!AsyncOptimizationExecutor.submit(new TargetSearchTask(
+        AsyncOptimizationExecutor.TaskHandle task = AsyncOptimizationExecutor.submitTask(new TargetSearchTask(
                     requestId,
                     snapshot,
                     owner.posX,
                     owner.posY,
                     owner.posZ
-            ))) {
+            ));
+        if (task == null) {
             TARGET_PENDING_REQUESTS.remove(handle);
             TARGET_HANDLES_BY_REQUEST.remove(requestId);
             return new TargetDispatchResult(PENDING, -1);
         }
+        TASK_HANDLES_BY_REQUEST.put(requestId, task);
         return new TargetDispatchResult(PENDING, -1);
     }
 
@@ -745,11 +771,14 @@ public final class AsyncMobDecisionPlanning {
         );
     }
 
-    private static TargetCandidate[] captureTargetCandidates(List candidates) {
+    private static TargetCandidateSnapshot captureTargetCandidates(List candidates) {
         if (candidates == null || candidates.isEmpty()) {
-            return new TargetCandidate[0];
+            return new TargetCandidateSnapshot(0, new int[0], new double[0], new double[0], new double[0]);
         }
-        TargetCandidate[] snapshot = new TargetCandidate[candidates.size()];
+        int[] entityIds = new int[candidates.size()];
+        double[] x = new double[candidates.size()];
+        double[] y = new double[candidates.size()];
+        double[] z = new double[candidates.size()];
         int count = 0;
         for (int i = 0; i < candidates.size(); i++) {
             Object value = candidates.get(i);
@@ -757,14 +786,13 @@ public final class AsyncMobDecisionPlanning {
                 continue;
             }
             Entity entity = (Entity)value;
-            snapshot[count++] = new TargetCandidate(entity.getEntityId(), entity.posX, entity.posY, entity.posZ);
+            entityIds[count] = entity.getEntityId();
+            x[count] = entity.posX;
+            y[count] = entity.posY;
+            z[count] = entity.posZ;
+            count++;
         }
-        if (count == snapshot.length) {
-            return snapshot;
-        }
-        TargetCandidate[] compact = new TargetCandidate[count];
-        System.arraycopy(snapshot, 0, compact, 0, count);
-        return compact;
+        return new TargetCandidateSnapshot(count, entityIds, x, y, z);
     }
 
     public static void drainCompleted() {
@@ -779,7 +807,15 @@ public final class AsyncMobDecisionPlanning {
         TARGET_SUBMISSIONS_BY_DIMENSION.clear();
 
         CompletedFishingSearch completed;
-        while ((completed = COMPLETED.poll()) != null) {
+        int completedCount = 0;
+        while (completedCount < MAX_COMPLETIONS_PER_KIND_PER_TICK
+                && (completed = COMPLETED.poll()) != null) {
+            if (!AsyncOptimizationExecutor.tryClaimCompletion()) {
+                COMPLETED.offer(completed);
+                break;
+            }
+            completedCount++;
+            forgetTask(completed.requestId);
             RequestState request = PENDING_REQUESTS.get(completed.entityId);
             if (request == null || request.requestId != completed.requestId) {
                 continue;
@@ -809,18 +845,26 @@ public final class AsyncMobDecisionPlanning {
             }
         }
 
-        drainSootCompleted();
-        drainInvasionDensityCompleted();
-        drainTargetCompleted();
+        drainSootCompleted(MAX_COMPLETIONS_PER_KIND_PER_TICK);
+        drainInvasionDensityCompleted(MAX_COMPLETIONS_PER_KIND_PER_TICK);
+        drainTargetCompleted(MAX_COMPLETIONS_PER_KIND_PER_TICK);
 
         if (serverTick % 200L == 0L) {
             sweepExpired();
         }
     }
 
-    private static void drainSootCompleted() {
+    private static void drainSootCompleted(int maxCompletions) {
         CompletedSootSearch completed;
-        while ((completed = COMPLETED_SOOT.poll()) != null) {
+        int completedCount = 0;
+        while (completedCount < maxCompletions
+                && (completed = COMPLETED_SOOT.poll()) != null) {
+            if (!AsyncOptimizationExecutor.tryClaimCompletion()) {
+                COMPLETED_SOOT.offer(completed);
+                break;
+            }
+            completedCount++;
+            forgetTask(completed.requestId);
             SootRequestState request = SOOT_PENDING_REQUESTS.get(completed.entityId);
             if (request == null || request.requestId != completed.requestId
                     || request.type != completed.type) {
@@ -916,9 +960,17 @@ public final class AsyncMobDecisionPlanning {
         );
     }
 
-    private static void drainInvasionDensityCompleted() {
+    private static void drainInvasionDensityCompleted(int maxCompletions) {
         CompletedInvasionDensitySearch completed;
-        while ((completed = COMPLETED_INVASION_DENSITY.poll()) != null) {
+        int completedCount = 0;
+        while (completedCount < maxCompletions
+                && (completed = COMPLETED_INVASION_DENSITY.poll()) != null) {
+            if (!AsyncOptimizationExecutor.tryClaimCompletion()) {
+                COMPLETED_INVASION_DENSITY.offer(completed);
+                break;
+            }
+            completedCount++;
+            forgetTask(completed.requestId);
             InvasionDensityHandle handle = INVASION_DENSITY_HANDLES_BY_REQUEST.remove(completed.requestId);
             if (handle == null) {
                 continue;
@@ -935,9 +987,17 @@ public final class AsyncMobDecisionPlanning {
         }
     }
 
-    private static void drainTargetCompleted() {
+    private static void drainTargetCompleted(int maxCompletions) {
         CompletedTargetSearch completed;
-        while ((completed = COMPLETED_TARGETS.poll()) != null) {
+        int completedCount = 0;
+        while (completedCount < maxCompletions
+                && (completed = COMPLETED_TARGETS.poll()) != null) {
+            if (!AsyncOptimizationExecutor.tryClaimCompletion()) {
+                COMPLETED_TARGETS.offer(completed);
+                break;
+            }
+            completedCount++;
+            forgetTask(completed.requestId);
             TargetSelectionHandle handle = TARGET_HANDLES_BY_REQUEST.remove(completed.requestId);
             if (handle == null) {
                 continue;
@@ -989,6 +1049,7 @@ public final class AsyncMobDecisionPlanning {
             int entityId = iterator.nextInt();
             RequestState request = PENDING_REQUESTS.get(entityId);
             if (request.quackling == null || request.quackling.isDead || serverTick - request.submittedAtTick > 200L) {
+                cancelTask(request.requestId);
                 iterator.remove();
             }
         }
@@ -1003,6 +1064,7 @@ public final class AsyncMobDecisionPlanning {
             int entityId = iterator.nextInt();
             SootRequestState request = SOOT_PENDING_REQUESTS.get(entityId);
             if (request.sprite == null || request.sprite.isDead || serverTick - request.submittedAtTick > 200L) {
+                cancelTask(request.requestId);
                 iterator.remove();
             }
         }
@@ -1023,6 +1085,7 @@ public final class AsyncMobDecisionPlanning {
                 INVASION_DENSITY_PENDING.values().iterator(); iterator.hasNext();) {
             InvasionDensityRequestState request = iterator.next();
             if (request.world == null || serverTick - request.submittedAtTick > 200L) {
+                cancelTask(request.requestId);
                 INVASION_DENSITY_HANDLES_BY_REQUEST.remove(request.requestId);
                 iterator.remove();
             }
@@ -1037,6 +1100,7 @@ public final class AsyncMobDecisionPlanning {
         for (java.util.Iterator<TargetRequestState> iterator = TARGET_PENDING_REQUESTS.values().iterator(); iterator.hasNext();) {
             TargetRequestState request = iterator.next();
             if (request.owner == null || request.owner.isDead || serverTick - request.submittedAtTick > 200L) {
+                cancelTask(request.requestId);
                 TARGET_HANDLES_BY_REQUEST.remove(request.requestId);
                 iterator.remove();
             }
@@ -1279,13 +1343,13 @@ public final class AsyncMobDecisionPlanning {
 
     private static final class TargetSearchTask implements Runnable {
         private final long requestId;
-        private final TargetCandidate[] candidates;
+        private final TargetCandidateSnapshot candidates;
         private final double startX;
         private final double startY;
         private final double startZ;
 
         private TargetSearchTask(long requestId,
-                TargetCandidate[] candidates, double startX, double startY, double startZ) {
+                TargetCandidateSnapshot candidates, double startX, double startY, double startZ) {
             this.requestId = requestId;
             this.candidates = candidates;
             this.startX = startX;
@@ -1298,18 +1362,35 @@ public final class AsyncMobDecisionPlanning {
             int targetEntityId = -1;
             double bestDistance = Double.MAX_VALUE;
             try {
-                for (int i = 0; i < candidates.length; i++) {
-                    TargetCandidate candidate = candidates[i];
-                    double distance = distanceSq(candidate.x, candidate.y, candidate.z, startX, startY, startZ);
+                for (int i = 0; i < candidates.count; i++) {
+                    double distance = distanceSq(
+                            candidates.x[i], candidates.y[i], candidates.z[i], startX, startY, startZ
+                    );
                     if (distance < bestDistance) {
                         bestDistance = distance;
-                        targetEntityId = candidate.entityId;
+                        targetEntityId = candidates.entityIds[i];
                     }
                 }
             } catch (RuntimeException ignored) {
                 targetEntityId = -1;
             }
             COMPLETED_TARGETS.add(new CompletedTargetSearch(requestId, targetEntityId));
+        }
+    }
+
+    private static final class TargetCandidateSnapshot {
+        final int count;
+        final int[] entityIds;
+        final double[] x;
+        final double[] y;
+        final double[] z;
+
+        private TargetCandidateSnapshot(int count, int[] entityIds, double[] x, double[] y, double[] z) {
+            this.count = count;
+            this.entityIds = entityIds;
+            this.x = x;
+            this.y = y;
+            this.z = z;
         }
     }
 

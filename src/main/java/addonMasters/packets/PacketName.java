@@ -17,6 +17,7 @@ package addonMasters.packets;
 
 import addonMasters.entity.BeastMasterPet;
 import addonMasters.entity.IPet;
+import com.voidsrift.riftflux.net.ServerPacketScheduler;
 import cpw.mods.fml.common.network.ByteBufUtils;
 import cpw.mods.fml.common.network.simpleimpl.IMessage;
 import cpw.mods.fml.common.network.simpleimpl.IMessageHandler;
@@ -51,19 +52,32 @@ implements IMessage {
     public static class HandlerPacketName
     implements IMessageHandler<PacketName, IMessage> {
         public IMessage onMessage(PacketName message, MessageContext ctx) {
-            EntityPlayerMP p = ctx.getServerHandler().playerEntity;
+            if (message == null || ctx == null || !ctx.side.isServer() || ctx.getServerHandler() == null
+                    || ctx.getServerHandler().playerEntity == null) {
+                return null;
+            }
+            final EntityPlayerMP p = ctx.getServerHandler().playerEntity;
+            final String newName = message.newName;
+            ServerPacketScheduler.enqueue(new Runnable() {
+                @Override
+                public void run() {
+                    rename(p, newName);
+                }
+            });
+            return null;
+        }
+
+        private static void rename(EntityPlayerMP p, String newName) {
             ItemStack petCrystal = PlayerRpgInventory.get((EntityPlayer)p).getCrystal();
             BeastMasterPet thePet = null;
             if (IPet.playersWithActivePets.containsKey(p.getDisplayName())) {
                 thePet = (BeastMasterPet)IPet.playersWithActivePets.get(p.getDisplayName()).getPet();
             }
             if (thePet != null && !((EntityLiving)thePet).isDead) {
-                thePet.setName(message.newName);
+                thePet.setName(newName);
             }
-            petCrystal.getTagCompound().setString("PetName", message.newName);
-            ((NBTTagCompound)petCrystal.getTagCompound().getTag("RPGPetInfo")).setString("Name", message.newName);
-            return null;
+            petCrystal.getTagCompound().setString("PetName", newName);
+            ((NBTTagCompound)petCrystal.getTagCompound().getTag("RPGPetInfo")).setString("Name", newName);
         }
     }
 }
-

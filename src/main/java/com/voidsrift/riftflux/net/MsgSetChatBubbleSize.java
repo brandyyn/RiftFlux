@@ -29,10 +29,16 @@ public class MsgSetChatBubbleSize implements IMessage {
     public static class Handler implements IMessageHandler<MsgSetChatBubbleSize, IMessage> {
         @Override
         public IMessage onMessage(MsgSetChatBubbleSize message, MessageContext ctx) {
-            try {
-                ModConfig.saveChatBubblesTextScale(message.scale);
-            } catch (IllegalArgumentException ignored) {
-            }
+            final float scale = message.scale;
+            ClientPacketScheduler.enqueue(new Runnable() {
+                @Override
+                public void run() {
+                    try {
+                        ModConfig.saveChatBubblesTextScale(scale);
+                    } catch (IllegalArgumentException ignored) {
+                    }
+                }
+            });
             return null;
         }
     }

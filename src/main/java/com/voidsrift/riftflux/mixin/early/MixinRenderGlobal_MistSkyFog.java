@@ -5,32 +5,14 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.RenderGlobal;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Redirect;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Adds Misty World's far-side fog wall during sky rendering, before terrain render. */
+/** Keeps the vanilla lower-sky color compatible with the final Mist wall pass. */
 @Mixin(RenderGlobal.class)
 public abstract class MixinRenderGlobal_MistSkyFog {
-    // RenderGlobal's third glColor3f call is the lower-sky color. Misty World draws its wall
-    // immediately before that call, after the sun/moon/star matrix has been popped.
-    @Inject(
-            method = "renderSky(F)V",
-            at = @At(
-                    value = "INVOKE",
-                    target = "Lorg/lwjgl/opengl/GL11;glColor3f(FFF)V",
-                    ordinal = 2,
-                    shift = At.Shift.BEFORE,
-                    remap = false
-            ),
-            require = 0
-    )
-    private void riftflux$renderMistSkyFog(float partialTicks, CallbackInfo ci) {
-        MistRenderer.renderSkyFogWall(partialTicks);
-    }
-
     /** Vanilla paints the below-horizon sky solid black. Use the active Mist color there so
-     * the event does not expose a black dome when the player is below the overworld horizon. */
+     * the event does not expose a black dome when the player is below the overworld horizon.
+     * The actual Mist wall is drawn after clouds from RenderWorldLast. */
     @Redirect(
             method = "renderSky(F)V",
             at = @At(

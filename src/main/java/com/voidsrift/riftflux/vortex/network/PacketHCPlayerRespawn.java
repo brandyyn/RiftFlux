@@ -1,5 +1,6 @@
 package com.voidsrift.riftflux.vortex.network;
 
+import com.voidsrift.riftflux.net.ServerPacketScheduler;
 import com.voidsrift.riftflux.vortex.respawn.RespawnDelayHelper;
 import cpw.mods.fml.common.network.ByteBufUtils;
 import cpw.mods.fml.common.network.simpleimpl.IMessage;
@@ -48,23 +49,52 @@ public class PacketHCPlayerRespawn implements IMessage, IMessageHandler<PacketHC
       buf.writeBoolean(this.disableGui);
    }
 
-   public IMessage onMessage(PacketHCPlayerRespawn message, MessageContext ctx) {
-      World world = DimensionManager.getWorld(message.dim);
-      if (world != null && (ctx.getServerHandler().playerEntity == null || ctx.getServerHandler().playerEntity.getPersistentID().equals(UUID.fromString(message.playerUuid)))) {
-         EntityPlayer player = ctx.getServerHandler().playerEntity;
-         EntityPlayerMP reviver = MinecraftServer.getServer().getConfigurationManager().respawnPlayer((EntityPlayerMP)player, message.dim, false);
-         reviver.playerNetServerHandler.playerEntity = reviver;
-         RespawnDelayHelper.clearDeathTimer(reviver);
-         RespawnDelayHelper.sync(reviver);
-         RespawnDelayHelper.markPendingSync(reviver, 10);
-         if (message.doToggle) {
-            WorldHelper.setPlayerHCRevive(player, false);
-            return new PacketWorldDataSync(WorldHelper.getGlobalCustomData(world).getData(), message.disableGui);
-         } else {
-            return null;
-         }
-      } else {
+   public IMessage onMessage(final PacketHCPlayerRespawn message, MessageContext ctx) {
+      if (message == null || ctx == null || ctx.getServerHandler() == null) {
          return null;
+      }
+      final EntityPlayer player = ctx.getServerHandler().playerEntity;
+      if (!(player instanceof EntityPlayerMP) || message.playerUuid == null) {
+         return null;
+      }
+      final int dimension = message.dim;
+      final boolean doToggle = message.doToggle;
+      final boolean disableGui = message.disableGui;
+      final UUID requestedPlayer;
+      try {
+         requestedPlayer = UUID.fromString(message.playerUuid);
+      } catch (IllegalArgumentException ignored) {
+         return null;
+      }
+      if (!player.getPersistentID().equals(requestedPlayer)) {
+         return null;
+      }
+      ServerPacketScheduler.enqueue(new Runnable() {
+         @Override
+         public void run() {
+            respawn((EntityPlayerMP) player, dimension, doToggle, disableGui);
+         }
+      });
+      return null;
+   }
+
+   private void respawn(EntityPlayerMP player, int dimension, boolean doToggle, boolean disableGui) {
+      World world = DimensionManager.getWorld(dimension);
+      if (world == null) {
+         return;
+      }
+      EntityPlayerMP reviver = MinecraftServer.getServer().getConfigurationManager()
+            .respawnPlayer(player, dimension, false);
+      reviver.playerNetServerHandler.playerEntity = reviver;
+      RespawnDelayHelper.clearDeathTimer(reviver);
+      RespawnDelayHelper.sync(reviver);
+      RespawnDelayHelper.markPendingSync(reviver, 10);
+      if (doToggle) {
+         WorldHelper.setPlayerHCRevive(reviver, false);
+         ModPackets.instance.sendTo(
+               new PacketWorldDataSync(WorldHelper.getGlobalCustomData(world).getData(), disableGui),
+               reviver
+         );
       }
    }
 }

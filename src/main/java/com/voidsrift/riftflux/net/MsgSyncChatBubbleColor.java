@@ -52,7 +52,15 @@ public class MsgSyncChatBubbleColor implements IMessage {
     public static class Handler implements IMessageHandler<MsgSyncChatBubbleColor, IMessage> {
         @Override
         public IMessage onMessage(MsgSyncChatBubbleColor message, MessageContext ctx) {
-            ChatBubbleColorManager.applyClientColor(message.uuid, message.hasColor, message.color);
+            final String uuid = message.uuid;
+            final boolean hasColor = message.hasColor;
+            final int color = message.color;
+            ClientPacketScheduler.enqueue(new Runnable() {
+                @Override
+                public void run() {
+                    ChatBubbleColorManager.applyClientColor(uuid, hasColor, color);
+                }
+            });
             return null;
         }
     }

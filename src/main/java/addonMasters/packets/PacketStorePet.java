@@ -13,6 +13,7 @@
 package addonMasters.packets;
 
 import addonMasters.entity.IPet;
+import com.voidsrift.riftflux.net.ServerPacketScheduler;
 import cpw.mods.fml.common.network.simpleimpl.IMessage;
 import cpw.mods.fml.common.network.simpleimpl.IMessageHandler;
 import cpw.mods.fml.common.network.simpleimpl.MessageContext;
@@ -34,8 +35,22 @@ implements IMessage {
     public static class HandlerPacketStorePet
     implements IMessageHandler<PacketStorePet, IMessage> {
         public IMessage onMessage(PacketStorePet message, MessageContext ctx) {
+            if (ctx == null || !ctx.side.isServer() || ctx.getServerHandler() == null
+                    || ctx.getServerHandler().playerEntity == null) {
+                return null;
+            }
+            final EntityPlayerMP p = ctx.getServerHandler().playerEntity;
+            ServerPacketScheduler.enqueue(new Runnable() {
+                @Override
+                public void run() {
+                    store(p);
+                }
+            });
+            return null;
+        }
+
+        private static void store(EntityPlayerMP p) {
             IPet pet;
-            EntityPlayerMP p = ctx.getServerHandler().playerEntity;
             PlayerRpgInventory inv = PlayerRpgInventory.get((EntityPlayer)p);
             if (IPet.playersWithActivePets.containsKey(p.getDisplayName()) && (pet = IPet.playersWithActivePets.get(p.getDisplayName()).getPet()) != null && !((EntityLiving)pet).isDead) {
                 inv.setInventorySlotContents(6, pet.writePetToItemStack());
@@ -43,8 +58,6 @@ implements IMessage {
                 ((EntityLiving)pet).setDead();
                 PacketHelper.syncOwnInventory(p, inv);
             }
-            return null;
         }
     }
 }
-

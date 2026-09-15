@@ -27,8 +27,12 @@ public final class HotSpringsLakeWorldGenerator implements IWorldGenerator {
             return;
         }
 
-        int x = chunkX * 16 + random.nextInt(16) + 8;
-        int z = chunkZ * 16 + random.nextInt(16) + 8;
+        // WorldGenLakes subtracts eight from its X/Z origin and then writes a
+        // 16x16 footprint.  Passing a chunk centre therefore makes its
+        // footprint exactly this chunk; the previous random offset could push
+        // up to fifteen blocks into a neighbor and trigger cascading loads.
+        int x = chunkX * 16 + 8;
+        int z = chunkZ * 16 + 8;
         BiomeGenBase biome = world.getBiomeGenForCoords(x, z);
         if (!isBiomeAllowed(biome)) {
             return;

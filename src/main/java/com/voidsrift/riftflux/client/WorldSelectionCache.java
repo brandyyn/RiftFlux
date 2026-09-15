@@ -79,52 +79,49 @@ public final class WorldSelectionCache {
     }
 
     private static void startRefresh(final ISaveFormat saveFormat) {
-        final int refreshGeneration;
+        final Thread newLoaderThread;
         synchronized (LOCK) {
             if (loading || loaderThread != null) {
                 return;
             }
             loading = true;
-            refreshGeneration = generation;
-        }
+            final int refreshGeneration = generation;
+            newLoaderThread = new Thread(new Runnable() {
+                @Override
+                public void run() {
+                    List loadedSaveList = null;
+                    AnvilConverterException error = null;
+                    try {
+                        loadedSaveList = saveFormat.getSaveList();
+                        Collections.sort(loadedSaveList);
+                        loadedSaveList = new ArrayList(loadedSaveList);
+                    } catch (AnvilConverterException anvilConverterException) {
+                        error = anvilConverterException;
+                        LOGGER.warn("Unable to refresh world selection list", anvilConverterException);
+                    } catch (Throwable throwable) {
+                        String message = throwable.getMessage();
+                        error = new AnvilConverterException(message == null ? throwable.getClass().getName() : message);
+                        LOGGER.warn("Unexpected failure while refreshing world selection list", throwable);
+                    }
 
-        Thread newLoaderThread = new Thread(new Runnable() {
-            @Override
-            public void run() {
-                List loadedSaveList = null;
-                AnvilConverterException error = null;
-                try {
-                    loadedSaveList = saveFormat.getSaveList();
-                    Collections.sort(loadedSaveList);
-                    loadedSaveList = new ArrayList(loadedSaveList);
-                } catch (AnvilConverterException anvilConverterException) {
-                    error = anvilConverterException;
-                    LOGGER.warn("Unable to refresh world selection list", anvilConverterException);
-                } catch (Throwable throwable) {
-                    String message = throwable.getMessage();
-                    error = new AnvilConverterException(message == null ? throwable.getClass().getName() : message);
-                    LOGGER.warn("Unexpected failure while refreshing world selection list", throwable);
-                }
-
-                synchronized (LOCK) {
-                    if (refreshGeneration == generation) {
-                        if (error == null) {
-                            cachedSaveList = loadedSaveList;
-                            pendingSaveList = loadedSaveList;
-                            pendingError = null;
-                        } else {
-                            pendingError = error;
+                    synchronized (LOCK) {
+                        if (refreshGeneration == generation) {
+                            if (error == null) {
+                                cachedSaveList = loadedSaveList;
+                                pendingSaveList = loadedSaveList;
+                                pendingError = null;
+                            } else {
+                                pendingError = error;
+                            }
+                        }
+                        if (loaderThread == Thread.currentThread()) {
+                            loaderThread = null;
+                            loading = false;
                         }
                     }
-                    if (loaderThread == Thread.currentThread()) {
-                        loaderThread = null;
-                        loading = false;
-                    }
                 }
-            }
-        }, "RiftFlux World Selection Loader");
-        newLoaderThread.setDaemon(true);
-        synchronized (LOCK) {
+            }, "RiftFlux World Selection Loader");
+            newLoaderThread.setDaemon(true);
             loaderThread = newLoaderThread;
         }
         newLoaderThread.start();

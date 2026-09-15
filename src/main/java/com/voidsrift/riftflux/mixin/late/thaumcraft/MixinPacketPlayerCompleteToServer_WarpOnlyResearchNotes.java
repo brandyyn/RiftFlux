@@ -1,5 +1,6 @@
 package com.voidsrift.riftflux.mixin.late.thaumcraft;
 
+import com.voidsrift.riftflux.net.ServerPacketScheduler;
 import cpw.mods.fml.common.network.simpleimpl.IMessage;
 import cpw.mods.fml.common.network.simpleimpl.MessageContext;
 import net.minecraft.entity.player.EntityPlayer;
@@ -14,6 +15,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import thaumcraft.api.ThaumcraftApi;
 import thaumcraft.common.lib.network.playerdata.PacketPlayerCompleteToServer;
 import thaumcraft.common.lib.research.ResearchManager;
+
+import java.util.UUID;
 
 @Mixin(value = PacketPlayerCompleteToServer.class, remap = false)
 public abstract class MixinPacketPlayerCompleteToServer_WarpOnlyResearchNotes {
@@ -31,40 +34,48 @@ public abstract class MixinPacketPlayerCompleteToServer_WarpOnlyResearchNotes {
             return;
         }
 
-        String username = access.riftflux$getUsername();
-        WorldServer world = DimensionManager.getWorld(access.riftflux$getDim());
+        final String username = access.riftflux$getUsername();
+        final int dimension = access.riftflux$getDim();
         EntityPlayerMP sender = context == null || context.getServerHandler() == null
                 ? null
                 : context.getServerHandler().playerEntity;
-        if (world == null || username == null || sender == null || !sender.getCommandSenderName().equals(username)) {
+        if (username == null || sender == null || !sender.getCommandSenderName().equals(username)) {
             cir.setReturnValue(null);
             return;
         }
 
-        EntityPlayer player = world.getPlayerEntityByName(username);
-        if (!(player instanceof EntityPlayerMP)) {
-            cir.setReturnValue(null);
-            return;
-        }
+        final String researchKey = key;
+        final UUID senderId = sender.getUniqueID();
+        ServerPacketScheduler.enqueue(new Runnable() {
+            @Override
+            public void run() {
+                WorldServer queuedWorld = DimensionManager.getWorld(dimension);
+                if (queuedWorld == null) {
+                    return;
+                }
 
-        if (player.capabilities.isCreativeMode) {
-            return;
-        }
+                EntityPlayer queuedPlayer = queuedWorld.getPlayerEntityByName(username);
+                if (!(queuedPlayer instanceof EntityPlayerMP)
+                        || senderId == null
+                        || !senderId.equals(queuedPlayer.getUniqueID())) {
+                    return;
+                }
 
-        if (ResearchManager.isResearchComplete(username, key)) {
-            cir.setReturnValue(null);
-            return;
-        }
+                if (queuedPlayer.capabilities.isCreativeMode
+                        || ResearchManager.isResearchComplete(username, researchKey)) {
+                    return;
+                }
 
-        if (!ResearchManager.doesPlayerHaveRequisites(username, key)) {
-            player.addChatMessage(new ChatComponentTranslation("tc.researcherror"));
-            cir.setReturnValue(null);
-            return;
-        }
+                if (!ResearchManager.doesPlayerHaveRequisites(username, researchKey)) {
+                    queuedPlayer.addChatMessage(new ChatComponentTranslation("tc.researcherror"));
+                    return;
+                }
 
-        EntityPlayerMP playerMP = (EntityPlayerMP)player;
-        ResearchManager.createResearchNoteForPlayer(world, playerMP, key);
-        world.playSoundAtEntity(player, "thaumcraft:learn", 0.75F, 1.0F);
+                EntityPlayerMP playerMP = (EntityPlayerMP) queuedPlayer;
+                ResearchManager.createResearchNoteForPlayer(queuedWorld, playerMP, researchKey);
+                queuedWorld.playSoundAtEntity(queuedPlayer, "thaumcraft:learn", 0.75F, 1.0F);
+            }
+        });
         cir.setReturnValue(null);
     }
 

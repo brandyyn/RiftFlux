@@ -13,6 +13,8 @@
  */
 package de.rinonline.korinrpg.Helper.Network;
 
+import com.voidsrift.riftflux.net.ClientPacketScheduler;
+import com.voidsrift.riftflux.net.ServerPacketScheduler;
 import com.google.common.base.Throwables;
 import cpw.mods.fml.common.network.simpleimpl.IMessage;
 import cpw.mods.fml.common.network.simpleimpl.IMessageHandler;
@@ -59,13 +61,37 @@ IMessageHandler<T, IMessage> {
         }
     }
 
-    public final IMessage onMessage(T msg, MessageContext ctx) {
-        if (ctx.side.name() == "CLIENT") {
-            ((AbstractMessage)msg).process(Springmain.proxy.getPlayerEntity(ctx), ctx.side);
-        } else if (ctx.side.name() == "SERVER") {
-            // empty if block
+    public final IMessage onMessage(final T msg, final MessageContext ctx) {
+        if (msg == null || ctx == null || ctx.side == null || Springmain.proxy == null) {
+            return null;
         }
-        ((AbstractMessage)msg).process(Springmain.proxy.getPlayerEntity(ctx), ctx.side);
+        final Side side = ctx.side;
+        if (!isValidOnSide(side)) {
+            return null;
+        }
+        final EntityPlayer player = Springmain.proxy.getPlayerEntity(ctx);
+        if (player == null) {
+            return null;
+        }
+        if (requiresMainThread()) {
+            if (side.isClient()) {
+                ClientPacketScheduler.enqueue(new Runnable() {
+                    @Override
+                    public void run() {
+                        msg.process(player, side);
+                    }
+                });
+            } else {
+                ServerPacketScheduler.enqueue(new Runnable() {
+                    @Override
+                    public void run() {
+                        msg.process(player, side);
+                    }
+                });
+            }
+        } else {
+            msg.process(player, side);
+        }
         return null;
     }
 
@@ -88,4 +114,3 @@ IMessageHandler<T, IMessage> {
         }
     }
 }
-

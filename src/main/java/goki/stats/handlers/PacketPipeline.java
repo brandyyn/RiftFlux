@@ -25,6 +25,7 @@
  */
 package goki.stats.handlers;
 
+import com.voidsrift.riftflux.net.ServerPacketScheduler;
 import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.common.network.FMLEmbeddedChannel;
 import cpw.mods.fml.common.network.FMLOutboundHandler;
@@ -99,14 +100,31 @@ extends MessageToMessageCodec<FMLProxyPacket, AbstractPacket> {
         pkt.decodeInto(ctx, payload.slice());
         switch (FMLCommonHandler.instance().getEffectiveSide()) {
             case CLIENT: {
-                EntityPlayer player = this.getClientPlayer();
-                pkt.handleClientSide(player);
+                final AbstractPacket packet = pkt;
+                Minecraft.getMinecraft().func_152344_a(new Runnable() {
+                    @Override
+                    public void run() {
+                        EntityPlayer player = getClientPlayer();
+                        if (player != null) {
+                            packet.handleClientSide(player);
+                        }
+                    }
+                });
                 break;
             }
             case SERVER: {
                 INetHandler netHandler = (INetHandler)ctx.channel().attr(NetworkRegistry.NET_HANDLER).get();
                 EntityPlayerMP player = ((NetHandlerPlayServer)netHandler).playerEntity;
-                pkt.handleServerSide((EntityPlayer)player);
+                final AbstractPacket packet = pkt;
+                final EntityPlayer serverPlayer = player;
+                ServerPacketScheduler.enqueue(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (serverPlayer != null) {
+                            packet.handleServerSide(serverPlayer);
+                        }
+                    }
+                });
                 break;
             }
         }

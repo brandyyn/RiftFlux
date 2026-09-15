@@ -1,5 +1,6 @@
 package gravestone.packets;
 
+import com.voidsrift.riftflux.net.ServerPacketScheduler;
 import cpw.mods.fml.common.network.ByteBufUtils;
 import cpw.mods.fml.common.network.simpleimpl.IMessage;
 import cpw.mods.fml.common.network.simpleimpl.IMessageHandler;
@@ -51,23 +52,38 @@ public class GraveDeathMessageToServer implements IMessage, IMessageHandler<Grav
    }
 
    public IMessage onMessage(GraveDeathMessageToServer message, MessageContext ctx) {
-      if (ctx.side.isServer()) {
-         World world = DimensionManager.getWorld(message.dimensionID);
+      if (message == null || ctx == null || !ctx.side.isServer()) {
+         return null;
+      }
+      final int dimension = message.dimensionID;
+      final int graveX = message.x;
+      final int graveY = message.y;
+      final int graveZ = message.z;
+      final String deathText = message.text;
+      final boolean useRandomText = message.randomText;
+      ServerPacketScheduler.enqueue(new Runnable() {
+         @Override
+         public void run() {
+            updateGrave(dimension, graveX, graveY, graveZ, deathText, useRandomText);
+         }
+      });
+      return null;
+   }
+
+   private static void updateGrave(int dimension, int x, int y, int z, String text, boolean randomText) {
+         World world = DimensionManager.getWorld(dimension);
          if (world != null) {
-            TileEntity te = world.getTileEntity(message.x, message.y, message.z);
+            TileEntity te = world.getTileEntity(x, y, z);
             if (te != null && te instanceof TileEntityGSGrave) {
                TileEntityGSGrave tileEntity = (TileEntityGSGrave)te;
-               if (message.randomText) {
+               if (randomText) {
                   tileEntity.getDeathTextComponent().setRandomDeathTextAndName(new Random(), tileEntity.getGraveTypeNum(), tileEntity instanceof TileEntityGSMemorial, false);
                } else {
-                  tileEntity.getDeathTextComponent().setDeathText(message.text);
+                  tileEntity.getDeathTextComponent().setDeathText(text);
                }
 
-               world.markBlockForUpdate(message.x, message.y, message.z);
+               world.markBlockForUpdate(x, y, z);
             }
          }
-      }
-
-      return null;
    }
 }

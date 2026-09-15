@@ -39,38 +39,54 @@ public class MsgClearPickupTag implements IMessage {
 
         @Override
         public IMessage onMessage(MsgClearPickupTag msg, MessageContext ctx) {
+            if (msg == null || ctx == null || ctx.getServerHandler() == null) {
+                return null;
+            }
             final EntityPlayerMP player = ctx.getServerHandler().playerEntity;
+            final int windowId = msg.windowId;
+            final int slotIndex = msg.slotIndex;
+
+            ServerPacketScheduler.enqueue(new Runnable() {
+                @Override
+                public void run() {
+                    clearTag(player, windowId, slotIndex);
+                }
+            });
+            return null;
+        }
+
+        private void clearTag(EntityPlayerMP player, int windowId, int slotIndex) {
 
             // Sanity: window id must match
             if (player == null || player.openContainer == null) {
-                return null;
+                return;
             }
 
             final Container c = player.openContainer;
-            if (c.windowId != msg.windowId) {
-                return null;
+            if (c.windowId != windowId) {
+                return;
             }
 
             // Sanity: slot index must be in bounds
-            if (msg.slotIndex < 0 || msg.slotIndex >= c.inventorySlots.size()) {
-                return null;
+            if (slotIndex < 0 || slotIndex >= c.inventorySlots.size()) {
+                return;
             }
 
-            final Slot s = (Slot) c.inventorySlots.get(msg.slotIndex);
+            final Slot s = (Slot) c.inventorySlots.get(slotIndex);
             if (s == null) {
-                return null;
+                return;
             }
 
             final ItemStack st = s.getStack();
             if (st == null) {
-                return null;
+                return;
             }
 
             NBTTagCompound tag = st.getTagCompound();
             // If there is no tag at all, don't create an empty one – that would leave
             // items as <item>.withTag({}), which breaks very strict NBT mods.
             if (tag == null) {
-                return null;
+                return;
             }
 
             NBTTagCompound copy = (NBTTagCompound) tag.copy();
@@ -85,7 +101,6 @@ public class MsgClearPickupTag implements IMessage {
 
             s.onSlotChanged();
             c.detectAndSendChanges();
-            return null;
         }
     }
 }

@@ -44,7 +44,8 @@ public class PetKnockdownTimeoutRenderer {
                         deferred.entity,
                         deferred.x,
                         deferred.y,
-                        deferred.z
+                        deferred.z,
+                        deferred.remainingTicks
                 );
             }
         }
@@ -58,19 +59,10 @@ public class PetKnockdownTimeoutRenderer {
         }
 
         EntityLivingBase entity = (EntityLivingBase) event.entity;
-        if (PostProcessRenderer.shouldDeferBloomExcludedWorldOverlays()) {
-            this.deferredLabels.add(new DeferredReviveLabel(entity, event.x, event.y, event.z));
-            return;
-        }
-        renderReviveLabel(entity, event.x, event.y, event.z);
-    }
-
-    private void renderReviveLabel(EntityLivingBase entity, double x, double y, double z) {
         int remainingTicks = PetKnockdownTimeout.getClientRemainingTicks(entity);
         if (remainingTicks < 0) {
             return;
         }
-
         Minecraft mc = Minecraft.getMinecraft();
         if (mc == null || mc.thePlayer == null) {
             return;
@@ -79,7 +71,22 @@ public class PetKnockdownTimeoutRenderer {
         if (entity.getDistanceSqToEntity(view) > MAX_DISTANCE * MAX_DISTANCE) {
             return;
         }
+        if (PostProcessRenderer.shouldDeferBloomExcludedWorldOverlays()) {
+            this.deferredLabels.add(new DeferredReviveLabel(
+                    entity, event.x, event.y, event.z, remainingTicks
+            ));
+            return;
+        }
+        renderReviveLabel(entity, event.x, event.y, event.z, remainingTicks);
+    }
 
+    private void renderReviveLabel(
+            EntityLivingBase entity,
+            double x,
+            double y,
+            double z,
+            int remainingTicks
+    ) {
         renderLabel(
                 formatReviveLabel(remainingTicks),
                 x,
@@ -174,12 +181,20 @@ public class PetKnockdownTimeoutRenderer {
         private final double x;
         private final double y;
         private final double z;
+        private final int remainingTicks;
 
-        private DeferredReviveLabel(EntityLivingBase entity, double x, double y, double z) {
+        private DeferredReviveLabel(
+                EntityLivingBase entity,
+                double x,
+                double y,
+                double z,
+                int remainingTicks
+        ) {
             this.entity = entity;
             this.x = x;
             this.y = y;
             this.z = z;
+            this.remainingTicks = remainingTicks;
         }
     }
 }

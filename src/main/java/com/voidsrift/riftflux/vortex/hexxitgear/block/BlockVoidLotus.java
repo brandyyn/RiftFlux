@@ -1,5 +1,6 @@
 package com.voidsrift.riftflux.vortex.hexxitgear.block;
 
+import com.voidsrift.riftflux.ModConfig;
 import com.voidsrift.riftflux.vortex.hexxitgear.item.HexxitGearItems;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
@@ -13,19 +14,27 @@ import net.minecraft.util.IIcon;
 import java.util.List;
 import java.util.Random;
 
-public final class BlockVoidLotus extends BlockFlower {
+public class BlockVoidLotus extends BlockFlower {
     @SideOnly(Side.CLIENT)
     private IIcon voidLotusIcon;
+    private final int dropChancePercent;
 
     public BlockVoidLotus() {
+        this(ModConfig.voidLotusDropChancePercent);
+    }
+
+    protected BlockVoidLotus(int dropChancePercent) {
         super(0);
-        setCreativeTab(CreativeTabs.tabDecorations);
+        this.dropChancePercent = Math.max(0, Math.min(100, dropChancePercent));
         setHardness(0.0F);
         setStepSound(soundTypeGrass);
     }
 
     @Override
     public Item getItemDropped(int metadata, Random random, int fortune) {
+        if (dropChancePercent < 100 && random.nextInt(100) >= dropChancePercent) {
+            return null;
+        }
         return HexxitGearItems.voidEssence;
     }
 

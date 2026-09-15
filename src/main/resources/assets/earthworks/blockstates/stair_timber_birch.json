@@ -2,8 +2,8 @@
   "forge_marker": 1,
   "defaults": {
     "textures": {
-      "bottom": "minecraft:blocks/log_birch_top",
-      "top": "minecraft:blocks/log_birch_top",
+      "bottom": "minecraft:blocks/log_birch",
+      "top": "minecraft:blocks/log_birch",
       "side": "earthworks:blocks/timber_birch",
       "sideTop": "earthworks:blocks/interior_birch",
       "particle": "earthworks:blocks/timber_birch"

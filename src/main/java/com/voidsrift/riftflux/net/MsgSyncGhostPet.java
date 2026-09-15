@@ -37,7 +37,15 @@ public final class MsgSyncGhostPet implements IMessage {
     public static final class Handler implements IMessageHandler<MsgSyncGhostPet, IMessage> {
         @Override
         public IMessage onMessage(MsgSyncGhostPet message, MessageContext context) {
-            GhostPetState.applyClientSync(message.entityId, message.ghost, message.glowColor);
+            final int entityId = message.entityId;
+            final boolean ghost = message.ghost;
+            final int glowColor = message.glowColor;
+            ClientPacketScheduler.enqueue(new Runnable() {
+                @Override
+                public void run() {
+                    GhostPetState.applyClientSync(entityId, ghost, glowColor);
+                }
+            });
             return null;
         }
     }

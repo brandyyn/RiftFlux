@@ -16,6 +16,7 @@
 package addonMasters.packets;
 
 import addonMasters.RpgMastersAddon;
+import com.voidsrift.riftflux.net.ServerPacketScheduler;
 import cpw.mods.fml.common.network.ByteBufUtils;
 import cpw.mods.fml.common.network.simpleimpl.IMessage;
 import cpw.mods.fml.common.network.simpleimpl.IMessageHandler;
@@ -70,28 +71,53 @@ implements IMessage {
     public static class HandlerPacketPetGui
     implements IMessageHandler<PacketPetGui, IMessage> {
         public IMessage onMessage(PacketPetGui message, MessageContext ctx) {
-            EntityPlayerMP p = ctx.getServerHandler().playerEntity;
+            if (message == null || ctx == null || !ctx.side.isServer() || ctx.getServerHandler() == null
+                    || ctx.getServerHandler().playerEntity == null) {
+                return null;
+            }
+            final EntityPlayerMP p = ctx.getServerHandler().playerEntity;
+            final String name = message.name;
+            final short level = message.level;
+            final short hp = message.hp;
+            final short hpMax = message.hpMax;
+            final short atk = message.atk;
+            final int levelsLost = message.levelsLost;
+            ServerPacketScheduler.enqueue(new Runnable() {
+                @Override
+                public void run() {
+                    updatePet(p, name, level, hp, hpMax, atk, levelsLost);
+                }
+            });
+            return null;
+        }
+
+        private static void updatePet(EntityPlayerMP p, String name, short level, short hp,
+                                       short hpMax, short atk, int levelsLost) {
             PlayerRpgInventory inv = PlayerRpgInventory.get((EntityPlayer)p);
+            if (inv == null) {
+                return;
+            }
             ItemStack crystal = inv.getCrystal();
+            if (crystal == null || crystal.getTagCompound() == null) {
+                return;
+            }
             NBTTagCompound nbtCrystal = (NBTTagCompound)crystal.getTagCompound().copy();
             NBTTagCompound nbtPet = (NBTTagCompound)nbtCrystal.getCompoundTag("RPGPetInfo").copy();
-            nbtCrystal.setString("PetName", message.name);
-            nbtPet.setString("Name", message.name);
-            crystal.setStackDisplayName(message.name);
-            nbtCrystal.setInteger("PetLevel", (int)message.level);
-            nbtPet.setInteger("XpLevel", (int)message.level);
-            nbtCrystal.setFloat("PetHealth", (float)message.hp);
-            nbtPet.setShort("Health", message.hp);
-            nbtCrystal.setFloat("PetMaxHealth", (float)message.hpMax);
-            nbtCrystal.setInteger("PetAttack", (int)message.atk);
+            nbtCrystal.setString("PetName", name);
+            nbtPet.setString("Name", name);
+            crystal.setStackDisplayName(name);
+            nbtCrystal.setInteger("PetLevel", (int)level);
+            nbtPet.setInteger("XpLevel", (int)level);
+            nbtCrystal.setFloat("PetHealth", (float)hp);
+            nbtPet.setShort("Health", hp);
+            nbtCrystal.setFloat("PetMaxHealth", (float)hpMax);
+            nbtCrystal.setInteger("PetAttack", (int)atk);
             nbtCrystal.setTag("RPGPetInfo", (NBTBase)nbtPet);
-            p.addExperienceLevel(-message.levelsLost);
+            p.addExperienceLevel(-levelsLost);
             ItemStack newcrystal = new ItemStack(RpgMastersAddon.crystal, 1, crystal.getItemDamage());
             newcrystal.setTagCompound(nbtCrystal);
-            newcrystal.setStackDisplayName(message.name);
+            newcrystal.setStackDisplayName(name);
             inv.setInventorySlotContents(6, newcrystal);
-            return null;
         }
     }
 }
-

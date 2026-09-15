@@ -20,6 +20,7 @@ package addonBasic.packets;
 
 import addonBasic.RpgBaseAddon;
 import com.voidsrift.riftflux.ModConfig;
+import com.voidsrift.riftflux.net.ServerPacketScheduler;
 import cpw.mods.fml.common.network.simpleimpl.IMessage;
 import cpw.mods.fml.common.network.simpleimpl.IMessageHandler;
 import cpw.mods.fml.common.network.simpleimpl.MessageContext;
@@ -48,7 +49,21 @@ implements IMessage {
     public static class HandlerPacketBerserker
     implements IMessageHandler<PacketBerserker, IMessage> {
         public IMessage onMessage(PacketBerserker message, MessageContext ctx) {
-            EntityPlayerMP p = ctx.getServerHandler().playerEntity;
+            if (ctx == null || !ctx.side.isServer() || ctx.getServerHandler() == null
+                    || ctx.getServerHandler().playerEntity == null) {
+                return null;
+            }
+            final EntityPlayerMP p = ctx.getServerHandler().playerEntity;
+            ServerPacketScheduler.enqueue(new Runnable() {
+                @Override
+                public void run() {
+                    activate(p);
+                }
+            });
+            return null;
+        }
+
+        private static void activate(EntityPlayerMP p) {
             ItemStack item1 = p.getCurrentEquippedItem();
             ItemStack var31 = p.inventory.armorItemInSlot(3);
             ItemStack var21 = p.inventory.armorItemInSlot(2);
@@ -56,10 +71,10 @@ implements IMessage {
             ItemStack var01 = p.inventory.armorItemInSlot(0);
             if (!RpgInventoryMod.isDeveloper(p.getDisplayName())) {
                 if (item1 == null || var31 == null || var21 == null || var11 == null || var01 == null) {
-                    return null;
+                    return;
                 }
                 if (item1.getItem() != RpgBaseAddon.hammer || var31.getItem() != RpgBaseAddon.berserkerHood || var21.getItem() != RpgBaseAddon.berserkerChest || var11.getItem() != RpgBaseAddon.berserkerLegs || var01.getItem() != RpgBaseAddon.berserkerBoots) {
-                    return null;
+                    return;
                 }
             }
             if (ServerTickHandler.tryStartGlobalCooldown(p,
@@ -103,7 +118,6 @@ implements IMessage {
             } else {
                 p.addChatMessage((IChatComponent)new ChatComponentText("You must wait for energy to replenish, left: " + Math.floor(1 + ServerTickHandler.getGlobalCooldown(p) / 20) + " seconds"));
             }
-            return null;
         }
     }
 }

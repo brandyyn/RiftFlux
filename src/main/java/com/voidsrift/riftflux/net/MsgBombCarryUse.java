@@ -39,12 +39,25 @@ public class MsgBombCarryUse implements IMessage {
     public static class Handler implements IMessageHandler<MsgBombCarryUse, IMessage> {
         @Override
         public IMessage onMessage(MsgBombCarryUse msg, MessageContext ctx) {
-            EntityPlayerMP player = ctx.getServerHandler().playerEntity;
+            if (msg == null || ctx == null || ctx.getServerHandler() == null) {
+                return null;
+            }
+            final EntityPlayerMP player = ctx.getServerHandler().playerEntity;
             if (player == null) {
                 return null;
             }
+            final int entityId = msg.entityId;
+            ServerPacketScheduler.enqueue(new Runnable() {
+                @Override
+                public void run() {
+                    useCarriedEntity(player, entityId);
+                }
+            });
+            return null;
+        }
 
-            Entity carried = resolveCarriedEntity(player, msg.entityId);
+        private void useCarriedEntity(EntityPlayerMP player, int entityId) {
+            Entity carried = resolveCarriedEntity(player, entityId);
             if (carried instanceof EntityBomb
                     && player.getEntityData().getInteger(EntityBomb.PLAYER_BOMB_CARRYING_TIME_TAG) > 2) {
                 ((EntityBomb) carried).throwFromPlayer(player);
@@ -60,7 +73,6 @@ public class MsgBombCarryUse implements IMessage {
                     && player.getEntityData().getInteger(PetKnockdownCarry.PLAYER_CARRY_TICKS_TAG) > 2) {
                 PetKnockdownCarryEvents.throwCarriedMob(player, (EntityLivingBase) carried);
             }
-            return null;
         }
 
         private Entity resolveCarriedEntity(EntityPlayerMP player, int entityId) {

@@ -19,6 +19,7 @@ package addonMasters.packets;
 import addonMasters.RpgMastersAddon;
 import addonMasters.entity.EntityTeleportStone;
 import com.voidsrift.riftflux.ModConfig;
+import com.voidsrift.riftflux.net.ServerPacketScheduler;
 import cpw.mods.fml.common.network.simpleimpl.IMessage;
 import cpw.mods.fml.common.network.simpleimpl.IMessageHandler;
 import cpw.mods.fml.common.network.simpleimpl.MessageContext;
@@ -47,14 +48,28 @@ implements IMessage {
     public static class HandlerPacketTeleport
     implements IMessageHandler<PacketTeleport, IMessage> {
         public IMessage onMessage(PacketTeleport message, MessageContext ctx) {
-            EntityPlayerMP p = ctx.getServerHandler().playerEntity;
+            if (ctx == null || !ctx.side.isServer() || ctx.getServerHandler() == null
+                    || ctx.getServerHandler().playerEntity == null) {
+                return null;
+            }
+            final EntityPlayerMP p = ctx.getServerHandler().playerEntity;
+            ServerPacketScheduler.enqueue(new Runnable() {
+                @Override
+                public void run() {
+                    activate(p);
+                }
+            });
+            return null;
+        }
+
+        private static void activate(EntityPlayerMP p) {
             World world = p.worldObj;
             if (!world.isRemote) {
                 ItemStack dagger = p.getCurrentEquippedItem();
                 if (dagger == null || dagger.getItem() != RpgMastersAddon.daggers
                         || !RpgInventoryMod.isDeveloper(p.getDisplayName())
                         && !RpgInventoryMod.playerHasClass(p, RpgMastersAddon.CLASSROGUE)) {
-                    return null;
+                    return;
                 }
                 if (ServerTickHandler.tryStartGlobalCooldown(p,
                         ModConfig.rpgInventoryRogueAbilityDurationSeconds * 20)) {
@@ -74,7 +89,6 @@ implements IMessage {
                     p.addChatMessage((IChatComponent)new ChatComponentText("You must wait for energy to replenish, left: " + Math.floor(1 + ServerTickHandler.getGlobalCooldown(p) / 20) + " seconds"));
                 }
             }
-            return null;
         }
     }
 }

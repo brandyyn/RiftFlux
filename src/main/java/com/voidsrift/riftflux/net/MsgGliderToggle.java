@@ -35,19 +35,28 @@ public class MsgGliderToggle implements IMessage {
     public static class Handler implements IMessageHandler<MsgGliderToggle, IMessage> {
         @Override
         public IMessage onMessage(MsgGliderToggle msg, MessageContext ctx) {
-            EntityPlayerMP player = ctx.getServerHandler().playerEntity;
+            if (msg == null || ctx == null || ctx.getServerHandler() == null) {
+                return null;
+            }
+            final EntityPlayerMP player = ctx.getServerHandler().playerEntity;
             if (player == null) {
                 return null;
             }
-            String name = player.getDisplayName();
-            if (msg.gliding) {
-                GliderState.addGlidingPlayerName(name, true);
-            } else {
-                GliderState.removeGlidingPlayerName(name, true);
-            }
-            if (RFNetwork.CH != null) {
-                RFNetwork.CH.sendToAll(new MsgGliderState(msg.gliding, name));
-            }
+            final boolean gliding = msg.gliding;
+            ServerPacketScheduler.enqueue(new Runnable() {
+                @Override
+                public void run() {
+                    String name = player.getDisplayName();
+                    if (gliding) {
+                        GliderState.addGlidingPlayerName(name, true);
+                    } else {
+                        GliderState.removeGlidingPlayerName(name, true);
+                    }
+                    if (RFNetwork.CH != null) {
+                        RFNetwork.CH.sendToAll(new MsgGliderState(gliding, name));
+                    }
+                }
+            });
             return null;
         }
     }

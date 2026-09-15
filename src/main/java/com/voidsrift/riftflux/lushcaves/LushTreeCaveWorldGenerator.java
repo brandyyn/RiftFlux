@@ -107,7 +107,10 @@ public final class LushTreeCaveWorldGenerator implements IWorldGenerator {
         int minRadius = Math.min(ModConfig.lushTreeCaveMinSphereRadius, ModConfig.lushTreeCaveMaxSphereRadius);
         int maxRadius = Math.max(ModConfig.lushTreeCaveMinSphereRadius, ModConfig.lushTreeCaveMaxSphereRadius);
         int minY = Math.max(ModConfig.lushTreeCaveMinY, maxRadius + 3);
-        int surfaceY = world.getTopSolidOrLiquidBlock(centerX, centerZ);
+        int surfaceY = getLoadedTopSolidOrLiquidBlock(world, centerX, centerZ);
+        if (surfaceY <= 0) {
+            return;
+        }
         int maxY = Math.min(
                 Math.min(ModConfig.lushTreeCaveMaxY, world.getActualHeight() - maxRadius - 3),
                 surfaceY - ModConfig.lushTreeCaveMinSurfaceClearance);
@@ -137,7 +140,7 @@ public final class LushTreeCaveWorldGenerator implements IWorldGenerator {
         }
 
         placeWallBlocks(world, caveRandom, centerX, centerY, centerZ, maxRadius, sphereRegion);
-        decorate(world, caveRandom, centerX, centerY, centerZ, maxRadius, treeRegion, sphereRegion);
+        decorate(world, caveRandom, centerX, centerY, centerZ, maxRadius, treeRegion, sphereRegion, chunkX, chunkZ);
     }
 
     private void carveSphereWithGrassFloor(
@@ -157,8 +160,13 @@ public final class LushTreeCaveWorldGenerator implements IWorldGenerator {
                     int x = centerX + offsetX;
                     int y = centerY + offsetY;
                     int z = centerZ + offsetZ;
-                    if (region.contains(x, y, z) && !isIndestructible(world, x, y, z)) {
-                        world.setBlockToAir(x, y, z);
+                    if (region.contains(x, y, z)
+                            && isLoadedBlock(world, x, y, z)
+                            && !isIndestructible(world, x, y, z)) {
+                        // Flag 2 updates the chunk/render state without
+                        // notifying six neighbors.  setBlockToAir uses flag
+                        // 3 and can recursively load an edge neighbor.
+                        world.setBlock(x, y, z, Blocks.air, 0, 2);
                     }
                 }
             }
@@ -171,6 +179,8 @@ public final class LushTreeCaveWorldGenerator implements IWorldGenerator {
                     int y = centerY + offsetY;
                     int z = centerZ + offsetZ;
                     if (!region.contains(x, y, z)
+                            || !isLoadedBlock(world, x, y, z)
+                            || !isLoadedBlock(world, x, y + 1, z)
                             || isIndestructible(world, x, y, z)
                             || isIndestructible(world, x, y + 1, z)) {
                         continue;
@@ -191,7 +201,9 @@ public final class LushTreeCaveWorldGenerator implements IWorldGenerator {
             int centerZ,
             int maxRadius,
             Region treeRegion,
-            Region sphereRegion) {
+            Region sphereRegion,
+            int chunkX,
+            int chunkZ) {
         int horizontalReach = maxRadius + 5;
         int verticalReach = maxRadius + 3;
 
@@ -200,8 +212,16 @@ public final class LushTreeCaveWorldGenerator implements IWorldGenerator {
                     world, centerX, centerY, centerZ, horizontalReach, verticalReach, treeRegion);
             for (int i = 0; i < ModConfig.lushTreeCaveDecorationAttempts && !treeFloors.isEmpty(); i++) {
                 long packed = treeFloors.getLong(random.nextInt(treeFloors.size()));
-                createRandomTree(random).generate(
-                        world, random, unpackX(packed), unpackY(packed) + 1, unpackZ(packed));
+                int treeX = unpackX(packed);
+                int treeY = unpackY(packed) + 1;
+                int treeZ = unpackZ(packed);
+                // Vanilla tree/leaf generators can probe several blocks
+                // horizontally (and use neighbor-notifying writes).
+                // Only invoke them when that complete radius is already
+                // loaded; otherwise their World access would cascade.
+                if (hasLoadedHorizontalArea(world, treeX, treeZ, 8)) {
+                    createRandomTree(random).generate(world, random, treeX, treeY, treeZ);
+                }
             }
         }
 
@@ -214,7 +234,8 @@ public final class LushTreeCaveWorldGenerator implements IWorldGenerator {
                 int x = unpackX(packed);
                 int y = unpackY(packed);
                 int z = unpackZ(packed);
-                if (world.isAirBlock(x, y + 1, z)) {
+                // Bonemeal can wander up to eight blocks from its origin.
+                if (hasLoadedHorizontalArea(world, x, z, 8) && world.isAirBlock(x, y + 1, z)) {
                     Blocks.grass.func_149853_b(world, random, x, y, z);
                 }
             }
@@ -228,7 +249,9 @@ public final class LushTreeCaveWorldGenerator implements IWorldGenerator {
                 centerZ,
                 horizontalReach,
                 verticalReach,
-                sphereRegion);
+                sphereRegion,
+                chunkX,
+                chunkZ);
     }
 
     /**
@@ -244,7 +267,9 @@ public final class LushTreeCaveWorldGenerator implements IWorldGenerator {
             int centerZ,
             int horizontalReach,
             int verticalReach,
-            Region region) {
+            Region region,
+            int chunkX,
+            int chunkZ) {
         if (!ModConfig.enableTerraArtsModule
                 || !ModConfig.enableTerraModule
                 || world.provider == null
@@ -274,7 +299,24 @@ public final class LushTreeCaveWorldGenerator implements IWorldGenerator {
                 : dimensionSettings.woodMaxY;
         int minChestY = Math.min(configuredWoodMinY, configuredWoodMaxY);
         int maxChestY = Math.max(configuredWoodMinY, configuredWoodMaxY);
+        int minFloorY = Math.max(0, minChestY - 1);
+        int maxFloorY = Math.min(world.getActualHeight() - 2, maxChestY - 1);
+        if (maxFloorY < minFloorY) {
+            return;
+        }
 
+        // Cave carving intentionally spans 32x32 blocks, but this chest is a
+        // single-block feature. Restrict its candidate scan to the chunk that
+        // owns this generator invocation so it cannot load a neighbor.
+        int chunkMinX = chunkX << 4;
+        int chunkMinZ = chunkZ << 4;
+        Region chestRegion = new Region(
+                chunkMinX,
+                region.minY,
+                chunkMinZ,
+                chunkMinX + 15,
+                region.maxY,
+                chunkMinZ + 15).insetHorizontal(2);
         LongArrayList grassFloors = collectGrassFloors(
                 world,
                 centerX,
@@ -282,9 +324,11 @@ public final class LushTreeCaveWorldGenerator implements IWorldGenerator {
                 centerZ,
                 horizontalReach,
                 verticalReach,
-                region.insetHorizontal(2));
+                chestRegion,
+                minFloorY,
+                maxFloorY);
         while (!grassFloors.isEmpty()) {
-            long packed = grassFloors.removeLong(random.nextInt(grassFloors.size()));
+            long packed = removeRandom(grassFloors, random);
             int x = unpackX(packed);
             int y = unpackY(packed);
             int z = unpackZ(packed);
@@ -345,11 +389,46 @@ public final class LushTreeCaveWorldGenerator implements IWorldGenerator {
             int horizontalReach,
             int verticalReach,
             Region region) {
+        return collectGrassFloors(
+                world,
+                centerX,
+                centerY,
+                centerZ,
+                horizontalReach,
+                verticalReach,
+                region,
+                Integer.MIN_VALUE,
+                Integer.MAX_VALUE);
+    }
+
+    /**
+     * Collects grass floors, optionally restricting the vertical scan.  Chest
+     * placement only needs floors whose block above lies in the configured
+     * chest range; avoiding unrelated Y levels removes most of that scan for
+     * caves whose center is far from the configured range.
+     */
+    private static LongArrayList collectGrassFloors(
+            World world,
+            int centerX,
+            int centerY,
+            int centerZ,
+            int horizontalReach,
+            int verticalReach,
+            Region region,
+            int minFloorY,
+            int maxFloorY) {
         LongArrayList grassFloors = new LongArrayList();
+        int minY = Math.max(centerY - verticalReach, Math.max(region.minY, minFloorY));
+        int maxY = Math.min(centerY + verticalReach, Math.min(region.maxY, maxFloorY));
+        if (maxY < minY) {
+            return grassFloors;
+        }
         for (int x = centerX - horizontalReach; x <= centerX + horizontalReach; x++) {
-            for (int y = centerY - verticalReach; y <= centerY + verticalReach; y++) {
+            for (int y = minY; y <= maxY; y++) {
                 for (int z = centerZ - horizontalReach; z <= centerZ + horizontalReach; z++) {
                     if (region.contains(x, y, z)
+                            && isLoadedBlock(world, x, y, z)
+                            && isLoadedBlock(world, x, y + 1, z)
                             && world.getBlock(x, y, z) == Blocks.grass
                             && world.isAirBlock(x, y + 1, z)) {
                         grassFloors.add(packPosition(x, y, z));
@@ -384,7 +463,10 @@ public final class LushTreeCaveWorldGenerator implements IWorldGenerator {
         for (int x = centerX - horizontalReach; x <= centerX + horizontalReach; x++) {
             for (int y = centerY - verticalReach; y <= centerY + verticalReach; y++) {
                 for (int z = centerZ - horizontalReach; z <= centerZ + horizontalReach; z++) {
-                    if (!region.contains(x, y, z) || !isReplaceableSurface(world, x, y, z)) {
+                    if (!region.contains(x, y, z)
+                            || !isLoadedBlock(world, x, y, z)
+                            || !isLoadedBlock(world, x, y - 1, z)
+                            || !isReplaceableSurface(world, x, y, z)) {
                         continue;
                     }
                     long packed = packPosition(x, y, z);
@@ -422,7 +504,7 @@ public final class LushTreeCaveWorldGenerator implements IWorldGenerator {
             int amount) {
         int placed = 0;
         while (placed < amount && !surfaces.isEmpty()) {
-            long packed = surfaces.removeLong(random.nextInt(surfaces.size()));
+            long packed = removeRandom(surfaces, random);
             if (!availableSurfaces.remove(packed)) {
                 continue;
             }
@@ -446,6 +528,18 @@ public final class LushTreeCaveWorldGenerator implements IWorldGenerator {
         }
     }
 
+    /** Removes a random element without shifting the remainder of the list. */
+    private static long removeRandom(LongArrayList values, Random random) {
+        int index = random.nextInt(values.size());
+        int lastIndex = values.size() - 1;
+        long value = values.getLong(index);
+        if (index != lastIndex) {
+            values.set(index, values.getLong(lastIndex));
+        }
+        values.removeLong(lastIndex);
+        return value;
+    }
+
     private static boolean isReplaceableSurface(World world, int x, int y, int z) {
         if (world.getBlock(x, y, z) == Blocks.grass
                 || isIndestructible(world, x, y, z)
@@ -458,10 +552,33 @@ public final class LushTreeCaveWorldGenerator implements IWorldGenerator {
     }
 
     private static boolean hasHorizontalAir(World world, int x, int y, int z) {
-        return world.isAirBlock(x + 1, y, z)
-                || world.isAirBlock(x - 1, y, z)
-                || world.isAirBlock(x, y, z + 1)
-                || world.isAirBlock(x, y, z - 1);
+        return isLoadedAirBlock(world, x + 1, y, z)
+                || isLoadedAirBlock(world, x - 1, y, z)
+                || isLoadedAirBlock(world, x, y, z + 1)
+                || isLoadedAirBlock(world, x, y, z - 1);
+    }
+
+    private static boolean isLoadedBlock(World world, int x, int y, int z) {
+        return world != null && world.blockExists(x, y, z);
+    }
+
+    private static boolean isLoadedAirBlock(World world, int x, int y, int z) {
+        return isLoadedBlock(world, x, y, z) && world.isAirBlock(x, y, z);
+    }
+
+    private static boolean hasLoadedHorizontalArea(World world, int x, int z, int radius) {
+        for (int offsetX = -radius; offsetX <= radius; offsetX++) {
+            for (int offsetZ = -radius; offsetZ <= radius; offsetZ++) {
+                if (!world.blockExists(x + offsetX, 0, z + offsetZ)) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    private static int getLoadedTopSolidOrLiquidBlock(World world, int x, int z) {
+        return isLoadedBlock(world, x, 0, z) ? world.getTopSolidOrLiquidBlock(x, z) : -1;
     }
 
     private static int percentageAmount(int size, int percent) {

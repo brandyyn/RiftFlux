@@ -16,6 +16,7 @@ import addonDread.RpgDreadAddon;
 import addonDread.minions.IMinion;
 import addonDread.minions.MinionRegistry;
 import com.voidsrift.riftflux.ModConfig;
+import com.voidsrift.riftflux.net.ServerPacketScheduler;
 import cpw.mods.fml.common.network.simpleimpl.IMessage;
 import cpw.mods.fml.common.network.simpleimpl.IMessageHandler;
 import cpw.mods.fml.common.network.simpleimpl.MessageContext;
@@ -37,7 +38,21 @@ implements IMessage {
     public static class HandlerNecroSpecial
     implements IMessageHandler<PacketNecroSpecial, IMessage> {
         public IMessage onMessage(PacketNecroSpecial message, MessageContext ctx) {
-            EntityPlayerMP p = ctx.getServerHandler().playerEntity;
+            if (ctx == null || !ctx.side.isServer() || ctx.getServerHandler() == null
+                    || ctx.getServerHandler().playerEntity == null) {
+                return null;
+            }
+            final EntityPlayerMP p = ctx.getServerHandler().playerEntity;
+            ServerPacketScheduler.enqueue(new Runnable() {
+                @Override
+                public void run() {
+                    activate(p);
+                }
+            });
+            return null;
+        }
+
+        private static void activate(EntityPlayerMP p) {
             ItemStack weapon = p.getCurrentEquippedItem();
             if (weapon != null && weapon.getItem().equals(RpgDreadAddon.necroSkull)
                     && RpgInventoryMod.playerHasClass(p, RpgDreadAddon.CLASSNECRO)
@@ -50,7 +65,6 @@ implements IMessage {
                     }
                 }
             }
-            return null;
         }
     }
 }

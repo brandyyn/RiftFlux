@@ -57,15 +57,25 @@ public class MsgSyncCelestialFogEvents implements IMessage {
     public static class Handler implements IMessageHandler<MsgSyncCelestialFogEvents, IMessage> {
         @Override
         public IMessage onMessage(MsgSyncCelestialFogEvents message, MessageContext ctx) {
-            if (riftflux.proxy != null) {
-                riftflux.proxy.applyCelestialFogEventSync(
-                        message.dimensionId,
-                        message.dayFog,
-                        message.nightFog,
-                        message.weatherFog,
-                        message.dayMist, message.nightMist, message.mistHeight, message.eventSeed
-                );
-            }
+            final int dimensionId = message.dimensionId;
+            final boolean dayFog = message.dayFog;
+            final boolean nightFog = message.nightFog;
+            final boolean weatherFog = message.weatherFog;
+            final boolean dayMist = message.dayMist;
+            final boolean nightMist = message.nightMist;
+            final int mistHeight = message.mistHeight;
+            final long eventSeed = message.eventSeed;
+            ClientPacketScheduler.enqueue(new Runnable() {
+                @Override
+                public void run() {
+                    if (riftflux.proxy != null) {
+                        riftflux.proxy.applyCelestialFogEventSync(
+                                dimensionId, dayFog, nightFog, weatherFog,
+                                dayMist, nightMist, mistHeight, eventSeed
+                        );
+                    }
+                }
+            });
             return null;
         }
     }

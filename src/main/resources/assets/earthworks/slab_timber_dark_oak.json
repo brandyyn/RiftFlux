@@ -3,8 +3,8 @@
   "defaults": {
     "model": "minecraft:half_slab",
     "textures": {
-      "bottom": "minecraft:blocks/log_big_oak_top",
-      "top": "minecraft:blocks/log_big_oak_top",
+      "bottom": "minecraft:blocks/log_big_oak",
+      "top": "minecraft:blocks/log_big_oak",
       "side": "minecraft:blocks/log_big_oak"
     },
     "transform": "forge:default-block"

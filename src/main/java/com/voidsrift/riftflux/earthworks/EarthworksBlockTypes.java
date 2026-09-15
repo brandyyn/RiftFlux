@@ -33,6 +33,24 @@ public final class EarthworksBlockTypes {
     private EarthworksBlockTypes() {
     }
 
+    @SideOnly(Side.CLIENT)
+    private static String vanillaLogTextureName(Block block, int metadata) {
+        if (block == Blocks.log2) {
+            return "minecraft:log_" + ((metadata & 3) == 0 ? "acacia" : "dark_oak");
+        }
+
+        switch (metadata & 3) {
+            case 1:
+                return "minecraft:log_spruce";
+            case 2:
+                return "minecraft:log_birch";
+            case 3:
+                return "minecraft:log_jungle";
+            default:
+                return "minecraft:log_oak";
+        }
+    }
+
     public static class TexturedBlock extends Block {
         private final String[] iconNames;
         protected IIcon[] icons;
@@ -253,13 +271,13 @@ public final class EarthworksBlockTypes {
                 String topIconName
         ) {
             this(name, material, hardness, resistance, sound,
-                    sideIconName, topIconName, null, -1);
+                    sideIconName, topIconName, null, -1, true);
         }
 
         /**
-         * Construct a rotated timber block backed by a vanilla log's live
-         * icons. The top icon is intentionally used on every timber-block
-         * face; derived stairs and slabs can still request the live side icon.
+         * Construct a rotated block whose derived stair/slab forms can use
+         * the live icons from another block without changing this block's
+         * own icons.
          */
         public RotatedBlock(
                 String name,
@@ -267,11 +285,13 @@ public final class EarthworksBlockTypes {
                 float hardness,
                 float resistance,
                 SoundType sound,
+                String sideIconName,
+                String topIconName,
                 Block liveTextureBlock,
                 int liveTextureMetadata
         ) {
             this(name, material, hardness, resistance, sound,
-                    null, null, liveTextureBlock, liveTextureMetadata);
+                    sideIconName, topIconName, liveTextureBlock, liveTextureMetadata, true);
         }
 
         private RotatedBlock(
@@ -283,7 +303,8 @@ public final class EarthworksBlockTypes {
                 String sideIconName,
                 String topIconName,
                 Block liveTextureBlock,
-                int liveTextureMetadata
+                int liveTextureMetadata,
+                boolean constructorMarker
         ) {
             super(material);
             this.sideIconName = sideIconName;
@@ -300,15 +321,12 @@ public final class EarthworksBlockTypes {
         @Override
         @SideOnly(Side.CLIENT)
         public void registerBlockIcons(IIconRegister register) {
+            sideIcon = register.registerIcon(sideIconName);
+            topIcon = register.registerIcon(topIconName);
             if (liveTextureBlock != null) {
-                liveSideIcon = liveTextureBlock.getIcon(2, liveTextureMetadata);
-                liveTopIcon = liveTextureBlock.getIcon(1, liveTextureMetadata);
-                // Timber blocks use log-end texture on every face.
-                sideIcon = liveTopIcon;
-                topIcon = liveTopIcon;
-            } else {
-                sideIcon = register.registerIcon(sideIconName);
-                topIcon = register.registerIcon(topIconName);
+                String liveTextureName = vanillaLogTextureName(liveTextureBlock, liveTextureMetadata);
+                liveSideIcon = register.registerIcon(liveTextureName);
+                liveTopIcon = register.registerIcon(liveTextureName + "_top");
             }
         }
 
@@ -345,6 +363,63 @@ public final class EarthworksBlockTypes {
         @SideOnly(Side.CLIENT)
         public IIcon getLiveTopIcon() {
             return liveTopIcon;
+        }
+
+        /**
+         * Match vanilla log placement: placing on the top or bottom keeps the
+         * timber vertical, while placing on a horizontal face lays it along
+         * that face's axis.
+         */
+        @Override
+        public int onBlockPlaced(
+                World world,
+                int x,
+                int y,
+                int z,
+                int side,
+                float hitX,
+                float hitY,
+                float hitZ,
+                int metadata
+        ) {
+            int variant = metadata & 3;
+            switch (side) {
+                case 2:
+                case 3:
+                    return variant | 8;
+                case 4:
+                case 5:
+                    return variant | 4;
+                default:
+                    return variant;
+            }
+        }
+
+        @Override
+        public void onBlockPlacedBy(
+                World world,
+                int x,
+                int y,
+                int z,
+                EntityLivingBase placer,
+                ItemStack stack
+        ) {
+            if (placer == null) {
+                return;
+            }
+
+            int metadata = world.getBlockMetadata(x, y, z);
+            // A top/bottom placement is the only placement that produces a
+            // vertical timber in onBlockPlaced. Let the player's horizontal
+            // facing choose its axis in that case. Side placements already
+            // carry the axis selected by the clicked face, just like logs.
+            if ((metadata & 12) == 0) {
+                int variant = metadata & 3;
+                int rotation = MathHelper.floor_double(
+                        (double) (placer.rotationYaw * 4.0F / 360.0F) + 0.5D) & 3;
+                int axis = (rotation & 1) == 0 ? 8 : 4;
+                world.setBlockMetadataWithNotify(x, y, z, variant | axis, 2);
+            }
         }
 
         @Override
@@ -885,7 +960,6 @@ public final class EarthworksBlockTypes {
         private final String itemName;
         private IIcon icon;
         private IIcon liveSideIcon;
-        private IIcon liveTopIcon;
 
         public SlabBlock(String name, Block modelBlock, String iconName) {
             super(false, modelBlock.getMaterial());
@@ -913,7 +987,6 @@ public final class EarthworksBlockTypes {
                     && ((RotatedBlock) modelBlock).usesLiveTexture()) {
                 RotatedBlock timber = (RotatedBlock) modelBlock;
                 liveSideIcon = timber.getLiveSideIcon();
-                liveTopIcon = timber.getLiveTopIcon();
             } else {
                 icon = register.registerIcon(iconName);
             }
@@ -923,7 +996,7 @@ public final class EarthworksBlockTypes {
         @SideOnly(Side.CLIENT)
         public IIcon getIcon(int side, int metadata) {
             if (liveSideIcon != null) {
-                return side == 0 || side == 1 ? liveTopIcon : liveSideIcon;
+                return liveSideIcon;
             }
             return icon == null ? modelBlock.getIcon(side, metadata) : icon;
         }
@@ -972,7 +1045,6 @@ public final class EarthworksBlockTypes {
         private final String iconName;
         private IIcon icon;
         private IIcon liveSideIcon;
-        private IIcon liveTopIcon;
 
         public DoubleSlabBlock(String name, SlabBlock slabBlock, String iconName) {
             super(true, slabBlock.getMaterial());
@@ -995,7 +1067,6 @@ public final class EarthworksBlockTypes {
         public void registerBlockIcons(IIconRegister register) {
             if (slabBlock.liveSideIcon != null) {
                 liveSideIcon = slabBlock.liveSideIcon;
-                liveTopIcon = slabBlock.liveTopIcon;
             } else {
                 icon = register.registerIcon(iconName);
             }
@@ -1005,7 +1076,7 @@ public final class EarthworksBlockTypes {
         @SideOnly(Side.CLIENT)
         public IIcon getIcon(int side, int metadata) {
             if (liveSideIcon != null) {
-                return side == 0 || side == 1 ? liveTopIcon : liveSideIcon;
+                return liveSideIcon;
             }
             return icon == null ? slabBlock.getIcon(side, metadata) : icon;
         }
@@ -1031,7 +1102,6 @@ public final class EarthworksBlockTypes {
         private final String iconName;
         private IIcon icon;
         private IIcon liveSideIcon;
-        private IIcon liveTopIcon;
 
         public StairBlock(String name, Block modelBlock, String iconName) {
             super(modelBlock, 0);
@@ -1061,7 +1131,6 @@ public final class EarthworksBlockTypes {
                     && ((RotatedBlock) modelBlock).usesLiveTexture()) {
                 RotatedBlock timber = (RotatedBlock) modelBlock;
                 liveSideIcon = timber.getLiveSideIcon();
-                liveTopIcon = timber.getLiveTopIcon();
             } else {
                 icon = register.registerIcon(iconName);
             }
@@ -1071,7 +1140,7 @@ public final class EarthworksBlockTypes {
         @SideOnly(Side.CLIENT)
         public IIcon getIcon(int side, int metadata) {
             if (liveSideIcon != null) {
-                return side == 0 || side == 1 ? liveTopIcon : liveSideIcon;
+                return liveSideIcon;
             }
             return icon;
         }
@@ -1112,6 +1181,8 @@ public final class EarthworksBlockTypes {
         private IIcon itemBottomIcon;
         private Block timberLogBlock;
         private int timberLogMetadata = -1;
+        private IIcon timberLogSideIcon;
+        private IIcon timberLogTopIcon;
 
         public WallBlock(String name, Block modelBlock) {
             super(modelBlock);
@@ -1134,10 +1205,13 @@ public final class EarthworksBlockTypes {
                         : name.substring(name.lastIndexOf("wall_timber_") + "wall_timber_".length());
                 this.timberLogBlock = timberLogBlock(variant);
                 this.timberLogMetadata = timberLogMetadata(variant);
-                // Main post keeps Earthworks' original cap texture while its
-                // vertical face uses the live vanilla log. Preserve the
-                // original connector texture on every connector face.
-                IIcon side = timberLogBlock.getIcon(2, timberLogMetadata);
+                // Keep Earthworks' cap/connection artwork as the base. The
+                // renderer adds the live log texture only over the cap edge,
+                // so a resource pack controls that wood grain too.
+                String liveTextureName = vanillaLogTextureName(timberLogBlock, timberLogMetadata);
+                IIcon side = register.registerIcon(liveTextureName);
+                this.timberLogSideIcon = side;
+                this.timberLogTopIcon = register.registerIcon(liveTextureName + "_top");
                 String textureVariant = "dark_oak".equals(variant) ? "big_oak" : variant;
                 IIcon top = registerEarthworksIcon(register, "wall_" + textureVariant);
                 setWorldIcons(side, top, top, side, side, side);
@@ -1203,6 +1277,21 @@ public final class EarthworksBlockTypes {
 
         public Block getTimberLogBlock() {
             return timberLogBlock;
+        }
+
+        @SideOnly(Side.CLIENT)
+        public IIcon getTimberLogTopIcon() {
+            return timberLogTopIcon;
+        }
+
+        @SideOnly(Side.CLIENT)
+        public IIcon getTimberLogSideIcon() {
+            return timberLogSideIcon;
+        }
+
+        @SideOnly(Side.CLIENT)
+        public boolean hasTimberLogTexture() {
+            return timberLogBlock != null && timberLogSideIcon != null;
         }
 
         public boolean isRenderingTimberSide() {

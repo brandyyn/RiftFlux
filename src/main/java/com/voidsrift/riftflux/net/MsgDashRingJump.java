@@ -41,36 +41,56 @@ public class MsgDashRingJump implements IMessage {
     public static class Handler implements IMessageHandler<MsgDashRingJump, IMessage> {
         @Override
         public IMessage onMessage(MsgDashRingJump msg, MessageContext ctx) {
-            EntityPlayerMP player = ctx.getServerHandler().playerEntity;
-            if (player == null || !MagicRing.PlayerWears(player, MagicRing.RingType.SPEED_RING)) {
+            if (msg == null || ctx == null || ctx.getServerHandler() == null) {
                 return null;
+            }
+            final EntityPlayerMP player = ctx.getServerHandler().playerEntity;
+            if (player == null) {
+                return null;
+            }
+            final boolean preserveSprintState = msg.preserveSprintState;
+            final double clientMotionX = msg.clientMotionX;
+            final double clientMotionZ = msg.clientMotionZ;
+            ServerPacketScheduler.enqueue(new Runnable() {
+                @Override
+                public void run() {
+                    performJump(player, preserveSprintState, clientMotionX, clientMotionZ);
+                }
+            });
+            return null;
+        }
+
+        private void performJump(EntityPlayerMP player, boolean preserveSprintState,
+                                  double clientMotionX, double clientMotionZ) {
+            if (!MagicRing.PlayerWears(player, MagicRing.RingType.SPEED_RING)) {
+                return;
             }
 
             boolean physicallyGrounded = player.onGround || player.isOnLadder() || player.isInWater();
             if (physicallyGrounded || PlayerStarstatsExtension.availableMana(player) <= 0.0F) {
-                return null;
+                return;
             }
-            if (LegendGear2.CONFIG_DASH_RING_AIR_JUMPS_REQUIRE_SPRINTING && !msg.preserveSprintState) {
-                return null;
+            if (LegendGear2.CONFIG_DASH_RING_AIR_JUMPS_REQUIRE_SPRINTING && !preserveSprintState) {
+                return;
             }
 
             if (!LegendGear2.CONFIG_DASH_RING_USE_ORIGINAL_BEHAVIOR) {
                 if (LegendGear2.CONFIG_DASH_RING_MAX_AIR_JUMPS <= 0
                         || MagicRing.getDashAirJumps(player) >= LegendGear2.CONFIG_DASH_RING_MAX_AIR_JUMPS) {
-                    return null;
+                    return;
                 }
             }
 
-            double clientHorizontalSpeedSq = msg.clientMotionX * msg.clientMotionX + msg.clientMotionZ * msg.clientMotionZ;
+            double clientHorizontalSpeedSq = clientMotionX * clientMotionX + clientMotionZ * clientMotionZ;
             double serverHorizontalSpeedSq = player.motionX * player.motionX + player.motionZ * player.motionZ;
             if (!Double.isNaN(clientHorizontalSpeedSq)
                     && !Double.isInfinite(clientHorizontalSpeedSq)
                     && clientHorizontalSpeedSq > serverHorizontalSpeedSq) {
-                player.motionX = msg.clientMotionX;
-                player.motionZ = msg.clientMotionZ;
+                player.motionX = clientMotionX;
+                player.motionZ = clientMotionZ;
             }
 
-            MagicRing.performDashJump(player, msg.preserveSprintState);
+            MagicRing.performDashJump(player, preserveSprintState);
             if (!LegendGear2.CONFIG_DASH_RING_USE_ORIGINAL_BEHAVIOR) {
                 MagicRing.setDashAirJumps(player, MagicRing.getDashAirJumps(player) + 1);
             }
@@ -78,7 +98,6 @@ public class MsgDashRingJump implements IMessage {
                 MagicRing.spendRingMana(player, LegendGear2.CONFIG_DASH_RING_AIR_JUMP_MANA_COST);
             }
             player.playerNetServerHandler.sendPacket(new S12PacketEntityVelocity(player));
-            return null;
         }
     }
 }

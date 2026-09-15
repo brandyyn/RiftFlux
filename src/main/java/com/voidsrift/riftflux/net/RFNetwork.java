@@ -146,5 +146,8 @@ public final class RFNetwork {
         CH.registerMessage(MsgFishingPull.Handler.class, MsgFishingPull.class, 47, Side.SERVER);
         CH.registerMessage(MsgFishingNotice.Handler.class, MsgFishingNotice.class, 48, Side.CLIENT);
 
+        // Server-authoritative LocalLooks skin selection (ID 49)
+        CH.registerMessage(MsgSetLocalLooks.Handler.class, MsgSetLocalLooks.class, 49, Side.SERVER);
+
     }
 }

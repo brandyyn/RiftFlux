@@ -11,8 +11,11 @@ import net.minecraftforge.event.world.WorldEvent;
 public final class ServerOptimizationEvents {
     @SubscribeEvent
     public void onServerTick(TickEvent.ServerTickEvent event) {
-        if (event.phase == TickEvent.Phase.START && ModConfig.lowTpsTimerCompensationEnabled) {
-            LowTpsCompensator.onServerTickStart();
+        if (event.phase == TickEvent.Phase.START) {
+            AsyncOptimizationExecutor.beginServerTick();
+            if (ModConfig.lowTpsTimerCompensationEnabled) {
+                LowTpsCompensator.onServerTickStart();
+            }
         }
         if (event.phase == TickEvent.Phase.END) {
             if (ModConfig.multithreadedMobPathfindingEnabled) {

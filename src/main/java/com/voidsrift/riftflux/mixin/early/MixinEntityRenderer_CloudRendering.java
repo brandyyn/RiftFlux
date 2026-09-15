@@ -4,7 +4,9 @@ import com.voidsrift.riftflux.client.photomode.IsometricPhotoModeController;
 import com.voidsrift.riftflux.mist.MistRenderer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.EntityRenderer;
+import net.minecraft.client.renderer.OpenGlHelper;
 import net.minecraft.client.renderer.RenderGlobal;
+import org.lwjgl.opengl.GL11;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
@@ -22,16 +24,43 @@ public abstract class MixinEntityRenderer_CloudRendering {
     @Shadow
     protected abstract void renderCloudsCheck(RenderGlobal renderGlobal, float partialTicks);
 
+    @Shadow
+    protected abstract void renderRainSnow(float partialTicks);
+
     @Unique
     private boolean riftflux$terrainRenderingStarted;
 
     @Unique
     private boolean riftflux$deferredCloudRender;
 
+    @Unique
+    private boolean riftflux$deferredRainRender;
+
     @Inject(method = "renderWorld(FJ)V", at = @At("HEAD"))
     private void riftflux$beginWorldRender(float partialTicks, long finishTimeNano, CallbackInfo ci) {
         this.riftflux$terrainRenderingStarted = false;
         this.riftflux$deferredCloudRender = false;
+        this.riftflux$deferredRainRender = false;
+    }
+
+    @Redirect(
+            method = "renderWorld(FJ)V",
+            at = @At(
+                    value = "INVOKE",
+                    target = "Lnet/minecraft/client/renderer/EntityRenderer;renderRainSnow(F)V"
+            ),
+            require = 1
+    )
+    private void riftflux$deferRainUntilAfterMist(
+            EntityRenderer entityRenderer,
+            float partialTicks
+    ) {
+        if (!MistRenderer.shouldDeferRainUntilAfterMist()) {
+            this.renderRainSnow(partialTicks);
+            return;
+        }
+
+        this.riftflux$deferredRainRender = true;
     }
 
     @Redirect(
@@ -51,15 +80,12 @@ public abstract class MixinEntityRenderer_CloudRendering {
             return;
         }
 
-        // Mist's volume is drawn by RenderWorldLast. Keep the cloud pass after that volume
-        // so clouds use the same fog and cannot sit visibly over the mist. Outside an active
-        // Mist event retain vanilla ordering for both terrain and sky rendering.
-        if (!this.riftflux$terrainRenderingStarted || MistRenderer.shouldDeferCloudsUntilAfterMist()) {
+        if (!this.riftflux$terrainRenderingStarted) {
             this.riftflux$deferredCloudRender = true;
             return;
         }
 
-        this.renderCloudsCheck(renderGlobal, partialTicks);
+        this.riftflux$renderCloudsWithoutMistDepth(renderGlobal, partialTicks);
     }
 
     @Inject(
@@ -94,13 +120,12 @@ public abstract class MixinEntityRenderer_CloudRendering {
             CallbackInfo ci
     ) {
         if (!this.riftflux$deferredCloudRender
-                || IsometricPhotoModeController.instance().isActive()
-                || MistRenderer.shouldDeferCloudsUntilAfterMist()) {
+                || IsometricPhotoModeController.instance().isActive()) {
             return;
         }
 
         this.riftflux$deferredCloudRender = false;
-        this.renderCloudsCheck(this.mc.renderGlobal, partialTicks);
+        this.riftflux$renderCloudsWithoutMistDepth(this.mc.renderGlobal, partialTicks);
     }
 
     @Inject(
@@ -118,18 +143,51 @@ public abstract class MixinEntityRenderer_CloudRendering {
             long finishTimeNano,
             CallbackInfo ci
     ) {
-        if (!this.riftflux$deferredCloudRender || IsometricPhotoModeController.instance().isActive()) {
-            return;
+        if (!IsometricPhotoModeController.instance().isActive()) {
+            // Rain is the only deferred pass that belongs after RenderWorldLast. The
+            // mist wall is emitted by that event and must remain the final sky/cloud mask.
+            this.riftflux$renderDeferredRainAfterMist(partialTicks);
         }
-
-        // Only the Mist path needs clouds after RenderWorldLast. The before-dispatch hook
-        // leaves this flag set while Mist is active; all normal lower-cloud rendering keeps
-        // vanilla's original order.
-        if (!MistRenderer.shouldDeferCloudsUntilAfterMist()) {
-            return;
-        }
-
-        this.riftflux$deferredCloudRender = false;
-        this.renderCloudsCheck(this.mc.renderGlobal, partialTicks);
     }
+
+    @Unique
+    private void riftflux$renderDeferredRainAfterMist(float partialTicks) {
+        if (!this.riftflux$deferredRainRender) {
+            return;
+        }
+        this.riftflux$deferredRainRender = false;
+
+        // Recreate the vanilla weather state at its original call site. setupFog is
+        // deliberately called here so the deferred quads use Mist's radial fog, then
+        // restore the post-world state expected by the hand/HUD pass.
+        MistRenderer.applyFog(this.mc.theWorld, (net.minecraft.entity.EntityLivingBase) this.mc.renderViewEntity,
+                partialTicks);
+        GL11.glDepthMask(false);
+        GL11.glEnable(GL11.GL_CULL_FACE);
+        this.renderRainSnow(partialTicks);
+        GL11.glDepthMask(true);
+        GL11.glDisable(GL11.GL_BLEND);
+        GL11.glEnable(GL11.GL_CULL_FACE);
+        OpenGlHelper.glBlendFunc(770, 771, 1, 0);
+        GL11.glAlphaFunc(GL11.GL_GREATER, 0.1F);
+        GL11.glDisable(GL11.GL_FOG);
+        MistRenderer.finishDeferredWeatherRender();
+    }
+
+    @Unique
+    private void riftflux$renderCloudsWithoutMistDepth(
+            RenderGlobal renderGlobal,
+            float partialTicks
+    ) {
+        boolean previousDepthMask = GL11.glGetBoolean(GL11.GL_DEPTH_WRITEMASK);
+        if (MistRenderer.shouldDisableCloudDepthWrites()) {
+            GL11.glDepthMask(false);
+        }
+        try {
+            this.renderCloudsCheck(renderGlobal, partialTicks);
+        } finally {
+            GL11.glDepthMask(previousDepthMask);
+        }
+    }
+
 }

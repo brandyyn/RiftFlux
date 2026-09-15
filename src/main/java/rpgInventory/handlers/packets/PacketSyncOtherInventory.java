@@ -14,6 +14,7 @@
  */
 package rpgInventory.handlers.packets;
 
+import com.voidsrift.riftflux.net.ClientPacketScheduler;
 import cpw.mods.fml.common.FMLLog;
 import cpw.mods.fml.common.network.ByteBufUtils;
 import cpw.mods.fml.common.network.simpleimpl.IMessage;
@@ -62,22 +63,36 @@ implements IMessage {
     public static class HandlerSyncOtherInventory
     implements IMessageHandler<PacketSyncOtherInventory, IMessage> {
         public IMessage onMessage(PacketSyncOtherInventory message, MessageContext ctx) {
-            EntityPlayer other = (EntityPlayer)Minecraft.getMinecraft().theWorld.getEntityByID(message.otherUser);
-            if (other != null) {
-                PlayerRpgInventory rpg = PlayerRpgInventory.get(other);
-                if (rpg != null) {
-                    rpg.setBlocking(message.blocking);
-                    for (int i = 0; i < 7; ++i) {
-                        rpg.setInventorySlotContents(i, message.stack[i]);
-                    }
-                } else {
-                    FMLLog.getLogger().info("packet info. 'inventory' was null. dropping packet");
-                }
-            } else {
-                FMLLog.getLogger().info("packet info. 'other' was null. dropping packet");
+            final int otherUser = message.otherUser;
+            final boolean blocking = message.blocking;
+            final ItemStack[] stacks = new ItemStack[7];
+            for (int i = 0; i < stacks.length; ++i) {
+                stacks[i] = message.stack[i] == null ? null : message.stack[i].copy();
             }
+            ClientPacketScheduler.enqueue(new Runnable() {
+                @Override
+                public void run() {
+                    if (Minecraft.getMinecraft().theWorld == null) {
+                        return;
+                    }
+                    net.minecraft.entity.Entity entity = Minecraft.getMinecraft().theWorld.getEntityByID(otherUser);
+                    if (entity instanceof EntityPlayer) {
+                        EntityPlayer other = (EntityPlayer) entity;
+                        PlayerRpgInventory rpg = PlayerRpgInventory.get(other);
+                        if (rpg != null) {
+                            rpg.setBlocking(blocking);
+                            for (int i = 0; i < 7; ++i) {
+                                rpg.setInventorySlotContents(i, stacks[i]);
+                            }
+                        } else {
+                            FMLLog.getLogger().info("packet info. 'inventory' was null. dropping packet");
+                        }
+                    } else {
+                        FMLLog.getLogger().info("packet info. 'other' was null. dropping packet");
+                    }
+                }
+            });
             return null;
         }
     }
 }
-

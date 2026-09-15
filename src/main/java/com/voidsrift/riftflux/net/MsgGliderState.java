@@ -37,11 +37,18 @@ public class MsgGliderState implements IMessage {
             if (msg.name == null || msg.name.isEmpty()) {
                 return null;
             }
-            if (msg.gliding) {
-                GliderState.addGlidingPlayerName(msg.name, true);
-            } else {
-                GliderState.removeGlidingPlayerName(msg.name, true);
-            }
+            final boolean gliding = msg.gliding;
+            final String name = msg.name;
+            ClientPacketScheduler.enqueue(new Runnable() {
+                @Override
+                public void run() {
+                    if (gliding) {
+                        GliderState.addGlidingPlayerName(name, true);
+                    } else {
+                        GliderState.removeGlidingPlayerName(name, true);
+                    }
+                }
+            });
             return null;
         }
     }

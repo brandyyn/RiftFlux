@@ -3,8 +3,8 @@
   "defaults": {
     "model": "minecraft:half_slab",
     "textures": {
-      "bottom": "minecraft:blocks/log_acacia_top",
-      "top": "minecraft:blocks/log_acacia_top",
+      "bottom": "minecraft:blocks/log_acacia",
+      "top": "minecraft:blocks/log_acacia",
       "side": "minecraft:blocks/log_acacia"
     },
     "transform": "forge:default-block"

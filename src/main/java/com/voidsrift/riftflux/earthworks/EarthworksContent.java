@@ -205,8 +205,10 @@ public final class EarthworksContent {
         Block[] timbers = new Block[WOOD_VARIANTS.length];
         for (int i = 0; i < WOOD_VARIANTS.length; i++) {
             String name = i == 0 ? "block_timber" : "block_timber_" + WOOD_VARIANTS[i];
+            String timberTopIcon = icon("interior_" + (i == 5 ? "dark_oak" : WOOD_VARIANTS[i]));
             timbers[i] = registerBlock(name, new EarthworksBlockTypes.RotatedBlock(
                     name, Material.wood, 2.0F, 3.33F, Block.soundTypeWood,
+                    timberTopIcon, timberTopIcon,
                     vanillaTimberLog(i), vanillaTimberLogMetadata(i)));
         }
 

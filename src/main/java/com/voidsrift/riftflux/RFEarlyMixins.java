@@ -7,6 +7,7 @@ import cpw.mods.fml.relauncher.IFMLLoadingPlugin;
 import net.minecraft.launchwrapper.Launch;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.tree.ClassNode;
+import org.objectweb.asm.tree.FieldNode;
 import org.objectweb.asm.tree.MethodNode;
 
 import java.io.File;
@@ -56,6 +57,8 @@ public class RFEarlyMixins implements IFMLLoadingPlugin, IEarlyMixinLoader {
             "com.ventooth.beddium.modules.TerrainRendering.render.SwanSongChunkRenderer";
     private static final String BEDDIUM_SIMPLE_CHUNK_BUILDER_MESHING_TASK =
             "com.ventooth.beddium.api.task.SimpleChunkBuilderMeshingTask";
+    private static final String CHROMATIFIXES_FABRICATOR_HANDLER_MIXIN =
+            "cc.unilock.chromatifixes.mixin.late.chromaticraft.client.FabricatorHandlerMixin";
     public RFEarlyMixins() {
         ModConfig.init(new File("config/riftflux.cfg"));
         removeAngelicaIncompatibleTweakerIfNeeded();
@@ -97,8 +100,16 @@ public class RFEarlyMixins implements IFMLLoadingPlugin, IEarlyMixinLoader {
                 mixins.add("early.skinport.MixinAngelicaModelPartBatcher_SkinPortBackfaces");
             }
         }
+        if (ModConfig.enableLocalLooksModule
+                && cpw.mods.fml.relauncher.FMLLaunchHandler.side() == cpw.mods.fml.relauncher.Side.CLIENT) {
+            mixins.add("early.locallooks.MixinAbstractClientPlayer_LocalLooks");
+            if (hasClass("lain.mods.skinport.impl.forge.SkinPortModelPlayer")) {
+                mixins.add("early.locallooks.MixinSkinPortModelPlayer_LocalLooks");
+            }
+        }
         if (ModConfig.lowTpsTimerCompensationEnabled) {
             mixins.add("early.MixinEntityLivingBase_LowTpsTimers");
+            mixins.add("accessor.PotionEffectAccessor");
             mixins.add("early.MixinBlock_LowTpsBreakSpeed");
             mixins.add("early.MixinEntityAgeable_LowTpsTimers");
             mixins.add("early.MixinEntityItem_LowTpsTimers");
@@ -190,10 +201,6 @@ public class RFEarlyMixins implements IFMLLoadingPlugin, IEarlyMixinLoader {
         }
         if (ModConfig.woolRequireShears) {
             mixins.add("early.MixinBlock_WoolShearsOnly");
-        }
-        if (ModConfig.enableStackOverflowGuard) {
-            mixins.add("early.MixinCrashReportCategory_NoRecurse");
-            mixins.add("early.MixinWorld_GetBlockDepthLimit");
         }
         if (ModConfig.disableFalseCrashImprover) {
             mixins.add("early.MixinCrashReport_NoFalseCrashImprover");
@@ -370,7 +377,8 @@ public class RFEarlyMixins implements IFMLLoadingPlugin, IEarlyMixinLoader {
                 mixins.add("early.dragonapi.MixinEntityRenderingLoopEvent_FastPath");
             }
             if (hasClass("Reika.DragonAPI.Extras.ThrottleableEffectRenderer")
-                    && ModConfig.optimizeDragonAPIParticleRenderFastPaths) {
+                    && (ModConfig.optimizeDragonAPIParticleRenderFastPaths
+                    || ModConfig.limitDragonAPIParticleRenderDistance)) {
                 mixins.add("early.dragonapi.MixinThrottleableEffectRenderer_VanillaParticleLoop");
             }
             if (hasClass("Reika.ChromatiCraft.ChromaClientEventController")
@@ -378,14 +386,29 @@ public class RFEarlyMixins implements IFMLLoadingPlugin, IEarlyMixinLoader {
                 mixins.add("early.chromaticraft.MixinChromaClientEventController_OptimizeClientRenderHooks");
             }
         }
-        if (ModConfig.disableChromatiCraftItemFabricator
-                && hasClass("Reika.ChromatiCraft.Auxiliary.RecipeManagers.RecipesCastingTable")
+        if (hasClass("Reika.ChromatiCraft.Auxiliary.RecipeManagers.RecipesCastingTable")
                 && hasClass("Reika.ChromatiCraft.Auxiliary.RecipeManagers.CastingRecipes.Tiles.FabricatorRecipe")) {
-            mixins.add("early.chromaticraft.MixinRecipesCastingTable_DisableFabricatorRecipe");
+            if (ModConfig.disableChromatiCraftItemFabricator) {
+                mixins.add("early.chromaticraft.MixinRecipesCastingTable_DisableFabricatorRecipe");
+            }
             if (cpw.mods.fml.relauncher.FMLLaunchHandler.side() == cpw.mods.fml.relauncher.Side.CLIENT
                     && hasClass("codechicken.nei.api.API")
-                    && hasClass("Reika.ChromatiCraft.ModInterface.NEI.NEIChromaConfig")) {
-                mixins.add("early.chromaticraft.MixinNEIChromaConfig_DisableFabricatorHandler");
+                    && hasClass("Reika.ChromatiCraft.ModInterface.NEI.NEIChromaConfig")
+                    && hasClass("Reika.ChromatiCraft.ModInterface.NEI.FabricatorHandler")) {
+                // NEIChromaConfig eagerly constructs FabricatorHandler before a
+                // client player exists. Keep its constructor safe on every
+                // config setting; the registration redirect below still
+                // controls whether the handler is exposed to NEI.
+                // ChromatiFixes replaces loadTransferRects() with a safe
+                // implementation of its own. Applying both mixins makes the
+                // redirect target disappear and turns an optional compatibility
+                // optimization into a fatal client startup error.
+                if (!hasClass(CHROMATIFIXES_FABRICATOR_HANDLER_MIXIN)) {
+                    mixins.add("early.chromaticraft.MixinFabricatorHandler_SafeTransferRects");
+                }
+                if (ModConfig.disableChromatiCraftItemFabricator) {
+                    mixins.add("early.chromaticraft.MixinNEIChromaConfig_DisableFabricatorHandler");
+                }
             }
         }
         if (ModConfig.optimizeChromatiCraftCliffsChunkGeneration) {
@@ -573,6 +596,9 @@ public class RFEarlyMixins implements IFMLLoadingPlugin, IEarlyMixinLoader {
             }
             if (ModConfig.directionalCrossedPlantRenderingByPlacement) {
                 mixins.add("early.MixinRenderBlocks_DirectionalCrossedPlants");
+            }
+            if (ModConfig.enableVortexGearModule) {
+                mixins.add("early.vortex.MixinRenderBlocks_MoonlightVoidLotusGlow");
             }
             if (ModConfig.allowSugarcaneInWater || ModConfig.fixGeoStrataCrystalSpikeWaterlogging
                     || ModConfig.enableGravestoneModule && ModConfig.waterlogGravestones) {
@@ -846,10 +872,18 @@ public class RFEarlyMixins implements IFMLLoadingPlugin, IEarlyMixinLoader {
                 mixins.add("early.baubles.MixinContainerSatchels_BaublesSlots");
             }
             mixins.add("early.baubles.MixinEventHandlerEntity_BaublesInventoryRebind");
-            mixins.add("early.baubles.MixinPacketSyncBauble_BaublesInventoryRebind");
             mixins.add("early.baubles.MixinPlayerHandler_BaublesInventoryRebind");
             mixins.add("accessor.baubles.PacketSyncBaubleAccessor");
             if (cpw.mods.fml.relauncher.FMLLaunchHandler.side() == cpw.mods.fml.relauncher.Side.CLIENT) {
+                // Baubles Expanded 2.2.6 carried an initial-sync flag; newer
+                // releases removed it and use the ordinary slot packet for
+                // every update. Register only the accessor/mixin pair that
+                // matches the raw packet class on this installation.
+                if (hasField("baubles.common.network.PacketSyncBauble", "initial", "Z")) {
+                    mixins.add("early.baubles.MixinPacketSyncBauble_BaublesInventoryRebindLegacy");
+                } else {
+                    mixins.add("early.baubles.MixinPacketSyncBauble_BaublesInventoryRebind");
+                }
                 mixins.add("early.baubles.MixinGuiInventory_BaublesSlots");
                 mixins.add("early.baubles.MixinGuiContainerCreative_BaublesSlots");
                 mixins.add("early.baubles.MixinContainerCreative_BaublesSlots");
@@ -977,6 +1011,35 @@ public class RFEarlyMixins implements IFMLLoadingPlugin, IEarlyMixinLoader {
             }
         } catch (Throwable ignored) {
             // Optional renderer integration must not prevent the base client from loading.
+            return false;
+        }
+    }
+
+    private static boolean hasField(String className, String fieldName, String descriptor) {
+        if (className == null || fieldName == null || descriptor == null) {
+            return false;
+        }
+        try {
+            ClassLoader loader = RFEarlyMixins.class.getClassLoader();
+            String resourceName = className.replace('.', '/') + ".class";
+            InputStream stream = loader.getResourceAsStream(resourceName);
+            if (stream == null) {
+                return false;
+            }
+            try {
+                ClassNode classNode = new ClassNode();
+                new ClassReader(stream).accept(classNode,
+                        ClassReader.SKIP_CODE | ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
+                for (FieldNode field : classNode.fields) {
+                    if (fieldName.equals(field.name) && descriptor.equals(field.desc)) {
+                        return true;
+                    }
+                }
+                return false;
+            } finally {
+                stream.close();
+            }
+        } catch (Throwable ignored) {
             return false;
         }
     }

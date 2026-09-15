@@ -1,5 +1,7 @@
 package makamys.satchels;
 
+import com.voidsrift.riftflux.net.ClientPacketScheduler;
+import com.voidsrift.riftflux.net.ServerPacketScheduler;
 import cpw.mods.fml.common.network.ByteBufUtils;
 import cpw.mods.fml.common.network.simpleimpl.IMessage;
 import cpw.mods.fml.common.network.simpleimpl.IMessageHandler;
@@ -18,9 +20,21 @@ public class Packets {
     public static class HandlerOpenContainer implements IMessageHandler<MessageOpenContainer, IMessage> {
 
         @Override
-        public IMessage onMessage(MessageOpenContainer message, MessageContext ctx) {
-            EntityPlayer player = ctx.getServerHandler().playerEntity;
-            player.openGui(riftflux.instance, message.id, player.worldObj, (int)player.posX, (int)player.posY, (int)player.posZ);
+        public IMessage onMessage(final MessageOpenContainer message, MessageContext ctx) {
+            if (message == null || ctx == null || ctx.getServerHandler() == null) {
+                return null;
+            }
+            final EntityPlayer player = ctx.getServerHandler().playerEntity;
+            final int id = message.id;
+            ServerPacketScheduler.enqueue(new Runnable() {
+                @Override
+                public void run() {
+                    if (player != null) {
+                        player.openGui(riftflux.instance, id, player.worldObj,
+                                (int) player.posX, (int) player.posY, (int) player.posZ);
+                    }
+                }
+            });
             return null;
         }
         
@@ -52,9 +66,20 @@ public class Packets {
 
         @Override
         public IMessage onMessage(MessageSyncEquipment message, MessageContext ctx) {
-            EntityPlayer player = getClientPlayer();
-            EntityPropertiesSatchels satchelsProps = EntityPropertiesSatchels.fromPlayer(player);
-            satchelsProps.loadNBTData(message.tag);
+            final NBTTagCompound tag = message.tag == null
+                    ? null
+                    : (NBTTagCompound) message.tag.copy();
+            ClientPacketScheduler.enqueue(new Runnable() {
+                @Override
+                public void run() {
+                    EntityPlayer player = getClientPlayer();
+                    if (player == null || tag == null) {
+                        return;
+                    }
+                    EntityPropertiesSatchels satchelsProps = EntityPropertiesSatchels.fromPlayer(player);
+                    satchelsProps.loadNBTData(tag);
+                }
+            });
             return null;
         }
         
