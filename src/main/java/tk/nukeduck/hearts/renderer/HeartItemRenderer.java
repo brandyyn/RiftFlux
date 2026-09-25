@@ -1,5 +1,6 @@
 package tk.nukeduck.hearts.renderer;
 
+import com.voidsrift.riftflux.client.GlTextureStateCompat;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import net.minecraft.block.Block;
@@ -17,8 +18,11 @@ import net.minecraft.util.ResourceLocation;
 import net.minecraftforge.client.IItemRenderer;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL12;
+import org.lwjgl.opengl.GL13;
 import tk.nukeduck.hearts.HeartColorData;
+import tk.nukeduck.hearts.item.ItemHeartCrystal;
 import tk.nukeduck.hearts.item.ItemHeartLantern;
+import net.minecraft.client.renderer.entity.RenderItem;
 
 @SideOnly(Side.CLIENT)
 public final class HeartItemRenderer implements IItemRenderer {
@@ -26,10 +30,19 @@ public final class HeartItemRenderer implements IItemRenderer {
             new ResourceLocation("textures/misc/enchanted_item_glint.png");
     @Override
     public boolean handleRenderType(ItemStack stack, ItemRenderType type) {
-        return stack != null && (type == ItemRenderType.ENTITY
-                || type == ItemRenderType.EQUIPPED
+        // Heart Crystals and Heart Lanterns use vanilla RenderItem for ENTITY.
+        // That is the exact path used by dropped eggs, including centering and
+        // floor anchoring; the custom entity transform caused both to drift.
+        if (stack == null) {
+            return false;
+        }
+        if (type == ItemRenderType.ENTITY) {
+            return !(stack.getItem() instanceof ItemHeartCrystal)
+                    && !(stack.getItem() instanceof ItemHeartLantern);
+        }
+        return type == ItemRenderType.EQUIPPED
                 || type == ItemRenderType.EQUIPPED_FIRST_PERSON
-                || type == ItemRenderType.INVENTORY);
+                || type == ItemRenderType.INVENTORY;
     }
 
     @Override
@@ -66,15 +79,31 @@ public final class HeartItemRenderer implements IItemRenderer {
 
         int color = HeartColorData.getColor(stack);
         boolean tintHeartOnly = stack.getItem() instanceof ItemHeartLantern;
-        if (type == ItemRenderType.INVENTORY) {
-            GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
-            try {
+        IIcon bakedCrystalIcon = stack.getItem() instanceof ItemHeartCrystal
+                ? BakedHeartCrystalTextures.getBlockIcon(color) : null;
+        boolean bakedCrystal = bakedCrystalIcon != null;
+        int previousActiveTexture = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
+        int previousClientActiveTexture = GL11.glGetInteger(GL13.GL_CLIENT_ACTIVE_TEXTURE);
+        int previousActiveTextureBinding = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+        int previousMatrixMode = GL11.glGetInteger(GL11.GL_MATRIX_MODE);
+        GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
+        GlTextureStateCompat.activate(OpenGlHelper.defaultTexUnit);
+        GlTextureStateCompat.activateClient(OpenGlHelper.defaultTexUnit);
+        int previousDefaultTexture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+        boolean textureUtilStatePrepared = false;
+        try {
+            if (type == ItemRenderType.INVENTORY) {
                 GL11.glDisable(GL11.GL_LIGHTING);
                 GL11.glEnable(GL11.GL_ALPHA_TEST);
                 GL11.glAlphaFunc(GL11.GL_GREATER, 0.1F);
                 GL11.glEnable(GL11.GL_BLEND);
                 GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
-                if (color == HeartColorData.NO_TINT) {
+                if (bakedCrystal) {
+                    HeartTintRenderer.renderFlatIcon(
+                            textureManager, TextureMap.locationBlocksTexture, bakedCrystalIcon,
+                            0.0F, 0.0F, 16.0F, 16.0F
+                    );
+                } else if (color == HeartColorData.NO_TINT || stack.getItem() instanceof ItemHeartCrystal) {
                     HeartTintRenderer.renderFlatIcon(textureManager, itemTexture, icon, 0.0F, 0.0F, 16.0F, 16.0F);
                 } else {
                     HeartTintRenderer.renderTintedFlatIcon(
@@ -82,23 +111,38 @@ public final class HeartItemRenderer implements IItemRenderer {
                             tintHeartOnly
                     );
                 }
-            } finally {
-                GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
-                GL11.glPopAttrib();
+                return;
             }
-            return;
-        }
 
-        GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
-        TextureUtil.func_152777_a(false, false, 1.0F);
-        try {
+            TextureUtil.func_152777_a(false, false, 1.0F);
+            textureUtilStatePrepared = true;
             GL11.glEnable(GL12.GL_RESCALE_NORMAL);
             GL11.glEnable(GL11.GL_ALPHA_TEST);
             GL11.glAlphaFunc(GL11.GL_GREATER, 0.1F);
             GL11.glEnable(GL11.GL_BLEND);
             GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
             GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
-            if (color == HeartColorData.NO_TINT) {
+            if (RenderItem.renderInFrame) {
+                // Forge's custom-renderer branch supplies a 0.5 scale. Match
+                // vanilla RenderItem's 0.5128205 frame scale and transforms.
+                GL11.glScalef(1.025641F, 1.025641F, 1.025641F);
+                GL11.glTranslatef(0.0F, -0.05F, 0.0F);
+                GL11.glRotatef(180.0F, 0.0F, 1.0F, 0.0F);
+                GL11.glTranslatef(-0.5F, -0.25F, -0.0421875F);
+            }
+            if (bakedCrystal) {
+                textureManager.bindTexture(TextureMap.locationBlocksTexture);
+                ItemRenderer.renderItemIn2D(
+                        Tessellator.instance,
+                        bakedCrystalIcon.getMaxU(),
+                        bakedCrystalIcon.getMinV(),
+                        bakedCrystalIcon.getMinU(),
+                        bakedCrystalIcon.getMaxV(),
+                        bakedCrystalIcon.getIconWidth(),
+                        bakedCrystalIcon.getIconHeight(),
+                        0.0625F
+                );
+            } else if (color == HeartColorData.NO_TINT || stack.getItem() instanceof ItemHeartCrystal) {
                 textureManager.bindTexture(itemTexture);
                 ItemRenderer.renderItemIn2D(
                         Tessellator.instance,
@@ -116,16 +160,24 @@ public final class HeartItemRenderer implements IItemRenderer {
                 );
             }
             if (stack.hasEffect(0)) {
-                this.renderGlint(textureManager, 0.0F, 0.0F, 1.0F, 1.0F);
+                this.renderGlint(textureManager);
             }
         } finally {
-            TextureUtil.func_147945_b();
+            if (textureUtilStatePrepared) {
+                TextureUtil.func_147945_b();
+            }
             GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
             GL11.glPopAttrib();
+            GlTextureStateCompat.activate(OpenGlHelper.defaultTexUnit);
+            GlTextureStateCompat.restore(previousDefaultTexture);
+            GlTextureStateCompat.activate(previousActiveTexture);
+            GlTextureStateCompat.restore(previousActiveTextureBinding);
+            GlTextureStateCompat.activateClient(previousClientActiveTexture);
+            GL11.glMatrixMode(previousMatrixMode);
         }
     }
 
-    private void renderGlint(TextureManager textureManager, float minX, float minY, float maxX, float maxY) {
+    private void renderGlint(TextureManager textureManager) {
         GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
         GL11.glDepthFunc(GL11.GL_EQUAL);
         GL11.glDisable(GL11.GL_LIGHTING);
@@ -142,30 +194,31 @@ public final class HeartItemRenderer implements IItemRenderer {
         GL11.glScalef(0.125F, 0.125F, 0.125F);
         GL11.glTranslatef((float)(Minecraft.getSystemTime() % 3000L) / 3000.0F * 8.0F, 0.0F, 0.0F);
         GL11.glRotatef(-50.0F, 0.0F, 0.0F, 1.0F);
-        this.drawFullQuad(minX, minY, maxX, maxY);
+        this.renderGlintGeometry();
         GL11.glPopMatrix();
         GL11.glPushMatrix();
         GL11.glScalef(0.125F, 0.125F, 0.125F);
         GL11.glTranslatef((float)(-(Minecraft.getSystemTime() % 4873L)) / 4873.0F * 8.0F, 0.0F, 0.0F);
         GL11.glRotatef(10.0F, 0.0F, 0.0F, 1.0F);
-        this.drawFullQuad(minX, minY, maxX, maxY);
+        this.renderGlintGeometry();
         GL11.glPopMatrix();
         GL11.glMatrixMode(GL11.GL_MODELVIEW);
         GL11.glPopAttrib();
     }
 
-    private void drawFullQuad(float minX, float minY, float maxX, float maxY) {
-        GL11.glBegin(GL11.GL_QUADS);
-        GL11.glNormal3f(0.0F, 0.0F, 1.0F);
-        GL11.glTexCoord2f(0.0F, 1.0F);
-        GL11.glVertex3f(minX, minY, 0.0F);
-        GL11.glTexCoord2f(1.0F, 1.0F);
-        GL11.glVertex3f(maxX, minY, 0.0F);
-        GL11.glTexCoord2f(1.0F, 0.0F);
-        GL11.glVertex3f(maxX, maxY, 0.0F);
-        GL11.glTexCoord2f(0.0F, 0.0F);
-        GL11.glVertex3f(minX, maxY, 0.0F);
-        GL11.glEnd();
+    private void renderGlintGeometry() {
+        GL11.glMatrixMode(GL11.GL_MODELVIEW);
+        ItemRenderer.renderItemIn2D(
+                Tessellator.instance,
+                0.0F,
+                0.0F,
+                1.0F,
+                1.0F,
+                256,
+                256,
+                0.0625F
+        );
+        GL11.glMatrixMode(GL11.GL_TEXTURE);
     }
 
 }

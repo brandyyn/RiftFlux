@@ -10,6 +10,7 @@ import cpw.mods.fml.relauncher.Side;
 import gravestone.ModGraveStone;
 import gravestone.core.GSTabs;
 import gravestone.core.proxy.CommonProxy;
+import gravestone.particle.CandleParticleIcons;
 import net.minecraftforge.common.MinecraftForge;
 
 public final class GravestoneContent {
@@ -36,6 +37,9 @@ public final class GravestoneContent {
         preInited = true;
         module = new ModGraveStone();
         ModGraveStone.proxy = createProxy();
+        if (FMLCommonHandler.instance().getSide() == Side.CLIENT) {
+            CandleParticleIcons.bootstrap();
+        }
         module.preInit(event);
     }
 
@@ -46,7 +50,8 @@ public final class GravestoneContent {
         initialized = true;
         module.load(event);
         MinecraftForge.EVENT_BUS.register(new com.voidsrift.riftflux.pets.GhostPetEvents());
-    }
+        MinecraftForge.EVENT_BUS.register(new gravestone.core.event.CandleColorEvents());
+   }
 
     public static void postInit(FMLPostInitializationEvent event) {
         if (!isEnabled() || !initialized || postInited) {

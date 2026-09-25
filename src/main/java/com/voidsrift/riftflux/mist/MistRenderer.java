@@ -23,6 +23,7 @@ import net.minecraft.potion.Potion;
 import net.minecraft.util.MathHelper;
 import net.minecraftforge.client.event.RenderWorldLastEvent;
 import net.minecraftforge.event.world.WorldEvent;
+import net.minecraft.world.World;
 import net.geckominecraft.client.renderer.GlStateManager;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL12;
@@ -174,6 +175,16 @@ public final class MistRenderer implements IResourceManagerReloadListener {
         // the underwater sky and terrain use the same white mist as the dry-world pass.
         return appearance.depth > 4.0F || isWaterView(world, view, partialTicks)
                 ? appearance.density * fade : 0.0F;
+    }
+
+    /** True while this client world is inside an active mist event. */
+    public static boolean isMistActive(World world) {
+        Minecraft mc = Minecraft.getMinecraft();
+        if (!(world instanceof WorldClient) || mc == null || mc.theWorld != world
+                || !(mc.renderViewEntity instanceof EntityLivingBase)) {
+            return false;
+        }
+        return active((WorldClient) world, (EntityLivingBase) mc.renderViewEntity);
     }
 
     private static boolean isWaterView(WorldClient world, EntityLivingBase view, float partialTicks) {
@@ -367,14 +378,22 @@ public final class MistRenderer implements IResourceManagerReloadListener {
     }
 
     private static void setFixedFogColor() {
-        setFixedFogColor(1.0F);
+        setFixedFogColor(appearance.fog, 1.0F);
     }
 
     private static void setFixedFogColor(float alpha) {
+        setFixedFogColor(appearance.fog, alpha);
+    }
+
+    private static void setFixedFogColor(net.minecraft.util.Vec3 color) {
+        setFixedFogColor(color, 1.0F);
+    }
+
+    private static void setFixedFogColor(net.minecraft.util.Vec3 color, float alpha) {
         FOG_COLOR_BUFFER.clear();
-        FOG_COLOR_BUFFER.put((float) appearance.fog.xCoord)
-                .put((float) appearance.fog.yCoord)
-                .put((float) appearance.fog.zCoord)
+        FOG_COLOR_BUFFER.put((float) color.xCoord)
+                .put((float) color.yCoord)
+                .put((float) color.zCoord)
                 .put(alpha)
                 .flip();
         FogStateCompat.fog(GL11.GL_FOG_COLOR, FOG_COLOR_BUFFER);
@@ -607,6 +626,25 @@ public final class MistRenderer implements IResourceManagerReloadListener {
         return appearance.depth > 0.0F;
     }
 
+    /**
+     * RiftFlux's mist renderer owns the world-last volume pass. Keep the existing cloud
+     * renderer enabled, but let its draw happen after that volume while the event is active.
+     * This matches the original Misty World ordering: fog volume first, cloud geometry second,
+     * with the cloud draw using the same fog state.
+     */
+    public static boolean shouldDeferCloudsUntilAfterMist() {
+        Minecraft mc = Minecraft.getMinecraft();
+        if (mc == null || mc.theWorld == null
+                || !(mc.renderViewEntity instanceof EntityLivingBase)) {
+            return false;
+        }
+        EntityLivingBase view = (EntityLivingBase) mc.renderViewEntity;
+        // Keep the pass deferred for the whole fade, including fade-out. Switching
+        // back to vanilla ordering while the volume is still visible exposes the
+        // cloud layer through the fading mist and recreates the horizon seam.
+        return active(mc.theWorld, view);
+    }
+
     private static boolean shouldSuppressMistHorizon(Minecraft mc) {
         if (mc == null || mc.theWorld == null
                 || !(mc.renderViewEntity instanceof EntityLivingBase)) {
@@ -618,6 +656,12 @@ public final class MistRenderer implements IResourceManagerReloadListener {
     /** Draw the same solid, fixed-function fog wall used by Misty World's sky renderer. */
     public static void renderSkyFogWall(float suppliedPartialTicks) {
         renderFogWall(suppliedPartialTicks);
+    }
+
+    /** Render the pinned sky mask after the real cloud renderer has completed. */
+    public static void renderSkyFogWallAndTransition(float suppliedPartialTicks) {
+        renderFogWall(suppliedPartialTicks);
+        renderTopTransitionCover();
     }
 
     private static void renderFogWall(float suppliedPartialTicks) {
@@ -641,8 +685,8 @@ public final class MistRenderer implements IResourceManagerReloadListener {
         // Keep the wall present for the whole positional handoff. The screen cover handles
         // the transition's opacity, while this pinned wall must still mask the lower sky in
         // the first four blocks below the ceiling; skipping that band creates a visible gap
-        // while descending through the top edge. Above the ceiling, leave the vanilla sky
-        // untouched.
+        // while descending through the top edge. EntityRenderer draws clouds immediately
+        // before this callback, so the pinned edge masks their far-side layer.
         if (appearance.depth <= 0.0F) return;
         double eyeY = view.lastTickPosY + (view.posY - view.lastTickPosY) * partialTicks + view.getEyeHeight();
         // Sky rendering is camera-relative; pin this edge to the actual world ceiling so
@@ -865,10 +909,10 @@ public final class MistRenderer implements IResourceManagerReloadListener {
             GL11.glEnable(GL11.GL_DEPTH_TEST);
             GL11.glEnable(GL11.GL_ALPHA_TEST);
             GL11.glAlphaFunc(GL11.GL_GREATER,0);
-            // Keep the volume out of the depth buffer. It is a color/fog layer, not a
-            // solid shell; retaining only the terrain/water depth lets the deferred
-            // weather pass remain depth-correct instead of disappearing behind the ceiling.
-            GL11.glDepthMask(false);
+            // Match Misty World's volume pass: planes write their depth before the native
+            // cloud renderer runs. This gives clouds the same world ordering as the source
+            // renderer while the weather replay restores its own depth state afterward.
+            GL11.glDepthMask(true);
             GL14.glBlendFuncSeparate(GL11.GL_SRC_ALPHA,GL11.GL_ONE_MINUS_SRC_ALPHA,GL11.GL_ONE,GL11.GL_ZERO);
             for (int n=0;n<=PLANE_COUNT;n++) {
                 float layerOffset=-0.0035F+n*LAYER_RANGE;
@@ -891,11 +935,9 @@ public final class MistRenderer implements IResourceManagerReloadListener {
                     plane(radius,x,y,z,true);
                 }
             }
-            // Vanilla clouds are complete before RenderWorldLast. Draw the fixed
-            // world-pinned wall now so it occludes those clouds without changing
-            // the transition cover or GUI state.
-            renderFogWall(partialTicks);
-            renderTopTransitionCover();
+            // Clouds and the pinned sky mask are completed by EntityRenderer after this
+            // event. That preserves the normal/custom cloud renderer instead of reducing
+            // it to a direct flat RenderGlobal pass.
         } finally {
             // Match the original renderer's explicit cleanup. Attribute stacks alone do not
             // reliably restore GLSM-tracked color/alpha/fog state for later HUD rendering.

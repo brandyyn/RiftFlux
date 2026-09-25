@@ -169,9 +169,9 @@ public class GlobalConfig extends Config {
 				"If enabled, drops backpacks as block instead of spilling the items around.");
 		
 		// Cardboard box settings
-		new IntegerSetting(this, cardboardBoxRows, 1).setValidRange(1, 3).setComment(
+		new IntegerSetting(this, cardboardBoxRows, 2).setValidRange(1, 3).setComment(
 				"Number of rows in cardboard boxes. Valid values are 1 to 3.");
-		new IntegerSetting(this, cardboardBoxUses, 4).setValidRange(0, Integer.MAX_VALUE).setSynced().setComment(
+		new IntegerSetting(this, cardboardBoxUses, 64).setValidRange(0, Integer.MAX_VALUE).setSynced().setComment(
 				"Number of times cardboard boxes can be picked up with items before they break. Use 0 for infinite uses.");
 		new BooleanSetting(this, cardboardBoxShowContents, true).setComment(
 				"If disabled, doesn't show cardboard box contents in their tooltips.");

@@ -7,6 +7,7 @@ import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.projectile.EntityArrow;
 import net.minecraft.entity.projectile.EntityThrowable;
 import net.minecraft.util.DamageSource;
+import net.minecraft.util.EntityDamageSource;
 import net.minecraft.util.EntityDamageSourceIndirect;
 
 /** Shared, source-based ranged attack classification for RiftFlux combat bonuses. */
@@ -21,7 +22,28 @@ public final class RangedAttackHelper {
         Entity directSource = source.getSourceOfDamage();
         return source.isProjectile()
                 || directSource instanceof IProjectile
-                || source instanceof EntityDamageSourceIndirect && directSource != null && directSource != attacker;
+                || source instanceof EntityDamageSourceIndirect
+                && directSource != null
+                && directSource != attacker;
+    }
+
+    /** Classifies projectile/indirect damage without requiring a player attacker. */
+    public static boolean isRangedDamage(DamageSource source) {
+        if (source == null) {
+            return false;
+        }
+        Entity directSource = source.getSourceOfDamage();
+        return source.isProjectile()
+                || directSource instanceof IProjectile
+                || source instanceof EntityDamageSourceIndirect;
+    }
+
+    /** Classifies direct entity attacks while excluding projectiles and indirect sources. */
+    public static boolean isMeleeDamage(DamageSource source) {
+        return source instanceof EntityDamageSource
+                && !(source instanceof EntityDamageSourceIndirect)
+                && !isRangedDamage(source)
+                && source.getEntity() != null;
     }
 
     public static EntityPlayer getPlayerAttacker(DamageSource source) {

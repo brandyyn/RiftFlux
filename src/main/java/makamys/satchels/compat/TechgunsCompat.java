@@ -19,7 +19,7 @@ public class TechgunsCompat {
     
     /** Ensures Techguns is using TConstruct tabs. */
     public static void postInit() {
-        doCompat = ConfigSatchels.compatTechguns && Loader.isModLoaded("Techguns") && !Loader.isModLoaded("TConstruct");
+        doCompat = ConfigSatchels.compatTechguns && com.voidsrift.riftflux.util.ModPresence.isLoaded("Techguns") && !com.voidsrift.riftflux.util.ModPresence.isLoaded("TConstruct");
         if(doCompat) {
             try {
                 tgInventoryTabClass = Class.forName("techguns.plugins.tconstruct.TGInventoryTab");

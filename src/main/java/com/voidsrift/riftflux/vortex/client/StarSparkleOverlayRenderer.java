@@ -69,6 +69,7 @@ public final class StarSparkleOverlayRenderer {
         int previousClientActiveTexture = GL11.glGetInteger(GL13.GL_CLIENT_ACTIVE_TEXTURE);
         int previousTexture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
         GlTextureStateCompat.activate(OpenGlHelper.defaultTexUnit);
+        int previousDefaultTexture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
         GL11.glPushAttrib(GL11.GL_ENABLE_BIT
                 | GL11.GL_COLOR_BUFFER_BIT
                 | GL11.GL_DEPTH_BUFFER_BIT
@@ -89,20 +90,38 @@ public final class StarSparkleOverlayRenderer {
             renderer.renderIcon(x, y, overlayIcon, 16, 16);
         } finally {
             GL11.glPopAttrib();
+            GlTextureStateCompat.activate(OpenGlHelper.defaultTexUnit);
+            GlTextureStateCompat.restore(previousDefaultTexture);
             GlTextureStateCompat.activate(previousActiveTexture);
             GlTextureStateCompat.restore(previousTexture);
             GlTextureStateCompat.activateClient(previousClientActiveTexture);
         }
     }
 
+    public static void renderHeldOverlay(Tessellator tessellator, ItemStack stack) {
+        renderHeldOverlay(tessellator, 0, 0, 0.0625F, stack);
+    }
+
     public static void renderHeldOverlay(Tessellator tessellator, int width, int height, float thickness, ItemStack stack) {
         if (!hasOverlay(stack)) {
             return;
         }
+        IIcon baseIcon = stack.getIconIndex();
+        if (baseIcon == null) {
+            return;
+        }
+        width = baseIcon.getIconWidth();
+        height = baseIcon.getIconHeight();
         int previousActiveTexture = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
         int previousClientActiveTexture = GL11.glGetInteger(GL13.GL_CLIENT_ACTIVE_TEXTURE);
         int previousTexture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
         GlTextureStateCompat.activate(OpenGlHelper.defaultTexUnit);
+        int previousDefaultTexture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+        int previousMatrixMode = GL11.glGetInteger(GL11.GL_MATRIX_MODE);
+        GL11.glMatrixMode(GL11.GL_TEXTURE);
+        GL11.glPushMatrix();
+        GL11.glLoadIdentity();
+        GL11.glMatrixMode(previousMatrixMode);
         GL11.glPushAttrib(GL11.GL_ENABLE_BIT
                 | GL11.GL_COLOR_BUFFER_BIT
                 | GL11.GL_DEPTH_BUFFER_BIT
@@ -111,12 +130,11 @@ public final class StarSparkleOverlayRenderer {
         try {
             Minecraft.getMinecraft().getTextureManager().bindTexture(TextureMap.locationItemsTexture);
             GL11.glDisable(GL11.GL_LIGHTING);
-            GL11.glDisable(GL11.GL_DEPTH_TEST);
             GL11.glDisable(GL11.GL_ALPHA_TEST);
             GL11.glDisable(GL11.GL_BLEND);
+            GL11.glDepthMask(false);
             GL11.glColorMask(false, false, false, true);
             GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
-            IIcon baseIcon = stack.getIconIndex();
             ItemRenderer.renderItemIn2D(
                     tessellator,
                     baseIcon.getMinU(),
@@ -130,7 +148,6 @@ public final class StarSparkleOverlayRenderer {
             GL11.glColorMask(true, true, true, false);
             GL11.glEnable(GL11.GL_BLEND);
             GL11.glBlendFunc(GL11.GL_DST_ALPHA, GL11.GL_ONE);
-            GL11.glDepthMask(false);
             ItemRenderer.renderItemIn2D(
                     tessellator,
                     overlayIcon.getMinU(),
@@ -143,6 +160,11 @@ public final class StarSparkleOverlayRenderer {
             );
         } finally {
             GL11.glPopAttrib();
+            GL11.glMatrixMode(GL11.GL_TEXTURE);
+            GL11.glPopMatrix();
+            GL11.glMatrixMode(previousMatrixMode);
+            GlTextureStateCompat.activate(OpenGlHelper.defaultTexUnit);
+            GlTextureStateCompat.restore(previousDefaultTexture);
             GlTextureStateCompat.activate(previousActiveTexture);
             GlTextureStateCompat.restore(previousTexture);
             GlTextureStateCompat.activateClient(previousClientActiveTexture);

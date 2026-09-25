@@ -49,8 +49,7 @@ item.betterstorage.masterKey.name=Master-Schlüssel
 itemGroup.betterstorage=BetterStorage
 
 # Keys
-key.betterstorage.backpackOpen=[BetterStorage] Rucksack öffnen
-key.betterstorage.drinkingHelmet=[BetterStorage] Trinkhelm benutzen
+key.betterstorage.backpackOpen=Rucksack öffnen
 
 # Container materials
 material.betterstorage.iron=Eisen

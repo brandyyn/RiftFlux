@@ -2,10 +2,12 @@ package com.voidsrift.riftflux.client;
 
 import com.voidsrift.riftflux.Constants;
 import com.voidsrift.riftflux.ModConfig;
+import com.voidsrift.riftflux.client.GlTextureStateCompat;
 import com.voidsrift.riftflux.dualhotbar.DualHotbarConfig;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.ScaledResolution;
+import net.minecraft.client.renderer.OpenGlHelper;
 import net.minecraft.client.renderer.Tessellator;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
@@ -13,6 +15,7 @@ import net.minecraft.util.ResourceLocation;
 import net.minecraftforge.client.event.RenderGameOverlayEvent;
 import net.minecraftforge.common.MinecraftForge;
 import org.lwjgl.opengl.GL11;
+import org.lwjgl.opengl.GL13;
 
 public final class PickupStarHotbarHud {
 
@@ -56,10 +59,14 @@ public final class PickupStarHotbarHud {
         final int baseY = sh - 16 - 3;
         final int offset = 20;
 
-        mc.getTextureManager().bindTexture(TEX);
-
+        int previousActiveTexture = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
+        int previousClientActiveTexture = GL11.glGetInteger(GL13.GL_CLIENT_ACTIVE_TEXTURE);
+        int previousActiveTextureBinding = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+        GlTextureStateCompat.activate(OpenGlHelper.defaultTexUnit);
+        int previousDefaultTextureBinding = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
         GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
         try {
+            mc.getTextureManager().bindTexture(TEX);
             GL11.glDisable(GL11.GL_LIGHTING);
             GL11.glDisable(GL11.GL_DEPTH_TEST);
             GL11.glEnable(GL11.GL_TEXTURE_2D);
@@ -94,6 +101,11 @@ public final class PickupStarHotbarHud {
         } finally {
             GL11.glColor4f(1F, 1F, 1F, 1F);
             GL11.glPopAttrib();
+            GlTextureStateCompat.activate(OpenGlHelper.defaultTexUnit);
+            GlTextureStateCompat.restore(previousDefaultTextureBinding);
+            GlTextureStateCompat.activate(previousActiveTexture);
+            GlTextureStateCompat.restore(previousActiveTextureBinding);
+            GlTextureStateCompat.activateClient(previousClientActiveTexture);
         }
     }
 

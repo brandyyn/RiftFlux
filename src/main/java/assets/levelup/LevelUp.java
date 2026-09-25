@@ -122,7 +122,7 @@ public final class LevelUp {
         List<String> blackList = Arrays.asList(ModConfig.levelUpFarmingBlacklist);
         FMLEventHandler.INSTANCE.addCropsToBlackList(blackList);
         if (config.hasChanged()) {
-            config.save();
+            ModConfig.saveConfig();
         }
         if (talismanEnabled) {
             towItems = new Reference2IntOpenHashMap<Item>();
@@ -292,7 +292,7 @@ public final class LevelUp {
             for (int i = 0; i < values.length; ++i) {
                 this.clientProperties[i].set(values[i]);
             }
-            config.save();
+            ModConfig.saveConfig();
         }
     }
 

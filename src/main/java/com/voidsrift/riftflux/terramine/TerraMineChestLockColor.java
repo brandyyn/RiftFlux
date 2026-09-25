@@ -36,7 +36,7 @@ public final class TerraMineChestLockColor {
     }
 
     public static int clampTier(int tier) {
-        return tier < 0 || tier > 4 ? 0 : tier;
+        return TerraMineChestLockInfo.clampTier(tier);
     }
 
     public static void reset() {

@@ -4,14 +4,20 @@ import com.voidsrift.riftflux.ModConfig;
 import com.voidsrift.riftflux.chatbubbles.ChatBubbleColorManager;
 import com.voidsrift.riftflux.net.MsgSetChatBubblesConfig;
 import com.voidsrift.riftflux.net.RFNetwork;
+import com.voidsrift.riftflux.mist.CelestialSpawnEvents;
+import com.voidsrift.riftflux.server.CelestialFogEventServerEvents;
 import net.minecraft.command.CommandBase;
+import net.minecraft.command.CommandException;
 import net.minecraft.command.ICommandSender;
 import net.minecraft.command.WrongUsageException;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.util.ChatComponentText;
+import net.minecraft.world.World;
+import net.nmccoy.legendgear.entity.EntityFallingStar;
 
 import java.util.Arrays;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
@@ -23,6 +29,21 @@ public class CommandRiftFlux extends CommandBase {
         CHAT_BUBBLE_SIZE
     }
 
+    /** A command target; celestial texture identities are distinct events. */
+    private static final class EventTarget {
+        private final CelestialFogEventServerEvents.ManualEvent event;
+        private final String texture;
+
+        private EventTarget(CelestialFogEventServerEvents.ManualEvent event, String texture) {
+            this.event = event;
+            this.texture = texture;
+        }
+
+        private boolean hasTexture() {
+            return texture != null;
+        }
+    }
+
     private static final String[] ROOT_COMPLETIONS = new String[]{
             "chatbubble",
             "chatbubblestext",
@@ -31,7 +52,11 @@ public class CommandRiftFlux extends CommandBase {
             "chatbubbles",
             "chatbubbleconfig",
             "chatbubblephoto",
-            "cbp"
+            "cbp",
+            "event",
+            "fallingstar",
+            "summonfallingstar",
+            "help"
     };
     private static final String[] CHAT_BUBBLE_DIRECT_COMPLETIONS = new String[]{
             "gold",
@@ -126,6 +151,26 @@ public class CommandRiftFlux extends CommandBase {
             "lifetime",
             "linelength"
     };
+    private static final String[] EVENT_COMPLETIONS = new String[]{
+            "fog",
+            "day_fog",
+            "night_fog",
+            "weather_fog",
+            "mist",
+            "day_mist",
+            "night_mist",
+            "sun",
+            "moon",
+            "starshower",
+            "clear"
+    };
+    private static final String[] EVENT_STATE_COMPLETIONS = new String[]{
+            "toggle",
+            "on",
+            "off",
+            "clear"
+    };
+    private static final String EVENT_USAGE = "/riftflux event <fog|day_fog|night_fog|weather_fog|mist|day_mist|night_mist|starshower|sun[:name|texture]|moon[:name|texture]|<configured celestial name>|clear> [name|texture] [on|off|toggle|clear]";
 
     private final String commandName;
     private final Mode mode;
@@ -174,7 +219,7 @@ public class CommandRiftFlux extends CommandBase {
         if (mode == Mode.CHAT_BUBBLE_SIZE) {
             return "/chatbubblesize <" + ModConfig.CHAT_BUBBLES_TEXT_SCALE_MIN + "-" + ModConfig.CHAT_BUBBLES_TEXT_SCALE_MAX + ">";
         }
-        return "/riftflux <chatbubble|chatbubblestext|chatbubblesize|chatbubbles|chatbubblephoto> ...";
+        return "/riftflux <help|chatbubble|chatbubblestext|chatbubblesize|chatbubbles|chatbubblephoto|event|fallingstar> ...";
     }
 
     @Override
@@ -223,6 +268,9 @@ public class CommandRiftFlux extends CommandBase {
         if (isChatBubblePhotoSubCommand(subCommand)) {
             return completeChatBubblePhoto(args, 1);
         }
+        if (isEventSubCommand(subCommand)) {
+            return completeEvent(args, 1);
+        }
         return null;
     }
 
@@ -232,11 +280,16 @@ public class CommandRiftFlux extends CommandBase {
     }
 
     private static void processRootCommand(ICommandSender sender, String[] args) {
-        if (args == null || args.length < 1) {
-            throw new WrongUsageException("/riftflux <chatbubble|chatbubblestext|chatbubblesize|chatbubbles|chatbubblephoto> ...");
+        if (args == null || args.length == 0) {
+            RiftFluxCommandHelp.send(sender);
+            return;
         }
 
         String subCommand = args[0];
+        if ("help".equalsIgnoreCase(subCommand) || "?".equals(subCommand)) {
+            RiftFluxCommandHelp.send(sender);
+            return;
+        }
         String[] remaining = dropFirst(args);
         if (isChatBubbleSubCommand(subCommand)) {
             processChatBubbleCommand(sender, remaining, "/riftflux chatbubble <color|auto>");
@@ -248,8 +301,118 @@ public class CommandRiftFlux extends CommandBase {
             processChatBubbleConfigCommand(sender, remaining, "/riftflux chatbubbles <setting> <value>");
         } else if (isChatBubblePhotoSubCommand(subCommand)) {
             processChatBubblePhotoCommand(sender, remaining, "/riftflux chatbubblephoto <true|false>");
+        } else if (isEventSubCommand(subCommand)) {
+            processEventCommand(sender, remaining, EVENT_USAGE);
+        } else if (isFallingStarSubCommand(subCommand)) {
+            processFallingStarCommand(sender, remaining);
         } else {
-            throw new WrongUsageException("/riftflux <chatbubble|chatbubblestext|chatbubblesize|chatbubbles|chatbubblephoto> ...");
+            throw new WrongUsageException("/riftflux <help|chatbubble|chatbubblestext|chatbubblesize|chatbubbles|chatbubblephoto|event|fallingstar> ...");
+        }
+    }
+
+    private static void processFallingStarCommand(ICommandSender sender, String[] args) {
+        if (!sender.canCommandSenderUseCommand(2, "riftflux")) {
+            throw new CommandException("commands.generic.permission");
+        }
+        if (args != null && args.length != 0) {
+            throw new WrongUsageException("/riftflux fallingstar");
+        }
+        if (!ModConfig.enableLegendGearModule) {
+            sender.addChatMessage(new ChatComponentText("LegendGear is disabled in the RiftFlux config."));
+            return;
+        }
+        if (!(sender instanceof EntityPlayer)) {
+            sender.addChatMessage(new ChatComponentText("Only players can summon a falling star."));
+            return;
+        }
+
+        EntityPlayer player = (EntityPlayer) sender;
+        EntityFallingStar star = new EntityFallingStar(player);
+        if (player.worldObj.spawnEntityInWorld(star)) {
+            sender.addChatMessage(new ChatComponentText("Summoned a LegendGear falling star."));
+        }
+    }
+
+    private static void processEventCommand(ICommandSender sender, String[] args, String usage) {
+        if (!sender.canCommandSenderUseCommand(2, "riftflux")) {
+            throw new CommandException("commands.generic.permission");
+        }
+        if (args == null || args.length < 1 || args.length > 3 || args[0] == null) {
+            throw new WrongUsageException(usage);
+        }
+
+        String eventName = args[0].trim();
+        if (eventName.isEmpty()) {
+            throw new WrongUsageException(usage);
+        }
+        if ("clear".equalsIgnoreCase(eventName) && args.length == 1) {
+            World clearWorld = sender.getEntityWorld();
+            if (clearWorld == null || clearWorld.provider == null || clearWorld.isRemote) {
+                sender.addChatMessage(new ChatComponentText("RiftFlux event overrides can only be changed on the server."));
+                return;
+            }
+            CelestialFogEventServerEvents.clearEventOverrides(clearWorld);
+            sender.addChatMessage(new ChatComponentText("RiftFlux celestial event overrides cleared."));
+            return;
+        }
+
+        EventTarget target = resolveEvent(eventName);
+        int stateIndex = 1;
+        if (target != null && !target.hasTexture()
+                && (target.event == CelestialFogEventServerEvents.ManualEvent.SUN
+                || target.event == CelestialFogEventServerEvents.ManualEvent.MOON)
+                && args.length >= 2 && !isEventState(args[1])) {
+            target = resolveEvent(eventName + ":" + args[1]);
+            stateIndex = 2;
+        }
+        if (target == null || (args.length > stateIndex + 1)) {
+            throw new WrongUsageException(usage);
+        }
+
+        boolean toggle = true;
+        boolean active = false;
+        boolean clear = false;
+        if (args.length > stateIndex) {
+            String state = args[stateIndex] == null ? "" : args[stateIndex].trim();
+            if ("on".equalsIgnoreCase(state) || "true".equalsIgnoreCase(state)) {
+                active = true;
+                toggle = false;
+            } else if ("off".equalsIgnoreCase(state) || "false".equalsIgnoreCase(state)) {
+                active = false;
+                toggle = false;
+            } else if ("clear".equalsIgnoreCase(state)) {
+                clear = true;
+                toggle = false;
+            } else if (!"toggle".equalsIgnoreCase(state)) {
+                throw new WrongUsageException(usage);
+            }
+        }
+
+        World world = sender.getEntityWorld();
+        if (world == null || world.provider == null || world.isRemote) {
+            sender.addChatMessage(new ChatComponentText("RiftFlux events can only be changed on the server."));
+            return;
+        }
+
+        if (clear) {
+            if (target.hasTexture()) {
+                CelestialFogEventServerEvents.clearEventTextureOverride(world, target.event == CelestialFogEventServerEvents.ManualEvent.SUN);
+            } else {
+                CelestialFogEventServerEvents.clearEventOverride(world, target.event);
+            }
+            sender.addChatMessage(new ChatComponentText("RiftFlux " + eventName + " event override cleared."));
+        } else if (toggle) {
+            active = target.hasTexture()
+                    ? CelestialFogEventServerEvents.toggleEventTexture(world, target.event == CelestialFogEventServerEvents.ManualEvent.SUN, target.texture)
+                    : CelestialFogEventServerEvents.toggleEvent(world, target.event);
+            sender.addChatMessage(new ChatComponentText("RiftFlux " + eventName + " event " + (active ? "enabled" : "disabled") + "."));
+        } else {
+            if (target.hasTexture()) {
+                CelestialFogEventServerEvents.setEventTextureOverride(world, target.event == CelestialFogEventServerEvents.ManualEvent.SUN, target.texture, active);
+            } else {
+                CelestialFogEventServerEvents.setEventOverride(world, target.event, active);
+            }
+            sender.addChatMessage(new ChatComponentText("RiftFlux " + eventName + " event " + (active ? "enabled" : "disabled") + "."));
         }
     }
 
@@ -500,6 +663,165 @@ public class CommandRiftFlux extends CommandBase {
         return null;
     }
 
+    private static List completeEvent(String[] args, int offset) {
+        int remaining = args.length - offset;
+        if (remaining == 1) {
+            return getListOfStringsMatchingLastWord(args, getEventCompletions());
+        }
+        EventTarget target = resolveEvent(args[offset]);
+        if (remaining == 2 && target != null
+                && !target.hasTexture()
+                && (target.event == CelestialFogEventServerEvents.ManualEvent.SUN
+                || target.event == CelestialFogEventServerEvents.ManualEvent.MOON)) {
+            String[] textures = target.event == CelestialFogEventServerEvents.ManualEvent.SUN
+                    ? CelestialSpawnEvents.getConfiguredSunEventTextures()
+                    : CelestialSpawnEvents.getConfiguredMoonEventTextures();
+            String[] names = target.event == CelestialFogEventServerEvents.ManualEvent.SUN
+                    ? CelestialSpawnEvents.getConfiguredSunEventNames()
+                    : CelestialSpawnEvents.getConfiguredMoonEventNames();
+            ArrayList<String> choices = new ArrayList<String>(Arrays.asList(textures));
+            choices.addAll(Arrays.asList(names));
+            choices.addAll(Arrays.asList(EVENT_STATE_COMPLETIONS));
+            return getListOfStringsMatchingLastWord(args, choices.toArray(new String[choices.size()]));
+        }
+        if (remaining == 2 && target != null) {
+            return getListOfStringsMatchingLastWord(args, EVENT_STATE_COMPLETIONS);
+        }
+        if (remaining == 3 && target != null && target.hasTexture()) {
+            return getListOfStringsMatchingLastWord(args, EVENT_STATE_COMPLETIONS);
+        }
+        if (remaining == 3 && target != null && !target.hasTexture()
+                && (target.event == CelestialFogEventServerEvents.ManualEvent.SUN
+                || target.event == CelestialFogEventServerEvents.ManualEvent.MOON)) {
+            return getListOfStringsMatchingLastWord(args, EVENT_STATE_COMPLETIONS);
+        }
+        return null;
+    }
+
+    private static String[] getEventCompletions() {
+        ArrayList<String> completions = new ArrayList<String>(Arrays.asList(EVENT_COMPLETIONS));
+        addTextureCompletions(completions, true);
+        addTextureCompletions(completions, false);
+        return completions.toArray(new String[completions.size()]);
+    }
+
+    private static void addTextureCompletions(ArrayList<String> completions, boolean sun) {
+        String[] textures = sun
+                ? CelestialSpawnEvents.getConfiguredSunEventTextures()
+                : CelestialSpawnEvents.getConfiguredMoonEventTextures();
+        String prefix = sun ? "sun:" : "moon:";
+        for (int i = 0; i < textures.length; i++) {
+            if (textures[i] == null || textures[i].trim().isEmpty()) {
+                continue;
+            }
+            completions.add(prefix + textures[i]);
+            completions.add((sun ? "sun_event:" : "moon_event:") + textures[i]);
+            completions.add((sun ? "sun_" : "moon_") + i);
+        }
+        String[] names = sun
+                ? CelestialSpawnEvents.getConfiguredSunEventNames()
+                : CelestialSpawnEvents.getConfiguredMoonEventNames();
+        for (String name : names) {
+            if (name != null && !name.trim().isEmpty()) {
+                completions.add(name);
+            }
+        }
+    }
+
+    private static boolean isEventState(String value) {
+        if (value == null) {
+            return false;
+        }
+        String state = value.trim();
+        return "on".equalsIgnoreCase(state) || "off".equalsIgnoreCase(state)
+                || "true".equalsIgnoreCase(state) || "false".equalsIgnoreCase(state)
+                || "toggle".equalsIgnoreCase(state) || "clear".equalsIgnoreCase(state);
+    }
+
+    private static EventTarget resolveEvent(String value) {
+        if (value == null) {
+            return null;
+        }
+        String raw = value.trim();
+        String event = raw.toLowerCase(Locale.ROOT);
+        int separator = event.indexOf(':');
+        if (separator > 0) {
+            String prefix = event.substring(0, separator);
+            String texture = raw.substring(separator + 1).trim();
+            if ("sun".equals(prefix) || "sun_event".equals(prefix) || "sunevent".equals(prefix)) {
+                String canonical = CelestialSpawnEvents.getSunEventTextureForName(texture);
+                if (canonical == null) {
+                    canonical = CelestialSpawnEvents.canonicalSunEventTexture(texture);
+                }
+                return canonical == null ? null : new EventTarget(CelestialFogEventServerEvents.ManualEvent.SUN, canonical);
+            }
+            if ("moon".equals(prefix) || "moon_event".equals(prefix) || "moonevent".equals(prefix)) {
+                String canonical = CelestialSpawnEvents.getMoonEventTextureForName(texture);
+                if (canonical == null) {
+                    canonical = CelestialSpawnEvents.canonicalMoonEventTexture(texture);
+                }
+                return canonical == null ? null : new EventTarget(CelestialFogEventServerEvents.ManualEvent.MOON, canonical);
+            }
+        }
+        if (event.startsWith("sun_") || event.startsWith("moon_")) {
+            boolean sun = event.startsWith("sun_");
+            String indexValue = event.substring(sun ? 4 : 5);
+            try {
+                int index = Integer.parseInt(indexValue);
+                String[] textures = sun
+                        ? CelestialSpawnEvents.getConfiguredSunEventTextures()
+                        : CelestialSpawnEvents.getConfiguredMoonEventTextures();
+                if (index >= 0 && index < textures.length && textures[index] != null && !textures[index].trim().isEmpty()) {
+                    return new EventTarget(sun
+                            ? CelestialFogEventServerEvents.ManualEvent.SUN
+                            : CelestialFogEventServerEvents.ManualEvent.MOON, textures[index]);
+                }
+            } catch (NumberFormatException ignored) {
+                // Fall through to ordinary event aliases.
+            }
+        }
+        String sunTexture = CelestialSpawnEvents.getSunEventTextureForName(raw);
+        if (sunTexture != null) {
+            return new EventTarget(CelestialFogEventServerEvents.ManualEvent.SUN, sunTexture);
+        }
+        String moonTexture = CelestialSpawnEvents.getMoonEventTextureForName(raw);
+        if (moonTexture != null) {
+            return new EventTarget(CelestialFogEventServerEvents.ManualEvent.MOON, moonTexture);
+        }
+        if ("fog".equals(event)) {
+            return new EventTarget(CelestialFogEventServerEvents.ManualEvent.FOG, null);
+        }
+        if ("day_fog".equals(event) || "dayfog".equals(event)) {
+            return new EventTarget(CelestialFogEventServerEvents.ManualEvent.DAY_FOG, null);
+        }
+        if ("night_fog".equals(event) || "nightfog".equals(event)) {
+            return new EventTarget(CelestialFogEventServerEvents.ManualEvent.NIGHT_FOG, null);
+        }
+        if ("weather_fog".equals(event) || "weatherfog".equals(event)) {
+            return new EventTarget(CelestialFogEventServerEvents.ManualEvent.WEATHER_FOG, null);
+        }
+        if ("mist".equals(event)) {
+            return new EventTarget(CelestialFogEventServerEvents.ManualEvent.MIST, null);
+        }
+        if ("day_mist".equals(event) || "daymist".equals(event)) {
+            return new EventTarget(CelestialFogEventServerEvents.ManualEvent.DAY_MIST, null);
+        }
+        if ("night_mist".equals(event) || "nightmist".equals(event)) {
+            return new EventTarget(CelestialFogEventServerEvents.ManualEvent.NIGHT_MIST, null);
+        }
+        if ("sun".equals(event) || "sun_event".equals(event) || "sunevent".equals(event)) {
+            return new EventTarget(CelestialFogEventServerEvents.ManualEvent.SUN, null);
+        }
+        if ("moon".equals(event) || "moon_event".equals(event) || "moonevent".equals(event)) {
+            return new EventTarget(CelestialFogEventServerEvents.ManualEvent.MOON, null);
+        }
+        if ("starshower".equals(event) || "star_shower".equals(event)
+                || "fallingstars".equals(event) || "falling_stars".equals(event)) {
+            return new EventTarget(CelestialFogEventServerEvents.ManualEvent.STAR_SHOWER, null);
+        }
+        return null;
+    }
+
     private static List completeConfigValue(String[] args, String setting) {
         String key = ModConfig.normalizeChatBubblesConfigKey(setting);
         if (key == null) {
@@ -550,6 +872,17 @@ public class CommandRiftFlux extends CommandBase {
     private static boolean isChatBubblePhotoSubCommand(String value) {
         return "chatbubblephoto".equalsIgnoreCase(value)
                 || "cbp".equalsIgnoreCase(value);
+    }
+
+    private static boolean isEventSubCommand(String value) {
+        return "event".equalsIgnoreCase(value)
+                || "events".equalsIgnoreCase(value);
+    }
+
+    private static boolean isFallingStarSubCommand(String value) {
+        return "fallingstar".equalsIgnoreCase(value)
+                || "summonfallingstar".equalsIgnoreCase(value)
+                || "summonstar".equalsIgnoreCase(value);
     }
 
     private static boolean isColorConfigKey(String value) {

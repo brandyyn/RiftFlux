@@ -15,9 +15,9 @@ public abstract class Addon {
 	private static final List<Addon> addons = new ArrayList<Addon>();
 	
 	public static void initialize() {
-		if (Loader.isModLoaded("Thaumcraft")) new ThaumcraftAddon();
-		if (Loader.isModLoaded("NotEnoughItems")) new NEIAddon();
-		if (Loader.isModLoaded("armourersWorkshop")) new AWAddon();
+		if (com.voidsrift.riftflux.util.ModPresence.isLoaded("Thaumcraft")) new ThaumcraftAddon();
+		if (com.voidsrift.riftflux.util.ModPresence.isLoaded("NotEnoughItems")) new NEIAddon();
+		if (com.voidsrift.riftflux.util.ModPresence.isLoaded("armourersWorkshop")) new AWAddon();
 	}
 	
 	public static void setupConfigsAll() {

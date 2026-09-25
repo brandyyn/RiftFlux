@@ -12,6 +12,7 @@ import net.minecraft.block.BlockSlab;
 import net.minecraft.block.BlockStairs;
 import net.minecraft.block.BlockWall;
 import net.minecraft.block.material.Material;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.IIconRegister;
 import net.minecraft.creativetab.CreativeTabs;
 import net.minecraft.entity.Entity;
@@ -36,19 +37,110 @@ public final class EarthworksBlockTypes {
     @SideOnly(Side.CLIENT)
     private static String vanillaLogTextureName(Block block, int metadata) {
         if (block == Blocks.log2) {
-            return "minecraft:log_" + ((metadata & 3) == 0 ? "acacia" : "dark_oak");
+            // 1.7.10's vanilla resource name predates the later
+            // "dark_oak" spelling; the log2 metadata-1 sprite is named
+            // "big_oak".
+            return "log_" + ((metadata & 3) == 0 ? "acacia" : "big_oak");
         }
 
         switch (metadata & 3) {
             case 1:
-                return "minecraft:log_spruce";
+                return "log_spruce";
             case 2:
-                return "minecraft:log_birch";
+                return "log_birch";
             case 3:
-                return "minecraft:log_jungle";
+                return "log_jungle";
             default:
-                return "minecraft:log_oak";
+                return "log_oak";
         }
+    }
+
+    /**
+     * Return the sprite currently stitched for the vanilla log side. Looking
+     * it up in the live block atlas is important here: a timber must use the
+     * same resource-pack sprite as an ordinary log after every resource
+     * reload, not a sprite object captured during block registration.
+     */
+    @SideOnly(Side.CLIENT)
+    private static IIcon stitchedVanillaLogSideIcon(Block block, int metadata) {
+        if (block == null) {
+            return null;
+        }
+
+        Minecraft minecraft = Minecraft.getMinecraft();
+        if (minecraft != null && minecraft.getTextureMapBlocks() != null) {
+            // Resolve the canonical vanilla sprite name first. The block icon
+            // object can belong to an earlier atlas stitch; the atlas lookup
+            // is what makes resource-pack log replacements visible here.
+            IIcon canonical = minecraft.getTextureMapBlocks().getAtlasSprite(
+                    vanillaLogTextureName(block, metadata));
+            if (isUsableIcon(canonical)) {
+                return canonical;
+            }
+        }
+
+        IIcon blockIcon = block.getIcon(2, metadata);
+        IIcon stitchedBlockIcon = stitchedIcon(blockIcon);
+        if (stitchedBlockIcon != null) {
+            // Ask the active atlas for the name owned by the real vanilla log
+            // block.  This preserves resource-pack, OptiFine, and Angelica
+            // remapping instead of guessing a namespace or retaining a stale
+            // sprite object from an earlier stitch.
+            return stitchedBlockIcon;
+        }
+        if (isUsableIcon(blockIcon)) {
+            return blockIcon;
+        }
+
+        minecraft = Minecraft.getMinecraft();
+        if (minecraft != null && minecraft.getTextureMapBlocks() != null) {
+            IIcon canonical = minecraft.getTextureMapBlocks().getAtlasSprite(
+                    vanillaLogTextureName(block, metadata));
+            if (isUsableIcon(canonical)) {
+                return canonical;
+            }
+        }
+        return blockIcon;
+    }
+
+    @SideOnly(Side.CLIENT)
+    private static IIcon stitchedIcon(IIcon registered) {
+        if (registered == null) {
+            return null;
+        }
+
+        Minecraft minecraft = Minecraft.getMinecraft();
+        if (minecraft != null && minecraft.getTextureMapBlocks() != null) {
+            String iconName = registered.getIconName();
+            if (iconName != null) {
+                IIcon stitched = minecraft.getTextureMapBlocks().getAtlasSprite(iconName);
+                if (isUsableIcon(stitched)) {
+                    return stitched;
+                }
+            }
+        }
+        return isUsableIcon(registered) ? registered : null;
+    }
+
+    @SideOnly(Side.CLIENT)
+    private static IIcon stitchedIconByName(String iconName) {
+        if (iconName == null) {
+            return null;
+        }
+
+        Minecraft minecraft = Minecraft.getMinecraft();
+        if (minecraft != null && minecraft.getTextureMapBlocks() != null) {
+            IIcon icon = minecraft.getTextureMapBlocks().getAtlasSprite(iconName);
+            if (isUsableIcon(icon)) {
+                return icon;
+            }
+        }
+        return null;
+    }
+
+    @SideOnly(Side.CLIENT)
+    private static boolean isUsableIcon(IIcon icon) {
+        return icon != null && !"missingno".equals(icon.getIconName());
     }
 
     public static class TexturedBlock extends Block {
@@ -252,10 +344,57 @@ public final class EarthworksBlockTypes {
     }
 
     public static class RotatedBlock extends BlockRotatedPillar {
+        // Rows of the original Earthworks interior sprite that are restored
+        // over the live log-side base.  Dark timber-line pixels stay on the
+        // live resource-pack log; the lighter original Earthworks pixels are
+        // rendered as the overlay.  Keep these masks tied to the shipped
+        // interior sprites instead of trying to read pixels from the atlas.
+        private static final int[] TIMBER_OVERLAY_OAK = {
+                0x7FFE, 0x7FFE, 0x7FFE, 0x7FFE,
+                0x7FFE, 0x7FFE, 0x7FFE, 0x7FFE,
+                0x7FFE, 0x7FFE, 0x7FFE, 0x7FFE,
+                0x7FFE, 0x7FFE, 0x7FFE, 0x7FFE
+        };
+        private static final int[] TIMBER_OVERLAY_SPRUCE = {
+                0x7FFE, 0x7FFE, 0x7FFE, 0x7FFE,
+                0x7FFE, 0x7FFE, 0x7FFE, 0x7FFE,
+                0x7FFE, 0x7FFE, 0x7FFE, 0x7FFE,
+                0x7FFE, 0x7FFE, 0x7FFE, 0x7FFE
+        };
+        private static final int[] TIMBER_OVERLAY_BIRCH = {
+                // Birch uses the same edge-only composite as the other
+                // timbers.  Its resource-pack bark stripes must not leak
+                // through the original Earthworks center panel.
+                0x7FFE, 0x7FFE, 0x7FFE, 0x7FFE,
+                0x7FFE, 0x7FFE, 0x7FFE, 0x7FFE,
+                0x7FFE, 0x7FFE, 0x7FFE, 0x7FFE,
+                0x7FFE, 0x7FFE, 0x7FFE, 0x7FFE
+        };
+        private static final int[] TIMBER_OVERLAY_JUNGLE = {
+                0x7FFE, 0x7FFE, 0x7FFE, 0x7FFE,
+                0x7FFE, 0x7FFE, 0x7FFE, 0x7FFE,
+                0x7FFE, 0x7FFE, 0x7FFE, 0x7FFE,
+                0x7FFE, 0x7FFE, 0x7FFE, 0x7FFE
+        };
+        private static final int[] TIMBER_OVERLAY_ACACIA = {
+                0xFFFF, 0xFFFF, 0xFFFE, 0x7FFF,
+                0xFFFE, 0xFFFE, 0x7FFE, 0xFFFE,
+                0xFFFF, 0xFFFF, 0xFFFF, 0xFFFE,
+                0x7FFE, 0x7FFE, 0xFFFE, 0xFFFF
+        };
+        private static final int[] TIMBER_OVERLAY_DARK_OAK = {
+                0x7FFE, 0x7FFE, 0x7FFE, 0x7FFE,
+                0x7FFE, 0x7FFE, 0x7FFE, 0x7FFE,
+                0x7FFE, 0x7FFE, 0x7FFE, 0x7FFE,
+                0x7FFE, 0x7FFE, 0x7FFE, 0x7FFE
+        };
+        private static final int[] TIMBER_OVERLAY_DEFAULT = TIMBER_OVERLAY_OAK;
+
         private final String sideIconName;
         private final String topIconName;
         private final Block liveTextureBlock;
         private final int liveTextureMetadata;
+        private final int[] timberOverlayMaskRows;
         private IIcon sideIcon;
         private IIcon topIcon;
         private IIcon liveSideIcon;
@@ -311,6 +450,7 @@ public final class EarthworksBlockTypes {
             this.topIconName = topIconName;
             this.liveTextureBlock = liveTextureBlock;
             this.liveTextureMetadata = liveTextureMetadata;
+            this.timberOverlayMaskRows = timberOverlayMaskRows(sideIconName);
             setBlockName("earthworks." + name);
             setHardness(hardness);
             setResistance(resistance);
@@ -324,6 +464,10 @@ public final class EarthworksBlockTypes {
             sideIcon = register.registerIcon(sideIconName);
             topIcon = register.registerIcon(topIconName);
             if (liveTextureBlock != null) {
+                // Register the vanilla sprite by its resource path instead
+                // of retaining an icon object borrowed from another block.
+                // This keeps the sprite in the active atlas and lets resource
+                // packs replace it exactly as they do ordinary logs.
                 String liveTextureName = vanillaLogTextureName(liveTextureBlock, liveTextureMetadata);
                 liveSideIcon = register.registerIcon(liveTextureName);
                 liveTopIcon = register.registerIcon(liveTextureName + "_top");
@@ -333,13 +477,19 @@ public final class EarthworksBlockTypes {
         @Override
         @SideOnly(Side.CLIENT)
         protected IIcon getSideIcon(int metadata) {
-            return sideIcon;
+            // Use live vanilla log side as complete base. Renderer restores
+            // lighter original Earthworks pixels as transparent overlay.
+            IIcon live = resolveLiveSideIcon();
+            return live != null ? live : sideIcon;
         }
 
         @Override
         @SideOnly(Side.CLIENT)
         protected IIcon getTopIcon(int metadata) {
-            return topIcon;
+            // Timber uses log side on every face. This keeps resource-pack
+            // edge texture visible on caps instead of forcing log top art.
+            IIcon live = resolveLiveSideIcon();
+            return live != null ? live : topIcon;
         }
 
         public float configuredHardness() {
@@ -357,12 +507,64 @@ public final class EarthworksBlockTypes {
 
         @SideOnly(Side.CLIENT)
         public IIcon getLiveSideIcon() {
-            return liveSideIcon;
+            return resolveLiveSideIcon();
         }
 
         @SideOnly(Side.CLIENT)
         public IIcon getLiveTopIcon() {
+            if (liveTextureBlock != null) {
+                IIcon live = liveTextureBlock.getIcon(1, liveTextureMetadata);
+                if (live != null) {
+                    return live;
+                }
+            }
             return liveTopIcon;
+        }
+
+        @SideOnly(Side.CLIENT)
+        public IIcon getTimberOverlayIcon() {
+            // Resolve original Earthworks sprite from active atlas after every
+            // resource reload. This sprite supplies only lighter mask pixels.
+            IIcon overlay = stitchedIconByName(sideIconName);
+            if (overlay == null) {
+                overlay = stitchedIcon(sideIcon);
+            }
+            return overlay != null ? overlay : sideIcon;
+        }
+
+        @SideOnly(Side.CLIENT)
+        public int getTimberOverlayMaskRow(int v) {
+            return timberOverlayMaskRows[v & 15];
+        }
+
+        private static int[] timberOverlayMaskRows(String iconName) {
+            if (iconName != null) {
+                if (iconName.endsWith("interior_spruce")) {
+                    return TIMBER_OVERLAY_SPRUCE;
+                }
+                if (iconName.endsWith("interior_birch")) {
+                    return TIMBER_OVERLAY_BIRCH;
+                }
+                if (iconName.endsWith("interior_jungle")) {
+                    return TIMBER_OVERLAY_JUNGLE;
+                }
+                if (iconName.endsWith("interior_acacia")) {
+                    return TIMBER_OVERLAY_ACACIA;
+                }
+                if (iconName.endsWith("interior_dark_oak")) {
+                    return TIMBER_OVERLAY_DARK_OAK;
+                }
+            }
+            return TIMBER_OVERLAY_DEFAULT;
+        }
+
+        @SideOnly(Side.CLIENT)
+        private IIcon resolveLiveSideIcon() {
+            IIcon live = stitchedVanillaLogSideIcon(liveTextureBlock, liveTextureMetadata);
+            if (live != null) {
+                return live;
+            }
+            return liveSideIcon;
         }
 
         /**
@@ -386,6 +588,8 @@ public final class EarthworksBlockTypes {
             switch (side) {
                 case 2:
                 case 3:
+                    // Side-click direction follows the face normal: north /
+                    // south uses the Z axis, matching the placed log.
                     return variant | 8;
                 case 4:
                 case 5:
@@ -417,7 +621,7 @@ public final class EarthworksBlockTypes {
                 int variant = metadata & 3;
                 int rotation = MathHelper.floor_double(
                         (double) (placer.rotationYaw * 4.0F / 360.0F) + 0.5D) & 3;
-                int axis = (rotation & 1) == 0 ? 8 : 4;
+                int axis = (rotation & 1) == 0 ? 4 : 8;
                 world.setBlockMetadataWithNotify(x, y, z, variant | axis, 2);
             }
         }
@@ -1169,6 +1373,7 @@ public final class EarthworksBlockTypes {
     public static class WallBlock extends BlockWall {
         private static final ThreadLocal<RenderPart> RENDER_PART = new ThreadLocal<RenderPart>();
 
+        private final String registeredName;
         private final Block modelBlock;
         private IIcon postSideIcon;
         private IIcon postTopIcon;
@@ -1183,9 +1388,12 @@ public final class EarthworksBlockTypes {
         private int timberLogMetadata = -1;
         private IIcon timberLogSideIcon;
         private IIcon timberLogTopIcon;
+        private IIcon timberCapOverlayIcon;
+        private String timberCapOverlayName;
 
         public WallBlock(String name, Block modelBlock) {
             super(modelBlock);
+            this.registeredName = name;
             this.modelBlock = modelBlock;
             setBlockName("earthworks." + name);
             setHardness(configuredHardness(modelBlock));
@@ -1197,25 +1405,31 @@ public final class EarthworksBlockTypes {
         @Override
         @SideOnly(Side.CLIENT)
         public void registerBlockIcons(IIconRegister register) {
-            if (this.getUnlocalizedName().endsWith("wall_timber")
-                    || this.getUnlocalizedName().contains(".wall_timber_")) {
-                String name = this.getUnlocalizedName();
-                String variant = name.endsWith("wall_timber")
+            // Use the registration name rather than parsing the localized
+            // block name.  The latter is not a stable identifier while the
+            // client atlas is being rebuilt, and a missed match drops the
+            // original wall cap overlay entirely.
+            if (registeredName.equals("wall_timber")
+                    || registeredName.startsWith("wall_timber_")) {
+                String variant = registeredName.equals("wall_timber")
                         ? "oak"
-                        : name.substring(name.lastIndexOf("wall_timber_") + "wall_timber_".length());
+                        : registeredName.substring("wall_timber_".length());
                 this.timberLogBlock = timberLogBlock(variant);
                 this.timberLogMetadata = timberLogMetadata(variant);
-                // Keep Earthworks' cap/connection artwork as the base. The
-                // renderer adds the live log texture only over the cap edge,
-                // so a resource pack controls that wood grain too.
+                // Register the vanilla log path directly. The texture atlas
+                // then resolves the active resource-pack sprite normally.
                 String liveTextureName = vanillaLogTextureName(timberLogBlock, timberLogMetadata);
                 IIcon side = register.registerIcon(liveTextureName);
                 this.timberLogSideIcon = side;
                 this.timberLogTopIcon = register.registerIcon(liveTextureName + "_top");
                 String textureVariant = "dark_oak".equals(variant) ? "big_oak" : variant;
-                IIcon top = registerEarthworksIcon(register, "wall_" + textureVariant);
-                setWorldIcons(side, top, top, side, side, side);
-                setItemIcons(side, top, top);
+                this.timberCapOverlayName = EarthworksContent.ORIGINAL_NAMESPACE
+                        + ":wall_" + textureVariant;
+                this.timberCapOverlayIcon = register.registerIcon(this.timberCapOverlayName);
+                // The wall is also log-side texture underneath. Its original
+                // light cap panel is rendered as a separate 6x6 overlay.
+                setWorldIcons(side, side, side, side, side, side);
+                setItemIcons(side, side, side);
                 return;
             }
 
@@ -1244,6 +1458,11 @@ public final class EarthworksBlockTypes {
         @Override
         @SideOnly(Side.CLIENT)
         public IIcon getIcon(int side, int metadata) {
+            IIcon liveTimberSide = getTimberLogSideIcon();
+            if (liveTimberSide != null) {
+                return liveTimberSide;
+            }
+
             RenderPart part = RENDER_PART.get();
             if (part == null) {
                 part = RenderPart.ITEM;
@@ -1286,12 +1505,25 @@ public final class EarthworksBlockTypes {
 
         @SideOnly(Side.CLIENT)
         public IIcon getTimberLogSideIcon() {
+            IIcon live = stitchedVanillaLogSideIcon(timberLogBlock, timberLogMetadata);
+            if (live != null) {
+                return live;
+            }
             return timberLogSideIcon;
         }
 
         @SideOnly(Side.CLIENT)
+        public IIcon getTimberCapOverlayIcon() {
+            // Re-resolve the original Earthworks sprite from the active block
+            // atlas. This is the same sprite registration used by the normal
+            // wall renderer, but remains valid after a resource reload.
+            IIcon live = stitchedIconByName(timberCapOverlayName);
+            return live != null ? live : timberCapOverlayIcon;
+        }
+
+        @SideOnly(Side.CLIENT)
         public boolean hasTimberLogTexture() {
-            return timberLogBlock != null && timberLogSideIcon != null;
+            return getTimberLogSideIcon() != null;
         }
 
         public boolean isRenderingTimberSide() {
@@ -1499,6 +1731,22 @@ public final class EarthworksBlockTypes {
         @SideOnly(Side.CLIENT)
         private static IIcon registerEarthworksIcon(IIconRegister register, String path) {
             return register.registerIcon(EarthworksContent.ORIGINAL_NAMESPACE + ":" + path);
+        }
+
+        @SideOnly(Side.CLIENT)
+        private static IIcon stitchedIconByName(String iconName) {
+            if (iconName == null) {
+                return null;
+            }
+
+            Minecraft minecraft = Minecraft.getMinecraft();
+            if (minecraft != null && minecraft.getTextureMapBlocks() != null) {
+                IIcon icon = minecraft.getTextureMapBlocks().getAtlasSprite(iconName);
+                if (isUsableIcon(icon)) {
+                    return icon;
+                }
+            }
+            return null;
         }
 
         private static int timberLogMetadata(String variant) {

@@ -2,6 +2,7 @@ package com.voidsrift.riftflux.furniture.util;
 
 import net.minecraft.block.Block;
 import net.minecraft.client.renderer.RenderBlocks;
+import net.minecraft.util.IIcon;
 import net.minecraft.world.IBlockAccess;
 
 public final class FurnitureRenderHelper {
@@ -41,6 +42,22 @@ public final class FurnitureRenderHelper {
 
     public static void renderBlock(RenderBlocks renderer, Block block, int x, int y, int z) {
         renderer.renderStandardBlock(block, x, y, z);
+    }
+
+    public static IIcon captureOverrideBlockTexture(RenderBlocks renderer) {
+        return renderer.hasOverrideBlockTexture() ? renderer.overrideBlockTexture : null;
+    }
+
+    public static void setOverrideBlockTexture(RenderBlocks renderer, IIcon inheritedOverride, IIcon texture) {
+        renderer.setOverrideBlockTexture(inheritedOverride != null ? inheritedOverride : texture);
+    }
+
+    public static void restoreOverrideBlockTexture(RenderBlocks renderer, IIcon inheritedOverride) {
+        if (inheritedOverride == null) {
+            renderer.clearOverrideBlockTexture();
+        } else {
+            renderer.setOverrideBlockTexture(inheritedOverride);
+        }
     }
 
     public static double[] fixRotation(int metadata, double x1, double z1, double x2, double z2) {

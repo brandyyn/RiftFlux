@@ -15,11 +15,13 @@ package rpgInventory.renderer;
 
 import com.voidsrift.riftflux.client.GlTextureStateCompat;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.OpenGlHelper;
 import net.minecraft.client.renderer.texture.TextureManager;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.ResourceLocation;
 import net.minecraftforge.client.IItemRenderer;
 import org.lwjgl.opengl.GL11;
+import org.lwjgl.opengl.GL13;
 
 public abstract class RpgItemRenderer
 implements IItemRenderer {
@@ -38,11 +40,17 @@ implements IItemRenderer {
     }
 
     public void renderItem(IItemRenderer.ItemRenderType type, ItemStack item, Object ... data) {
+        int previousActiveTexture = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
+        int previousActiveTextureBinding = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+        int previousClientActiveTexture = GL11.glGetInteger(GL13.GL_CLIENT_ACTIVE_TEXTURE);
         int previousMatrixMode = GL11.glGetInteger(GL11.GL_MATRIX_MODE);
+        GlTextureStateCompat.activate(OpenGlHelper.defaultTexUnit);
+        GlTextureStateCompat.activateClient(OpenGlHelper.defaultTexUnit);
+        int previousDefaultTexture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+        GL11.glMatrixMode(GL11.GL_MODELVIEW);
         GL11.glPushMatrix();
         try {
             if (item.hasEffect(item.getItemDamage())) {
-                int previousTexture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
                 GL11.glPushAttrib(GL11.GL_ENABLE_BIT
                         | GL11.GL_COLOR_BUFFER_BIT
                         | GL11.GL_DEPTH_BUFFER_BIT
@@ -73,12 +81,17 @@ implements IItemRenderer {
                     GL11.glMatrixMode((int)5888);
                 } finally {
                     GL11.glPopAttrib();
-                    GlTextureStateCompat.restore(previousTexture);
                 }
             }
         } finally {
-            GL11.glMatrixMode(previousMatrixMode);
+            GL11.glMatrixMode(GL11.GL_MODELVIEW);
             GL11.glPopMatrix();
+            GlTextureStateCompat.activate(OpenGlHelper.defaultTexUnit);
+            GlTextureStateCompat.restore(previousDefaultTexture);
+            GlTextureStateCompat.activate(previousActiveTexture);
+            GlTextureStateCompat.restore(previousActiveTextureBinding);
+            GlTextureStateCompat.activateClient(previousClientActiveTexture);
+            GL11.glMatrixMode(previousMatrixMode);
         }
     }
 

@@ -107,10 +107,16 @@ public class ModelFerret extends ModelBase {
             headPitch = ferret.getRenderLookPitch(partialTicks);
         }
 
-        chest.rotateAngleY = netHeadYaw * 0.5F / 28.64788818359375F;
-        chest.rotateAngleX = headPitch * 0.5F / 28.64788818359375F;
-        head.rotateAngleY = netHeadYaw * 0.5F / 28.64788818359375F;
-        head.rotateAngleX = headPitch * 0.5F / 28.64788818359375F;
+        // Chest and head are both animated by half of the requested look
+        // angle.  Convert degrees to radians after halving; dividing by
+        // 28.6479 converted the half-angle back into a full-angle rotation,
+        // making the rendered head turn twice as far as its Hats attachment.
+        float halfYawRadians = netHeadYaw * 0.5F * 0.017453292F;
+        float halfPitchRadians = headPitch * 0.5F * 0.017453292F;
+        chest.rotateAngleY = halfYawRadians;
+        chest.rotateAngleX = halfPitchRadians;
+        head.rotateAngleY = halfYawRadians;
+        head.rotateAngleX = halfPitchRadians;
 
         if (sitting) {
             // Axolotl-style loaf: lower the body and tuck all four legs underneath it.

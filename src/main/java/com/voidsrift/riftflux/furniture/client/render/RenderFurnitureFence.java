@@ -2,10 +2,12 @@ package com.voidsrift.riftflux.furniture.client.render;
 
 import com.gtnewhorizons.angelica.api.ThreadSafeISBRH;
 import com.voidsrift.riftflux.furniture.block.BlockFurnitureFence;
+import com.voidsrift.riftflux.furniture.util.FurnitureRenderHelper;
 import cpw.mods.fml.client.registry.ISimpleBlockRenderingHandler;
 import net.minecraft.block.Block;
 import net.minecraft.client.renderer.RenderBlocks;
 import net.minecraft.init.Blocks;
+import net.minecraft.util.IIcon;
 import net.minecraft.world.IBlockAccess;
 
 @ThreadSafeISBRH(perThread = false)
@@ -23,7 +25,10 @@ public class RenderFurnitureFence implements ISimpleBlockRenderingHandler {
     @Override
     public boolean renderWorldBlock(IBlockAccess world, int x, int y, int z, Block block, int modelId, RenderBlocks renderer) {
         BlockFurnitureFence fence = (BlockFurnitureFence) block;
-        renderer.setOverrideBlockTexture(
+        IIcon inheritedOverride = FurnitureRenderHelper.captureOverrideBlockTexture(renderer);
+        FurnitureRenderHelper.setOverrideBlockTexture(
+                renderer,
+                inheritedOverride,
                 fence.isDark()
                         ? Blocks.anvil.getBlockTextureFromSide(2)
                         : Blocks.quartz_block.getBlockTextureFromSide(0)
@@ -68,7 +73,7 @@ public class RenderFurnitureFence implements ISimpleBlockRenderingHandler {
             renderer.renderStandardBlock(block, x, y, z);
         }
 
-        renderer.clearOverrideBlockTexture();
+        FurnitureRenderHelper.restoreOverrideBlockTexture(renderer, inheritedOverride);
         return true;
     }
 

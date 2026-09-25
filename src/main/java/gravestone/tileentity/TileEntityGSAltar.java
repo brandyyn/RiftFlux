@@ -1,5 +1,6 @@
 package gravestone.tileentity;
 
+import com.voidsrift.riftflux.optimization.ItemDropSpreadController;
 import java.util.Random;
 import net.minecraft.entity.item.EntityItem;
 import net.minecraft.entity.player.EntityPlayer;
@@ -33,11 +34,11 @@ public class TileEntityGSAltar extends TileEntity implements IInventory {
    public void dropCorpse() {
       if (this.corpse != null) {
          Random random = new Random();
-         float x = random.nextFloat() * 0.8F + 0.1F;
-         float y = random.nextFloat() * 0.8F + 1.1F;
+         float x = ItemDropSpreadController.compressHorizontalRandom(random.nextFloat()) * 0.8F + 0.1F;
+         float y = ItemDropSpreadController.compressVerticalRandom(random.nextFloat()) * 0.8F + 1.1F;
 
          EntityItem entityItem;
-         for(float z = random.nextFloat() * 0.8F + 0.1F; this.corpse.stackSize > 0; this.worldObj.spawnEntityInWorld(entityItem)) {
+         for(float z = ItemDropSpreadController.compressHorizontalRandom(random.nextFloat()) * 0.8F + 0.1F; this.corpse.stackSize > 0; this.worldObj.spawnEntityInWorld(entityItem)) {
             int stackSize = random.nextInt(21) + 10;
             if (stackSize > this.corpse.stackSize) {
                stackSize = this.corpse.stackSize;
@@ -51,6 +52,7 @@ public class TileEntityGSAltar extends TileEntity implements IInventory {
             if (this.corpse.hasTagCompound()) {
                entityItem.getEntityItem().setTagCompound((NBTTagCompound)this.corpse.getTagCompound().copy());
             }
+            ItemDropSpreadController.applyBlockDropMotion(entityItem);
          }
 
          this.setCorpse(null);

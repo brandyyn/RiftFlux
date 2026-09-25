@@ -1,7 +1,9 @@
 package net.mcft.copy.betterstorage.utils;
 
+import com.voidsrift.riftflux.client.GlTextureStateCompat;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.ItemRenderer;
+import net.minecraft.client.renderer.OpenGlHelper;
 import net.minecraft.client.renderer.Tessellator;
 import net.minecraft.client.renderer.texture.TextureManager;
 import net.minecraft.client.renderer.texture.TextureMap;
@@ -12,6 +14,7 @@ import net.minecraft.util.ResourceLocation;
 
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL12;
+import org.lwjgl.opengl.GL13;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
@@ -28,73 +31,71 @@ public final class RenderUtils {
 		TextureManager textureManager = Minecraft.getMinecraft().getTextureManager();
 		// Not sure why but this can be null when the world loads.
 		if (textureManager == null) return;
-		boolean rescaleNormalEnabled = GL11.glIsEnabled(GL12.GL_RESCALE_NORMAL);
-		boolean lightingEnabled = GL11.glIsEnabled(GL11.GL_LIGHTING);
-		boolean blendEnabled = GL11.glIsEnabled(GL11.GL_BLEND);
-		int depthFunc = GL11.glGetInteger(GL11.GL_DEPTH_FUNC);
-		int blendSource = GL11.glGetInteger(GL11.GL_BLEND_SRC);
-		int blendDestination = GL11.glGetInteger(GL11.GL_BLEND_DST);
-		Item item = stack.getItem();
-		
+		int previousActiveTexture = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
+		int previousActiveTextureBinding = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+		int previousClientActiveTexture = GL11.glGetInteger(GL13.GL_CLIENT_ACTIVE_TEXTURE);
+		int previousMatrixMode = GL11.glGetInteger(GL11.GL_MATRIX_MODE);
+		GlTextureStateCompat.activate(OpenGlHelper.defaultTexUnit);
+		GlTextureStateCompat.activateClient(OpenGlHelper.defaultTexUnit);
+		int previousDefaultTexture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+		GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
+		GL11.glMatrixMode(GL11.GL_MODELVIEW);
 		GL11.glPushMatrix();
-		
-		Tessellator tessellator = Tessellator.instance;
-		GL11.glEnable(GL12.GL_RESCALE_NORMAL);
-		GL11.glTranslatef(-0.5F, -0.5F, 1 / 32.0F);
-		
-		int passes = item.getRenderPasses(stack.getItemDamage());
-		for (int pass = 0; pass < passes; pass++) {
-			textureManager.bindTexture(((stack.getItemSpriteNumber() == 0) ? TextureMap.locationBlocksTexture : TextureMap.locationItemsTexture));
-			IIcon icon = item.getIcon(stack, pass);
-			float minU = icon.getMinU();
-			float maxU = icon.getMaxU();
-			float minV = icon.getMinV();
-			float maxV = icon.getMaxV();
-			RenderUtils.setColorFromInt(item.getColorFromItemStack(stack, pass));
-			ItemRenderer.renderItemIn2D(tessellator, maxU, minV, minU, maxV, icon.getIconWidth(), icon.getIconHeight(), 0.0625F);
-		}
-		
-		if (stack.hasEffect(0)) {
-			GL11.glDepthFunc(GL11.GL_EQUAL);
-			GL11.glDisable(GL11.GL_LIGHTING);
-			textureManager.bindTexture(glint);
-			GL11.glEnable(GL11.GL_BLEND);
-			GL11.glBlendFunc(GL11.GL_SRC_COLOR, GL11.GL_ONE);
-			float f7 = 0.76F;
-			GL11.glColor4f(0.5F * f7, 0.25F * f7, 0.8F * f7, 1.0F);
-			GL11.glMatrixMode(GL11.GL_TEXTURE);
-			GL11.glPushMatrix();
-			float f8 = 0.125F;
-			GL11.glScalef(f8, f8, f8);
-			float f9 = Minecraft.getSystemTime() % 3000L / 3000.0F * 8.0F;
-			GL11.glTranslatef(f9, 0.0F, 0.0F);
-			GL11.glRotatef(-50.0F, 0.0F, 0.0F, 1.0F);
-			ItemRenderer.renderItemIn2D(tessellator, 0.0F, 0.0F, 1.0F, 1.0F, 256, 256, 0.0625F);
-			GL11.glPopMatrix();
-			GL11.glPushMatrix();
-			GL11.glScalef(f8, f8, f8);
-			f9 = Minecraft.getSystemTime() % 4873L / 4873.0F * 8.0F;
-			GL11.glTranslatef(-f9, 0.0F, 0.0F);
-			GL11.glRotatef(10.0F, 0.0F, 0.0F, 1.0F);
-			ItemRenderer.renderItemIn2D(tessellator, 0.0F, 0.0F, 1.0F, 1.0F, 256, 256, 0.0625F);
-			GL11.glPopMatrix();
-			GL11.glMatrixMode(GL11.GL_MODELVIEW);
-		}
-		
-		setEnabled(GL12.GL_RESCALE_NORMAL, rescaleNormalEnabled);
-		setEnabled(GL11.GL_LIGHTING, lightingEnabled);
-		setEnabled(GL11.GL_BLEND, blendEnabled);
-		GL11.glDepthFunc(depthFunc);
-		GL11.glBlendFunc(blendSource, blendDestination);
-		GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
-		
-		GL11.glPopMatrix();
-		
-	}
+		Item item = stack.getItem();
+		try {
+			Tessellator tessellator = Tessellator.instance;
+			GL11.glEnable(GL12.GL_RESCALE_NORMAL);
+			GL11.glTranslatef(-0.5F, -0.5F, 1 / 32.0F);
 
-	private static void setEnabled(int capability, boolean enabled) {
-		if (enabled) GL11.glEnable(capability);
-		else GL11.glDisable(capability);
+			int passes = item.getRenderPasses(stack.getItemDamage());
+			for (int pass = 0; pass < passes; pass++) {
+				textureManager.bindTexture(((stack.getItemSpriteNumber() == 0) ? TextureMap.locationBlocksTexture : TextureMap.locationItemsTexture));
+				IIcon icon = item.getIcon(stack, pass);
+				float minU = icon.getMinU();
+				float maxU = icon.getMaxU();
+				float minV = icon.getMinV();
+				float maxV = icon.getMaxV();
+				RenderUtils.setColorFromInt(item.getColorFromItemStack(stack, pass));
+				ItemRenderer.renderItemIn2D(tessellator, maxU, minV, minU, maxV, icon.getIconWidth(), icon.getIconHeight(), 0.0625F);
+			}
+
+			if (stack.hasEffect(0)) {
+				GL11.glDepthFunc(GL11.GL_EQUAL);
+				GL11.glDisable(GL11.GL_LIGHTING);
+				textureManager.bindTexture(glint);
+				GL11.glEnable(GL11.GL_BLEND);
+				GL11.glBlendFunc(GL11.GL_SRC_COLOR, GL11.GL_ONE);
+				float f7 = 0.76F;
+				GL11.glColor4f(0.5F * f7, 0.25F * f7, 0.8F * f7, 1.0F);
+				GL11.glMatrixMode(GL11.GL_TEXTURE);
+				GL11.glPushMatrix();
+				float f8 = 0.125F;
+				GL11.glScalef(f8, f8, f8);
+				float f9 = Minecraft.getSystemTime() % 3000L / 3000.0F * 8.0F;
+				GL11.glTranslatef(f9, 0.0F, 0.0F);
+				GL11.glRotatef(-50.0F, 0.0F, 0.0F, 1.0F);
+				ItemRenderer.renderItemIn2D(tessellator, 0.0F, 0.0F, 1.0F, 1.0F, 256, 256, 0.0625F);
+				GL11.glPopMatrix();
+				GL11.glPushMatrix();
+				GL11.glScalef(f8, f8, f8);
+				f9 = Minecraft.getSystemTime() % 4873L / 4873.0F * 8.0F;
+				GL11.glTranslatef(-f9, 0.0F, 0.0F);
+				GL11.glRotatef(10.0F, 0.0F, 0.0F, 1.0F);
+				ItemRenderer.renderItemIn2D(tessellator, 0.0F, 0.0F, 1.0F, 1.0F, 256, 256, 0.0625F);
+				GL11.glPopMatrix();
+				GL11.glMatrixMode(GL11.GL_MODELVIEW);
+			}
+		} finally {
+			GL11.glMatrixMode(GL11.GL_MODELVIEW);
+			GL11.glPopMatrix();
+			GL11.glPopAttrib();
+			GlTextureStateCompat.activate(OpenGlHelper.defaultTexUnit);
+			GlTextureStateCompat.restore(previousDefaultTexture);
+			GlTextureStateCompat.activate(previousActiveTexture);
+			GlTextureStateCompat.restore(previousActiveTextureBinding);
+			GlTextureStateCompat.activateClient(previousClientActiveTexture);
+			GL11.glMatrixMode(previousMatrixMode);
+		}
 	}
 	
 	public static void setColorFromInt(int color) {

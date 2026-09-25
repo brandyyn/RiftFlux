@@ -43,15 +43,17 @@ extends Gui {
     }
 
     public void addToText(List<String> left) {
-        byte playerClass = PlayerExtendedProperties.getPlayerClass(LevelUp.proxy.getPlayer());
+        EntityPlayer player = LevelUp.proxy.getPlayer();
+        if (player == null) {
+            return;
+        }
+        byte playerClass = PlayerExtendedProperties.getPlayerClass(player);
+        String skillPointsText = LevelUp.renderExpBar ? null : getSkillPointsText(player);
+        if (skillPointsText != null) {
+            left.add(skillPointsText);
+        }
         if (playerClass != 0) {
-            int skillXP;
-            if (!LevelUp.renderExpBar && (skillXP = PlayerExtendedProperties.from(LevelUp.proxy.getPlayer()).getSkillFromIndex("XP")) > 0) {
-                left.add(StatCollector.translateToLocalFormatted((String)"hud.skill.text1", (Object[])new Object[]{skillXP}));
-            }
             left.add(StatCollector.translateToLocalFormatted((String)"hud.skill.text2", (Object[])new Object[]{ClassBonus.getClassName(playerClass)}));
-        } else if (LevelUpHUD.canSelectClass() && !LevelUp.renderExpBar) {
-            left.add(StatCollector.translateToLocal((String)"hud.skill.select"));
         }
     }
 
@@ -87,18 +89,11 @@ extends Gui {
     }
 
     private void addToExpBar(ScaledResolution res) {
-        String text = null;
-        if (LevelUpHUD.canShowSkills()) {
-            int skillXP = PlayerExtendedProperties.from(LevelUp.proxy.getPlayer()).getSkillFromIndex("XP");
-            if (skillXP > 0) {
-                text = StatCollector.translateToLocalFormatted((String)"hud.skill.text1", (Object[])new Object[]{skillXP});
-            }
-        } else if (LevelUpHUD.canSelectClass()) {
-            text = StatCollector.translateToLocal((String)"hud.skill.select");
-        }
+        String text = getSkillPointsText(LevelUp.proxy.getPlayer());
         if (text != null) {
-            int x = (res.getScaledWidth() - Minecraft.getMinecraft().fontRenderer.getStringWidth(text)) / 2;
-            int y = res.getScaledHeight() - 29;
+            int x = (res.getScaledWidth() - Minecraft.getMinecraft().fontRenderer.getStringWidth(text)) / 2
+                    + ModConfig.levelUpSkillPointsTextXOffset;
+            int y = res.getScaledHeight() - 29 + ModConfig.levelUpSkillPointsTextYOffset;
             int col = getPulseColor();
             Minecraft.getMinecraft().fontRenderer.drawString(text, x, y, col);
         }
@@ -142,5 +137,18 @@ extends Gui {
 
     public static boolean canShowSkills() {
         return PlayerExtendedProperties.from(LevelUp.proxy.getPlayer()).hasClass();
+    }
+
+    public static String getSkillPointsText(EntityPlayer player) {
+        if (player == null || !ModConfig.levelUpShowSkillPointsText) {
+            return null;
+        }
+        if (PlayerExtendedProperties.getPlayerClass(player) != 0) {
+            int skillXP = PlayerExtendedProperties.from(player).getSkillFromIndex("XP");
+            return skillXP > 0
+                    ? StatCollector.translateToLocalFormatted("hud.skill.text1", new Object[]{skillXP})
+                    : null;
+        }
+        return canSelectClass(player) ? StatCollector.translateToLocal("hud.skill.select") : null;
     }
 }

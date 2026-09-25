@@ -2,6 +2,7 @@ package invmod.common.nexus;
 
 import invmod.common.mod_Invasion;
 import com.voidsrift.riftflux.riftflux;
+import com.voidsrift.riftflux.optimization.ItemDropSpreadController;
 
 import java.util.Random;
 
@@ -153,9 +154,9 @@ public class BlockNexus extends BlockContainer {
 					continue;
 				}
 
-				float offsetX = world.rand.nextFloat() * 0.8F + 0.1F;
-				float offsetY = world.rand.nextFloat() * 0.8F + 0.1F;
-				float offsetZ = world.rand.nextFloat() * 0.8F + 0.1F;
+				float offsetX = ItemDropSpreadController.compressHorizontalRandom(world.rand.nextFloat()) * 0.8F + 0.1F;
+				float offsetY = ItemDropSpreadController.compressVerticalRandom(world.rand.nextFloat()) * 0.8F + 0.1F;
+				float offsetZ = ItemDropSpreadController.compressHorizontalRandom(world.rand.nextFloat()) * 0.8F + 0.1F;
 				while (stack.stackSize > 0) {
 					int amount = world.rand.nextInt(21) + 10;
 					if (amount > stack.stackSize) {
@@ -179,6 +180,7 @@ public class BlockNexus extends BlockContainer {
 					droppedItem.motionX = world.rand.nextGaussian() * velocity;
 					droppedItem.motionY = world.rand.nextGaussian() * velocity + 0.2F;
 					droppedItem.motionZ = world.rand.nextGaussian() * velocity;
+					ItemDropSpreadController.applyBlockDropMotion(droppedItem);
 					world.spawnEntityInWorld(droppedItem);
 				}
 				nexus.setInventorySlotContents(slot, null);

@@ -7,7 +7,10 @@ import net.nmccoy.legendgear.legacy.blocks.TileEntityJar;
 import com.voidsrift.riftflux.bookpile.BlockBookPile;
 import com.voidsrift.riftflux.bookpile.TileEntityBookPile;
 import com.voidsrift.riftflux.terramine.BlockTerraMineChest;
+import com.voidsrift.riftflux.terramine.TileEntityTerraMineDarknessChest;
+import com.voidsrift.riftflux.terramine.TileEntityTerraMineDiamondChest;
 import com.voidsrift.riftflux.terramine.TileEntityTerraMineGoldChest;
+import com.voidsrift.riftflux.terramine.TileEntityTerraMineGemstoneChest;
 import com.voidsrift.riftflux.terramine.TileEntityTerraMineWoodChest;
 import tk.nukeduck.hearts.block.BlockHeartCrystal;
 import tk.nukeduck.hearts.block.BlockLantern;
@@ -24,7 +27,7 @@ public final class RiftFluxWailaCompat {
     }
 
     public static void register() {
-        if (!Loader.isModLoaded("Waila")) {
+        if (!com.voidsrift.riftflux.util.ModPresence.isLoaded("Waila")) {
             return;
         }
         FMLInterModComms.sendMessage("Waila", "register", RiftFluxWailaCompat.class.getName() + ".callbackRegister");
@@ -41,5 +44,8 @@ public final class RiftFluxWailaCompat {
         registrar.registerNBTProvider(HEART_PROVIDER, TileEntityHeartLantern.class);
         registrar.registerNBTProvider(TERRA_MINE_CHEST_PROVIDER, TileEntityTerraMineWoodChest.class);
         registrar.registerNBTProvider(TERRA_MINE_CHEST_PROVIDER, TileEntityTerraMineGoldChest.class);
+        registrar.registerNBTProvider(TERRA_MINE_CHEST_PROVIDER, TileEntityTerraMineDiamondChest.class);
+        registrar.registerNBTProvider(TERRA_MINE_CHEST_PROVIDER, TileEntityTerraMineGemstoneChest.class);
+        registrar.registerNBTProvider(TERRA_MINE_CHEST_PROVIDER, TileEntityTerraMineDarknessChest.class);
     }
 }

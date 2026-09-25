@@ -24,6 +24,7 @@ public abstract class MixinItemRenderer {
    private static boolean doSubtract;
    private static boolean doNull;
    private static ItemStack starSparkleStack;
+   private static boolean starSparkleOverlayPending;
 
    @Inject(
       method = {"renderItem(Lnet/minecraft/entity/EntityLivingBase;Lnet/minecraft/item/ItemStack;ILnet/minecraftforge/client/IItemRenderer$ItemRenderType;)V"},
@@ -32,6 +33,7 @@ public abstract class MixinItemRenderer {
    )
    public void onRenderItem(EntityLivingBase p_78443_1_, ItemStack p_78443_2_, int p_78443_3_, ItemRenderType type, CallbackInfo ci) {
       starSparkleStack = p_78443_2_;
+      starSparkleOverlayPending = false;
       hasCustomGlint = false;
       doSubtract = false;
       doNull = false;
@@ -110,7 +112,10 @@ public abstract class MixinItemRenderer {
 )
    )
    public void onRenderItemIn2D(Tessellator p_78439_0_, float p_78439_1_, float p_78439_2_, float p_78439_3_, float p_78439_4_, int p_78439_5_, int p_78439_6_, float p_78439_7_) {
-      if (hasCustomGlint && !doNull) {
+      if (doNull) {
+         // customGlint=16 is a null-glint sentinel.  The base item was rendered
+         // before vanilla entered this glint pass, so this call must be skipped.
+      } else if (hasCustomGlint) {
             GL11.glPushAttrib(GL11.GL_COLOR_BUFFER_BIT | GL11.GL_CURRENT_BIT);
             try {
                beginCustomGlintPass(doSubtract);
@@ -123,14 +128,26 @@ public abstract class MixinItemRenderer {
       } else {
          ItemRenderer.renderItemIn2D(p_78439_0_, p_78439_1_, p_78439_2_, p_78439_3_, p_78439_4_, p_78439_5_, p_78439_6_, p_78439_7_);
       }
-      StarSparkleOverlayRenderer.renderHeldOverlay(
-            p_78439_0_,
-            p_78439_5_,
-            p_78439_6_,
-            p_78439_7_,
-            starSparkleStack
-      );
+      starSparkleOverlayPending |= StarSparkleOverlayRenderer.hasOverlay(starSparkleStack);
 
+   }
+
+   @Inject(
+      method = {"renderItem(Lnet/minecraft/entity/EntityLivingBase;Lnet/minecraft/item/ItemStack;ILnet/minecraftforge/client/IItemRenderer$ItemRenderType;)V"},
+      at = @At(
+         value = "INVOKE",
+         target = "Lorg/lwjgl/opengl/GL11;glPopMatrix()V",
+         ordinal = 3,
+         shift = At.Shift.BEFORE
+      ),
+      remap = false
+   )
+   public void onRenderHeldStarSparkleOverlay(EntityLivingBase entity, ItemStack stack, int pass, ItemRenderType type, CallbackInfo ci) {
+      if (!starSparkleOverlayPending) {
+         return;
+      }
+      starSparkleOverlayPending = false;
+      StarSparkleOverlayRenderer.renderHeldOverlay(Tessellator.instance, stack);
    }
 
    private static void beginCustomGlintPass(boolean subtractive) {

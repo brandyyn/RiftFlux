@@ -1,11 +1,17 @@
-tile.TA.Block.TT.name=Tinker's Worktable
+tile.TA.Block.TT.name=Tinker's Table
 tile.TA.Block.IronChest.name=Iron Chest
 tile.TA.Block.GoldChest.name=Golden Chest
 tile.TA.Block.DiamondChest.name=Diamond Chest
 tile.TA.Block.GemChest.name=Gemstone Chest
 tile.TA.Block.DarknessChest.name=Darkness Chest
 
-chat.terraarts.chestLocked=Seems locked with some kind of magic, you will need a key.
+chat.terraarts.chestLocked=Locked with a spell of %s
+tooltip.terraarts.chestLocked=Locked with a spell of %s
+tooltip.terraarts.chestLockTier.iron=Iron
+tooltip.terraarts.chestLockTier.gold=Gold
+tooltip.terraarts.chestLockTier.diamond=Diamond
+tooltip.terraarts.chestLockTier.gemstone=Gemstone
+tooltip.terraarts.chestLockTier.darkness=Darkness
 container.terraarts.chest=Chest
 container.terraarts.combiner=Tinker's Table
 gui.terraarts.combiner.title=Tinker's Table

@@ -52,9 +52,7 @@ import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.potion.Potion;
-import net.minecraft.util.ChatComponentText;
 import net.minecraft.util.DamageSource;
-import net.minecraft.util.IChatComponent;
 import net.minecraft.util.MathHelper;
 import net.minecraftforge.event.entity.EntityEvent;
 import net.minecraftforge.event.entity.living.LivingDeathEvent;
@@ -62,6 +60,7 @@ import net.minecraftforge.event.entity.living.LivingEvent;
 import net.minecraftforge.event.entity.living.LivingHurtEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
 import rpgInventory.RpgInventoryMod;
+import rpgInventory.accessory.AccessoryRegistry;
 import rpgInventory.accessory.AccessoryRegistry.EffectType;
 import rpgInventory.gui.rpginv.PlayerRpgInventory;
 import rpgInventory.config.RpgItemTuning;
@@ -76,7 +75,8 @@ public class RPGEventHooks {
     public static final int HELM = 39;
     public static final Object2IntOpenHashMap<UUID> HealerTick = new Object2IntOpenHashMap<UUID>();
     public static final Object2IntOpenHashMap<UUID> DiamondTick = new Object2IntOpenHashMap<UUID>();
-    public static final Object2IntOpenHashMap<UUID> LapisTick = new Object2IntOpenHashMap<UUID>();
+    public static final Object2ObjectOpenHashMap<UUID, ToolRepairTickState> ToolRepairTick =
+            new Object2ObjectOpenHashMap<UUID, ToolRepairTickState>();
     public static final IntArrayList negativeEffects = new IntArrayList();
     private static final Object2ObjectOpenHashMap<UUID, EntityPlayerMP> ONLINE_PLAYERS =
             new Object2ObjectOpenHashMap<UUID, EntityPlayerMP>();
@@ -86,7 +86,53 @@ public class RPGEventHooks {
     static {
         HealerTick.defaultReturnValue(0);
         DiamondTick.defaultReturnValue(0);
-        LapisTick.defaultReturnValue(0);
+    }
+
+    public static final class ToolRepairTickState {
+        private final ItemStack[] accessories = new ItemStack[4];
+        private final int[] remainingTicks = new int[4];
+
+        boolean synchronize(PlayerRpgInventory inventory) {
+            boolean hasRepairEffect = false;
+            for (int slot = 0; slot < accessories.length; slot++) {
+                ItemStack accessory = getRepairAccessory(inventory, slot);
+                boolean changed = accessories[slot] != accessory;
+                if (changed) {
+                    accessories[slot] = accessory;
+                }
+                double amount = AccessoryRegistry.get(accessory, EffectType.TOOL_REPAIR);
+                if (amount > 0.0D) {
+                    hasRepairEffect = true;
+                    if (changed || remainingTicks[slot] <= 0) {
+                        remainingTicks[slot] = AccessoryRegistry.getToolRepairIntervalTicks(accessory);
+                    }
+                } else {
+                    remainingTicks[slot] = 0;
+                }
+            }
+            return hasRepairEffect;
+        }
+
+        ItemStack getAccessory(int slot) {
+            return accessories[slot];
+        }
+
+        int getRemainingTicks(int slot) {
+            return remainingTicks[slot];
+        }
+
+        void setRemainingTicks(int slot, int ticks) {
+            remainingTicks[slot] = ticks;
+        }
+
+        private static ItemStack getRepairAccessory(PlayerRpgInventory inventory, int slot) {
+            switch (slot) {
+                case 0: return inventory.getNecklace();
+                case 1: return inventory.getRing1();
+                case 2: return inventory.getRing2();
+                default: return inventory.getGloves();
+            }
+        }
     }
 
     public static void initializeNegativeEffects() {
@@ -239,28 +285,34 @@ public class RPGEventHooks {
             float damageReduction = 0.0f;
             EntityPlayer player2 = (EntityPlayer)evt.entityLiving;
             PlayerRpgInventory inv2 = PlayerRpgInventory.get(player2);
-            ItemStack shield = inv2.getShield();
+            ItemStack shield = RpgInventoryMod.getEquippedShieldStack(player2);
             if (shield != null && shield.getItem() instanceof ItemRpgInvArmor) {
                 ItemRpgInvArmor theShield = (ItemRpgInvArmor)shield.getItem();
-                // RPGInventory shields protect passively while equipped.  Vanilla
-                // RPG shields keep their material-specific reduction in
-                // VanillaEvents; class shields receive the common 60% innate
-                // reduction here, then add their set-specific effects elsewhere.
+                // RPGInventory shields protect passively while equipped. Vanilla
+                // RPG shields keep their configured material-specific reduction
+                // in VanillaEvents; class shields use their configured innate
+                // reduction here, then add set-specific effects elsewhere.
                 if (!(theShield instanceof ItemRpgInvShields)) {
-                    damageReduction = 0.6f;
+                    damageReduction = (float)(theShield.getInnateDamageReductionPercent(evt.source) / 100.0D);
                 }
                 evt.ammount = Math.max(0.0f, evt.ammount * (1.0f - damageReduction));
 
                 // Full blocks are an innate shield property.  No sneak key or
                 // vanilla blocking state is required.
-                int max = theShield.getBlockChance();
-                if (max > 0 && rand.nextInt(max) == 0) {
+                double blockChancePercent = theShield.getBlockChancePercent();
+                if (blockChancePercent > 0.0D
+                        && rand.nextDouble() * 100.0D < blockChancePercent) {
                     evt.ammount = 0.0f;
                     if (!player2.worldObj.isRemote) {
-                        player2.addChatMessage((IChatComponent)new ChatComponentText("You managed to block all incoming damage !"));
+                        player2.worldObj.playSoundAtEntity(player2, "riftflux:shield_block", 1.0F, 1.0F);
                     }
                 }
-                if (evt.source != DamageSource.starve) {
+                // The legacy durability mirror only owns the RPGInventory
+                // shield slot. Battlegear stacks still receive all shield
+                // effects, but must not be written through that unrelated
+                // inventory or they would damage/replace the wrong item.
+                if (evt.source != DamageSource.starve && inv2 != null
+                        && shield == inv2.getShield()) {
                     this.damageItem(shield, inv2, player2, 1, 1);
                 }
             }
@@ -283,13 +335,12 @@ public class RPGEventHooks {
             if (!p.worldObj.isRemote) {
                 if (accessoryChanged) {
                     this.keepJewelMapsSynced(inv);
+                } else if ((p.ticksExisted & 19) == 0
+                        && sum(inv, EffectType.TOOL_REPAIR) > 0.0D) {
+                    this.syncToolRepairMap(inv, p);
                 }
                 this.updateWaterBreathing(inv, p);
                 this.updateNegateNegativeEffects(inv, p);
-                if (accessoryChanged) {
-                    this.notifyLapisPrescence(
-                            inv.getNecklace(), inv.getRing1(), inv.getRing2(), inv.getGloves(), p);
-                }
             }
             if (accessoryChanged || (p.ticksExisted & 19) == 0) {
                 this.updateConfiguredSpeed(inv, p);
@@ -310,6 +361,30 @@ public class RPGEventHooks {
             }
         } else {
             DiamondTick.removeInt(uuid);
+        }
+        this.syncToolRepairMap(inv, player);
+    }
+
+    private void syncToolRepairMap(PlayerRpgInventory inv, EntityPlayer player) {
+        UUID uuid = player.getUniqueID();
+        if (uuid == null) {
+            return;
+        }
+        synchronized (ToolRepairTick) {
+            if (sum(inv, EffectType.TOOL_REPAIR) <= 0.0D
+                    || ServerTickHandler.findDamagedTool(player) == null) {
+                ToolRepairTick.remove(uuid);
+                return;
+            }
+            ToolRepairTickState state = ToolRepairTick.get(uuid);
+            if (state == null) {
+                state = new ToolRepairTickState();
+            }
+            if (state.synchronize(inv)) {
+                ToolRepairTick.put(uuid, state);
+            } else {
+                ToolRepairTick.remove(uuid);
+            }
         }
     }
 
@@ -361,30 +436,4 @@ public class RPGEventHooks {
         }
     }
 
-    private void notifyLapisPrescence(ItemStack neck, ItemStack ringa, ItemStack ringb, ItemStack gloves, EntityPlayer p) {
-        UUID uuid = p.getUniqueID();
-        if (uuid == null) {
-            return;
-        }
-        boolean armorheal = false;
-        if (neck != null && neck.getItem().equals(RpgInventoryMod.necklap)) {
-            armorheal = true;
-        }
-        if (ringa != null && ringa.getItem().equals(RpgInventoryMod.ringlap)) {
-            armorheal = true;
-        }
-        if (ringb != null && ringb.getItem().equals(RpgInventoryMod.ringlap)) {
-            armorheal = true;
-        }
-        if (gloves != null && gloves.getItem().equals(RpgInventoryMod.gloveslap)) {
-            armorheal = true;
-        }
-        if (armorheal) {
-            if (!LapisTick.containsKey(uuid)) {
-                LapisTick.put(uuid, 60);
-            }
-        } else {
-            LapisTick.removeInt(uuid);
-        }
-    }
 }

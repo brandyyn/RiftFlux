@@ -1,6 +1,7 @@
 package gravestone.core.commands;
 
 import cpw.mods.fml.common.event.FMLServerStartingEvent;
+import com.voidsrift.riftflux.command.RiftFluxCommandHelp;
 import net.minecraft.command.CommandHandler;
 import net.minecraft.server.MinecraftServer;
 
@@ -18,7 +19,11 @@ public class GSCommands {
 
    private void initCommands(MinecraftServer server) {
       CommandHandler commandManager = (CommandHandler)server.getCommandManager();
-      commandManager.registerCommand(new CommandStructuresGenerator());
-      commandManager.registerCommand(new CommandCustomGraveItems());
+      CommandStructuresGenerator structures = new CommandStructuresGenerator();
+      commandManager.registerCommand(structures);
+      RiftFluxCommandHelp.register(structures, "Gravestone");
+      CommandCustomGraveItems graveItems = new CommandCustomGraveItems();
+      commandManager.registerCommand(graveItems);
+      RiftFluxCommandHelp.register(graveItems, "Gravestone");
    }
 }

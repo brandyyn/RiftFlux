@@ -54,8 +54,10 @@ public final class AsyncMobPathfinding {
     private static long nextRequestId = 1L;
     private static long serverTick;
     private static int submissionsThisTick;
-    private static long snapshotBlocksThisTick;
-    private static long snapshotNanosThisTick;
+
+    static {
+        REQUESTED_SPEEDS.defaultReturnValue(Double.NaN);
+    }
 
     private AsyncMobPathfinding() {}
 
@@ -71,7 +73,7 @@ public final class AsyncMobPathfinding {
 
     public static synchronized void start() {
         if (!ModConfig.multithreadedMobPathfindingEnabled
-                || Loader.isModLoaded("optimizationsandtweaks")
+                || com.voidsrift.riftflux.util.ModPresence.isLoaded("optimizationsandtweaks")
                 || AsyncOptimizationExecutor.isRunning()) {
             return;
         }
@@ -80,6 +82,11 @@ public final class AsyncMobPathfinding {
 
     public static synchronized void stop() {
         AsyncOptimizationExecutor.stop();
+        for (RequestState request : PENDING_REQUESTS.values()) {
+            if (request != null) {
+                BlockRevisionTracker.release(request.world, request.snapshot.revisions);
+            }
+        }
         PENDING_REQUESTS.clear();
         CACHED_PATHS.clear();
         NO_PATHS.clear();
@@ -88,8 +95,6 @@ public final class AsyncMobPathfinding {
         COMPLETED.clear();
         serverTick = 0L;
         submissionsThisTick = 0;
-        snapshotBlocksThisTick = 0L;
-        snapshotNanosThisTick = 0L;
     }
 
     public static void recordRequestedSpeed(EntityLiving entity, double speed) {
@@ -120,9 +125,10 @@ public final class AsyncMobPathfinding {
         }
 
         int entityId = entity.getEntityId();
-        double requestedSpeed = REQUESTED_SPEEDS.containsKey(entityId)
-                ? REQUESTED_SPEEDS.remove(entityId)
-                : 1.0D;
+        double requestedSpeed = REQUESTED_SPEEDS.remove(entityId);
+        if (Double.isNaN(requestedSpeed)) {
+            requestedSpeed = 1.0D;
+        }
         CachedPath cached = CACHED_PATHS.get(entityId);
         if (cached != null) {
             if (cached.entity == entity && cached.isValid(entity, targetX, targetY, targetZ, serverTick)) {
@@ -139,6 +145,7 @@ public final class AsyncMobPathfinding {
         }
         if (pending != null) {
             pending.task.cancel();
+            BlockRevisionTracker.release(pending.world, pending.snapshot.revisions);
             PENDING_REQUESTS.remove(entityId);
         }
 
@@ -158,48 +165,37 @@ public final class AsyncMobPathfinding {
                 || AsyncOptimizationExecutor.remainingCapacity() == 0) {
             return new DispatchResult(PENDING, null);
         }
-        long estimatedSnapshotBlocks = estimateSnapshotBlocks(entity, targetX, targetY, targetZ);
-        long maxSnapshotBlocksPerTick = Math.max(
-                1L, ModConfig.multithreadedMobPathfindingMaxSnapshotBlocksPerTick
-        );
-        if (estimatedSnapshotBlocks <= 0L
-                || estimatedSnapshotBlocks > ModConfig.multithreadedMobPathfindingMaxSnapshotBlocks
-                || snapshotBlocksThisTick > maxSnapshotBlocksPerTick - estimatedSnapshotBlocks) {
+        SnapshotBounds bounds = calculateSnapshotBounds(entity, targetX, targetY, targetZ);
+        if (bounds == null
+                || bounds.volume > ModConfig.multithreadedMobPathfindingMaxSnapshotBlocks
+                || !AsyncOptimizationExecutor.tryClaimSnapshot(bounds.volume)) {
             return new DispatchResult(PENDING, null);
         }
-        long maxSnapshotNanosPerTick = Math.max(
-                1L, ModConfig.multithreadedMobPathfindingMaxSnapshotMillisecondsPerTick
-        ) * 1_000_000L;
-        if (snapshotNanosThisTick >= maxSnapshotNanosPerTick) {
-            return new DispatchResult(PENDING, null);
-        }
-        long snapshotStartNanos = System.nanoTime();
         PathSnapshot snapshot = snapshot(
                 entity,
                 blocks,
-                targetX,
-                targetY,
-                targetZ,
+                bounds,
                 maxDistance,
                 woodenDoorAllowed,
                 movementBlockAllowed,
                 pathingInWater,
                 canDrown
         );
-        snapshotNanosThisTick += Math.max(0L, System.nanoTime() - snapshotStartNanos);
         if (snapshot == null) {
+            AsyncOptimizationExecutor.releaseSnapshot(bounds.volume);
             return new DispatchResult(DECLINE, null);
         }
-        snapshotBlocksThisTick += snapshot.collision.length;
 
         submissionsThisTick++;
-        SUBMISSIONS_BY_DIMENSION.put(dimensionId, SUBMISSIONS_BY_DIMENSION.get(dimensionId) + 1);
+        SUBMISSIONS_BY_DIMENSION.addTo(dimensionId, 1);
 
         long requestId = nextRequestId++;
         AsyncOptimizationExecutor.TaskHandle task = AsyncOptimizationExecutor.submitTask(
                 new SearchTask(entityId, requestId, snapshot)
         );
         if (task == null) {
+            BlockRevisionTracker.release(entity.worldObj, snapshot.revisions);
+            AsyncOptimizationExecutor.releaseSnapshot(bounds.volume);
             return new DispatchResult(DECLINE, null);
         }
         PENDING_REQUESTS.put(entityId, new RequestState(
@@ -216,15 +212,28 @@ public final class AsyncMobPathfinding {
         return new DispatchResult(PENDING, null);
     }
 
-    public static void drainCompleted() {
+    static void beginServerTick() {
         serverTick++;
         submissionsThisTick = 0;
-        snapshotBlocksThisTick = 0L;
-        snapshotNanosThisTick = 0L;
         SUBMISSIONS_BY_DIMENSION.clear();
+    }
+
+    public static void drainCompleted() {
+        drainCompleted(MAX_COMPLETIONS_PER_TICK);
+    }
+
+    static boolean drainOneCompleted() {
+        if (COMPLETED.isEmpty()) {
+            return false;
+        }
+        drainCompleted(1);
+        return true;
+    }
+
+    private static void drainCompleted(int maxCompletions) {
         CompletedSearch completed;
         int completedCount = 0;
-        while (completedCount < MAX_COMPLETIONS_PER_TICK
+        while (completedCount < maxCompletions
                 && (completed = COMPLETED.poll()) != null) {
             if (!AsyncOptimizationExecutor.tryClaimCompletion()) {
                 COMPLETED.offer(completed);
@@ -237,9 +246,66 @@ public final class AsyncMobPathfinding {
             }
             PENDING_REQUESTS.remove(completed.entityId);
 
-            Entity entity = state.entity;
-            if (completed.path == null) {
-                if (ModConfig.multithreadedMobPathfindingNoPathBackoffTicks > 0) {
+            try {
+                Entity entity = state.entity;
+                if (completed.path == null) {
+                    if (ModConfig.multithreadedMobPathfindingNoPathBackoffTicks > 0) {
+                        NO_PATHS.put(
+                                completed.entityId,
+                                new NoPathState(
+                                        entity,
+                                        state.targetX,
+                                        state.targetY,
+                                        state.targetZ,
+                                        serverTick + ModConfig.multithreadedMobPathfindingNoPathBackoffTicks
+                                )
+                        );
+                    }
+                    continue;
+                }
+
+                if (entity == null || entity.isDead || entity.worldObj != state.world) {
+                    continue;
+                }
+                if (distanceSq(entity.posX, entity.posY, entity.posZ, state.startX, state.startY, state.startZ) > 64.0D) {
+                    continue;
+                }
+                if (entity instanceof EntityLiving) {
+                    Entity currentTarget = ((EntityLiving) entity).getAttackTarget();
+                    if (currentTarget != null
+                            && distanceSq(currentTarget.posX, currentTarget.posY, currentTarget.posZ,
+                            state.targetX, state.targetY, state.targetZ) > 4.0D) {
+                        continue;
+                    }
+                }
+                if (!isPathStillValid(entity, completed.path, state)) {
+                    // The worker searched an older immutable collision snapshot. Do not install a
+                    // path that is already blocked by a main-thread world change.
+                    continue;
+                }
+
+                CACHED_PATHS.put(
+                        completed.entityId,
+                        new CachedPath(
+                                entity,
+                                copyPath(completed.path),
+                                entity.posX,
+                                entity.posY,
+                                entity.posZ,
+                                state.targetX,
+                                state.targetY,
+                                state.targetZ,
+                                serverTick + 20L
+                        )
+                );
+                if (entity instanceof EntityLiving) {
+                    ((EntityLiving) entity).getNavigator().setPath(copyPath(completed.path), state.speed);
+                }
+                PathPoint finalPoint = completed.path.getFinalPathPoint();
+                if (finalPoint != null
+                        && distanceSq(finalPoint.xCoord + 0.5D, finalPoint.yCoord + 0.5D, finalPoint.zCoord + 0.5D,
+                        state.targetX, state.targetY, state.targetZ) > 4.0D
+                        && ModConfig.multithreadedMobPathfindingNoPathBackoffTicks > 0) {
                     NO_PATHS.put(
                             completed.entityId,
                             new NoPathState(
@@ -251,61 +317,8 @@ public final class AsyncMobPathfinding {
                             )
                     );
                 }
-                continue;
-            }
-
-            if (entity == null || entity.isDead || entity.worldObj != state.world) {
-                continue;
-            }
-            if (distanceSq(entity.posX, entity.posY, entity.posZ, state.startX, state.startY, state.startZ) > 64.0D) {
-                continue;
-            }
-            if (entity instanceof EntityLiving) {
-                Entity currentTarget = ((EntityLiving) entity).getAttackTarget();
-                if (currentTarget != null
-                        && distanceSq(currentTarget.posX, currentTarget.posY, currentTarget.posZ,
-                        state.targetX, state.targetY, state.targetZ) > 4.0D) {
-                    continue;
-                }
-            }
-            if (!isPathStillValid(entity, completed.path, state)) {
-                // The worker searched an older immutable collision snapshot. Do not install a
-                // path that is already blocked by a main-thread world change.
-                continue;
-            }
-
-            CACHED_PATHS.put(
-                    completed.entityId,
-                    new CachedPath(
-                            entity,
-                            copyPath(completed.path),
-                            entity.posX,
-                            entity.posY,
-                            entity.posZ,
-                            state.targetX,
-                            state.targetY,
-                            state.targetZ,
-                            serverTick + 20L
-                    )
-            );
-            if (entity instanceof EntityLiving) {
-                ((EntityLiving) entity).getNavigator().setPath(copyPath(completed.path), state.speed);
-            }
-            PathPoint finalPoint = completed.path.getFinalPathPoint();
-            if (finalPoint != null
-                    && distanceSq(finalPoint.xCoord + 0.5D, finalPoint.yCoord + 0.5D, finalPoint.zCoord + 0.5D,
-                    state.targetX, state.targetY, state.targetZ) > 4.0D
-                    && ModConfig.multithreadedMobPathfindingNoPathBackoffTicks > 0) {
-                NO_PATHS.put(
-                        completed.entityId,
-                        new NoPathState(
-                                entity,
-                                state.targetX,
-                                state.targetY,
-                                state.targetZ,
-                                serverTick + ModConfig.multithreadedMobPathfindingNoPathBackoffTicks
-                        )
-                );
+            } finally {
+                BlockRevisionTracker.release(state.world, state.snapshot.revisions);
             }
         }
 
@@ -332,6 +345,7 @@ public final class AsyncMobPathfinding {
             RequestState request = PENDING_REQUESTS.get(entityId);
             if (request.entity == null || request.entity.isDead || serverTick - request.submittedAtTick > 200L) {
                 request.task.cancel();
+                BlockRevisionTracker.release(request.world, request.snapshot.revisions);
                 iterator.remove();
             }
         }
@@ -340,46 +354,18 @@ public final class AsyncMobPathfinding {
     private static PathSnapshot snapshot(
             Entity entity,
             IBlockAccess blocks,
-            double targetX,
-            double targetY,
-            double targetZ,
+            SnapshotBounds bounds,
             float maxDistance,
             boolean woodenDoorAllowed,
             boolean movementBlockAllowed,
             boolean pathingInWater,
             boolean canDrown
     ) {
-        int startX = MathHelper.floor_double(entity.boundingBox.minX);
-        int startY = MathHelper.floor_double(entity.boundingBox.minY + 0.5D);
-        int startZ = MathHelper.floor_double(entity.boundingBox.minZ);
-        int targetBlockX = MathHelper.floor_double(targetX - entity.width / 2.0F);
-        int targetBlockY = MathHelper.floor_double(targetY);
-        int targetBlockZ = MathHelper.floor_double(targetZ - entity.width / 2.0F);
-        int entityWidth = MathHelper.floor_float(entity.width + 1.0F);
-        int entityHeight = MathHelper.floor_float(entity.height + 1.0F);
-
-        // World#getEntityPathToXYZ constructs the smallest vanilla ChunkCache: range + 8 blocks.
-        // Staying inside that bound prevents its out-of-range "air" sentinel entering our snapshot.
-        int horizontalMargin = 8;
-        int minX = Math.min(startX, targetBlockX) - horizontalMargin;
-        int maxX = Math.max(startX, targetBlockX) + horizontalMargin + entityWidth;
-        int minY = Math.max(0, Math.min(startY, targetBlockY) - 8);
-        int maxY = Math.min(255, Math.max(startY, targetBlockY) + 8 + entityHeight);
-        int minZ = Math.min(startZ, targetBlockZ) - horizontalMargin;
-        int maxZ = Math.max(startZ, targetBlockZ) + horizontalMargin + entityWidth;
-        int width = maxX - minX + 1;
-        int height = maxY - minY + 1;
-        int depth = maxZ - minZ + 1;
-        long volume = (long) width * height * depth;
-        if (volume <= 0L || volume > ModConfig.multithreadedMobPathfindingMaxSnapshotBlocks) {
-            return null;
-        }
-
-        byte[] collision = new byte[(int) volume];
+        byte[] collision = new byte[(int) bounds.volume];
         int index = 0;
-        for (int y = minY; y <= maxY; y++) {
-            for (int z = minZ; z <= maxZ; z++) {
-                for (int x = minX; x <= maxX; x++) {
+        for (int y = bounds.minY; y <= bounds.maxY; y++) {
+            for (int z = bounds.minZ; z <= bounds.maxZ; z++) {
+                for (int x = bounds.minX; x <= bounds.maxX; x++) {
                     collision[index++] = classify(blocks, x, y, z);
                 }
             }
@@ -387,22 +373,25 @@ public final class AsyncMobPathfinding {
 
         boolean inWater = entity.isInWater();
         boolean inLava = entity.handleLavaMovement();
+        BlockRevisionTracker.RevisionSnapshot revisions = BlockRevisionTracker.capture(
+                entity.worldObj, bounds.minX, bounds.minZ, bounds.maxX, bounds.maxZ
+        );
         return new PathSnapshot(
-                minX,
-                minY,
-                minZ,
-                width,
-                height,
-                depth,
+                bounds.minX,
+                bounds.minY,
+                bounds.minZ,
+                bounds.width,
+                bounds.height,
+                bounds.depth,
                 collision,
-                startX,
-                startY,
-                startZ,
-                targetBlockX,
-                targetBlockY,
-                targetBlockZ,
-                entityWidth,
-                entityHeight,
+                bounds.startX,
+                bounds.startY,
+                bounds.startZ,
+                bounds.targetBlockX,
+                bounds.targetBlockY,
+                bounds.targetBlockZ,
+                bounds.entityWidth,
+                bounds.entityHeight,
                 Math.max(1, entity.getMaxSafePointTries()),
                 Math.max(1, ModConfig.multithreadedMobPathfindingMaxVisitedNodes),
                 maxDistance,
@@ -411,11 +400,12 @@ public final class AsyncMobPathfinding {
                 pathingInWater,
                 canDrown,
                 inWater,
-                inLava
+                inLava,
+                revisions
         );
     }
 
-    private static long estimateSnapshotBlocks(
+    private static SnapshotBounds calculateSnapshotBounds(
             Entity entity,
             double targetX,
             double targetY,
@@ -440,13 +430,36 @@ public final class AsyncMobPathfinding {
         long height = (long)maxY - minY + 1L;
         long depth = (long)maxZ - minZ + 1L;
         if (width <= 0L || height <= 0L || depth <= 0L) {
-            return 0L;
+            return null;
         }
         if (width > Long.MAX_VALUE / height) {
-            return Long.MAX_VALUE;
+            return null;
         }
         long area = width * height;
-        return area > Long.MAX_VALUE / depth ? Long.MAX_VALUE : area * depth;
+        long volume = area > Long.MAX_VALUE / depth ? Long.MAX_VALUE : area * depth;
+        if (volume <= 0L || volume > Integer.MAX_VALUE) {
+            return null;
+        }
+        return new SnapshotBounds(
+                startX,
+                startY,
+                startZ,
+                targetBlockX,
+                targetBlockY,
+                targetBlockZ,
+                entityWidth,
+                entityHeight,
+                minX,
+                minY,
+                minZ,
+                maxX,
+                maxY,
+                maxZ,
+                (int) width,
+                (int) height,
+                (int) depth,
+                volume
+        );
     }
 
     /**
@@ -459,6 +472,7 @@ public final class AsyncMobPathfinding {
             return false;
         }
         World world = entity.worldObj;
+        boolean unchangedSnapshot = BlockRevisionTracker.matches(world, state.snapshot.revisions);
         PathPoint previous = null;
         for (int i = 0; i < path.getCurrentPathLength(); i++) {
             PathPoint point = path.getPathPointFromIndex(i);
@@ -473,7 +487,8 @@ public final class AsyncMobPathfinding {
                     return false;
                 }
             }
-            if (!isLiveNodeClear(world, point.xCoord, point.yCoord, point.zCoord, state)) {
+            if (!unchangedSnapshot
+                    && !isLiveNodeClear(world, point.xCoord, point.yCoord, point.zCoord, state)) {
                 return false;
             }
             previous = point;
@@ -681,6 +696,50 @@ public final class AsyncMobPathfinding {
         return dx * dx + dy * dy + dz * dz;
     }
 
+    private static final class SnapshotBounds {
+        final int startX;
+        final int startY;
+        final int startZ;
+        final int targetBlockX;
+        final int targetBlockY;
+        final int targetBlockZ;
+        final int entityWidth;
+        final int entityHeight;
+        final int minX;
+        final int minY;
+        final int minZ;
+        final int maxX;
+        final int maxY;
+        final int maxZ;
+        final int width;
+        final int height;
+        final int depth;
+        final long volume;
+
+        SnapshotBounds(int startX, int startY, int startZ, int targetBlockX, int targetBlockY, int targetBlockZ,
+                int entityWidth, int entityHeight, int minX, int minY, int minZ, int maxX, int maxY, int maxZ,
+                int width, int height, int depth, long volume) {
+            this.startX = startX;
+            this.startY = startY;
+            this.startZ = startZ;
+            this.targetBlockX = targetBlockX;
+            this.targetBlockY = targetBlockY;
+            this.targetBlockZ = targetBlockZ;
+            this.entityWidth = entityWidth;
+            this.entityHeight = entityHeight;
+            this.minX = minX;
+            this.minY = minY;
+            this.minZ = minZ;
+            this.maxX = maxX;
+            this.maxY = maxY;
+            this.maxZ = maxZ;
+            this.width = width;
+            this.height = height;
+            this.depth = depth;
+            this.volume = volume;
+        }
+    }
+
     private static final class PathSnapshot {
         final int offsetX;
         final int offsetY;
@@ -706,12 +765,13 @@ public final class AsyncMobPathfinding {
         final boolean canDrown;
         final boolean inWater;
         final boolean inLava;
+        final BlockRevisionTracker.RevisionSnapshot revisions;
 
         PathSnapshot(int offsetX, int offsetY, int offsetZ, int width, int height, int depth, byte[] collision,
                 int startX, int startY, int startZ, int targetX, int targetY, int targetZ, int entityWidth,
                 int entityHeight, int maxSafePointTries, int maxVisitedNodes, float maxDistance, boolean woodenDoorAllowed,
                 boolean movementBlockAllowed, boolean pathingInWater, boolean canDrown, boolean inWater,
-                boolean inLava) {
+                boolean inLava, BlockRevisionTracker.RevisionSnapshot revisions) {
             this.offsetX = offsetX;
             this.offsetY = offsetY;
             this.offsetZ = offsetZ;
@@ -736,6 +796,7 @@ public final class AsyncMobPathfinding {
             this.canDrown = canDrown;
             this.inWater = inWater;
             this.inLava = inLava;
+            this.revisions = revisions;
         }
 
         byte block(int x, int y, int z) {
@@ -855,6 +916,7 @@ public final class AsyncMobPathfinding {
         final boolean movementBlockAllowed;
         final boolean pathingInWater;
         final boolean inLava;
+        final PathSnapshot snapshot;
         final AsyncOptimizationExecutor.TaskHandle task;
         final long submittedAtTick;
 
@@ -877,6 +939,7 @@ public final class AsyncMobPathfinding {
             this.movementBlockAllowed = snapshot.movementBlockAllowed;
             this.pathingInWater = snapshot.pathingInWater;
             this.inLava = snapshot.inLava;
+            this.snapshot = snapshot;
             this.submittedAtTick = submittedAtTick;
             this.task = task;
         }

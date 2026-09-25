@@ -84,11 +84,13 @@ extends RenderBiped {
     private void doRenderClayMan(EntityClayMan clayMan, double x, double y, double z, float yaw, float partTicks) {
         int previousActiveTexture = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
         int previousClientActiveTexture = GL11.glGetInteger(GL13.GL_CLIENT_ACTIVE_TEXTURE);
-        int previousTexture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+        int previousActiveTextureBinding = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
         int previousMatrixMode = GL11.glGetInteger(GL11.GL_MATRIX_MODE);
         float previousBrightnessX = OpenGlHelper.lastBrightnessX;
         float previousBrightnessY = OpenGlHelper.lastBrightnessY;
         GlTextureStateCompat.activate(OpenGlHelper.defaultTexUnit);
+        GlTextureStateCompat.activateClient(OpenGlHelper.defaultTexUnit);
+        int previousDefaultTexture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
         GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
         GL11.glMatrixMode(GL11.GL_MODELVIEW);
         GL11.glPushMatrix();
@@ -105,8 +107,10 @@ extends RenderBiped {
             GL11.glMatrixMode(GL11.GL_MODELVIEW);
             GL11.glPopMatrix();
             GL11.glPopAttrib();
+            GlTextureStateCompat.activate(OpenGlHelper.defaultTexUnit);
+            GlTextureStateCompat.restore(previousDefaultTexture);
             GlTextureStateCompat.activate(previousActiveTexture);
-            GlTextureStateCompat.restore(previousTexture);
+            GlTextureStateCompat.restore(previousActiveTextureBinding);
             GlTextureStateCompat.activateClient(previousClientActiveTexture);
             GL11.glMatrixMode(previousMatrixMode);
         }

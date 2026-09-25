@@ -13,8 +13,9 @@ public final class TAConfig {
     public static int goldChestMinY;
     public static int goldChestMaxY;
     public static Int2ObjectMap<TerraArtsChestDimensionSettings> chestDimensionSettings;
-    public static int[] slotsToExtract;
     public static double[] chestRarities;
+    public static double[] chestNaturalSpawnWeights;
+    public static boolean[][] chestLockCompatibility;
     public static boolean showGenerationInformation;
     public static double keyChance;
     public static boolean chestsRequireKeys;
@@ -34,8 +35,9 @@ public final class TAConfig {
         goldChestMinY = ModConfig.terraArtsGoldChestMinY;
         goldChestMaxY = ModConfig.terraArtsGoldChestMaxY;
         chestDimensionSettings = ModConfig.terraArtsChestDimensionSettings;
-        slotsToExtract = ModConfig.terraArtsChestExtractionSlots;
         chestRarities = ModConfig.terraArtsChestRarityThresholds;
+        chestNaturalSpawnWeights = ModConfig.terraArtsChestNaturalSpawnWeights;
+        chestLockCompatibility = ModConfig.terraArtsChestLockCompatibility;
         showGenerationInformation = ModConfig.terraArtsLogChestGeneration;
         keyChance = ModConfig.terraArtsKeyGenerationChance;
         chestsRequireKeys = ModConfig.terraArtsChestsRequireKeys;

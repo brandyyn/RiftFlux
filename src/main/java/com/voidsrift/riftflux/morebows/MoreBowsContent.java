@@ -3,7 +3,6 @@ package com.voidsrift.riftflux.morebows;
 import com.voidsrift.riftflux.ModConfig;
 import com.voidsrift.riftflux.entity.RiftFluxEntityRegistry;
 import com.voidsrift.riftflux.riftflux;
-import com.voidsrift.riftflux.util.PrefixedConfiguration;
 import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.common.event.FMLPreInitializationEvent;
 import cpw.mods.fml.common.registry.GameRegistry;
@@ -57,7 +56,7 @@ public final class MoreBowsContent {
             Class<?> moreBowsClass = Class.forName("iDiamondhunter.morebows.MoreBows");
             Object proxy = createProxy(moreBowsClass);
             seedStaticModFields(moreBowsClass, proxy);
-            loadOriginalConfig(moreBowsClass, event);
+            loadOriginalConfig(moreBowsClass);
             registerContent(moreBowsClass);
             registerEvents(proxy);
             if (FMLCommonHandler.instance().getSide() == Side.CLIENT) {
@@ -87,14 +86,12 @@ public final class MoreBowsContent {
         }
     }
 
-    private static void loadOriginalConfig(Class<?> moreBowsClass, FMLPreInitializationEvent event) throws Exception {
-        Configuration backingConfiguration = ModConfig.config;
-        if (backingConfiguration == null) {
+    private static void loadOriginalConfig(Class<?> moreBowsClass) throws Exception {
+        Configuration configuration = ModConfig.config;
+        if (configuration == null) {
             throw new IllegalStateException("RiftFlux config is not initialized before MoreBows integration");
         }
-        Configuration configuration = new PrefixedConfiguration(backingConfiguration, "morebows");
         setStaticFieldByType(moreBowsClass, Configuration.class, configuration);
-        configuration.load();
         Method method = moreBowsClass.getDeclaredMethod("b");
         method.setAccessible(true);
         method.invoke(null);

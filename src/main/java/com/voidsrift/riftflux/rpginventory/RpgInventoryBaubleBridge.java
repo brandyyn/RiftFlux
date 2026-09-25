@@ -6,6 +6,7 @@ import baubles.common.lib.PlayerHandler;
 import com.voidsrift.riftflux.ModConfig;
 import com.voidsrift.riftflux.baubles.BaubleSlotRegistry;
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 
 /**
@@ -44,30 +45,10 @@ public final class RpgInventoryBaubleBridge {
     }
 
     /**
-     * Registers only dedicated RPGInventory slots before Baubles registers
-     * icons. Native Baubles types remain available alongside the distinct
-     * gem_* family, but are never assigned or removed by this bridge.
+     * Refreshes the fixed RPG-to-Baubles mapping after Baubles config loading.
+     * Slot creation is intentionally owned by CustomBaubleSlots; this bridge
+     * must never register or assign gem_* slots behind that configuration.
      */
-    public static void ensureDedicatedSlotTypes() {
-        if (!ModConfig.enableRpgInventoryModule) {
-            return;
-        }
-        BaubleExpandedSlots.tryRegisterType(TYPE_AMULET);
-        BaubleExpandedSlots.tryRegisterType(TYPE_SHIELD);
-        BaubleExpandedSlots.tryRegisterType(TYPE_CAPE);
-        BaubleExpandedSlots.tryRegisterType(TYPE_GAUNTLET);
-        BaubleExpandedSlots.tryRegisterType(TYPE_RING);
-        BaubleExpandedSlots.tryRegisterType(TYPE_CHARM);
-        BaubleExpandedSlots.tryAssignSlotsUpToMinimum(TYPE_AMULET, 1);
-        BaubleExpandedSlots.tryAssignSlotsUpToMinimum(TYPE_SHIELD, 1);
-        BaubleExpandedSlots.tryAssignSlotsUpToMinimum(TYPE_CAPE, 1);
-        BaubleExpandedSlots.tryAssignSlotsUpToMinimum(TYPE_GAUNTLET, 1);
-        BaubleExpandedSlots.tryAssignSlotsUpToMinimum(TYPE_RING, 2);
-        BaubleExpandedSlots.tryAssignSlotsUpToMinimum(TYPE_CHARM, 1);
-        mappingReady = false;
-    }
-
-    /** Refreshes the fixed RPG-to-Baubles mapping after Baubles config loading. */
     public static void refreshSlotIndexes() {
         for (int i = 0; i < BAUBLE_SLOT_INDEXES.length; ++i) {
             BAUBLE_SLOT_INDEXES[i] = -1;
@@ -156,6 +137,28 @@ public final class RpgInventoryBaubleBridge {
         InventoryBaubles baubles = getBaubles(player);
         return baubles == null || baubleIndex < 0
                 ? null : baubles.getStackInSlot(baubleIndex);
+    }
+
+    /**
+     * Finds an item in the live Baubles inventory, including native and
+     * configured slot types that are not the fixed RPGInventory mirror slots.
+     */
+    public static ItemStack findEquippedItem(EntityPlayer player, Item item) {
+        if (player == null || item == null) {
+            return null;
+        }
+        InventoryBaubles baubles = getBaubles(player);
+        if (baubles == null) {
+            return null;
+        }
+        BaubleSlotRegistry.ensureInventoryCapacity(baubles);
+        for (int index = 0; index < baubles.getSizeInventory(); ++index) {
+            ItemStack stack = baubles.getStackInSlot(index);
+            if (stack != null && stack.getItem() == item) {
+                return stack;
+            }
+        }
+        return null;
     }
 
     public static void setStack(EntityPlayer player, int rpgSlot, ItemStack stack) {

@@ -15,13 +15,15 @@ import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.common.gameevent.TickEvent;
 import it.unimi.dsi.fastutil.objects.Object2IntMap;
 import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
+import it.unimi.dsi.fastutil.objects.Object2ObjectMap;
 import it.unimi.dsi.fastutil.objects.ObjectIterator;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.item.ItemStack;
+import net.minecraft.util.MathHelper;
 import java.util.UUID;
 import rpgInventory.RpgInventoryMod;
-import rpgInventory.config.RpgConfig;
+import rpgInventory.accessory.AccessoryRegistry;
 import rpgInventory.gui.rpginv.PlayerRpgInventory;
 import rpgInventory.handlers.RPGEventHooks;
 import rpgInventory.accessory.AccessoryRegistry.EffectType;
@@ -29,8 +31,6 @@ import rpgInventory.accessory.AccessoryRegistry.EffectType;
 public class ServerTickHandler {
     private static int countdown = 20;
     public static final Object2IntOpenHashMap<UUID> globalCooldownMap = new Object2IntOpenHashMap<UUID>();
-    private final int lapisTimer = 400;
-    private int countDownLapis = 400;
 
     static {
         globalCooldownMap.defaultReturnValue(0);
@@ -42,7 +42,9 @@ public class ServerTickHandler {
         this.updateGlobalCooldownMap();
         this.sendInventoryToAllAround();
         this.updateDiamondJewelryEffect();
-        this.updateLapisJewelryEffect();
+        if (!RPGEventHooks.ToolRepairTick.isEmpty()) {
+            this.updateConfiguredToolRepairEffect();
+        }
     }
 
     private void sendInventoryToAllAround() {
@@ -99,58 +101,72 @@ public class ServerTickHandler {
         }
     }
 
-    private void updateLapisJewelryEffect() {
-        synchronized (RPGEventHooks.LapisTick) {
-            ObjectIterator<Object2IntMap.Entry<UUID>> iterator =
-                    RPGEventHooks.LapisTick.object2IntEntrySet().fastIterator();
+    private void updateConfiguredToolRepairEffect() {
+        synchronized (RPGEventHooks.ToolRepairTick) {
+            ObjectIterator<Object2ObjectMap.Entry<UUID, RPGEventHooks.ToolRepairTickState>> iterator =
+                    RPGEventHooks.ToolRepairTick.object2ObjectEntrySet().fastIterator();
             while (iterator.hasNext()) {
-                Object2IntMap.Entry<UUID> entry = iterator.next();
-                if (entry.getIntValue() > 0) {
-                    entry.setValue(entry.getIntValue() - 1);
-                    continue;
-                }
+                Object2ObjectMap.Entry<UUID, RPGEventHooks.ToolRepairTickState> entry = iterator.next();
                 EntityPlayerMP player = findOnlinePlayer(entry.getKey());
                 if (player == null) {
                     iterator.remove();
                     continue;
                 }
-                PlayerRpgInventory rpginv = PlayerRpgInventory.get((EntityPlayer)player);
-                if (rpginv == null) {
+                PlayerRpgInventory inventory = PlayerRpgInventory.get((EntityPlayer)player);
+                RPGEventHooks.ToolRepairTickState state = entry.getValue();
+                if (inventory == null || !state.synchronize(inventory)) {
                     iterator.remove();
                     continue;
                 }
-                int heal = 0;
-                if (rpginv.getNecklace() != null && rpginv.getNecklace().getItem().equals(RpgInventoryMod.necklap)) {
-                    ++heal;
-                }
-                if (rpginv.getGloves() != null && rpginv.getGloves().getItem().equals(RpgInventoryMod.gloveslap)) {
-                    ++heal;
-                }
-                if (rpginv.getRing1() != null && rpginv.getRing1().getItem().equals(RpgInventoryMod.ringlap)) {
-                    ++heal;
-                }
-                if (rpginv.getRing2() != null && rpginv.getRing2().getItem().equals(RpgInventoryMod.ringlap)) {
-                    ++heal;
-                }
-                if (heal == 0) {
+                ItemStack stack = findDamagedTool(player);
+                if (stack == null) {
                     iterator.remove();
                     continue;
                 }
-                if (!RpgConfig.instance.lapisWeaponRepair || player.getCurrentEquippedItem() == null) {
-                    continue;
-                }
-                ItemStack stack = player.getCurrentEquippedItem();
-                --this.countDownLapis;
-                if (stack.isItemDamaged()
-                        && stack.stackSize == 1
-                        && stack.getMaxStackSize() == 1
-                        && stack.getItemDamage() <= stack.getMaxDamage()
-                        && this.countDownLapis <= 0) {
-                    stack.setItemDamage(stack.getItemDamage() - heal);
-                    this.countDownLapis = 400;
+                boolean daytime = player.worldObj.isDaytime();
+                for (int slot = 0; slot < 4; slot++) {
+                    ItemStack accessory = state.getAccessory(slot);
+                    double repairAmount = AccessoryRegistry.getToolRepairAmount(accessory, daytime, false);
+                    EffectType skyEffect = daytime ? EffectType.SKY_DAY_REPAIR : EffectType.SKY_NIGHT_REPAIR;
+                    double skyRepairAmount = AccessoryRegistry.get(accessory, skyEffect);
+                    if (skyRepairAmount > 0.0D && canSeeSky(player)) {
+                        repairAmount += skyRepairAmount;
+                    }
+                    if (repairAmount <= 0.0D) {
+                        continue;
+                    }
+                    int remaining = state.getRemainingTicks(slot);
+                    if (remaining > 1) {
+                        state.setRemainingTicks(slot, remaining - 1);
+                        continue;
+                    }
+                    stack.setItemDamage(Math.max(0, stack.getItemDamage() - (int)repairAmount));
+                    state.setRemainingTicks(
+                            slot, AccessoryRegistry.getToolRepairIntervalTicks(accessory));
                 }
             }
         }
+    }
+
+    static ItemStack findDamagedTool(EntityPlayer player) {
+        if (player == null || player.inventory == null || player.inventory.mainInventory == null) {
+            return null;
+        }
+        for (ItemStack stack : player.inventory.mainInventory) {
+            if (stack != null && stack.isItemStackDamageable() && stack.isItemDamaged()
+                    && stack.getItem().isRepairable() && stack.stackSize == 1
+                    && stack.getMaxStackSize() == 1 && stack.getItemDamage() <= stack.getMaxDamage()) {
+                return stack;
+            }
+        }
+        return null;
+    }
+
+    private static boolean canSeeSky(EntityPlayer player) {
+        int x = MathHelper.floor_double(player.posX);
+        int y = MathHelper.floor_double(player.posY);
+        int z = MathHelper.floor_double(player.posZ);
+        return player.worldObj.canBlockSeeTheSky(x, y, z);
     }
 
     public static boolean tryStartGlobalCooldown(EntityPlayer player, int ticks) {

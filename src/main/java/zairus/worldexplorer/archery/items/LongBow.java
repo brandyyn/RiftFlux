@@ -102,15 +102,23 @@ public class LongBow extends WEItemRanged {
         if (inventory == null || ammo == null || ammo.getItem() == null) {
             return false;
         }
-        for (int i = 0; i < inventory.getSizeInventory(); i++) {
-            ItemStack slot = inventory.getStackInSlot(i);
+        if (inventory.mainInventory == null) {
+            return false;
+        }
+        int visibleSlots = Math.min(36, inventory.mainInventory.length);
+        for (int i = 0; i < visibleSlots; i++) {
+            ItemStack slot = inventory.mainInventory[i];
             if (slot == null || slot.getItem() != ammo.getItem()) {
                 continue;
             }
             if (slot.getHasSubtypes() && slot.getItemDamage() != ammo.getItemDamage()) {
                 continue;
             }
-            inventory.decrStackSize(i, 1);
+            slot.stackSize--;
+            if (slot.stackSize <= 0) {
+                inventory.mainInventory[i] = null;
+            }
+            inventory.markDirty();
             return true;
         }
         return false;
@@ -195,7 +203,7 @@ public class LongBow extends WEItemRanged {
         }
         ItemStack vanillaArrow = null;
         for (int i = 0; i < 36; i++) {
-            ItemStack slot = player.inventory.getStackInSlot(i);
+            ItemStack slot = player.inventory.mainInventory[i];
             if (slot == null || slot.getItem() == null) {
                 continue;
             }

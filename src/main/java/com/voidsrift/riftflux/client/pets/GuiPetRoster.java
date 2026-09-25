@@ -1,10 +1,16 @@
 package com.voidsrift.riftflux.client.pets;
 
 import com.voidsrift.riftflux.Constants;
+import com.voidsrift.riftflux.ModConfig;
+import com.voidsrift.riftflux.client.GlTextureStateCompat;
+import com.voidsrift.riftflux.client.PetKnockdownDizzyStarRenderer;
+import com.voidsrift.riftflux.compat.hats.HatsPetGuiCompat;
+import com.voidsrift.riftflux.compat.hats.HatsPreviewCompat;
 import com.voidsrift.riftflux.net.MsgPetRosterAction;
 import com.voidsrift.riftflux.net.MsgPetPreviewRequest;
 import com.voidsrift.riftflux.net.MsgPetRosterRequest;
 import com.voidsrift.riftflux.net.RFNetwork;
+import cpw.mods.fml.common.Loader;
 import com.voidsrift.riftflux.pets.ItemPetOcarina;
 import com.voidsrift.riftflux.pets.PetBehaviorMode;
 import com.voidsrift.riftflux.pets.PetRosterEntry;
@@ -16,6 +22,7 @@ import net.minecraft.client.gui.GuiScreen;
 import net.minecraft.client.gui.GuiTextField;
 import net.minecraft.client.gui.inventory.GuiInventory;
 import net.minecraft.client.renderer.Tessellator;
+import net.minecraft.client.renderer.OpenGlHelper;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityList;
 import net.minecraft.entity.EntityLivingBase;
@@ -25,6 +32,7 @@ import net.minecraft.util.StatCollector;
 import org.lwjgl.input.Keyboard;
 import org.lwjgl.input.Mouse;
 import org.lwjgl.opengl.GL11;
+import org.lwjgl.opengl.GL13;
 
 public final class GuiPetRoster extends GuiScreen {
     private static final ResourceLocation BOOK = new ResourceLocation(Constants.MODID, "textures/gui/pets/book_spread.png");
@@ -33,6 +41,8 @@ public final class GuiPetRoster extends GuiScreen {
     private static final ResourceLocation COMMANDS = new ResourceLocation(Constants.MODID, "textures/gui/pets/command_buttons.png");
     private static final ResourceLocation CLOSE = new ResourceLocation(Constants.MODID, "textures/gui/pets/close_button.png");
     private static final ResourceLocation FAVORITE_STAR = new ResourceLocation(Constants.MODID, "textures/gui/pets/favorite_star.png");
+    private static final ResourceLocation KNOCKDOWN_STAR = new ResourceLocation(Constants.MODID, "textures/entity/pet_knockdown_star.png");
+    private static final ResourceLocation HAT_BUTTON = new ResourceLocation(Constants.MODID, "textures/gui/pets/hat_button.png");
     private static final int GUI_WIDTH = 296;
     private static final int GUI_HEIGHT = 180;
     private static final int VISIBLE_ROWS = 12;
@@ -51,9 +61,11 @@ public final class GuiPetRoster extends GuiScreen {
     private GuiTextField radiusField;
     private GuiTextField nameField;
     private EntityLivingBase previewEntity;
+    private EntityLivingBase previewSourceEntity;
     private UUID previewRequestUuid;
     private PetCommandButton summonButton;
     private PetCommandButton homeButton;
+    private PetHatButton hatButton;
     private GuiButton modeButton;
     private boolean colorPickerOpen;
     private int teleportCooldownSeconds;
@@ -71,9 +83,11 @@ public final class GuiPetRoster extends GuiScreen {
         this.buttonList.add(new PetCloseButton(0, left + 267, top + 7));
         this.summonButton = new PetCommandButton(1, left + 224, top + 41, false);
         this.homeButton = new PetCommandButton(2, left + 224, top + 64, true);
+        this.hatButton = new PetHatButton(5, left + 244, top + 20);
         this.modeButton = new BookTextButton(3, left + 158, top + 130, 120, 16, "");
         this.buttonList.add(this.summonButton);
         this.buttonList.add(this.homeButton);
+        this.buttonList.add(this.hatButton);
         this.buttonList.add(this.modeButton);
         this.buttonList.add(new BookTextButton(4, left + 255, top + 149, 28, 16, "Set"));
         this.radiusField = new GuiTextField(this.fontRendererObj, left + 225, top + 150, 28, 14);
@@ -124,6 +138,14 @@ public final class GuiPetRoster extends GuiScreen {
         PetRosterEntry selected = getSelected();
         if (button.id == 0) {
             this.mc.displayGuiScreen(this.parent);
+            return;
+        }
+        if (button.id == 5) {
+            PetRosterEntry hatPet = getSelected();
+            if (com.voidsrift.riftflux.util.ModPresence.isLoaded("Hats")
+                    && hatPet != null && this.hatButton != null && this.hatButton.enabled) {
+                HatsPetGuiCompat.openForPet(hatPet.petUuid, this.previewEntity, this.previewSourceEntity);
+            }
             return;
         }
         if (selected == null || RFNetwork.CH == null) {
@@ -186,6 +208,7 @@ public final class GuiPetRoster extends GuiScreen {
             PetRosterEntry entry = pets.get(index);
             boolean wasSelected = entry.petUuid.equals(this.selectedUuid);
             this.selectedUuid = entry.petUuid;
+            ClientPetRoster.setSelectedPetUuid(this.selectedUuid);
             if (wasSelected && mouseX >= left + 118 && mouseX < left + 129 && RFNetwork.CH != null) {
                 RFNetwork.CH.sendToServer(new MsgPetRosterAction(
                         entry.petUuid,
@@ -244,12 +267,13 @@ public final class GuiPetRoster extends GuiScreen {
         this.mc.getTextureManager().bindTexture(BOOK);
         drawTexturedRect(left, top, 0, 0, GUI_WIDTH, GUI_HEIGHT, GUI_WIDTH, GUI_HEIGHT);
         drawPetList(left, top, mouseX, mouseY);
-        drawSelectedPet(left, top, mouseX, mouseY);
+        drawSelectedPet(left, top, mouseX, mouseY, partialTicks);
         drawBookField(left + 225, top + 149, 28, 16, this.radiusField.isFocused(), getSelected() != null);
         super.drawScreen(mouseX, mouseY, partialTicks);
         drawCenteredFieldText(this.radiusField, left + 225, top + 153, 28);
         drawPortraitName();
         drawNameColorControl(left, top, mouseX, mouseY);
+        drawHatButtonTooltip(left, top, mouseX, mouseY);
         drawStarTooltip(left, top, mouseX, mouseY);
         drawLocationTooltip(left, top, mouseX, mouseY);
     }
@@ -278,8 +302,25 @@ public final class GuiPetRoster extends GuiScreen {
             if (entry.petUuid.equals(this.selectedUuid)) {
                 drawRect(left + 25, rowY - 1, left + 132, rowY + 9, 0x553C1F12);
             }
-            String name = this.fontRendererObj.trimStringToWidth(entry.name, 86);
+            String name = formatListName(entry);
+            String reviveTime = formatReviveTimeForList(entry);
+            int reviveTimeRight = left + 119;
+            int reviveTimeWidth = reviveTime.isEmpty()
+                    ? 0
+                    : this.fontRendererObj.getStringWidth(reviveTime);
+            int nameWidth = reviveTime.isEmpty()
+                    ? 86
+                    : Math.max(1, reviveTimeRight - (left + 29) - reviveTimeWidth - 3);
+            name = this.fontRendererObj.trimStringToWidth(name, nameWidth);
             this.fontRendererObj.drawString(name, left + 29, rowY, getListNameColor(entry));
+            if (!reviveTime.isEmpty()) {
+                this.fontRendererObj.drawString(
+                        reviveTime,
+                        reviveTimeRight - reviveTimeWidth,
+                        rowY,
+                        getListNameColor(entry)
+                );
+            }
             if (entry.petUuid.equals(this.selectedUuid)) {
                 boolean starHovered = isInside(mouseX, mouseY, left + 118, rowY - 1, 11, 10);
                 drawStarIcon(left + 119, rowY, entry.pinned, starHovered);
@@ -295,7 +336,7 @@ public final class GuiPetRoster extends GuiScreen {
         }
     }
 
-    private void drawSelectedPet(int left, int top, int mouseX, int mouseY) {
+    private void drawSelectedPet(int left, int top, int mouseX, int mouseY, float partialTicks) {
         this.fontRendererObj.drawString("Roam Radius:", left + 155, top + 153, 0x4B2517);
         PetRosterEntry entry = getSelected();
         if (entry == null) {
@@ -303,14 +344,60 @@ public final class GuiPetRoster extends GuiScreen {
         }
         if (this.previewEntity != null) {
             int scale = PetPreviewRenderHelper.getGuiScale(this.previewEntity);
-            GuiInventory.func_147046_a(
-                    left + 194,
-                    top + 78,
-                    scale,
-                    (float) (left + 194 - mouseX),
-                    (float) (top + 58 - mouseY),
-                    this.previewEntity
-            );
+            float guiYaw = (float) (left + 194 - mouseX);
+            float guiPitch = (float) (top + 58 - mouseY);
+            PetPreviewRenderHelper.PreviewState previewState =
+                    PetPreviewRenderHelper.beginRender(this.previewEntity);
+            int previousActiveTexture = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
+            int previousClientActiveTexture = GL11.glGetInteger(GL13.GL_CLIENT_ACTIVE_TEXTURE);
+            int previousActiveTextureBinding = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+            GlTextureStateCompat.activate(OpenGlHelper.defaultTexUnit);
+            int previousDefaultTextureBinding = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+            GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
+            try {
+                // GuiInventory assumes its caller has already restored the
+                // fixed-function colour state. Make that contract explicit so
+                // a preceding world/entity renderer cannot tint the portrait.
+                GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
+                PetKnockdownDizzyStarRenderer.beginPreviewRender();
+                try {
+                    GuiInventory.func_147046_a(
+                            left + 194,
+                            top + 78,
+                            scale,
+                            guiYaw,
+                            guiPitch,
+                            this.previewEntity
+                    );
+                    if (com.voidsrift.riftflux.util.ModPresence.isLoaded("Hats")) {
+                        HatsPreviewCompat.renderPreviewHat(
+                                this.previewSourceEntity,
+                                this.previewEntity,
+                                left + 194,
+                                top + 78,
+                                scale,
+                                guiYaw,
+                                guiPitch,
+                                partialTicks
+                        );
+                    }
+                } finally {
+                    PetKnockdownDizzyStarRenderer.endPreviewRender();
+                }
+            } finally {
+                if (previewState != null) {
+                    previewState.restore();
+                }
+                GL11.glPopAttrib();
+                GlTextureStateCompat.activate(OpenGlHelper.defaultTexUnit);
+                GlTextureStateCompat.restore(previousDefaultTextureBinding);
+                GlTextureStateCompat.activate(previousActiveTexture);
+                GlTextureStateCompat.restore(previousActiveTextureBinding);
+                GlTextureStateCompat.activateClient(previousClientActiveTexture);
+            }
+        }
+        if (entry.knockedDown && ModConfig.showPetKnockdownDizzyStars) {
+            drawKnockdownStars(left + 194, getKnockdownStarTop(top), partialTicks);
         }
         drawIcon(POSITION_ICON, left + 158, top + 106, 7, 10);
         this.fontRendererObj.drawString(
@@ -349,6 +436,11 @@ public final class GuiPetRoster extends GuiScreen {
             this.nameField.setTextColor(0xFFFFFF);
         }
         this.previewEntity = createPreview(entry);
+        if (this.hatButton != null) {
+            // Do not load the optional Hats bridge at all on clients without Hats.
+            this.hatButton.visible = com.voidsrift.riftflux.util.ModPresence.isLoaded("Hats");
+            this.hatButton.enabled = hasPet && this.previewEntity != null;
+        }
         if (hasPet && ClientPetRoster.getPreview(entry.petUuid) == null
                 && !entry.petUuid.equals(this.previewRequestUuid)
                 && RFNetwork.CH != null) {
@@ -379,12 +471,18 @@ public final class GuiPetRoster extends GuiScreen {
         List<PetRosterEntry> pets = ClientPetRoster.getPets();
         if (pets.isEmpty()) {
             this.selectedUuid = null;
+            ClientPetRoster.setSelectedPetUuid(null);
             this.previewEntity = null;
+            this.previewSourceEntity = null;
             return;
+        }
+        if (this.selectedUuid == null) {
+            this.selectedUuid = ClientPetRoster.getSelectedPetUuid();
         }
         if (ClientPetRoster.get(this.selectedUuid) == null) {
             this.selectedUuid = pets.get(0).petUuid;
         }
+        ClientPetRoster.setSelectedPetUuid(this.selectedUuid);
     }
 
     private PetRosterEntry getSelected() {
@@ -392,12 +490,27 @@ public final class GuiPetRoster extends GuiScreen {
     }
 
     private EntityLivingBase createPreview(PetRosterEntry entry) {
+        this.previewSourceEntity = null;
         if (entry == null || this.mc.theWorld == null || entry.entityType == null || entry.entityType.isEmpty()) {
             return null;
         }
         for (Object object : this.mc.theWorld.loadedEntityList) {
             if (object instanceof EntityLivingBase && entry.petUuid.equals(((Entity) object).getUniqueID())) {
-                return (EntityLivingBase) object;
+                EntityLivingBase live = (EntityLivingBase) object;
+                this.previewSourceEntity = live;
+                NBTTagCompound liveSnapshot = new NBTTagCompound();
+                if (live.writeToNBTOptional(liveSnapshot) && liveSnapshot.hasKey("id")) {
+                    try {
+                        Entity preview = EntityList.createEntityFromNBT(liveSnapshot, this.mc.theWorld);
+                        if (preview instanceof EntityLivingBase) {
+                            return (EntityLivingBase) preview;
+                        }
+                    } catch (RuntimeException ignored) {
+                        // Fall back to the live entity if this modded entity
+                        // cannot be constructed from its own NBT snapshot.
+                    }
+                }
+                return live;
             }
         }
         try {
@@ -427,7 +540,7 @@ public final class GuiPetRoster extends GuiScreen {
         PetRosterEntry entry = getSelected();
         int buttonX = left + 253;
         int buttonY = top + 19;
-        if (isInside(mouseX, mouseY, buttonX, buttonY, 12, 10)) {
+        if (isInside(mouseX, mouseY, buttonX + 2, buttonY + 1, 8, 8)) {
             if (entry != null && ClientPetRoster.allowRenaming()) {
                 submitRename();
                 this.nameField.setFocused(false);
@@ -462,7 +575,7 @@ public final class GuiPetRoster extends GuiScreen {
         int buttonX = left + 253;
         int buttonY = top + 19;
         boolean enabled = entry != null && ClientPetRoster.allowRenaming();
-        boolean hovered = isInside(mouseX, mouseY, buttonX, buttonY, 12, 10);
+        boolean hovered = isInside(mouseX, mouseY, buttonX + 2, buttonY + 1, 8, 8);
         int swatch = getCustomNameColor(entry, 0xFFFFFF);
         if (!enabled) {
             swatch = 0x765B49;
@@ -482,6 +595,23 @@ public final class GuiPetRoster extends GuiScreen {
                     this.fontRendererObj
             );
         }
+    }
+
+    private void drawHatButtonTooltip(int left, int top, int mouseX, int mouseY) {
+        if (this.hatButton == null || !this.hatButton.visible
+                || !com.voidsrift.riftflux.util.ModPresence.isLoaded("Hats")
+                || !isInside(mouseX, mouseY, this.hatButton.xPosition, this.hatButton.yPosition,
+                this.hatButton.width, this.hatButton.height)) {
+            return;
+        }
+        this.drawHoveringText(
+                java.util.Collections.singletonList(
+                        StatCollector.translateToLocal("gui.riftflux.petRoster.hat")
+                ),
+                mouseX,
+                mouseY,
+                this.fontRendererObj
+        );
     }
 
     private static void drawNameColorPalette(int left, int top, PetRosterEntry entry) {
@@ -507,7 +637,72 @@ public final class GuiPetRoster extends GuiScreen {
     }
 
     private static int getListNameColor(PetRosterEntry entry) {
+        if (entry != null && entry.knockedDown) {
+            return 0xFF5555;
+        }
         return getCustomNameColor(entry, entry.pinned ? 0xFFF04A : 0x4B2517);
+    }
+
+    private String formatListName(PetRosterEntry entry) {
+        return entry == null || entry.name == null ? "Pet" : entry.name;
+    }
+
+    private String formatReviveTimeForList(PetRosterEntry entry) {
+        int remainingTicks = getReviveRemainingTicks(entry);
+        return remainingTicks < 0 ? "" : formatReviveTime(remainingTicks);
+    }
+
+    private int getReviveRemainingTicks(PetRosterEntry entry) {
+        if (entry == null || !entry.knockedDown || this.mc.theWorld == null
+                || entry.knockdownTimeoutUntil == Long.MIN_VALUE) {
+            return -1;
+        }
+        long remaining = entry.knockdownTimeoutUntil - this.mc.theWorld.getTotalWorldTime();
+        return remaining <= 0L
+                ? 0
+                : (int) Math.min((long) Integer.MAX_VALUE, remaining);
+    }
+
+    private static String formatReviveTime(int remainingTicks) {
+        int totalSeconds = (remainingTicks + 19) / 20;
+        return String.format("%d:%02d", totalSeconds / 60, totalSeconds % 60);
+    }
+
+    private void drawKnockdownStars(int centerX, int top, float partialTicks) {
+        float phase = (float) (Minecraft.getSystemTime() % 100000L) / 50.0F + partialTicks;
+        GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_COLOR_BUFFER_BIT | GL11.GL_TEXTURE_BIT);
+        try {
+            this.mc.getTextureManager().bindTexture(KNOCKDOWN_STAR);
+            GL11.glEnable(GL11.GL_BLEND);
+            GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+            GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
+            for (int i = 0; i < 4; ++i) {
+                double angle = Math.toRadians((double) (phase * 7.0F + i * 90.0F));
+                int x = centerX + (int) Math.round(Math.cos(angle) * 18.0D) - 4;
+                int y = top + (int) Math.round(Math.sin(angle * 2.0D) * 3.0D);
+                drawTexturedRect(x, y, 0, 0, 8, 8, 16, 16);
+            }
+        } finally {
+            GL11.glPopAttrib();
+        }
+    }
+
+    /**
+     * Match the preview stars to the same top-of-entity height used by the
+     * world renderer. GuiInventory's Y coordinate is the model origin, so the
+     * entity height and configured world offset must be converted through the
+     * preview scale before positioning the 8x8 sprite quad.
+     */
+    private int getKnockdownStarTop(int top) {
+        if (this.previewEntity == null) {
+            return top + 50;
+        }
+        int scale = PetPreviewRenderHelper.getGuiScale(this.previewEntity);
+        double topOfEntity = (double) scale * (
+                (double) this.previewEntity.height
+                        + (double) ModConfig.petKnockdownDizzyStarHeightOffset
+        );
+        return top + 78 - (int) Math.round(topOfEntity) - 4;
     }
 
     private static int getCustomNameColor(PetRosterEntry entry, int defaultColor) {
@@ -720,6 +915,44 @@ public final class GuiPetRoster extends GuiScreen {
             minecraft.getTextureManager().bindTexture(CLOSE);
             GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
             drawTexturedRect(this.xPosition, this.yPosition, 0, hovered ? 11 : 0, 11, 11, 11, 22);
+        }
+    }
+
+    private static final class PetHatButton extends GuiButton {
+        private PetHatButton(int id, int x, int y) {
+            super(id, x, y, 8, 8, "");
+        }
+
+        @Override
+        public void drawButton(Minecraft minecraft, int mouseX, int mouseY) {
+            if (!this.visible) {
+                return;
+            }
+            if (!com.voidsrift.riftflux.util.ModPresence.isLoaded("Hats")) {
+                return;
+            }
+            boolean hovered = this.enabled
+                    && mouseX >= this.xPosition && mouseY >= this.yPosition
+                    && mouseX < this.xPosition + this.width
+                    && mouseY < this.yPosition + this.height;
+            minecraft.getTextureManager().bindTexture(HAT_BUTTON);
+            if (this.enabled) {
+                GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
+            } else {
+                GL11.glColor4f(0.600F, 0.482F, 0.396F, 1.0F);
+            }
+            GL11.glEnable(GL11.GL_BLEND);
+            GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+            // Keep the interaction bounds exactly aligned with the 8x8 icon;
+            // no extra selection pixels or button background.
+            drawTexturedRect(this.xPosition, this.yPosition, 0, 0, 8, 8, 8, 8);
+            if (hovered) {
+                // Match InventoryShortcutButton's additive hover highlight.
+                GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE);
+                drawTexturedRect(this.xPosition, this.yPosition, 0, 0, 8, 8, 8, 8);
+            }
+            GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
+            GL11.glDisable(GL11.GL_BLEND);
         }
     }
 

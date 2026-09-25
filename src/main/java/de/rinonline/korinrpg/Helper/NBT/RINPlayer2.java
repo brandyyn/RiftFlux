@@ -216,8 +216,14 @@ implements IExtendedEntityProperties {
                 }
                 SuperPacketDispatcher.sendTo(new SyncNewPlayerPropsMessage(this.player), (EntityPlayerMP)this.player);
             } else {
-                if (this.isOvercharged()) {
+                if (this.isOvercharged() || this.retime > 0.0D) {
                     KeyBinding.setKeyBindState((int)Minecraft.getMinecraft().gameSettings.keyBindSprint.getKeyCode(), (boolean)false);
+                    // Clearing the key state alone leaves the client sprint
+                    // flag (and its movement-speed/FOV modifier) latched when
+                    // recovery starts while already sprinting.
+                    if (this.player.isSprinting()) {
+                        this.player.setSprinting(false);
+                    }
                 }
                 if (this.player.isSprinting() || this.sprintime != 0.0) {
                     float maxAlpha = (float)(ConfigurationMoD2.transparency / 100.0);
@@ -305,6 +311,31 @@ implements IExtendedEntityProperties {
             this.isOvercharged = true;
             SuperPacketDispatcher.sendTo(new SyncNewPlayerPropsMessage(this.player), (EntityPlayerMP)this.player);
         }
+    }
+
+    /**
+     * Consumes an exact amount of the currently configured stamina bar.
+     * The original command API only accepts whole tenths, which is not enough
+     * precision for percentage-based ability costs.
+     */
+    public boolean tryConsumeStamina(double amount) {
+        if (amount <= 0.0) {
+            return true;
+        }
+        double available = this.MaxSprintingtime - this.sprintime;
+        if (this.MaxSprintingtime <= 0.0 || available + 1.0E-8 < amount) {
+            return false;
+        }
+        this.sprintime = Math.min(this.MaxSprintingtime, this.sprintime + amount);
+        if (this.sprintime >= this.MaxSprintingtime) {
+            this.player.setSprinting(false);
+            this.retime = this.Overchargetime;
+            this.isOvercharged = true;
+        }
+        if (this.player instanceof EntityPlayerMP) {
+            SuperPacketDispatcher.sendTo(new SyncNewPlayerPropsMessage(this.player), (EntityPlayerMP)this.player);
+        }
+        return true;
     }
 
     public void restoreStamina(double amount) {

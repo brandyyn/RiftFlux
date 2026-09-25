@@ -14,7 +14,6 @@ package de.sanandrew.core.manpack.init;
 
 import cpw.mods.fml.relauncher.IFMLLoadingPlugin;
 import de.sanandrew.core.manpack.mod.ModCntManPack;
-import de.sanandrew.core.manpack.transformer.ASMHelper;
 import java.io.File;
 import java.net.URISyntaxException;
 import java.util.Map;
@@ -24,7 +23,7 @@ import org.apache.logging.log4j.Logger;
 @IFMLLoadingPlugin.SortingIndex(value=1001)
 @IFMLLoadingPlugin.MCVersion(value="1.7.10")
 @IFMLLoadingPlugin.DependsOn(value={"forge"})
-@IFMLLoadingPlugin.TransformerExclusions(value={"de.sanandrew.core.manpack.transformer", "de.sanandrew.core.manpack.init"})
+@IFMLLoadingPlugin.TransformerExclusions(value={"de.sanandrew.core.manpack.init"})
 public class ManPackLoadingPlugin
 implements IFMLLoadingPlugin {
     public static final String MC_VERSION = "1.7.10";
@@ -50,7 +49,6 @@ implements IFMLLoadingPlugin {
     }
 
     public void injectData(Map<String, Object> data) {
-        ASMHelper.isMCP = (Boolean)data.get("runtimeDeobfuscationEnabled") == false;
         source = (File)data.get("coremodLocation");
         if (source == null) {
             try {
@@ -65,4 +63,3 @@ implements IFMLLoadingPlugin {
         }
     }
 }
-

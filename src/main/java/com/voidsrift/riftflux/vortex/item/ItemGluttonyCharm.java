@@ -1,11 +1,8 @@
 package com.voidsrift.riftflux.vortex.item;
 
-import com.voidsrift.riftflux.vortex.proxy.GuiProxy;
-
 import baubles.api.BaubleType;
 import baubles.api.IBauble;
-import baubles.common.container.InventoryBaubles;
-import baubles.common.lib.PlayerHandler;
+import baubles.api.expanded.IBaubleExpanded;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import java.util.List;
@@ -15,19 +12,15 @@ import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.EnumRarity;
 import net.minecraft.item.Item;
-import net.minecraft.item.ItemFood;
 import net.minecraft.item.ItemStack;
-import net.minecraft.util.FoodStats;
 import net.minecraft.util.IIcon;
 import net.minecraft.world.World;
-import net.minecraftforge.event.ForgeEventFactory;
-import com.voidsrift.riftflux.riftflux;
 import com.voidsrift.riftflux.ModConfig;
-import com.voidsrift.riftflux.vortex.lib.container.InventoryGluttonyCharm;
-import com.voidsrift.riftflux.vortex.lib.helper.ContainerHelper;
-import com.voidsrift.riftflux.vortex.lib.helper.ItemHelper;
+import com.voidsrift.riftflux.vortex.lib.helper.GluttonyCharmAutoEat;
+import makamys.satchels.compat.BaublesCompat;
 
-public class ItemGluttonyCharm extends Item implements IBauble {
+public class ItemGluttonyCharm extends Item implements IBauble, IBaubleExpanded {
+   private static final String[] DEFAULT_BAUBLE_TYPES = new String[]{"gem_charm"};
    public IIcon icon;
 
    public ItemGluttonyCharm() {
@@ -45,28 +38,12 @@ public class ItemGluttonyCharm extends Item implements IBauble {
       return this.icon;
    }
 
-   public int getMaxItemUseDuration(ItemStack p_77626_1_) {
-      return ModConfig.GluttonyCharm ? 1 : super.getMaxItemUseDuration(p_77626_1_);
-   }
-
    public ItemStack onItemRightClick(ItemStack itemstack, World world, EntityPlayer player) {
       if (!world.isRemote) {
-         if (ModConfig.GluttonyCharm) {
-            player.openGui(riftflux.instance, GuiProxy.gluttonyCharmId, world, 0, 0, 0);
-         } else {
-            InventoryBaubles baubles = PlayerHandler.getPlayerBaubles(player);
-
-            for(int i = 0; i < baubles.getSizeInventory(); ++i) {
-               if (baubles.getStackInSlot(i) == null && baubles.isItemValidForSlot(i, itemstack)) {
-                  baubles.setInventorySlotContents(i, itemstack.copy());
-                  if (!player.capabilities.isCreativeMode) {
-                     player.inventory.setInventorySlotContents(player.inventory.currentItem, (ItemStack)null);
-                  }
-
-                  this.onEquipped(itemstack, player);
-                  break;
-               }
-            }
+         ItemStack equipStack = itemstack.copy();
+         if (BaublesCompat.equipToFirstEmpty(player, equipStack, getBaubleTypes(itemstack))
+                 && !player.capabilities.isCreativeMode) {
+            player.inventory.setInventorySlotContents(player.inventory.currentItem, null);
          }
       }
 
@@ -77,37 +54,29 @@ public class ItemGluttonyCharm extends Item implements IBauble {
       return BaubleType.AMULET;
    }
 
-   public void onWornTick(ItemStack itemStack, EntityLivingBase entityLivingBase) {
-      if (!entityLivingBase.worldObj.isRemote && ModConfig.GluttonyCharm && entityLivingBase instanceof EntityPlayer) {
-         EntityPlayer player = (EntityPlayer)entityLivingBase;
-         if (player.ticksExisted % 60 == 0) {
-            FoodStats foodStats = player.getFoodStats();
-            if (foodStats.needFood()) {
-               int needed = 20 - foodStats.getFoodLevel();
-               InventoryGluttonyCharm inventoryGluttonyCharm = ContainerHelper.getGluttonyCharmInventory(itemStack);
-               ItemStack foodStack = inventoryGluttonyCharm.getStackInSlot(0);
-               if (foodStack != null && foodStack.getItem() instanceof ItemFood) {
-                  ItemFood foodItem = (ItemFood)foodStack.getItem();
-                  if (foodItem.func_150905_g(foodStack) <= needed) {
-                     ItemStack returnStack = foodItem.onEaten(foodStack, player.worldObj, player);
-                     returnStack = ForgeEventFactory.onItemUseFinish(player, foodStack, 0, returnStack);
-                     if (!ItemHelper.areItemStacksEqualStackSizeUnaware(foodStack, returnStack) && !player.inventory.addItemStackToInventory(returnStack)) {
-                        player.entityDropItem(returnStack, 0.0F);
-                     }
+   @Override
+   public String[] getBaubleTypes(ItemStack stack) {
+      return BaublesCompat.getTypes(stack, DEFAULT_BAUBLE_TYPES);
+   }
 
-                     inventoryGluttonyCharm.setInventorySlotContents(0, foodStack);
-                  }
-               }
-            }
+   public void onWornTick(ItemStack itemStack, EntityLivingBase entityLivingBase) {
+      if (entityLivingBase instanceof EntityPlayer && !entityLivingBase.worldObj.isRemote) {
+         EntityPlayer player = (EntityPlayer) entityLivingBase;
+         if (ModConfig.GluttonyCharm) {
+            GluttonyCharmAutoEat.tick(player);
+         } else {
+            GluttonyCharmAutoEat.stop(player);
          }
       }
-
    }
 
    public void onEquipped(ItemStack arg0, EntityLivingBase entityLivingBase) {
    }
 
    public void onUnequipped(ItemStack arg0, EntityLivingBase arg1) {
+      if (arg1 instanceof EntityPlayer) {
+         GluttonyCharmAutoEat.stop((EntityPlayer) arg1);
+      }
    }
 
    public boolean canEquip(ItemStack arg0, EntityLivingBase arg1) {

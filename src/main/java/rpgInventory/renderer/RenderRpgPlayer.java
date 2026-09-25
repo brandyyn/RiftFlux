@@ -13,7 +13,6 @@
  *  net.minecraft.item.ItemStack
  *  net.minecraft.util.MathHelper
  *  net.minecraft.util.ResourceLocation
- *  net.minecraftforge.client.event.RenderHandEvent
  *  net.minecraftforge.client.event.RenderPlayerEvent$Post
  *  net.minecraftforge.client.event.RenderPlayerEvent$Pre
  *  net.minecraftforge.client.event.RenderPlayerEvent$SetArmorModel
@@ -34,16 +33,17 @@ import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.MathHelper;
 import net.minecraft.util.ResourceLocation;
-import net.minecraftforge.client.event.RenderHandEvent;
 import net.minecraftforge.client.event.RenderPlayerEvent;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL12;
 import org.lwjgl.opengl.GL13;
 import com.voidsrift.riftflux.client.GlTextureStateCompat;
+import com.voidsrift.riftflux.compat.BackhandCompat;
 import rpgInventory.RpgInventoryMod;
 import rpgInventory.gui.rpginv.PlayerRpgInventory;
 import rpgInventory.item.armor.ItemRpgInvArmor;
 import com.voidsrift.riftflux.vortex.hexxitgear.item.ItemHexxitCape;
+import addonMasters.RpgMastersAddon;
 import rpgInventory.models.GloveLeft;
 import rpgInventory.models.GloveRight;
 import rpgInventory.models.ModelNecklace;
@@ -56,19 +56,17 @@ public class RenderRpgPlayer {
     private final Minecraft mc = Minecraft.getMinecraft();
     float rotation = 0.0f;
     float i = 0.0f;
-    public ModelBiped biped;
-    public ModelRenderer replacement;
-    public float progress;
-
-    @SubscribeEvent
-    public void PlayerFPRenderer(RenderHandEvent e) {
-    }
-
-    private void renderHand(ItemStack glove) {
-    }
 
     @SubscribeEvent
     public void playerPreRendering(RenderPlayerEvent.Pre evt) {
+        PlayerRpgInventory inventory = PlayerRpgInventory.get(evt.entityPlayer);
+        ItemStack cloak = inventory == null ? null : inventory.getCloak();
+        if (ModConfig.rpgInventoryEnableInvisibilityCloak
+                && cloak != null && cloak.getItem() == RpgInventoryMod.cloakI) {
+            evt.setCanceled(true);
+            return;
+        }
+
         int brightness = evt.entityPlayer.getBrightnessForRender(evt.partialRenderTick);
         int lightX = brightness & 65535;
         int lightY = brightness >>> 16;
@@ -78,12 +76,6 @@ public class RenderRpgPlayer {
         GL11.glEnable(GL11.GL_DEPTH_TEST);
         GL11.glDepthMask(true);
         GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
-        PlayerRpgInventory inventory = PlayerRpgInventory.get(evt.entityPlayer);
-        ItemStack cloak = inventory == null ? null : inventory.getCloak();
-        if (ModConfig.rpgInventoryEnableInvisibilityCloak
-                && cloak != null && cloak.getItem() == RpgInventoryMod.cloakI) {
-            evt.setCanceled(true);
-        }
     }
 
     @SubscribeEvent
@@ -135,10 +127,11 @@ public class RenderRpgPlayer {
             return;
         }
         int previousActiveTexture = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
+        int previousActiveTextureBinding = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
         int previousClientActiveTexture = GL11.glGetInteger(GL13.GL_CLIENT_ACTIVE_TEXTURE);
         GlTextureStateCompat.activate(OpenGlHelper.defaultTexUnit);
         GlTextureStateCompat.activateClient(OpenGlHelper.defaultTexUnit);
-        int previousTexture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+        int previousDefaultTexture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
         GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_COLOR_BUFFER_BIT
                 | GL11.GL_DEPTH_BUFFER_BIT | GL11.GL_TEXTURE_BIT | GL11.GL_CURRENT_BIT);
         try {
@@ -159,16 +152,25 @@ public class RenderRpgPlayer {
             }
         } finally {
             GL11.glPopAttrib();
-            GlTextureStateCompat.restore(previousTexture);
-            GlTextureStateCompat.activateClient(previousClientActiveTexture);
+            GlTextureStateCompat.activate(OpenGlHelper.defaultTexUnit);
+            GlTextureStateCompat.restore(previousDefaultTexture);
             GlTextureStateCompat.activate(previousActiveTexture);
+            GlTextureStateCompat.restore(previousActiveTextureBinding);
+            GlTextureStateCompat.activateClient(previousClientActiveTexture);
         }
     }
 
     private void rendercape(EntityPlayer player, ItemStack cloak, float partialTick, ModelBiped playerModel) {
         if (cloak != null && cloak.getItem() != null) {
-            int previousTexture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+            int previousActiveTexture = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
+            int previousActiveTextureBinding = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+            int previousClientActiveTexture = GL11.glGetInteger(GL13.GL_CLIENT_ACTIVE_TEXTURE);
+            int previousMatrixMode = GL11.glGetInteger(GL11.GL_MATRIX_MODE);
+            GlTextureStateCompat.activate(OpenGlHelper.defaultTexUnit);
+            GlTextureStateCompat.activateClient(OpenGlHelper.defaultTexUnit);
+            int previousDefaultTexture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
             GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
+            GL11.glMatrixMode(GL11.GL_MODELVIEW);
             GL11.glPushMatrix();
             try {
                 this.mc.renderEngine.bindTexture(((ItemRpgInvArmor)cloak.getItem()).getTexture());
@@ -210,9 +212,15 @@ public class RenderRpgPlayer {
                 }
             } finally {
                 GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
+                GL11.glMatrixMode(GL11.GL_MODELVIEW);
                 GL11.glPopMatrix();
                 GL11.glPopAttrib();
-                GlTextureStateCompat.restore(previousTexture);
+                GlTextureStateCompat.activate(OpenGlHelper.defaultTexUnit);
+                GlTextureStateCompat.restore(previousDefaultTexture);
+                GlTextureStateCompat.activate(previousActiveTexture);
+                GlTextureStateCompat.restore(previousActiveTextureBinding);
+                GlTextureStateCompat.activateClient(previousClientActiveTexture);
+                GL11.glMatrixMode(previousMatrixMode);
             }
         }
     }
@@ -348,9 +356,6 @@ public class RenderRpgPlayer {
         ItemRpgInvArmor itemRpgInvArmor = armor;
     }
 
-    private void renderFPSGlove(GloveRight armor, float par1) {
-    }
-
     private void renderGloves(ItemStack stack, ModelBiped playerModel) {
         int color = ((ItemRpgInvArmor)stack.getItem()).getRenderColor();
         float red = (float)(color >> 16 & 255) / 255.0F;
@@ -382,8 +387,15 @@ public class RenderRpgPlayer {
         if (this.rotation == 360.0f) {
             this.rotation = 0.0f;
         }
-        int previousTexture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+        int previousActiveTexture = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
+        int previousActiveTextureBinding = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+        int previousClientActiveTexture = GL11.glGetInteger(GL13.GL_CLIENT_ACTIVE_TEXTURE);
+        int previousMatrixMode = GL11.glGetInteger(GL11.GL_MATRIX_MODE);
+        GlTextureStateCompat.activate(OpenGlHelper.defaultTexUnit);
+        GlTextureStateCompat.activateClient(OpenGlHelper.defaultTexUnit);
+        int previousDefaultTexture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
         GL11.glPushAttrib((int)1048575);
+        GL11.glMatrixMode(GL11.GL_MODELVIEW);
         GL11.glPushMatrix();
         try {
             this.mc.renderEngine.bindTexture(texture);
@@ -413,9 +425,15 @@ public class RenderRpgPlayer {
             }
         } finally {
             GL11.glColor4f((float)1.0f, (float)1.0f, (float)1.0f, (float)1.0f);
+            GL11.glMatrixMode(GL11.GL_MODELVIEW);
             GL11.glPopMatrix();
             GL11.glPopAttrib();
-            GlTextureStateCompat.restore(previousTexture);
+            GlTextureStateCompat.activate(OpenGlHelper.defaultTexUnit);
+            GlTextureStateCompat.restore(previousDefaultTexture);
+            GlTextureStateCompat.activate(previousActiveTexture);
+            GlTextureStateCompat.restore(previousActiveTextureBinding);
+            GlTextureStateCompat.activateClient(previousClientActiveTexture);
+            GL11.glMatrixMode(previousMatrixMode);
         }
     }
 
@@ -477,6 +495,24 @@ public class RenderRpgPlayer {
                 OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit,
                         brightness & 65535, brightness >>> 16);
             }
+            // The Rogue Dagger has a real item renderer (RenderDagger) for
+            // the main hand.  Rendering its RPGInventory shield model here
+            // bypasses those rotations, scale, and texture selection, which
+            // makes the second-hand copy look unrelated.  When Backhand also
+            // has a dagger, put this RPGInventory copy on the right arm so
+            // the two daggers occupy the two physical hands instead of
+            // stacking on the left arm.
+            if (stack.getItem() == RpgMastersAddon.daggers) {
+                GL11.glColor4f(1.0f, 1.0f, 1.0f, 1.0f);
+                ItemStack backhandStack = BackhandCompat.getOffhandItem(player);
+                if (backhandStack != null
+                        && backhandStack.getItem() == RpgMastersAddon.daggers) {
+                    this.renderRogueDaggerMainhand(stack, player, playerModel);
+                } else {
+                    this.renderRogueDaggerOffhand(stack, player, playerModel);
+                }
+                return;
+            }
             for (int i = 0; i < armor.getShieldModel().parts.size(); ++i) {
                 ModelRenderer part = armor.getShieldModel().parts.get(i);
                 part.rotateAngleX = playerModel.bipedLeftArm.rotateAngleX;
@@ -508,6 +544,67 @@ public class RenderRpgPlayer {
                     previousBrightnessY
             );
             GL11.glMatrixMode(previousMatrixMode);
+        }
+    }
+
+    /** Render the shield-slot dagger using vanilla's third-person right-arm path. */
+    private void renderRogueDaggerMainhand(ItemStack stack, EntityPlayer player,
+            ModelBiped playerModel) {
+        ModelRenderer rightArm = playerModel.bipedRightArm;
+        int previousFrontFace = GL11.glGetInteger(GL11.GL_FRONT_FACE);
+        GL11.glPushMatrix();
+        try {
+            rightArm.postRender(0.0625f);
+            GL11.glTranslatef(-0.0625f, 0.4375f, 0.0625f);
+            // RenderPlayer's non-full-3D item branch. RenderDagger uses this
+            // same EQUIPPED path, so the shield-slot copy matches main hand.
+            GL11.glTranslatef(0.25f, 0.1875f, -0.1875f);
+            GL11.glScalef(0.375f, 0.375f, 0.375f);
+            GL11.glRotatef(60.0f, 0.0f, 0.0f, 1.0f);
+            GL11.glRotatef(-90.0f, 1.0f, 0.0f, 0.0f);
+            GL11.glRotatef(20.0f, 0.0f, 0.0f, 1.0f);
+            GL11.glFrontFace(GL11.GL_CCW);
+            this.mc.entityRenderer.itemRenderer.renderItem(player, stack, 0);
+        } finally {
+            GL11.glFrontFace(previousFrontFace);
+            GL11.glPopMatrix();
+        }
+    }
+
+    /** Render a Rogue Dagger through the vanilla/Forge offhand item path. */
+    private void renderRogueDaggerOffhand(ItemStack stack, EntityPlayer player,
+            ModelBiped playerModel) {
+        ModelRenderer leftArm = playerModel.bipedLeftArm;
+        GL11.glPushMatrix();
+        try {
+            // This is BackhandRenderHelper's third-person offhand transform:
+            // attach to the complete left-arm pose, mirror around its pivot,
+            // then invoke ItemRenderer so RenderDagger receives EQUIPPED.
+            leftArm.postRender(0.0625f);
+            GL11.glTranslatef(
+                    -leftArm.rotationPointX * 0.0625f,
+                    -leftArm.rotationPointY * 0.0625f,
+                    -leftArm.rotationPointZ * 0.0625f);
+            GL11.glScalef(-1.0f, 1.0f, 1.0f);
+            GL11.glTranslatef(
+                    -leftArm.rotationPointX * 0.0625f,
+                    leftArm.rotationPointY * 0.0625f,
+                    -leftArm.rotationPointZ * 0.0625f);
+            GL11.glTranslatef(-0.0625f, 0.4375f, 0.0625f);
+            // Backhand applies the normal third-person item transform after
+            // attaching the mirrored arm. Without it, RenderDagger receives
+            // EQUIPPED with no vanilla item transform and cannot match the
+            // main-hand appearance.
+            GL11.glTranslatef(0.25f, 0.1875f, -0.1875f);
+            GL11.glScalef(0.375f, 0.375f, 0.375f);
+            GL11.glRotatef(60.0f, 0.0f, 0.0f, 1.0f);
+            GL11.glRotatef(-90.0f, 1.0f, 0.0f, 0.0f);
+            GL11.glRotatef(20.0f, 0.0f, 0.0f, 1.0f);
+            GL11.glFrontFace(GL11.GL_CW);
+            this.mc.entityRenderer.itemRenderer.renderItem(player, stack, 0);
+        } finally {
+            GL11.glFrontFace(GL11.GL_CCW);
+            GL11.glPopMatrix();
         }
     }
 

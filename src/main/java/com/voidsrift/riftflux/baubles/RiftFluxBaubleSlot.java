@@ -1,5 +1,6 @@
 package com.voidsrift.riftflux.baubles;
 
+import baubles.api.IBauble;
 import baubles.common.container.InventoryBaubles;
 import baubles.common.container.SlotBauble;
 import net.minecraft.entity.player.EntityPlayer;
@@ -27,10 +28,10 @@ public final class RiftFluxBaubleSlot extends SlotBauble {
 
     @Override
     public boolean isItemValid(ItemStack stack) {
-        // RPGInventory accessories may only enter their dedicated gem_* slot.
-        // Check this before SlotBauble's legacy type logic, which can treat
-        // them as ordinary amulets/rings based on their old BaubleType.
-        if (stack != null && stack.getItem() instanceof rpgInventory.item.armor.ItemRpgInvArmor) {
+        // Every Bauble item goes through Rift Flux's expanded/configured type
+        // resolver. SlotBauble's legacy implementation treats UNIVERSAL as a
+        // wildcard and cannot distinguish the gem_charm/charm families.
+        if (stack != null && stack.getItem() instanceof IBauble) {
             InventoryBaubles baubles = (InventoryBaubles) inventory;
             EntityLivingBase player = baubles.player == null ? null : baubles.player.get();
             return BaubleSlotCompatibility.isItemValidForSlot(stack, player, riftFluxSlotType);

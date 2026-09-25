@@ -2,6 +2,7 @@ package net.nmccoy.legendgear.legacy.items;
 
 import com.voidsrift.riftflux.compat.BackhandCompat;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
+import cpw.mods.fml.common.eventhandler.EventPriority;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import net.minecraft.client.renderer.texture.IIconRegister;
@@ -28,16 +29,22 @@ import net.minecraftforge.event.entity.living.LivingEvent.LivingUpdateEvent;
 import net.minecraftforge.event.entity.living.LivingHurtEvent;
 import net.minecraftforge.event.entity.player.EntityInteractEvent;
 import net.nmccoy.legendgear.legacy.LegendGear;
+import net.nmccoy.legendgear.PlayerStarstatsExtension;
+import net.nmccoy.legendgear.magic.IMana;
 
 import java.util.Map;
 import java.util.Locale;
+import java.util.List;
 import java.util.WeakHashMap;
 
-public class ItemTitanBand extends Item {
+public class ItemTitanBand extends Item implements IMana {
     private static final String TITAN_LIFT_TAG = "TitanLift";
     private static final String CARRYING_TIME_TAG = "carryingTime";
     private static final String TITAN_LIFT_START_TICK_TAG = "TitanLiftStartTick";
     private static final int TITAN_THROW_IMPULSE_TICKS = 7;
+    private static final float TITAN_BAND_PICKUP_MANA_COST = 10.0F;
+    private static final double CARRY_FORWARD_OFFSET = 0.15D;
+    private static final double CARRY_VERTICAL_OFFSET = 0.55D;
     private final Map<Entity, ThrowImpulse> activeThrowImpulses = new WeakHashMap<Entity, ThrowImpulse>();
 
     public ItemTitanBand() {
@@ -66,6 +73,20 @@ public class ItemTitanBand extends Item {
     @Override
     public boolean hasEffect(ItemStack stack) {
         return true;
+    }
+
+    /** Mana consumed by each successful mob pickup. */
+    @Override
+    public float getManaCost() {
+        return TITAN_BAND_PICKUP_MANA_COST;
+    }
+
+    @Override
+    @SideOnly(Side.CLIENT)
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public void addInformation(ItemStack stack, EntityPlayer player, List tooltip, boolean advanced) {
+        tooltip.add("Right-click living mobs to lift them overhead.");
+        tooltip.add("Right-click again to throw your passenger.");
     }
 
     @SubscribeEvent
@@ -141,29 +162,108 @@ public class ItemTitanBand extends Item {
         }
     }
 
-    @SubscribeEvent
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
     public void HandleLift(EntityInteractEvent event) {
         if (event == null || event.entityPlayer == null) {
             return;
         }
         ItemStack titanBand = this.getInteractionTitanBand(event.entityPlayer);
-        if (!event.entityPlayer.worldObj.isRemote
-                && event.target instanceof EntityLivingBase
-                && !(event.target instanceof EntityPlayer)
-                && event.entityPlayer.riddenByEntity == null
-                && titanBand != null
-                && !this.isBlockedPickupTarget((EntityLivingBase) event.target)) {
-            event.target.mountEntity(event.entityPlayer);
-            this.damageTitanBand(titanBand, event.entityPlayer);
-            if (event.target instanceof EntityLiving) {
-                ((EntityLiving) event.target).playLivingSound();
-            }
-            event.entityPlayer.getEntityData().setInteger(CARRYING_TIME_TAG, 0);
-            event.entityPlayer.getEntityData().setInteger(TITAN_LIFT_START_TICK_TAG, event.entityPlayer.ticksExisted);
-            event.entityPlayer.worldObj.playSoundAtEntity(event.entityPlayer, "legendgear:lift", 0.3F, 1.0F);
-            event.entityPlayer.getEntityData().setBoolean(TITAN_LIFT_TAG, true);
+        if (this.isPickupCandidate(event.entityPlayer, event.target, titanBand)) {
+            // Consume the interaction on both sides so the mob's own
+            // interactFirst logic cannot win the same click. The actual mount,
+            // mana, and durability changes remain server-authoritative.
             event.setCanceled(true);
+            if (!event.entityPlayer.worldObj.isRemote) {
+                this.tryLift(event.entityPlayer, (EntityLivingBase) event.target, titanBand);
+            }
         }
+    }
+
+    /**
+     * Backhand and a few entity implementations call the item interaction hook
+     * directly instead of relying on EntityInteractEvent. Keep the pickup in
+     * this path too so a Titan Band cannot silently fall through to vanilla
+     * mob interaction.
+     */
+    @Override
+    public boolean itemInteractionForEntity(ItemStack stack, EntityPlayer player, EntityLivingBase target) {
+        if (!this.isPickupCandidate(player, target, stack)) {
+            return false;
+        }
+        if (!player.worldObj.isRemote) {
+            this.tryLift(player, target, stack);
+        }
+        return true;
+    }
+
+    private boolean isPickupCandidate(EntityPlayer player, Entity target, ItemStack band) {
+        return player != null
+                && target instanceof EntityLivingBase
+                && !(target instanceof EntityPlayer)
+                && player.riddenByEntity == null
+                && band != null
+                && band.getItem() == this
+                && !target.isDead
+                && target.ridingEntity == null
+                && !this.isBlockedPickupTarget((EntityLivingBase) target);
+    }
+
+    private boolean tryLift(EntityPlayer player, EntityLivingBase target, ItemStack band) {
+        PlayerStarstatsExtension stats = PlayerStarstatsExtension.get(player);
+        if (!player.capabilities.isCreativeMode
+                && stats != null
+                && PlayerStarstatsExtension.availableMana(player) + 1.0e-4F < this.getManaCost()) {
+            return false;
+        }
+
+        target.mountEntity(player);
+        if (!player.capabilities.isCreativeMode && stats != null) {
+            stats.expendMana(band, this.getManaCost());
+        }
+        this.damageTitanBand(band, player);
+        if (target instanceof EntityLiving) {
+            ((EntityLiving) target).playLivingSound();
+        }
+        player.getEntityData().setInteger(CARRYING_TIME_TAG, 0);
+        player.getEntityData().setInteger(TITAN_LIFT_START_TICK_TAG, player.ticksExisted);
+        player.worldObj.playSoundAtEntity(player, "legendgear:lift", 0.3F, 1.0F);
+        player.getEntityData().setBoolean(TITAN_LIFT_TAG, true);
+        this.updateCarriedPosition(target, player);
+        this.syncPassengerAttach(player, target);
+        return true;
+    }
+
+    /** True while this passenger is being held by a Titan Band carrier. */
+    public static boolean isTitanBandPassenger(EntityPlayer player, Entity passenger) {
+        return player != null
+                && passenger != null
+                && passenger.ridingEntity == player
+                && (player.getEntityData().getBoolean(TITAN_LIFT_TAG)
+                        // Client receives the attach packet before it receives the held-item
+                        // slot update. Use mount relation as authority, same as TNT carry.
+                        || player.worldObj.isRemote);
+    }
+
+    /** Keep the passenger at the same forward/head offset on both logical sides. */
+    public static void updateCarriedPosition(Entity passenger, EntityPlayer player) {
+        if (!isTitanBandPassenger(player, passenger)) {
+            return;
+        }
+
+        float yawRadians = player.rotationYaw / 180.0F * (float) Math.PI;
+        double x = player.posX - MathHelper.sin(yawRadians) * CARRY_FORWARD_OFFSET;
+        double y = player.posY + (double) player.getEyeHeight() + CARRY_VERTICAL_OFFSET;
+        double z = player.posZ + MathHelper.cos(yawRadians) * CARRY_FORWARD_OFFSET;
+        // Match TNT carrying: update only the authoritative position and
+        // physics. Vanilla keeps previous positions for smooth rendering;
+        // resetting them every tick makes carried mobs jitter.
+        passenger.setPosition(x, y, z);
+        passenger.motionX = 0.0D;
+        passenger.motionY = 0.0D;
+        passenger.motionZ = 0.0D;
+        passenger.fallDistance = 0.0F;
+        passenger.rotationYaw = player.rotationYaw;
+        passenger.rotationPitch = 0.0F;
     }
 
     @Override
@@ -261,6 +361,14 @@ public class ItemTitanBand extends Item {
         this.sendToTrackingPlayers(rider, detach);
     }
 
+    private void syncPassengerAttach(EntityPlayer player, Entity rider) {
+        S1BPacketEntityAttach attach = new S1BPacketEntityAttach(0, rider, player);
+        if (player instanceof EntityPlayerMP) {
+            ((EntityPlayerMP) player).playerNetServerHandler.sendPacket(attach);
+        }
+        this.sendToTrackingPlayers(rider, attach);
+    }
+
     private void syncThrownPassenger(EntityPlayer player, Entity rider) {
         S1BPacketEntityAttach detach = new S1BPacketEntityAttach(0, rider, null);
         S18PacketEntityTeleport teleport = new S18PacketEntityTeleport(rider);
@@ -313,19 +421,50 @@ public class ItemTitanBand extends Item {
         if (player == null) {
             return null;
         }
-        if (BackhandCompat.isAvailable() && (BackhandCompat.isExecutingOffhandAction()
-                || BackhandCompat.isUsingOffhand(player)
-                || BackhandCompat.isOffhandItemInUse(player))) {
-            return this.asTitanBand(BackhandCompat.getOffhandItem(player));
+        if (!BackhandCompat.isAvailable()) {
+            return this.asTitanBand(player.getCurrentEquippedItem());
         }
-        return this.asTitanBand(BackhandCompat.isAvailable()
-                ? BackhandCompat.getMainhandItem(player)
-                : player.getCurrentEquippedItem());
+
+        // The server's current slot is authoritative for a normal-hand
+        // entity-interaction packet. Check it before Backhand's cached
+        // mainhand accessor, which can still refer to the previous slot during
+        // the same tick as a held-item change.
+        ItemStack current = this.asTitanBand(player.getCurrentEquippedItem());
+        if (current != null) {
+            return current;
+        }
+
+        ItemStack offhand = this.asTitanBand(BackhandCompat.getOffhandItem(player));
+        if (BackhandCompat.isExecutingOffhandAction()
+                || BackhandCompat.isUsingOffhand(player)
+                || BackhandCompat.isOffhandItemInUse(player)) {
+            return offhand;
+        }
+
+        ItemStack mainhand = BackhandCompat.getMainhandItem(player);
+        ItemStack mainhandBand = this.asTitanBand(mainhand);
+        if (mainhandBand != null) {
+            return mainhandBand;
+        }
+
+        // A vanilla entity interaction can be sent before Backhand swaps to its
+        // offhand slot. Use an offhand Titan Band whenever the mainhand item
+        // does not consume entity right-clicks; this keeps the band usable with
+        // ordinary weapons/tools while still respecting food, buckets, and
+        // other active mainhand interactions.
+        return offhand != null
+                && (mainhand == null || !BackhandCompat.mainhandConsumesRightClick(mainhand))
+                ? offhand
+                : null;
     }
 
     private ItemStack getHeldTitanBand(EntityPlayer player) {
         if (player == null) {
             return null;
+        }
+        ItemStack current = this.asTitanBand(player.getCurrentEquippedItem());
+        if (current != null) {
+            return current;
         }
         ItemStack mainhand = this.asTitanBand(BackhandCompat.isAvailable()
                 ? BackhandCompat.getMainhandItem(player)

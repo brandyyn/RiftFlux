@@ -131,12 +131,29 @@ public class WorldEventHandler {
     }
 
     private void unloadIdleLoadedDimensions(int activeDimension) {
+        if (ModConfig.fastDimensionManagerLookupsEnabled) {
+            int[] ids = DimensionManagerFastLookupCache.getLoadedDimensionIds();
+            for (int dim : ids) {
+                if (dim == activeDimension) {
+                    continue;
+                }
+                WorldServer world = DimensionManager.getWorld(dim);
+                if (world != null) {
+                    tryQueueUnload(world);
+                }
+            }
+            return;
+        }
+
         Integer[] ids = DimensionManager.getIDs();
         if (ids == null) {
             return;
         }
-
-        for (int dim : ids) {
+        for (Integer boxedDimension : ids) {
+            if (boxedDimension == null) {
+                continue;
+            }
+            int dim = boxedDimension.intValue();
             if (dim == activeDimension) {
                 continue;
             }

@@ -5,13 +5,14 @@ import addonBasic.RpgBaseAddon;
 import addonDread.RpgDreadAddon;
 import addonMasters.RpgMastersAddon;
 import com.voidsrift.riftflux.ModConfig;
+import com.voidsrift.riftflux.baubles.BaubleSlotDisplayNames;
+import com.voidsrift.riftflux.rpginventory.RpgInventoryBaubleBridge;
 import java.util.List;
+import java.util.Locale;
 import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.util.StatCollector;
 import net.minecraft.item.Item;
 import rpgInventory.item.armor.ItemRpgInvArmor;
-import rpgVanillaShields.RpgVanillaShields;
-import rpgVanillaShields.ItemRpgInvShields;
 
 public final class RpgInventoryTooltips {
     private static final String[] SET_BERSERKER = {"tooltip.rpginventory.set.berserker.1", "tooltip.rpginventory.set.berserker.2"};
@@ -23,10 +24,6 @@ public final class RpgInventoryTooltips {
     private static final String[] SET_BEASTMASTER = {"tooltip.rpginventory.set.beastmaster.1"};
     private static final String[] SET_ROGUE = {"tooltip.rpginventory.set.rogue.1"};
 
-    private static final String[] SHIELD_WOOD = {"tooltip.rpginventory.shield.wood.1"};
-    private static final String[] SHIELD_IRON = {"tooltip.rpginventory.shield.iron.1"};
-    private static final String[] SHIELD_GOLD = {"tooltip.rpginventory.shield.gold.1"};
-    private static final String[] SHIELD_DIAMOND = {"tooltip.rpginventory.shield.diamond.1"};
     private static final String[] SHIELD_BERSERKER = {"tooltip.rpginventory.shield.berserker.1", "tooltip.rpginventory.shield.berserker.2"};
     private static final String[] SHIELD_ARCHER = {"tooltip.rpginventory.shield.archer.1", "tooltip.rpginventory.shield.archer.2", "tooltip.rpginventory.shield.archer.3"};
     private static final String[] SHIELD_MAGE = {"tooltip.rpginventory.shield.mage.1", "tooltip.rpginventory.shield.mage.2"};
@@ -185,17 +182,30 @@ public final class RpgInventoryTooltips {
     }
 
     public static void addShieldInformation(List list, ItemRpgInvArmor shield) {
-        if (!(shield instanceof ItemRpgInvShields)) {
-            list.add(EnumChatFormatting.GRAY + StatCollector.translateToLocal(
-                    "tooltip.rpginventory.shield.innateClassProtection"));
+        String shieldSlotName = BaubleSlotDisplayNames.getLocalizedName(
+                RpgInventoryBaubleBridge.TYPE_SHIELD);
+        double meleeReduction = shield.getInnateMeleeDamageReductionPercent();
+        if (meleeReduction > 0.0D) {
+            list.add(EnumChatFormatting.WHITE + translateFormatted(
+                    "tooltip.rpginventory.shield.innateClassProtection",
+                    "melee", formatPercent(meleeReduction), shieldSlotName));
         }
-        int fullBlockDenominator = shield.getBlockChance();
-        if (fullBlockDenominator > 0) {
-            list.add(EnumChatFormatting.GRAY + translateFormatted(
-                    "tooltip.rpginventory.shield.blocking", Integer.toString(fullBlockDenominator)));
+        double rangedReduction = shield.getInnateRangedDamageReductionPercent();
+        if (rangedReduction > 0.0D) {
+            list.add(EnumChatFormatting.WHITE + translateFormatted(
+                    "tooltip.rpginventory.shield.innateClassProtection",
+                    "ranged", formatPercent(rangedReduction), shieldSlotName));
+        }
+        double blockChancePercent = shield.getBlockChancePercent();
+        if (blockChancePercent > 0.0D) {
+            list.add(EnumChatFormatting.WHITE + translateFormatted(
+                    "tooltip.rpginventory.shield.blocking", formatPercent(blockChancePercent)));
         }
         if (shield == RpgMastersAddon.daggers) {
             addWeaponInformation(list, "dagger");
+            addRogueAbilityInformation(list, false);
+        } else if (shield == RpgMastersAddon.rogueBash) {
+            addRogueAbilityInformation(list, true);
         }
         addLines(list, getShieldKeys(shield), EnumChatFormatting.GOLD);
         String boundClass = shield.bindShieldToArmorClass();
@@ -204,11 +214,31 @@ public final class RpgInventoryTooltips {
         }
     }
 
+    /** Adds the right-click abilities shared by Rogue Dagger and Rogue Bash. */
+    private static void addRogueAbilityInformation(List list, boolean bashShield) {
+        list.add(EnumChatFormatting.AQUA + StatCollector.translateToLocal(
+                "tooltip.rpginventory.rogue.abilities"));
+        list.add(EnumChatFormatting.GRAY + "- " + translateFormatted(
+                "tooltip.rpginventory.rogue.cooldown",
+                formatNumber(ModConfig.rpgInventoryRogueDaggerDashCooldownSeconds),
+                Integer.toString(ModConfig.rpgInventoryRogueDaggerDashCooldownTicks())));
+        if (!bashShield) {
+            list.add(EnumChatFormatting.GRAY + "- " + translateFormatted(
+                    "tooltip.rpginventory.rogue.dualDaggerCost",
+                    formatNumber(ModConfig.rpgInventoryRogueDaggerDashManaPercent),
+                    formatNumber(ModConfig.rpgInventoryRogueDaggerDashStaminaPercent)));
+            list.add(EnumChatFormatting.GRAY + "- " + translateFormatted(
+                    "tooltip.rpginventory.rogue.dualDaggerDamage",
+                    formatNumber(ModConfig.rpgInventoryRogueDaggerDualAttackDamageMultiplier)));
+            list.add(EnumChatFormatting.GRAY + "- " + StatCollector.translateToLocal(
+                    "tooltip.rpginventory.rogue.dualDaggerLunge"));
+        }
+        list.add(EnumChatFormatting.GRAY + "- " + translateFormatted(
+                "tooltip.rpginventory.rogue.bashLunge",
+                formatNumber(ModConfig.rpgInventoryRogueLungeDamage)));
+    }
+
     private static String[] getShieldKeys(ItemRpgInvArmor shield) {
-        if (shield == RpgVanillaShields.shieldWood) return SHIELD_WOOD;
-        if (shield == RpgVanillaShields.shieldIron) return SHIELD_IRON;
-        if (shield == RpgVanillaShields.shieldGold) return SHIELD_GOLD;
-        if (shield == RpgVanillaShields.shieldDiamond) return SHIELD_DIAMOND;
         if (shield == RpgBaseAddon.berserkerShield) return SHIELD_BERSERKER;
         if (shield == RpgBaseAddon.archerShield) return SHIELD_ARCHER;
         if (shield == RpgBaseAddon.talisman) return SHIELD_MAGE;
@@ -217,6 +247,7 @@ public final class RpgInventoryTooltips {
         if (shield == RpgDreadAddon.paladinShield) return SHIELD_PALADIN;
         if (shield == RpgMastersAddon.beastShield) return SHIELD_BEASTMASTER;
         if (shield == RpgMastersAddon.daggers) return SHIELD_ROGUE;
+        if (shield == RpgMastersAddon.rogueBash) return SHIELD_ROGUE;
         return null;
     }
 
@@ -235,6 +266,17 @@ public final class RpgInventoryTooltips {
 
     private static String formatNumber(float value) {
         return value == (int)value ? Integer.toString((int)value) : Float.toString(value);
+    }
+
+    private static String formatPercent(double value) {
+        String text = String.format(Locale.ROOT, "%.2f", value);
+        while (text.endsWith("0")) {
+            text = text.substring(0, text.length() - 1);
+        }
+        if (text.endsWith(".")) {
+            text = text.substring(0, text.length() - 1);
+        }
+        return text;
     }
 
     /** Formats the small RPG/Hexxit tooltip templates without Minecraft's fragile formatter. */

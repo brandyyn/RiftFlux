@@ -28,6 +28,10 @@ public final class PetRosterEntry {
     public int teleportGeneration;
     public long tameOrder;
     public boolean pinned;
+    /** True while protected pet is at knockdown health. */
+    public boolean knockedDown;
+    /** Absolute server-world tick when the pet's revive timer expires. */
+    public long knockdownTimeoutUntil = Long.MIN_VALUE;
     /** Minecraft chat-colour index (0-f), or -1 for normal pet-name colour. */
     public int nameColor = -1;
     /** Absolute server-world tick when this pet may be teleported again. */
@@ -75,6 +79,8 @@ public final class PetRosterEntry {
         tag.setInteger("TeleportGeneration", this.teleportGeneration);
         tag.setLong("TameOrder", this.tameOrder);
         tag.setBoolean("Pinned", this.pinned);
+        tag.setBoolean("KnockedDown", this.knockedDown);
+        tag.setLong("KnockdownTimeoutUntil", this.knockdownTimeoutUntil);
         tag.setInteger("NameColor", this.nameColor);
         tag.setLong("TeleportCooldownUntil", this.teleportCooldownUntil);
         if (includeSnapshot && this.entitySnapshot != null) {
@@ -131,6 +137,10 @@ public final class PetRosterEntry {
         entry.teleportGeneration = tag.getInteger("TeleportGeneration");
         entry.tameOrder = tag.getLong("TameOrder");
         entry.pinned = tag.getBoolean("Pinned");
+        entry.knockedDown = tag.getBoolean("KnockedDown");
+        entry.knockdownTimeoutUntil = tag.hasKey("KnockdownTimeoutUntil")
+                ? tag.getLong("KnockdownTimeoutUntil")
+                : Long.MIN_VALUE;
         entry.nameColor = tag.hasKey("NameColor") ? tag.getInteger("NameColor") : -1;
         if (entry.nameColor < -1 || entry.nameColor > 15) {
             entry.nameColor = -1;

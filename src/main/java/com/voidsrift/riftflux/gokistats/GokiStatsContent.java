@@ -1,7 +1,7 @@
 package com.voidsrift.riftflux.gokistats;
 
 import com.voidsrift.riftflux.ModConfig;
-import com.voidsrift.riftflux.util.PrefixedConfiguration;
+import com.voidsrift.riftflux.command.RiftFluxCommandHelp;
 import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.common.FMLLog;
 import cpw.mods.fml.common.Loader;
@@ -47,7 +47,7 @@ public final class GokiStatsContent {
             setStaticField(gokiStatsClass, "proxy", proxy);
             packetPipeline = getStaticField(gokiStatsClass, "packetPipeline");
 
-            loadConfig(event);
+            loadConfig();
             invokeNoArg(proxy, "registerHandlers");
             if (FMLCommonHandler.instance().getSide() == Side.CLIENT) {
                 registerClientKeybindings();
@@ -87,6 +87,9 @@ public final class GokiStatsContent {
             forcePlayerApiDisabled();
             Class<?> statClass = Class.forName("goki.stats.stats.Stat");
             Configuration configuration = getGokiConfiguration();
+            if (!configuration.hasChanged()) {
+                return;
+            }
             invokeStatic(statClass, "saveAllStatsToConfiguration", Configuration.class, configuration);
             invokeStatic(statClass, "saveGlobalMultipliers", Configuration.class, configuration);
             configuration.save();
@@ -102,14 +105,16 @@ public final class GokiStatsContent {
         serverCommandRegistered = true;
 
         try {
-            event.registerServerCommand((ICommand) Class.forName("goki.stats.StatsCommand").newInstance());
+            ICommand command = (ICommand) Class.forName("goki.stats.StatsCommand").newInstance();
+            event.registerServerCommand(command);
+            RiftFluxCommandHelp.register(command, "GokiStats");
         } catch (Exception e) {
             throw new RuntimeException("Failed to register integrated GokiStats command", e);
         }
     }
 
     private static boolean shouldSkipForExternalMod() {
-        if (!Loader.isModLoaded("gokiStats")) {
+        if (!com.voidsrift.riftflux.util.ModPresence.isLoaded("gokiStats")) {
             return false;
         }
         if (!externalWarned) {
@@ -126,15 +131,13 @@ public final class GokiStatsContent {
         return Class.forName(className).newInstance();
     }
 
-    private static void loadConfig(FMLPreInitializationEvent event) throws Exception {
-        Configuration backingConfiguration = ModConfig.config;
-        if (backingConfiguration == null) {
+    private static void loadConfig() throws Exception {
+        Configuration configuration = ModConfig.config;
+        if (configuration == null) {
             throw new IllegalStateException("RiftFlux config is not initialized before GokiStats integration");
         }
-        Configuration configuration = new PrefixedConfiguration(backingConfiguration, "gokistats");
         Class<?> referenceClass = Class.forName("goki.stats.lib.Reference");
         setStaticField(referenceClass, "configuration", configuration);
-        configuration.load();
 
         Class<?> statClass = Class.forName("goki.stats.stats.Stat");
         invokeStatic(statClass, "loadOptions", Configuration.class, configuration);

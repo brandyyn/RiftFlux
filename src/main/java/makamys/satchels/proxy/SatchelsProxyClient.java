@@ -39,7 +39,7 @@ public class SatchelsProxyClient extends SatchelsProxyCommon {
     @Override
     public void postInit() {
         super.postInit();
-        if(ConfigSatchels.compatTechguns && Loader.isModLoaded("Techguns")) {
+        if(ConfigSatchels.compatTechguns && com.voidsrift.riftflux.util.ModPresence.isLoaded("Techguns")) {
             TConstructTabsShim.postInit();
             TechgunsCompat.postInit();
         }

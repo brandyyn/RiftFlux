@@ -170,31 +170,35 @@ public final class AsyncMobDecisionPlanning {
         }
     }
 
-    /** Immutable candidate captured on the server thread for Soot item selection. */
+    /** Immutable primitive snapshot captured on the server thread for Soot item selection. */
     public static final class SootItemCandidate {
-        public final int entityId;
-        public final double x;
-        public final double y;
-        public final double z;
+        public final int[] entityIds;
+        public final double[] x;
+        public final double[] y;
+        public final double[] z;
+        public final int count;
 
-        public SootItemCandidate(int entityId, double x, double y, double z) {
-            this.entityId = entityId;
+        public SootItemCandidate(int[] entityIds, double[] x, double[] y, double[] z, int count) {
+            this.entityIds = entityIds;
             this.x = x;
             this.y = y;
             this.z = z;
+            this.count = count;
         }
     }
 
-    /** Immutable inventory coordinate captured on the server thread after validation. */
+    /** Immutable primitive inventory-coordinate snapshot captured after validation. */
     public static final class SootInventoryCandidate {
-        public final int x;
-        public final int y;
-        public final int z;
+        public final int[] x;
+        public final int[] y;
+        public final int[] z;
+        public final int count;
 
-        public SootInventoryCandidate(int x, int y, int z) {
+        public SootInventoryCandidate(int[] x, int[] y, int[] z, int count) {
             this.x = x;
             this.y = y;
             this.z = z;
+            this.count = count;
         }
     }
 
@@ -318,8 +322,15 @@ public final class AsyncMobDecisionPlanning {
             return new DispatchResult(PENDING, (FishingSpot)null);
         }
 
+        long snapshotUnits = estimateFishingSnapshotBlocks(quackling);
+        if (snapshotUnits <= 0L
+                || snapshotUnits > ModConfig.multithreadedMobPathfindingMaxSnapshotBlocks
+                || !AsyncOptimizationExecutor.tryClaimSnapshot(snapshotUnits)) {
+            return new DispatchResult(PENDING, (FishingSpot)null);
+        }
         FishingSnapshot snapshot = capture(quackling, quackling.worldObj);
         if (snapshot == null) {
+            AsyncOptimizationExecutor.releaseSnapshot(snapshotUnits);
             return new DispatchResult(DECLINE, (FishingSpot)null);
         }
         submissionsThisTick++;
@@ -339,6 +350,7 @@ public final class AsyncMobDecisionPlanning {
         );
         if (task == null) {
             PENDING_REQUESTS.remove(entityId);
+            AsyncOptimizationExecutor.releaseSnapshot(snapshotUnits);
             return new DispatchResult(PENDING, (FishingSpot)null);
         }
         TASK_HANDLES_BY_REQUEST.put(requestId, task);
@@ -399,9 +411,17 @@ public final class AsyncMobDecisionPlanning {
             return new DispatchResult(PENDING, (EntityItem)null);
         }
 
-        SootItemCandidate[] candidates = SootSpriteTargetCache.captureItemCandidates(
+        long snapshotUnits = Math.max(1, ModConfig.multithreadedSootTargetPlanningMaxCandidates) * 16L;
+        if (!AsyncOptimizationExecutor.tryClaimSnapshot(snapshotUnits)) {
+            return new DispatchResult(PENDING, (EntityItem)null);
+        }
+        SootItemCandidate candidates = SootSpriteTargetCache.captureItemCandidates(
                 sprite, horizontalRange, verticalRange
         );
+        if (candidates.count == 0) {
+            AsyncOptimizationExecutor.releaseSnapshot(snapshotUnits);
+            return new DispatchResult(NO_RESULT, (EntityItem)null);
+        }
         sootSubmissionsThisTick++;
         int dimensionId = sprite.worldObj.provider.dimensionId;
         SOOT_SUBMISSIONS_BY_DIMENSION.put(
@@ -427,6 +447,7 @@ public final class AsyncMobDecisionPlanning {
             ));
         if (task == null) {
             SOOT_PENDING_REQUESTS.remove(entityId);
+            AsyncOptimizationExecutor.releaseSnapshot(snapshotUnits);
             return new DispatchResult(PENDING, (EntityItem)null);
         }
         TASK_HANDLES_BY_REQUEST.put(requestId, task);
@@ -498,9 +519,17 @@ public final class AsyncMobDecisionPlanning {
             return new DispatchResult(PENDING, 0, 0, 0);
         }
 
-        SootInventoryCandidate[] candidates = SootSpriteTargetCache.captureInventoryCandidates(
+        long snapshotUnits = Math.max(1, ModConfig.multithreadedSootTargetPlanningMaxCandidates) * 16L;
+        if (!AsyncOptimizationExecutor.tryClaimSnapshot(snapshotUnits)) {
+            return new DispatchResult(PENDING, 0, 0, 0);
+        }
+        SootInventoryCandidate candidates = SootSpriteTargetCache.captureInventoryCandidates(
                 sprite, horizontalRange, verticalRange, validator
         );
+        if (candidates.count == 0) {
+            AsyncOptimizationExecutor.releaseSnapshot(snapshotUnits);
+            return new DispatchResult(NO_RESULT, 0, 0, 0);
+        }
         sootSubmissionsThisTick++;
         int dimensionId = sprite.worldObj.provider.dimensionId;
         SOOT_SUBMISSIONS_BY_DIMENSION.put(
@@ -527,6 +556,7 @@ public final class AsyncMobDecisionPlanning {
             ));
         if (task == null) {
             SOOT_PENDING_REQUESTS.remove(entityId);
+            AsyncOptimizationExecutor.releaseSnapshot(snapshotUnits);
             return new DispatchResult(PENDING, 0, 0, 0);
         }
         TASK_HANDLES_BY_REQUEST.put(requestId, task);
@@ -585,7 +615,15 @@ public final class AsyncMobDecisionPlanning {
             return new InvasionDensityDispatchResult(PENDING, null);
         }
 
-        int[] coordinateHashes = captureInvasionDensityCoordinates(mobs);
+        if (mobs == null || mobs.isEmpty()) {
+            return new InvasionDensityDispatchResult(DECLINE, null);
+        }
+        int maxMobs = Math.max(1, ModConfig.multithreadedInvasionDensityPlanningMaxMobs);
+        long snapshotUnits = Math.min(mobs.size(), maxMobs) * 8L;
+        if (!AsyncOptimizationExecutor.tryClaimSnapshot(snapshotUnits)) {
+            return new InvasionDensityDispatchResult(PENDING, null);
+        }
+        int[] coordinateHashes = captureInvasionDensityCoordinates(mobs, maxMobs);
         invasionDensitySubmissionsThisTick++;
         INVASION_DENSITY_SUBMISSIONS_BY_DIMENSION.put(
                 dimensionId,
@@ -600,17 +638,18 @@ public final class AsyncMobDecisionPlanning {
         if (task == null) {
             INVASION_DENSITY_PENDING.remove(handle);
             INVASION_DENSITY_HANDLES_BY_REQUEST.remove(requestId);
+            AsyncOptimizationExecutor.releaseSnapshot(snapshotUnits);
             return new InvasionDensityDispatchResult(PENDING, null);
         }
         TASK_HANDLES_BY_REQUEST.put(requestId, task);
         return new InvasionDensityDispatchResult(PENDING, null);
     }
 
-    private static int[] captureInvasionDensityCoordinates(List mobs) {
+    private static int[] captureInvasionDensityCoordinates(List mobs, int maxMobs) {
         if (mobs == null || mobs.isEmpty()) {
             return new int[0];
         }
-        int[] coordinateHashes = new int[mobs.size()];
+        int[] coordinateHashes = new int[Math.min(mobs.size(), Math.max(1, maxMobs))];
         int count = 0;
         for (int i = 0; i < mobs.size(); i++) {
             Object value = mobs.get(i);
@@ -618,6 +657,9 @@ public final class AsyncMobDecisionPlanning {
                 continue;
             }
             Entity entity = (Entity)value;
+            if (count >= coordinateHashes.length) {
+                break;
+            }
             coordinateHashes[count++] = invmod.common.entity.PathNode.makeHash(
                     MathHelper.floor_double(entity.posX),
                     MathHelper.floor_double(entity.posY),
@@ -728,7 +770,18 @@ public final class AsyncMobDecisionPlanning {
             return new TargetDispatchResult(DECLINE, -1);
         }
 
-        TargetCandidateSnapshot snapshot = captureTargetCandidates(candidates);
+        int maxCandidates = Math.max(1, ModConfig.multithreadedMobTargetSelectionMaxCandidates);
+        long snapshotUnits = Math.min(candidates.size(), maxCandidates) * 16L;
+        if (!AsyncOptimizationExecutor.tryClaimSnapshot(snapshotUnits)) {
+            return new TargetDispatchResult(PENDING, -1);
+        }
+        TargetCandidateSnapshot snapshot = captureTargetCandidates(
+                candidates, owner.posX, owner.posY, owner.posZ, maxCandidates
+        );
+        if (snapshot.count == 0) {
+            AsyncOptimizationExecutor.releaseSnapshot(snapshotUnits);
+            return new TargetDispatchResult(DECLINE, -1);
+        }
         targetSubmissionsThisTick++;
         TARGET_SUBMISSIONS_BY_DIMENSION.put(
                 dimensionId,
@@ -754,6 +807,7 @@ public final class AsyncMobDecisionPlanning {
         if (task == null) {
             TARGET_PENDING_REQUESTS.remove(handle);
             TARGET_HANDLES_BY_REQUEST.remove(requestId);
+            AsyncOptimizationExecutor.releaseSnapshot(snapshotUnits);
             return new TargetDispatchResult(PENDING, -1);
         }
         TASK_HANDLES_BY_REQUEST.put(requestId, task);
@@ -771,14 +825,17 @@ public final class AsyncMobDecisionPlanning {
         );
     }
 
-    private static TargetCandidateSnapshot captureTargetCandidates(List candidates) {
+    private static TargetCandidateSnapshot captureTargetCandidates(
+            List candidates, double startX, double startY, double startZ, int maxCandidates) {
         if (candidates == null || candidates.isEmpty()) {
             return new TargetCandidateSnapshot(0, new int[0], new double[0], new double[0], new double[0]);
         }
-        int[] entityIds = new int[candidates.size()];
-        double[] x = new double[candidates.size()];
-        double[] y = new double[candidates.size()];
-        double[] z = new double[candidates.size()];
+        int capacity = Math.min(candidates.size(), Math.max(1, maxCandidates));
+        int[] entityIds = new int[capacity];
+        double[] x = new double[capacity];
+        double[] y = new double[capacity];
+        double[] z = new double[capacity];
+        double[] distances = new double[capacity];
         int count = 0;
         for (int i = 0; i < candidates.size(); i++) {
             Object value = candidates.get(i);
@@ -786,16 +843,37 @@ public final class AsyncMobDecisionPlanning {
                 continue;
             }
             Entity entity = (Entity)value;
-            entityIds[count] = entity.getEntityId();
-            x[count] = entity.posX;
-            y[count] = entity.posY;
-            z[count] = entity.posZ;
-            count++;
+            double dx = entity.posX - startX;
+            double dy = entity.posY - startY;
+            double dz = entity.posZ - startZ;
+            double distance = dx * dx + dy * dy + dz * dz;
+            if (count < capacity) {
+                distances[count] = distance;
+                entityIds[count] = entity.getEntityId();
+                x[count] = entity.posX;
+                y[count] = entity.posY;
+                z[count] = entity.posZ;
+                count++;
+                continue;
+            }
+            int farthest = 0;
+            for (int candidate = 1; candidate < capacity; candidate++) {
+                if (distances[candidate] > distances[farthest]) {
+                    farthest = candidate;
+                }
+            }
+            if (distance < distances[farthest]) {
+                distances[farthest] = distance;
+                entityIds[farthest] = entity.getEntityId();
+                x[farthest] = entity.posX;
+                y[farthest] = entity.posY;
+                z[farthest] = entity.posZ;
+            }
         }
         return new TargetCandidateSnapshot(count, entityIds, x, y, z);
     }
 
-    public static void drainCompleted() {
+    static void beginServerTick() {
         serverTick++;
         submissionsThisTick = 0;
         SUBMISSIONS_BY_DIMENSION.clear();
@@ -805,10 +883,23 @@ public final class AsyncMobDecisionPlanning {
         INVASION_DENSITY_SUBMISSIONS_BY_DIMENSION.clear();
         targetSubmissionsThisTick = 0;
         TARGET_SUBMISSIONS_BY_DIMENSION.clear();
+    }
 
+    public static void drainCompleted() {
+        drainFishingCompleted(MAX_COMPLETIONS_PER_KIND_PER_TICK);
+        drainSootCompleted(MAX_COMPLETIONS_PER_KIND_PER_TICK);
+        drainInvasionDensityCompleted(MAX_COMPLETIONS_PER_KIND_PER_TICK);
+        drainTargetCompleted(MAX_COMPLETIONS_PER_KIND_PER_TICK);
+
+        if (serverTick % 200L == 0L) {
+            sweepExpired();
+        }
+    }
+
+    private static void drainFishingCompleted(int maxCompletions) {
         CompletedFishingSearch completed;
         int completedCount = 0;
-        while (completedCount < MAX_COMPLETIONS_PER_KIND_PER_TICK
+        while (completedCount < maxCompletions
                 && (completed = COMPLETED.poll()) != null) {
             if (!AsyncOptimizationExecutor.tryClaimCompletion()) {
                 COMPLETED.offer(completed);
@@ -844,13 +935,36 @@ public final class AsyncMobDecisionPlanning {
                 );
             }
         }
+    }
 
-        drainSootCompleted(MAX_COMPLETIONS_PER_KIND_PER_TICK);
-        drainInvasionDensityCompleted(MAX_COMPLETIONS_PER_KIND_PER_TICK);
-        drainTargetCompleted(MAX_COMPLETIONS_PER_KIND_PER_TICK);
-
-        if (serverTick % 200L == 0L) {
-            sweepExpired();
+    static boolean drainOneCompleted(int kind) {
+        switch (kind) {
+            case AsyncOptimizationCoordinator.FISHING:
+                if (COMPLETED.isEmpty()) {
+                    return false;
+                }
+                drainFishingCompleted(1);
+                return true;
+            case AsyncOptimizationCoordinator.SOOT:
+                if (COMPLETED_SOOT.isEmpty()) {
+                    return false;
+                }
+                drainSootCompleted(1);
+                return true;
+            case AsyncOptimizationCoordinator.INVASION:
+                if (COMPLETED_INVASION_DENSITY.isEmpty()) {
+                    return false;
+                }
+                drainInvasionDensityCompleted(1);
+                return true;
+            case AsyncOptimizationCoordinator.TARGET:
+                if (COMPLETED_TARGETS.isEmpty()) {
+                    return false;
+                }
+                drainTargetCompleted(1);
+                return true;
+            default:
+                return false;
         }
     }
 
@@ -1149,6 +1263,15 @@ public final class AsyncMobDecisionPlanning {
         return new FishingSnapshot(baseX, baseY, baseZ, minX, minY, minZ, width, height, depth, blocksSnapshot);
     }
 
+    private static long estimateFishingSnapshotBlocks(EntityQuackling quackling) {
+        int baseY = MathHelper.floor_double(quackling.boundingBox.minY);
+        long width = FISHING_SEARCH_RADIUS * 2L + 3L;
+        long height = Math.min(255, baseY + 3) - Math.max(0, baseY - 3) + 1L;
+        return width > 0L && height > 0L && width <= Long.MAX_VALUE / height
+                ? width * height * width
+                : 0L;
+    }
+
     private static byte classify(IBlockAccess blocks, int x, int y, int z) {
         Block block = blocks.getBlock(x, y, z);
         if (block == null || block.getMaterial() == Material.air) {
@@ -1221,12 +1344,12 @@ public final class AsyncMobDecisionPlanning {
     private static final class SootItemSearchTask implements Runnable {
         private final int entityId;
         private final long requestId;
-        private final SootItemCandidate[] candidates;
+        private final SootItemCandidate candidates;
         private final double startX;
         private final double startY;
         private final double startZ;
 
-        private SootItemSearchTask(int entityId, long requestId, SootItemCandidate[] candidates,
+        private SootItemSearchTask(int entityId, long requestId, SootItemCandidate candidates,
                 double startX, double startY, double startZ) {
             this.entityId = entityId;
             this.requestId = requestId;
@@ -1241,12 +1364,11 @@ public final class AsyncMobDecisionPlanning {
             int targetEntityId = -1;
             double bestDistance = Double.MAX_VALUE;
             try {
-                for (int i = 0; i < candidates.length; i++) {
-                    SootItemCandidate candidate = candidates[i];
-                    double distance = distanceSq(candidate.x, candidate.y, candidate.z, startX, startY, startZ);
+                for (int i = 0; i < candidates.count; i++) {
+                    double distance = distanceSq(candidates.x[i], candidates.y[i], candidates.z[i], startX, startY, startZ);
                     if (distance < bestDistance) {
                         bestDistance = distance;
-                        targetEntityId = candidate.entityId;
+                        targetEntityId = candidates.entityIds[i];
                     }
                 }
             } catch (RuntimeException ignored) {
@@ -1261,12 +1383,12 @@ public final class AsyncMobDecisionPlanning {
     private static final class SootInventorySearchTask implements Runnable {
         private final int entityId;
         private final long requestId;
-        private final SootInventoryCandidate[] candidates;
+        private final SootInventoryCandidate candidates;
         private final double startX;
         private final double startY;
         private final double startZ;
 
-        private SootInventorySearchTask(int entityId, long requestId, SootInventoryCandidate[] candidates,
+        private SootInventorySearchTask(int entityId, long requestId, SootInventoryCandidate candidates,
                 double startX, double startY, double startZ) {
             this.entityId = entityId;
             this.requestId = requestId;
@@ -1284,15 +1406,14 @@ public final class AsyncMobDecisionPlanning {
             double bestDistance = Double.MAX_VALUE;
             boolean found = false;
             try {
-                for (int i = 0; i < candidates.length; i++) {
-                    SootInventoryCandidate candidate = candidates[i];
-                    double distance = distanceSq(candidate.x + 0.5D, candidate.y + 0.5D, candidate.z + 0.5D,
+                for (int i = 0; i < candidates.count; i++) {
+                    double distance = distanceSq(candidates.x[i] + 0.5D, candidates.y[i] + 0.5D, candidates.z[i] + 0.5D,
                             startX, startY, startZ);
                     if (distance < bestDistance) {
                         bestDistance = distance;
-                        targetX = candidate.x;
-                        targetY = candidate.y;
-                        targetZ = candidate.z;
+                        targetX = candidates.x[i];
+                        targetY = candidates.y[i];
+                        targetZ = candidates.z[i];
                         found = true;
                     }
                 }

@@ -16,6 +16,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.jar.JarFile;
 
 @IFMLLoadingPlugin.SortingIndex(1200)
 public class RFEarlyMixins implements IFMLLoadingPlugin, IEarlyMixinLoader {
@@ -72,6 +73,9 @@ public class RFEarlyMixins implements IFMLLoadingPlugin, IEarlyMixinLoader {
     @Override
     public List<String> getMixins(Set<String> loadedCoreMods) {
         List<String> mixins = new ArrayList<String>();
+        // Detect the normal Battlegear inventory API even when the early
+        // launch classloader has not exposed the mod JAR as a resource yet.
+        boolean battlegearLoaded = isBattlegearLoaded();
         if (ModConfig.disableGeoStrataArcticSpiresFreezing
                 && hasClass("Reika.GeoStrata.GeoEvents")) {
             mixins.add("early.geostrata.MixinEventBus_DisableArcticSpiresTick");
@@ -84,26 +88,33 @@ public class RFEarlyMixins implements IFMLLoadingPlugin, IEarlyMixinLoader {
                 mixins.add("early.itlt.MixinItlt_WindowIcon");
             }
         }
-        if (ModConfig.skinPortRenderArmBackfaces
-                && cpw.mods.fml.relauncher.FMLLaunchHandler.side() == cpw.mods.fml.relauncher.Side.CLIENT
+        if (cpw.mods.fml.relauncher.FMLLaunchHandler.side() == cpw.mods.fml.relauncher.Side.CLIENT
                 && hasClass("lain.mods.skinport.impl.forge.SkinPortModelPlayer")) {
-            mixins.add("early.skinport.MixinSkinPortModelPlayer_Backfaces");
+            mixins.add("early.skinport.MixinSkinPortModelPlayer_ArmPivot");
+            mixins.add("early.skinport.MixinSkinPortModelPlayer_LeftArmAccess");
+            mixins.add("early.skinport.MixinSkinPortRenderPlayer_LeftArmAccess");
+            // This wrapper also redirects Battlegear's empty offhand through
+            // SkinPort's actual left-arm pose; backface culling stays config-driven.
             mixins.add("early.skinport.MixinSkinPortRenderPlayer_Backfaces");
-            boolean angelicaEntityBatching =
-                    hasClass("com.gtnewhorizons.angelica.rendering.tesr.ModelPartBatcher");
-            if (angelicaEntityBatching) {
-                mixins.add("early.skinport.MixinModelRenderer_SkinPortBackfaces_Angelica");
-            } else {
-                mixins.add("early.skinport.MixinModelRenderer_SkinPortBackfaces");
-            }
-            if (angelicaEntityBatching) {
-                mixins.add("early.skinport.MixinAngelicaModelPartBatcher_SkinPortBackfaces");
+            if (ModConfig.skinPortRenderArmBackfaces) {
+                mixins.add("early.skinport.MixinSkinPortModelPlayer_Backfaces");
+                boolean angelicaEntityBatching =
+                        hasClass("com.gtnewhorizons.angelica.rendering.tesr.ModelPartBatcher");
+                if (angelicaEntityBatching) {
+                    mixins.add("early.skinport.MixinModelRenderer_SkinPortBackfaces_Angelica");
+                } else {
+                    mixins.add("early.skinport.MixinModelRenderer_SkinPortBackfaces");
+                }
+                if (angelicaEntityBatching) {
+                    mixins.add("early.skinport.MixinAngelicaModelPartBatcher_SkinPortBackfaces");
+                }
             }
         }
         if (ModConfig.enableLocalLooksModule
                 && cpw.mods.fml.relauncher.FMLLaunchHandler.side() == cpw.mods.fml.relauncher.Side.CLIENT) {
             mixins.add("early.locallooks.MixinAbstractClientPlayer_LocalLooks");
             if (hasClass("lain.mods.skinport.impl.forge.SkinPortModelPlayer")) {
+                mixins.add("early.locallooks.MixinSkinPortClientProxy_LocalLooks");
                 mixins.add("early.locallooks.MixinSkinPortModelPlayer_LocalLooks");
             }
         }
@@ -130,6 +141,9 @@ public class RFEarlyMixins implements IFMLLoadingPlugin, IEarlyMixinLoader {
             mixins.add("early.MixinEntity_FastUuid");
             mixins.add("early.MixinAttributeModifier_FastUuid");
         }
+        if (ModConfig.fastUuidStringFormattingEnabled && hasClass("am2.AMEventHandler")) {
+            mixins.add("early.MixinAMEventHandler_FastUuidString");
+        }
         if (ModConfig.fastMathApproximationsEnabled) {
             mixins.add("early.MixinEntityPlayer_FastMath");
             mixins.add("early.MixinEntityLivingBase_FastMath");
@@ -137,6 +151,18 @@ public class RFEarlyMixins implements IFMLLoadingPlugin, IEarlyMixinLoader {
             mixins.add("early.MixinEntityMoveHelper_FastMath");
             mixins.add("early.MixinEntitySquid_FastMath");
             mixins.add("early.MixinEntityMinecart_FastMath");
+            mixins.add("early.MixinRiftFluxEntities_FastMath");
+            if (hasClass("invmod.common.entity.EntityIMCreeper")) {
+                mixins.add("early.MixinInvModEntities_FastMath");
+            }
+        }
+        if (ModConfig.itemDropHorizontalSpreadMultiplier != 1.0F
+                || ModConfig.itemDropVerticalSpreadMultiplier != 1.0F) {
+            mixins.add("early.MixinBlock_DropSpread");
+            mixins.add("early.MixinBlockChest_DropSpread");
+        }
+        if (ModConfig.itemPickupRange != 1.0D) {
+            mixins.add("early.MixinEntityPlayer_ItemPickupRange");
         }
         if (ModConfig.adaptiveServerTickLoopEnabled) {
             mixins.add("early.MixinMinecraftServer_AdaptiveTickLoop");
@@ -144,6 +170,10 @@ public class RFEarlyMixins implements IFMLLoadingPlugin, IEarlyMixinLoader {
         if (ModConfig.multithreadedMobPathfindingEnabled && !hasOptimizationsAndTweaks()) {
             mixins.add("early.MixinPathFinder_AsyncMobPathfinding");
             mixins.add("early.MixinPathNavigate_AsyncMobPathfinding");
+            if (ModConfig.asyncOptimizationPathRevisionTrackingEnabled) {
+                mixins.add("early.MixinWorld_BlockRevisionTracking");
+                mixins.add("early.MixinChunk_BlockRevisionTracking");
+            }
         }
         if (ModConfig.multithreadedMobTargetSelectionEnabled) {
             mixins.add("early.MixinEntityAITarget_AsyncAccess");
@@ -157,13 +187,30 @@ public class RFEarlyMixins implements IFMLLoadingPlugin, IEarlyMixinLoader {
             mixins.add("early.MixinEntityLivingBase_NoMilkPotionClear");
         }
         mixins.add("early.MixinWorld_ProtectGravestones");
+        if (ModConfig.enableSmallPlatePresser) {
+            mixins.add("early.MixinBlockPistonBase_SmallPlatePresser");
+        }
+        if (ModConfig.twilightForestCharmsRequireBauble
+                && hasClass("twilightforest.TFEventListener")
+                && hasClass("baubles.api.BaublesApi")) {
+            mixins.add("early.twilightforest.MixinTFEventListener_CharmsRequireBauble");
+        }
+        if (hasClass("twilightforest.TFEventListener")
+                && ((!ModConfig.twilightForestCharmsRequireBauble && ModConfig.enableGravestoneModule)
+                || (ModConfig.twilightForestCharmsRequireBauble
+                && !hasClass("baubles.api.BaublesApi")))) {
+            mixins.add("early.twilightforest.MixinTFEventListener_GravestoneCharm");
+        }
         if (hasLegendGearClass()) {
             mixins.add("early.legendgear.MixinEntityFallingBlock_StarryOverlay");
             mixins.add("early.legendgear.MixinEntityLightningBolt_StruckGround");
         }
-        if (ModConfig.enableBookPiles) {
-            mixins.add("early.MixinItem_BookPilePlacement");
-        }
+        // This loader is queried before the normal Forge config pass.  Do not
+        // gate the book-pile hooks on ModConfig here: the default JVM value is
+        // false at that point, so the placement mixin would never load even
+        // when EnableBookPiles is true.  The hooks perform their runtime
+        // config check after ModConfig has been initialized.
+        mixins.add("early.MixinItem_BookPilePlacement");
         if (ModConfig.enableGravestoneModule) {
             mixins.add("early.MixinBlockSnow_NoGravestoneSnow");
             mixins.add("early.MixinSlotCrafting_GravestoneChisel");
@@ -190,6 +237,12 @@ public class RFEarlyMixins implements IFMLLoadingPlugin, IEarlyMixinLoader {
         if (ModConfig.enableTerraArtsModule
                 && cpw.mods.fml.relauncher.FMLLaunchHandler.side() == cpw.mods.fml.relauncher.Side.CLIENT) {
             mixins.add("early.MixinEntityRenderer_TerraArtsNightVision");
+        }
+        if (ModConfig.enableTerraArtsModule) {
+            // Keep Ankh potion effects present and ticking down, but suppress
+            // their behaviour while the server-side Ankh latch is active.
+            mixins.add("early.MixinPotionEffect_TerraArtsAnkh");
+            mixins.add("early.MixinEntityLivingBase_TerraArtsAnkh");
         }
         if (ModConfig.enableClaySoldiersModule
                 && cpw.mods.fml.relauncher.FMLLaunchHandler.side() == cpw.mods.fml.relauncher.Side.CLIENT
@@ -263,6 +316,9 @@ public class RFEarlyMixins implements IFMLLoadingPlugin, IEarlyMixinLoader {
         mixins.add("early.MixinBlockDoublePlant_AnySupport");
         mixins.add("early.MixinBlockBush_AnySupport");
         mixins.add("early.MixinBiomeGenBase_WorldGenContext");
+        if (ModConfig.enableRiftRoses) {
+            mixins.add("early.MixinWorldGenFlowers_RiftRose");
+        }
         if (ModConfig.allowPumpkinsOnAnyBlock) {
             mixins.add("early.MixinBlockPumpkin_AnySupport");
         }
@@ -289,6 +345,7 @@ public class RFEarlyMixins implements IFMLLoadingPlugin, IEarlyMixinLoader {
         mixins.add("early.MixinEntityPlayer_AttackDismount");
         mixins.add("early.MixinEntityLivingBase_PlayerAttackDismount");
         mixins.add("early.MixinEntity_TntCarry");
+        mixins.add("early.MixinEntityLivingBase_TitanBandCarry");
         mixins.add("early.MixinEntityTNTPrimed_TntCarryInteraction");
         mixins.add("early.MixinEntityAnimal_PetSeatDismount");
         if (ModConfig.enablePetKnockdownSystem) {
@@ -303,6 +360,8 @@ public class RFEarlyMixins implements IFMLLoadingPlugin, IEarlyMixinLoader {
         if (ModConfig.enablePetRosterSystem) {
             mixins.add("early.MixinEntityLivingBase_PetRosterRuntime");
             mixins.add("early.MixinEntityAIFollowOwner_PetBehavior");
+            mixins.add("early.MixinEntityAIWander_PetBoundary");
+            mixins.add("early.MixinEntityCreature_PetRosterTarget");
         }
         if (ModConfig.enablePetKnockdownSystem) {
             mixins.add("early.MixinEntityWolf_PetKnockdownAnimation");
@@ -337,6 +396,13 @@ public class RFEarlyMixins implements IFMLLoadingPlugin, IEarlyMixinLoader {
         }
         if (ModConfig.preventBlockBreakingResetOnHeldItemChange) {
             mixins.add("early.MixinItemInWorldManager_LegacyBreakProgress");
+        }
+        // Placed TNT must be intercepted before ItemInWorldManager removes the
+        // block.  The handler itself checks the runtime config and held item.
+        mixins.add("early.MixinItemInWorldManager_TntIgnition");
+        mixins.add("early.MixinPotionEffect_ReadExtendedIds");
+        if (hasClass("Reika.DragonAPI.Instantiable.Event.ApplyPotionEvent")) {
+            mixins.add("early.dragonapi.MixinApplyPotionEvent_ValidatePotion");
         }
         if (cpw.mods.fml.relauncher.FMLLaunchHandler.side() == cpw.mods.fml.relauncher.Side.CLIENT) {
             if (ModConfig.enableWolfArmourStorageModule) {
@@ -381,9 +447,21 @@ public class RFEarlyMixins implements IFMLLoadingPlugin, IEarlyMixinLoader {
                     || ModConfig.limitDragonAPIParticleRenderDistance)) {
                 mixins.add("early.dragonapi.MixinThrottleableEffectRenderer_VanillaParticleLoop");
             }
-            if (hasClass("Reika.ChromatiCraft.ChromaClientEventController")
-                    && ModConfig.optimizeChromatiCraftRenderEventFastPaths) {
-                mixins.add("early.chromaticraft.MixinChromaClientEventController_OptimizeClientRenderHooks");
+            if (hasClass("Reika.ChromatiCraft.ChromaClientEventController")) {
+                if (ModConfig.removeChromatiCraftItemSuffix) {
+                    mixins.add("early.chromaticraft.MixinItemStack_RemoveItemSuffix");
+                }
+                if (ModConfig.optimizeChromatiCraftRenderEventFastPaths) {
+                    mixins.add("early.chromaticraft.MixinChromaClientEventController_OptimizeClientRenderHooks");
+                }
+            }
+            if (hasClass("Reika.ChromatiCraft.Auxiliary.Render.WorldRenderIntercept")
+                    && ModConfig.optimizeChromatiCraftWorldShaderDispatch) {
+                mixins.add("early.chromaticraft.MixinWorldRenderIntercept_FastPath");
+                mixins.add("early.chromaticraft.MixinShaderRegistry_ChromatiCraftFastPath");
+            }
+            if (hasClass("Reika.ChromatiCraft.Auxiliary.Render.FullScreenOverlayRenderer")) {
+                mixins.add("early.MixinMinecraft_ClearChromaPylonOverlayOnWorldChange");
             }
         }
         if (hasClass("Reika.ChromatiCraft.Auxiliary.RecipeManagers.RecipesCastingTable")
@@ -472,6 +550,9 @@ public class RFEarlyMixins implements IFMLLoadingPlugin, IEarlyMixinLoader {
         mixins.add("early.satchels.MixinItemInWorldManager");
         if (cpw.mods.fml.relauncher.FMLLaunchHandler.side() == cpw.mods.fml.relauncher.Side.CLIENT) {
             mixins.add("early.satchels.MixinPlayerControllerMP");
+            if (hasClass("makamys.satchels.gui.GuiSatchelsInventory")) {
+                mixins.add("early.satchels.MixinGuiSatchelsInventory_HideCraftingText");
+            }
         }
         if (ModConfig.enableNewBlockHighlight) {
             mixins.add("early.MixinBlockHighlight");
@@ -480,7 +561,7 @@ public class RFEarlyMixins implements IFMLLoadingPlugin, IEarlyMixinLoader {
             mixins.add("early.MixinEntityPlayer_FistStickDamage");
         }
         if (ModConfig.enableHeartCrystalModule) {
-            mixins.add("early.MixinEntityPlayer_HeartEatParticles");
+            mixins.add("early.heartcrystal.MixinEntityPlayer_HeartCrystalEatParticles");
         }
         if (ModConfig.disableSpecificPotions) {
             mixins.add("early.MixinEntityLivingBase_DisablePotions");
@@ -596,9 +677,6 @@ public class RFEarlyMixins implements IFMLLoadingPlugin, IEarlyMixinLoader {
             }
             if (ModConfig.directionalCrossedPlantRenderingByPlacement) {
                 mixins.add("early.MixinRenderBlocks_DirectionalCrossedPlants");
-            }
-            if (ModConfig.enableVortexGearModule) {
-                mixins.add("early.vortex.MixinRenderBlocks_MoonlightVoidLotusGlow");
             }
             if (ModConfig.allowSugarcaneInWater || ModConfig.fixGeoStrataCrystalSpikeWaterlogging
                     || ModConfig.enableGravestoneModule && ModConfig.waterlogGravestones) {
@@ -792,6 +870,10 @@ public class RFEarlyMixins implements IFMLLoadingPlugin, IEarlyMixinLoader {
             if (ModConfig.allowChatOnPauseScreen) {
                 mixins.add("early.MixinGuiScreen_AllowPauseMenuChat");
             }
+            if (ModConfig.returnToGameOnE
+                    && cpw.mods.fml.relauncher.FMLLaunchHandler.side() == cpw.mods.fml.relauncher.Side.CLIENT) {
+                mixins.add("early.MixinGuiScreen_ReturnToGameOnE");
+            }
             if (ModConfig.enableChatSelectionCopy) {
                 mixins.add("early.MixinGuiChat_ChatSelection");
             }
@@ -815,7 +897,7 @@ public class RFEarlyMixins implements IFMLLoadingPlugin, IEarlyMixinLoader {
             }
             if (ModConfig.enablePostProcessing) {
                 mixins.add("early.MixinRenderGlobal_PostProcessSkyBloom");
-                if (hasClass(MCPATCHER_SKY_RENDERER)) {
+                if (ModConfig.enablePostProcessing && hasClass(MCPATCHER_SKY_RENDERER)) {
                     mixins.add("early.mcpatcherforge.MixinSkyRenderer_PostProcessCelestialExposure");
                 }
             }
@@ -833,7 +915,12 @@ public class RFEarlyMixins implements IFMLLoadingPlugin, IEarlyMixinLoader {
                 mixins.add("early.backhand.MixinGuiInventory_BackhandSlot");
                 mixins.add("early.backhand.MixinGuiInventoryRucksack_BackhandSlot");
                 mixins.add("early.backhand.MixinGuiSatchelsInventory_BackhandSlot");
+                mixins.add("early.backhand.MixinGuiContainerCreative_BackhandSlot");
+                mixins.add("early.backhand.MixinContainerPlayer_BackhandSlot");
                 mixins.add("early.backhand.MixinBackhandUtils_BlockUtilityOffhand");
+                if (ModConfig.dualHotbarEnable || battlegearLoaded) {
+                    mixins.add("early.backhand.MixinClientEventHandler_DualHotbarSlot");
+                }
                 if (ModConfig.enableIsometricPhotoMode) {
                     mixins.add("early.backhand.MixinSyncedKeybind_BackhandPhotoMode");
                 }
@@ -854,6 +941,92 @@ public class RFEarlyMixins implements IFMLLoadingPlugin, IEarlyMixinLoader {
         if (ModConfig.dualHotbarEnable) {
             mixins.add("early.dualhotbar.MixinNetHandlerPlayServer_HeldItemChange");
         }
+
+        if (cpw.mods.fml.relauncher.FMLLaunchHandler.side() == cpw.mods.fml.relauncher.Side.CLIENT
+                && battlegearLoaded) {
+            if ((loadedCoreMods != null
+                    && loadedCoreMods.contains("xonin.backhand.coremod.BackhandLoadingPlugin"))
+                    || hasBackhandClass()) {
+                mixins.add("early.battlegear.MixinBattlegearRenderHelper_Backhand");
+                mixins.add("early.battlegear.MixinItemRenderer_BattlegearBackhandSwing");
+                mixins.add("early.backhand.AccessorItemRenderer_BattlegearBackhand");
+                mixins.add("early.backhand.MixinBackhandItemRendererHooks_BattlegearFirstPerson");
+            }
+            // Backhand's Battlegear path leaves empty fists to Battlegear, so
+            // keep the real-left-arm correction active in the combined setup.
+            mixins.add("early.battlegear.MixinBattlegearRenderHelper_LeftArm");
+        }
+
+        // Keep these hooks installed whenever Battlegear is present.  The
+        // setting is checked inside the hook, so a config reload can enable
+        // the behavior without requiring a different early-mixin set during
+        // class transformation (when the config may not have been loaded
+        // yet).
+        if (cpw.mods.fml.relauncher.FMLLaunchHandler.side() == cpw.mods.fml.relauncher.Side.CLIENT
+                && battlegearLoaded) {
+            mixins.add("early.battlegear.MixinMinecraft_BattlegearNumberKeys");
+            mixins.add("early.battlegear.MixinBattlegearClientTick_NumberKeys");
+            mixins.add("early.battlegear.MixinBattlegearClientTick_ShieldBash");
+            mixins.add("early.battlegear.MixinBattlegearClientTick_OffhandAttack");
+        }
+
+        // RiftFlux's Battlegear integration targets the normal dedicated-slot
+        // API. Battlegear-for-Backhand omits that API, so none of these hooks
+        // should be registered for that fork.
+        if (battlegearLoaded) {
+            if (cpw.mods.fml.relauncher.FMLLaunchHandler.side() == cpw.mods.fml.relauncher.Side.CLIENT) {
+                mixins.add("early.battlegear.MixinMinecraft_BattlegearShieldBash");
+                // Keep hook installed whenever Battlegear is loaded. Config is
+                // checked at runtime because early mixin discovery can happen
+                // before RiftFlux reads ModConfig.
+                mixins.add("early.battlegear.MixinMinecraft_BattlegearOffhandAttack");
+            }
+            // Apply the same reduced hurt-immunity window to Battlegear's
+            // main-hand and off-hand attacks when both weapon slots are used.
+            mixins.add("early.battlegear.MixinEntityPlayer_BattlegearDualWieldIFrames");
+            mixins.add("early.battlegear.MixinBattlegearUtils_DualWieldIFrames");
+            if ((loadedCoreMods != null
+                    && loadedCoreMods.contains("xonin.backhand.coremod.BackhandLoadingPlugin"))
+                    || hasBackhandClass()) {
+                mixins.add("early.battlegear.MixinNetHandlerPlayServer_BattlegearBackhandSelection");
+                mixins.add("early.battlegear.MixinInventoryPlayer_BattlegearBackhandNbt");
+            }
+            mixins.add("early.battlegear.MixinAbstractMBArrow_InventoryPickup");
+            // ItemQuiver stores dye through Battlegear's IDyable contract;
+            // keep ordinary inventory icons from falling back to white.
+            mixins.add("early.battlegear.MixinItem_DyableQuiverColor");
+            // Rogue Dagger uses ability-driven damage rather than vanilla
+            // attack attributes. Keep normal RPG shields and accessories out
+            // of Battlegear weapon slots.
+            mixins.add("early.battlegear.MixinBattlegearUtils_RogueDagger");
+            // This mixin must always be present when Battlegear is loaded:
+            // RiftFlux's config is read after the early mixin list is built,
+            // so checking disable flags here would omit the hook when a
+            // config option is true on a fresh launch.
+            mixins.add("early.battlegear.MixinBattlegearConfig_DisableItems");
+            if (ModConfig.battlegearDisableFlagSystem) {
+                mixins.add("early.battlegear.MixinBattlegearPacketHandeler_DisableFlags");
+                mixins.add("early.battlegear.MixinBattlemodeHookContainerClass_DisableFlags");
+            }
+            // Centering must know which dedicated Battlegear slot supplied
+            // the bow. Keep this separate from inventory-arrow support so the
+            // normal center/longbow/render-distance settings work even when
+            // RiftFlux's inventory-arrow option is disabled.
+            mixins.add("early.battlegear.MixinItemBow_CenteringContext");
+            mixins.add("early.battlegear.MixinBattlegearBow_CenteringContext");
+            mixins.add("early.battlegear.MixinBowHookContainerClass2_CenteringContext");
+            mixins.add("early.battlegear.MixinBowHookContainerClass2_InventoryArrows");
+            // This core-plugin list is built before Forge has loaded RiftFlux's
+            // configuration, so the field still has its Java default here.
+            // Install the hooks unconditionally and let their runtime checks
+            // honor AllowInventoryArrows; otherwise a true config can never
+            // recover from a mixin set built while the value was false.
+            mixins.add("early.battlegear.MixinItemBow_InventoryArrows");
+            mixins.add("early.battlegear.MixinItemBowIron_InventoryArrows");
+            mixins.add("early.battlegear.MixinBattlegearConfig_ExplosiveArrowRecipe");
+            mixins.add("early.battlegear.MixinEntityExplossiveArrow_TntPower");
+        }
+
         if (ModConfig.enableBetaLeavesLook) {
             mixins.add("early.MixinBlock_LeafLightOpacity");
         }
@@ -890,6 +1063,42 @@ public class RFEarlyMixins implements IFMLLoadingPlugin, IEarlyMixinLoader {
                 mixins.add("early.baubles.MixinGuiContainer_BaublesSlotClickBounds");
                 mixins.add("early.baubles.MixinGuiEvents_HideBaublesGuiButton");
                 mixins.add("early.baubles.MixinKeyHandler_DisableBaublesGuiKey");
+                if (ModConfig.battlegearSlotsInInventoryEnabled && battlegearLoaded) {
+                    mixins.add("early.battlegear.MixinGuiInventory_BattlegearSlots");
+                    mixins.add("early.battlegear.MixinGuiContainerCreative_BattlegearSlots");
+                    mixins.add("early.battlegear.MixinContainerCreative_BattlegearSlots");
+                    mixins.add("early.battlegear.MixinGuiContainer_BattlegearSlotClickBounds");
+                    mixins.add("early.battlegear.MixinGuiContainer_BattlegearSlotBackground");
+                    mixins.add("early.battlegear.MixinGuiPlaceableButton_HideInventoryTab");
+                    mixins.add("early.battlegear.MixinEquipGearTab_HideInventoryTab");
+                    mixins.add("early.battlegear.MixinBattlegearClientEvents_HideInventoryTab");
+                }
+            }
+            if (ModConfig.battlegearSlotsInInventoryEnabled && battlegearLoaded) {
+                mixins.add("early.battlegear.MixinContainer_BattlegearSlotBridge");
+                mixins.add("early.battlegear.MixinContainerPlayer_BattlegearSlots");
+            }
+            if (battlegearLoaded) {
+                mixins.add("early.battlegear.MixinContainer_BattlegearSlotSync");
+                // The combined Backhand/Battlegear selector sends this itself.
+                // Install the ordinary selector sync in integrated servers too.
+                if (!(loadedCoreMods.contains("xonin.backhand.coremod.BackhandLoadingPlugin") || hasBackhandClass())) {
+                    mixins.add("early.battlegear.MixinNetHandlerPlayServer_BattlegearSlotSync");
+                }
+            }
+        }
+
+        if (battlegearLoaded) {
+            // The original Ender Arrow directly removes blocks when a player
+            // sneaks. Replace that branch on both logical sides; keep the
+            // maintained teleport path in Battlegear otherwise.
+            mixins.add("early.battlegear.MixinEntityEnderArrow_SafeGroundHit");
+            if (cpw.mods.fml.relauncher.FMLLaunchHandler.side() == cpw.mods.fml.relauncher.Side.CLIENT) {
+                // Battlegear renders QuiverModel twice: a white details pass
+                // followed by a dyed IDyable base pass.  The VBO replacement
+                // cannot preserve that pass split reliably, so keep the
+                // native model path for correct quiver dye rendering.
+                mixins.add("early.battlegear.MixinMinecraft_BattlegearClientStateCleanup");
             }
         }
 
@@ -903,7 +1112,12 @@ public class RFEarlyMixins implements IFMLLoadingPlugin, IEarlyMixinLoader {
             mixins.add("early.backhand.MixinEntityFishHook_RiftFluxPhysics");
         }
 
+        if (ModConfig.enableInventoryPetsModule && ModConfig.inventoryPetsDungeonLootChance > 0) {
+            mixins.add("early.MixinWeightedRandomChestContent_InventoryPets");
+        }
+
         // vortex mixins (always enabled)
+        mixins.add("early.MixinEntity_DssSprintLock");
         mixins.add("early.vortex.MixinArmorProperties");
         mixins.add("early.vortex.MixinBlockLiquid");
         if (!hasClass("mega.fluidlogged.api.FLBlockAccess")) {
@@ -916,11 +1130,14 @@ public class RFEarlyMixins implements IFMLLoadingPlugin, IEarlyMixinLoader {
         mixins.add("early.vortex.MixinEntityPlayer");
         mixins.add("early.vortex.MixinItemEnchantedBookRandomGlint");
         mixins.add("early.vortex.MixinInventoryPlayerRucksackPickup");
+        mixins.add("early.MixinItem_ConfiguredPotionStackLimit");
+        mixins.add("early.MixinItemStack_ConfiguredStackLimits");
         mixins.add("early.vortex.MixinItemStackCustomGlint");
         mixins.add("early.vortex.MixinItemStackRandomGlint");
         mixins.add("early.vortex.MixinItemStack_RucksackBreakDrop");
         mixins.add("early.vortex.MixinRenderItem");
         if (cpw.mods.fml.relauncher.FMLLaunchHandler.side() == cpw.mods.fml.relauncher.Side.CLIENT) {
+            mixins.add("early.MixinEntityPlayerSP_DssSprintLock");
             mixins.add("early.MixinTextureManager_TextureState");
             mixins.add("early.vortex.MixinGuiContainer");
             mixins.add("early.vortex.MixinGuiInventory");
@@ -962,10 +1179,66 @@ public class RFEarlyMixins implements IFMLLoadingPlugin, IEarlyMixinLoader {
         if (className == null || className.isEmpty()) {
             return false;
         }
+        String resourceName = className.replace('.', '/') + ".class";
+        try {
+            if (Launch.classLoader != null
+                    && Launch.classLoader.getResource(resourceName) != null) {
+                return true;
+            }
+        } catch (Throwable ignored) {
+            // Try the loader that loaded RiftFlux below.
+        }
         try {
             ClassLoader loader = RFEarlyMixins.class.getClassLoader();
-            String resourceName = className.replace('.', '/') + ".class";
-            return loader.getResource(resourceName) != null;
+            return loader != null && loader.getResource(resourceName) != null;
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
+    private static boolean isBattlegearLoaded() {
+        final String inventoryApi = "mods.battlegear2.api.core.IInventoryPlayerBattle";
+        if (hasClass(inventoryApi)) {
+            return true;
+        }
+
+        // Battlegear's core plugin is visible before the rest of its mod JAR is
+        // on LaunchClassLoader's resource path. Inspect the plugin JAR directly
+        // so normal Battlegear remains enabled while its Backhand fork, which
+        // omits this inventory API, leaves every RiftFlux Battlegear hook out.
+        try {
+            ClassLoader loader = Launch.classLoader != null
+                    ? Launch.classLoader
+                    : RFEarlyMixins.class.getClassLoader();
+            try {
+                Class.forName(inventoryApi, false, loader);
+                return true;
+            } catch (Throwable ignored) {
+                // The mod JAR may not be on the active launch path yet.
+            }
+            Class<?> corePlugin;
+            try {
+                corePlugin = Class.forName(
+                        "mods.battlegear2.asm.loader.BattlegearLoadingPlugin", false, loader);
+            } catch (Throwable ignored) {
+                corePlugin = Class.forName(
+                        "mods.battlegear2.asm.loader.BattlegearLoadingPlugin",
+                        false,
+                        RFEarlyMixins.class.getClassLoader());
+            }
+            if (corePlugin.getProtectionDomain() == null
+                    || corePlugin.getProtectionDomain().getCodeSource() == null) {
+                return false;
+            }
+
+            File codeSource = new File(corePlugin.getProtectionDomain().getCodeSource().getLocation().toURI());
+            String apiPath = inventoryApi.replace('.', '/') + ".class";
+            if (codeSource.isDirectory()) {
+                return new File(codeSource, apiPath).isFile();
+            }
+            try (JarFile jar = new JarFile(codeSource)) {
+                return jar.getEntry(apiPath) != null;
+            }
         } catch (Throwable ignored) {
             return false;
         }

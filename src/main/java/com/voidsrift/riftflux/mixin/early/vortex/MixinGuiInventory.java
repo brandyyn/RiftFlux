@@ -3,6 +3,7 @@ package com.voidsrift.riftflux.mixin.early.vortex;
 import com.voidsrift.riftflux.ModConfig;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.inventory.GuiInventory;
+import net.minecraft.client.resources.I18n;
 import com.voidsrift.riftflux.blessings.BlessingHelper;
 import com.voidsrift.riftflux.mixin.accessor.GuiContainerAccessor;
 import com.voidsrift.riftflux.mixin.accessor.GuiScreenAccessor;
@@ -48,6 +49,23 @@ public abstract class MixinGuiInventory {
       rf$playerModelScale = scale;
       rf$playerModelCaptured = true;
       GuiInventory.func_147046_a(x, y, scale, yaw, pitch, entity);
+   }
+
+   @Redirect(
+      method = {"drawGuiContainerForegroundLayer(II)V"},
+      at = @At(
+         value = "INVOKE",
+         target = "Lnet/minecraft/client/gui/FontRenderer;drawString(Ljava/lang/String;III)I"
+      )
+   )
+   private int rf$hideNormalInventoryCraftingText(
+      FontRenderer fontRenderer, String text, int x, int y, int color
+   ) {
+      if (ModConfig.hideNormalInventoryCraftingText
+         && text.equals(I18n.format("container.crafting", new Object[0]))) {
+         return x + fontRenderer.getStringWidth(text);
+      }
+      return fontRenderer.drawString(text, x, y, color);
    }
 
    @Inject(

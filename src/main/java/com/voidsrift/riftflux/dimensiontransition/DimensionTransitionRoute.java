@@ -20,6 +20,8 @@ final class DimensionTransitionRoute {
     final int destinationDimension;
     final int arrivalY;
     final CoordinateMode coordinateMode;
+    final boolean allowMidairArrival;
+    final DimensionTransitionAccessRule requiredItemRule;
 
     DimensionTransitionRoute(
             int id,
@@ -28,7 +30,9 @@ final class DimensionTransitionRoute {
             int triggerY,
             int destinationDimension,
             int arrivalY,
-            CoordinateMode coordinateMode
+            CoordinateMode coordinateMode,
+            boolean allowMidairArrival,
+            DimensionTransitionAccessRule requiredItemRule
     ) {
         this.id = id;
         this.sourceDimension = sourceDimension;
@@ -37,11 +41,20 @@ final class DimensionTransitionRoute {
         this.destinationDimension = destinationDimension;
         this.arrivalY = arrivalY;
         this.coordinateMode = coordinateMode;
+        this.allowMidairArrival = allowMidairArrival;
+        this.requiredItemRule = requiredItemRule;
     }
 
-    boolean isTriggered(double y, double motionY) {
-        return direction == Direction.DOWN
+    boolean isTriggered(double y, double motionY, double previousY, boolean hasPreviousY) {
+        boolean movingTowardTrigger = direction == Direction.DOWN
                 ? motionY < 0.0D && y <= triggerY
                 : motionY > 0.0D && y >= triggerY;
+        if (movingTowardTrigger || !hasPreviousY) {
+            return movingTowardTrigger;
+        }
+
+        return direction == Direction.DOWN
+                ? previousY > triggerY && y <= triggerY
+                : previousY < triggerY && y >= triggerY;
     }
 }

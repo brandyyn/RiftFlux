@@ -1,18 +1,18 @@
 package com.voidsrift.riftflux.mixin.early.skinport;
 
-import com.voidsrift.riftflux.ModConfig;
 import com.voidsrift.riftflux.client.skinport.SkinPortBackfaceRenderState;
+import net.minecraft.client.model.ModelBiped;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Pseudo;
-import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * SkinPort's 1.7.10 arm-layer boxes have all six quads, but shader/render
- * setups that enable face culling can discard the inward-wound hand quads.
- * Modern player layers render those quads from either winding direction.
+ * Registers SkinPort arm trees for the mirror preview's scoped backface pass.
+ * The pass is intentionally not opened from the model's normal render method:
+ * that method is also used by world and first-person rendering, where normal
+ * face culling must remain enabled.
  */
 @Mixin(targets = {
         "lain.mods.skinport.impl.forge.SkinPortModelPlayer",
@@ -21,42 +21,14 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 }, remap = false)
 @Pseudo
 public abstract class MixinSkinPortModelPlayer_Backfaces {
-    @Unique
-    private boolean riftflux$skinPortRenderActive;
-
-    @Inject(method = "func_78088_a(Lnet/minecraft/entity/Entity;FFFFFF)V", at = @At("HEAD"))
-    private void riftflux$beginSkinPortArmLayerRender(
-            net.minecraft.entity.Entity entity,
-            float limbSwing,
-            float limbSwingAmount,
-            float ageInTicks,
-            float netHeadYaw,
-            float headPitch,
+    @Inject(method = "<init>(FZ)V", at = @At("RETURN"))
+    private void riftflux$registerSkinPortArmParts(
             float scale,
+            boolean smallArms,
             CallbackInfo ci
     ) {
-        if (!ModConfig.skinPortRenderArmBackfaces) {
-            return;
-        }
-
-        SkinPortBackfaceRenderState.begin();
-        this.riftflux$skinPortRenderActive = true;
-    }
-
-    @Inject(method = "func_78088_a(Lnet/minecraft/entity/Entity;FFFFFF)V", at = @At("RETURN"))
-    private void riftflux$endSkinPortArmLayerRender(
-            net.minecraft.entity.Entity entity,
-            float limbSwing,
-            float limbSwingAmount,
-            float ageInTicks,
-            float netHeadYaw,
-            float headPitch,
-            float scale,
-            CallbackInfo ci
-    ) {
-        if (this.riftflux$skinPortRenderActive) {
-            SkinPortBackfaceRenderState.end();
-            this.riftflux$skinPortRenderActive = false;
-        }
+        ModelBiped model = (ModelBiped) (Object) this;
+        SkinPortBackfaceRenderState.registerArmPartTree(model.bipedRightArm);
+        SkinPortBackfaceRenderState.registerArmPartTree(model.bipedLeftArm);
     }
 }

@@ -2,6 +2,7 @@ package net.mcft.copy.betterstorage.config.setting;
 
 import net.mcft.copy.betterstorage.BetterStorage;
 import net.mcft.copy.betterstorage.config.Config;
+import com.voidsrift.riftflux.util.RiftFluxConfigSafety;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraftforge.common.config.Configuration;
 import cpw.mods.fml.client.config.ConfigGuiType;
@@ -124,7 +125,7 @@ public abstract class Setting<T> extends DummyConfigElement<T> {
 		setValue(value);
 		validate();
 		save(config.forgeConfig);
-		config.forgeConfig.save();
+		RiftFluxConfigSafety.save(config.forgeConfig);
 	}
 
 	@Override

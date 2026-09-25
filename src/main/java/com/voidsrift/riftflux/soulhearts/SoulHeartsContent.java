@@ -29,7 +29,7 @@ public final class SoulHeartsContent {
             return;
         }
 
-        if (Loader.isModLoaded("HealingAltar") || Loader.isModLoaded("healingaltar")) {
+        if (com.voidsrift.riftflux.util.ModPresence.isLoaded("HealingAltar") || com.voidsrift.riftflux.util.ModPresence.isLoaded("healingaltar")) {
             activated = true;
             return;
         }

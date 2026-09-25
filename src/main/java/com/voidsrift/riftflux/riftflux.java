@@ -4,7 +4,9 @@ import com.voidsrift.riftflux.combat.ProtectedEntityDamageEvents;
 import com.voidsrift.riftflux.chatbubbles.ChatBubbleColorManager;
 import com.voidsrift.riftflux.chester.ChesterContent;
 import com.voidsrift.riftflux.command.CommandRiftFlux;
+import com.voidsrift.riftflux.command.RiftFluxCommandHelp;
 import com.voidsrift.riftflux.compat.thaumcraft.ThaumcraftWarpSyncCompat;
+import com.voidsrift.riftflux.compat.chromaticraft.ChromatiCraftItemNameCache;
 import com.voidsrift.riftflux.compat.fluidlogged.RiftFluxFluidloggedCompat;
 import com.voidsrift.riftflux.compat.waila.RiftFluxWailaCompat;
 import com.voidsrift.riftflux.combat.torohealth.ToroHealthContent;
@@ -19,6 +21,7 @@ import com.voidsrift.riftflux.invasion.InvasionContent;
 import com.voidsrift.riftflux.legendgear.LegendGearAdditionsContent;
 import com.voidsrift.riftflux.legendgear.LegendGearContent;
 import com.voidsrift.riftflux.legendgear.LegendGearLegacyContent;
+import com.voidsrift.riftflux.rose.RiftRoseContent;
 import com.voidsrift.riftflux.net.sync.SyncEventHandler;
 import com.voidsrift.riftflux.specialarmor.SpecialArmorContent;
 import com.voidsrift.riftflux.asgardshield.AsgardShieldContent;
@@ -48,6 +51,8 @@ import com.voidsrift.riftflux.vortex.vortexContent;
 import com.voidsrift.riftflux.vortex.item.ModItems;
 import com.voidsrift.riftflux.blessings.BlessingContent;
 import com.voidsrift.riftflux.baubles.BaublesContainerEvents;
+import com.voidsrift.riftflux.battlegear.BattlegearInventoryArrowEvents;
+import com.voidsrift.riftflux.battlegear.BattlegearSlotSync;
 import com.voidsrift.riftflux.bubblewand.BubbleWandContent;
 import com.voidsrift.riftflux.bookpile.BookPileContent;
 import com.voidsrift.riftflux.furniture.FurnitureContent;
@@ -59,6 +64,8 @@ import com.voidsrift.riftflux.wam.WAMContent;
 import com.voidsrift.riftflux.wheatfield.WheatfieldContent;
 import com.voidsrift.riftflux.wolfarmor.WolfArmourStorageContent;
 import com.voidsrift.riftflux.pets.PetRosterContent;
+import com.voidsrift.riftflux.pistonpress.SmallPlatePresserLogic;
+import com.voidsrift.riftflux.loot.RiftFluxLootPools;
 import com.voidsrift.riftflux.sparklestone.SparklestoneContent;
 import com.voidsrift.riftflux.util.LegacyRegistryAliasHelper;
 import com.voidsrift.riftflux.util.EnchantmentIdGuard;
@@ -200,10 +207,10 @@ public class riftflux {
         com.voidsrift.riftflux.net.ServerPacketScheduler.bootstrap();
         com.voidsrift.riftflux.net.RFNetwork.init();
         FishingContent.init();
-        if (Loader.isModLoaded("Waila")) {
+        if (com.voidsrift.riftflux.util.ModPresence.isLoaded("Waila")) {
             RiftFluxWailaCompat.register();
         }
-        if (Loader.isModLoaded("fluidlogged")) {
+        if (com.voidsrift.riftflux.util.ModPresence.isLoaded("fluidlogged")) {
             RiftFluxFluidloggedCompat.init();
         }
         ToroHealthContent.init(event);
@@ -245,11 +252,22 @@ public class riftflux {
         if (ModConfig.baublesSlotsInInventoryEnabled) {
             MinecraftForge.EVENT_BUS.register(new BaublesContainerEvents());
         }
+        if (com.voidsrift.riftflux.compat.BattlegearCompat.isAvailable()
+                && ModConfig.battlegearInventoryArrowsEnabled) {
+            BattlegearInventoryArrowEvents.registerBattlegearArrowTypes();
+            MinecraftForge.EVENT_BUS.register(BattlegearInventoryArrowEvents.INSTANCE);
+        }
+        if (com.voidsrift.riftflux.compat.BattlegearCompat.isAvailable()) {
+            // Battlegear's normal sync packet targets tracking players and
+            // skips the owner.  Lifecycle sync keeps the owner's custom
+            // weapon slots populated without a render/tick poll.
+            FMLCommonHandler.instance().bus().register(BattlegearSlotSync.INSTANCE);
+        }
         final com.voidsrift.riftflux.server.ChestLaunchEvents chestLaunchEvents =
                 new com.voidsrift.riftflux.server.ChestLaunchEvents();
         MinecraftForge.EVENT_BUS.register(chestLaunchEvents);
         FMLCommonHandler.instance().bus().register(chestLaunchEvents);
-        if (Loader.isModLoaded("Thaumcraft")) {
+        if (com.voidsrift.riftflux.util.ModPresence.isLoaded("Thaumcraft")) {
             final ThaumcraftWarpSyncCompat thaumcraftWarpSyncCompat = new ThaumcraftWarpSyncCompat();
             MinecraftForge.EVENT_BUS.register(thaumcraftWarpSyncCompat);
             FMLCommonHandler.instance().bus().register(thaumcraftWarpSyncCompat);
@@ -300,7 +318,6 @@ public class riftflux {
         RPGInventoryContent.init(event);
         WolfArmourStorageContent.init(event);
         PetRosterContent.init(event);
-        ConfiguredMobSpawns.init();
         registerLegacyRegistryAliases();
     }
 
@@ -320,6 +337,7 @@ public class riftflux {
             ZyinHUD.postInit(event);
         }
         LegendGearContent.postInit(event);
+        RiftRoseContent.postInit();
         SoulHeartsContent.postInit(event);
         HeartCrystalContent.postInit(event);
         AxolotlContent.postInit(event);
@@ -333,6 +351,9 @@ public class riftflux {
 
     @EventHandler
     public void serverStopping(FMLServerStoppingEvent event) {
+        makamys.satchels.Satchels.shutdown();
+        com.voidsrift.riftflux.pets.PetRosterService.clearAllRuntimeState();
+        addonDread.minions.MinionRegistry.clearAll();
         com.voidsrift.riftflux.net.ServerPacketScheduler.clear();
         AsyncMobPathfinding.stop();
         AsyncMobDecisionPlanning.stop();
@@ -347,6 +368,15 @@ public class riftflux {
         if (!ModConfig.reload()) {
             FMLLog.warning("[RiftFlux] Failed to finalize config schema during game loading.");
         }
+        if (FMLCommonHandler.instance().getSide() == Side.CLIENT
+                && ModConfig.removeChromatiCraftItemSuffix
+                && Loader.isModLoaded("ChromatiCraft")) {
+            ChromatiCraftItemNameCache.initialize();
+        }
+        SmallPlatePresserLogic.refresh();
+        RiftFluxLootPools.register();
+        // Resolve spawn rules after every mod has finished registering entities.
+        ConfiguredMobSpawns.init();
         if (ModConfig.useSpawnTypeForMobCap) {
             SpawnTypeMobCapHandler.prewarm();
         }
@@ -354,6 +384,7 @@ public class riftflux {
 
     @EventHandler
     public void serverStarting(FMLServerStartingEvent event) {
+        RiftFluxCommandHelp.clear();
         com.voidsrift.riftflux.net.ServerPacketScheduler.start();
         LowTpsCompensator.reset();
         AsyncMobPathfinding.start();
@@ -364,10 +395,18 @@ public class riftflux {
         if (ModConfig.dssEnabled) {
             Springmain.serverLoad(event);
         }
-        event.registerServerCommand(new CommandRiftFlux());
-        event.registerServerCommand(CommandRiftFlux.chatBubbleCommand());
-        event.registerServerCommand(CommandRiftFlux.chatBubbleTextCommand());
-        event.registerServerCommand(CommandRiftFlux.chatBubbleSizeCommand());
+        CommandRiftFlux rootCommand = new CommandRiftFlux();
+        event.registerServerCommand(rootCommand);
+        RiftFluxCommandHelp.register(rootCommand, "RiftFlux");
+        CommandRiftFlux chatBubbleCommand = CommandRiftFlux.chatBubbleCommand();
+        event.registerServerCommand(chatBubbleCommand);
+        RiftFluxCommandHelp.register(chatBubbleCommand, "RiftFlux");
+        CommandRiftFlux chatBubbleTextCommand = CommandRiftFlux.chatBubbleTextCommand();
+        event.registerServerCommand(chatBubbleTextCommand);
+        RiftFluxCommandHelp.register(chatBubbleTextCommand, "RiftFlux");
+        CommandRiftFlux chatBubbleSizeCommand = CommandRiftFlux.chatBubbleSizeCommand();
+        event.registerServerCommand(chatBubbleSizeCommand);
+        RiftFluxCommandHelp.register(chatBubbleSizeCommand, "RiftFlux");
         BlessingContent.serverStarting(event);
         GravestoneContent.serverStarting(event);
         InvasionContent.serverStarting(event);

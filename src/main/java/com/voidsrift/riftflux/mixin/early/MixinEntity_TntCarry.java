@@ -2,6 +2,7 @@ package com.voidsrift.riftflux.mixin.early;
 
 import com.voidsrift.riftflux.entity.PrimedTntCarry;
 import com.voidsrift.riftflux.pets.PetKnockdownCarry;
+import net.nmccoy.legendgear.legacy.items.ItemTitanBand;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.item.EntityTNTPrimed;
@@ -26,6 +27,15 @@ public abstract class MixinEntity_TntCarry {
         if (passenger instanceof EntityTNTPrimed
                 && PrimedTntCarry.isCarried((EntityTNTPrimed) passenger)) {
             PrimedTntCarry.updateCarriedPosition((EntityTNTPrimed) passenger, player);
+            ci.cancel();
+        } else if (passenger instanceof EntityLivingBase
+                && ItemTitanBand.isTitanBandPassenger(player, passenger)) {
+            // Titan Band passengers are living entities, so test this before
+            // the pet carry predicate. PetKnockdownCarry intentionally treats
+            // any client-side living mount as carried until its state packet
+            // arrives; letting it win here would mark a Titan passenger as a
+            // pet and the knockdown hook would immediately dismount it.
+            ItemTitanBand.updateCarriedPosition(passenger, player);
             ci.cancel();
         } else if (passenger instanceof EntityLivingBase
                 && PetKnockdownCarry.isCarried((EntityLivingBase) passenger)) {

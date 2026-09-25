@@ -60,12 +60,14 @@ public class BlockFurnitureFence extends Block {
 
     @Override
     public int getRenderBlockPass() {
-        return 1;
+        // Fence textures are opaque. Solid-pass depth writes prevent posts and
+        // rails from changing visibility with camera angle.
+        return 0;
     }
 
     @Override
     public boolean canRenderInPass(int pass) {
-        return pass == 1;
+        return pass == 0;
     }
 
     @Override

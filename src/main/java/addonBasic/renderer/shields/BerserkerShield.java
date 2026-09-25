@@ -39,6 +39,7 @@ extends ShieldRenderer {
     @Override
     public void renderInventory() {
         GL11.glRotatef((float)90.0f, (float)0.0f, (float)1.0f, (float)0.0f);
+        GL11.glScalef((float)0.85f, (float)0.85f, (float)0.85f);
         GL11.glTranslatef((float)-0.5f, (float)-0.5f, (float)0.0f);
     }
 
@@ -48,4 +49,3 @@ extends ShieldRenderer {
         GL11.glScalef((float)1.0f, (float)1.0f, (float)1.0f);
     }
 }
-

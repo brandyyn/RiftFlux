@@ -1,6 +1,7 @@
 package com.voidsrift.riftflux.client.inventory;
 
 import com.voidsrift.riftflux.ModConfig;
+import com.voidsrift.riftflux.util.ModPresence;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiButton;
 import net.minecraft.client.renderer.Tessellator;
@@ -16,6 +17,7 @@ final class InventoryShortcutButton extends GuiButton {
         GOKI_STATS("textures/gui/inventory/goki_stats.png", "gui.riftflux.inventoryShortcut.gokiStats"),
         LEVEL_UP("textures/gui/inventory/level_up.png", "gui.riftflux.inventoryShortcut.levelUp"),
         WAYPOINTS("textures/gui/inventory/waypoints.png", "gui.riftflux.inventoryShortcut.waypoints"),
+        HATS("textures/gui/pets/hat_button.png", "gui.riftflux.inventoryShortcut.hats"),
         PET_ROSTER("textures/gui/inventory/pet_roster.png", "gui.riftflux.inventoryShortcut.petRoster");
 
         private final ResourceLocation texture;
@@ -40,6 +42,7 @@ final class InventoryShortcutButton extends GuiButton {
 
     boolean isHovered(int mouseX, int mouseY) {
         return this.visible
+                && this.isAvailable()
                 && mouseX >= this.xPosition
                 && mouseY >= this.yPosition
                 && mouseX < this.xPosition + this.width
@@ -48,7 +51,7 @@ final class InventoryShortcutButton extends GuiButton {
 
     @Override
     public void drawButton(Minecraft mc, int mouseX, int mouseY) {
-        if (!this.visible) {
+        if (!this.visible || !this.isAvailable()) {
             return;
         }
 
@@ -67,6 +70,10 @@ final class InventoryShortcutButton extends GuiButton {
         }
         GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
         GL11.glDisable(GL11.GL_BLEND);
+    }
+
+    private boolean isAvailable() {
+        return this.shortcut != Shortcut.HATS || ModPresence.isLoaded("Hats");
     }
 
     private void drawIcon() {
@@ -97,6 +104,8 @@ final class InventoryShortcutButton extends GuiButton {
                 return ModConfig.inventoryLevelUpTextX;
             case WAYPOINTS:
                 return ModConfig.inventoryWaypointsTextX;
+            case HATS:
+                return ModConfig.inventoryHatsTextX;
             case PET_ROSTER:
                 return ModConfig.inventoryPetRosterTextX;
             default:
@@ -114,6 +123,8 @@ final class InventoryShortcutButton extends GuiButton {
                 return ModConfig.inventoryLevelUpTextY;
             case WAYPOINTS:
                 return ModConfig.inventoryWaypointsTextY;
+            case HATS:
+                return ModConfig.inventoryHatsTextY;
             case PET_ROSTER:
                 return ModConfig.inventoryPetRosterTextY;
             default:

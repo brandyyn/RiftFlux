@@ -17,11 +17,13 @@
  */
 package tk.nukeduck.hearts.renderer;
 
+import com.voidsrift.riftflux.client.GlTextureStateCompat;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.ItemRenderer;
 import net.minecraft.client.renderer.OpenGlHelper;
 import net.minecraft.client.renderer.Tessellator;
 import net.minecraft.client.renderer.texture.TextureManager;
+import net.minecraft.client.renderer.texture.TextureMap;
 import net.minecraft.client.renderer.tileentity.TileEntitySpecialRenderer;
 import net.minecraft.item.ItemStack;
 import net.minecraft.tileentity.TileEntity;
@@ -29,6 +31,7 @@ import net.minecraft.util.IIcon;
 import net.minecraft.util.ResourceLocation;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL12;
+import org.lwjgl.opengl.GL13;
 import tk.nukeduck.hearts.HeartColorData;
 import tk.nukeduck.hearts.HeartCrystal;
 import tk.nukeduck.hearts.block.TileEntityHeartLantern;
@@ -70,11 +73,29 @@ extends TileEntitySpecialRenderer {
         if (!(tileentity instanceof TileEntityHeartCrystal)) {
             return;
         }
-        if (HeartCrystal.config.getOldModel()) {
-            this.renderOldCrystal(tileentity, d0, d1, d2, f);
-            return;
+        int previousActiveTexture = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
+        int previousClientActiveTexture = GL11.glGetInteger(GL13.GL_CLIENT_ACTIVE_TEXTURE);
+        int previousActiveTextureBinding = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+        int previousMatrixMode = GL11.glGetInteger(GL11.GL_MATRIX_MODE);
+        GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
+        GlTextureStateCompat.activate(OpenGlHelper.defaultTexUnit);
+        GlTextureStateCompat.activateClient(OpenGlHelper.defaultTexUnit);
+        int previousDefaultTexture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+        try {
+            if (HeartCrystal.config.getOldModel()) {
+                this.renderOldCrystal(tileentity, d0, d1, d2, f);
+                return;
+            }
+            this.renderModernCrystal(tileentity, d0, d1, d2, f);
+        } finally {
+            GL11.glPopAttrib();
+            GlTextureStateCompat.activate(OpenGlHelper.defaultTexUnit);
+            GlTextureStateCompat.restore(previousDefaultTexture);
+            GlTextureStateCompat.activate(previousActiveTexture);
+            GlTextureStateCompat.restore(previousActiveTextureBinding);
+            GlTextureStateCompat.activateClient(previousClientActiveTexture);
+            GL11.glMatrixMode(previousMatrixMode);
         }
-        this.renderModernCrystal(tileentity, d0, d1, d2, f);
     }
 
     protected void renderModernCrystal(TileEntity tileentity, double x, double y, double z, float partialTicks) {
@@ -145,6 +166,7 @@ extends TileEntitySpecialRenderer {
         ResourceLocation itemTexture = textureManager.getResourceLocation(renderStack.getItemSpriteNumber());
         textureManager.bindTexture(itemTexture);
         int heartColor = HeartColorData.getColor(renderStack);
+        IIcon bakedIcon = BakedHeartCrystalTextures.getBlockIcon(heartColor);
         GL11.glPushMatrix();
         GL11.glEnable((int)GL12.GL_RESCALE_NORMAL);
         GL11.glTranslatef((float)0.0f, (float)FRAME_ITEM_BOB_Y, (float)0.0f);
@@ -152,7 +174,21 @@ extends TileEntitySpecialRenderer {
         GL11.glTranslatef((float)0.0f, (float)FRAME_ITEM_Y_OFFSET, (float)0.0f);
         GL11.glRotatef((float)180.0f, (float)0.0f, (float)1.0f, (float)0.0f);
         GL11.glTranslatef((float)(0.0f - FRAME_ITEM_HALF_WIDTH), (float)(0.0f - FRAME_ITEM_BASE_Y), (float)zOffset);
-        if (heartColor == HeartColorData.NO_TINT) {
+        if (bakedIcon != null) {
+            textureManager.bindTexture(TextureMap.locationBlocksTexture);
+            ItemRenderer.renderItemIn2D(
+                    Tessellator.instance,
+                    bakedIcon.getMaxU(),
+                    bakedIcon.getMinV(),
+                    bakedIcon.getMinU(),
+                    bakedIcon.getMaxV(),
+                    bakedIcon.getIconWidth(),
+                    bakedIcon.getIconHeight(),
+                    FRAME_ITEM_DEPTH
+            );
+        } else if (heartColor == HeartColorData.NO_TINT
+                || renderStack.getItem() instanceof tk.nukeduck.hearts.item.ItemHeartCrystal) {
+            textureManager.bindTexture(itemTexture);
             GL11.glColor4f(1.0f, 1.0f, 1.0f, 1.0f);
             ItemRenderer.renderItemIn2D(
                     (Tessellator)Tessellator.instance,
@@ -234,13 +270,12 @@ extends TileEntitySpecialRenderer {
     }
 
     private void renderOldHeartTint(int color, float alpha) {
-        HeartTintRenderer.renderModel(
-                Minecraft.getMinecraft().getTextureManager(),
-                oldTexture,
-                this.model,
-                color,
-                alpha
+        ResourceLocation bakedTexture = BakedHeartCrystalTextures.getModelTexture(color);
+        Minecraft.getMinecraft().getTextureManager().bindTexture(
+                bakedTexture == null ? oldTexture : bakedTexture
         );
+        GL11.glColor4f(1.0f, 1.0f, 1.0f, alpha);
+        this.model.render(null, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0625f);
     }
 
     private void renderOldGlintPass(float rotation, long period, float direction) {

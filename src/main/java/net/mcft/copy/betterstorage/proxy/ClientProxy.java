@@ -1,5 +1,6 @@
 package net.mcft.copy.betterstorage.proxy;
 
+import com.voidsrift.riftflux.client.GlTextureStateCompat;
 import com.voidsrift.riftflux.ModConfig;
 import java.util.HashMap;
 import java.util.Map;
@@ -44,6 +45,7 @@ import net.mcft.copy.betterstorage.tile.stand.VanillaArmorStandRenderHandler;
 import net.mcft.copy.betterstorage.utils.RenderUtils;
 import net.mcft.copy.betterstorage.utils.WorldUtils;
 import net.minecraft.block.Block;
+import net.minecraft.client.renderer.OpenGlHelper;
 import net.minecraft.client.renderer.RenderGlobal;
 import net.minecraft.client.renderer.entity.RenderChicken;
 import net.minecraft.client.renderer.entity.RendererLivingEntity;
@@ -66,6 +68,7 @@ import net.minecraftforge.client.event.DrawBlockHighlightEvent;
 import net.minecraftforge.client.event.RenderPlayerEvent;
 
 import org.lwjgl.opengl.GL11;
+import org.lwjgl.opengl.GL13;
 
 import cpw.mods.fml.client.registry.ClientRegistry;
 import cpw.mods.fml.client.registry.RenderingRegistry;
@@ -182,19 +185,19 @@ public class ClientProxy extends CommonProxy {
 		double yOff = player.lastTickPosY + (player.posY - player.lastTickPosY) * event.partialTicks;
 		double zOff = player.lastTickPosZ + (player.posZ - player.lastTickPosZ) * event.partialTicks;
 		box.offset(-xOff, -yOff, -zOff);
-        
-		GL11.glEnable(GL11.GL_BLEND);
-		GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
-		GL11.glColor4f(0.0F, 0.0F, 0.0F, 0.4F);
-		GL11.glLineWidth(2.0F);
-		GL11.glDisable(GL11.GL_TEXTURE_2D);
-		GL11.glDepthMask(false);
-		
-		RenderGlobal.drawOutlinedBoundingBox(box, -1);
-		
-		GL11.glDepthMask(true);
-		GL11.glEnable(GL11.GL_TEXTURE_2D);
-		GL11.glDisable(GL11.GL_BLEND);
+
+		GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
+		try {
+			GL11.glEnable(GL11.GL_BLEND);
+			GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+			GL11.glColor4f(0.0F, 0.0F, 0.0F, 0.4F);
+			GL11.glLineWidth(2.0F);
+			GL11.glDisable(GL11.GL_TEXTURE_2D);
+			GL11.glDepthMask(false);
+			RenderGlobal.drawOutlinedBoundingBox(box, -1);
+		} finally {
+			GL11.glPopAttrib();
+		}
 		
 		event.setCanceled(true);
 		
@@ -253,6 +256,17 @@ public class ClientProxy extends CommonProxy {
 	public void onRenderPlayerSpecialsPre(RenderPlayerEvent.Specials.Pre event) {
 		ItemStack backpack = ItemBackpack.getBackpackData(event.entityPlayer).backpack;
 		if (backpack != null) {
+			int previousActiveTexture = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
+			int previousActiveTextureBinding = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+			int previousClientActiveTexture = GL11.glGetInteger(GL13.GL_CLIENT_ACTIVE_TEXTURE);
+			int previousMatrixMode = GL11.glGetInteger(GL11.GL_MATRIX_MODE);
+			GlTextureStateCompat.activate(OpenGlHelper.defaultTexUnit);
+			GlTextureStateCompat.activateClient(OpenGlHelper.defaultTexUnit);
+			int previousDefaultTexture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+			GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
+			GL11.glMatrixMode(GL11.GL_MODELVIEW);
+			GL11.glPushMatrix();
+			try {
 			
 			EntityPlayer player = event.entityPlayer;
 			float partial = event.partialRenderTick;
@@ -305,6 +319,17 @@ public class ClientProxy extends CommonProxy {
 				GL11.glEnable(GL11.GL_LIGHTING);
 				GL11.glDisable(GL11.GL_BLEND);
 				GL11.glDepthFunc(GL11.GL_LEQUAL);
+			}
+			} finally {
+				GL11.glMatrixMode(GL11.GL_MODELVIEW);
+				GL11.glPopMatrix();
+				GL11.glPopAttrib();
+				GlTextureStateCompat.activate(OpenGlHelper.defaultTexUnit);
+				GlTextureStateCompat.restore(previousDefaultTexture);
+				GlTextureStateCompat.activate(previousActiveTexture);
+				GlTextureStateCompat.restore(previousActiveTextureBinding);
+				GlTextureStateCompat.activateClient(previousClientActiveTexture);
+				GL11.glMatrixMode(previousMatrixMode);
 			}
 			
 		} else backpack = ItemBackpack.getBackpack(event.entityPlayer);

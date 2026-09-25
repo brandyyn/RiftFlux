@@ -2,6 +2,7 @@ package com.voidsrift.riftflux.mixin.early;
 
 import com.voidsrift.riftflux.ModConfig;
 import com.voidsrift.riftflux.entity.PrimedTntCarry;
+import com.voidsrift.riftflux.entity.TntIgnitionEvents;
 import net.minecraft.entity.item.EntityTNTPrimed;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -28,7 +29,9 @@ public abstract class MixinEntityTNTPrimed_TntCarryInteraction {
             cir.setReturnValue(Boolean.FALSE);
             return;
         }
-        if (ModConfig.enablePrimedTntPickupAndThrow && !self.isDead) {
+        if ((ModConfig.enablePrimedTntPickupAndThrow
+                || ModConfig.punchTntToIgnite
+                || TntIgnitionEvents.isDefuseEnabled()) && !self.isDead) {
             cir.setReturnValue(Boolean.TRUE);
         }
     }

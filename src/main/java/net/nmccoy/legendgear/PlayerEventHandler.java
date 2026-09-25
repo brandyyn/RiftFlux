@@ -88,6 +88,7 @@ import net.minecraftforge.event.entity.player.PlayerPickupXpEvent;
 import net.minecraftforge.event.world.BlockEvent;
 import net.nmccoy.legendgear.LegendGear2;
 import net.nmccoy.legendgear.PlayerStarstatsExtension;
+import terraWorld.terraArts.Utils.TAUtils;
 import net.nmccoy.legendgear.StarSpirit;
 import net.nmccoy.legendgear.entity.EntityFallingStar;
 import net.nmccoy.legendgear.entity.EntityHeart;
@@ -314,8 +315,7 @@ public class PlayerEventHandler {
             return;
         }
         if (item == Item.getItemFromBlock((Block)LegendGear2.caltropsBlock)) {
-            this.addUseLine(event, "Right-click to toss a caltrops item.");
-            this.addUseLine(event, "The dropped item auto-settles into a placed caltrops block when it lands.");
+            this.addUseLine(event, "Throwable Spikes");
             return;
         }
         if (item == LegendGear2.magicRing) {
@@ -351,7 +351,9 @@ public class PlayerEventHandler {
                 this.addUseLine(event, "Lightning-element spell damage with strong knockback on critical casts.");
                 break;
             case ScytheWind:
-                this.addUseLine(event, "Wind spell that shears entities/plants and pulls dropped items inward.");
+                if (ModConfig.legendGearScytheWindPlantShearingEnabled) {
+                    this.addUseLine(event, "Wind spell that shears entities/plants and pulls dropped items inward.");
+                }
                 break;
             case Rayfire:
                 this.addUseLine(event, "Radiant fire burst, extra effective against undead.");
@@ -588,7 +590,7 @@ public class PlayerEventHandler {
     public void charmGuard(LivingHurtEvent lhe) {
         if (lhe.entityLiving instanceof EntityPlayer) {
             EntityPlayer player = (EntityPlayer)lhe.entityLiving;
-            if (Loader.isModLoaded((String)"Baubles")) {
+            if (com.voidsrift.riftflux.util.ModPresence.isLoaded((String)"Baubles")) {
                 if (lhe.source.isExplosion()
                         && lhe.ammount >= player.getHealth()
                         && LegendGearBaublesHelper.consumeFirstMatching(player, LegendGear2.charmPendant, 3)) {
@@ -639,7 +641,7 @@ public class PlayerEventHandler {
                 player.worldObj.playSoundAtEntity((Entity)player, "legendgear:heart", LegendGear2.CONFIG_PICKUP_SOUND_VOLUME, 1.0f);
                 lhe.setCanceled(true);
             }
-            if (Loader.isModLoaded((String)"Baubles")
+            if (com.voidsrift.riftflux.util.ModPresence.isLoaded((String)"Baubles")
                     && LegendGearBaublesHelper.findFirstMatchingSlot(player, LegendGear2.charmPendant, 2) >= 0) {
                 lhe.setCanceled(true);
             }
@@ -811,7 +813,7 @@ public class PlayerEventHandler {
         if (lde.entityLiving instanceof EntityPlayer) {
             boolean intervened;
             EntityPlayer player = (EntityPlayer)lde.entityLiving;
-            if (Loader.isModLoaded((String)"Baubles")
+            if (com.voidsrift.riftflux.util.ModPresence.isLoaded((String)"Baubles")
                     && LegendGearBaublesHelper.consumeFirstMatching(player, LegendGear2.charmPendant, 0)) {
                 lde.setCanceled(true);
                 this.revivePlayer(player);
@@ -890,7 +892,7 @@ public class PlayerEventHandler {
             }
             boolean equipped = false;
             int damage = 0;
-            ItemStack neckStack = Loader.isModLoaded((String)"Baubles")
+            ItemStack neckStack = com.voidsrift.riftflux.util.ModPresence.isLoaded((String)"Baubles")
                     ? LegendGearBaublesHelper.findFirstMatchingStack(player, LegendGear2.charmPendant, 1, 2)
                     : null;
             if (neckStack != null) {
@@ -977,7 +979,8 @@ public class PlayerEventHandler {
             pse.rechargeDelay -= 0.05f;
             if (pse.rechargeDelay <= 0.0f) {
                 pse.rechargeDelay = 0.0f;
-                if (!player.isUsingItem() && !player.worldObj.isRemote) {
+                if (!TAUtils.isAnkhManaDrainActive(player)
+                        && !player.isUsingItem() && !player.worldObj.isRemote) {
                     double manaRegen = 0.0D;
                     PlayerRpgInventory accessoryInventory = PlayerRpgInventory.get((EntityPlayer)player);
                     if (accessoryInventory != null) {

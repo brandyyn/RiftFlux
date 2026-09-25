@@ -5,10 +5,10 @@ import cpw.mods.fml.common.ModContainer;
 import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import com.voidsrift.riftflux.util.CaseInsensitiveString;
 import it.unimi.dsi.fastutil.objects.Reference2IntOpenHashMap;
 import it.unimi.dsi.fastutil.objects.Reference2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
-import java.util.Locale;
 import java.util.Map;
 import net.minecraft.item.Item;
 import net.minecraft.util.EnumChatFormatting;
@@ -16,7 +16,8 @@ import net.minecraftforge.common.MinecraftForge;
 
 @SideOnly(Side.CLIENT)
 public final class WorldTooltipClient {
-    private static final Map<String, String> ITEM_ID_TO_MOD_NAME = new Object2ObjectOpenHashMap<String, String>();
+    private static final Object2ObjectOpenHashMap<String, String> ITEM_ID_TO_MOD_NAME =
+            new Object2ObjectOpenHashMap<String, String>();
     private static final Reference2ObjectOpenHashMap<Item, String> ITEM_TO_MOD_NAME =
             new Reference2ObjectOpenHashMap<Item, String>();
     private static final Reference2IntOpenHashMap<EnumChatFormatting> RARITY_COLOR_CODES =
@@ -37,9 +38,9 @@ public final class WorldTooltipClient {
             return;
         }
         bootstrapped = true;
-        hideModNameForCompat = Loader.isModLoaded("waila")
-                || Loader.isModLoaded("nei")
-                || Loader.isModLoaded("hwyla");
+        hideModNameForCompat = com.voidsrift.riftflux.util.ModPresence.isLoaded("waila")
+                || com.voidsrift.riftflux.util.ModPresence.isLoaded("nei")
+                || com.voidsrift.riftflux.util.ModPresence.isLoaded("hwyla");
         populateModNameCache();
         populateRarityColors();
         MinecraftForge.EVENT_BUS.register(RENDER_HANDLER);
@@ -67,11 +68,18 @@ public final class WorldTooltipClient {
         }
 
         String modId = fullName.substring(0, separator);
-        String lowercaseModId = modId.toLowerCase(Locale.ENGLISH);
-        String modName = ITEM_ID_TO_MOD_NAME.get(lowercaseModId);
+        String modName = ITEM_ID_TO_MOD_NAME.get(modId);
+        if (modName == null) {
+            for (Map.Entry<String, String> entry : ITEM_ID_TO_MOD_NAME.entrySet()) {
+                if (CaseInsensitiveString.equals(entry.getKey(), modId)) {
+                    modName = entry.getValue();
+                    break;
+                }
+            }
+        }
         if (modName == null || modName.trim().isEmpty()) {
             modName = prettifyModId(modId);
-            ITEM_ID_TO_MOD_NAME.put(lowercaseModId, modName);
+            ITEM_ID_TO_MOD_NAME.put(modId, modName);
         }
         ITEM_TO_MOD_NAME.put(item, modName);
         return modName;
@@ -106,10 +114,10 @@ public final class WorldTooltipClient {
                 continue;
             }
 
-            String lowercaseId = ((String) entry.getKey()).toLowerCase(Locale.ENGLISH);
+            String modId = (String) entry.getKey();
             String modName = ((ModContainer) entry.getValue()).getName();
             if (modName != null && !modName.trim().isEmpty()) {
-                ITEM_ID_TO_MOD_NAME.put(lowercaseId, modName);
+                ITEM_ID_TO_MOD_NAME.put(modId, modName);
             }
         }
     }

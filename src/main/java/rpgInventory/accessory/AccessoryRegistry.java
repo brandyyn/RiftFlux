@@ -21,6 +21,8 @@ import zairus.worldexplorer.core.items.WorldExplorerItems;
 
 /** Data-driven accessory recipes, effects, and tooltip text. */
 public final class AccessoryRegistry {
+    private static final int DEFAULT_TOOL_REPAIR_INTERVAL_TICKS = 400;
+
     public enum EffectType {
         SPEED,
         MELEE_DAMAGE,
@@ -33,7 +35,13 @@ public final class AccessoryRegistry {
         MINING_SPEED,
         DAMAGE_REDUCTION,
         WATER_BREATHING,
-        CLEANSE
+        CLEANSE,
+        SELF_REPAIR,
+        NIGHT_REPAIR,
+        DAY_REPAIR,
+        SKY_NIGHT_REPAIR,
+        SKY_DAY_REPAIR,
+        TOOL_REPAIR
     }
 
     public static final class Effects {
@@ -49,6 +57,13 @@ public final class AccessoryRegistry {
         private double damageReduction;
         private double waterBreathing;
         private double cleanse;
+        private double selfRepair;
+        private double nightRepair;
+        private double dayRepair;
+        private double skyNightRepair;
+        private double skyDayRepair;
+        private int toolRepairIntervalTicks = DEFAULT_TOOL_REPAIR_INTERVAL_TICKS;
+        private boolean hasConfiguredToolRepairInterval;
 
         private void add(EffectType type, double amount) {
             switch (type) {
@@ -64,8 +79,22 @@ public final class AccessoryRegistry {
                 case DAMAGE_REDUCTION: damageReduction += amount; break;
                 case WATER_BREATHING: waterBreathing += amount; break;
                 case CLEANSE: cleanse += amount; break;
+                case SELF_REPAIR: selfRepair += amount; break;
+                case NIGHT_REPAIR: nightRepair += amount; break;
+                case DAY_REPAIR: dayRepair += amount; break;
+                case SKY_NIGHT_REPAIR: skyNightRepair += amount; break;
+                case SKY_DAY_REPAIR: skyDayRepair += amount; break;
                 default: break;
             }
+        }
+
+        private boolean setToolRepairIntervalTicks(int intervalTicks) {
+            if (hasConfiguredToolRepairInterval && toolRepairIntervalTicks != intervalTicks) {
+                return false;
+            }
+            toolRepairIntervalTicks = intervalTicks;
+            hasConfiguredToolRepairInterval = true;
+            return true;
         }
 
         public double get(EffectType type) {
@@ -82,6 +111,13 @@ public final class AccessoryRegistry {
                 case DAMAGE_REDUCTION: return damageReduction;
                 case WATER_BREATHING: return waterBreathing;
                 case CLEANSE: return cleanse;
+                case SELF_REPAIR: return selfRepair;
+                case NIGHT_REPAIR: return nightRepair;
+                case DAY_REPAIR: return dayRepair;
+                case SKY_NIGHT_REPAIR: return skyNightRepair;
+                case SKY_DAY_REPAIR: return skyDayRepair;
+                case TOOL_REPAIR:
+                    return selfRepair + nightRepair + dayRepair + skyNightRepair + skyDayRepair;
                 default: return 0.0D;
             }
         }
@@ -117,14 +153,37 @@ public final class AccessoryRegistry {
     }
 
     public static double get(ItemStack stack, EffectType type) {
-        if (stack == null) {
+        Effects effects = getEffects(stack);
+        return effects == null ? 0.0D : effects.get(type);
+    }
+
+    public static double getToolRepairAmount(ItemStack stack, boolean daytime, boolean seesSky) {
+        Effects effects = getEffects(stack);
+        if (effects == null) {
             return 0.0D;
+        }
+        double amount = effects.get(EffectType.SELF_REPAIR)
+                + effects.get(daytime ? EffectType.DAY_REPAIR : EffectType.NIGHT_REPAIR);
+        if (seesSky) {
+            amount += effects.get(daytime ? EffectType.SKY_DAY_REPAIR : EffectType.SKY_NIGHT_REPAIR);
+        }
+        return amount;
+    }
+
+    public static int getToolRepairIntervalTicks(ItemStack stack) {
+        Effects effects = getEffects(stack);
+        return effects == null ? DEFAULT_TOOL_REPAIR_INTERVAL_TICKS : effects.toolRepairIntervalTicks;
+    }
+
+    private static Effects getEffects(ItemStack stack) {
+        if (stack == null) {
+            return null;
         }
         Effects effects = EFFECTS.get(stack.getItem());
         if (effects == null) {
             effects = DEFAULT_EFFECTS.get(stack.getItem());
         }
-        return effects == null ? 0.0D : effects.get(type);
+        return effects;
     }
 
     public static void addTooltip(ItemStack stack, List list) {
@@ -159,6 +218,11 @@ public final class AccessoryRegistry {
         }
         if (effects.cleanse > 0.0D) {
             list.add(EnumChatFormatting.BLUE + "Dispels Negative Effects");
+        }
+        double toolRepair = effects.get(EffectType.TOOL_REPAIR);
+        if (toolRepair > 0.0D) {
+            list.add(EnumChatFormatting.BLUE + "+" + format(toolRepair)
+                    + " Tool Durability Repaired / interval");
         }
     }
 
@@ -336,7 +400,44 @@ public final class AccessoryRegistry {
                 continue;
             }
             ItemStack accessory = resolveStack(parts[0]);
-            EffectType type = parseEffect(parts[1]);
+            String effectName = parts[1] == null ? "" : parts[1].trim();
+            boolean hasRepairInterval = false;
+            int repairIntervalTicks = DEFAULT_TOOL_REPAIR_INTERVAL_TICKS;
+            int optionsStart = effectName.indexOf('(');
+            if (optionsStart >= 0) {
+                int optionsEnd = effectName.indexOf(')', optionsStart + 1);
+                if (optionsStart == 0 || optionsStart != effectName.lastIndexOf('(')
+                        || optionsEnd != effectName.length() - 1
+                        || optionsStart == optionsEnd - 1
+                        || effectName.substring(0, optionsStart).indexOf(')') >= 0) {
+                    warn("effect", entry);
+                    continue;
+                }
+                String intervalOption = effectName.substring(optionsStart + 1, optionsEnd).trim();
+                int separator = intervalOption.indexOf('=');
+                if (separator <= 0 || separator != intervalOption.lastIndexOf('=')
+                        || !"interval".equalsIgnoreCase(intervalOption.substring(0, separator).trim())) {
+                    warn("effect", entry);
+                    continue;
+                }
+                try {
+                    repairIntervalTicks = Integer.parseInt(intervalOption.substring(separator + 1).trim());
+                } catch (NumberFormatException ignored) {
+                    warn("effect", entry);
+                    continue;
+                }
+                if (repairIntervalTicks < 1) {
+                    warn("effect", entry);
+                    continue;
+                }
+                effectName = effectName.substring(0, optionsStart).trim();
+                hasRepairInterval = true;
+            }
+            EffectType type = parseEffect(effectName);
+            if (hasRepairInterval && !isToolRepairEffect(type)) {
+                warn("effect", entry);
+                continue;
+            }
             double amount;
             try {
                 amount = Double.parseDouble(parts[2].trim());
@@ -344,7 +445,9 @@ public final class AccessoryRegistry {
                 warn("effect", entry);
                 continue;
             }
-            if (accessory == null || type == null || amount < 0.0D) {
+            if (accessory == null || type == null || amount < 0.0D
+                    || isToolRepairEffect(type)
+                    && (Double.isInfinite(amount) || Double.isNaN(amount) || amount != Math.floor(amount))) {
                 warn("effect", entry);
                 continue;
             }
@@ -353,13 +456,49 @@ public final class AccessoryRegistry {
                 effects = new Effects();
                 EFFECTS.put(accessory.getItem(), effects);
             }
+            if (isToolRepairEffect(type) && hasRepairInterval
+                    && !effects.setToolRepairIntervalTicks(repairIntervalTicks)) {
+                warn("effect", entry);
+                continue;
+            }
             effects.add(type, amount);
+        }
+    }
+
+    private static boolean isToolRepairEffect(EffectType type) {
+        if (type == null) {
+            return false;
+        }
+        switch (type) {
+            case SELF_REPAIR:
+            case NIGHT_REPAIR:
+            case DAY_REPAIR:
+            case SKY_NIGHT_REPAIR:
+            case SKY_DAY_REPAIR:
+                return true;
+            default:
+                return false;
         }
     }
 
     private static EffectType parseEffect(String text) {
         if (text == null) {
             return null;
+        }
+        switch (text.trim().toLowerCase(Locale.ROOT)) {
+            case "selfrepair":
+            case "tool_repair":
+                return EffectType.SELF_REPAIR;
+            case "nightrepair":
+                return EffectType.NIGHT_REPAIR;
+            case "dayrepair":
+                return EffectType.DAY_REPAIR;
+            case "skynightrepair":
+                return EffectType.SKY_NIGHT_REPAIR;
+            case "skydayrepair":
+                return EffectType.SKY_DAY_REPAIR;
+            default:
+                break;
         }
         try {
             return EffectType.valueOf(text.trim().toUpperCase(Locale.ROOT));

@@ -6,6 +6,7 @@ import cpw.mods.fml.client.registry.ISimpleBlockRenderingHandler;
 import net.minecraft.block.Block;
 import net.minecraft.client.renderer.RenderBlocks;
 import net.minecraft.init.Blocks;
+import net.minecraft.util.IIcon;
 import net.minecraft.world.IBlockAccess;
 
 @ThreadSafeISBRH(perThread = false)
@@ -34,14 +35,15 @@ public class RenderDoorBell implements ISimpleBlockRenderingHandler {
             facing = 0;
         }
         double buttonInset = (metadata & 8) != 0 ? 0.89D : 0.85D;
+        IIcon inheritedOverride = FurnitureRenderHelper.captureOverrideBlockTexture(renderer);
 
-        renderer.setOverrideBlockTexture(Blocks.log.getBlockTextureFromSide(2));
+        FurnitureRenderHelper.setOverrideBlockTexture(renderer, inheritedOverride, Blocks.log.getBlockTextureFromSide(2));
         FurnitureRenderHelper.setRenderBounds(renderer, facing, 0.9D, 0.3D, 0.4D, 1.0D, 0.7D, 0.6D);
         FurnitureRenderHelper.renderBlock(renderer, block, x, y, z);
-        renderer.setOverrideBlockTexture(Blocks.iron_block.getBlockTextureFromSide(0));
+        FurnitureRenderHelper.setOverrideBlockTexture(renderer, inheritedOverride, Blocks.iron_block.getBlockTextureFromSide(0));
         FurnitureRenderHelper.setRenderBounds(renderer, facing, buttonInset, 0.45D, 0.45D, 0.9D, 0.55D, 0.55D);
         FurnitureRenderHelper.renderBlock(renderer, block, x, y, z);
-        renderer.clearOverrideBlockTexture();
+        FurnitureRenderHelper.restoreOverrideBlockTexture(renderer, inheritedOverride);
         return true;
     }
 

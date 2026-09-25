@@ -1,5 +1,6 @@
 package com.voidsrift.riftflux.furniture.util;
 
+import com.voidsrift.riftflux.optimization.ItemDropSpreadController;
 import java.util.Random;
 import net.minecraft.entity.item.EntityItem;
 import net.minecraft.inventory.IInventory;
@@ -21,9 +22,9 @@ public final class FurnitureInventoryHelper {
                 continue;
             }
 
-            float offsetX = random.nextFloat() * 0.8F + 0.1F;
-            float offsetY = random.nextFloat() * 0.8F + 0.1F;
-            float offsetZ = random.nextFloat() * 0.8F + 0.1F;
+            float offsetX = ItemDropSpreadController.compressHorizontalRandom(random.nextFloat()) * 0.8F + 0.1F;
+            float offsetY = ItemDropSpreadController.compressVerticalRandom(random.nextFloat()) * 0.8F + 0.1F;
+            float offsetZ = ItemDropSpreadController.compressHorizontalRandom(random.nextFloat()) * 0.8F + 0.1F;
 
             while (stack.stackSize > 0) {
                 int amount = random.nextInt(21) + 10;
@@ -46,6 +47,7 @@ public final class FurnitureInventoryHelper {
                 if (stack.hasTagCompound()) {
                     item.getEntityItem().setTagCompound((NBTTagCompound) stack.getTagCompound().copy());
                 }
+                ItemDropSpreadController.applyBlockDropMotion(item);
                 world.spawnEntityInWorld(item);
             }
             inventory.setInventorySlotContents(slot, null);

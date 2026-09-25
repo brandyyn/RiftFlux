@@ -17,7 +17,6 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
-import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -25,6 +24,11 @@ import java.util.WeakHashMap;
 
 public class ModelSkyBison extends ModelBase {
     private static final String CEM_RESOURCE = "/assets/riftflux/cem/sky_bison.jem";
+    private static final float DEGREES_TO_RADIANS = (float) (Math.PI / 180.0D);
+    private static final float LEG_BASE_RADIANS = 15.0F * DEGREES_TO_RADIANS;
+    private static final float HEAD_TURN_RADIANS = 20.0F * DEGREES_TO_RADIANS;
+    private static final float TAIL_BASE_RADIANS = -32.0F * DEGREES_TO_RADIANS;
+    private static final float TAIL2_BASE_RADIANS = 20.0F * DEGREES_TO_RADIANS;
     private static final Gson GSON = new Gson();
 
     private final ModelRenderer root;
@@ -37,8 +41,10 @@ public class ModelSkyBison extends ModelBase {
     private final ModelRenderer leg6;
     private final ModelRenderer tail;
     private final ModelRenderer tail2;
-    private static final Map<Entity, AnimationState> ANIMATION_STATES =
-            Collections.synchronizedMap(new WeakHashMap<Entity, AnimationState>());
+    // Model rendering, including the Hats attachment pass, runs on the client
+    // thread. Avoid paying for a monitor on every rendered entity.
+    private static final WeakHashMap<Entity, AnimationState> ANIMATION_STATES =
+            new WeakHashMap<Entity, AnimationState>();
 
     public ModelSkyBison() {
         CemBuildResult result = loadCem();
@@ -72,12 +78,9 @@ public class ModelSkyBison extends ModelBase {
             head.rotateAngleX = 0.0f;
         }
 
-        float dx = (float) (entity.posX - entity.prevPosX);
-        float dz = (float) (entity.posZ - entity.prevPosZ);
-        float moveMag = (float) Math.sqrt(dx * dx + dz * dz);
         AnimationState state = ANIMATION_STATES.get(entity);
         if (state == null) {
-            state = new AnimationState();
+            state = new AnimationState(entity);
             ANIMATION_STATES.put(entity, state);
         }
         boolean riding = entity.riddenByEntity != null;
@@ -89,19 +92,25 @@ public class ModelSkyBison extends ModelBase {
             state.hasSpeed = true;
         } else {
             float limbSpeed = limbSwingAmount;
-            boolean useMotion = limbSpeed < 0.001f;
-            float speedScale = useMotion ? Math.min(moveMag * 20.0f, 1.0f) : limbSpeed;
+            float speedScale;
+            if (limbSpeed < 0.001f) {
+                float dx = (float) (entity.posX - entity.prevPosX);
+                float dz = (float) (entity.posZ - entity.prevPosZ);
+                float moveMag = (float) Math.sqrt(dx * dx + dz * dz);
+                speedScale = Math.min(moveMag * 20.0f, 1.0f);
+            } else {
+                speedScale = limbSpeed;
+            }
             float prevSpeed = state.hasSpeed ? state.speed : speedScale;
             smoothSpeed = prevSpeed + (speedScale - prevSpeed) * 0.2f;
             state.speed = smoothSpeed;
             state.hasSpeed = true;
         }
 
-        float offset = getRandomOffset(entity);
-        float baseTime = (ageInTicks / 6.0f) + offset;
+        float baseTime = (ageInTicks / 6.0f) + state.randomOffset;
 
         float speedClamp = smoothSpeed > 0.001f ? clamp(0.05f * smoothSpeed, 0.02f, 0.1f) : 0.0f;
-        float legBase = smoothSpeed > 0.001f ? (float) Math.toRadians(15.0f * smoothSpeed) : 0.0f;
+        float legBase = smoothSpeed > 0.001f ? LEG_BASE_RADIANS * smoothSpeed : 0.0f;
         if (leg1 != null) {
             leg1.rotateAngleZ = MathHelper.sin(baseTime) * speedClamp + legBase;
         }
@@ -126,8 +135,9 @@ public class ModelSkyBison extends ModelBase {
             float targetYaw = 0.0f;
             if (Math.abs(turning) > 8.0f) {
                 float direction = turning > 0.0f ? 1.0f : -1.0f;
-                targetYaw = (float) Math.toRadians(20.0f * direction);
+                targetYaw = HEAD_TURN_RADIANS * direction;
             }
+            state.previousHeadYaw = state.hasHeadYaw ? state.headYaw : targetYaw;
             float frameTime = ageInTicks - (float) entity.ticksExisted;
             if (frameTime < 0.0f) {
                 frameTime = 0.0f;
@@ -147,22 +157,40 @@ public class ModelSkyBison extends ModelBase {
         }
 
         if (tail != null) {
-            float limbTime = (ageInTicks / 6.0f) + getRandomOffset(entity);
-            tail.rotateAngleZ = (MathHelper.sin(limbTime) / 8.0f) + (float) Math.toRadians(-32.0f);
+            float limbTime = (ageInTicks / 6.0f) + state.randomOffset;
+            tail.rotateAngleZ = (MathHelper.sin(limbTime) / 8.0f) + TAIL_BASE_RADIANS;
             if (tail2 != null) {
-                tail2.rotateAngleZ = (-MathHelper.cos(limbTime) / 8.0f) + (float) Math.toRadians(20.0f);
+                tail2.rotateAngleZ = (-MathHelper.cos(limbTime) / 8.0f) + TAIL2_BASE_RADIANS;
             }
         }
         if (tail != null && entity instanceof EntityBison) {
-            tail.rotateAngleZ += (float) Math.toRadians(((EntityBison) entity).tailAngle);
+            tail.rotateAngleZ += ((EntityBison) entity).tailAngle * DEGREES_TO_RADIANS;
         }
     }
 
     private static final class AnimationState {
+        private final float randomOffset;
         private float speed;
         private float headYaw;
+        private float previousHeadYaw;
         private boolean hasSpeed;
         private boolean hasHeadYaw;
+
+        private AnimationState(Entity entity) {
+            this.randomOffset = calculateRandomOffset(entity);
+        }
+    }
+
+    /** Current model-relative head yaw, used by client-side hat attachment. */
+    public static float getHeadYawRadians(Entity entity) {
+        AnimationState state = ANIMATION_STATES.get(entity);
+        return state != null && state.hasHeadYaw ? state.headYaw : 0.0F;
+    }
+
+    /** Previous model-relative head yaw for Hats' interpolated render pass. */
+    public static float getPreviousHeadYawRadians(Entity entity) {
+        AnimationState state = ANIMATION_STATES.get(entity);
+        return state != null && state.hasHeadYaw ? state.previousHeadYaw : 0.0F;
     }
 
     private static float clamp(float value, float min, float max) {
@@ -179,7 +207,7 @@ public class ModelSkyBison extends ModelBase {
         return angle;
     }
 
-    private static float getRandomOffset(Entity entity) {
+    private static float calculateRandomOffset(Entity entity) {
         if (entity == null) {
             return 0.0f;
         }

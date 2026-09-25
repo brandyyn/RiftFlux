@@ -30,8 +30,11 @@
 package zairus.worldexplorer.archery.entity;
 
 import com.voidsrift.riftflux.ModConfig;
+import com.voidsrift.riftflux.combat.BowCenteringHelper;
 import com.voidsrift.riftflux.net.sync.EntitySyncHelper;
 import com.voidsrift.riftflux.net.sync.IEntitySyncData;
+import com.voidsrift.riftflux.battlegear.InventoryArrowPickup;
+import cpw.mods.fml.common.registry.IEntityAdditionalSpawnData;
 import cpw.mods.fml.common.registry.IThrowableEntity;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
@@ -59,12 +62,13 @@ import net.minecraft.util.MovingObjectPosition;
 import net.minecraft.util.Vec3;
 import net.minecraft.world.IBlockAccess;
 import net.minecraft.world.World;
+import io.netty.buffer.ByteBuf;
 import zairus.worldexplorer.archery.items.SpecialArrow;
 import zairus.worldexplorer.archery.items.WEArcheryItems;
 
 public class EntitySpecialArrow
 extends EntityArrow
-implements IProjectile, IThrowableEntity, IEntitySyncData {
+implements IProjectile, IThrowableEntity, IEntitySyncData, IEntityAdditionalSpawnData {
     public int canBePickedUp;
     public int arrowShake;
     public Entity shootingEntity;
@@ -138,7 +142,7 @@ implements IProjectile, IThrowableEntity, IEntitySyncData {
         this.posX -= (double)(MathHelper.cos((float)(this.rotationYaw / 180.0f * (float)Math.PI)) * 0.16f);
         this.posY -= (double)0.1f;
         this.posZ -= (double)(MathHelper.sin((float)(this.rotationYaw / 180.0f * (float)Math.PI)) * 0.16f);
-        if (ModConfig.riftExplorerLongbowArrowsFromScreenCenter) {
+        if (BowCenteringHelper.shouldCenterRiftExplorerArrow(shooter)) {
             this.posX = shooter.posX;
             this.posY = shooter.posY + (double)shooter.getEyeHeight();
             this.posZ = shooter.posZ;
@@ -417,7 +421,9 @@ implements IProjectile, IThrowableEntity, IEntitySyncData {
         if (!this.worldObj.isRemote && this.inGround && this.arrowShake <= 0) {
             boolean flag;
             boolean bl = flag = this.canBePickedUp == 1 || this.canBePickedUp == 2 && player.capabilities.isCreativeMode;
-            if (this.canBePickedUp == 1 && !player.inventory.addItemStackToInventory(new ItemStack(this.arrowStack.getItem(), 1, this.arrowStack.getItemDamage()))) {
+            if (this.canBePickedUp == 1 && !InventoryArrowPickup.addToMainInventory(
+                    player.inventory,
+                    new ItemStack(this.arrowStack.getItem(), 1, this.arrowStack.getItemDamage()))) {
                 flag = false;
             }
             if (flag) {
@@ -462,8 +468,9 @@ implements IProjectile, IThrowableEntity, IEntitySyncData {
     }
 
     private void spawnCriticalParticle(double x, double y, double z) {
-        if (!ModConfig.riftExplorerLongbowArrowsFromScreenCenter
-                || !(this.shootingEntity instanceof EntityLivingBase)) {
+        boolean centered = this.shootingEntity instanceof EntityLivingBase
+                && BowCenteringHelper.shouldCenterRiftExplorerArrow((EntityLivingBase)this.shootingEntity);
+        if (!centered) {
             this.worldObj.spawnParticle("crit", x, y, z, -this.motionX, -this.motionY + 0.2D, -this.motionZ);
             return;
         }
@@ -525,5 +532,21 @@ implements IProjectile, IThrowableEntity, IEntitySyncData {
         this.setIsCritical(tag.getBoolean("Critical"));
         this.arrowType = this.normalizeArrowType(tag.getInteger("ArrowType"));
         this.arrowStack = new ItemStack((Item)WEArcheryItems.specialarrow, 1, this.arrowType);
+    }
+
+    @Override
+    public void writeSpawnData(ByteBuf buffer) {
+        // EntitySpecialArrow's model is selected by subtype. Include it in
+        // the spawn packet so clients render the head immediately, before the
+        // later tracking sync event arrives.
+        buffer.writeInt(this.getArrowType());
+    }
+
+    @Override
+    public void readSpawnData(ByteBuf buffer) {
+        if (buffer.readableBytes() >= 4) {
+            this.arrowType = this.normalizeArrowType(buffer.readInt());
+            this.arrowStack = new ItemStack((Item)WEArcheryItems.specialarrow, 1, this.arrowType);
+        }
     }
 }

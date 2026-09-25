@@ -47,12 +47,24 @@ public final class EarthworksContent {
             30, 31, 33, 32, 34, 37, 36, 35, 38
     };
 
-    public static final CreativeTabs CREATIVE_TAB = new CreativeTabs("earthworks") {
-        @Override
-        public Item getTabIconItem() {
-            return Item.getItemFromBlock(getBlock("block_wattle"));
+    /**
+     * CreativeTabs registers itself in Minecraft's global tab array from its
+     * constructor. Do not construct the tab for a disabled module: removing
+     * it afterward leaves a visible empty tab slot.
+     */
+    public static final CreativeTabs CREATIVE_TAB = createCreativeTab();
+
+    private static CreativeTabs createCreativeTab() {
+        if (!ModConfig.enableEarthworksModule) {
+            return null;
         }
-    };
+        return new CreativeTabs("earthworks") {
+            @Override
+            public Item getTabIconItem() {
+                return Item.getItemFromBlock(getBlock("block_wattle"));
+            }
+        };
+    }
 
     private static final Map<String, Block> BLOCKS = new LinkedHashMap<String, Block>();
     private static final Map<String, Item> ITEMS = new LinkedHashMap<String, Item>();
@@ -68,13 +80,13 @@ public final class EarthworksContent {
     }
 
     public static void preInit(FMLPreInitializationEvent event) {
+        if (!isEnabled()) {
+            return;
+        }
         if (preInited) {
             return;
         }
         preInited = true;
-        if (!isEnabled()) {
-            return;
-        }
 
         registerBlocks();
         registerItems();

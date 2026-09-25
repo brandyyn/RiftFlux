@@ -1,6 +1,8 @@
 package net.nmccoy.legendgear.legacy.render;
 
+import com.voidsrift.riftflux.client.GlTextureStateCompat;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.OpenGlHelper;
 import net.minecraft.client.renderer.Tessellator;
 import net.minecraft.client.renderer.entity.Render;
 import net.minecraft.client.renderer.texture.TextureMap;
@@ -14,6 +16,7 @@ import net.nmccoy.legendgear.legacy.entities.EntityShotHook;
 import net.nmccoy.legendgear.legacy.items.ItemHookshot;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL12;
+import org.lwjgl.opengl.GL13;
 
 public class RenderHookshot extends Render {
     private static final ResourceLocation TEXTURE = TextureMap.locationItemsTexture;
@@ -27,6 +30,15 @@ public class RenderHookshot extends Render {
             z = hook.getAnchorExactZ() - this.renderManager.renderPosZ;
         }
 
+        int previousActiveTexture = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
+        int previousClientActiveTexture = GL11.glGetInteger(GL13.GL_CLIENT_ACTIVE_TEXTURE);
+        int previousActiveTextureBinding = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+        int previousMatrixMode = GL11.glGetInteger(GL11.GL_MATRIX_MODE);
+        GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
+        GlTextureStateCompat.activate(OpenGlHelper.defaultTexUnit);
+        GlTextureStateCompat.activateClient(OpenGlHelper.defaultTexUnit);
+        int previousDefaultTexture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+        try {
         GL11.glPushMatrix();
         GL11.glPushAttrib(GL11.GL_ENABLE_BIT);
         GL11.glTranslatef((float) x, (float) y, (float) z);
@@ -90,6 +102,15 @@ public class RenderHookshot extends Render {
         tessellator.draw();
         GL11.glEnable(GL11.GL_LIGHTING);
         GL11.glEnable(GL11.GL_TEXTURE_2D);
+        } finally {
+            GL11.glPopAttrib();
+            GlTextureStateCompat.activate(OpenGlHelper.defaultTexUnit);
+            GlTextureStateCompat.restore(previousDefaultTexture);
+            GlTextureStateCompat.activate(previousActiveTexture);
+            GlTextureStateCompat.restore(previousActiveTextureBinding);
+            GlTextureStateCompat.activateClient(previousClientActiveTexture);
+            GL11.glMatrixMode(previousMatrixMode);
+        }
     }
 
     private void renderBillboardIcon(Tessellator tessellator, IIcon icon) {

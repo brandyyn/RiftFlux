@@ -1,11 +1,13 @@
 package com.voidsrift.riftflux.terramine;
 
 import com.voidsrift.riftflux.ModConfig;
+import com.voidsrift.riftflux.util.MagicPowderBlockHelper;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import net.minecraft.block.Block;
 import net.minecraft.block.material.Material;
 import net.minecraft.client.renderer.texture.IIconRegister;
+import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.IIcon;
@@ -15,6 +17,7 @@ import java.util.Random;
 
 public class BlockIceRodIce extends Block {
     private static final int MAX_CRACK_STAGES = 10;
+    public static final int PERMANENT_METADATA = 15;
 
     private final String iconName;
 
@@ -54,9 +57,45 @@ public class BlockIceRodIce extends Block {
     @Override
     public void onBlockAdded(World world, int x, int y, int z) {
         super.onBlockAdded(world, x, y, z);
-        if (!world.isRemote) {
+        if (!world.isRemote && !isPermanentMetadata(world.getBlockMetadata(x, y, z))) {
             initializeCrackState(world, x, y, z);
         }
+    }
+
+    @Override
+    public boolean onBlockActivated(
+            World world,
+            int x,
+            int y,
+            int z,
+            EntityPlayer player,
+            int side,
+            float hitX,
+            float hitY,
+            float hitZ
+    ) {
+        if (isPermanentMetadata(world.getBlockMetadata(x, y, z))
+                || !MagicPowderBlockHelper.isHoldingMagicPowder(player)) {
+            return false;
+        }
+        if (world.isRemote) {
+            return true;
+        }
+
+        Block permanentBlock = getDropBlock();
+        if (permanentBlock == null) {
+            return false;
+        }
+
+        clearCrackProgress(world, x, y, z);
+        if (permanentBlock == this) {
+            world.setBlockMetadataWithNotify(x, y, z, PERMANENT_METADATA, 3);
+        } else {
+            world.setBlock(x, y, z, permanentBlock, 0, 3);
+        }
+        MagicPowderBlockHelper.consume(player);
+        world.playAuxSFX(2001, x, y, z, Block.getIdFromBlock(permanentBlock));
+        return true;
     }
 
     @Override
@@ -66,6 +105,11 @@ public class BlockIceRodIce extends Block {
         }
 
         if (world.getBlock(x, y, z) != this) {
+            return;
+        }
+
+        if (isPermanentMetadata(world.getBlockMetadata(x, y, z))) {
+            clearCrackProgress(world, x, y, z);
             return;
         }
 
@@ -133,7 +177,14 @@ public class BlockIceRodIce extends Block {
     @Override
     protected ItemStack createStackedBlock(int meta) {
         Block dropBlock = getDropBlock();
-        return dropBlock == null ? null : new ItemStack(dropBlock, 1, 0);
+        return dropBlock == null
+                ? null
+                : new ItemStack(dropBlock, 1, isPermanentMetadata(meta) ? PERMANENT_METADATA : 0);
+    }
+
+    @Override
+    public int damageDropped(int metadata) {
+        return isPermanentMetadata(metadata) ? PERMANENT_METADATA : 0;
     }
 
     protected boolean requiresSilkTouchToDrop() {
@@ -193,6 +244,10 @@ public class BlockIceRodIce extends Block {
 
     private static void clearCrackProgress(World world, int x, int y, int z) {
         world.destroyBlockInWorldPartially(getCrackId(x, y, z), x, y, z, -1);
+    }
+
+    private static boolean isPermanentMetadata(int metadata) {
+        return metadata == PERMANENT_METADATA;
     }
 
     private static int getCrackId(int x, int y, int z) {

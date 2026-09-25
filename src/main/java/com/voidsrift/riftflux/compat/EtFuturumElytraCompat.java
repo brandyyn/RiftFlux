@@ -19,8 +19,8 @@ public final class EtFuturumElytraCompat {
     }
 
     public static boolean isAvailable() {
-        if (Loader.isModLoaded("etfuturum") || Loader.isModLoaded("EtFuturum")
-                || Loader.isModLoaded("etfuturumrequiem") || Loader.isModLoaded("EtFuturumRequiem")) {
+        if (com.voidsrift.riftflux.util.ModPresence.isLoaded("etfuturum") || com.voidsrift.riftflux.util.ModPresence.isLoaded("EtFuturum")
+                || com.voidsrift.riftflux.util.ModPresence.isLoaded("etfuturumrequiem") || com.voidsrift.riftflux.util.ModPresence.isLoaded("EtFuturumRequiem")) {
             initialize();
             return availableCache != null && availableCache.booleanValue();
         }

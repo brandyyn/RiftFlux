@@ -428,7 +428,7 @@ public class LegendGear2 {
         MagicRing.FALL_RING_COST = CONFIG_DESCENT_RING_MANA_COST;
         EntityMagicBoomerang.BOOMERANG_DAMAGE = CONFIG_MAGIC_BOOMERANG_DAMAGE;
         if (config.hasChanged()) {
-            config.save();
+            ModConfig.saveConfig();
         }
     }
 

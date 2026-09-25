@@ -1,6 +1,7 @@
 package gravestone.config;
 
 import com.voidsrift.riftflux.ModConfig;
+import com.voidsrift.riftflux.util.RiftFluxConfigSafety;
 import cpw.mods.fml.client.registry.RenderingRegistry;
 import gravestone.block.GraveStoneHelper;
 import gravestone.structures.catacombs.CatacombsGenerationConfig;
@@ -61,6 +62,9 @@ public class GraveStoneConfig {
    public static boolean preventGraveDirtFromGrowingGrass;
    public static boolean allowFlowersOnAllGraves;
    public static boolean randomizeEnchantedGravestoneGlintColors;
+   public static int candleLightLevel = 15;
+   public static boolean craftedCandlesTurnGreenAtNight;
+   public static boolean suppressCandleFlamesDuringMist;
    public static boolean vanillaRendererForSwordsGraves;
    public static boolean generateGravesInLava;
    public static int graveItemsCount;
@@ -99,6 +103,7 @@ public class GraveStoneConfig {
    public static boolean onlyPlayersCanBreakGraves;
    public static boolean protectGravesFromExplosions;
    public static boolean onlyOwnerCanBreakGraves;
+   public static boolean graveBlockRequiresSilkTouch;
    public static boolean generateCatacombsGraveyard;
    public static boolean generateEyeboneInGraveyards;
    public static boolean generateEyeboneInCatacombsGrave;
@@ -151,13 +156,14 @@ public class GraveStoneConfig {
    }
 
    public final void getConfigs() {
+      RiftFluxConfigSafety.prepare(config);
       config.load();
       config.setCategoryComment(CATEGORY_GRAVESTONE, "Integrated Gravestone module settings. Compatibility toggles can disable individual mod integrations if another mod changes its API or causes a conflict.");
       structures();
       gravesConfig();
       entityConfig();
       compatibilityConfigs();
-      config.save();
+      ModConfig.saveConfig();
       this.getGravesText();
    }
 
@@ -228,6 +234,9 @@ public class GraveStoneConfig {
       preventGraveDirtFromGrowingGrass = config.get(CATEGORY_GRAVESTONE, "PreventGraveDirtFromGrowingGrass", false, "Keep dirt beneath a gravestone from growing into grass or mycelium while the gravestone remains. Works independently from ConvertGrassToDirtBelowGraves, so graves placed on existing grass can leave it unchanged.").getBoolean(false);
       allowFlowersOnAllGraves = config.get(CATEGORY_GRAVESTONE, "AllowFlowersOnAllGraves", false, "Allow supported vanilla and modded flowers to be placed or generated on every gravestone type, including horizontal, statue, and sword graves.").getBoolean(false);
       randomizeEnchantedGravestoneGlintColors = config.get(CATEGORY_GRAVESTONE, "RandomizeEnchantedGravestoneGlintColors", true, "Give each newly generated enchanted gravestone one random glint colour instead of the default purple. Existing gravestones and gravestones with an explicitly selected Glint Rune colour are unchanged.").getBoolean(true);
+      candleLightLevel = config.get(CATEGORY_GRAVESTONE, "CandleLightLevel", 15, "Controls the light level emitted by Gravestone candles. Valid range: 0 (no light) to 15 (full vanilla candle light).", 0, 15).getInt(15);
+      craftedCandlesTurnGreenAtNight = config.get(CATEGORY_GRAVESTONE, "CraftedCandlesTurnGreenAtNight", false, "When enabled, candles made by crafting use the same green flame at night as structure candles. When disabled (default), crafted candles always use an orange flame until Magic Powder toggles their individual night-green state. Structure candles remain night-green.").getBoolean(false);
+      suppressCandleFlamesDuringMist = config.get(CATEGORY_GRAVESTONE, "SuppressCandleFlamesDuringMist", true, "Hide Gravestone candle flame particles while a RiftFlux mist event is active. Smoke remains visible. When disabled, candle flames are rendered after the mist and cloud passes instead.").getBoolean(true);
       vanillaRendererForSwordsGraves = config.get(CATEGORY_GRAVESTONE, "VanillaRendererForSwordsGraves", true, "Controls sword gravestone rendering mode. The vanilla renderer uses considerably more resources.").getBoolean(true);
       chiselDurability = config.get(CATEGORY_GRAVESTONE, "ChiselDurability", 50, "Maximum durability of the built-in RiftFlux chisel. Crafting consumes 1 durability, editing gravestone text consumes 2, and editing memorial text consumes 5. Minimum: 1.", 1, Integer.MAX_VALUE).getInt();
       chiselItems = config.get(CATEGORY_GRAVESTONE, "ChiselItems", new String[]{"riftflux:Chisel"}, "Items accepted as chisels in all Gravestone crafting recipes. Use modid:item or modid:item:metadata. Remove riftflux:Chisel to disable the built-in chisel in recipes.").getStringList();
@@ -259,6 +268,7 @@ public class GraveStoneConfig {
       onlyPlayersCanBreakGraves = config.get(CATEGORY_GRAVESTONE, "OnlyPlayersCanBreakGraves", true, "Prevent mobs, fake players, mining AI, and compatible mob-griefing mods from breaking gravestones.").getBoolean(true);
       protectGravesFromExplosions = config.get(CATEGORY_GRAVESTONE, "ProtectGravesFromExplosions", true, "Prevent creepers and all other explosions from destroying gravestones.").getBoolean(true);
       onlyOwnerCanBreakGraves = config.get(CATEGORY_GRAVESTONE, "OnlyOwnerCanBreakGraves", false, "Allow only the player whose death created a gravestone to break it. Existing graves without owner data remain breakable.").getBoolean(false);
+      graveBlockRequiresSilkTouch = config.get(CATEGORY_GRAVESTONE, "GraveBlockRequiresSilkTouch", false, "When enabled, a gravestone block only drops its grave block item when broken with Silk Touch. Without Silk Touch, the grave contents and sword are still dropped normally, but no grave block item is created.").getBoolean(false);
       Property restrictGraveGenerationInAreaProperty = config.get(CATEGORY_GRAVESTONE, "RestrictGraveGenerationInArea", "", "Disables player-death grave generation within configured areas. Enter dimension ID, start X, start Y, start Z, end X, end Y, and end Z separated by commas. Dimension ID is optional and defaults to 0. Separate multiple areas with semicolons.");
       String ar = restrictGraveGenerationInAreaProperty.getString();
       String[] areas = ar.split(";");

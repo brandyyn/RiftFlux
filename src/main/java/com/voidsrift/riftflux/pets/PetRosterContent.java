@@ -1,6 +1,7 @@
 package com.voidsrift.riftflux.pets;
 
 import com.voidsrift.riftflux.ModConfig;
+import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.common.event.FMLInitializationEvent;
 import cpw.mods.fml.common.event.FMLPreInitializationEvent;
 import cpw.mods.fml.common.registry.GameRegistry;
@@ -39,6 +40,12 @@ public final class PetRosterContent {
         }
         PetRosterEvents events = new PetRosterEvents();
         MinecraftForge.EVENT_BUS.register(events);
+        // WorldTickEvent is published on Forge's FML bus, not the
+        // MinecraftForge event bus.  PetRosterEvents uses that tick to retry
+        // tame discovery after the interaction handler has written ownership
+        // and to tick already-tracked pets.  Without this registration newly
+        // tamed pets remained pending until the next login/chunk join.
+        FMLCommonHandler.instance().bus().register(events);
         GameRegistry.addRecipe(new ItemStack(ocarina, 1, 0), "CCC", 'C', Blocks.hardened_clay);
         for (int color = 0; color < 16; ++color) {
             GameRegistry.addRecipe(

@@ -236,6 +236,19 @@ public class GuiEventHandler {
 
     @SideOnly(Side.CLIENT)
     @SubscribeEvent(priority = EventPriority.LOWEST)
+    public void onDrawScreenPre(GuiScreenEvent.DrawScreenEvent.Pre event) {
+        if (!isPrimary(this)) {
+            return;
+        }
+
+        GuiScreen respawnBase = getRespawnBaseScreen(event.gui);
+        if (respawnBase != null) {
+            applyRespawnLockToButtons(respawnBase);
+        }
+    }
+
+    @SideOnly(Side.CLIENT)
+    @SubscribeEvent(priority = EventPriority.LOWEST)
     public void onDrawScreenPost(GuiScreenEvent.DrawScreenEvent.Post event) {
         if (!isPrimary(this)) {
             return;

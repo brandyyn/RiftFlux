@@ -7,6 +7,7 @@ import cpw.mods.fml.client.registry.ISimpleBlockRenderingHandler;
 import net.minecraft.block.Block;
 import net.minecraft.client.renderer.RenderBlocks;
 import net.minecraft.init.Blocks;
+import net.minecraft.util.IIcon;
 import net.minecraft.world.IBlockAccess;
 
 @ThreadSafeISBRH(perThread = false)
@@ -27,17 +28,18 @@ public class RenderWindowDecoration implements ISimpleBlockRenderingHandler {
         int metadata = world.getBlockMetadata(x, y, z);
         int rotation = decoration.getRotation(metadata);
         boolean closed = decoration.isClosed(metadata);
+        IIcon inheritedOverride = FurnitureRenderHelper.captureOverrideBlockTexture(renderer);
 
         if (decoration.isBlind()) {
-            this.renderBlinds(world, x, y, z, block, renderer, rotation, closed);
+            this.renderBlinds(world, x, y, z, block, renderer, rotation, closed, inheritedOverride);
         } else {
-            renderer.setOverrideBlockTexture(Blocks.planks.getIcon(0, 0));
+            FurnitureRenderHelper.setOverrideBlockTexture(renderer, inheritedOverride, Blocks.planks.getIcon(0, 0));
             FurnitureRenderHelper.setRenderBounds(renderer, rotation, 0.875D, 0.875D, 0.0D, 1.0D, 1.0D, 1.0D);
             FurnitureRenderHelper.renderBlock(renderer, block, x, y, z);
-            this.renderCurtains(world, x, y, z, block, renderer, rotation, closed);
+            this.renderCurtains(world, x, y, z, block, renderer, rotation, closed, inheritedOverride);
         }
 
-        renderer.clearOverrideBlockTexture();
+        FurnitureRenderHelper.restoreOverrideBlockTexture(renderer, inheritedOverride);
         return true;
     }
 
@@ -45,37 +47,38 @@ public class RenderWindowDecoration implements ISimpleBlockRenderingHandler {
                               int x,
                               int y,
                               int z,
-                              Block block,
-                              RenderBlocks renderer,
-                              int rotation,
-                              boolean closed) {
+                               Block block,
+                               RenderBlocks renderer,
+                               int rotation,
+                               boolean closed,
+                               IIcon inheritedOverride) {
         boolean topBlind = this.isTopBlind(world, x, y, z, rotation);
 
         if (topBlind) {
-            renderer.setOverrideBlockTexture(Blocks.log2.getIcon(2, 1));
+            FurnitureRenderHelper.setOverrideBlockTexture(renderer, inheritedOverride, Blocks.log2.getIcon(2, 1));
             FurnitureRenderHelper.setRenderBounds(renderer, rotation, 0.875D, 0.875D, 0.0D, 1.0D, 1.0D, 1.0D);
             FurnitureRenderHelper.renderBlock(renderer, block, x, y, z);
         }
 
-        renderer.setOverrideBlockTexture(Blocks.planks.getBlockTextureFromSide(0));
+        FurnitureRenderHelper.setOverrideBlockTexture(renderer, inheritedOverride, Blocks.planks.getBlockTextureFromSide(0));
         if (closed) {
             FurnitureRenderHelper.setRenderBounds(renderer, rotation, 0.9375D, 0.0D, 0.0D, 1.0D, topBlind ? 0.875D : 0.9375D, 1.0D);
             FurnitureRenderHelper.renderBlock(renderer, block, x, y, z);
         } else {
-            this.renderBlindSlat(renderer, block, x, y, z, rotation, 0.0D, 0.0625D);
-            this.renderBlindSlat(renderer, block, x, y, z, rotation, 0.125D, 0.1875D);
-            this.renderBlindSlat(renderer, block, x, y, z, rotation, 0.25D, 0.3125D);
-            this.renderBlindSlat(renderer, block, x, y, z, rotation, 0.375D, 0.4375D);
-            this.renderBlindSlat(renderer, block, x, y, z, rotation, 0.5D, 0.5625D);
-            this.renderBlindSlat(renderer, block, x, y, z, rotation, 0.625D, 0.6875D);
-            this.renderBlindSlat(renderer, block, x, y, z, rotation, 0.75D, 0.8125D);
+            this.renderBlindSlat(renderer, block, x, y, z, rotation, 0.0D, 0.0625D, inheritedOverride);
+            this.renderBlindSlat(renderer, block, x, y, z, rotation, 0.125D, 0.1875D, inheritedOverride);
+            this.renderBlindSlat(renderer, block, x, y, z, rotation, 0.25D, 0.3125D, inheritedOverride);
+            this.renderBlindSlat(renderer, block, x, y, z, rotation, 0.375D, 0.4375D, inheritedOverride);
+            this.renderBlindSlat(renderer, block, x, y, z, rotation, 0.5D, 0.5625D, inheritedOverride);
+            this.renderBlindSlat(renderer, block, x, y, z, rotation, 0.625D, 0.6875D, inheritedOverride);
+            this.renderBlindSlat(renderer, block, x, y, z, rotation, 0.75D, 0.8125D, inheritedOverride);
             if (!topBlind) {
-                this.renderBlindSlat(renderer, block, x, y, z, rotation, 0.875D, 0.9375D);
+                this.renderBlindSlat(renderer, block, x, y, z, rotation, 0.875D, 0.9375D, inheritedOverride);
             }
         }
 
         if (topBlind && this.shouldRenderBlindCord(world, x, y, z, rotation)) {
-            renderer.setOverrideBlockTexture(Blocks.wool.getIcon(0, 0));
+            FurnitureRenderHelper.setOverrideBlockTexture(renderer, inheritedOverride, Blocks.wool.getIcon(0, 0));
             if (closed) {
                 FurnitureRenderHelper.setRenderBounds(renderer, rotation, 0.90625D, 0.5D, 0.046875D, 0.9375D, 0.875D, 0.078125D);
             } else {
@@ -98,10 +101,11 @@ public class RenderWindowDecoration implements ISimpleBlockRenderingHandler {
                                  Block block,
                                  int x,
                                  int y,
-                                 int z,
-                                 int rotation,
-                                 double minY,
-                                 double maxY) {
+                                  int z,
+                                  int rotation,
+                                  double minY,
+                                  double maxY,
+                                  IIcon inheritedOverride) {
         FurnitureRenderHelper.setRenderBounds(renderer, rotation, 0.9375D, minY, 0.0D, 1.0D, maxY, 1.0D);
         FurnitureRenderHelper.renderBlock(renderer, block, x, y, z);
     }
@@ -123,29 +127,30 @@ public class RenderWindowDecoration implements ISimpleBlockRenderingHandler {
                                 Block block,
                                 RenderBlocks renderer,
                                 int rotation,
-                                boolean closed) {
+                                boolean closed,
+                                IIcon inheritedOverride) {
         BlockFurnitureWindowDecoration decoration = (BlockFurnitureWindowDecoration) block;
         int curtainColor = decoration.getCurtainColor();
 
         if (closed) {
-            renderer.setOverrideBlockTexture(Blocks.wool.getIcon(0, curtainColor));
+            FurnitureRenderHelper.setOverrideBlockTexture(renderer, inheritedOverride, Blocks.wool.getIcon(0, curtainColor));
             FurnitureRenderHelper.setRenderBounds(renderer, rotation, 0.9375D, 0.125D, 0.0D, 1.0D, 0.9375D, 1.0001D);
             FurnitureRenderHelper.renderBlock(renderer, block, x, y, z);
-            renderer.setOverrideBlockTexture(Blocks.gold_block.getBlockTextureFromSide(0));
-            this.renderClosedCurtainTrim(block, renderer, x, y, z, rotation);
+            FurnitureRenderHelper.setOverrideBlockTexture(renderer, inheritedOverride, Blocks.gold_block.getBlockTextureFromSide(0));
+            this.renderClosedCurtainTrim(block, renderer, x, y, z, rotation, inheritedOverride);
             return;
         }
 
-        renderer.setOverrideBlockTexture(Blocks.wool.getIcon(0, curtainColor));
-        this.renderOpenCurtainSide(world, x, y, z, block, renderer, rotation, FurnitureRenderHelper.LEFT);
-        this.renderOpenCurtainSide(world, x, y, z, block, renderer, rotation, FurnitureRenderHelper.RIGHT);
+        FurnitureRenderHelper.setOverrideBlockTexture(renderer, inheritedOverride, Blocks.wool.getIcon(0, curtainColor));
+        this.renderOpenCurtainSide(world, x, y, z, block, renderer, rotation, FurnitureRenderHelper.LEFT, inheritedOverride);
+        this.renderOpenCurtainSide(world, x, y, z, block, renderer, rotation, FurnitureRenderHelper.RIGHT, inheritedOverride);
 
-        renderer.setOverrideBlockTexture(Blocks.gold_block.getBlockTextureFromSide(0));
+        FurnitureRenderHelper.setOverrideBlockTexture(renderer, inheritedOverride, Blocks.gold_block.getBlockTextureFromSide(0));
         if (this.shouldRenderOpenCurtainTie(world, x, y, z, rotation, FurnitureRenderHelper.LEFT)) {
-            this.renderTrimBand(block, renderer, x, y, z, rotation, 0.25D, 0.3125D, 0.0D, 0.125D);
+            this.renderTrimBand(block, renderer, x, y, z, rotation, 0.25D, 0.3125D, 0.0D, 0.125D, inheritedOverride);
         }
         if (this.shouldRenderOpenCurtainTie(world, x, y, z, rotation, FurnitureRenderHelper.RIGHT)) {
-            this.renderTrimBand(block, renderer, x, y, z, rotation, 0.25D, 0.3125D, 0.875D, 1.0D);
+            this.renderTrimBand(block, renderer, x, y, z, rotation, 0.25D, 0.3125D, 0.875D, 1.0D, inheritedOverride);
         }
     }
 
@@ -154,8 +159,9 @@ public class RenderWindowDecoration implements ISimpleBlockRenderingHandler {
                                          int x,
                                          int y,
                                          int z,
-                                         int rotation) {
-        this.renderTrimBand(block, renderer, x, y, z, rotation, 0.25D, 0.3125D, 0.0D, 1.0D);
+                                         int rotation,
+                                         IIcon inheritedOverride) {
+        this.renderTrimBand(block, renderer, x, y, z, rotation, 0.25D, 0.3125D, 0.0D, 1.0D, inheritedOverride);
     }
 
     private void renderTrimBand(Block block,
@@ -163,11 +169,12 @@ public class RenderWindowDecoration implements ISimpleBlockRenderingHandler {
                                 int x,
                                 int y,
                                 int z,
-                                int rotation,
-                                double minY,
-                                double maxY,
-                                double minZ,
-                                double maxZ) {
+                                 int rotation,
+                                 double minY,
+                                 double maxY,
+                                 double minZ,
+                                 double maxZ,
+                                 IIcon inheritedOverride) {
         FurnitureRenderHelper.setRenderBounds(renderer, rotation, 0.9345D, minY, minZ, 0.9374D, maxY, maxZ);
         FurnitureRenderHelper.renderBlock(renderer, block, x, y, z);
         FurnitureRenderHelper.setRenderBounds(renderer, rotation, 1.0001D, minY, minZ, 1.0030D, maxY, maxZ);
@@ -181,7 +188,8 @@ public class RenderWindowDecoration implements ISimpleBlockRenderingHandler {
                                        Block block,
                                        RenderBlocks renderer,
                                        int rotation,
-                                       int side) {
+                                       int side,
+                                       IIcon inheritedOverride) {
         if (!this.shouldRenderOpenCurtainSide(world, x, y, z, rotation, side)) {
             return;
         }

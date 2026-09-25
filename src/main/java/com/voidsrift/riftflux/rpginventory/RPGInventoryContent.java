@@ -52,11 +52,6 @@ public final class RPGInventoryContent {
         dreadAddon = new RpgDreadAddon();
         vanillaShields = new RpgVanillaShields();
 
-        // Register distinct RPGInventory storage types before Baubles' item
-        // icons are stitched. BaubleSlotTypeMappings controls cross-family
-        // item acceptance without merging slot identities.
-        RpgInventoryBaubleBridge.ensureDedicatedSlotTypes();
-
         core.preInit(event);
         baseAddon.preInit(event);
         archmageAddon.preInit(event);
@@ -87,10 +82,6 @@ public final class RPGInventoryContent {
         }
         initialized = true;
         core.load(event);
-        // Baubles may apply its saved/configured assignment list during
-        // initialization. Re-assert private RPG slots before resolving their
-        // canonical indexes so they cannot disappear from the live registry.
-        RpgInventoryBaubleBridge.ensureDedicatedSlotTypes();
         RpgInventoryBaubleBridge.refreshSlotIndexes();
         baseAddon.load(event);
         archmageAddon.load(event);
@@ -104,7 +95,6 @@ public final class RPGInventoryContent {
             return;
         }
         postInited = true;
-        RpgInventoryBaubleBridge.ensureDedicatedSlotTypes();
         RpgInventoryBaubleBridge.refreshSlotIndexes();
         core.postInit(event);
         dreadAddon.postInit(event);

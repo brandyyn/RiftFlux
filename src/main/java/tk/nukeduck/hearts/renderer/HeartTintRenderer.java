@@ -4,12 +4,11 @@ import com.voidsrift.riftflux.client.GlTextureStateCompat;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
+import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
+import it.unimi.dsi.fastutil.objects.Reference2ObjectOpenHashMap;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.io.InputStream;
-import java.util.HashMap;
-import java.util.IdentityHashMap;
-import java.util.Map;
 import javax.imageio.ImageIO;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.ItemRenderer;
@@ -29,16 +28,30 @@ import org.lwjgl.opengl.GL13;
  */
 @SideOnly(Side.CLIENT)
 public final class HeartTintRenderer {
-    private static final IdentityHashMap<IIcon, Int2ObjectOpenHashMap<TintedIcon>> TINTED_ICONS =
-            new IdentityHashMap<IIcon, Int2ObjectOpenHashMap<TintedIcon>>();
-    private static final IdentityHashMap<IIcon, Int2ObjectOpenHashMap<TintedIcon>> TINTED_HEART_ONLY_ICONS =
-            new IdentityHashMap<IIcon, Int2ObjectOpenHashMap<TintedIcon>>();
-    private static final Map<ResourceLocation, Int2ObjectOpenHashMap<TintedTexture>> TINTED_TEXTURES =
-            new HashMap<ResourceLocation, Int2ObjectOpenHashMap<TintedTexture>>();
-    private static final Map<ResourceLocation, Int2ObjectOpenHashMap<TintedTexture>> TINTED_SHAPE_TEXTURES =
-            new HashMap<ResourceLocation, Int2ObjectOpenHashMap<TintedTexture>>();
-    private static final Map<ResourceLocation, Map<ResourceLocation, MaskedTextureCache>> TINTED_MASKED_TEXTURES =
-            new HashMap<ResourceLocation, Map<ResourceLocation, MaskedTextureCache>>();
+    // IIcon identity is significant: two icon objects can expose the same name while
+    // belonging to different atlases. Reference2ObjectOpenHashMap keeps that behavior
+    // without the synchronized/boxed overhead of a general-purpose cache.
+    private static final Reference2ObjectOpenHashMap<IIcon, Int2ObjectOpenHashMap<TintedIcon>> TINTED_ICONS =
+            new Reference2ObjectOpenHashMap<IIcon, Int2ObjectOpenHashMap<TintedIcon>>();
+    private static final Reference2ObjectOpenHashMap<IIcon, Int2ObjectOpenHashMap<TintedIcon>> TINTED_HEART_ONLY_ICONS =
+            new Reference2ObjectOpenHashMap<IIcon, Int2ObjectOpenHashMap<TintedIcon>>();
+    private static final Object2ObjectOpenHashMap<ResourceLocation, Int2ObjectOpenHashMap<TintedTexture>> TINTED_TEXTURES =
+            new Object2ObjectOpenHashMap<ResourceLocation, Int2ObjectOpenHashMap<TintedTexture>>();
+    private static final Object2ObjectOpenHashMap<ResourceLocation, Int2ObjectOpenHashMap<TintedTexture>> TINTED_SHAPE_TEXTURES =
+            new Object2ObjectOpenHashMap<ResourceLocation, Int2ObjectOpenHashMap<TintedTexture>>();
+    private static final Object2ObjectOpenHashMap<ResourceLocation,
+            Object2ObjectOpenHashMap<ResourceLocation, MaskedTextureCache>> TINTED_MASKED_TEXTURES =
+            new Object2ObjectOpenHashMap<ResourceLocation,
+                    Object2ObjectOpenHashMap<ResourceLocation, MaskedTextureCache>>();
+    // These textures live both in Java heap (the cache and pixel buffers retained by
+    // DynamicTexture) and in the client GPU texture manager.  Colours can come from
+    // player/config data, so an unbounded cache turns unusual inputs into a permanent
+    // resource leak.  Keep a comfortably sized working set and evict it as a unit;
+    // the next render recreates only the variants that are actually visible.
+    private static final int MAX_CACHED_TEXTURE_VARIANTS = 512;
+    private static final int MAX_CACHED_TEXTURE_PIXELS = 8 * 1024 * 1024;
+    private static int cachedTextureVariants;
+    private static int cachedTexturePixels;
     private static int nextTextureId;
 
     private HeartTintRenderer() {
@@ -236,7 +249,7 @@ public final class HeartTintRenderer {
             return null;
         }
 
-        IdentityHashMap<IIcon, Int2ObjectOpenHashMap<TintedIcon>> iconCache =
+        Reference2ObjectOpenHashMap<IIcon, Int2ObjectOpenHashMap<TintedIcon>> iconCache =
                 tintHeartOnly ? TINTED_HEART_ONLY_ICONS : TINTED_ICONS;
         Int2ObjectOpenHashMap<TintedIcon> byColor = iconCache.get(icon);
         if (byColor == null) {
@@ -255,6 +268,14 @@ public final class HeartTintRenderer {
             return null;
         }
         recolourRedPixels(pixels, width, height, color, tintHeartOnly);
+        if (ensureTextureCapacity(textureManager, pixels.length)) {
+            iconCache = tintHeartOnly ? TINTED_HEART_ONLY_ICONS : TINTED_ICONS;
+            byColor = iconCache.get(icon);
+            if (byColor == null) {
+                byColor = new Int2ObjectOpenHashMap<TintedIcon>();
+                iconCache.put(icon, byColor);
+            }
+        }
 
         DynamicTexture dynamicTexture = new DynamicTexture(width, height);
         System.arraycopy(pixels, 0, dynamicTexture.getTextureData(), 0, pixels.length);
@@ -264,12 +285,13 @@ public final class HeartTintRenderer {
         );
         cached = new TintedIcon(new GeneratedIcon(icon.getIconName(), width, height), location);
         byColor.put(color, cached);
+        recordTextureAllocation(pixels.length);
         return cached;
     }
 
     private static TintedTexture getTintedTexture(TextureManager textureManager,
             ResourceLocation source, int color, boolean tintShape) {
-        Map<ResourceLocation, Int2ObjectOpenHashMap<TintedTexture>> textureCache =
+        Object2ObjectOpenHashMap<ResourceLocation, Int2ObjectOpenHashMap<TintedTexture>> textureCache =
                 tintShape ? TINTED_SHAPE_TEXTURES : TINTED_TEXTURES;
         Int2ObjectOpenHashMap<TintedTexture> byColor = textureCache.get(source);
         if (byColor == null) {
@@ -294,6 +316,14 @@ public final class HeartTintRenderer {
         } else {
             recolourRedPixels(pixels, width, height, color, false);
         }
+        if (ensureTextureCapacity(textureManager, pixels.length)) {
+            textureCache = tintShape ? TINTED_SHAPE_TEXTURES : TINTED_TEXTURES;
+            byColor = textureCache.get(source);
+            if (byColor == null) {
+                byColor = new Int2ObjectOpenHashMap<TintedTexture>();
+                textureCache.put(source, byColor);
+            }
+        }
 
         DynamicTexture dynamicTexture = new DynamicTexture(width, height);
         System.arraycopy(pixels, 0, dynamicTexture.getTextureData(), 0, pixels.length);
@@ -303,6 +333,7 @@ public final class HeartTintRenderer {
         );
         cached = new TintedTexture(location, width, height);
         byColor.put(color, cached);
+        recordTextureAllocation(pixels.length);
         return cached;
     }
 
@@ -310,9 +341,9 @@ public final class HeartTintRenderer {
             ResourceLocation source, int sourceX, int sourceY,
             ResourceLocation mask, int maskX, int maskY,
             int width, int height, int color) {
-        Map<ResourceLocation, MaskedTextureCache> byMask = TINTED_MASKED_TEXTURES.get(source);
+        Object2ObjectOpenHashMap<ResourceLocation, MaskedTextureCache> byMask = TINTED_MASKED_TEXTURES.get(source);
         if (byMask == null) {
-            byMask = new HashMap<ResourceLocation, MaskedTextureCache>();
+            byMask = new Object2ObjectOpenHashMap<ResourceLocation, MaskedTextureCache>();
             TINTED_MASKED_TEXTURES.put(source, byMask);
         }
         MaskedTextureCache cache = byMask.get(mask);
@@ -343,6 +374,23 @@ public final class HeartTintRenderer {
             return null;
         }
 
+        if (ensureTextureCapacity(textureManager, width * height)) {
+            byMask = TINTED_MASKED_TEXTURES.get(source);
+            if (byMask == null) {
+                byMask = new Object2ObjectOpenHashMap<ResourceLocation, MaskedTextureCache>();
+                TINTED_MASKED_TEXTURES.put(source, byMask);
+            }
+            cache = byMask.get(mask);
+            if (cache == null) {
+                cache = new MaskedTextureCache();
+                byMask.put(mask, cache);
+            }
+            byRegion = cache.byColor.get(color);
+            if (byRegion == null) {
+                byRegion = new Int2ObjectOpenHashMap<TintedTexture>();
+                cache.byColor.put(color, byRegion);
+            }
+        }
         int[] pixels = new int[width * height];
         int targetRed = color >> 16 & 255;
         int targetGreen = color >> 8 & 255;
@@ -376,7 +424,75 @@ public final class HeartTintRenderer {
         );
         cached = new TintedTexture(location, width, height);
         byRegion.put(regionKey, cached);
+        recordTextureAllocation(pixels.length);
         return cached;
+    }
+
+    private static boolean ensureTextureCapacity(TextureManager textureManager, int pixels) {
+        if (cachedTextureVariants >= MAX_CACHED_TEXTURE_VARIANTS
+                || cachedTexturePixels > MAX_CACHED_TEXTURE_PIXELS - Math.max(0, pixels)) {
+            clearTextureCache(textureManager);
+            return true;
+        }
+        return false;
+    }
+
+    private static void recordTextureAllocation(int pixels) {
+        cachedTextureVariants++;
+        cachedTexturePixels += Math.max(0, pixels);
+    }
+
+    private static void clearTextureCache(TextureManager textureManager) {
+        for (Int2ObjectOpenHashMap<TintedIcon> byColor : TINTED_ICONS.values()) {
+            for (TintedIcon tinted : byColor.values()) {
+                if (tinted != null) {
+                    textureManager.deleteTexture(tinted.texture);
+                }
+            }
+        }
+        for (Int2ObjectOpenHashMap<TintedIcon> byColor : TINTED_HEART_ONLY_ICONS.values()) {
+            for (TintedIcon tinted : byColor.values()) {
+                if (tinted != null) {
+                    textureManager.deleteTexture(tinted.texture);
+                }
+            }
+        }
+        for (Int2ObjectOpenHashMap<TintedTexture> byColor : TINTED_TEXTURES.values()) {
+            for (TintedTexture tinted : byColor.values()) {
+                if (tinted != null) {
+                    textureManager.deleteTexture(tinted.texture);
+                }
+            }
+        }
+        for (Int2ObjectOpenHashMap<TintedTexture> byColor : TINTED_SHAPE_TEXTURES.values()) {
+            for (TintedTexture tinted : byColor.values()) {
+                if (tinted != null) {
+                    textureManager.deleteTexture(tinted.texture);
+                }
+            }
+        }
+        for (Object2ObjectOpenHashMap<ResourceLocation, MaskedTextureCache> byMask
+                : TINTED_MASKED_TEXTURES.values()) {
+            for (MaskedTextureCache cache : byMask.values()) {
+                if (cache == null) {
+                    continue;
+                }
+                for (Int2ObjectOpenHashMap<TintedTexture> byRegion : cache.byColor.values()) {
+                    for (TintedTexture tinted : byRegion.values()) {
+                        if (tinted != null) {
+                            textureManager.deleteTexture(tinted.texture);
+                        }
+                    }
+                }
+            }
+        }
+        TINTED_ICONS.clear();
+        TINTED_HEART_ONLY_ICONS.clear();
+        TINTED_TEXTURES.clear();
+        TINTED_SHAPE_TEXTURES.clear();
+        TINTED_MASKED_TEXTURES.clear();
+        cachedTextureVariants = 0;
+        cachedTexturePixels = 0;
     }
 
     private static int getExpandedMaskAlpha(BufferedImage mask,
@@ -528,10 +644,12 @@ public final class HeartTintRenderer {
     private static RenderState beginTextured(TextureManager textureManager, ResourceLocation texture) {
         int previousActiveTexture = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
         int previousClientActiveTexture = GL11.glGetInteger(GL13.GL_CLIENT_ACTIVE_TEXTURE);
+        int previousActiveTextureBinding = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
         GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
 
         GlTextureStateCompat.activate(GL13.GL_TEXTURE0);
         GlTextureStateCompat.activateClient(GL13.GL_TEXTURE0);
+        int previousDefaultTexture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
         GL11.glEnable(GL11.GL_TEXTURE_2D);
         GL11.glTexEnvi(GL11.GL_TEXTURE_ENV, GL11.GL_TEXTURE_ENV_MODE, GL11.GL_MODULATE);
         GL11.glEnable(GL11.GL_ALPHA_TEST);
@@ -542,14 +660,18 @@ public final class HeartTintRenderer {
         GL11.glDisable(GL11.GL_CULL_FACE);
         GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
         textureManager.bindTexture(texture);
-        return new RenderState(previousActiveTexture, previousClientActiveTexture);
+        return new RenderState(previousActiveTexture, previousClientActiveTexture,
+                previousActiveTextureBinding, previousDefaultTexture);
     }
 
     private static void end(RenderState state) {
         GL11.glTexEnvi(GL11.GL_TEXTURE_ENV, GL11.GL_TEXTURE_ENV_MODE, GL11.GL_MODULATE);
         GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
         GL11.glPopAttrib();
+        GlTextureStateCompat.activate(GL13.GL_TEXTURE0);
+        GlTextureStateCompat.restore(state.previousDefaultTexture);
         GlTextureStateCompat.activate(state.previousActiveTexture);
+        GlTextureStateCompat.restore(state.previousActiveTextureBinding);
         GlTextureStateCompat.activateClient(state.previousClientActiveTexture);
     }
 
@@ -686,10 +808,15 @@ public final class HeartTintRenderer {
     private static final class RenderState {
         private final int previousActiveTexture;
         private final int previousClientActiveTexture;
+        private final int previousActiveTextureBinding;
+        private final int previousDefaultTexture;
 
-        private RenderState(int previousActiveTexture, int previousClientActiveTexture) {
+        private RenderState(int previousActiveTexture, int previousClientActiveTexture,
+                int previousActiveTextureBinding, int previousDefaultTexture) {
             this.previousActiveTexture = previousActiveTexture;
             this.previousClientActiveTexture = previousClientActiveTexture;
+            this.previousActiveTextureBinding = previousActiveTextureBinding;
+            this.previousDefaultTexture = previousDefaultTexture;
         }
     }
 }

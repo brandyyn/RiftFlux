@@ -33,6 +33,14 @@ public final class BaublesPacketSyncClient {
             return;
         }
 
+        // Packet data is external to the container and older saves can carry
+        // a normal inventory item in a Baubles slot. Never install that item
+        // directly into the canonical array; InventoryBaubles assumes every
+        // non-null entry implements IBauble during its next update.
+        if (bauble != null && !(bauble.getItem() instanceof IBauble)) {
+            bauble = null;
+        }
+
         if (initial) {
             if (slot == 0) {
                 PlayerHandler.clearClientPlayerBaubles();

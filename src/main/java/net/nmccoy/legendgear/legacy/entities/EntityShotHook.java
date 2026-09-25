@@ -70,6 +70,10 @@ public class EntityShotHook extends EntityThrowable implements IEntityAdditional
         if (block == null || block.getMaterial() == Material.air) {
             return false;
         }
+        // Hookshot's "any block" option means any block that behaves as a
+        // movement-blocking solid. Decorative plants and other non-solid
+        // blocks can expose a small collision shape, but they must not become
+        // accidental anchors; users can still opt those blocks in explicitly.
         if (LegendGear.hookshotAnyBlock && block.getMaterial().blocksMovement()) {
             return true;
         }
@@ -78,6 +82,64 @@ public class EntityShotHook extends EntityThrowable implements IEntityAdditional
         }
         return LegendGear.extraHookshotBlocks != null
                 && Arrays.binarySearch(LegendGear.extraHookshotBlocks, Block.getIdFromBlock(block)) >= 0;
+    }
+
+    /**
+     * Decorative plants and other non-solid blocks should not make the
+     * hookshot reel back. They are not valid anchors, even when a mod gives
+     * them a small collision shape.
+     */
+    private boolean isPassThroughBlock(Block block, int x, int y, int z) {
+        return block != null
+                && block.getMaterial() != Material.air
+                && !this.isValidMaterial(x, y, z)
+                && !block.getMaterial().blocksMovement();
+    }
+
+    /**
+     * EntityThrowable stops its ray trace at the first selection shape, even
+     * when that shape belongs to a non-solid plant. Continue the same flight
+     * segment past each such shape so a solid block immediately behind it can
+     * still receive the hook.
+     */
+    private MovingObjectPosition findNextSolidImpact(MovingObjectPosition firstHit, Vec3 end) {
+        if (firstHit == null || firstHit.hitVec == null || end == null) {
+            return null;
+        }
+
+        Vec3 direction = Vec3.createVectorHelper(
+                end.xCoord - this.posX,
+                end.yCoord - this.posY,
+                end.zCoord - this.posZ
+        );
+        double length = direction.lengthVector();
+        if (length <= 1.0e-7D) {
+            return null;
+        }
+        direction = direction.normalize();
+        Vec3 traceStart = firstHit.hitVec.addVector(
+                direction.xCoord * 1.0e-4D,
+                direction.yCoord * 1.0e-4D,
+                direction.zCoord * 1.0e-4D
+        );
+
+        for (int attempts = 0; attempts < 16; attempts++) {
+            MovingObjectPosition next = this.worldObj.rayTraceBlocks(traceStart, end, false);
+            if (next == null || next.typeOfHit != MovingObjectPosition.MovingObjectType.BLOCK) {
+                return next;
+            }
+            Block nextBlock = this.worldObj.getBlock(next.blockX, next.blockY, next.blockZ);
+            if (!this.isPassThroughBlock(nextBlock, next.blockX, next.blockY, next.blockZ)
+                    || next.hitVec == null) {
+                return next;
+            }
+            traceStart = next.hitVec.addVector(
+                    direction.xCoord * 1.0e-4D,
+                    direction.yCoord * 1.0e-4D,
+                    direction.zCoord * 1.0e-4D
+            );
+        }
+        return null;
     }
 
     @Override
@@ -200,6 +262,20 @@ public class EntityShotHook extends EntityThrowable implements IEntityAdditional
         }
 
         if (hit.typeOfHit == MovingObjectPosition.MovingObjectType.BLOCK) {
+            Block block = this.worldObj.getBlock(hit.blockX, hit.blockY, hit.blockZ);
+            if (this.isPassThroughBlock(block, hit.blockX, hit.blockY, hit.blockZ)) {
+                Vec3 end = Vec3.createVectorHelper(
+                        this.posX + this.motionX,
+                        this.posY + this.motionY,
+                        this.posZ + this.motionZ
+                );
+                MovingObjectPosition nextSolid = this.findNextSolidImpact(hit, end);
+                if (nextSolid != null) {
+                    this.onImpact(nextSolid);
+                }
+                return;
+            }
+
             if (!this.worldObj.isRemote && this.isValidMaterial(hit.blockX, hit.blockY, hit.blockZ)) {
                 this.anchorX = hit.blockX;
                 this.anchorY = hit.blockY;
@@ -221,7 +297,6 @@ public class EntityShotHook extends EntityThrowable implements IEntityAdditional
             }
 
             this.travelTime = Math.min(this.travelTime, 0);
-            Block block = this.worldObj.getBlock(hit.blockX, hit.blockY, hit.blockZ);
             if (block == null || block.getMaterial() == Material.air) {
                 return;
             }

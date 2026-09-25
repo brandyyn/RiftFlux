@@ -1,5 +1,6 @@
 package net.mcft.copy.betterstorage.client.renderer;
 
+import com.voidsrift.riftflux.client.GlTextureStateCompat;
 import net.mcft.copy.betterstorage.client.model.ModelPresent;
 import net.mcft.copy.betterstorage.misc.Resources;
 import net.mcft.copy.betterstorage.tile.entity.TileEntityPresent;
@@ -18,6 +19,7 @@ import net.minecraft.util.MovingObjectPosition;
 
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL12;
+import org.lwjgl.opengl.GL13;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
@@ -40,44 +42,50 @@ public class TileEntityPresentRenderer extends TileEntitySpecialRenderer {
 	public void renderTileEntityAt(TileEntityPresent present, double x, double y, double z, float partialTicks) {
 		
 		TextureManager texMan = Minecraft.getMinecraft().getTextureManager();
-		boolean rescaleNormalEnabled = GL11.glIsEnabled(GL12.GL_RESCALE_NORMAL);
-		boolean blendEnabled = GL11.glIsEnabled(GL11.GL_BLEND);
-		int depthFunc = GL11.glGetInteger(GL11.GL_DEPTH_FUNC);
-		int blendSource = GL11.glGetInteger(GL11.GL_BLEND_SRC);
-		int blendDestination = GL11.glGetInteger(GL11.GL_BLEND_DST);
-		
+		int previousActiveTexture = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
+		int previousActiveTextureBinding = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+		int previousClientActiveTexture = GL11.glGetInteger(GL13.GL_CLIENT_ACTIVE_TEXTURE);
+		int previousMatrixMode = GL11.glGetInteger(GL11.GL_MATRIX_MODE);
+		GlTextureStateCompat.activate(OpenGlHelper.defaultTexUnit);
+		GlTextureStateCompat.activateClient(OpenGlHelper.defaultTexUnit);
+		int previousDefaultTexture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+		GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
+		GL11.glMatrixMode(GL11.GL_MODELVIEW);
 		GL11.glPushMatrix();
-		GL11.glEnable(GL12.GL_RESCALE_NORMAL);
-		GL11.glTranslated(x + 0.5, y, z + 0.5);
-		
-		texMan.bindTexture(texMan.getResourceLocation(0));
-		
-		renderSome(present.colorInner, INNER_PRESENT_LAYERS);
-		renderSome(present.colorOuter, present.skojanzaMode
-				? SKOJANZA_PRESENT_LAYERS : PRESENT_LAYERS);
-		
-		GL11.glEnable(GL11.GL_BLEND);
-		GL11.glDepthFunc(GL11.GL_EQUAL);
-		GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
-		texMan.bindTexture(Resources.texturePresentOverlay);
-		model.render(1);
-		
-		GL11.glDepthFunc(depthFunc);
-		if (blendEnabled) GL11.glEnable(GL11.GL_BLEND);
-		else GL11.glDisable(GL11.GL_BLEND);
-		GL11.glBlendFunc(blendSource, blendDestination);
-		
-		EntityPlayer player = Minecraft.getMinecraft().thePlayer;
-		if ((present.nameTag != null) && (present.getWorldObj() != null) && (player != null) &&
-		    (player.getDistanceSq(present.xCoord + 0.5, present.yCoord + 0.5, present.zCoord + 0.5) < NAMETAG_RENDER_RANGE_SQ)) {
-			MovingObjectPosition o = Minecraft.getMinecraft().objectMouseOver;
-			renderNameTag(present.nameTag, player.getCommandSenderName().equalsIgnoreCase(present.nameTag),
-			              ((o.blockX == present.xCoord) && (o.blockY == present.yCoord) && (o.blockZ == present.zCoord)));
+		try {
+			GL11.glEnable(GL12.GL_RESCALE_NORMAL);
+			GL11.glTranslated(x + 0.5, y, z + 0.5);
+
+			texMan.bindTexture(texMan.getResourceLocation(0));
+
+			renderSome(present.colorInner, INNER_PRESENT_LAYERS);
+			renderSome(present.colorOuter, present.skojanzaMode
+					? SKOJANZA_PRESENT_LAYERS : PRESENT_LAYERS);
+
+			GL11.glEnable(GL11.GL_BLEND);
+			GL11.glDepthFunc(GL11.GL_EQUAL);
+			GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+			texMan.bindTexture(Resources.texturePresentOverlay);
+			model.render(1);
+
+			EntityPlayer player = Minecraft.getMinecraft().thePlayer;
+			if ((present.nameTag != null) && (present.getWorldObj() != null) && (player != null) &&
+			    (player.getDistanceSq(present.xCoord + 0.5, present.yCoord + 0.5, present.zCoord + 0.5) < NAMETAG_RENDER_RANGE_SQ)) {
+				MovingObjectPosition o = Minecraft.getMinecraft().objectMouseOver;
+				renderNameTag(present.nameTag, player.getCommandSenderName().equalsIgnoreCase(present.nameTag),
+				              ((o.blockX == present.xCoord) && (o.blockY == present.yCoord) && (o.blockZ == present.zCoord)));
+			}
+		} finally {
+			GL11.glMatrixMode(GL11.GL_MODELVIEW);
+			GL11.glPopMatrix();
+			GL11.glPopAttrib();
+			GlTextureStateCompat.activate(OpenGlHelper.defaultTexUnit);
+			GlTextureStateCompat.restore(previousDefaultTexture);
+			GlTextureStateCompat.activate(previousActiveTexture);
+			GlTextureStateCompat.restore(previousActiveTextureBinding);
+			GlTextureStateCompat.activateClient(previousClientActiveTexture);
+			GL11.glMatrixMode(previousMatrixMode);
 		}
-		
-		if (rescaleNormalEnabled) GL11.glEnable(GL12.GL_RESCALE_NORMAL);
-		else GL11.glDisable(GL12.GL_RESCALE_NORMAL);
-		GL11.glPopMatrix();
 		
 	}
 	

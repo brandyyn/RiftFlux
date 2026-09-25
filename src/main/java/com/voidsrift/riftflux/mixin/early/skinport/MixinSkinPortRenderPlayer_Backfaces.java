@@ -1,19 +1,23 @@
 package com.voidsrift.riftflux.mixin.early.skinport;
 
-import com.voidsrift.riftflux.ModConfig;
 import com.voidsrift.riftflux.client.skinport.SkinPortBackfaceRenderState;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import net.minecraft.client.model.ModelBiped;
+import net.minecraft.client.model.ModelRenderer;
+import net.minecraft.client.renderer.entity.RenderPlayer;
+import net.minecraft.entity.player.EntityPlayer;
+import org.lwjgl.opengl.GL11;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Pseudo;
-import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.Coerce;
 
 /**
- * First-person SkinPort arms are rendered through RenderPlayer's direct arm
- * entry point, not SkinPortModelPlayer.func_78088_a. Keep the backface render
- * window active around that path as well, so its sleeve child ModelRenderer
- * gets the same treatment as the normal full-body path.
+ * SkinPort overrides the first-person arm method to toggle skin layers, then
+ * delegates the actual arm draw to RenderPlayer. Scope culling around that
+ * superclass call so the base arm and its sleeve overlay both render
+ * double-sided.
  */
 @Mixin(targets = {
         "lain.mods.skinport.impl.forge.SkinPortRenderPlayer",
@@ -22,30 +26,40 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 }, remap = false)
 @Pseudo
 public abstract class MixinSkinPortRenderPlayer_Backfaces {
-    @Unique
-    private boolean riftflux$skinPortRenderActive;
-
-    @Inject(method = "func_82441_a(Lnet/minecraft/entity/player/EntityPlayer;)V", at = @At("HEAD"))
-    private void riftflux$beginSkinPortFirstPersonArmRender(
-            net.minecraft.entity.player.EntityPlayer player,
-            CallbackInfo ci
+    @WrapOperation(
+            method = "func_82441_a(Lnet/minecraft/entity/player/EntityPlayer;)V",
+            at = @At(
+                    value = "INVOKE",
+                    target = "Lnet/minecraft/client/renderer/entity/RenderPlayer;func_82441_a(Lnet/minecraft/entity/player/EntityPlayer;)V",
+                    remap = true
+            ),
+            remap = false,
+            require = 1
+    )
+    private void riftflux$renderSkinPortFirstPersonArmWithBackfaces(
+            @Coerce RenderPlayer renderer,
+            EntityPlayer armPlayer,
+            Operation<Void> original,
+            EntityPlayer player
     ) {
-        if (!ModConfig.skinPortRenderArmBackfaces) {
-            return;
-        }
-
         SkinPortBackfaceRenderState.begin();
-        this.riftflux$skinPortRenderActive = true;
-    }
+        try {
+            if (com.voidsrift.riftflux.ModConfig.skinPortRenderArmBackfaces) {
+                SkinPortBackfaceRenderState.setCullEnabled(false);
+            }
+            ModelRenderer leftArm = SkinPortBackfaceRenderState.getFirstPersonLeftArm();
+            if (leftArm == null) {
+                original.call(renderer, armPlayer);
+                return;
+            }
 
-    @Inject(method = "func_82441_a(Lnet/minecraft/entity/player/EntityPlayer;)V", at = @At("RETURN"))
-    private void riftflux$endSkinPortFirstPersonArmRender(
-            net.minecraft.entity.player.EntityPlayer player,
-            CallbackInfo ci
-    ) {
-        if (this.riftflux$skinPortRenderActive) {
+            ModelBiped model = renderer.modelBipedMain;
+            model.onGround = 0.0F;
+            model.setRotationAngles(0.0F, 0.0F, 0.0F, 0.0F, 0.0F, 0.0625F, armPlayer);
+            GL11.glColor3f(1.0F, 1.0F, 1.0F);
+            leftArm.render(0.0625F);
+        } finally {
             SkinPortBackfaceRenderState.end();
-            this.riftflux$skinPortRenderActive = false;
         }
     }
 }

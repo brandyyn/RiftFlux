@@ -11,6 +11,10 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class MixinRenderGlobal_PostProcessSkyBloom {
     @Inject(method = "renderSky(F)V", at = @At("RETURN"), require = 0)
     private void riftflux$renderPostProcessCelestialBloomAfterSky(float partialTicks, CallbackInfo ci) {
+        if (PostProcessRenderer.isSkyRendererDeferred()
+                || PostProcessRenderer.consumeCompletedDeferredSkyRenderer()) {
+            return;
+        }
         PostProcessRenderer.renderSkyBloomAfterSky(partialTicks);
     }
 }

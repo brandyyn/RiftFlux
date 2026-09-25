@@ -55,11 +55,13 @@ implements IMessage {
         private static void activate(EntityPlayerMP p) {
             ItemStack weapon = p.getCurrentEquippedItem();
             if (weapon != null && weapon.getItem().equals(RpgDreadAddon.necroSkull)
-                    && RpgInventoryMod.playerHasClass(p, RpgDreadAddon.CLASSNECRO)
-                    && MinionRegistry.playerMinions.containsKey(p.getDisplayName())) {
+                    && RpgInventoryMod.playerHasClass(p, RpgDreadAddon.CLASSNECRO)) {
+                List<IMinion> list = MinionRegistry.getMinions(p);
+                if (list.isEmpty()) {
+                    return;
+                }
                 if (ServerTickHandler.tryStartGlobalCooldown(p,
                         ModConfig.rpgInventoryNecromancerAbilityDurationSeconds * 20)) {
-                    List<IMinion> list = MinionRegistry.playerMinions.get(p.getDisplayName());
                     for (IMinion minion : list) {
                         minion.Harvest();
                     }

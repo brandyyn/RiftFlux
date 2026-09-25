@@ -7,7 +7,7 @@ import de.sanandrew.core.manpack.network.PacketProcessor;
 
 /**
  * Registers Clay Soldiers' client packet handler without initializing the
- * unrelated SAP Manager Pack rendering, updater, and keybinding lifecycle.
+ * unrelated SAP Manager Pack rendering and keybinding lifecycle.
  */
 final class ClaySoldiersNetworkClientProxy extends CommonProxy {
     @Override

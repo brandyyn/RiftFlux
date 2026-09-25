@@ -4,6 +4,7 @@ import com.voidsrift.riftflux.ModConfig;
 import com.voidsrift.riftflux.avatar.appa.EntityBison;
 import com.voidsrift.riftflux.avatar.appa.EntityFamiliar;
 import com.voidsrift.riftflux.net.MsgPetTeleportEffect;
+import com.voidsrift.riftflux.net.MsgPetRosterUpdate;
 import com.voidsrift.riftflux.net.RFNetwork;
 import com.voidsrift.riftflux.util.CaseInsensitiveString;
 import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
@@ -264,12 +265,34 @@ public final class PetRosterService {
         return entry != null && entry.mode == mode;
     }
 
+    /** Returns the follow-owner emergency teleport distance for this pet. */
+    public static double getFollowingTeleportDistance(EntityLivingBase entity, double fallback) {
+        double defaultDistance = Math.max(0.0D, fallback);
+        if (!ModConfig.enablePetRosterSystem || entity == null || entity.worldObj == null
+                || entity.worldObj.isRemote) {
+            return defaultDistance;
+        }
+        PetRosterEntry entry = getOrLoadRuntimeEntry(entity);
+        if (entry == null || entry.mode != PetBehaviorMode.FOLLOWING) {
+            return defaultDistance;
+        }
+        return Math.max(1.0D, Math.min(64.0D, (double) entry.wanderRadius));
+    }
+
     public static boolean allowsOwnerRecall(EntityBison appa) {
-        if (appa == null || appa.worldObj == null || appa.worldObj.isRemote) {
+        return allowsOwnerRecall((EntityLivingBase) appa);
+    }
+
+    /** True only for roster pets whose active mode permits an owner recall. */
+    public static boolean allowsOwnerRecall(EntityLivingBase entity) {
+        if (entity == null || entity.worldObj == null || entity.worldObj.isRemote) {
             return true;
         }
-        PetRosterEntry entry = getOrLoadRuntimeEntry(appa);
-        return entry == null || entry.mode == PetBehaviorMode.FOLLOWING;
+        if (!ModConfig.enablePetRosterSystem) {
+            return true;
+        }
+        PetRosterEntry entry = getOrLoadRuntimeEntry(entity);
+        return entry != null && entry.mode == PetBehaviorMode.FOLLOWING;
     }
 
     public static PetRosterEntry track(EntityLivingBase entity) {
@@ -333,6 +356,9 @@ public final class PetRosterService {
             entry.lastLocationPersistTick = entity.worldObj.getTotalWorldTime();
         }
         bindRuntime(entity, entry);
+        if (created) {
+            notifyOwnerOfPetAddition(entry);
+        }
         return entry;
     }
 
@@ -346,18 +372,24 @@ public final class PetRosterService {
         int x = MathHelper.floor_double(entity.posX);
         int y = MathHelper.floor_double(entity.boundingBox.minY);
         int z = MathHelper.floor_double(entity.posZ);
+        boolean knockedDown = PetKnockdown.isKnockedDown(entity);
+        long knockdownTimeoutUntil = PetKnockdownTimeout.getDeadline(entity);
         boolean changed = !name.equals(entry.name)
                 || !entityType.equals(entry.entityType)
                 || entry.dimension != entity.dimension
                 || entry.x != x
                 || entry.y != y
-                || entry.z != z;
+                || entry.z != z
+                || entry.knockedDown != knockedDown
+                || entry.knockdownTimeoutUntil != knockdownTimeoutUntil;
         entry.name = name;
         entry.entityType = entityType;
         entry.dimension = entity.dimension;
         entry.x = x;
         entry.y = y;
         entry.z = z;
+        entry.knockedDown = knockedDown;
+        entry.knockdownTimeoutUntil = knockdownTimeoutUntil;
         return changed;
     }
 
@@ -424,18 +456,31 @@ public final class PetRosterService {
             return;
         }
         bindRuntime(entity, entry);
-        if (updateEntryLocationFromEntity(entry, entity)) {
-            PetRosterData data = PetRosterData.get(entity.worldObj);
-            long now = entity.worldObj.getTotalWorldTime();
-            if (data != null
-                    && (entry.lastLocationPersistTick == Long.MIN_VALUE
-                    || now < entry.lastLocationPersistTick
-                    || now - entry.lastLocationPersistTick >= 100L)) {
-                // Entry already lives in map. Mark dirty only at a slower
-                // cadence; roster UI still sees live in-memory coordinates.
-                data.markDirty();
-                entry.lastLocationPersistTick = now;
-            }
+        boolean locationChanged = updateEntryLocationFromEntity(entry, entity);
+        boolean knockedDown = PetKnockdown.isKnockedDown(entity);
+        boolean knockdownChanged = entry.knockedDown != knockedDown;
+        long knockdownTimeoutUntil = PetKnockdownTimeout.getDeadline(entity);
+        boolean timeoutChanged = entry.knockdownTimeoutUntil != knockdownTimeoutUntil;
+        if (knockdownChanged) {
+            entry.knockedDown = knockedDown;
+            captureEntitySnapshot(entry, entity);
+        }
+        if (timeoutChanged) {
+            entry.knockdownTimeoutUntil = knockdownTimeoutUntil;
+        }
+        PetRosterData data = PetRosterData.get(entity.worldObj);
+        long now = entity.worldObj.getTotalWorldTime();
+        if (data != null && (knockdownChanged || timeoutChanged || locationChanged
+                && (entry.lastLocationPersistTick == Long.MIN_VALUE
+                || now < entry.lastLocationPersistTick
+                || now - entry.lastLocationPersistTick >= 100L))) {
+            // Entry already lives in map. Mark dirty only at a slower
+            // cadence; knockdown transitions persist and sync immediately.
+            data.markDirty();
+            entry.lastLocationPersistTick = now;
+        }
+        if (knockdownChanged || timeoutChanged) {
+            notifyOwnerOfPetUpdate(entry);
         }
     }
 
@@ -467,6 +512,49 @@ public final class PetRosterService {
             LOADED_PETS.remove(petUuid);
         }
         removeFromWorldIndex(entity.worldObj, petUuid);
+    }
+
+    /**
+     * Drops all runtime-only indexes for a world after Forge unloads it.
+     *
+     * <p>The world index intentionally uses identity keys for fast per-world
+     * ticking, so it cannot be left to weak-key collection. The pending
+     * discovery values contain entities, and those entities point back to their
+     * world, so a weak key alone would not reliably break that retention cycle.
+     * Persisted roster entries remain in {@link PetRosterData}; only live
+     * runtime references are removed here.</p>
+     */
+    public static void clearWorld(World world) {
+        if (world == null) {
+            return;
+        }
+
+        ObjectOpenHashSet<UUID> worldPets = LOADED_PETS_BY_WORLD.remove(world);
+        if (worldPets != null) {
+            ObjectIterator<UUID> iterator = worldPets.iterator();
+            while (iterator.hasNext()) {
+                UUID petUuid = iterator.next();
+                WeakReference<EntityLivingBase> reference = LOADED_PETS.get(petUuid);
+                EntityLivingBase entity = reference == null ? null : reference.get();
+                if (entity == null || entity.worldObj == world || entity.worldObj == null) {
+                    LOADED_PETS.remove(petUuid);
+                }
+            }
+        }
+
+        PENDING_PET_DISCOVERY.remove(world);
+        PET_DISCOVERY_STATES.remove(world);
+    }
+
+    /**
+     * Drops every live runtime index when the server is stopping. Persisted
+     * roster data is world saved data and is intentionally left untouched.
+     */
+    public static void clearAllRuntimeState() {
+        LOADED_PETS.clear();
+        LOADED_PETS_BY_WORLD.clear();
+        PENDING_PET_DISCOVERY.clear();
+        PET_DISCOVERY_STATES.clear();
     }
 
     /**
@@ -681,6 +769,30 @@ public final class PetRosterService {
         ));
     }
 
+    /** Sends a newly discovered tame to an online owner without waiting for relog. */
+    private static void notifyOwnerOfPetAddition(PetRosterEntry entry) {
+        notifyOwnerOfPetUpdate(entry);
+    }
+
+    private static void notifyOwnerOfPetUpdate(PetRosterEntry entry) {
+        if (entry == null || entry.ownerUuid == null
+                || !isVisibleInRoster(entry) || RFNetwork.CH == null) {
+            return;
+        }
+        MinecraftServer server = MinecraftServer.getServer();
+        if (server == null || server.getConfigurationManager() == null) {
+            return;
+        }
+        for (Object object : server.getConfigurationManager().playerEntityList) {
+            if (object instanceof EntityPlayerMP
+                    && entry.ownerUuid.equals(((EntityPlayerMP) object).getUniqueID())) {
+                EntityPlayerMP owner = (EntityPlayerMP) object;
+                RFNetwork.CH.sendTo(new MsgPetRosterUpdate(owner, entry), owner);
+                return;
+            }
+        }
+    }
+
     public static void setMode(EntityPlayerMP player, PetRosterEntry entry, PetBehaviorMode mode) {
         if (!owns(player, entry) || mode == null) {
             return;
@@ -689,7 +801,9 @@ public final class PetRosterService {
         EntityLivingBase entity = findEntity(entry, true);
         if (entity != null) {
             if (mode == PetBehaviorMode.WANDERING) {
-                setRoamAnchor(entry, entity);
+                // Wandering starts at the pet's current position. Do not
+                // silently replace the selected area with its home point.
+                setRoamAnchorAtEntity(entry, entity);
             }
             applyMode(entity, mode);
             updateEntryFromEntity(entry, entity);
@@ -710,6 +824,35 @@ public final class PetRosterService {
         if (data != null) {
             data.put(entry);
         }
+    }
+
+    /** Tests horizontal distance from the persisted wander anchor. */
+    public static boolean isInsideWanderRadius(EntityLivingBase entity, double x, double z) {
+        if (entity == null || entity.worldObj == null || entity.worldObj.isRemote
+                || !ModConfig.enablePetRosterSystem) {
+            return true;
+        }
+        PetRosterEntry entry = getRuntimeEntry(entity);
+        if (entry == null) {
+            // Preserve fallback discovery for pets whose join event arrives
+            // before ownership data is ready. Tracked pets take the fast path
+            // above and avoid ownership NBT and saved-data lookups each time
+            // vanilla evaluates EntityAIWander.
+            if (!isPotentiallyOwnedPet(entity) || !hasOwnershipState(entity)) {
+                return true;
+            }
+            entry = getOrLoadRuntimeEntry(entity);
+        }
+        if (entry == null || entry.mode != PetBehaviorMode.WANDERING
+                || entry.roamDimension != entity.dimension) {
+            return true;
+        }
+        double anchorX = (double) entry.roamX + 0.5D;
+        double anchorZ = (double) entry.roamZ + 0.5D;
+        double radius = Math.max(1.0D, Math.min(64.0D, entry.wanderRadius));
+        double dx = x - anchorX;
+        double dz = z - anchorZ;
+        return dx * dx + dz * dz <= radius * radius;
     }
 
     public static void setPinned(EntityPlayerMP player, PetRosterEntry entry, boolean pinned) {
@@ -920,6 +1063,12 @@ public final class PetRosterService {
         }
         if (entity instanceof EntityCreature) {
             Entity target = ((EntityCreature) entity).getEntityToAttack();
+            if (target instanceof EntityLivingBase
+                    && !canEngageTarget(entity, target)) {
+                ((EntityCreature) entity).setTarget(null);
+                ((EntityCreature) entity).getNavigator().clearPathEntity();
+                target = null;
+            }
             // Compare UUID directly. Resolving owner by UUID every pet tick
             // scans the world's player list and was unnecessary here.
             if (target instanceof EntityPlayer
@@ -1008,6 +1157,44 @@ public final class PetRosterService {
     }
 
     /**
+     * Checks whether a roster pet may acquire or keep a living attack target.
+     * Following pets defend normally; sitting pets remain passive; wandering
+     * pets may defend only inside their configured roam area.
+     */
+    public static boolean canEngageTarget(EntityLivingBase pet, Entity target) {
+        if (!(target instanceof EntityLivingBase)) {
+            return true;
+        }
+        return canEngageTarget(pet, target, getRuntimeEntry(pet));
+    }
+
+    /** Checks a target using an already-resolved runtime entry. */
+    public static boolean canEngageTarget(EntityLivingBase pet, Entity target, PetRosterEntry entry) {
+        if (entry == null || entry.mode == PetBehaviorMode.FOLLOWING
+                || !(target instanceof EntityLivingBase)
+                || !ModConfig.enablePetRosterSystem
+                || pet == null
+                || pet.worldObj == null
+                || pet.worldObj.isRemote) {
+            return true;
+        }
+        if (entry.mode == PetBehaviorMode.SITTING
+                || pet.dimension != entry.roamDimension
+                || target.dimension != entry.roamDimension) {
+            return false;
+        }
+        double radius = Math.max(1.0D, Math.min(64.0D, entry.wanderRadius));
+        double anchorX = (double) entry.roamX + 0.5D;
+        double anchorZ = (double) entry.roamZ + 0.5D;
+        double petDx = pet.posX - anchorX;
+        double petDz = pet.posZ - anchorZ;
+        double targetDx = target.posX - anchorX;
+        double targetDz = target.posZ - anchorZ;
+        return petDx * petDx + petDz * petDz <= radius * radius
+                && targetDx * targetDx + targetDz * targetDz <= radius * radius;
+    }
+
+    /**
      * World UUID lookup is relatively expensive and path steering already
      * runs at ten-tick cadence. Cache both hit and miss for that same window.
      */
@@ -1089,6 +1276,13 @@ public final class PetRosterService {
         entry.roamZ = MathHelper.floor_double(entity.posZ);
     }
 
+    private static void setRoamAnchorAtEntity(PetRosterEntry entry, EntityLivingBase entity) {
+        entry.roamDimension = entity.dimension;
+        entry.roamX = MathHelper.floor_double(entity.posX);
+        entry.roamY = MathHelper.floor_double(entity.boundingBox.minY);
+        entry.roamZ = MathHelper.floor_double(entity.posZ);
+    }
+
     public static void rename(EntityPlayerMP player, PetRosterEntry entry, String requestedName) {
         if (!ModConfig.allowPetRosterRenaming || !owns(player, entry) || requestedName == null) {
             return;
@@ -1141,6 +1335,10 @@ public final class PetRosterService {
     }
 
     public static void applyMode(EntityLivingBase entity, PetBehaviorMode mode) {
+        if (entity instanceof EntityCreature && mode != PetBehaviorMode.FOLLOWING) {
+            ((EntityCreature) entity).setTarget(null);
+            ((EntityCreature) entity).getNavigator().clearPathEntity();
+        }
         if (entity instanceof EntityTameable) {
             EntityTameable tameable = (EntityTameable) entity;
             boolean sitting = mode == PetBehaviorMode.SITTING;

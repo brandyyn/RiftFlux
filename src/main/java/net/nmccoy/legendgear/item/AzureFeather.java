@@ -45,7 +45,7 @@ implements IMana {
         }
         PlayerStarstatsExtension pse = PlayerStarstatsExtension.get(player);
         boolean used = false;
-        if (Loader.isModLoaded((String)"Baubles")) {
+        if (com.voidsrift.riftflux.util.ModPresence.isLoaded((String)"Baubles")) {
             ItemStack neckStack = LegendGearBaublesHelper.findFirstMatchingStack(player, LegendGear2.charmPendant, 1, 2);
             if (neckStack == null) {
                 return stack;

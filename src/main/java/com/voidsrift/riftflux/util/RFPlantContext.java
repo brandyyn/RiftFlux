@@ -59,21 +59,16 @@ public class RFPlantContext {
         }
     }
 
-    /** True while ItemBlock or ItemDoublePlant is handling a placement. */
+    /**
+     * True while an ItemBlock placement is being processed.
+     *
+     * <p>The ItemBlock mixin scopes this flag around {@code onItemUse}.  Keep
+     * this as a depth check instead of inspecting the stack: plant support
+     * validation runs frequently during ordinary world ticks, and
+     * {@code Thread#getStackTrace()} allocates on every one of those checks.</p>
+     */
     public static boolean isItemBlockPlacementCall() {
-        // Placement validation is a rare boundary call. Stack inspection here
-        // is intentional: it covers ItemBlock subclasses/custom placement
-        // paths that do not enter the vanilla ItemBlock callback wrapper.
-        StackTraceElement[] stack = Thread.currentThread().getStackTrace();
-        for (int i = 3; i < stack.length; i++) {
-            String className = stack[i].getClassName();
-            if (className.startsWith("net.minecraft.item.ItemBlock")
-                    || className.endsWith(".ItemBlock")
-                    || className.contains("ItemBlock")) {
-                return true;
-            }
-        }
-        return false;
+        return ITEM_BLOCK_PLACEMENT_DEPTH.get()[0] > 0;
     }
 
     public static boolean hasNonAirSupportBelow(World world, int x, int y, int z) {

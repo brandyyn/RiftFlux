@@ -15,7 +15,7 @@ public final class LegendGear {
     public static boolean prismaticXP;
     public static boolean antiGrinder;
     public static boolean magicMirrorAllowed = true;
-    public static int magicMirrorDurability = 64;
+    public static int magicMirrorDurability = 0;
     public static boolean emeraldShardsAllowed = true;
     public static boolean quiverAllowed = true;
     public static boolean heartsAllowed = true;

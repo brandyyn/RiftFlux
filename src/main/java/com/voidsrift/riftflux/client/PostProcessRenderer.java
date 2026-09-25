@@ -28,7 +28,7 @@ import org.lwjgl.opengl.GLContext;
 public final class PostProcessRenderer {
     private static final File CONFIG_FILE = new File("config/riftflux.cfg");
     private static final PostProcessRenderer INSTANCE = new PostProcessRenderer();
-    private static final boolean ANGELICA_LOADED = Loader.isModLoaded("angelica");
+    private static final boolean ANGELICA_LOADED = com.voidsrift.riftflux.util.ModPresence.isLoaded("angelica");
     private static final int GL_FRAMEBUFFER_BINDING = 36006;
     private static final int GL_COLOR_ATTACHMENT0 = 36064;
     private static final int GL_FRAMEBUFFER_COMPLETE = 36053;
@@ -94,6 +94,7 @@ public final class PostProcessRenderer {
     private int uniformCelestialBloomRadius = -1;
     private int uniformSkyStarBrightness = -1;
     private int uniformSkyStarOnlyGate = -1;
+    private int uniformCelestialAtmosphereOnly = -1;
     private int uniformApplyColorGrade = -1;
     private int uniformApplyBloom = -1;
     private int uniformCelestialOnly = -1;
@@ -137,6 +138,12 @@ public final class PostProcessRenderer {
     private boolean loggedHookReached;
     private boolean loggedFirstRender;
     private boolean lifecycleRegistered;
+    private boolean deferredCelestialBloomPending;
+    private boolean deferredCelestialBloomPassActive;
+    // HBM's chainloader can invoke RenderGlobal.renderSky() inside its own pass.
+    private int deferredSkyRendererDepth;
+    // The outer RenderGlobal return hook follows HBM's renderer return hook.
+    private boolean completedDeferredSkyRenderer;
 
     private PostProcessRenderer() {
     }
@@ -162,6 +169,9 @@ public final class PostProcessRenderer {
 
     public static void beginWorldRender(float partialTicks) {
         INSTANCE.bloomAppliedBeforeExcludedOverlays = false;
+        INSTANCE.deferredCelestialBloomPending = false;
+        INSTANCE.deferredSkyRendererDepth = 0;
+        INSTANCE.completedDeferredSkyRenderer = false;
         INSTANCE.beginPersistentWorldRender(partialTicks);
     }
 
@@ -240,18 +250,76 @@ public final class PostProcessRenderer {
                 || settings.celestialBloomStrengthPercent <= 0.0F) {
             return;
         }
-        if (settings.celestialBloomThreshold <= 0.0F) {
-            if (INSTANCE.computeStarOnlyGate(mc, partialTicks) <= 0.0F) {
-                return;
-            }
+        if (settings.celestialBloomThreshold <= 0.0F
+                && INSTANCE.computeStarOnlyGate(mc, partialTicks) <= 0.0F) {
+            return;
+        }
+        if (ModConfig.postProcessCelestialBloomAfterAtmosphere) {
+            INSTANCE.deferredCelestialBloomPending = true;
+            return;
         }
         INSTANCE.renderFrame(partialTicks, false, true, true, "after sky", true, false);
+        if (ModConfig.enablePostProcessMultipliedExposure
+                && INSTANCE.isMultipliedExposureTimeActive(mc, partialTicks)) {
+            // Replay the celestial pass to recreate multiplied exposure.
+            INSTANCE.renderFrame(partialTicks, false, true, true, "after sky multiplied exposure", true, false);
+        }
+    }
+
+    private void renderDeferredCelestialBloom(float partialTicks) {
+        if (!deferredCelestialBloomPending) {
+            return;
+        }
+        deferredCelestialBloomPending = false;
+        deferredCelestialBloomPassActive = true;
+        try {
+            renderFrame(partialTicks, false, true, true, "after atmosphere");
+            Minecraft mc = Minecraft.getMinecraft();
+            if (mc != null
+                    && ModConfig.enablePostProcessMultipliedExposure
+                    && isMultipliedExposureTimeActive(mc, partialTicks)) {
+                renderFrame(partialTicks, false, true, true, "after atmosphere multiplied exposure");
+            }
+        } finally {
+            deferredCelestialBloomPassActive = false;
+        }
+    }
+
+    public static void beginDeferredSkyRenderer() {
+        if (INSTANCE.deferredSkyRendererDepth == 0) {
+            INSTANCE.completedDeferredSkyRenderer = false;
+        }
+        INSTANCE.deferredSkyRendererDepth++;
+    }
+
+    public static boolean isSkyRendererDeferred() {
+        return INSTANCE.deferredSkyRendererDepth > 0;
+    }
+
+    public static boolean consumeCompletedDeferredSkyRenderer() {
+        if (!INSTANCE.completedDeferredSkyRenderer) {
+            return false;
+        }
+        INSTANCE.completedDeferredSkyRenderer = false;
+        return true;
+    }
+
+    public static void finishDeferredSkyRenderer(float partialTicks) {
+        if (INSTANCE.deferredSkyRendererDepth <= 0) {
+            return;
+        }
+        INSTANCE.deferredSkyRendererDepth--;
+        if (INSTANCE.deferredSkyRendererDepth == 0) {
+            renderSkyBloomAfterSky(partialTicks);
+            INSTANCE.completedDeferredSkyRenderer = true;
+        }
     }
 
     public static void renderWorldBloomBeforeHand(float partialTicks) {
         if (!bloomAffectsHeldItemForCurrentDimension()) {
             INSTANCE.renderFrame(partialTicks, false, true, false, "before held item");
         }
+        INSTANCE.renderDeferredCelestialBloom(partialTicks);
     }
 
     public static boolean bloomAffectsHeldItemForCurrentDimension() {
@@ -284,6 +352,7 @@ public final class PostProcessRenderer {
     }
 
     public static void renderBeforeHud(float partialTicks) {
+        INSTANCE.renderDeferredCelestialBloom(partialTicks);
         boolean applyBloom = bloomAffectsHeldItemForCurrentDimension()
                 && !INSTANCE.bloomAppliedBeforeExcludedOverlays;
         INSTANCE.renderFrame(partialTicks, true, applyBloom, false, "before GUI overlay", false, true);
@@ -345,7 +414,7 @@ public final class PostProcessRenderer {
                 ? ModConfig.enablePostProcessCelestialBloomCache
                 : ModConfig.enablePostProcessWorldBloomCache;
         boolean cacheRequested = bloomActive && (cacheEnabled || getBloomResolutionScale() < 0.9999F);
-        boolean needsDepth = bloomActive && !celestialOnly;
+        boolean needsDepth = bloomActive && (!celestialOnly || deferredCelestialBloomPassActive);
         if (needsDepth) {
             copyDepthTexture(mc.displayWidth, mc.displayHeight);
         }
@@ -530,11 +599,7 @@ public final class PostProcessRenderer {
             GL11.glDeleteTextures(depthTexture);
             depthTexture = -1;
         }
-        if (fullscreenQuadBuffer > 0) {
-            GL15.glDeleteBuffers(fullscreenQuadBuffer);
-            fullscreenQuadBuffer = -1;
-        }
-        fullscreenQuadInitAttempted = false;
+        releaseFullscreenQuadBuffer();
         textureWidth = -1;
         textureHeight = -1;
     }
@@ -857,7 +922,7 @@ public final class PostProcessRenderer {
         GL11.glPushMatrix();
         GL11.glLoadIdentity();
 
-        boolean depthTextureBound = applyBloom && !celestialOnly;
+        boolean depthTextureBound = applyBloom && (!celestialOnly || deferredCelestialBloomPassActive);
         try {
             GlTextureStateCompat.activate(OpenGlHelper.defaultTexUnit);
             GL11.glEnable(GL11.GL_TEXTURE_2D);
@@ -909,6 +974,7 @@ public final class PostProcessRenderer {
             float starBrightness = resolveSkyStarBrightness(mc, partialTicks);
             cachedSkyStarBrightness = uploadUniformIfChanged(uniformSkyStarBrightness, clamp01(starBrightness), cachedSkyStarBrightness);
             cachedSkyStarOnlyGate = uploadUniformIfChanged(uniformSkyStarOnlyGate, mc != null && mc.theWorld != null ? computeStarOnlyGate(mc, partialTicks) : 0.0F, cachedSkyStarOnlyGate);
+            GL20.glUniform1f(uniformCelestialAtmosphereOnly, deferredCelestialBloomPassActive ? 1.0F : 0.0F);
             cachedApplyColorGrade = uploadUniformIfChanged(uniformApplyColorGrade, applyColorGrade ? 1.0F : 0.0F, cachedApplyColorGrade);
             cachedApplyBloom = uploadUniformIfChanged(uniformApplyBloom, applyBloom ? 1.0F : 0.0F, cachedApplyBloom);
             cachedCelestialOnly = uploadUniformIfChanged(uniformCelestialOnly, celestialOnly ? 1.0F : 0.0F, cachedCelestialOnly);
@@ -916,20 +982,8 @@ public final class PostProcessRenderer {
             cachedBloomPass = uploadUniformIfChanged(uniformBloomPass, bloomPass ? 1.0F : 0.0F, cachedBloomPass);
 
             GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
-            if (ANGELICA_LOADED && renderFullscreenQuadVbo()) {
-                // Angelica's GLSM can feed this static quad through its VBO path instead of
-                // recording four immediate-mode vertices on every post-process pass.
-            } else {
-                GL11.glBegin(GL11.GL_QUADS);
-                GL11.glTexCoord2f(0.0F, 0.0F);
-                GL11.glVertex2f(0.0F, 0.0F);
-                GL11.glTexCoord2f(1.0F, 0.0F);
-                GL11.glVertex2f(1.0F, 0.0F);
-                GL11.glTexCoord2f(1.0F, 1.0F);
-                GL11.glVertex2f(1.0F, 1.0F);
-                GL11.glTexCoord2f(0.0F, 1.0F);
-                GL11.glVertex2f(0.0F, 1.0F);
-                GL11.glEnd();
+            if (!ModConfig.enableAngelicaFullscreenQuadVbo || !ANGELICA_LOADED || !renderFullscreenQuadVbo()) {
+                renderFullscreenQuadImmediate();
             }
         } finally {
             GL20.glUseProgram(previousProgram);
@@ -959,32 +1013,50 @@ public final class PostProcessRenderer {
         GlTextureStateCompat.restore(texture);
     }
 
+    private void renderFullscreenQuadImmediate() {
+        GL11.glBegin(GL11.GL_QUADS);
+        GL11.glTexCoord2f(0.0F, 0.0F);
+        GL11.glVertex2f(0.0F, 0.0F);
+        GL11.glTexCoord2f(1.0F, 0.0F);
+        GL11.glVertex2f(1.0F, 0.0F);
+        GL11.glTexCoord2f(1.0F, 1.0F);
+        GL11.glVertex2f(1.0F, 1.0F);
+        GL11.glTexCoord2f(0.0F, 1.0F);
+        GL11.glVertex2f(0.0F, 1.0F);
+        GL11.glEnd();
+    }
+
     /**
-     * Draws the fixed post-process quad from a persistent VBO. This path is Angelica-only;
-     * vanilla keeps the original immediate-mode path so the optional integration cannot alter
-     * its GL state or compatibility requirements.
+     * Draws the fixed post-process quad through Angelica's tracked client-array path.
+     * Raw GL15/GL11 client-array calls were intentionally not used here: Angelica must see
+     * the VBO binding, pointer setup, draw, and client-state stack operations or later
+     * entity/item renderers can inherit stale vertex-pointer state.
      */
     private boolean renderFullscreenQuadVbo() {
         if (!ensureFullscreenQuadBuffer()) {
             return false;
         }
 
-        int previousArrayBuffer = GL11.glGetInteger(GL15.GL_ARRAY_BUFFER_BINDING);
+        int previousArrayBuffer = AngelicaFullscreenQuad.getBoundVbo();
         int previousClientTexture = GL11.glGetInteger(GL13.GL_CLIENT_ACTIVE_TEXTURE);
-        GL11.glPushClientAttrib(GL11.GL_CLIENT_VERTEX_ARRAY_BIT);
+        boolean clientAttribPushed = false;
         try {
-            GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, fullscreenQuadBuffer);
-            GL11.glEnableClientState(GL11.GL_VERTEX_ARRAY);
+            AngelicaFullscreenQuad.pushClientAttrib();
+            clientAttribPushed = true;
+            AngelicaFullscreenQuad.bindBuffer(GL15.GL_ARRAY_BUFFER, fullscreenQuadBuffer);
+            AngelicaFullscreenQuad.enableClientState(GL11.GL_VERTEX_ARRAY);
             GlTextureStateCompat.activateClient(OpenGlHelper.defaultTexUnit);
-            GL11.glEnableClientState(GL11.GL_TEXTURE_COORD_ARRAY);
-            GL11.glVertexPointer(3, GL11.GL_FLOAT, 20, 0L);
-            GL11.glTexCoordPointer(2, GL11.GL_FLOAT, 20, 12L);
-            GL11.glDrawArrays(GL11.GL_TRIANGLE_STRIP, 0, 4);
+            AngelicaFullscreenQuad.enableClientState(GL11.GL_TEXTURE_COORD_ARRAY);
+            AngelicaFullscreenQuad.vertexPointer(3, GL11.GL_FLOAT, 20, 0L);
+            AngelicaFullscreenQuad.texCoordPointer(2, GL11.GL_FLOAT, 20, 12L);
+            AngelicaFullscreenQuad.drawArrays(GL11.GL_TRIANGLE_STRIP, 0, 4);
             return true;
         } finally {
-            GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, previousArrayBuffer);
+            AngelicaFullscreenQuad.bindBuffer(GL15.GL_ARRAY_BUFFER, previousArrayBuffer);
             GlTextureStateCompat.activateClient(previousClientTexture);
-            GL11.glPopClientAttrib();
+            if (clientAttribPushed) {
+                AngelicaFullscreenQuad.popClientAttrib();
+            }
         }
     }
 
@@ -996,26 +1068,92 @@ public final class PostProcessRenderer {
             return false;
         }
         fullscreenQuadInitAttempted = true;
-        fullscreenQuadBuffer = GL15.glGenBuffers();
-        if (fullscreenQuadBuffer <= 0) {
-            return false;
+
+        int previousArrayBuffer = AngelicaFullscreenQuad.getBoundVbo();
+        int candidateBuffer = -1;
+        boolean initialized = false;
+        try {
+            candidateBuffer = AngelicaFullscreenQuad.genBuffers();
+            if (candidateBuffer <= 0) {
+                return false;
+            }
+            AngelicaFullscreenQuad.bindBuffer(GL15.GL_ARRAY_BUFFER, candidateBuffer);
+            FloatBuffer vertices = BufferUtils.createFloatBuffer(20);
+            vertices.put(new float[]{
+                    0.0F, 0.0F, 0.0F, 0.0F, 0.0F,
+                    1.0F, 0.0F, 0.0F, 1.0F, 0.0F,
+                    0.0F, 1.0F, 0.0F, 0.0F, 1.0F,
+                    1.0F, 1.0F, 0.0F, 1.0F, 1.0F
+            }).flip();
+            AngelicaFullscreenQuad.bufferData(GL15.GL_ARRAY_BUFFER, vertices, GL15.GL_STATIC_DRAW);
+            fullscreenQuadBuffer = candidateBuffer;
+            initialized = true;
+            return true;
+        } finally {
+            AngelicaFullscreenQuad.bindBuffer(GL15.GL_ARRAY_BUFFER, previousArrayBuffer);
+            if (!initialized && candidateBuffer > 0) {
+                AngelicaFullscreenQuad.deleteBuffer(candidateBuffer);
+            }
+        }
+    }
+
+    private void releaseFullscreenQuadBuffer() {
+        if (fullscreenQuadBuffer > 0 && ANGELICA_LOADED) {
+            AngelicaFullscreenQuad.deleteBuffer(fullscreenQuadBuffer);
+        }
+        fullscreenQuadBuffer = -1;
+        fullscreenQuadInitAttempted = false;
+    }
+
+    /** Loaded only when Angelica is present; all calls update Angelica's GLSM state tracker. */
+    private static final class AngelicaFullscreenQuad {
+
+        private AngelicaFullscreenQuad() {
         }
 
-        FloatBuffer vertices = BufferUtils.createFloatBuffer(20);
-        vertices.put(new float[]{
-                0.0F, 0.0F, 0.0F, 0.0F, 0.0F,
-                1.0F, 0.0F, 0.0F, 1.0F, 0.0F,
-                0.0F, 1.0F, 0.0F, 0.0F, 1.0F,
-                1.0F, 1.0F, 0.0F, 1.0F, 1.0F
-        }).flip();
-        int previousArrayBuffer = GL11.glGetInteger(GL15.GL_ARRAY_BUFFER_BINDING);
-        try {
-            GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, fullscreenQuadBuffer);
-            GL15.glBufferData(GL15.GL_ARRAY_BUFFER, vertices, GL15.GL_STATIC_DRAW);
-        } finally {
-            GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, previousArrayBuffer);
+        private static int getBoundVbo() {
+            return com.gtnewhorizons.angelica.glsm.GLStateManager.getBoundVBO();
         }
-        return true;
+
+        private static int genBuffers() {
+            return com.gtnewhorizons.angelica.glsm.GLStateManager.glGenBuffers();
+        }
+
+        private static void deleteBuffer(int buffer) {
+            com.gtnewhorizons.angelica.glsm.GLStateManager.glDeleteBuffers(buffer);
+        }
+
+        private static void bindBuffer(int target, int buffer) {
+            com.gtnewhorizons.angelica.glsm.GLStateManager.glBindBuffer(target, buffer);
+        }
+
+        private static void bufferData(int target, FloatBuffer data, int usage) {
+            com.gtnewhorizons.angelica.glsm.GLStateManager.glBufferData(target, data, usage);
+        }
+
+        private static void pushClientAttrib() {
+            com.gtnewhorizons.angelica.glsm.GLStateManager.glPushClientAttrib(GL11.GL_CLIENT_VERTEX_ARRAY_BIT);
+        }
+
+        private static void popClientAttrib() {
+            com.gtnewhorizons.angelica.glsm.GLStateManager.glPopClientAttrib();
+        }
+
+        private static void enableClientState(int state) {
+            com.gtnewhorizons.angelica.glsm.GLStateManager.glEnableClientState(state);
+        }
+
+        private static void vertexPointer(int size, int type, int stride, long pointer) {
+            com.gtnewhorizons.angelica.glsm.GLStateManager.glVertexPointer(size, type, stride, pointer);
+        }
+
+        private static void texCoordPointer(int size, int type, int stride, long pointer) {
+            com.gtnewhorizons.angelica.glsm.GLStateManager.glTexCoordPointer(size, type, stride, pointer);
+        }
+
+        private static void drawArrays(int mode, int first, int count) {
+            com.gtnewhorizons.angelica.glsm.GLStateManager.glDrawArrays(mode, first, count);
+        }
     }
 
     private float uploadUniformIfChanged(int location, float value, float cachedValue) {
@@ -1062,6 +1200,7 @@ public final class PostProcessRenderer {
                         "uniform float uCelestialBloomRadius;\n" +
                         "uniform float uSkyStarBrightness;\n" +
                         "uniform float uSkyStarOnlyGate;\n" +
+                        "uniform float uCelestialAtmosphereOnly;\n" +
                         "uniform float uApplyColorGrade;\n" +
                         "uniform float uApplyBloom;\n" +
                         "uniform float uCelestialOnly;\n" +
@@ -1106,10 +1245,14 @@ public final class PostProcessRenderer {
                         "        float notBlueSky = 1.0 - smoothstep(0.03, 0.18, blueLead);\n" +
                         "        float warmOrWhite = smoothstep(-0.12, 0.18, raw.r - raw.b) * smoothstep(-0.12, 0.18, raw.g - raw.b);\n" +
                         "        float starVisibility = smoothstep(0.04, 0.22, uSkyStarBrightness) * uSkyStarOnlyGate;\n" +
-                        "        float starMask = smoothstep(0.006, 0.09, bright) * warmOrWhite * mix(starVisibility, 1.0, uCelestialBloomThreshold);\n" +
+                        "        float starMask = smoothstep(0.006, 0.09, bright) * mix(warmOrWhite, 1.0, starVisibility) * mix(starVisibility, 1.0, uCelestialBloomThreshold);\n" +
                         "        float broadThreshold = mix(1.05, 0.48, uCelestialBloomThreshold);\n" +
                         "        float broadMask = smoothstep(broadThreshold, 1.0, bright) * mix(notBlueSky, 1.0, uCelestialBloomThreshold) * warmOrWhite;\n" +
                         "        float celestialMask = max(starMask, broadMask * uCelestialBloomThreshold);\n" +
+                        "        if (uCelestialAtmosphereOnly > 0.5) {\n" +
+                        "            float depth = texture2D(uDepth, clamp(uv, vec2(0.0), vec2(1.0))).r;\n" +
+                        "            celestialMask *= smoothstep(0.9994, 0.99995, depth);\n" +
+                        "        }\n" +
                         "        return clamp(raw * celestialMask * uCelestialBloomStrength, vec3(0.0), vec3(1.0));\n" +
                         "    }\n" +
                         "    float depth = texture2D(uDepth, clamp(uv, vec2(0.0), vec2(1.0))).r;\n" +
@@ -1171,7 +1314,12 @@ public final class PostProcessRenderer {
                         "        }\n" +
                         "        vec3 color = graded(uv);\n" +
                         "        float outputBloomStrength = mix(uBloomStrength * 0.22, 1.15, uCelestialOnly);\n" +
-                        "        color += bloom * uApplyBloom * outputBloomStrength;\n" +
+                        "        float bloomReceiver = 1.0;\n" +
+                        "        if (uCelestialAtmosphereOnly > 0.5) {\n" +
+                        "            float depth = texture2D(uDepth, clamp(uv, vec2(0.0), vec2(1.0))).r;\n" +
+                        "            bloomReceiver = smoothstep(0.9994, 0.99995, depth);\n" +
+                        "        }\n" +
+                        "        color += bloom * uApplyBloom * outputBloomStrength * bloomReceiver;\n" +
                         "        gl_FragColor = vec4(clamp(color, 0.0, 1.0), 1.0);\n" +
                         "        return;\n" +
                         "    }\n" +
@@ -1227,6 +1375,7 @@ public final class PostProcessRenderer {
         uniformCelestialBloomRadius = GL20.glGetUniformLocation(program, "uCelestialBloomRadius");
         uniformSkyStarBrightness = GL20.glGetUniformLocation(program, "uSkyStarBrightness");
         uniformSkyStarOnlyGate = GL20.glGetUniformLocation(program, "uSkyStarOnlyGate");
+        uniformCelestialAtmosphereOnly = GL20.glGetUniformLocation(program, "uCelestialAtmosphereOnly");
         uniformApplyColorGrade = GL20.glGetUniformLocation(program, "uApplyColorGrade");
         uniformApplyBloom = GL20.glGetUniformLocation(program, "uApplyBloom");
         uniformCelestialOnly = GL20.glGetUniformLocation(program, "uCelestialOnly");
@@ -1300,6 +1449,25 @@ public final class PostProcessRenderer {
         float nightIn = smoothstep(elapsed / fadeTicks);
         float nightOut = smoothstep((windowLength - elapsed) / fadeTicks);
         return clamp01(nightIn * nightOut);
+    }
+
+    private boolean isMultipliedExposureTimeActive(Minecraft mc, float partialTicks) {
+        if (mc == null || mc.theWorld == null) {
+            return false;
+        }
+        long worldTime = mc.theWorld.getWorldTime() % 24000L;
+        float time = (float) worldTime + partialTicks;
+        if (time < 0.0F) {
+            time += 24000.0F;
+        }
+
+        float start = clampTime(ModConfig.postProcessMultipliedExposureStartTime);
+        float end = clampTime(ModConfig.postProcessMultipliedExposureEndTime);
+        float windowLength = wrapTime(end - start);
+        if (windowLength <= 0.0F) {
+            return true;
+        }
+        return wrapTime(time - start) <= windowLength;
     }
 
     private static float resolveSkyStarBrightness(Minecraft mc, float partialTicks) {

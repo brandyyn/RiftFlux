@@ -6,6 +6,7 @@ import baubles.common.ItemDebugger;
 import baubles.common.container.InventoryBaubles;
 import baubles.common.lib.PlayerHandler;
 import com.voidsrift.riftflux.ModConfig;
+import com.voidsrift.riftflux.client.GlTextureStateCompat;
 import com.voidsrift.riftflux.mixin.accessor.GuiScreenAccessor;
 import cpw.mods.fml.common.Loader;
 import net.minecraft.client.Minecraft;
@@ -14,6 +15,7 @@ import net.minecraft.client.gui.inventory.GuiContainerCreative;
 import net.minecraft.client.gui.inventory.GuiInventory;
 import net.minecraft.client.gui.GuiScreen;
 import net.minecraft.client.renderer.RenderHelper;
+import net.minecraft.client.renderer.OpenGlHelper;
 import net.minecraft.client.renderer.entity.RenderItem;
 import net.minecraft.client.renderer.texture.TextureMap;
 import net.minecraft.client.renderer.texture.TextureManager;
@@ -22,6 +24,7 @@ import net.minecraft.inventory.Slot;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.IIcon;
 import org.lwjgl.opengl.GL11;
+import org.lwjgl.opengl.GL13;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -41,7 +44,7 @@ public final class BaublesAlwaysVisibleOverlay {
             return;
         }
         initialized = true;
-        if (!Loader.isModLoaded("NotEnoughItems")) {
+        if (!com.voidsrift.riftflux.util.ModPresence.isLoaded("NotEnoughItems")) {
             return;
         }
         try {
@@ -109,17 +112,22 @@ public final class BaublesAlwaysVisibleOverlay {
             return;
         }
 
-        int gridTop = BaublesInventoryLayout.getGridTopOnScreen(gui.height, slotCount);
-        int rowOffset = BaublesInventoryLayout.getRowOffset(slotCount);
-        int centerOffset = (gui.width - 176) / 2;
         RenderItem itemRenderer = RenderItem.getInstance();
         TextureManager textureManager = minecraft.getTextureManager();
         float previousItemZ = itemRenderer.zLevel;
-        GL11.glPushMatrix();
+        int previousActiveTexture = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
+        int previousClientActiveTexture = GL11.glGetInteger(GL13.GL_CLIENT_ACTIVE_TEXTURE);
+        int previousActiveTextureBinding = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+        int previousMatrixMode = GL11.glGetInteger(GL11.GL_MATRIX_MODE);
         GL11.glPushAttrib(GL11.GL_ENABLE_BIT
                 | GL11.GL_COLOR_BUFFER_BIT
                 | GL11.GL_TEXTURE_BIT
                 | GL11.GL_DEPTH_BUFFER_BIT);
+        GlTextureStateCompat.activate(OpenGlHelper.defaultTexUnit);
+        GlTextureStateCompat.activateClient(OpenGlHelper.defaultTexUnit);
+        int previousDefaultTexture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+        GL11.glMatrixMode(GL11.GL_MODELVIEW);
+        GL11.glPushMatrix();
         try {
             // Gui.drawRect (used by the slot wash) deliberately disables
             // textures and leaves its colour in GL state.  A chest GUI also
@@ -140,9 +148,9 @@ public final class BaublesAlwaysVisibleOverlay {
                     continue;
                 }
 
-                int left = centerOffset + BaublesInventoryLayout.getSlotX(order, slotCount);
-                int top = gridTop
-                        + (rowOffset + order / BaublesInventoryLayout.getColumns(slotCount)) * 18;
+                int left = BaublesInventoryLayout.getSlotXOnScreen(gui.width, order, slotCount);
+                int top = BaublesInventoryLayout.getSlotYOnScreen(
+                        gui.width, gui.height, order, slotCount);
                 BaublesSlotBackgroundRenderer.drawSlotBackgroundAt(left, top);
 
                 IIcon background = getBackgroundIcon(slotType);
@@ -178,8 +186,15 @@ public final class BaublesAlwaysVisibleOverlay {
         } finally {
             RenderHelper.disableStandardItemLighting();
             itemRenderer.zLevel = previousItemZ;
-            GL11.glPopAttrib();
+            GL11.glMatrixMode(GL11.GL_MODELVIEW);
             GL11.glPopMatrix();
+            GL11.glPopAttrib();
+            GlTextureStateCompat.activate(OpenGlHelper.defaultTexUnit);
+            GlTextureStateCompat.restore(previousDefaultTexture);
+            GlTextureStateCompat.activate(previousActiveTexture);
+            GlTextureStateCompat.restore(previousActiveTextureBinding);
+            GlTextureStateCompat.activateClient(previousClientActiveTexture);
+            GL11.glMatrixMode(previousMatrixMode);
         }
     }
 
@@ -199,13 +214,10 @@ public final class BaublesAlwaysVisibleOverlay {
         }
 
         int slotCount = BaublesInventoryLayout.getSlotCount();
-        int gridTop = BaublesInventoryLayout.getGridTopOnScreen(gui.height, slotCount);
-        int rowOffset = BaublesInventoryLayout.getRowOffset(slotCount);
-        int centerOffset = (gui.width - 176) / 2;
         for (int order = 0; order < slotCount; ++order) {
-            int left = centerOffset + BaublesInventoryLayout.getSlotX(order, slotCount);
-            int top = gridTop
-                    + (rowOffset + order / BaublesInventoryLayout.getColumns(slotCount)) * 18;
+            int left = BaublesInventoryLayout.getSlotXOnScreen(gui.width, order, slotCount);
+            int top = BaublesInventoryLayout.getSlotYOnScreen(
+                    gui.width, gui.height, order, slotCount);
             if (mouseX < left - 1 || mouseX >= left + 17
                     || mouseY < top - 1 || mouseY >= top + 17) {
                 continue;

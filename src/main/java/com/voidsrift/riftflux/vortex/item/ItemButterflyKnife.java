@@ -152,7 +152,10 @@ public boolean hitEntity(ItemStack stack, net.minecraft.entity.EntityLivingBase 
     return true;
 }
 
-private boolean isBackstab(EntityPlayer attacker, EntityLivingBase target) {
+   public static boolean isBackstabTarget(EntityPlayer attacker, EntityLivingBase target) {
+      if (attacker == null || target == null) {
+         return false;
+      }
       float attackerAngle = 180.0F + MathHelper.wrapAngleTo180_float(attacker.rotationYawHead);
       float angle2 = (float)(Math.atan2(attacker.posX - target.posX, attacker.posZ - target.posZ) * 180.0D / 3.141592653589793D);
       if (angle2 >= 0.0F) {
@@ -166,6 +169,10 @@ private boolean isBackstab(EntityPlayer attacker, EntityLivingBase target) {
       float difference = 180.0F - Math.abs(Math.abs(attackerAngle - targetAngle) - 180.0F);
       float difference2 = 180.0F - Math.abs(Math.abs(angle2 - targetAngle) - 180.0F);
       return difference < 75.0F && difference2 < 75.0F;
+   }
+
+   private boolean isBackstab(EntityPlayer attacker, EntityLivingBase target) {
+      return isBackstabTarget(attacker, target);
    }
 
    public void addInformation(ItemStack stack, EntityPlayer player, List list, boolean p_77624_4_) {

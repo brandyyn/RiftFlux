@@ -56,15 +56,11 @@ public class ConfigSatchels {
     public static void init() {
         configFile = new File("config/riftflux.cfg");
         reparse();
-        if (!hotSwap) {
-            return;
-        }
-        lastConfigModified = configFile.lastModified();
-        try {
-            registerWatchService();
-        } catch(IOException e) {
-            System.out.println("Failed to register watch service: " + e + " (" + e.getMessage() + "). Changes to the config file will not be reflected");
-        }
+    }
+
+    public static void shutdown() {
+        closeWatchService();
+        hotSwap = false;
     }
     
     public static void reload() {
@@ -74,7 +70,11 @@ public class ConfigSatchels {
     }
     
     public static void reloadIfChanged() {
-        if(watcher != null) {
+        if (!hotSwap || watcher == null || configFile == null) {
+            return;
+        }
+
+        {
             WatchKey key = watcher.poll();
             
             if(key != null) {
@@ -87,15 +87,24 @@ public class ConfigSatchels {
                         }
                     }
                 }
-                key.reset();
+                if (!key.reset()) {
+                    closeWatchService();
+                }
             }
         }
     }
-    
+
     public static void reparse() {
-        hotSwap = ModConfig.satchelsHotSwap
+        boolean enableHotSwap = ModConfig.satchelsHotSwap
                 && !ModConfig.enableConfigHotReload
                 && !ModConfig.postProcessConfigHotSwap;
+
+        if (enableHotSwap) {
+            hotSwap = ensureWatchService();
+        } else {
+            closeWatchService();
+            hotSwap = false;
+        }
 
         pouchBgColor = getColor(ModConfig.satchelsPouchBgColor, "A06540");
         satchelBgColor = getColor(ModConfig.satchelsSatchelBgColor, "A06540");
@@ -162,8 +171,34 @@ public class ConfigSatchels {
         }
     }
     
-    private static void registerWatchService() throws IOException {
-        watcher = FileSystems.getDefault().newWatchService();
-        configFile.toPath().getParent().register(watcher, ENTRY_CREATE, ENTRY_DELETE, ENTRY_MODIFY);
+    private static boolean ensureWatchService() {
+        if (watcher != null) {
+            return true;
+        }
+
+        try {
+            watcher = FileSystems.getDefault().newWatchService();
+            configFile.toPath().getParent().register(watcher, ENTRY_CREATE, ENTRY_DELETE, ENTRY_MODIFY);
+            lastConfigModified = configFile.lastModified();
+            return true;
+        } catch (IOException e) {
+            closeWatchService();
+            System.out.println("Failed to register watch service: " + e + " (" + e.getMessage() + "). Changes to the config file will not be reflected");
+            return false;
+        }
+    }
+
+    private static void closeWatchService() {
+        WatchService current = watcher;
+        watcher = null;
+        if (current == null) {
+            return;
+        }
+
+        try {
+            current.close();
+        } catch (IOException e) {
+            System.out.println("Failed to close config watch service: " + e.getMessage());
+        }
     }
 }

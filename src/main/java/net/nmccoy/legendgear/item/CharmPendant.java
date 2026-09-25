@@ -21,10 +21,12 @@ package net.nmccoy.legendgear.item;
 
 import baubles.api.BaubleType;
 import baubles.api.IBauble;
+import baubles.api.expanded.IBaubleExpanded;
 import cpw.mods.fml.common.Optional;
 import cpw.mods.fml.common.registry.GameRegistry;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import makamys.satchels.compat.BaublesCompat;
 import java.util.List;
 import net.minecraft.client.renderer.texture.IIconRegister;
 import net.minecraft.creativetab.CreativeTabs;
@@ -39,7 +41,9 @@ import net.nmccoy.legendgear.item.LGItem;
 @Optional.Interface(iface="baubles.api.IBauble", modid="Baubles")
 public class CharmPendant
 extends LGItem
-implements IBauble {
+implements IBauble, IBaubleExpanded {
+    private static final String[] DEFAULT_GEM_CHARM_TYPES = new String[]{"gem_charm"};
+    private static final String[] DEFAULT_AMULET_TYPES = new String[]{"amulet"};
     private static String[] names = new String[]{"phoenixCharm", "azureMantle", "phoenixMantle", "blastCharm", "featherCharm"};
     public IIcon phoenixCharmIcon;
     public IIcon azureMantleIcon;
@@ -115,6 +119,15 @@ implements IBauble {
         return BaubleType.AMULET;
     }
 
+    @Override
+    public String[] getBaubleTypes(ItemStack itemstack) {
+        int damage = itemstack == null ? 0 : itemstack.getItemDamage();
+        if (damage == 0 || damage == 3 || damage == 4) {
+            return BaublesCompat.getTypes(itemstack, DEFAULT_GEM_CHARM_TYPES);
+        }
+        return BaublesCompat.getTypes(itemstack, DEFAULT_AMULET_TYPES);
+    }
+
     @Optional.Method(modid="Baubles")
     public void onWornTick(ItemStack itemstack, EntityLivingBase player) {
     }
@@ -137,4 +150,3 @@ implements IBauble {
         return true;
     }
 }
-

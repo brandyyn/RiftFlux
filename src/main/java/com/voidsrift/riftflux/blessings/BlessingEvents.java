@@ -284,7 +284,7 @@ public class BlessingEvents {
             event.setCanceled(true);
             return;
         }
-        if ("Paratrooper".equals(blessing) && isFallDamage(event.source)) {
+        if ("Panther".equals(blessing) && isFallDamage(event.source)) {
             event.setCanceled(true);
         }
     }
@@ -302,7 +302,7 @@ public class BlessingEvents {
         }
         EntityPlayer player = (EntityPlayer) event.entityLiving;
         String blessing = getActiveBlessing(player);
-        if (!"Paratrooper".equals(blessing)) {
+        if (!"Panther".equals(blessing)) {
             return;
         }
         event.distance = 0.0f;
@@ -549,7 +549,7 @@ public class BlessingEvents {
             event.setCanceled(true);
             return;
         }
-        if ("Paratrooper".equals(blessing) && isFallDamage(event.source)) {
+        if ("Panther".equals(blessing) && isFallDamage(event.source)) {
             event.setCanceled(true);
             return;
         }

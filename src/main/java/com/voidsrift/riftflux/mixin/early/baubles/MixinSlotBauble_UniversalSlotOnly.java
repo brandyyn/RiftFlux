@@ -1,5 +1,6 @@
 package com.voidsrift.riftflux.mixin.early.baubles;
 
+import baubles.api.IBauble;
 import baubles.api.expanded.BaubleExpandedSlots;
 import baubles.common.container.InventoryBaubles;
 import com.voidsrift.riftflux.baubles.BaubleSlotCompatibility;
@@ -21,7 +22,7 @@ public abstract class MixinSlotBauble_UniversalSlotOnly {
     @Inject(method = "isItemValid", at = @At("HEAD"), cancellable = true)
     private void rf$restrictRpgInventoryItems(ItemStack stack,
             CallbackInfoReturnable<Boolean> cir) {
-        if (stack == null || !(stack.getItem() instanceof rpgInventory.item.armor.ItemRpgInvArmor)) {
+        if (stack == null || !(stack.getItem() instanceof IBauble)) {
             return;
         }
         Slot slot = (Slot) (Object) this;
@@ -30,7 +31,9 @@ public abstract class MixinSlotBauble_UniversalSlotOnly {
         }
         InventoryBaubles baubles = (InventoryBaubles) slot.inventory;
         EntityLivingBase player = baubles.player == null ? null : baubles.player.get();
-        String slotType = BaubleExpandedSlots.getSlotType(slot.slotNumber);
+        // slotNumber is the container-wide index. SlotBauble's slot index is
+        // the canonical Baubles inventory index used by BaubleExpandedSlots.
+        String slotType = BaubleExpandedSlots.getSlotType(slot.getSlotIndex());
         cir.setReturnValue(BaubleSlotCompatibility.isItemValidForSlot(stack, player, slotType));
     }
 

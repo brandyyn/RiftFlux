@@ -73,10 +73,9 @@ public final class BaubleTooltipHandler {
             return null;
         }
 
-        String itemId = String.valueOf(Item.itemRegistry.getNameForObject(item));
         return BaubleSlotCompatibility.getCompatibleTypes(
                 stack,
-                BaublesCompat.getTypes(itemId, defaults)
+                BaublesCompat.getTypes(stack, defaults)
         );
     }
 

@@ -108,7 +108,7 @@ public final class BlessingLossNotifier {
     }
 
     private static void playThaumcraftBurst(EntityPlayer player) {
-        if (!Loader.isModLoaded("Thaumcraft")) {
+        if (!com.voidsrift.riftflux.util.ModPresence.isLoaded("Thaumcraft")) {
             return;
         }
 

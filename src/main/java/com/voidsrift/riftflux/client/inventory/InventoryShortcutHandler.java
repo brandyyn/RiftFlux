@@ -5,6 +5,8 @@ import assets.levelup.GuiSkills;
 import assets.levelup.LevelUpHUD;
 import assets.levelup.LevelUpTuning;
 import com.voidsrift.riftflux.ModConfig;
+import com.voidsrift.riftflux.client.GlTextureStateCompat;
+import com.voidsrift.riftflux.compat.hats.HatsKeybinds;
 import com.voidsrift.riftflux.client.pets.ClientPetRoster;
 import com.voidsrift.riftflux.client.photomode.IsometricPhotoModeController;
 import com.voidsrift.riftflux.gokistats.GokiStatsContent;
@@ -15,6 +17,7 @@ import com.voidsrift.riftflux.net.RFNetwork;
 import com.voidsrift.riftflux.mixin.accessor.GuiContainerAccessor;
 import com.voidsrift.riftflux.mixin.accessor.GuiScreenAccessor;
 import com.voidsrift.riftflux.vortex.lib.event.GuiKeyboardInputEvent;
+import com.voidsrift.riftflux.vortex.lib.event.GuiMouseInputEvent;
 import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.common.Loader;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
@@ -28,12 +31,15 @@ import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiScreen;
 import net.minecraft.client.gui.inventory.GuiInventory;
+import net.minecraft.client.renderer.OpenGlHelper;
 import net.minecraft.client.settings.KeyBinding;
 import net.minecraft.util.StatCollector;
 import net.minecraftforge.client.event.GuiScreenEvent;
 import net.minecraftforge.common.MinecraftForge;
 import org.lwjgl.opengl.GL11;
+import org.lwjgl.opengl.GL13;
 import org.lwjgl.input.Keyboard;
+import org.lwjgl.input.Mouse;
 
 public final class InventoryShortcutHandler {
     private static final File CONFIG_FILE = new File("config/riftflux.cfg");
@@ -43,6 +49,7 @@ public final class InventoryShortcutHandler {
     private static final int LEVEL_UP_BUTTON_ID = 0x524602;
     private static final int WAYPOINTS_BUTTON_ID = 0x524603;
     private static final int PET_ROSTER_BUTTON_ID = 0x524604;
+    private static final int HATS_BUTTON_ID = 0x524605;
     private static final KeyBinding PET_ROSTER_KEY = new KeyBinding(
             "key.riftflux.petRoster",
             Keyboard.KEY_O,
@@ -61,7 +68,7 @@ public final class InventoryShortcutHandler {
             return;
         }
         bootstrapped = true;
-        xaeroMinimapLoaded = Loader.isModLoaded("XaeroMinimap");
+        xaeroMinimapLoaded = com.voidsrift.riftflux.util.ModPresence.isLoaded("XaeroMinimap");
         ClientRegistry.registerKeyBinding(PET_ROSTER_KEY);
         MinecraftForge.EVENT_BUS.register(INSTANCE);
         FMLCommonHandler.instance().bus().register(INSTANCE);
@@ -129,6 +136,8 @@ public final class InventoryShortcutHandler {
             return;
         }
 
+        drawInventorySkillPointsText(event);
+
         List buttonList = ((GuiScreenAccessor) event.gui).getButtonList();
         for (Object object : buttonList) {
             if (!(object instanceof InventoryShortcutButton)) {
@@ -143,6 +152,42 @@ public final class InventoryShortcutHandler {
             String text = StatCollector.translateToLocal(button.shortcut.translationKey);
             drawForegroundLabel(button, text);
             return;
+        }
+    }
+
+    @SubscribeEvent
+    public void onSkillPointsTextMouseInput(GuiMouseInputEvent.Pre event) {
+        if (!ModConfig.levelUpShowSkillPointsTextInInventory
+                || !ModConfig.levelUpSkillPointsTextClickOpensGui
+                || !(event.gui instanceof GuiInventory)
+                || Mouse.getEventButton() != 0
+                || !Mouse.getEventButtonState()) {
+            return;
+        }
+
+        Minecraft mc = Minecraft.getMinecraft();
+        if (mc.thePlayer == null || mc.displayWidth <= 0 || mc.displayHeight <= 0) {
+            return;
+        }
+        String text = LevelUpHUD.getSkillPointsText(mc.thePlayer);
+        if (text == null) {
+            return;
+        }
+
+        GuiContainerAccessor inventory = (GuiContainerAccessor) event.gui;
+        int x = inventory.getGuiLeft() + ModConfig.levelUpInventorySkillPointsTextX;
+        int y = inventory.getGuiTop() + ModConfig.levelUpInventorySkillPointsTextY;
+        int mouseX = Mouse.getEventX() * event.gui.width / mc.displayWidth;
+        int mouseY = event.gui.height - Mouse.getEventY() * event.gui.height / mc.displayHeight - 1;
+        if (mouseX < x || mouseX >= x + mc.fontRenderer.getStringWidth(text)
+                || mouseY < y || mouseY >= y + mc.fontRenderer.FONT_HEIGHT) {
+            return;
+        }
+
+        GuiScreen levelUpScreen = createLevelUpScreen(event.gui);
+        if (levelUpScreen != null) {
+            event.setCanceled(true);
+            mc.displayGuiScreen(levelUpScreen);
         }
     }
 
@@ -188,6 +233,11 @@ public final class InventoryShortcutHandler {
             case WAYPOINTS:
                 XaeroWaypointsShortcut.open(event.gui);
                 break;
+            case HATS:
+                if (com.voidsrift.riftflux.util.ModPresence.isLoaded("Hats")) {
+                    HatsKeybinds.openGui(event.gui);
+                }
+                break;
             case PET_ROSTER:
                 Minecraft.getMinecraft().displayGuiScreen(new GuiPetRoster(event.gui));
                 break;
@@ -210,6 +260,13 @@ public final class InventoryShortcutHandler {
     }
 
     private static void openLevelUp(GuiScreen parentScreen) {
+        GuiScreen screen = createLevelUpScreen(parentScreen);
+        if (screen != null) {
+            Minecraft.getMinecraft().displayGuiScreen(screen);
+        }
+    }
+
+    private static GuiScreen createLevelUpScreen(GuiScreen parentScreen) {
         GuiScreen screen = null;
         if (LevelUpHUD.canShowSkills()) {
             screen = new GuiSkills(parentScreen);
@@ -217,8 +274,52 @@ public final class InventoryShortcutHandler {
             screen = new GuiClasses(parentScreen);
         }
 
-        if (screen != null) {
-            Minecraft.getMinecraft().displayGuiScreen(screen);
+        return screen;
+    }
+
+    private static void drawInventorySkillPointsText(GuiScreenEvent.DrawScreenEvent.Post event) {
+        if (!ModConfig.levelUpShowSkillPointsTextInInventory) {
+            return;
+        }
+        Minecraft mc = Minecraft.getMinecraft();
+        if (mc.thePlayer == null) {
+            return;
+        }
+        String text = LevelUpHUD.getSkillPointsText(mc.thePlayer);
+        if (text == null) {
+            return;
+        }
+
+        GuiContainerAccessor inventory = (GuiContainerAccessor) event.gui;
+        int x = inventory.getGuiLeft() + ModConfig.levelUpInventorySkillPointsTextX;
+        int y = inventory.getGuiTop() + ModConfig.levelUpInventorySkillPointsTextY;
+        boolean hovered = event.mouseX >= x && event.mouseX < x + mc.fontRenderer.getStringWidth(text)
+                && event.mouseY >= y && event.mouseY < y + mc.fontRenderer.FONT_HEIGHT;
+        int color = hovered ? 0xFFFFFF : LevelUpHUD.getPulseColor();
+
+        int previousActiveTexture = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
+        int previousClientActiveTexture = GL11.glGetInteger(GL13.GL_CLIENT_ACTIVE_TEXTURE);
+        int previousActiveTextureBinding = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+        GlTextureStateCompat.activate(OpenGlHelper.defaultTexUnit);
+        GlTextureStateCompat.activateClient(OpenGlHelper.defaultTexUnit);
+        int previousDefaultTextureBinding = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+        GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
+        try {
+            GL11.glDisable(GL11.GL_DEPTH_TEST);
+            GL11.glDepthMask(false);
+            GL11.glDisable(GL11.GL_LIGHTING);
+            GL11.glEnable(GL11.GL_TEXTURE_2D);
+            GL11.glEnable(GL11.GL_BLEND);
+            GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+            GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
+            mc.fontRenderer.drawStringWithShadow(text, x, y, color);
+        } finally {
+            GL11.glPopAttrib();
+            GlTextureStateCompat.activate(OpenGlHelper.defaultTexUnit);
+            GlTextureStateCompat.restore(previousDefaultTextureBinding);
+            GlTextureStateCompat.activate(previousActiveTexture);
+            GlTextureStateCompat.restore(previousActiveTextureBinding);
+            GlTextureStateCompat.activateClient(previousClientActiveTexture);
         }
     }
 
@@ -226,6 +327,12 @@ public final class InventoryShortcutHandler {
         Minecraft mc = Minecraft.getMinecraft();
         int x = button.getTextX() - mc.fontRenderer.getStringWidth(text) / 2;
 
+        int previousActiveTexture = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
+        int previousClientActiveTexture = GL11.glGetInteger(GL13.GL_CLIENT_ACTIVE_TEXTURE);
+        int previousActiveTextureBinding = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+        GlTextureStateCompat.activate(OpenGlHelper.defaultTexUnit);
+        GlTextureStateCompat.activateClient(OpenGlHelper.defaultTexUnit);
+        int previousDefaultTextureBinding = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
         GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
         try {
             GL11.glDisable(GL11.GL_DEPTH_TEST);
@@ -238,6 +345,11 @@ public final class InventoryShortcutHandler {
             mc.fontRenderer.drawStringWithShadow(text, x, button.getTextY(), 0xFFFFFF);
         } finally {
             GL11.glPopAttrib();
+            GlTextureStateCompat.activate(OpenGlHelper.defaultTexUnit);
+            GlTextureStateCompat.restore(previousDefaultTextureBinding);
+            GlTextureStateCompat.activate(previousActiveTexture);
+            GlTextureStateCompat.restore(previousActiveTextureBinding);
+            GlTextureStateCompat.activateClient(previousClientActiveTexture);
         }
     }
 
@@ -272,8 +384,16 @@ public final class InventoryShortcutHandler {
                 WAYPOINTS_BUTTON_ID,
                 gui.width / 2 + ModConfig.inventoryWaypointsIconX,
                 gui.height / 2 + ModConfig.inventoryWaypointsIconY,
-                ModConfig.inventoryWaypointsIconEnabled && Loader.isModLoaded("XaeroMinimap"),
+                ModConfig.inventoryWaypointsIconEnabled && com.voidsrift.riftflux.util.ModPresence.isLoaded("XaeroMinimap"),
                 InventoryShortcutButton.Shortcut.WAYPOINTS
+        );
+        syncButton(
+                buttonList,
+                HATS_BUTTON_ID,
+                gui.width / 2 + ModConfig.inventoryHatsIconX,
+                gui.height / 2 + ModConfig.inventoryHatsIconY,
+                ModConfig.inventoryHatsIconEnabled && com.voidsrift.riftflux.util.ModPresence.isLoaded("Hats"),
+                InventoryShortcutButton.Shortcut.HATS
         );
         syncButton(
                 buttonList,

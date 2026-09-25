@@ -11,11 +11,13 @@
  */
 package zairus.worldexplorer.archery.client.renderer.entity;
 
-import com.voidsrift.riftflux.ModConfig;
+import com.voidsrift.riftflux.combat.BowCenteringHelper;
+import com.voidsrift.riftflux.combat.CenteredArrowState;
 import com.voidsrift.riftflux.client.render.CenteredProjectileRenderHelper;
 import net.minecraft.client.renderer.Tessellator;
 import net.minecraft.client.renderer.entity.Render;
 import net.minecraft.entity.Entity;
+import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.util.MathHelper;
 import net.minecraft.util.ResourceLocation;
 import org.lwjgl.opengl.GL11;
@@ -26,10 +28,22 @@ extends Render {
     private static final ResourceLocation[] arrowTextures = new ResourceLocation[]{new ResourceLocation("worldexplorer", "textures/entity/arrow_stick.png"), new ResourceLocation("worldexplorer", "textures/entity/arrow_stone.png"), new ResourceLocation("worldexplorer", "textures/entity/arrow_flint.png"), new ResourceLocation("worldexplorer", "textures/entity/arrow_iron.png"), new ResourceLocation("worldexplorer", "textures/entity/arrow_diamond.png"), new ResourceLocation("worldexplorer", "textures/entity/arrow_obsidian.png")};
 
     public void doRender(EntitySpecialArrow arrow, double p_76986_2_, double p_76986_4_, double p_76986_6_, float p_76986_8_, float p_76986_9_) {
+        EntityLivingBase shooter = arrow.shootingEntity instanceof EntityLivingBase
+                ? (EntityLivingBase)arrow.shootingEntity
+                : null;
+        boolean centered = BowCenteringHelper.shouldCenterRiftExplorerArrow(shooter);
+        double renderDistance = BowCenteringHelper.getArrowRenderDistance(shooter);
+        if (arrow instanceof CenteredArrowState) {
+            CenteredArrowState state = (CenteredArrowState) arrow;
+            if (state.riftFlux$isCenteredByConfig()) {
+                centered = true;
+                renderDistance = state.riftFlux$getCenteredRenderDistance();
+            }
+        }
         if (CenteredProjectileRenderHelper.shouldHide(
                 arrow.shootingEntity,
-                ModConfig.riftExplorerLongbowArrowsFromScreenCenter,
-                ModConfig.riftExplorerLongbowProjectileRenderDistance,
+                centered,
+                renderDistance,
                 p_76986_2_,
                 p_76986_4_,
                 p_76986_6_
@@ -38,6 +52,11 @@ extends Render {
         }
         this.bindEntityTexture(arrow);
         GL11.glPushMatrix();
+        // Battlegear and several inventory renderers can leave colour/texture
+        // state altered. Restore the vanilla projectile state before drawing
+        // so the complete Rift Explorer head and shaft texture is visible.
+        GL11.glEnable(GL11.GL_TEXTURE_2D);
+        GL11.glColor4f(1.0f, 1.0f, 1.0f, 1.0f);
         GL11.glTranslatef((float)((float)p_76986_2_), (float)((float)p_76986_4_), (float)((float)p_76986_6_));
         GL11.glRotatef((float)(arrow.prevRotationYaw + (arrow.rotationYaw - arrow.prevRotationYaw) * p_76986_9_ - 90.0f), (float)0.0f, (float)1.0f, (float)0.0f);
         GL11.glRotatef((float)(arrow.prevRotationPitch + (arrow.rotationPitch - arrow.prevRotationPitch) * p_76986_9_), (float)0.0f, (float)0.0f, (float)1.0f);

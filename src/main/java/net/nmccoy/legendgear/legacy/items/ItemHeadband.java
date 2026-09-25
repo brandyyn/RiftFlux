@@ -107,7 +107,7 @@ public class ItemHeadband extends ItemArmor implements IBaubleExpanded, IBauble 
                 && headslot.getItem() == LegendGear.itemHeadband
                 && (LegendGear.headbandOfValorDamageBonusWithArmor || ItemHeadband.isNaked(ep))) {
             poweredHeadband = headslot;
-        } else if (LegendGear.headbandOfValorHeadBaubleDamageBonus && Loader.isModLoaded("Baubles")) {
+        } else if (LegendGear.headbandOfValorHeadBaubleDamageBonus && com.voidsrift.riftflux.util.ModPresence.isLoaded("Baubles")) {
             baubleSlot = this.findHeadBaubleSlot(ep);
             poweredHeadband = baubleSlot >= 0 ? this.getBaubleStack(ep, baubleSlot) : null;
             fromBaubleSlot = poweredHeadband != null;

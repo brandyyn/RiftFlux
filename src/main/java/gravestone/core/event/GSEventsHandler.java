@@ -11,6 +11,7 @@ import gravestone.core.GSMobSpawn;
 import gravestone.core.GraveStoneDeathInventory;
 import gravestone.core.MobHandler;
 import gravestone.core.compatibility.GSCompatibilityWitchery;
+import gravestone.core.compatibility.GSCompatibilityTwilightForest;
 import gravestone.core.logger.GravesLogger;
 import gravestone.entity.monster.EntitySkullCrawler;
 import gravestone.entity.monster.EntityWitherSkullCrawler;
@@ -96,6 +97,8 @@ public class GSEventsHandler {
    public void onPlayerClone(PlayerEvent.Clone event) {
       if (event.wasDeath && FMLCommonHandler.instance().getEffectiveSide().isServer()) {
          GraveStoneDeathInventory.restoreConfiguredItems(event.original, event.entityPlayer);
+         GSCompatibilityTwilightForest.clearCharmHandling(event.original);
+         GSCompatibilityTwilightForest.clearCharmHandling(event.entityPlayer);
       }
    }
 

@@ -28,6 +28,8 @@ import net.minecraft.world.World;
 public class EntityChester extends EntityCreature implements IEntitySyncData, IEntityAdditionalSpawnData {
     public static final int TYPE_NORMAL = 0;
     public static final int TYPE_SHADOW = 2;
+    private static final int NORMAL_INVENTORY_ROWS = 3;
+    private static final int SHADOW_INVENTORY_ROWS = 4;
 
     private static final int TYPE_MASK = 3;
     private static final int OPEN_FLAG = 4;
@@ -427,11 +429,13 @@ public class EntityChester extends EntityCreature implements IEntitySyncData, IE
     }
 
     public int getInventorySize() {
-        return 27;
+        return getInventoryRows() * 9;
     }
 
     public int getInventoryRows() {
-        return 3;
+        return getChesterType() == TYPE_SHADOW
+                ? SHADOW_INVENTORY_ROWS
+                : NORMAL_INVENTORY_ROWS;
     }
 
     public int getChesterType() {
@@ -627,6 +631,7 @@ public class EntityChester extends EntityCreature implements IEntitySyncData, IE
     public void readSpawnData(ByteBuf data) {
         packedState = data.readInt();
         ownerId = ByteBufUtils.readUTF8String(data);
+        setupInventory();
         sitProgress = isSitting() ? 1.0F : 0.0F;
         previousSitProgress = sitProgress;
         mouthOpenProgress = isOpen() ? 1.0F : 0.0F;
@@ -641,8 +646,12 @@ public class EntityChester extends EntityCreature implements IEntitySyncData, IE
 
     @Override
     public void rf$readSyncData(NBTTagCompound tag) {
+        int previousType = getChesterType();
         if (tag.hasKey("ChesterState")) {
             packedState = tag.getInteger("ChesterState");
+            if (previousType != getChesterType()) {
+                setupInventory();
+            }
         }
         if (tag.hasKey("ChesterOwner")) {
             ownerId = tag.getString("ChesterOwner");
@@ -653,7 +662,11 @@ public class EntityChester extends EntityCreature implements IEntitySyncData, IE
         if (packedState == state) {
             return;
         }
+        int previousType = packedState & TYPE_MASK;
         packedState = state;
+        if (previousType != (state & TYPE_MASK)) {
+            setupInventory();
+        }
         syncState();
     }
 

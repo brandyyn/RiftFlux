@@ -1,10 +1,12 @@
 package com.voidsrift.riftflux.furniture.client.render;
 
 import com.gtnewhorizons.angelica.api.ThreadSafeISBRH;
+import com.voidsrift.riftflux.furniture.util.FurnitureRenderHelper;
 import cpw.mods.fml.client.registry.ISimpleBlockRenderingHandler;
 import net.minecraft.block.Block;
 import net.minecraft.client.renderer.RenderBlocks;
 import net.minecraft.init.Blocks;
+import net.minecraft.util.IIcon;
 import net.minecraft.world.IBlockAccess;
 
 @ThreadSafeISBRH(perThread = false)
@@ -21,7 +23,8 @@ public class RenderStonePath implements ISimpleBlockRenderingHandler {
 
     @Override
     public boolean renderWorldBlock(IBlockAccess world, int x, int y, int z, Block block, int modelId, RenderBlocks renderer) {
-        renderer.setOverrideBlockTexture(Blocks.stone.getBlockTextureFromSide(0));
+        IIcon inheritedOverride = FurnitureRenderHelper.captureOverrideBlockTexture(renderer);
+        FurnitureRenderHelper.setOverrideBlockTexture(renderer, inheritedOverride, Blocks.stone.getBlockTextureFromSide(0));
         if (world.getBlockMetadata(x, y, z) == 0) {
             renderer.setRenderBounds(0.0625D, 0.0D, 0.0625D, 0.375D, 0.03125D, 0.375D);
             renderer.renderStandardBlock(block, x, y, z);
@@ -57,7 +60,7 @@ public class RenderStonePath implements ISimpleBlockRenderingHandler {
             renderer.setRenderBounds(0.6875D, 0.0D, 0.6875D, 0.9375D, 0.03125D, 0.9375D);
             renderer.renderStandardBlock(block, x, y, z);
         }
-        renderer.clearOverrideBlockTexture();
+        FurnitureRenderHelper.restoreOverrideBlockTexture(renderer, inheritedOverride);
         return true;
     }
 

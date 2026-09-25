@@ -13,7 +13,6 @@ import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.entity.projectile.EntityArrow;
 import net.minecraft.init.Items;
-import net.minecraft.item.EnumAction;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraftforge.event.entity.EntityJoinWorldEvent;
@@ -23,8 +22,6 @@ import net.minecraftforge.event.entity.living.LivingHurtEvent;
 import net.minecraftforge.event.entity.player.PlayerDropsEvent;
 import net.minecraftforge.event.entity.player.PlayerDestroyItemEvent;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
-import net.minecraftforge.event.entity.player.PlayerUseItemEvent.Finish;
-import net.minecraftforge.event.entity.player.PlayerUseItemEvent.Tick;
 
 import com.voidsrift.riftflux.vortex.entity.EntityDeathRune;
 import com.voidsrift.riftflux.vortex.item.ItemRucksack;
@@ -249,20 +246,6 @@ public class EntityEventHandler {
                     new PacketWorldDataSync(WorldHelper.getGlobalCustomData(player.worldObj).getData()),
                     (EntityPlayerMP) player);
         }
-    }
-
-    @SubscribeEvent
-    public void onPlayerUseItemEventTick(Tick event) {
-        EntityPlayer player = event.entityPlayer;
-        ItemStack itemStack = event.item;
-        if (ItemHelper.hasBauble(player, ModItems.gluttonyCharm)
-                && (itemStack.getItemUseAction() == EnumAction.eat || itemStack.getItemUseAction() == EnumAction.drink)) {
-            event.duration = 0;
-        }
-    }
-
-    @SubscribeEvent
-    public void onPlayerUseItemFinish(Finish event) {
     }
 
     @SubscribeEvent

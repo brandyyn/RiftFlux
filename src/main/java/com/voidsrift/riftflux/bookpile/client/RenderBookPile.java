@@ -18,6 +18,10 @@ import org.lwjgl.opengl.GL13;
 /** 1.7.10 port of Supplementaries' BookPileBlockTileRenderer and book model JSON. */
 @Optional.Interface(iface = "com.gtnewhorizons.angelica.api.tesr.TesrMeshProvider", modid = "angelica")
 public final class RenderBookPile extends TileEntitySpecialRenderer implements TesrMeshProvider {
+    private static final double PAGE_U_LEFT = 11.0D;
+    private static final double PAGE_U_MIDDLE = 11.5D;
+    private static final double PAGE_U_RIGHT = 12.0D;
+
     private static final ResourceLocation[] TEXTURES = {
             texture("brown"), texture("orange"), texture("yellow"),
             texture("red"), texture("green"), texture("lime"),
@@ -50,6 +54,7 @@ public final class RenderBookPile extends TileEntitySpecialRenderer implements T
         int previousMatrixMode = GL11.glGetInteger(GL11.GL_MATRIX_MODE);
         GlTextureStateCompat.activate(
                 net.minecraft.client.renderer.OpenGlHelper.defaultTexUnit);
+        int previousDefaultTexture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
         GL11.glMatrixMode(GL11.GL_MODELVIEW);
         GL11.glPushMatrix();
         GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
@@ -83,6 +88,9 @@ public final class RenderBookPile extends TileEntitySpecialRenderer implements T
             GL11.glMatrixMode(GL11.GL_MODELVIEW);
             GL11.glPopMatrix();
             GL11.glPopAttrib();
+            GlTextureStateCompat.activate(
+                    net.minecraft.client.renderer.OpenGlHelper.defaultTexUnit);
+            GlTextureStateCompat.restore(previousDefaultTexture);
             GlTextureStateCompat.activate(previousActiveTexture);
             GlTextureStateCompat.restore(previousTexture);
             GlTextureStateCompat.activateClient(previousClientActiveTexture);
@@ -146,7 +154,10 @@ public final class RenderBookPile extends TileEntitySpecialRenderer implements T
     private static void renderSupplementariesBook(Tessellator t, boolean clasp, BookTransform transform) {
 
         north(t, 6, 0, 4, 10, 10, 4, 6, 6, 16, 0, transform);
-        south(t, 6, 0, 11, 10, 10, 10.5, 6, 12.5, 16, 0, transform);
+        // The page is four model units wide, while its two clean white texels
+        // occupy U=11..12. Repeat those texels one at a time so the page and
+        // the adjacent one-unit binding strips share the same pixel grid.
+        southPage(t, 6, 0, 11, 10, 10, 6, 16, transform);
 
         east(t, 10, 0, 4, 10, 12, 0, 6, 4, 16, 0, transform);
         west(t, 6, 0, 4, 10, 12, 6, 6, 10, 16, 0, transform);
@@ -169,7 +180,7 @@ public final class RenderBookPile extends TileEntitySpecialRenderer implements T
     private static void north(Tessellator t, double x0, double y0, double z, double x1, double y1,
                               double u0, double v0, double u1, double v1, int rotation, BookTransform transform) {
         normal(t, 0, 0, -1, transform);
-        face(t, x0, y0, z, x0, y1, z, x1, y1, z, x1, y0, z, u0, v0, u1, v1, rotation, transform);
+        face(t, x1, y0, z, x0, y0, z, x0, y1, z, x1, y1, z, u0, v0, u1, v1, rotation, transform);
     }
 
     private static void south(Tessellator t, double x0, double y0, double z, double x1, double y1,
@@ -178,28 +189,46 @@ public final class RenderBookPile extends TileEntitySpecialRenderer implements T
         face(t, x0, y0, z, x1, y0, z, x1, y1, z, x0, y1, z, u0, v0, u1, v1, rotation, transform);
     }
 
+    private static void southPage(Tessellator t, double x0, double y0, double z, double x1, double y1,
+                                  double v0, double v1, BookTransform transform) {
+        normal(t, 0, 0, 1, transform);
+        pageQuad(t, x0, y0, z, x0 + 1.0D, y1, PAGE_U_LEFT, PAGE_U_MIDDLE, v0, v1, transform);
+        pageQuad(t, x0 + 1.0D, y0, z, x0 + 2.0D, y1,
+                PAGE_U_MIDDLE, PAGE_U_RIGHT, v0, v1, transform);
+        pageQuad(t, x0 + 2.0D, y0, z, x0 + 3.0D, y1,
+                PAGE_U_LEFT, PAGE_U_MIDDLE, v0, v1, transform);
+        pageQuad(t, x0 + 3.0D, y0, z, x1, y1,
+                PAGE_U_MIDDLE, PAGE_U_RIGHT, v0, v1, transform);
+    }
+
+    private static void pageQuad(Tessellator t, double x0, double y0, double z, double x1, double y1,
+                                 double u0, double u1, double v0, double v1, BookTransform transform) {
+        face(t, x0, y0, z, x1, y0, z, x1, y1, z, x0, y1, z,
+                u0, v0, u1, v1, 0, transform);
+    }
+
     private static void east(Tessellator t, double x, double y0, double z0, double y1, double z1,
                              double u0, double v0, double u1, double v1, int rotation, BookTransform transform) {
         normal(t, 1, 0, 0, transform);
-        face(t, x, y0, z0, x, y1, z0, x, y1, z1, x, y0, z1, u0, v0, u1, v1, rotation, transform);
+        face(t, x, y0, z1, x, y0, z0, x, y1, z0, x, y1, z1, u0, v0, u1, v1, rotation, transform);
     }
 
     private static void west(Tessellator t, double x, double y0, double z0, double y1, double z1,
                              double u0, double v0, double u1, double v1, int rotation, BookTransform transform) {
         normal(t, -1, 0, 0, transform);
-        face(t, x, y0, z1, x, y1, z1, x, y1, z0, x, y0, z0, u0, v0, u1, v1, rotation, transform);
+        face(t, x, y0, z0, x, y0, z1, x, y1, z1, x, y1, z0, u0, v0, u1, v1, rotation, transform);
     }
 
     private static void up(Tessellator t, double x0, double y, double z0, double x1, double z1,
                            double u0, double v0, double u1, double v1, int rotation, BookTransform transform) {
         normal(t, 0, 1, 0, transform);
-        face(t, x0, y, z0, x0, y, z1, x1, y, z1, x1, y, z0, u0, v0, u1, v1, rotation, transform);
+        face(t, x0, y, z1, x1, y, z1, x1, y, z0, x0, y, z0, u0, v0, u1, v1, rotation, transform);
     }
 
     private static void down(Tessellator t, double x0, double y, double z0, double x1, double z1,
                              double u0, double v0, double u1, double v1, int rotation, BookTransform transform) {
         normal(t, 0, -1, 0, transform);
-        face(t, x0, y, z1, x0, y, z0, x1, y, z0, x1, y, z1, u0, v0, u1, v1, rotation, transform);
+        face(t, x0, y, z0, x1, y, z0, x1, y, z1, x0, y, z1, u0, v0, u1, v1, rotation, transform);
     }
 
     private static void face(Tessellator t,
@@ -208,28 +237,28 @@ public final class RenderBookPile extends TileEntitySpecialRenderer implements T
                              double u0, double v0, double u1, double v1, int rotation, BookTransform transform) {
         switch ((rotation / 90) & 3) {
             case 1:
-                vertex(t, x0, y0, z0, u0, v0, transform);
+                vertex(t, x0, y0, z0, u1, v1, transform);
                 vertex(t, x1, y1, z1, u1, v0, transform);
-                vertex(t, x2, y2, z2, u1, v1, transform);
+                vertex(t, x2, y2, z2, u0, v0, transform);
                 vertex(t, x3, y3, z3, u0, v1, transform);
                 return;
             case 2:
                 vertex(t, x0, y0, z0, u1, v0, transform);
-                vertex(t, x1, y1, z1, u1, v1, transform);
+                vertex(t, x1, y1, z1, u0, v0, transform);
                 vertex(t, x2, y2, z2, u0, v1, transform);
-                vertex(t, x3, y3, z3, u0, v0, transform);
+                vertex(t, x3, y3, z3, u1, v1, transform);
                 return;
             case 3:
-                vertex(t, x0, y0, z0, u1, v1, transform);
+                vertex(t, x0, y0, z0, u0, v0, transform);
                 vertex(t, x1, y1, z1, u0, v1, transform);
-                vertex(t, x2, y2, z2, u0, v0, transform);
+                vertex(t, x2, y2, z2, u1, v1, transform);
                 vertex(t, x3, y3, z3, u1, v0, transform);
                 return;
             default:
                 vertex(t, x0, y0, z0, u0, v1, transform);
-                vertex(t, x1, y1, z1, u0, v0, transform);
+                vertex(t, x1, y1, z1, u1, v1, transform);
                 vertex(t, x2, y2, z2, u1, v0, transform);
-                vertex(t, x3, y3, z3, u1, v1, transform);
+                vertex(t, x3, y3, z3, u0, v0, transform);
         }
     }
 

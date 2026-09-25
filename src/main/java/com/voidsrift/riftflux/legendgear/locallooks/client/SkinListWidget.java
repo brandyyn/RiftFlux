@@ -1,5 +1,6 @@
 package com.voidsrift.riftflux.legendgear.locallooks.client;
 
+import com.voidsrift.riftflux.legendgear.locallooks.LocalLooksContent;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiSlot;
 import net.minecraft.client.renderer.Tessellator;
@@ -16,38 +17,93 @@ import java.util.List;
 
 public final class SkinListWidget extends GuiSlot {
     private final List<Entry> entries = new ArrayList<Entry>();
+    private String[] knownFilePaths = new String[0];
+    private long[] knownFileLengths = new long[0];
+    private long[] knownFileTimes = new long[0];
     private int selected = -1;
 
     public SkinListWidget(Minecraft minecraft, int width, int height) {
-        super(minecraft, width, height, 30, height - 55, 70);
+        super(minecraft, width, height, 30, height - 55 + 4, 70);
         this.setShowSelectionBox(true);
         this.repopulate();
     }
 
     public void repopulate() {
+        this.repopulate(this.listSkinFiles());
+    }
+
+    /** Refreshes only when the skin folder contents or file metadata changed. */
+    public void refreshIfChanged() {
+        File[] files = this.listSkinFiles();
+        if (!this.hasSameFiles(files)) {
+            this.repopulate(files);
+        }
+    }
+
+    private void repopulate(File[] files) {
+        File selectedFile = this.getSelectedFile();
         for (Entry entry : this.entries) {
             entry.close();
         }
         this.entries.clear();
         this.selected = -1;
 
+        this.rememberFiles(files);
+        int index = 0;
+        for (File file : files) {
+            this.entries.add(new Entry(file, index));
+            if (selectedFile != null && selectedFile.equals(file)) {
+                this.selected = index;
+            }
+            index++;
+        }
+    }
+
+    private File[] listSkinFiles() {
         File folder = LocalLooksSkinClient.getSkinFolder();
         File[] files = folder == null ? null : folder.listFiles();
-        if (files == null) {
-            return;
+        if (files == null || files.length == 0) {
+            return new File[0];
         }
-        Arrays.sort(files, new Comparator<File>() {
+        List<File> skinFiles = new ArrayList<File>(files.length);
+        for (File file : files) {
+            String name = file.getName().toLowerCase();
+            if (file.isFile() && (name.endsWith(".png") || name.endsWith(".jpg"))) {
+                skinFiles.add(file);
+            }
+        }
+        File[] result = skinFiles.toArray(new File[skinFiles.size()]);
+        Arrays.sort(result, new Comparator<File>() {
             @Override
             public int compare(File first, File second) {
                 return first.getName().compareToIgnoreCase(second.getName());
             }
         });
-        int index = 0;
-        for (File file : files) {
-            String name = file.getName().toLowerCase();
-            if (file.isFile() && (name.endsWith(".png") || name.endsWith(".jpg"))) {
-                this.entries.add(new Entry(file, index++));
+        return result;
+    }
+
+    private boolean hasSameFiles(File[] files) {
+        if (files.length != this.knownFilePaths.length) {
+            return false;
+        }
+        for (int i = 0; i < files.length; i++) {
+            if (!files[i].getAbsolutePath().equals(this.knownFilePaths[i])
+                    || files[i].length() != this.knownFileLengths[i]
+                    || files[i].lastModified() != this.knownFileTimes[i]) {
+                return false;
             }
+        }
+        return true;
+    }
+
+    private void rememberFiles(File[] files) {
+        this.knownFilePaths = new String[files.length];
+        this.knownFileLengths = new long[files.length];
+        this.knownFileTimes = new long[files.length];
+        for (int i = 0; i < files.length; i++) {
+            this.knownFilePaths[i] = files[i].getAbsolutePath();
+            this.knownFileLengths[i] = files[i].length();
+            this.knownFileTimes[i] = files[i].lastModified();
         }
     }
 
@@ -113,8 +169,9 @@ public final class SkinListWidget extends GuiSlot {
 
         private void load() {
             try {
-                BufferedImage image = ImageIO.read(this.file);
-                if (image != null && image.getWidth() > 0 && image.getWidth() == image.getHeight()) {
+                BufferedImage image = LocalLooksSkinClient.prepareSkinImage(ImageIO.read(this.file));
+                if (image != null && LocalLooksContent.isSupportedSkinSize(
+                        image.getWidth(), image.getHeight())) {
                     this.texture = new DynamicTexture(image);
                     Minecraft.getMinecraft().renderEngine.loadTexture(this.location, this.texture);
                     this.valid = true;

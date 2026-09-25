@@ -3,6 +3,8 @@ package net.nmccoy.legendgear.legacy.items;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import gravestone.block.BlockGSCandle;
+import gravestone.block.BlockGSSkullCandle;
 import net.minecraft.block.Block;
 import net.minecraft.client.renderer.texture.IIconRegister;
 import net.minecraft.creativetab.CreativeTabs;
@@ -14,7 +16,9 @@ import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.init.Blocks;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
+import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.world.World;
+import gravestone.core.GSBlock;
 import net.minecraftforge.event.entity.player.EntityInteractEvent;
 import net.nmccoy.legendgear.legacy.LegendGear;
 
@@ -42,6 +46,12 @@ public class ItemMagicPowder extends Item {
     }
 
     @Override
+    public String getItemStackDisplayName(ItemStack stack) {
+        // Crystal Bow uses MoreBows' rare (aqua) name colour.
+        return EnumChatFormatting.AQUA + super.getItemStackDisplayName(stack);
+    }
+
+    @Override
     public boolean onItemUse(ItemStack item, EntityPlayer player, World world, int x, int y, int z, int side, float hitX, float hitY, float hitZ) {
         boolean success = false;
         Block block = world.getBlock(x, y, z);
@@ -51,6 +61,21 @@ public class ItemMagicPowder extends Item {
             success = true;
             world.setBlockMetadataWithNotify(x, y, z, 0, 2);
             world.markBlockForUpdate(x, y, z);
+        }
+
+        if (block == GSBlock.candle) {
+            int newMetadata = (meta & BlockGSCandle.NIGHT_GREEN_METADATA) == 0
+                    ? BlockGSCandle.NIGHT_GREEN_METADATA : 0;
+            world.setBlockMetadataWithNotify(x, y, z, newMetadata, 2);
+            world.markBlockForUpdate(x, y, z);
+            success = true;
+        } else if (block == GSBlock.skullCandle) {
+            int newMetadata = BlockGSSkullCandle.isNightGreenMetadata(meta)
+                    ? BlockGSSkullCandle.removeNightGreenMetadata(meta)
+                    : BlockGSSkullCandle.makeNightGreenMetadata(meta);
+            world.setBlockMetadataWithNotify(x, y, z, newMetadata, 2);
+            world.markBlockForUpdate(x, y, z);
+            success = true;
         }
 
         if (block == Blocks.pumpkin) {

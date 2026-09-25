@@ -21,6 +21,7 @@ import it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap;
 import it.unimi.dsi.fastutil.objects.ObjectIterator;
 import java.util.Random;
 import com.voidsrift.riftflux.ModConfig;
+import com.voidsrift.riftflux.ferrets.EntityFerret;
 import com.voidsrift.riftflux.util.ConfigResolver;
 import com.voidsrift.riftflux.net.sync.EntitySyncHelper;
 import com.voidsrift.riftflux.pets.PetRosterService;
@@ -42,6 +43,7 @@ public class EntityBison extends EntityFamiliar {
     private static final int EJECT_NO_REMOUNT_TICKS = 40;
     private static final float DRIVER_FORWARD_OFFSET = 1.5f;
     private static final float DRIVER_UP_OFFSET = 0.75f;
+    private static final float FERRET_SEAT_Y_OFFSET = 0.5f;
     private static final float[][] SEAT_OFFSETS = new float[][]{
             {-0.6f, 0.1875f, -0.8f},
             {0.6f, 0.1875f, -0.8f},
@@ -455,6 +457,13 @@ public class EntityBison extends EntityFamiliar {
             xOffset = offset[0];
             yOffset = offset[1];
             zOffset = offset[2];
+        }
+        // Ferrets are small enough to end up inside Appa's body at the normal
+        // mob-seat height. Raise only ferrets by half a block so they remain
+        // targetable for the crouch-right-click dismount interaction without
+        // floating a full block above Appa's back.
+        if (passenger instanceof EntityFerret) {
+            yOffset += FERRET_SEAT_Y_OFFSET;
         }
         float yawRad = (float) Math.toRadians(this.rotationYaw);
         float sin = MathHelper.sin(yawRad);

@@ -161,6 +161,7 @@ item.Skull.name=Necromancer Skull
 
 item.forestAxe.name=Beastmaster Axe
 item.dagger.name=Rogue Dagger
+item.rogueBash.name=Rogue Bash
 
 item.elmBow.name=Archer Ultrabow
 item.claymore.name=Claymore
@@ -249,12 +250,8 @@ tooltip.rpginventory.set.beastmaster.1=3-piece set: Beastmaster Axe can charm an
 tooltip.rpginventory.set.rogue.1=3-piece set: dagger attacks poison targets and deal bonus damage
 
 # shield bonuses
-tooltip.rpginventory.shield.blocking=Innate protection; 1 in %s chance to block all damage
-tooltip.rpginventory.shield.innateClassProtection=Innately reduces incoming damage by 60% while equipped
-tooltip.rpginventory.shield.wood.1=Innately reduces incoming damage by 30%
-tooltip.rpginventory.shield.iron.1=Innately reduces incoming damage by 40%
-tooltip.rpginventory.shield.gold.1=Innately reduces incoming damage by 60%
-tooltip.rpginventory.shield.diamond.1=Innately reduces incoming damage by 80%
+tooltip.rpginventory.shield.blocking=Block chance: %s% to block all damage
+tooltip.rpginventory.shield.innateClassProtection=Reduces %s damage by %s% while equipped in the %s slot
 tooltip.rpginventory.shield.berserker.1=Berserker set: 50% damage reduction, then -1 damage
 tooltip.rpginventory.shield.berserker.2=Upgrades hammer knockback and low-health Strength
 tooltip.rpginventory.shield.archer.1=Archer set: reduces normal damage 25%; projectiles 70%
@@ -269,6 +266,12 @@ tooltip.rpginventory.shield.necromancer.1=Necromancer set: summoned minions have
 tooltip.rpginventory.shield.paladin.1=Paladin set: Greatsword gains Smite III and heals 1 vs undead
 tooltip.rpginventory.shield.beastmaster.1=Beastmaster set: activates matching class-shield damage reduction
 tooltip.rpginventory.shield.rogue.1=Rogue set: dagger hits inflict Poison II for 3 seconds
+tooltip.rpginventory.rogue.abilities=Right-click abilities:
+tooltip.rpginventory.rogue.cooldown=Dash cooldown: %s seconds (%s ticks)
+tooltip.rpginventory.rogue.dualDaggerCost=Two-dagger dash cost: %s%% of maximum LegendGear mana and %s%% of maximum Darwin stamina
+tooltip.rpginventory.rogue.dualDaggerDamage=Sneak-right-click dual-dagger damage: %sx per dagger hit
+tooltip.rpginventory.rogue.dualDaggerLunge=With two Rogue Daggers: right-click to lunge forward and jump; sneak-right-click to attack with both daggers (backstab from behind)
+tooltip.rpginventory.rogue.bashLunge=With Rogue Dagger and Rogue Bash: right-click to lunge along the ground; contacted mobs take %s damage and are knocked away
 
 # weapon explanations
 tooltip.rpginventory.weapon.effects=Effects:
@@ -298,7 +301,7 @@ tooltip.rpginventory.weapon.forestAxe.effects.1=Tames living creatures into rost
 tooltip.rpginventory.weapon.forestAxe.effects.2=Empty pet crystals capture compatible pets
 tooltip.rpginventory.weapon.forestAxe.use=Right-click a living creature with the axe
 tooltip.rpginventory.weapon.dagger.requirement=Requires Rogue set for poison and bonus damage
-tooltip.rpginventory.weapon.dagger.effects.1=+10 daytime / +6 nighttime damage
+tooltip.rpginventory.weapon.dagger.effects.1=+6 daytime / +10 nighttime damage
 tooltip.rpginventory.weapon.dagger.effects.2=Poison I; Dagger Shield set upgrades to Poison II
 tooltip.rpginventory.weapon.dagger.use=Attack targets with the Rogue Dagger Shield
 

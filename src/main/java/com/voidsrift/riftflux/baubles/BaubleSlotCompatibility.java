@@ -43,11 +43,10 @@ public final class BaubleSlotCompatibility {
         if (target.equals(declared)) {
             return true;
         }
-        // RPGInventory's gem_* family and ordinary Baubles slots are
-        // separate families.  Never let a mapping (including an old user
-        // config entry) merge them back together.
-        if (isGemFamily(target) != isGemFamily(declared)) {
-            return false;
+        // Baubles' legacy UNIVERSAL type remains native behavior only when no
+        // explicit item mapping replaces it.
+        if ("universal".equals(declared)) {
+            return true;
         }
         ensureMappingsLoaded();
         return expandTypes(new String[]{target}).contains(declared);
@@ -62,9 +61,6 @@ public final class BaubleSlotCompatibility {
             return false;
         }
         Item item = stack.getItem();
-        if ("quiver".equals(normalize(slotType)) && item instanceof Quiver) {
-            return LegendGear.quiverAllowed;
-        }
         if (!(item instanceof IBauble)) {
             return false;
         }
@@ -72,32 +68,31 @@ public final class BaubleSlotCompatibility {
             return false;
         }
 
-        // RPGInventory accessories belong only to their dedicated gem_* slot
-        // family. Do not let generic Baubles compatibility mappings move them
-        // into the normal amulet/ring/shield/cape/etc. slots.
-        if (item instanceof rpgInventory.item.armor.ItemRpgInvArmor) {
-            String[] declaredTypes = getDeclaredTypes(stack);
-            for (String declaredType : declaredTypes) {
-                if (slotType.equals(declaredType)) {
+        String normalizedSlotType = normalize(slotType);
+        String[] configuredTypes = getConfiguredItemTypes(stack);
+        // An item-specific mapping is authoritative. Do this before native
+        // Baubles restrictions so a mapped external item can deliberately
+        // move from (for example) amulet to gem_ring/quiver. An empty
+        // mapping therefore intentionally disables the item everywhere.
+        if (configuredTypes != null) {
+            for (String configuredType : configuredTypes) {
+                if (areCompatible(normalizedSlotType, configuredType)) {
                     return true;
                 }
             }
             return false;
         }
 
-        String[] configuredTypes = getConfiguredItemTypes(stack);
-        String[] declaredTypes = configuredTypes == null
-                ? getDeclaredTypes(stack) : configuredTypes;
-        for (String declaredType : declaredTypes) {
-            if (areCompatible(slotType, declaredType)) {
-                return true;
-            }
+        // Preserve the native LegendGear quiver gate only when no explicit
+        // item mapping replaces it.
+        if ("quiver".equals(normalizedSlotType) && item instanceof Quiver) {
+            return LegendGear.quiverAllowed;
         }
-        if (configuredTypes != null) {
-            for (String configuredType : configuredTypes) {
-                if (areCompatible(slotType, configuredType)) {
-                    return true;
-                }
+
+        String[] declaredTypes = getDeclaredTypes(stack);
+        for (String declaredType : declaredTypes) {
+            if (areCompatible(normalizedSlotType, declaredType)) {
+                return true;
             }
         }
         return false;
@@ -109,8 +104,8 @@ public final class BaubleSlotCompatibility {
      */
     public static String[] getCompatibleTypes(ItemStack stack, String[] declaredTypes) {
         LinkedHashSet<String> types = new LinkedHashSet<String>();
-        addTypes(types, declaredTypes);
-        addTypes(types, getConfiguredItemTypes(stack));
+        String[] configuredTypes = getConfiguredItemTypes(stack);
+        addTypes(types, configuredTypes == null ? declaredTypes : configuredTypes);
         return expandTypes(types.toArray(new String[types.size()])).toArray(
                 new String[types.size()]
         );
@@ -139,8 +134,7 @@ public final class BaubleSlotCompatibility {
         if (stack == null || stack.getItem() == null) {
             return null;
         }
-        String itemId = String.valueOf(Item.itemRegistry.getNameForObject(stack.getItem()));
-        return BaublesCompat.getConfiguredTypes(itemId);
+        return BaublesCompat.getConfiguredTypes(stack);
     }
 
     private static Set<String> expandTypes(String[] types) {
@@ -157,9 +151,6 @@ public final class BaubleSlotCompatibility {
                     continue;
                 }
                 for (String alias : aliases) {
-                    if (isGemFamily(type) != isGemFamily(alias)) {
-                        continue;
-                    }
                     if (expanded.add(alias)) {
                         changed = true;
                     }
@@ -183,10 +174,6 @@ public final class BaubleSlotCompatibility {
 
     private static String normalize(String value) {
         return value == null ? "" : value.trim().toLowerCase(Locale.ROOT);
-    }
-
-    private static boolean isGemFamily(String type) {
-        return type != null && type.startsWith("gem_");
     }
 
     private static synchronized void ensureMappingsLoaded() {

@@ -126,6 +126,18 @@ public final class PetKnockdownTimeout {
         return remaining <= 0L ? 0 : clampRemainingTicks(remaining);
     }
 
+    /**
+     * Returns the server timer deadline for roster synchronization, or
+     * {@link Long#MIN_VALUE} when no revive timer is active.
+     */
+    public static long getDeadline(EntityLivingBase entity) {
+        if (entity == null || entity.worldObj == null || entity.worldObj.isRemote) {
+            return Long.MIN_VALUE;
+        }
+        NBTTagCompound data = entity.getEntityData();
+        return data.getBoolean(NBT_ACTIVE) ? data.getLong(NBT_DEADLINE) : Long.MIN_VALUE;
+    }
+
     public static void refresh(EntityLivingBase entity) {
         if (entity == null || entity.worldObj == null || entity.worldObj.isRemote || !PetKnockdown.isKnockedDown(entity)) {
             return;

@@ -24,6 +24,7 @@
  */
 package net.nmccoy.legendgear.entity;
 
+import com.voidsrift.riftflux.vortex.item.StarmetalStarHelper;
 import cpw.mods.fml.common.registry.IEntityAdditionalSpawnData;
 import io.netty.buffer.ByteBuf;
 import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
@@ -61,6 +62,8 @@ implements IEntityAdditionalSpawnData {
     public static int DWINDLE_TIME = 440;
     public List<ItemStack> contents;
     private final IntOpenHashSet hitEntityIds;
+    private boolean riftFluxStarmetal;
+    private boolean riftFluxStarShower;
 
     public EntityFallingStar(World par1World) {
         super(par1World);
@@ -73,17 +76,47 @@ implements IEntityAdditionalSpawnData {
         this.hitEntityIds = new IntOpenHashSet();
     }
 
+    /** Only landed stars should be selectable for right-click interactions. */
+    @Override
+    public boolean canBeCollidedWith() {
+        return this.impact && !this.isDead;
+    }
+
     public void addItem(ItemStack stack) {
         if (stack != null) {
             this.contents.add(stack);
         }
     }
 
+    public boolean isRiftFluxStarmetal() {
+        return this.riftFluxStarmetal;
+    }
+
+    public void markRiftFluxStarmetal() {
+        this.riftFluxStarmetal = true;
+    }
+
+    /** Marks this as a quiet, Stardust-only star spawned by RiftFlux's starshower event. */
+    public void markRiftFluxStarShower() {
+        this.riftFluxStarShower = true;
+        this.special = true;
+        this.contents.clear();
+    }
+
+    public boolean isRiftFluxStarShower() {
+        return this.riftFluxStarShower;
+    }
+
     public void onCollideWithPlayer(EntityPlayer par1EntityPlayer) {
         if (!this.impact) {
             return;
         }
-        ItemStack prize = this.special ? new ItemStack((Item)LegendGear2.starDust, 1, 0) : new ItemStack((Item)LegendGear2.starDust, 1, 1);
+        ItemStack prize = this.riftFluxStarShower ? null : StarmetalStarHelper.getPickupStack(this);
+        if (prize == null) {
+            prize = this.special
+                    ? new ItemStack((Item)LegendGear2.starDust, 1, 0)
+                    : new ItemStack((Item)LegendGear2.starDust, 1, 1);
+        }
         if (!this.worldObj.isRemote && par1EntityPlayer.inventory.addItemStackToInventory(prize)) {
             int var2;
             this.playSound("random.pop", 0.2f, ((this.rand.nextFloat() - this.rand.nextFloat()) * 0.7f + 1.0f) * 2.0f);
@@ -131,7 +164,7 @@ implements IEntityAdditionalSpawnData {
         if (!this.worldObj.isRemote && !this.impact) {
             this.damageEntitiesAlongPath(prevX, prevY, prevZ);
         }
-        if (this.ticksExisted == 2 && !this.worldObj.isRemote && !this.impact) {
+        if (this.ticksExisted == 2 && !this.worldObj.isRemote && !this.impact && !this.riftFluxStarShower) {
             this.worldObj.playSoundAtEntity((Entity)this, "legendgear:starfall", 100.0f, 1.0f);
         }
         if (this.worldObj.isAABBInMaterial(axisalignedbb = AxisAlignedBB.getBoundingBox((double)this.boundingBox.minX, (double)(this.boundingBox.minY - 0.5), (double)this.boundingBox.minZ, (double)this.boundingBox.maxX, (double)this.boundingBox.minY, (double)this.boundingBox.maxZ), Material.water)) {
@@ -151,7 +184,7 @@ implements IEntityAdditionalSpawnData {
             if (!this.worldObj.isRemote) {
                 if (!this.special) {
                     this.worldObj.createExplosion((Entity)this, this.posX, this.posY, this.posZ, 5.0f, false);
-                } else {
+                } else if (!this.riftFluxStarShower) {
                     this.worldObj.playSoundAtEntity((Entity)this, "legendgear:starAppear", 1.0f, 1.0f);
                     this.worldObj.createExplosion((Entity)this, this.posX, this.posY, this.posZ, 0.5f, false);
                 }
@@ -184,7 +217,10 @@ implements IEntityAdditionalSpawnData {
         if (this.impact && --this.dwindle_timer <= 0) {
             if (!this.worldObj.isRemote) {
                 int var2;
-                if (!this.special) {
+                ItemStack starmetalDrop = this.riftFluxStarShower ? null : StarmetalStarHelper.getPickupStack(this);
+                if (starmetalDrop != null) {
+                    this.entityDropItem(starmetalDrop, 0.0f);
+                } else if (!this.special) {
                     this.dropItem(LegendGear2.starDust, 1);
                 }
                 for (int xp = 5; xp > 0; xp -= var2) {
@@ -270,6 +306,8 @@ implements IEntityAdditionalSpawnData {
         this.impact = var1.getBoolean("impact");
         this.dwindle_timer = var1.getInteger("dwindle");
         this.special = var1.getBoolean("special");
+        this.riftFluxStarmetal = var1.getBoolean("riftfluxStarmetal");
+        this.riftFluxStarShower = var1.getBoolean("riftfluxStarShower");
         NBTTagList items = var1.getTagList("items", 10);
         for (int i = 0; i < items.tagCount(); ++i) {
             this.contents.add(ItemStack.loadItemStackFromNBT((NBTTagCompound)items.getCompoundTagAt(i)));
@@ -280,6 +318,8 @@ implements IEntityAdditionalSpawnData {
         var1.setBoolean("impact", this.impact);
         var1.setInteger("dwindle", this.dwindle_timer);
         var1.setBoolean("special", this.special);
+        var1.setBoolean("riftfluxStarmetal", this.riftFluxStarmetal);
+        var1.setBoolean("riftfluxStarShower", this.riftFluxStarShower);
         NBTTagList list = new NBTTagList();
         for (int i = 0; i < this.contents.size(); ++i) {
             ItemStack stack = this.contents.get(i);
@@ -294,11 +334,13 @@ implements IEntityAdditionalSpawnData {
         buffer.writeBoolean(this.impact);
         buffer.writeInt(this.dwindle_timer);
         buffer.writeBoolean(this.special);
+        buffer.writeBoolean(this.riftFluxStarShower);
     }
 
     public void readSpawnData(ByteBuf buffer) {
         this.impact = buffer.readBoolean();
         this.dwindle_timer = buffer.readInt();
         this.special = buffer.readBoolean();
+        this.riftFluxStarShower = buffer.readBoolean();
     }
 }

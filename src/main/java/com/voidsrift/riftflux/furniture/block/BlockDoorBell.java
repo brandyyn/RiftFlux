@@ -42,12 +42,14 @@ public class BlockDoorBell extends Block {
 
     @Override
     public int getRenderBlockPass() {
-        return 1;
+        // Doorbell textures are opaque. Keep its layered geometry in the solid
+        // pass so the button and backing keep stable depth ordering.
+        return 0;
     }
 
     @Override
     public boolean canRenderInPass(int pass) {
-        return pass == 1;
+        return pass == 0;
     }
 
     @Override

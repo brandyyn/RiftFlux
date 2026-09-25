@@ -42,12 +42,12 @@ public final class Recipes {
 	
 	private static void registerRecipeSorter() {
 		
-		RecipeSorter.register("betterstorage:drinkinghelmetrecipe", DrinkingHelmetRecipe.class, Category.SHAPED,    "");
-		RecipeSorter.register("betterstorage:keyrecipe",            KeyRecipe.class,            Category.SHAPED,    "");
-		RecipeSorter.register("betterstorage:lockrecipe",           LockRecipe.class,           Category.SHAPED,    "");
+		RecipeSorter.register("riftflux:betterstorage_drinkinghelmetrecipe", DrinkingHelmetRecipe.class, Category.SHAPED,    "");
+		RecipeSorter.register("riftflux:betterstorage_keyrecipe",            KeyRecipe.class,            Category.SHAPED,    "");
+		RecipeSorter.register("riftflux:betterstorage_lockrecipe",           LockRecipe.class,           Category.SHAPED,    "");
 		
-		RecipeSorter.register("betterstorage:dyerecipe",       DyeRecipe.class,       Category.SHAPELESS, "");
-		RecipeSorter.register("betterstorage:lockcolorrecipe", LockColorRecipe.class, Category.SHAPELESS, "");
+		RecipeSorter.register("riftflux:betterstorage_dyerecipe",       DyeRecipe.class,       Category.SHAPELESS, "");
+		RecipeSorter.register("riftflux:betterstorage_lockcolorrecipe", LockColorRecipe.class, Category.SHAPELESS, "");
 		
 	}
 	

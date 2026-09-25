@@ -71,12 +71,14 @@ public class BlockFurnitureWindowDecoration extends Block {
 
     @Override
     public int getRenderBlockPass() {
-        return 1;
+        // Window decoration textures are opaque. Solid-pass depth writes keep
+        // frame, slat, and curtain layers stable from every camera angle.
+        return 0;
     }
 
     @Override
     public boolean canRenderInPass(int pass) {
-        return pass == 1;
+        return pass == 0;
     }
 
     @Override

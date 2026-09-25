@@ -14,11 +14,14 @@ import java.util.concurrent.atomic.AtomicInteger;
  *
  * <p>Keeping one pool prevents pathfinding and decision planners from creating
  * independent worker fleets that can oversubscribe the server machine. All
- * callers still enforce their own per-kind and per-dimension admission budgets.</p>
+ * callers still enforce their small per-kind/per-dimension fairness limits, while
+ * the shared coordinator owns the weighted snapshot and completion budgets.</p>
  */
 final class AsyncOptimizationExecutor {
     private static volatile ThreadPoolExecutor executor;
     private static int completionApplicationsThisTick;
+    private static long snapshotUnitsThisTick;
+    private static long resultDeadlineNanos;
 
     private AsyncOptimizationExecutor() {
     }
@@ -68,13 +71,51 @@ final class AsyncOptimizationExecutor {
             executor = null;
         }
         completionApplicationsThisTick = 0;
+        snapshotUnitsThisTick = 0L;
+        resultDeadlineNanos = 0L;
     }
 
     static synchronized void beginServerTick() {
         completionApplicationsThisTick = 0;
+        snapshotUnitsThisTick = 0L;
+        resultDeadlineNanos = 0L;
+    }
+
+    static synchronized boolean tryClaimSnapshot(long units) {
+        long requested = Math.max(1L, units);
+        long budget = Math.max(1L, ModConfig.asyncOptimizationMaxSnapshotUnitsPerTick);
+        if (requested > budget - snapshotUnitsThisTick) {
+            return false;
+        }
+        snapshotUnitsThisTick += requested;
+        return true;
+    }
+
+    static synchronized void releaseSnapshot(long units) {
+        snapshotUnitsThisTick = Math.max(0L, snapshotUnitsThisTick - Math.max(1L, units));
+    }
+
+    static synchronized void beginResultDrain() {
+        resultDeadlineNanos = System.nanoTime()
+                + TimeUnit.MILLISECONDS.toNanos(Math.max(1, ModConfig.asyncOptimizationMaxResultMillisecondsPerTick));
+    }
+
+    static synchronized boolean resultBudgetOpen() {
+        if (resultDeadlineNanos == 0L) {
+            beginResultDrain();
+        }
+        return completionApplicationsThisTick
+                < Math.max(1, ModConfig.asyncOptimizationMaxResultApplicationsPerTick)
+                && System.nanoTime() < resultDeadlineNanos;
     }
 
     static synchronized boolean tryClaimCompletion() {
+        if (resultDeadlineNanos == 0L) {
+            beginResultDrain();
+        }
+        if (System.nanoTime() >= resultDeadlineNanos) {
+            return false;
+        }
         if (completionApplicationsThisTick
                 >= Math.max(1, ModConfig.asyncOptimizationMaxResultApplicationsPerTick)) {
             return false;

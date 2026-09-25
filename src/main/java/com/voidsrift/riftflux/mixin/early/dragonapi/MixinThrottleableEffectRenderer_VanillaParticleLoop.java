@@ -2,32 +2,126 @@ package com.voidsrift.riftflux.mixin.early.dragonapi;
 
 import com.voidsrift.riftflux.ModConfig;
 import com.voidsrift.riftflux.mixin.accessor.MinecraftAccessor;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Iterator;
+import java.util.List;
+import java.util.NoSuchElementException;
+import java.util.RandomAccess;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.particle.EntityFX;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Pseudo;
+import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+import org.spongepowered.asm.mixin.injection.Redirect;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /** Keeps DragonAPI's custom renderer inside Minecraft's render distance without the duplicate frustum test. */
 @Pseudo
 @Mixin(targets = "Reika.DragonAPI.Extras.ThrottleableEffectRenderer", remap = false)
 public abstract class MixinThrottleableEffectRenderer_VanillaParticleLoop {
 
-    @Inject(method = "isParticleVisible", at = @At("HEAD"), cancellable = true, require = 0)
-    private static void riftflux$filterDragonAPIParticleVisibility(
-            EntityFX particle,
-            CallbackInfoReturnable<Boolean> cir
+    @Shadow(remap = false)
+    public static boolean isParticleVisible(EntityFX particle) {
+        throw new AssertionError();
+    }
+
+    @Unique
+    private static float riftflux$particleRenderPartialTicks;
+
+    @Unique
+    private static double riftflux$particleRenderDistanceSquared;
+
+    @Unique
+    private static boolean riftflux$limitParticleRenderDistance;
+
+    @Unique
+    private static boolean riftflux$particleRenderContextCached;
+
+    @Inject(method = "doRenderParticles", at = @At("HEAD"), require = 0)
+    private void riftflux$cacheParticleRenderContext(
+            net.minecraft.entity.Entity camera,
+            float partialTicks,
+            CallbackInfo ci
     ) {
-        if (ModConfig.limitDragonAPIParticleRenderDistance && particle != null) {
-            Minecraft client = Minecraft.getMinecraft();
-            if (client.gameSettings != null) {
-                // DragonAPI writes these camera coordinates from the Entity passed to its
-                // renderParticles call immediately before this visibility check. That is the
-                // camera actually used by the particle pass, including freecam/custom cameras.
-                float partialTicks = ((MinecraftAccessor) (Object) client)
-                        .riftflux$getTimer().renderPartialTicks;
+        riftflux$particleRenderContextCached = false;
+        if (!ModConfig.optimizeDragonAPIParticleRenderLoop) {
+            return;
+        }
+
+        riftflux$particleRenderPartialTicks = partialTicks;
+        Minecraft client = Minecraft.getMinecraft();
+        riftflux$limitParticleRenderDistance = ModConfig.limitDragonAPIParticleRenderDistance
+                && client.gameSettings != null;
+        if (!riftflux$limitParticleRenderDistance) {
+            riftflux$particleRenderDistanceSquared = Double.POSITIVE_INFINITY;
+            riftflux$particleRenderContextCached = true;
+            return;
+        }
+
+        double renderDistance = Math.max(1, client.gameSettings.renderDistanceChunks) * 16.0D;
+        riftflux$particleRenderDistanceSquared = renderDistance * renderDistance;
+        riftflux$particleRenderContextCached = true;
+    }
+
+    @Redirect(
+            method = "doRenderParticles",
+            at = @At(
+                    value = "INVOKE",
+                    target = "Ljava/util/Collection;iterator()Ljava/util/Iterator;"
+            ),
+            require = 0
+    )
+    private Iterator<EntityFX> riftflux$iterateParticleList(Collection<EntityFX> particles) {
+        if (ModConfig.optimizeDragonAPIParticleRenderLoop
+                && particles instanceof List
+                && particles instanceof RandomAccess) {
+            return new RiftFluxParticleIterator((List<EntityFX>) particles);
+        }
+        if (ModConfig.optimizeDragonAPIParticleRenderLoop) {
+            return new ArrayList<EntityFX>(particles).iterator();
+        }
+        return particles.iterator();
+    }
+
+    @Redirect(
+            method = "doRenderParticles",
+            at = @At(
+                    value = "INVOKE",
+                    target = "LReika/DragonAPI/Extras/ThrottleableEffectRenderer;isParticleVisible(Lnet/minecraft/client/particle/EntityFX;)Z"
+            ),
+            require = 0
+    )
+    private static boolean riftflux$filterDragonAPIParticleVisibility(EntityFX particle) {
+        if (particle != null) {
+            float partialTicks;
+            double renderDistanceSq;
+            boolean limitDistance;
+            if (ModConfig.optimizeDragonAPIParticleRenderLoop && riftflux$particleRenderContextCached) {
+                // The renderer writes the interpolated camera coordinates before this pass.
+                // Reuse the pass values instead of fetching and recalculating them per particle.
+                partialTicks = riftflux$particleRenderPartialTicks;
+                renderDistanceSq = riftflux$particleRenderDistanceSquared;
+                limitDistance = riftflux$limitParticleRenderDistance;
+            } else {
+                Minecraft client = Minecraft.getMinecraft();
+                limitDistance = ModConfig.limitDragonAPIParticleRenderDistance
+                        && client.gameSettings != null;
+                if (limitDistance) {
+                    partialTicks = ((MinecraftAccessor) (Object) client)
+                            .riftflux$getTimer().renderPartialTicks;
+                    double renderDistance = Math.max(1, client.gameSettings.renderDistanceChunks) * 16.0D;
+                    renderDistanceSq = renderDistance * renderDistance;
+                } else {
+                    partialTicks = 0.0F;
+                    renderDistanceSq = Double.POSITIVE_INFINITY;
+                }
+            }
+
+            if (limitDistance) {
                 double particleX = particle.prevPosX
                         + (particle.posX - particle.prevPosX) * (double) partialTicks;
                 double particleY = particle.prevPosY
@@ -37,17 +131,48 @@ public abstract class MixinThrottleableEffectRenderer_VanillaParticleLoop {
                 double dx = particleX - EntityFX.interpPosX;
                 double dy = particleY - EntityFX.interpPosY;
                 double dz = particleZ - EntityFX.interpPosZ;
-                double renderDistance = Math.max(1, client.gameSettings.renderDistanceChunks) * 16.0D;
-                double renderDistanceSq = renderDistance * renderDistance;
                 if (dx * dx + dy * dy + dz * dz >= renderDistanceSq) {
-                    cir.setReturnValue(Boolean.FALSE);
-                    return;
+                    return false;
                 }
             }
         }
 
         if (ModConfig.optimizeDragonAPIParticleRenderFastPaths) {
-            cir.setReturnValue(Boolean.TRUE);
+            return true;
+        }
+        return isParticleVisible(particle);
+    }
+
+    @Unique
+    private static final class RiftFluxParticleIterator implements Iterator<EntityFX> {
+        private final List<EntityFX> particles;
+        private final int initialSize;
+        private int index;
+
+        private RiftFluxParticleIterator(List<EntityFX> particles) {
+            this.particles = particles;
+            this.initialSize = particles.size();
+        }
+
+        @Override
+        public boolean hasNext() {
+            return this.index < this.initialSize;
+        }
+
+        @Override
+        public EntityFX next() {
+            if (!this.hasNext()) {
+                throw new NoSuchElementException();
+            }
+
+            int currentIndex = this.index++;
+            try {
+                return this.particles.get(currentIndex);
+            } catch (IndexOutOfBoundsException ignored) {
+                // A concurrent removal can shrink the list after hasNext(). Treat this
+                // frame's missing slot as empty; structural changes appear next frame.
+                return null;
+            }
         }
     }
 }

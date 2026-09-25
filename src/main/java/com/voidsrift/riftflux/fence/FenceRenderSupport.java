@@ -6,10 +6,9 @@ import net.minecraft.init.Blocks;
 import net.minecraft.util.IIcon;
 import net.minecraft.world.IBlockAccess;
 
+import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
+import it.unimi.dsi.fastutil.objects.Reference2ObjectOpenHashMap;
 import java.util.Locale;
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ConcurrentMap;
 
 public final class FenceRenderSupport {
     private static final String ETF_WOOD_FENCE = "ganymedes01.etfuturum.blocks.BlockWoodFence";
@@ -24,9 +23,11 @@ public final class FenceRenderSupport {
     private static final String NETHERLICIOUS_FUNGI_LOGS_2 = "DelirusCrux.Netherlicious.Common.Blocks.FungiLogs2";
     private static final String FORESTRY_ARB_FENCE = "forestry.arboriculture.blocks.BlockArbFence";
 
-    private static final ConcurrentMap<Block, FenceStyle> STYLE_CACHE =
-            new ConcurrentHashMap<Block, FenceStyle>();
-    private static final Map<String, Block> BLOCK_CACHE = new ConcurrentHashMap<String, Block>();
+    private static final Object CACHE_LOCK = new Object();
+    private static volatile Reference2ObjectOpenHashMap<Block, FenceStyle> STYLE_CACHE =
+            new Reference2ObjectOpenHashMap<Block, FenceStyle>();
+    private static volatile Object2ObjectOpenHashMap<String, Block> BLOCK_CACHE =
+            new Object2ObjectOpenHashMap<String, Block>();
     private static final ThreadLocal<FenceRenderTextures> TEXTURE_RESULT = new ThreadLocal<FenceRenderTextures>() {
         @Override
         protected FenceRenderTextures initialValue() {
@@ -183,15 +184,26 @@ public final class FenceRenderSupport {
             return null;
         }
 
-        FenceStyle cached = STYLE_CACHE.get(block);
+        Reference2ObjectOpenHashMap<Block, FenceStyle> currentCache = STYLE_CACHE;
+        FenceStyle cached = currentCache.get(block);
         if (cached != null) {
             return cached == FenceStyle.UNSUPPORTED ? null : cached;
         }
 
         FenceStyle resolved = resolveStyle(block);
         FenceStyle stored = resolved == null ? FenceStyle.UNSUPPORTED : resolved;
-        FenceStyle raced = STYLE_CACHE.putIfAbsent(block, stored);
-        FenceStyle result = raced == null ? stored : raced;
+        synchronized (CACHE_LOCK) {
+            currentCache = STYLE_CACHE;
+            cached = currentCache.get(block);
+            if (cached != null) {
+                return cached == FenceStyle.UNSUPPORTED ? null : cached;
+            }
+            Reference2ObjectOpenHashMap<Block, FenceStyle> updatedCache =
+                    new Reference2ObjectOpenHashMap<Block, FenceStyle>(currentCache);
+            updatedCache.put(block, stored);
+            STYLE_CACHE = updatedCache;
+        }
+        FenceStyle result = stored;
         return result == FenceStyle.UNSUPPORTED ? null : result;
     }
 
@@ -261,33 +273,36 @@ public final class FenceRenderSupport {
 
     private static Block findFirstBlockByClassName(String className) {
         String cacheKey = className + "#*";
-        Block cached = BLOCK_CACHE.get(cacheKey);
+        Object2ObjectOpenHashMap<String, Block> currentCache = BLOCK_CACHE;
+        Block cached = currentCache.get(cacheKey);
         if (cached != null) {
             return cached == Blocks.air ? null : cached;
         }
 
+        Block resolved = null;
         for (Object obj : Block.blockRegistry) {
             if (!(obj instanceof Block)) {
                 continue;
             }
             Block block = (Block) obj;
             if (className.equals(block.getClass().getName())) {
-                Block raced = BLOCK_CACHE.putIfAbsent(cacheKey, block);
-                return raced == null ? block : raced;
+                resolved = block;
+                break;
             }
         }
 
-        BLOCK_CACHE.putIfAbsent(cacheKey, Blocks.air);
-        return null;
+        return publishBlockResult(cacheKey, resolved);
     }
 
     private static Block findBlockByClassAndName(String className, String normalizedName) {
         String cacheKey = className + "#" + normalizedName;
-        Block cached = BLOCK_CACHE.get(cacheKey);
+        Object2ObjectOpenHashMap<String, Block> currentCache = BLOCK_CACHE;
+        Block cached = currentCache.get(cacheKey);
         if (cached != null) {
             return cached == Blocks.air ? null : cached;
         }
 
+        Block resolved = null;
         for (Object obj : Block.blockRegistry) {
             if (!(obj instanceof Block)) {
                 continue;
@@ -299,12 +314,27 @@ public final class FenceRenderSupport {
             if (!normalizedName.equals(normalizeName(block.getUnlocalizedName()))) {
                 continue;
             }
-            Block raced = BLOCK_CACHE.putIfAbsent(cacheKey, block);
-            return raced == null ? block : raced;
+            resolved = block;
+            break;
         }
 
-        BLOCK_CACHE.putIfAbsent(cacheKey, Blocks.air);
-        return null;
+        return publishBlockResult(cacheKey, resolved);
+    }
+
+    private static Block publishBlockResult(String cacheKey, Block resolved) {
+        Block stored = resolved == null ? Blocks.air : resolved;
+        synchronized (CACHE_LOCK) {
+            Object2ObjectOpenHashMap<String, Block> currentCache = BLOCK_CACHE;
+            Block cached = currentCache.get(cacheKey);
+            if (cached != null) {
+                return cached == Blocks.air ? null : cached;
+            }
+            Object2ObjectOpenHashMap<String, Block> updatedCache =
+                    new Object2ObjectOpenHashMap<String, Block>(currentCache);
+            updatedCache.put(cacheKey, stored);
+            BLOCK_CACHE = updatedCache;
+        }
+        return resolved;
     }
 
     private static IIcon getBlockIcon(Block block, int side, int metadata, IIcon fallback) {

@@ -343,8 +343,13 @@ public class BlockGSMemorial extends BlockContainer {
             tileEntity.setHangedVillagerProfession(itemStack.stackTagCompound.getInteger("HangedVillagerProfession"));
          }
 
-         placeWalls(world, x, y, z);
       }
+
+      // The helper footprint is required even for a default/creative memorial
+      // stack without an NBT tag.  Without this call, vegetation in the 3x3
+      // base remains untouched and the cross can be walked through from the
+      // side.
+      placeWalls(world, x, y, z);
 
    }
 
@@ -483,7 +488,8 @@ public class BlockGSMemorial extends BlockContainer {
                   int newX = x + shiftX;
                   int newY = y + shiftY;
                   int newZ = z + shiftZ;
-                  if (world.getBlock(newX, newY, newZ) == Blocks.air) {
+                  Block existing = world.getBlock(newX, newY, newZ);
+                  if (existing == Blocks.air || existing.isReplaceable(world, newX, newY, newZ)) {
                      world.setBlock(newX, newY, newZ, GSBlock.invisibleWall);
                   }
                }

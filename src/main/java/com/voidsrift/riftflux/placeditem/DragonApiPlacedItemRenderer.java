@@ -1,15 +1,18 @@
 package com.voidsrift.riftflux.placeditem;
 
+import com.voidsrift.riftflux.client.GlTextureStateCompat;
 import Reika.DragonAPI.Interfaces.Item.IndexedItemSprites;
 import Reika.DragonAPI.Interfaces.Item.MultisheetItem;
 import Reika.DragonAPI.Auxiliary.ReikaSpriteSheets;
 import Reika.DragonAPI.Libraries.IO.ReikaTextureHelper;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.OpenGlHelper;
 import net.minecraft.client.renderer.ItemRenderer;
 import net.minecraft.client.renderer.Tessellator;
 import net.minecraft.item.ItemStack;
 import net.minecraftforge.client.IItemRenderer;
 import org.lwjgl.opengl.GL11;
+import org.lwjgl.opengl.GL13;
 
 public final class DragonApiPlacedItemRenderer {
     private DragonApiPlacedItemRenderer() {
@@ -32,17 +35,37 @@ public final class DragonApiPlacedItemRenderer {
         String texture = item instanceof MultisheetItem
                 ? ((MultisheetItem) item).getSpritesheet(stack)
                 : item.getTexture(stack);
-        ReikaTextureHelper.bindTexture(item.getTextureReferenceClass(), texture);
-        GL11.glPushMatrix();
+        int previousActiveTexture = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
+        int previousClientActiveTexture = GL11.glGetInteger(GL13.GL_CLIENT_ACTIVE_TEXTURE);
+        int previousActiveTextureBinding = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+        int previousMatrixMode = GL11.glGetInteger(GL11.GL_MATRIX_MODE);
+        GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
+        GlTextureStateCompat.activate(OpenGlHelper.defaultTexUnit);
+        GlTextureStateCompat.activateClient(OpenGlHelper.defaultTexUnit);
+        int previousDefaultTexture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+        GL11.glMatrixMode(GL11.GL_MODELVIEW);
         try {
-            GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
-            if (VanillaToolRenderContext.isPlacedItem()) {
-                renderPlacedItem(stack, minU, maxU, minV, maxV);
-            } else {
-                renderGravestoneItem(stack, minU, maxU, minV, maxV);
+            ReikaTextureHelper.bindTexture(item.getTextureReferenceClass(), texture);
+            GL11.glPushMatrix();
+            try {
+                GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
+                if (VanillaToolRenderContext.isPlacedItem()) {
+                    renderPlacedItem(stack, minU, maxU, minV, maxV);
+                } else {
+                    renderGravestoneItem(stack, minU, maxU, minV, maxV);
+                }
+            } finally {
+                GL11.glMatrixMode(GL11.GL_MODELVIEW);
+                GL11.glPopMatrix();
             }
         } finally {
-            GL11.glPopMatrix();
+            GL11.glPopAttrib();
+            GlTextureStateCompat.activate(OpenGlHelper.defaultTexUnit);
+            GlTextureStateCompat.restore(previousDefaultTexture);
+            GlTextureStateCompat.activate(previousActiveTexture);
+            GlTextureStateCompat.restore(previousActiveTextureBinding);
+            GlTextureStateCompat.activateClient(previousClientActiveTexture);
+            GL11.glMatrixMode(previousMatrixMode);
         }
         return true;
     }

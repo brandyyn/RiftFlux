@@ -10,12 +10,11 @@ import net.mcft.copy.betterstorage.misc.Constants;
 import net.mcft.copy.betterstorage.misc.EquipmentSlot;
 import net.mcft.copy.betterstorage.misc.Resources;
 import net.mcft.copy.betterstorage.misc.SmallPotionEffect;
-import net.mcft.copy.betterstorage.misc.handlers.KeyBindingHandler;
 import net.mcft.copy.betterstorage.utils.LanguageUtils;
 import net.mcft.copy.betterstorage.utils.StackUtils;
+import com.voidsrift.riftflux.vortex.client.ArmourSetAbilityKeyHandler;
 import net.minecraft.client.model.ModelBiped;
 import net.minecraft.client.renderer.texture.IIconRegister;
-import net.minecraft.client.settings.GameSettings;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.player.EntityPlayer;
@@ -82,7 +81,7 @@ public class ItemDrinkingHelmet extends ItemArmorBetterStorage {
 	public void addInformation(ItemStack stack, EntityPlayer player, List list, boolean advancedTooltips) {
 		int uses = StackUtils.get(stack, 0, "uses");
 		if ((uses > 0) && (getDrinkingHelmet(player) == stack)) {
-			String str = GameSettings.getKeyDisplayString(KeyBindingHandler.drinkingHelmet.getKeyCode());
+			String str = ArmourSetAbilityKeyHandler.getKeyDisplayString();
 			LanguageUtils.translateTooltip(list, "drinkingHelmet.useHint", "%KEY%", str);
 		}
 		for (ItemStack potion : getPotions(stack)) {

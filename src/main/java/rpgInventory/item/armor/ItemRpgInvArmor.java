@@ -24,16 +24,19 @@ import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemDye;
 import net.minecraft.item.ItemStack;
+import net.minecraft.util.DamageSource;
 import net.minecraft.util.ResourceLocation;
 import net.minecraft.util.StatCollector;
 import net.minecraft.world.World;
 import baubles.api.BaubleType;
 import baubles.api.expanded.IBaubleExpanded;
+import com.voidsrift.riftflux.combat.RangedAttackHelper;
 import rpgInventory.RpgInventoryMod;
 import rpgInventory.accessory.AccessoryRegistry;
 import rpgInventory.gui.rpginv.PlayerRpgInventory;
 import rpgInventory.item.RpgInventoryTooltips;
 import rpgInventory.models.MainShield;
+import com.voidsrift.riftflux.ModConfig;
 import com.voidsrift.riftflux.rpginventory.RpgInventoryBaubleBridge;
 
 public class ItemRpgInvArmor
@@ -89,7 +92,86 @@ extends Item implements IBaubleExpanded {
     }
 
     public int getBlockChance() {
-        return 0;
+        double percent = getBlockChancePercent();
+        return percent <= 0.0D ? 0 : (int)Math.round(100.0D / percent);
+    }
+
+    /** Current full-block chance as a percentage in the inclusive range 0-100. */
+    public double getBlockChancePercent() {
+        return 0.0D;
+    }
+
+    /**
+     * Legacy/shared innate damage reduction as a percentage. Source-aware
+     * shield handling uses the melee/ranged accessors below.
+     */
+    public double getInnateDamageReductionPercent() {
+        return 0.0D;
+    }
+
+    /** Configured innate reduction against direct entity (melee) damage. */
+    public double getInnateMeleeDamageReductionPercent() {
+        return configuredMeleeDamageReduction(getInnateDamageReductionPercent());
+    }
+
+    /** Configured innate reduction against projectile (ranged) damage. */
+    public double getInnateRangedDamageReductionPercent() {
+        return configuredRangedDamageReduction(getInnateDamageReductionPercent());
+    }
+
+    /** Returns the configured reduction for this concrete incoming source. */
+    public double getInnateDamageReductionPercent(DamageSource source) {
+        if (RangedAttackHelper.isRangedDamage(source)) {
+            return getInnateRangedDamageReductionPercent();
+        }
+        if (RangedAttackHelper.isMeleeDamage(source)) {
+            return getInnateMeleeDamageReductionPercent();
+        }
+        return 0.0D;
+    }
+
+    /** Reads the shared per-item shield percentage using this item's unlocalized alias. */
+    protected final double configuredBlockChance(double fallback) {
+        String name = getUnlocalizedName();
+        if (name == null) {
+            return fallback;
+        }
+        int separator = name.lastIndexOf('.');
+        String alias = separator >= 0 ? name.substring(separator + 1) : name;
+        return ModConfig.rpgInventoryShieldBlockChance(alias, fallback);
+    }
+
+    /** Reads the shared per-item innate reduction using this item's unlocalized alias. */
+    protected final double configuredDamageReduction(double fallback) {
+        String name = getUnlocalizedName();
+        if (name == null) {
+            return fallback;
+        }
+        int separator = name.lastIndexOf('.');
+        String alias = separator >= 0 ? name.substring(separator + 1) : name;
+        return ModConfig.rpgInventoryShieldDamageReduction(alias, fallback);
+    }
+
+    /** Reads the configured melee reduction using this item's unlocalized alias. */
+    protected final double configuredMeleeDamageReduction(double fallback) {
+        String name = getUnlocalizedName();
+        if (name == null) {
+            return fallback;
+        }
+        int separator = name.lastIndexOf('.');
+        String alias = separator >= 0 ? name.substring(separator + 1) : name;
+        return ModConfig.rpgInventoryShieldMeleeDamageReduction(alias, fallback);
+    }
+
+    /** Reads the configured ranged reduction using this item's unlocalized alias. */
+    protected final double configuredRangedDamageReduction(double fallback) {
+        String name = getUnlocalizedName();
+        if (name == null) {
+            return fallback;
+        }
+        int separator = name.lastIndexOf('.');
+        String alias = separator >= 0 ? name.substring(separator + 1) : name;
+        return ModConfig.rpgInventoryShieldRangedDamageReduction(alias, fallback);
     }
 
     int[] getMaxDamageArray() {

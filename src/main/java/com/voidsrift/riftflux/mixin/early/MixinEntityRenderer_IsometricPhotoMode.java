@@ -118,18 +118,6 @@ public abstract class MixinEntityRenderer_IsometricPhotoMode {
             method = "renderWorld(FJ)V",
             at = @At(
                     value = "INVOKE",
-                    target = "Lnet/minecraft/client/particle/EffectRenderer;renderParticles(Lnet/minecraft/entity/Entity;F)V"
-            ),
-            require = 0
-    )
-    private void riftflux$renderParticlesFromPhotoCamera(EffectRenderer effectRenderer, Entity entity, float partialTicks) {
-        effectRenderer.renderParticles(this.riftflux$getPhotoViewEntity(entity), partialTicks);
-    }
-
-    @Redirect(
-            method = "renderWorld(FJ)V",
-            at = @At(
-                    value = "INVOKE",
                     target = "Lnet/minecraft/client/particle/EffectRenderer;renderLitParticles(Lnet/minecraft/entity/Entity;F)V"
             ),
             require = 0

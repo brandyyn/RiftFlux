@@ -22,4 +22,43 @@ public final class PetPreviewRenderHelper {
     public static float getNormalizedWorldScale(EntityLivingBase entity) {
         return (float)getGuiScale(entity) / (float)MAX_GUI_SCALE;
     }
+
+    /**
+     * Removes transient world-render state while a roster preview is drawn.
+     *
+     * Clear transient hurt/death timers before rendering. Keep health intact
+     * so RiftFlux's knockdown pose remains visible, and never mutate a live pet.
+     */
+    public static PreviewState beginRender(EntityLivingBase entity) {
+        return entity == null ? null : new PreviewState(entity);
+    }
+
+    public static final class PreviewState {
+        private final EntityLivingBase entity;
+        private final int hurtTime;
+        private final int maxHurtTime;
+        private final int deathTime;
+        private final int hurtResistantTime;
+
+        private PreviewState(EntityLivingBase entity) {
+            this.entity = entity;
+            this.hurtTime = entity.hurtTime;
+            this.maxHurtTime = entity.maxHurtTime;
+            this.deathTime = entity.deathTime;
+            this.hurtResistantTime = entity.hurtResistantTime;
+
+            entity.hurtTime = 0;
+            entity.maxHurtTime = 0;
+            entity.deathTime = 0;
+            entity.hurtResistantTime = 0;
+
+        }
+
+        public void restore() {
+            this.entity.hurtTime = this.hurtTime;
+            this.entity.maxHurtTime = this.maxHurtTime;
+            this.entity.deathTime = this.deathTime;
+            this.entity.hurtResistantTime = this.hurtResistantTime;
+        }
+    }
 }

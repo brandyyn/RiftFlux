@@ -42,7 +42,6 @@ public class GSRecipes {
    }
 
    public static void registration() {
-      GraveStoneMaterialRecipe.registerOrdinaryBlockMaterials();
       if (GSChiselRegistry.isBuiltInChiselEnabled()) {
          GameRegistry.addRecipe(new ItemStack(GSItem.chisel), "   ", "s  ", " i ", 's', Items.stick, 'i', Items.iron_ingot);
       }
@@ -252,7 +251,6 @@ public class GSRecipes {
    }
 
    public static void registerSwordGravestoneRecipes() {
-      GraveStoneMaterialRecipe.registerOrdinaryBlockMaterials();
       if (GraveStoneConfig.enableSwordGraveRecoveryRecipe) {
          GameRegistry.addRecipe(new SwordGraveRecoveryRecipe());
       }

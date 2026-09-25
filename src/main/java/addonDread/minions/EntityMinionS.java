@@ -39,8 +39,6 @@ package addonDread.minions;
 import addonDread.minions.CustomMinionEntitySelector;
 import addonDread.minions.IMinion;
 import addonDread.minions.MinionRegistry;
-import java.util.ArrayList;
-import java.util.List;
 import net.minecraft.command.IEntitySelector;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityAgeable;
@@ -97,20 +95,15 @@ IMinion {
         this.targetTasks.addTask(3, (EntityAIBase)new EntityAIHurtByTarget((EntityCreature)this, true));
         this.setCurrentItemOrArmor(0, new ItemStack((Item)Items.bow));
         this.setSize(0.7f, 1.7f);
+        MinionRegistry.register(this);
     }
 
     public EntityMinionS(World var1, EntityPlayer player) {
         this(var1);
-        List<IMinion> list;
         this.player = player;
         this.setSize(1.0f, 0.8f);
         this.targetTasks.addTask(2, (EntityAIBase)new EntityAINearestAttackableTarget((EntityCreature)this, EntityLiving.class, 0, true, false, (IEntitySelector)new CustomMinionEntitySelector(player)));
-        if (!MinionRegistry.playerMinions.containsKey(player.getDisplayName())) {
-            MinionRegistry.playerMinions.put(player.getDisplayName(), new ArrayList());
-        }
-        if (!(list = MinionRegistry.playerMinions.get(player.getDisplayName())).contains(this)) {
-            list.add(this);
-        }
+        MinionRegistry.register(player, this);
     }
 
     public void attackEntityWithRangedAttack(EntityLivingBase entitylivingbase, float f) {
@@ -181,10 +174,7 @@ IMinion {
     }
 
     public void onDeath(DamageSource par1DamageSource) {
-        List<IMinion> list;
-        if (this.player != null && MinionRegistry.playerMinions.containsKey(this.player.getDisplayName()) && (list = MinionRegistry.playerMinions.get(this.player.getDisplayName())).contains(this)) {
-            list.remove(this);
-        }
+        MinionRegistry.unregister(this);
         super.onDeath(par1DamageSource);
     }
 
@@ -228,5 +218,4 @@ IMinion {
         var1.setInteger("Exist", this.getGrowingAge());
     }
 }
-
 

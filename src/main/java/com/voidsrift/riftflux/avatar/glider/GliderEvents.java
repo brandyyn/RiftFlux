@@ -8,6 +8,15 @@ import com.voidsrift.riftflux.ModConfig;
 import com.voidsrift.riftflux.compat.EtFuturumElytraCompat;
 import com.voidsrift.riftflux.net.MsgGliderState;
 import com.voidsrift.riftflux.net.RFNetwork;
+import it.unimi.dsi.fastutil.objects.Object2BooleanMap;
+import it.unimi.dsi.fastutil.objects.Object2BooleanMaps;
+import it.unimi.dsi.fastutil.objects.Object2BooleanOpenHashMap;
+import it.unimi.dsi.fastutil.objects.Object2ObjectMap;
+import it.unimi.dsi.fastutil.objects.Object2ObjectMaps;
+import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
+import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet;
+import it.unimi.dsi.fastutil.objects.ObjectSet;
+import it.unimi.dsi.fastutil.objects.ObjectSets;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.item.ItemStack;
@@ -22,20 +31,24 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
-import java.util.Collections;
-import java.util.Map;
-import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
+import java.util.UUID;
 
 public class GliderEvents {
     private static final String PERSISTED_GLIDER_TAG = "RiftFluxGliderActiveOnLogout";
     private static final String GLIDER_SAVE_SUFFIX = "riftflux-glider";
-    private static final Set<String> PENDING_GLIDE_RESTORE =
-            Collections.newSetFromMap(new ConcurrentHashMap<String, Boolean>());
-    private static final Map<String, File> GLIDER_SAVE_FILES =
-            new ConcurrentHashMap<String, File>();
-    private static final Map<String, Boolean> LAST_SAVED_GLIDE_STATE =
-            new ConcurrentHashMap<String, Boolean>();
+    // EntityPlayer already owns the UUID.  Keeping that object directly avoids
+    // UUID.toString()/lowercase garbage during every player LivingUpdateEvent.
+    // Synchronized FastUtil wrappers retain the old client/server visibility while
+    // the saved-state map keeps its value primitive.
+    private static final ObjectSet<UUID> PENDING_GLIDE_RESTORE = ObjectSets.synchronize(
+            new ObjectOpenHashSet<UUID>()
+    );
+    private static final Object2ObjectMap<UUID, File> GLIDER_SAVE_FILES = Object2ObjectMaps.synchronize(
+            new Object2ObjectOpenHashMap<UUID, File>()
+    );
+    private static final Object2BooleanMap<UUID> LAST_SAVED_GLIDE_STATE = Object2BooleanMaps.synchronize(
+            new Object2BooleanOpenHashMap<UUID>()
+    );
 
     @SubscribeEvent
     public void onLivingUpdate(LivingEvent.LivingUpdateEvent evt) {
@@ -43,6 +56,7 @@ public class GliderEvents {
             return;
         }
         EntityPlayer player = (EntityPlayer) evt.entityLiving;
+        UUID playerId = this.playerId(player);
         ItemStack gliderStack = GliderItemHelper.getGliderStack(player);
         boolean holdingGlider = gliderStack != null;
         String playerName = player.getDisplayName();
@@ -53,12 +67,12 @@ public class GliderEvents {
         boolean currentlyGliding = GliderState.isPlayerGliding(playerName);
         if (serverSide) {
             if (currentlyGliding) {
-                this.persistGliderStateIfChanged(player, true);
-            } else if (!this.hasPendingRestore(player)) {
-                this.persistGliderStateIfChanged(player, false);
+                this.persistGliderStateIfChanged(player, playerId, true);
+            } else if (!this.hasPendingRestore(playerId)) {
+                this.persistGliderStateIfChanged(player, playerId, false);
             }
         }
-        if (this.tryRestorePendingGlide(player, playerName, holdingGlider)) {
+        if (this.tryRestorePendingGlide(player, playerName, holdingGlider, playerId)) {
             holdingGlider = true;
             currentlyGliding = true;
         }
@@ -136,22 +150,23 @@ public class GliderEvents {
             return;
         }
         boolean serverSide = player.worldObj != null && !player.worldObj.isRemote;
+        UUID playerId = this.playerId(player);
         if (serverSide) {
             boolean restoreGliding = GliderState.isPlayerGliding(playerName)
-                    || this.hasPendingRestore(player)
+                    || this.hasPendingRestore(playerId)
                     || this.peekPersistedGliding(player);
             this.setPersistedGliding(player, restoreGliding);
             if (restoreGliding) {
-                this.markPendingRestore(player);
+                this.markPendingRestore(playerId);
             } else {
-                this.clearPendingRestore(player);
+                this.clearPendingRestore(playerId);
             }
-            this.writeGliderSave(player, restoreGliding);
-            this.rememberSavedGlideState(player, restoreGliding);
+            this.writeGliderSave(player, playerId, restoreGliding);
+            this.rememberSavedGlideState(playerId, restoreGliding);
         }
         GliderState.removeGlidingPlayerName(playerName, !serverSide);
         ItemGlider.clearLastToggle(player);
-        this.forgetGliderSaveFile(player);
+        this.forgetGliderSaveFile(playerId);
     }
 
     @SubscribeEvent
@@ -168,14 +183,17 @@ public class GliderEvents {
         if (event == null || event.entityPlayer == null) {
             return;
         }
-        this.rememberGliderSaveFile(event.playerUUID, event.getPlayerFile(GLIDER_SAVE_SUFFIX));
-        LAST_SAVED_GLIDE_STATE.remove(this.normalizePlayerId(event.playerUUID));
+        UUID playerId = this.parsePlayerId(event.playerUUID);
+        this.rememberGliderSaveFile(playerId, event.getPlayerFile(GLIDER_SAVE_SUFFIX));
+        if (playerId != null) {
+            LAST_SAVED_GLIDE_STATE.removeBoolean(playerId);
+        }
         boolean restoreGliding = this.readGliderSave(event.getPlayerFile(GLIDER_SAVE_SUFFIX));
         this.setPersistedGliding(event.entityPlayer, restoreGliding);
         if (restoreGliding) {
-            this.markPendingRestore(event.playerUUID);
+            this.markPendingRestore(playerId);
         } else {
-            this.clearPendingRestore(event.playerUUID);
+            this.clearPendingRestore(playerId);
         }
     }
 
@@ -185,15 +203,16 @@ public class GliderEvents {
             return;
         }
         EntityPlayerMP player = (EntityPlayerMP) event.player;
+        UUID playerId = this.playerId(player);
         String playerName = player.getDisplayName();
         if (playerName == null) {
             return;
         }
 
         if (this.peekPersistedGliding(player)) {
-            this.markPendingRestore(player);
+            this.markPendingRestore(playerId);
         }
-        this.tryRestorePendingGlide(player, playerName, GliderItemHelper.isHoldingGlider(player));
+        this.tryRestorePendingGlide(player, playerName, GliderItemHelper.isHoldingGlider(player), playerId);
 
         if (RFNetwork.CH == null) {
             return;
@@ -206,14 +225,9 @@ public class GliderEvents {
         }
     }
 
-    private void markPendingRestore(EntityPlayer player) {
-        this.markPendingRestore(this.playerId(player));
-    }
-
-    private void markPendingRestore(String playerId) {
-        String normalizedId = this.normalizePlayerId(playerId);
-        if (normalizedId != null) {
-            PENDING_GLIDE_RESTORE.add(normalizedId);
+    private void markPendingRestore(UUID playerId) {
+        if (playerId != null) {
+            PENDING_GLIDE_RESTORE.add(playerId);
         }
     }
 
@@ -221,31 +235,41 @@ public class GliderEvents {
         return this.hasPendingRestore(this.playerId(player));
     }
 
-    private boolean hasPendingRestore(String playerId) {
-        String normalizedId = this.normalizePlayerId(playerId);
-        return normalizedId != null && PENDING_GLIDE_RESTORE.contains(normalizedId);
+    private boolean hasPendingRestore(UUID playerId) {
+        return playerId != null && PENDING_GLIDE_RESTORE.contains(playerId);
     }
 
     private void clearPendingRestore(EntityPlayer player) {
         this.clearPendingRestore(this.playerId(player));
     }
 
-    private void clearPendingRestore(String playerId) {
-        String normalizedId = this.normalizePlayerId(playerId);
-        if (normalizedId != null) {
-            PENDING_GLIDE_RESTORE.remove(normalizedId);
+    private void clearPendingRestore(UUID playerId) {
+        if (playerId != null) {
+            PENDING_GLIDE_RESTORE.remove(playerId);
         }
     }
 
-    private String playerId(EntityPlayer player) {
+    private UUID playerId(EntityPlayer player) {
         if (player == null) {
             return null;
         }
-        return player.getUniqueID() == null ? null : player.getUniqueID().toString();
+        return player.getUniqueID();
     }
 
-    private boolean tryRestorePendingGlide(EntityPlayer player, String playerName, boolean holdingGlider) {
-        if (player == null || playerName == null || !this.hasPendingRestore(player)) {
+    private UUID parsePlayerId(String playerId) {
+        if (playerId == null || playerId.length() == 0) {
+            return null;
+        }
+        try {
+            return UUID.fromString(playerId);
+        } catch (IllegalArgumentException ignored) {
+            return null;
+        }
+    }
+
+    private boolean tryRestorePendingGlide(EntityPlayer player, String playerName, boolean holdingGlider,
+            UUID playerId) {
+        if (player == null || playerName == null || !this.hasPendingRestore(playerId)) {
             return false;
         }
         if (!holdingGlider || player.isInWater()) {
@@ -254,7 +278,7 @@ public class GliderEvents {
         if (!GliderState.isPlayerGliding(playerName)) {
             GliderState.addGlidingPlayerName(playerName);
         }
-        this.clearPendingRestore(player);
+        this.clearPendingRestore(playerId);
         this.setPersistedGliding(player, false);
         return true;
     }
@@ -273,43 +297,39 @@ public class GliderEvents {
         return this.peekPersistedGliding(player);
     }
 
-    private void rememberGliderSaveFile(String playerId, File file) {
-        String normalizedId = this.normalizePlayerId(playerId);
-        if (normalizedId != null && file != null) {
-            GLIDER_SAVE_FILES.put(normalizedId, file);
+    private void rememberGliderSaveFile(UUID playerId, File file) {
+        if (playerId != null && file != null) {
+            GLIDER_SAVE_FILES.put(playerId, file);
         }
     }
 
-    private void forgetGliderSaveFile(EntityPlayer player) {
-        String playerId = this.normalizePlayerId(this.playerId(player));
+    private void forgetGliderSaveFile(UUID playerId) {
         if (playerId != null) {
             GLIDER_SAVE_FILES.remove(playerId);
-            LAST_SAVED_GLIDE_STATE.remove(playerId);
+            LAST_SAVED_GLIDE_STATE.removeBoolean(playerId);
         }
     }
 
-    private void persistGliderStateIfChanged(EntityPlayer player, boolean gliding) {
-        String playerId = this.normalizePlayerId(this.playerId(player));
+    private void persistGliderStateIfChanged(EntityPlayer player, UUID playerId, boolean gliding) {
         if (playerId == null) {
             return;
         }
-        Boolean previous = LAST_SAVED_GLIDE_STATE.put(playerId, Boolean.valueOf(gliding));
-        if (previous != null && previous.booleanValue() == gliding) {
+        boolean hadPrevious = LAST_SAVED_GLIDE_STATE.containsKey(playerId);
+        boolean previous = LAST_SAVED_GLIDE_STATE.put(playerId, gliding);
+        if (hadPrevious && previous == gliding) {
             return;
         }
         this.setPersistedGliding(player, gliding);
-        this.writeGliderSave(player, gliding);
+        this.writeGliderSave(player, playerId, gliding);
     }
 
-    private void rememberSavedGlideState(EntityPlayer player, boolean gliding) {
-        String playerId = this.normalizePlayerId(this.playerId(player));
+    private void rememberSavedGlideState(UUID playerId, boolean gliding) {
         if (playerId != null) {
-            LAST_SAVED_GLIDE_STATE.put(playerId, Boolean.valueOf(gliding));
+            LAST_SAVED_GLIDE_STATE.put(playerId, gliding);
         }
     }
 
-    private void writeGliderSave(EntityPlayer player, boolean gliding) {
-        String playerId = this.normalizePlayerId(this.playerId(player));
+    private void writeGliderSave(EntityPlayer player, UUID playerId, boolean gliding) {
         if (playerId == null) {
             return;
         }
@@ -317,10 +337,6 @@ public class GliderEvents {
         if (file != null) {
             this.writeGliderSave(file, gliding);
         }
-    }
-
-    private String normalizePlayerId(String playerId) {
-        return playerId == null ? null : playerId.toLowerCase();
     }
 
     private void writeGliderSave(File file, boolean gliding) {

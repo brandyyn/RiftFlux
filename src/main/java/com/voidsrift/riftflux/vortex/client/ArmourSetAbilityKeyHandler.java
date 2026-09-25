@@ -5,12 +5,16 @@ import com.voidsrift.riftflux.vortex.hexxitgear.HexxitGearContent;
 import com.voidsrift.riftflux.vortex.hexxitgear.core.HexxitGearSet;
 import com.voidsrift.riftflux.vortex.hexxitgear.network.PacketActivateHexxitArmor;
 import com.voidsrift.riftflux.vortex.network.ModPackets;
+import net.mcft.copy.betterstorage.BetterStorage;
+import net.mcft.copy.betterstorage.item.ItemDrinkingHelmet;
+import net.mcft.copy.betterstorage.network.packet.PacketDrinkingHelmetUse;
 import cpw.mods.fml.client.registry.ClientRegistry;
 import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.common.gameevent.InputEvent;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiScreen;
+import net.minecraft.client.settings.GameSettings;
 import net.minecraft.client.settings.KeyBinding;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
@@ -28,7 +32,9 @@ public final class ArmourSetAbilityKeyHandler {
     }
 
     public static void register() {
-        if (registered || (!ModConfig.enableRpgInventoryModule && !HexxitGearContent.isEnabled())) {
+        if (registered || (!ModConfig.enableRpgInventoryModule
+                && !HexxitGearContent.isEnabled()
+                && !(ModConfig.enableBetterStorageModule && ModConfig.betterStorageDrinkingHelmetEnabled))) {
             return;
         }
         registered = true;
@@ -50,6 +56,14 @@ public final class ArmourSetAbilityKeyHandler {
         if (HexxitGearContent.isEnabled() && HexxitGearSet.find(mc.thePlayer) != null) {
             ModPackets.instance.sendToServer(new PacketActivateHexxitArmor());
         }
+        if (ModConfig.enableBetterStorageModule && ModConfig.betterStorageDrinkingHelmetEnabled
+                && ItemDrinkingHelmet.getDrinkingHelmet(mc.thePlayer) != null) {
+            BetterStorage.networkChannel.sendToServer(new PacketDrinkingHelmetUse());
+        }
+    }
+
+    public static String getKeyDisplayString() {
+        return GameSettings.getKeyDisplayString(KEY.getKeyCode());
     }
 
     private static void activateRpgAbility(Minecraft mc) {

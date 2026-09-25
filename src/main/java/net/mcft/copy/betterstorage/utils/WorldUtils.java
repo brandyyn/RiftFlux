@@ -1,5 +1,6 @@
 package net.mcft.copy.betterstorage.utils;
 
+import com.voidsrift.riftflux.optimization.ItemDropSpreadController;
 import java.util.List;
 
 import net.mcft.copy.betterstorage.attachment.Attachments;
@@ -65,10 +66,17 @@ public final class WorldUtils {
 	
 	/** Spawn an ItemStack dropping from a destroyed block. */
 	public static EntityItem dropStackFromBlock(World world, int x, int y, int z, ItemStack stack) {
-		float itemX = x + RandomUtils.getFloat(0.1F, 0.9F);
-		float itemY = y + RandomUtils.getFloat(0.1F, 0.9F);
-		float itemZ = z + RandomUtils.getFloat(0.1F, 0.9F);
-		return spawnItemWithMotion(world, itemX, itemY, itemZ, stack);
+		if ((stack == null) || (stack.stackSize <= 0)) return null;
+		float itemX = x + 0.1F + ItemDropSpreadController.compressHorizontalRandom(RandomUtils.getFloat()) * 0.8F;
+		float itemY = y + 0.1F + ItemDropSpreadController.compressVerticalRandom(RandomUtils.getFloat()) * 0.8F;
+		float itemZ = z + 0.1F + ItemDropSpreadController.compressHorizontalRandom(RandomUtils.getFloat()) * 0.8F;
+		EntityItem item = new EntityItem(world, itemX, itemY, itemZ, stack);
+		item.motionX = RandomUtils.getGaussian() * 0.05F;
+		item.motionY = RandomUtils.getGaussian() * 0.05F + 0.2F;
+		item.motionZ = RandomUtils.getGaussian() * 0.05F;
+		ItemDropSpreadController.applyBlockDropMotion(item);
+		world.spawnEntityInWorld(item);
+		return item;
 	}
 	/** Spawn an ItemStack dropping from a destroyed block. */
 	public static EntityItem dropStackFromBlock(TileEntity te, ItemStack stack) {

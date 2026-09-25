@@ -23,6 +23,15 @@ public final class SunriseSkyTintHelper {
     }
 
     public static float[] blendSkyTint(WorldClient world, Minecraft mc, float partialTicks, float red, float green, float blue) {
+        // Sky redirects can receive different vanilla colours depending on the
+        // sky pass. Canonicalize them to the same world sky colour used by fog.
+        float[] canonicalSky = resolveRawSkyColor(world, mc, partialTicks);
+        if (canonicalSky != null && canonicalSky.length >= 3) {
+            red = canonicalSky[0];
+            green = canonicalSky[1];
+            blue = canonicalSky[2];
+        }
+        float[] nightSky = applyNightSkyColor(world, partialTicks, red, green, blue);
         if (!ModConfig.celestialFullSunriseSunsetTint
                 || !isFogHorizonDimensionAllowed(world)
                 || mc == null
@@ -30,17 +39,17 @@ public final class SunriseSkyTintHelper {
                 // skybox. Keep the other event's direct sky redirects from whitening the
                 // sky above/beyond the Mist ceiling.
                 || CelestialFogEventClientState.isMistActive(world)) {
-            return new float[] { red, green, blue };
+            return applyWeatherSkyColor(world, partialTicks, nightSky[0], nightSky[1], nightSky[2]);
         }
 
         float[] sunrise = getSunriseSunsetColors(world, partialTicks);
         if (sunrise == null || sunrise.length < 4) {
-            return new float[] { red, green, blue };
+            return applyWeatherSkyColor(world, partialTicks, nightSky[0], nightSky[1], nightSky[2]);
         }
 
         float blend = clamp01(sunrise[3]);
         if (blend <= 0.0F) {
-            return new float[] { red, green, blue };
+            return applyWeatherSkyColor(world, partialTicks, nightSky[0], nightSky[1], nightSky[2]);
         }
 
         float tintRed = sunrise[0];
@@ -55,12 +64,30 @@ public final class SunriseSkyTintHelper {
             tintBlue = tintBlueMix;
         }
 
+        float sunsetRed = nightSky[0] * (1.0F - blend) + tintRed * blend;
+        float sunsetGreen = nightSky[1] * (1.0F - blend) + tintGreen * blend;
+        float sunsetBlue = nightSky[2] * (1.0F - blend) + tintBlue * blend;
+        return applyWeatherSkyColor(world, partialTicks, sunsetRed, sunsetGreen, sunsetBlue);
+    }
+
+    private static float[] applyNightSkyColor(WorldClient world, float partialTicks,
+            float red, float green, float blue) {
+        if (world == null
+                || world.provider == null
+                || world.provider.hasNoSky
+                || !isFogHorizonDimensionAllowed(world)
+                || !isNightFogPeriod(world, partialTicks)) {
+            return new float[] { red, green, blue };
+        }
+
+        int nightColor = ModConfig.celestialNightSkyColor;
         return new float[] {
-                red * (1.0F - blend) + tintRed * blend,
-                green * (1.0F - blend) + tintGreen * blend,
-                blue * (1.0F - blend) + tintBlue * blend
+                ((nightColor >> 16) & 255) / 255.0F,
+                ((nightColor >> 8) & 255) / 255.0F,
+                (nightColor & 255) / 255.0F
         };
     }
+
 
     public static boolean shouldForceFullSunriseTint(WorldClient world, float partialTicks) {
         return ModConfig.celestialFullSunriseSunsetTint
@@ -184,12 +211,99 @@ public final class SunriseSkyTintHelper {
     }
 
     public static float[] resolveFogSkyColor(WorldClient world, Minecraft mc, float partialTicks) {
+        float[] weatherFog = resolveConfiguredWeatherFogColor(world, mc, partialTicks, null);
+        if (weatherFog != null) {
+            return weatherFog;
+        }
         float[] sunriseOverride = resolveSunriseSunsetFogOverride(world, mc, partialTicks);
         if (sunriseOverride != null) {
             return sunriseOverride;
         }
-        // Outside sunrise/sunset, fog stays close to vanilla sky fog instead of inheriting the full sky overlay.
-        return resolveRawSkyColor(world, mc, partialTicks);
+        // Outside sunrise/sunset, fog stays close to sky fog while sharing the
+        // configured nighttime sky colour when the world is in the night period.
+        float[] rawSky = resolveRawSkyColor(world, mc, partialTicks);
+        if (rawSky == null || rawSky.length < 3) {
+            return rawSky;
+        }
+        float[] skyBase = applyNightSkyColor(world, partialTicks, rawSky[0], rawSky[1], rawSky[2]);
+        return applyWeatherSkyColor(world, partialTicks, skyBase[0], skyBase[1], skyBase[2]);
+    }
+
+    private static float[] resolveConfiguredWeatherFogColor(WorldClient world, Minecraft mc,
+            float partialTicks, float[] fallback) {
+        if (world == null
+                || world.provider == null
+                || !isFogHorizonDimensionAllowed(world)) {
+            return null;
+        }
+
+        float rain = clamp01(world.getRainStrength(partialTicks));
+        float thunder = clamp01(world.getWeightedThunderStrength(partialTicks));
+        float weatherStrength = Math.max(rain, thunder);
+        if (weatherStrength <= 0.0F) {
+            return null;
+        }
+
+        boolean night = isNightFogPeriod(world, partialTicks);
+        int rainColor = night ? ModConfig.celestialRainFogNightColor : ModConfig.celestialRainFogDayColor;
+        int thunderColor = night ? ModConfig.celestialThunderFogNightColor : ModConfig.celestialThunderFogDayColor;
+        float rainRed = ((rainColor >> 16) & 255) / 255.0F;
+        float rainGreen = ((rainColor >> 8) & 255) / 255.0F;
+        float rainBlue = (rainColor & 255) / 255.0F;
+        float thunderRed = ((thunderColor >> 16) & 255) / 255.0F;
+        float thunderGreen = ((thunderColor >> 8) & 255) / 255.0F;
+        float thunderBlue = (thunderColor & 255) / 255.0F;
+        float targetRed = rainRed * (1.0F - thunder) + thunderRed * thunder;
+        float targetGreen = rainGreen * (1.0F - thunder) + thunderGreen * thunder;
+        float targetBlue = rainBlue * (1.0F - thunder) + thunderBlue * thunder;
+
+        float[] rawSky = resolveRawSkyColor(world, mc, partialTicks);
+        float[] base = rawSky != null && rawSky.length >= 3 ? rawSky : copyClamped(fallback);
+        if (base == null || base.length < 3) {
+            base = new float[] { targetRed, targetGreen, targetBlue };
+        }
+        return new float[] {
+                base[0] * (1.0F - weatherStrength) + targetRed * weatherStrength,
+                base[1] * (1.0F - weatherStrength) + targetGreen * weatherStrength,
+                base[2] * (1.0F - weatherStrength) + targetBlue * weatherStrength
+        };
+    }
+
+    private static float[] applyWeatherSkyColor(WorldClient world, float partialTicks,
+            float red, float green, float blue) {
+        if (world == null
+                || world.provider == null
+                || !isFogHorizonDimensionAllowed(world)) {
+            return new float[] { red, green, blue };
+        }
+
+        float strength = clamp01(ModConfig.celestialWeatherSkyColorStrengthPercent / 100.0F);
+        if (strength <= 0.0F) {
+            return new float[] { red, green, blue };
+        }
+
+        float rain = clamp01(world.getRainStrength(partialTicks));
+        float thunder = clamp01(world.getWeightedThunderStrength(partialTicks));
+        float weatherStrength = Math.max(rain, thunder);
+        if (weatherStrength <= 0.0F) {
+            return new float[] { red, green, blue };
+        }
+
+        float rainRed = ((ModConfig.celestialRainSkyColor >> 16) & 255) / 255.0F;
+        float rainGreen = ((ModConfig.celestialRainSkyColor >> 8) & 255) / 255.0F;
+        float rainBlue = (ModConfig.celestialRainSkyColor & 255) / 255.0F;
+        float thunderRed = ((ModConfig.celestialThunderSkyColor >> 16) & 255) / 255.0F;
+        float thunderGreen = ((ModConfig.celestialThunderSkyColor >> 8) & 255) / 255.0F;
+        float thunderBlue = (ModConfig.celestialThunderSkyColor & 255) / 255.0F;
+        float targetRed = rainRed * (1.0F - thunder) + thunderRed * thunder;
+        float targetGreen = rainGreen * (1.0F - thunder) + thunderGreen * thunder;
+        float targetBlue = rainBlue * (1.0F - thunder) + thunderBlue * thunder;
+        float blend = weatherStrength * strength;
+        return new float[] {
+                red * (1.0F - blend) + targetRed * blend,
+                green * (1.0F - blend) + targetGreen * blend,
+                blue * (1.0F - blend) + targetBlue * blend
+        };
     }
 
     public static float[] resolveBetaStyleBiomeFogColor(WorldClient world, Minecraft mc, float partialTicks) {
@@ -236,6 +350,10 @@ public final class SunriseSkyTintHelper {
     }
 
     public static float[] resolveEffectiveBetaStyleFogColor(WorldClient world, Minecraft mc, float partialTicks, float[] fallback) {
+        float[] weatherFog = resolveConfiguredWeatherFogColor(world, mc, partialTicks, fallback);
+        if (weatherFog != null) {
+            return applyConfiguredFogDarkness(world, partialTicks, weatherFog);
+        }
         float strength = getBetaStyleBiomeFogStrength(world, partialTicks);
         if (strength <= 0.001F) {
             return fallback == null ? null : copyClamped(fallback);
@@ -249,7 +367,7 @@ public final class SunriseSkyTintHelper {
         betaFog = applyNightFogFloor(world, partialTicks, betaFog);
 
         if (strength >= 0.999F) {
-            return betaFog;
+            return applyConfiguredFogDarkness(world, partialTicks, betaFog);
         }
 
         float[] baseFog = resolveNonBetaFogFallback(world, mc, partialTicks, fallback);
@@ -260,7 +378,7 @@ public final class SunriseSkyTintHelper {
             return betaFog;
         }
 
-        return mixColors(copyClamped(baseFog), betaFog, strength);
+        return applyConfiguredFogDarkness(world, partialTicks, mixColors(copyClamped(baseFog), betaFog, strength));
     }
 
     public static float[] resolveEffectiveSkyMatchingFogColor(WorldClient world, Minecraft mc, float partialTicks, float[] fallback) {
@@ -269,23 +387,26 @@ public final class SunriseSkyTintHelper {
             return fallback == null ? null : copyClamped(fallback);
         }
 
-        float[] skyFog = resolveFogSkyColor(world, mc, partialTicks);
-        if (skyFog == null || skyFog.length < 3) {
+        // Use the same final tinted color supplied to the sky renderer. The
+        // vanilla fog fallback is a separate horizon calculation and can have
+        // a different red/orange sunset blend than the configured sky tint.
+        boolean fullSunriseTint = shouldForceFullSunriseTint(world, partialTicks);
+        float[] skyTint = resolveSkyTintedColor(world, mc, partialTicks);
+        if (skyTint == null || skyTint.length < 3) {
             return fallback == null ? null : copyClamped(fallback);
         }
-        skyFog = applyConfiguredFogDesaturation(world, mc, partialTicks, skyFog);
-        skyFog = applyNightFogFloor(world, partialTicks, skyFog);
-
+        // Full sunrise/sunset tint is already a final sky treatment; do not
+        // desaturate it toward a separate daytime target.
+        if (!fullSunriseTint) {
+            skyTint = applyFogDesaturationToGray(skyTint, getConfiguredFogDesaturationAmount(world, partialTicks));
+        }
+        skyTint = applyConfiguredFogDarkness(world, partialTicks, skyTint);
         if (strength >= 0.999F) {
-            return skyFog;
+            return skyTint;
         }
 
-        float[] baseFog = resolveNonBetaFogFallback(world, mc, partialTicks, fallback);
-        if (baseFog == null || baseFog.length < 3) {
-            return skyFog;
-        }
-
-        return mixColors(copyClamped(baseFog), skyFog, strength);
+        float[] baseFog = fallback == null ? null : copyClamped(fallback);
+        return baseFog == null ? copyClamped(skyTint) : mixColors(baseFog, skyTint, strength);
     }
 
     public static float[] resolveNonBetaFogFallback(WorldClient world, Minecraft mc, float partialTicks, float[] fallback) {
@@ -297,7 +418,8 @@ public final class SunriseSkyTintHelper {
             float[] skyTint = resolveFogSkyColor(world, mc, partialTicks);
             if (skyTint != null && skyTint.length >= 3) {
                 skyTint = applyConfiguredFogDesaturation(world, mc, partialTicks, skyTint);
-                return applyNightFogFloor(world, partialTicks, skyTint);
+                return applyConfiguredFogDarkness(world, partialTicks,
+                        applyNightFogFloor(world, partialTicks, skyTint));
             }
         }
 
@@ -324,6 +446,39 @@ public final class SunriseSkyTintHelper {
         };
     }
 
+    public static float[] resolveWeatherCloudColor(WorldClient world, float partialTicks, float[] fallback) {
+        if (world == null || world.provider == null
+                || fallback == null || fallback.length < 3
+                || !ModConfig.celestialWeatherCloudsUseNightColor
+                || !ModConfig.isCelestialFogHorizonDimensionAllowed(world.provider.dimensionId)) {
+            return null;
+        }
+
+        float rain = clamp01(world.getRainStrength(partialTicks));
+        float thunder = clamp01(world.getWeightedThunderStrength(partialTicks));
+        float weatherStrength = Math.max(rain, thunder);
+        if (weatherStrength <= 0.0F) {
+            return null;
+        }
+
+        int rainColor = ModConfig.celestialRainFogNightColor;
+        int thunderColor = ModConfig.celestialThunderFogNightColor;
+        float rainRed = ((rainColor >> 16) & 255) / 255.0F;
+        float rainGreen = ((rainColor >> 8) & 255) / 255.0F;
+        float rainBlue = (rainColor & 255) / 255.0F;
+        float thunderRed = ((thunderColor >> 16) & 255) / 255.0F;
+        float thunderGreen = ((thunderColor >> 8) & 255) / 255.0F;
+        float thunderBlue = (thunderColor & 255) / 255.0F;
+        float targetRed = rainRed * (1.0F - thunder) + thunderRed * thunder;
+        float targetGreen = rainGreen * (1.0F - thunder) + thunderGreen * thunder;
+        float targetBlue = rainBlue * (1.0F - thunder) + thunderBlue * thunder;
+        return new float[] {
+                clamp01(fallback[0]) * (1.0F - weatherStrength) + targetRed * weatherStrength,
+                clamp01(fallback[1]) * (1.0F - weatherStrength) + targetGreen * weatherStrength,
+                clamp01(fallback[2]) * (1.0F - weatherStrength) + targetBlue * weatherStrength
+        };
+    }
+
     public static float[] resolveDaytimeWhiteCloudColor(WorldClient world, float partialTicks) {
         if (world == null || world.provider == null
                 || !ModConfig.celestialCloudsStayDaytimeWhite
@@ -331,15 +486,15 @@ public final class SunriseSkyTintHelper {
             return null;
         }
 
+        float rain = clamp01(world.getRainStrength(partialTicks));
+        float thunder = clamp01(world.getWeightedThunderStrength(partialTicks));
         float brightness = 1.0F;
         if (ModConfig.celestialCloudsStayDaytimeWhiteDuringWeather) {
             return new float[] { brightness, brightness, brightness };
         }
-        float rain = clamp01(world.getRainStrength(partialTicks));
         if (rain > 0.0F) {
             brightness *= 1.0F - rain * 0.38F;
         }
-        float thunder = clamp01(world.getWeightedThunderStrength(partialTicks));
         if (thunder > 0.0F) {
             brightness *= 1.0F - thunder * 0.76F;
         }
@@ -401,7 +556,8 @@ public final class SunriseSkyTintHelper {
             return fallback == null ? null : copyClamped(fallback);
         }
 
-        return applyConfiguredFogDesaturation(world, mc, partialTicks, skyTarget);
+        return applyConfiguredFogDarkness(world, partialTicks,
+                applyConfiguredFogDesaturation(world, mc, partialTicks, skyTarget));
     }
 
     public static boolean isSunriseOrSunsetActive(WorldClient world, float partialTicks) {
@@ -429,19 +585,14 @@ public final class SunriseSkyTintHelper {
     }
 
     public static float[] resolveBlackNightFogColorRaw(WorldClient world, Minecraft mc, float partialTicks) {
-        float[] skyTint = resolveFogSkyColor(world, mc, partialTicks);
-        if (skyTint == null || skyTint.length < 3) {
-            float floor = getNightFogMinBrightness();
-            return new float[] { floor, floor, floor };
-        }
-
-        float floor = getNightFogMinBrightness();
+        int nightColor = ModConfig.celestialNightFogColor;
         float[] darkFog = new float[] {
-                clamp01(skyTint[0] * 0.085F + floor * 0.915F),
-                clamp01(skyTint[1] * 0.085F + floor * 0.915F),
-                clamp01(skyTint[2] * 0.085F + floor * 0.915F)
+                ((nightColor >> 16) & 255) / 255.0F,
+                ((nightColor >> 8) & 255) / 255.0F,
+                (nightColor & 255) / 255.0F
         };
-        return applyConfiguredFogDesaturation(world, mc, partialTicks, darkFog);
+        return applyConfiguredFogDarkness(world, partialTicks,
+                applyConfiguredFogDesaturation(world, mc, partialTicks, darkFog));
     }
 
     public static float[] applyNightFogFloor(WorldClient world, float partialTicks, float[] rgb) {
@@ -477,9 +628,26 @@ public final class SunriseSkyTintHelper {
         return applyFogDesaturationToGray(rgb, clamp01(ModConfig.celestialFogDesaturationPercent / 100.0F));
     }
 
+    public static float[] applyConfiguredFogDarkness(float[] rgb) {
+        if (rgb == null || rgb.length < 3) {
+            return rgb;
+        }
+        return applyFogDarkness(rgb, clamp01(ModConfig.celestialFogDarknessPercent / 100.0F));
+    }
+
+    public static float[] applyConfiguredFogDarkness(WorldClient world, float partialTicks, float[] rgb) {
+        if (rgb == null || rgb.length < 3) {
+            return rgb;
+        }
+        return applyFogDarkness(rgb, getConfiguredFogDarknessAmount(world, partialTicks));
+    }
+
     public static float[] applyConfiguredFogDesaturation(WorldClient world, Minecraft mc, float partialTicks, float[] rgb) {
         if (rgb == null || rgb.length < 3) {
             return rgb;
+        }
+        if (resolveConfiguredWeatherFogColor(world, mc, partialTicks, rgb) != null) {
+            return copyClamped(rgb);
         }
         if (shouldForceFullSunriseTint(world, partialTicks)) {
             return copyClamped(rgb);
@@ -629,6 +797,22 @@ public final class SunriseSkyTintHelper {
             return clamp01(ModConfig.celestialNightFogDesaturationPercent / 100.0F);
         }
         return clamp01(ModConfig.celestialFogDesaturationPercent / 100.0F);
+    }
+
+    private static float getConfiguredFogDarknessAmount(WorldClient world, float partialTicks) {
+        if (world != null && isNightFogPeriod(world, partialTicks)) {
+            return clamp01(ModConfig.celestialNightFogDarknessPercent / 100.0F);
+        }
+        return clamp01(ModConfig.celestialFogDarknessPercent / 100.0F);
+    }
+
+    private static float[] applyFogDarkness(float[] rgb, float amount) {
+        float brightness = 1.0F - clamp01(amount);
+        return new float[] {
+                clamp01(rgb[0]) * brightness,
+                clamp01(rgb[1]) * brightness,
+                clamp01(rgb[2]) * brightness
+        };
     }
 
     private static float[] applyFogDesaturationToGray(float[] rgb, float amount) {

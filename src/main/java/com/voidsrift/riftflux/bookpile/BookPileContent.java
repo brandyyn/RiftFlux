@@ -1,9 +1,11 @@
 package com.voidsrift.riftflux.bookpile;
 
 import com.voidsrift.riftflux.ModConfig;
+import com.voidsrift.riftflux.bookpile.client.BookPileTooltipHandler;
 import com.voidsrift.riftflux.bookpile.client.RenderBookPile;
 import cpw.mods.fml.client.registry.ClientRegistry;
 import cpw.mods.fml.common.registry.GameRegistry;
+import net.minecraftforge.common.MinecraftForge;
 
 public final class BookPileContent {
     public static BlockBookPile bookPile;
@@ -47,6 +49,7 @@ public final class BookPileContent {
         if (!ModConfig.enableBookPiles) {
             return;
         }
+        MinecraftForge.EVENT_BUS.register(new BookPileTooltipHandler());
         ClientRegistry.bindTileEntitySpecialRenderer(TileEntityBookPile.class, new RenderBookPile());
     }
 }

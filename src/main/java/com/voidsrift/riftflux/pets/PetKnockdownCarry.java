@@ -5,6 +5,7 @@ import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.util.MathHelper;
+import net.nmccoy.legendgear.legacy.items.ItemTitanBand;
 
 public final class PetKnockdownCarry {
     public static final String PLAYER_CARRY_TICKS_TAG = "RiftFluxPetCarryTicks";
@@ -20,9 +21,20 @@ public final class PetKnockdownCarry {
     }
 
     public static boolean isCarried(EntityLivingBase entity) {
-        return entity != null
-                && entity.ridingEntity instanceof EntityPlayer
-                && (entity.worldObj.isRemote || getState(entity) == STATE_CARRIED);
+        if (entity == null || !(entity.ridingEntity instanceof EntityPlayer)) {
+            return false;
+        }
+
+        // Titan Band uses the same vanilla riding relation for ordinary living
+        // mobs. On the client the old remote-side fallback treated every such
+        // mount as a pet until a state packet arrived; that made the pet tick
+        // clear Titan passengers immediately after pickup. Keep the two carry
+        // systems mutually exclusive at their shared boundary.
+        if (ItemTitanBand.isTitanBandPassenger((EntityPlayer) entity.ridingEntity, entity)) {
+            return false;
+        }
+
+        return entity.worldObj.isRemote || getState(entity) == STATE_CARRIED;
     }
 
     public static boolean isThrown(EntityLivingBase entity) {

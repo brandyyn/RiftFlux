@@ -95,6 +95,6 @@ public class ZyinHUDConfig {
         config.get(CATEGORY_ITEMSELECTOR, "ItemSelectorIncludeHotbar", true)
                 .set(ItemSelector.IncludeHotbar);
 
-        config.save();
+        ModConfig.saveConfig();
     }
 }

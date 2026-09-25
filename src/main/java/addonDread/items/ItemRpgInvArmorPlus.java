@@ -55,15 +55,45 @@ extends ItemRpgInvArmor {
     }
 
     @Override
-    public int getBlockChance() {
+    public double getBlockChancePercent() {
         if (((Object)((Object)this)).equals(RpgDreadAddon.necroShield)) {
-            return 45;
+            return configuredBlockChance(8.0D);
         }
         if (((Object)((Object)this)).equals(RpgDreadAddon.paladinShield)) {
-            return 45;
+            return configuredBlockChance(18.0D);
         }
-        return super.getBlockChance();
+        return super.getBlockChancePercent();
+    }
+
+    @Override
+    public double getInnateDamageReductionPercent() {
+        if (((Object)((Object)this)).equals(RpgDreadAddon.necroShield)
+                || ((Object)((Object)this)).equals(RpgDreadAddon.paladinShield)) {
+            return configuredDamageReduction(
+                    ((Object)((Object)this)).equals(RpgDreadAddon.necroShield) ? 24.0D : 34.0D);
+        }
+        return super.getInnateDamageReductionPercent();
+    }
+
+    @Override
+    public double getInnateMeleeDamageReductionPercent() {
+        if (((Object)((Object)this)).equals(RpgDreadAddon.necroShield)) {
+            return configuredMeleeDamageReduction(24.0D);
+        }
+        if (((Object)((Object)this)).equals(RpgDreadAddon.paladinShield)) {
+            return configuredMeleeDamageReduction(34.0D);
+        }
+        return super.getInnateMeleeDamageReductionPercent();
+    }
+
+    @Override
+    public double getInnateRangedDamageReductionPercent() {
+        if (((Object)((Object)this)).equals(RpgDreadAddon.necroShield)) {
+            return configuredRangedDamageReduction(20.0D);
+        }
+        if (((Object)((Object)this)).equals(RpgDreadAddon.paladinShield)) {
+            return configuredRangedDamageReduction(30.0D);
+        }
+        return super.getInnateRangedDamageReductionPercent();
     }
 }
-
-

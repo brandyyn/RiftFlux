@@ -29,7 +29,7 @@ public final class HeartCrystalContent {
             return;
         }
 
-        if (Loader.isModLoaded(HeartCrystal.MODID)) {
+        if (com.voidsrift.riftflux.util.ModPresence.isLoaded(HeartCrystal.MODID)) {
             activated = true;
             return;
         }

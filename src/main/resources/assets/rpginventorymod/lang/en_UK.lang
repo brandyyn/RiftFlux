@@ -142,6 +142,7 @@ item.Skull.name=Necromancer Skull
 
 item.forestAxe.name=Beastmaster Axe
 item.dagger.name=Rogue Dagger
+item.rogueBash.name=Rogue Bash
 
 item.staffFire.name=Firestaff
 item.staffIce.name=Ice Staff
@@ -179,12 +180,14 @@ tooltip.rpginventory.ability.mage.name=Spellcasting
 tooltip.rpginventory.ability.mage.description=LegendGear spells use less mana and deal bonus spell damage
 tooltip.rpginventory.ability.archmage.name=Archmage Spellcasting
 tooltip.rpginventory.ability.archmage.description=Archmage set grants its configured LegendGear mana discount and spell damage bonus
-tooltip.rpginventory.shield.blocking=Innate protection; 1 in %s chance to block all damage
-tooltip.rpginventory.shield.innateClassProtection=Innately reduces incoming damage by 60% while equipped
-tooltip.rpginventory.shield.wood.1=Innately reduces incoming damage by 30%
-tooltip.rpginventory.shield.iron.1=Innately reduces incoming damage by 40%
-tooltip.rpginventory.shield.gold.1=Innately reduces incoming damage by 60%
-tooltip.rpginventory.shield.diamond.1=Innately reduces incoming damage by 80%
+tooltip.rpginventory.shield.blocking=Block chance: %s% to block all damage
+tooltip.rpginventory.shield.innateClassProtection=Reduces %s damage by %s% while equipped in the %s slot
+tooltip.rpginventory.rogue.abilities=Right-click abilities:
+tooltip.rpginventory.rogue.cooldown=Dash cooldown: %s seconds (%s ticks)
+tooltip.rpginventory.rogue.dualDaggerCost=Two-dagger dash cost: %s%% of maximum LegendGear mana and %s%% of maximum Darwin stamina
+tooltip.rpginventory.rogue.dualDaggerDamage=Sneak-right-click dual-dagger damage: %sx per dagger hit
+tooltip.rpginventory.rogue.dualDaggerLunge=With two Rogue Daggers: right-click to lunge forward and jump; sneak-right-click to attack with both daggers (backstab from behind)
+tooltip.rpginventory.rogue.bashLunge=With Rogue Dagger and Rogue Bash: right-click to lunge along the ground; contacted mobs take %s damage and are knocked away
 
 
 

@@ -107,7 +107,9 @@ public abstract class MixinItemRenderer {
 )
    )
    public void onRenderItemIn2D(Tessellator p_78439_0_, float p_78439_1_, float p_78439_2_, float p_78439_3_, float p_78439_4_, int p_78439_5_, int p_78439_6_, float p_78439_7_) {
-      if (hasCustomGlint && !doNull) {
+      if (doNull) {
+            // The base item was rendered before vanilla entered this glint pass.
+      } else if (hasCustomGlint) {
             if (doSubtract) {
                GL14.glBlendEquation(32779);
             }

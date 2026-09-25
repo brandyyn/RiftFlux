@@ -72,8 +72,15 @@ public final class DimensionTransitionConfig {
             }
             try {
                 String[] fields = entry.split("\\|", -1);
-                if (fields.length != 6) {
-                    throw new IllegalArgumentException("expected 6 fields");
+                if (fields.length != 6
+                        && fields.length != 7
+                        && fields.length != 8
+                        && fields.length != 10
+                        && fields.length != 11) {
+                    throw new IllegalArgumentException(
+                            "expected 6 fields, 7 with an item or midair flag, 8 with item and midair flag, "
+                                    + "10 with item fallback settings, or 11 with item fallback and midair flag"
+                    );
                 }
                 int sourceDimension = Integer.parseInt(fields[0].trim());
                 DimensionTransitionRoute.Direction direction = DimensionTransitionRoute.Direction.valueOf(
@@ -84,15 +91,24 @@ public final class DimensionTransitionConfig {
                 int arrivalY = Integer.parseInt(fields[4].trim());
                 DimensionTransitionRoute.CoordinateMode coordinateMode =
                         DimensionTransitionRoute.CoordinateMode.valueOf(fields[5].trim().toUpperCase(Locale.ROOT));
+                int parsedRouteId = routeId++;
+                boolean allowMidairArrival = parseRouteMidairFlag(fields);
+                DimensionTransitionAccessRule requiredItemRule = parseRouteAccessRule(
+                        fields,
+                        sourceDimension,
+                        parsedRouteId
+                );
 
                 DimensionTransitionRoute route = new DimensionTransitionRoute(
-                        routeId++,
+                        parsedRouteId,
                         sourceDimension,
                         direction,
                         triggerY,
                         destinationDimension,
                         arrivalY,
-                        coordinateMode
+                        coordinateMode,
+                        allowMidairArrival,
+                        requiredItemRule
                 );
                 MutableRouteSet routeSet = mutable.get(sourceDimension);
                 if (routeSet == null) {
@@ -185,7 +201,9 @@ public final class DimensionTransitionConfig {
                             Integer.MIN_VALUE,
                             fallbackDimension,
                             arrivalY,
-                            coordinateMode
+                            coordinateMode,
+                            false,
+                            null
                     );
                 }
                 DimensionTransitionAccessRule rule = new DimensionTransitionAccessRule(
@@ -216,6 +234,79 @@ public final class DimensionTransitionConfig {
             }
         }
         return fallbackRouteId;
+    }
+
+    private static DimensionTransitionAccessRule parseRouteAccessRule(
+            String[] fields,
+            int sourceDimension,
+            int routeId
+    ) {
+        if (fields.length == 6 || isBooleanToken(fields[6])) {
+            return null;
+        }
+
+        String itemValue = fields[6].trim();
+        if (itemValue.isEmpty() || "NONE".equalsIgnoreCase(itemValue)) {
+            throw new IllegalArgumentException("route required item must be modid:item[@metadata]");
+        }
+        ParsedItemId item = parseItemId(itemValue);
+        String action = fields.length == 7 || fields.length == 8
+                ? "NO_TELEPORT"
+                : fields[7].trim().toUpperCase(Locale.ROOT);
+        DimensionTransitionRoute fallback = null;
+        if (!"NO_TELEPORT".equals(action) && !"CANCEL".equals(action) && !"NONE".equals(action)) {
+            if (fields.length != 10 && fields.length != 11) {
+                throw new IllegalArgumentException("route fallback settings require 10 fields, or 11 with a midair flag");
+            }
+            DimensionTransitionRoute.CoordinateMode coordinateMode =
+                    DimensionTransitionRoute.CoordinateMode.valueOf(action);
+            int fallbackDimension = Integer.parseInt(fields[8].trim());
+            int arrivalY = Integer.parseInt(fields[9].trim());
+            fallback = new DimensionTransitionRoute(
+                    -routeId - 1,
+                    sourceDimension,
+                    DimensionTransitionRoute.Direction.DOWN,
+                    Integer.MIN_VALUE,
+                    fallbackDimension,
+                    arrivalY,
+                    coordinateMode,
+                    false,
+                    null
+            );
+        }
+        return new DimensionTransitionAccessRule(
+                DimensionTransitionAccessRule.RequirementMode.INVENTORY,
+                sourceDimension,
+                item.modId,
+                item.itemName,
+                item.metadata,
+                fallback
+        );
+    }
+
+    private static boolean parseRouteMidairFlag(String[] fields) {
+        if (fields.length == 6 || fields.length == 10) {
+            return false;
+        }
+        if (fields.length == 7) {
+            return isBooleanToken(fields[6]) && parseBoolean(fields[6]);
+        }
+        if (fields.length == 8) {
+            return parseBoolean(fields[7]);
+        }
+        return parseBoolean(fields[10]);
+    }
+
+    private static boolean isBooleanToken(String raw) {
+        String value = raw == null ? "" : raw.trim();
+        return "true".equalsIgnoreCase(value) || "false".equalsIgnoreCase(value);
+    }
+
+    private static boolean parseBoolean(String raw) {
+        if (!isBooleanToken(raw)) {
+            throw new IllegalArgumentException("midair flag must be true or false");
+        }
+        return Boolean.parseBoolean(raw.trim());
     }
 
     private static ParsedItemId parseItemId(String raw) {

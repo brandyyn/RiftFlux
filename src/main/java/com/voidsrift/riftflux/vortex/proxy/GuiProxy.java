@@ -26,9 +26,8 @@ import net.minecraft.entity.Entity;
 import net.minecraft.entity.passive.EntityWolf;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.world.World;
-import com.voidsrift.riftflux.vortex.client.gui.GuiInventoryGluttonyCharm;
 import com.voidsrift.riftflux.vortex.client.gui.GuiInventoryToolbelt;
-import com.voidsrift.riftflux.vortex.lib.container.ContainerGluttonyCharm;
+import com.voidsrift.riftflux.vortex.hellforge.HellforgeContent;
 import com.voidsrift.riftflux.vortex.lib.container.ContainerToolbelt;
 import makamys.satchels.GuiHandler;
 import makamys.satchels.gui.GuiSatchelsInventory;
@@ -48,7 +47,6 @@ import terraWorld.terraArts.Common.Tile.TileEntityTAChest;
 public class GuiProxy implements IGuiHandler {
    public static final int toolbeltId = 0;
    public static final int rucksackId = 1;
-   public static final int gluttonyCharmId = 2;
    private static final ChesterGuiHandler CHESTER_GUI_HANDLER = new ChesterGuiHandler();
    private static final GSGuiHandler GRAVESTONE_GUI_HANDLER = new GSGuiHandler();
    private static final invmod.common.GuiHandler INVASION_GUI_HANDLER = new invmod.common.GuiHandler();
@@ -61,7 +59,6 @@ public class GuiProxy implements IGuiHandler {
       Int2ObjectMap<String> claimedIds = new Int2ObjectOpenHashMap<String>();
       claimGuiId(claimedIds, toolbeltId, "Vortex toolbelt");
       claimGuiId(claimedIds, rucksackId, "Vortex rucksack");
-      claimGuiId(claimedIds, gluttonyCharmId, "Vortex gluttony charm");
       claimGuiId(claimedIds, GuiHandler.ID_EQUIPMENT, "Satchels equipment");
       claimGuiId(claimedIds, GuiHandler.ID_POUCH, "Satchels pouch");
       claimGuiId(claimedIds, FurnitureGuiIds.CABINET, "Furniture cabinet");
@@ -71,9 +68,7 @@ public class GuiProxy implements IGuiHandler {
       if (com.voidsrift.riftflux.ModConfig.enableWolfArmourStorageModule) {
          claimGuiId(claimedIds, WolfArmourStorageContent.GUI_ID, "Wolf Armour Storage");
       }
-      if (com.voidsrift.riftflux.ModConfig.enableRpgInventoryModule) {
-         claimGuiId(claimedIds, rpgInventory.handlers.GuiHandler.MOLD_FORGE_ID, "RPGInventory mold forge");
-      }
+      claimGuiId(claimedIds, HellforgeContent.GUI_ID, "Vortex Hellforge");
       claimGuiId(claimedIds, GSGuiHandler.GRAVE_INVENTORY_GUI_ID, "Gravestone inventory");
       claimGuiId(claimedIds, GSGuiHandler.ALTAR_GUI_ID, "Gravestone altar");
       if (InvasionContent.isEnabled()) {
@@ -104,8 +99,7 @@ public class GuiProxy implements IGuiHandler {
       if (TerraArtsContent.isEnabled() && id == TerraArtsContent.BLOCK_GUI_ID) {
          return TERRA_ARTS_GUI_HANDLER.getServerGuiElement(id, player, world, x, y, z);
       }
-      if (com.voidsrift.riftflux.ModConfig.enableRpgInventoryModule
-              && id == rpgInventory.handlers.GuiHandler.MOLD_FORGE_ID) {
+      if (id == HellforgeContent.GUI_ID) {
          return RPG_INVENTORY_GUI_HANDLER.getServerGuiElement(id, player, world, x, y, z);
       }
       Object gravestoneGui = GRAVESTONE_GUI_HANDLER.getServerGuiElement(id, player, world, x, y, z);
@@ -123,8 +117,6 @@ public class GuiProxy implements IGuiHandler {
          return new ContainerToolbelt(player);
       case 1:
          return player.inventoryContainer;
-      case 2:
-         return new ContainerGluttonyCharm(player);
       case FurnitureGuiIds.CABINET: {
          TileEntity tileEntity = world.getTileEntity(x, y, z);
          return tileEntity instanceof TileEntityCabinet
@@ -170,15 +162,14 @@ public class GuiProxy implements IGuiHandler {
       if (ModConfig.enableTerraModule && id == TerrariaContent.TERRA_MINE_CHEST_GUI_ID) {
          TileEntity tileEntity = world.getTileEntity(x, y, z);
          return tileEntity instanceof TileEntityTAChest
-                 ? new net.minecraft.client.gui.inventory.GuiChest(
+                 ? new terraWorld.terraArts.Client.GUI.GuiTAChest(
                          player.inventory, (TileEntityTAChest) tileEntity)
                  : null;
       }
       if (TerraArtsContent.isEnabled() && id == TerraArtsContent.BLOCK_GUI_ID) {
          return com.voidsrift.riftflux.riftflux.proxy.getTerraArtsClientGui(id, player, world, x, y, z);
       }
-      if (com.voidsrift.riftflux.ModConfig.enableRpgInventoryModule
-              && id == rpgInventory.handlers.GuiHandler.MOLD_FORGE_ID) {
+      if (id == HellforgeContent.GUI_ID) {
          return RPG_INVENTORY_GUI_HANDLER.getClientGuiElement(id, player, world, x, y, z);
       }
       Object gravestoneGui = GRAVESTONE_GUI_HANDLER.getClientGuiElement(id, player, world, x, y, z);
@@ -196,8 +187,6 @@ public class GuiProxy implements IGuiHandler {
          return new GuiInventoryToolbelt(player);
       case 1:
          return (player.inventoryContainer instanceof ContainerSatchels) ? new GuiSatchelsInventory(player) : new net.minecraft.client.gui.inventory.GuiInventory(player);
-      case 2:
-         return new GuiInventoryGluttonyCharm(player);
       case FurnitureGuiIds.CABINET: {
          TileEntity tileEntity = world.getTileEntity(x, y, z);
          return tileEntity instanceof TileEntityCabinet

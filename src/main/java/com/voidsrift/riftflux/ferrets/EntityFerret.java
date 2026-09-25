@@ -13,7 +13,6 @@ import net.minecraft.entity.ai.EntityAILookIdle;
 import net.minecraft.entity.ai.EntityAIMate;
 import net.minecraft.entity.ai.EntityAIOwnerHurtByTarget;
 import net.minecraft.entity.ai.EntityAIOwnerHurtTarget;
-import net.minecraft.entity.ai.EntityAIPanic;
 import net.minecraft.entity.ai.EntityAISwimming;
 import net.minecraft.entity.ai.EntityAITargetNonTamed;
 import net.minecraft.entity.ai.EntityAIWander;
@@ -33,11 +32,17 @@ import net.minecraft.pathfinding.PathEntity;
 import net.minecraft.util.DamageSource;
 import net.minecraft.util.MathHelper;
 import net.minecraft.world.World;
+import cpw.mods.fml.common.registry.IEntityAdditionalSpawnData;
+import io.netty.buffer.ByteBuf;
 
 /** Ferret entity behavior ported from Ferret Mod 1.0's EntityCustom. */
-public class EntityFerret extends EntityTameable {
+public class EntityFerret extends EntityTameable implements IEntityAdditionalSpawnData {
+    public static final int TEXTURE_VARIANT_DEFAULT = 0;
+    public static final int TEXTURE_VARIANT_BUTTERCUP = 1;
+    public static final String NBT_TEXTURE_VARIANT = "FerretTextureVariant";
     private static final float LOOK_SMOOTHING = 0.25F;
     private static final double RENDER_CULLING_SIZE = 1.5D;
+    private int textureVariant;
     private boolean renderLookInitialized;
     private int renderLookTick = Integer.MIN_VALUE;
     private float previousRenderLookYaw;
@@ -47,12 +52,13 @@ public class EntityFerret extends EntityTameable {
 
     public EntityFerret(World world) {
         super(world);
+        textureVariant = rand.nextInt(2);
         setSize(0.42F, 0.42F);
         getNavigator().setAvoidsWater(true);
 
-        // EntityWolf supplied these tasks before the ferret added its own
-        // 1.12 tasks. Keep the useful tameable behavior explicitly without
-        // making the ferret an EntityWolf subclass.
+        // Keep the useful tameable behavior explicitly without making the
+        // ferret an EntityWolf subclass. The sit task must remain above the
+        // wander task so a seated ferret cannot be moved by wander AI.
         tasks.addTask(1, new EntityAISwimming(this));
         tasks.addTask(2, aiSit);
         tasks.addTask(3, new EntityAILeapAtTarget(this, 0.4F));
@@ -78,17 +84,26 @@ public class EntityFerret extends EntityTameable {
         aiSit.setSitting(false);
         func_110163_bv();
 
-        // 1.12's initEntityAI adds these tasks after EntityWolf's own task list.
-        tasks.addTask(1, new EntityAIWander(this, 1.0D));
-        tasks.addTask(2, new EntityAILookIdle(this));
-        tasks.addTask(3, new EntityAISwimming(this));
-        tasks.addTask(4, new EntityAILeapAtTarget(this, 0.5F));
-        tasks.addTask(5, new EntityAIPanic(this, 1.0D));
     }
 
     @Override
     public boolean isAIEnabled() {
         return true;
+    }
+
+    /**
+     * Hats renders as a separate entity and may be drawn before the ferret's
+     * model.  Updating the smoothed look state from the client entity tick
+     * keeps both render paths on the same yaw/pitch snapshot; updating it only
+     * from ModelFerret.render left the hat one render pass behind while the
+     * ferret turned its head.
+     */
+    @Override
+    public void onLivingUpdate() {
+        super.onLivingUpdate();
+        if (worldObj != null && worldObj.isRemote) {
+            updateRenderLook(rotationYawHead, rotationPitch, ticksExisted);
+        }
     }
 
     @Override
@@ -256,6 +271,39 @@ public class EntityFerret extends EntityTameable {
         getEntityAttribute(SharedMonsterAttributes.movementSpeed).setBaseValue(0.4D);
         getEntityAttribute(SharedMonsterAttributes.maxHealth).setBaseValue(10.0D);
         getAttributeMap().registerAttribute(SharedMonsterAttributes.attackDamage).setBaseValue(1.0D);
+    }
+
+    public int getTextureVariant() {
+        return textureVariant;
+    }
+
+    public void setTextureVariant(int textureVariant) {
+        this.textureVariant = MathHelper.clamp_int(textureVariant, TEXTURE_VARIANT_DEFAULT,
+                TEXTURE_VARIANT_BUTTERCUP);
+    }
+
+    @Override
+    public void writeEntityToNBT(net.minecraft.nbt.NBTTagCompound tag) {
+        super.writeEntityToNBT(tag);
+        tag.setByte(NBT_TEXTURE_VARIANT, (byte) textureVariant);
+    }
+
+    @Override
+    public void readEntityFromNBT(net.minecraft.nbt.NBTTagCompound tag) {
+        super.readEntityFromNBT(tag);
+        if (tag.hasKey(NBT_TEXTURE_VARIANT)) {
+            setTextureVariant(tag.getByte(NBT_TEXTURE_VARIANT));
+        }
+    }
+
+    @Override
+    public void writeSpawnData(ByteBuf data) {
+        data.writeByte(textureVariant);
+    }
+
+    @Override
+    public void readSpawnData(ByteBuf data) {
+        setTextureVariant(data.readUnsignedByte());
     }
 
     @Override

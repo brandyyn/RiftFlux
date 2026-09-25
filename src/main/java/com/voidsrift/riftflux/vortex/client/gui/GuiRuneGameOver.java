@@ -66,8 +66,11 @@ public class GuiRuneGameOver extends GuiScreen {
       ++this.ticks;
       GuiButton guibutton;
       if (this.ticks == 20) {
-         for(Iterator iterator = this.buttonList.iterator(); iterator.hasNext(); guibutton.enabled = true) {
+         for(Iterator iterator = this.buttonList.iterator(); iterator.hasNext();) {
             guibutton = (GuiButton)iterator.next();
+            if (guibutton.id != 0) {
+               guibutton.enabled = true;
+            }
          }
       }
 

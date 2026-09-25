@@ -118,7 +118,10 @@ public abstract class MixinRendererLivingEntity {
 )
    )
    private void onRender(ModelBase modelBase, Entity p_78088_1_, float p_78088_2_, float p_78088_3_, float p_78088_4_, float p_78088_5_, float p_78088_6_, float p_78088_7_) {
-      if (hasCustomGlint && !doNull) {
+      if (doNull) {
+         // The armor/body model already rendered in the base pass.  Suppress only
+         // the vanilla enchantment overlay pass for the null-glint sentinel.
+      } else if (hasCustomGlint) {
             GL11.glPushAttrib(GL11.GL_COLOR_BUFFER_BIT | GL11.GL_CURRENT_BIT);
             try {
                if (doSubtract) {

@@ -19,10 +19,19 @@ import net.minecraftforge.client.event.RenderWorldLastEvent;
 public final class WorldTooltipRenderHandler {
     private static final double ENTITY_Y_OFFSET = 0.15D;
     private static final double DISTANCE_EPSILON = 1.0E-4D;
+    private static final int SPATIAL_SEARCH_REUSE_TICKS = 2;
 
     private WorldTooltip cachedTooltip;
     private WorldTooltip deferredTooltip;
     private float deferredPartialTicks;
+    private EntityLivingBase lastSpatialSearchViewer;
+    private EntityItem lastSpatialSearchItem;
+    private int spatialSearchReuseTicks;
+    private double lastSpatialSearchX;
+    private double lastSpatialSearchY;
+    private double lastSpatialSearchZ;
+    private float lastSpatialSearchYaw;
+    private float lastSpatialSearchPitch;
 
     public void beginDeferredRenderFrame() {
         deferredTooltip = null;
@@ -45,11 +54,13 @@ public final class WorldTooltipRenderHandler {
         }
         if (!ModConfig.enableWorldTooltips) {
             clearCachedTooltip();
+            clearSpatialSearch();
             return;
         }
         Minecraft mc = Minecraft.getMinecraft();
         if (mc == null || mc.theWorld == null || mc.renderViewEntity == null) {
             clearCachedTooltip();
+            clearSpatialSearch();
             return;
         }
         getOrCreateTooltip(getHoveredItem(mc, 1.0F));
@@ -59,12 +70,14 @@ public final class WorldTooltipRenderHandler {
     public void onRenderWorldLast(RenderWorldLastEvent event) {
         if (!ModConfig.enableWorldTooltips) {
             clearCachedTooltip();
+            clearSpatialSearch();
             return;
         }
 
         Minecraft mc = Minecraft.getMinecraft();
         if (mc == null || mc.theWorld == null || mc.fontRenderer == null || mc.renderViewEntity == null) {
             clearCachedTooltip();
+            clearSpatialSearch();
             return;
         }
 
@@ -102,6 +115,12 @@ public final class WorldTooltipRenderHandler {
         cachedTooltip = null;
     }
 
+    private void clearSpatialSearch() {
+        lastSpatialSearchViewer = null;
+        lastSpatialSearchItem = null;
+        spatialSearchReuseTicks = 0;
+    }
+
     private EntityItem getHoveredItem(Minecraft mc, float partialTicks) {
         if (!(mc.renderViewEntity instanceof EntityLivingBase)) {
             return null;
@@ -116,7 +135,13 @@ public final class WorldTooltipRenderHandler {
         // that result before doing any RiftFlux-specific spatial search.
         EntityItem vanillaItem = getVanillaHoveredItem(mc, viewer);
         if (vanillaItem != null) {
+            lastSpatialSearchItem = null;
+            spatialSearchReuseTicks = 0;
             return vanillaItem;
+        }
+
+        if (canReuseSpatialSearch(viewer)) {
+            return lastSpatialSearchItem;
         }
 
         boolean expandedSearch = ModConfig.worldTooltipsExpandedSearch;
@@ -192,12 +217,15 @@ public final class WorldTooltipRenderHandler {
             }
 
             if (closestItem == null || closestHit == null) {
+                rememberSpatialSearch(viewer, null);
                 return null;
             }
 
             if (isOccluded(mc, viewer, partialTicks, closestHit)) {
+                rememberSpatialSearch(viewer, null);
                 return null;
             }
+            rememberSpatialSearch(viewer, closestItem);
             return closestItem;
         } finally {
             mc.mcProfiler.endSection();
@@ -217,6 +245,33 @@ public final class WorldTooltipRenderHandler {
 
         double maxDistance = Math.max(0.0D, ModConfig.worldTooltipsMaxDistance);
         return viewer.getDistanceSqToEntity(item) <= maxDistance * maxDistance ? item : null;
+    }
+
+    private boolean canReuseSpatialSearch(EntityLivingBase viewer) {
+        if (spatialSearchReuseTicks <= 0
+                || lastSpatialSearchViewer != viewer
+                || lastSpatialSearchItem != null && lastSpatialSearchItem.isDead
+                || lastSpatialSearchItem != null && lastSpatialSearchItem.getEntityItem() == null
+                || viewer.posX != lastSpatialSearchX
+                || viewer.posY != lastSpatialSearchY
+                || viewer.posZ != lastSpatialSearchZ
+                || viewer.rotationYaw != lastSpatialSearchYaw
+                || viewer.rotationPitch != lastSpatialSearchPitch) {
+            return false;
+        }
+        spatialSearchReuseTicks--;
+        return true;
+    }
+
+    private void rememberSpatialSearch(EntityLivingBase viewer, EntityItem item) {
+        lastSpatialSearchViewer = viewer;
+        lastSpatialSearchItem = item;
+        lastSpatialSearchX = viewer.posX;
+        lastSpatialSearchY = viewer.posY;
+        lastSpatialSearchZ = viewer.posZ;
+        lastSpatialSearchYaw = viewer.rotationYaw;
+        lastSpatialSearchPitch = viewer.rotationPitch;
+        spatialSearchReuseTicks = SPATIAL_SEARCH_REUSE_TICKS;
     }
 
     private static boolean isOccluded(Minecraft mc, EntityLivingBase viewer, float partialTicks, Vec3 target) {

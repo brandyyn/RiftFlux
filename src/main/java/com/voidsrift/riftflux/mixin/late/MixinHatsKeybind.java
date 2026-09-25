@@ -2,11 +2,7 @@ package com.voidsrift.riftflux.mixin.late;
 
 import com.voidsrift.riftflux.compat.hats.HatsKeybinds;
 import cpw.mods.fml.common.gameevent.TickEvent;
-import hats.common.Hats;
-import hats.common.packet.PacketPing;
-import ichun.common.core.network.PacketHandler;
 import net.minecraft.client.Minecraft;
-import net.minecraft.util.ChatComponentTranslation;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
@@ -37,23 +33,6 @@ public abstract class MixinHatsKeybind {
             return;
         }
 
-        int mode = Hats.config.getSessionInt("playerHatsMode");
-        if (mode == 3) {
-            PacketHandler.sendToServer(Hats.channels, new PacketPing(0, false));
-            return;
-        }
-        if (mode == 2) {
-            mc.thePlayer.addChatMessage(new ChatComponentTranslation("hats.lockedMode"));
-            return;
-        }
-        if (mode == 5) {
-            String currentKing = Hats.config.getSessionString("currentKing");
-            if (!currentKing.equalsIgnoreCase(mc.thePlayer.getCommandSenderName())) {
-                mc.thePlayer.addChatMessage(new ChatComponentTranslation("hats.kingOfTheHat.notKing", currentKing));
-                return;
-            }
-        }
-
-        Hats.proxy.openHatsGui();
+        HatsKeybinds.openGui();
     }
 }

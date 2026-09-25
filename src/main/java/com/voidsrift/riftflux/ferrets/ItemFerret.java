@@ -1,11 +1,15 @@
 package com.voidsrift.riftflux.ferrets;
 
+import cpw.mods.fml.relauncher.Side;
+import cpw.mods.fml.relauncher.SideOnly;
 import net.minecraft.creativetab.CreativeTabs;
+import net.minecraft.client.renderer.texture.IIconRegister;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.util.IIcon;
 import net.minecraft.world.World;
 
 /** Ferret item behavior ported from the 1.12 procedure-backed item. */
@@ -15,12 +19,44 @@ public class ItemFerret extends Item {
     private static final String KNOCKDOWN_Y = "RiftFluxKnockdownY";
     private static final String KNOCKDOWN_Z = "RiftFluxKnockdownZ";
 
+    @SideOnly(Side.CLIENT)
+    private IIcon defaultIcon;
+    @SideOnly(Side.CLIENT)
+    private IIcon buttercupIcon;
+
     public ItemFerret() {
         setMaxDamage(0);
         setMaxStackSize(1);
         setUnlocalizedName("ferretitem");
         setTextureName(FerretsContent.MODID + ":ferret_item");
         setCreativeTab(CreativeTabs.tabMisc);
+    }
+
+    @Override
+    @SideOnly(Side.CLIENT)
+    public void registerIcons(IIconRegister iconRegister) {
+        // Keep Item.itemIcon initialized for legacy inventory/model render paths.
+        // The stack-sensitive getIcon method still selects the Buttercup icon when
+        // the captured entity NBT contains that variant.
+        super.registerIcons(iconRegister);
+        defaultIcon = itemIcon;
+        buttercupIcon = iconRegister.registerIcon(FerretsContent.MODID + ":ferret_item_buttercup");
+    }
+
+    @Override
+    @SideOnly(Side.CLIENT)
+    public IIcon getIcon(ItemStack stack, int pass) {
+        return isButtercupStack(stack) ? buttercupIcon : defaultIcon;
+    }
+
+    private static boolean isButtercupStack(ItemStack stack) {
+        if (stack == null || !stack.hasTagCompound()
+                || !stack.getTagCompound().hasKey(TAG_ENTITY_DATA, 10)) {
+            return false;
+        }
+        NBTTagCompound entityData = stack.getTagCompound().getCompoundTag(TAG_ENTITY_DATA);
+        return entityData.getByte(EntityFerret.NBT_TEXTURE_VARIANT)
+                == EntityFerret.TEXTURE_VARIANT_BUTTERCUP;
     }
 
     @Override

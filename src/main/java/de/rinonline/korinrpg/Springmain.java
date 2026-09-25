@@ -17,6 +17,7 @@
  */
 package de.rinonline.korinrpg;
 
+import com.voidsrift.riftflux.command.RiftFluxCommandHelp;
 import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.common.event.FMLInitializationEvent;
 import cpw.mods.fml.common.event.FMLPostInitializationEvent;
@@ -73,8 +74,12 @@ public class Springmain {
 
     public static void serverLoad(FMLServerStartingEvent event) {
         ensureInitialized();
-        event.registerServerCommand(new CommandRefillStamina());
-        event.registerServerCommand(new CommandSubtracStamina());
+        CommandRefillStamina refill = new CommandRefillStamina();
+        event.registerServerCommand(refill);
+        RiftFluxCommandHelp.register(refill, "DSS");
+        CommandSubtracStamina subtract = new CommandSubtracStamina();
+        event.registerServerCommand(subtract);
+        RiftFluxCommandHelp.register(subtract, "DSS");
     }
 
     private static void ensureInitialized() {

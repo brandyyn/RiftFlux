@@ -386,7 +386,10 @@ public class Quiver extends Item implements IBaubleExpanded {
         }
         int remaining = arrows.stackSize;
         while (remaining > 0) {
-            ItemStack quiver = findNonfullQuiver(player, arrows);
+            // Pickup absorption only targets an equipped quiver.  Scanning
+            // mainInventory here silently removes arrows from the ground into
+            // an ordinary quiver item, even when player is not wearing one.
+            ItemStack quiver = findNonfullEquippedQuiver(player, arrows);
             if (quiver == null) {
                 break;
             }
@@ -477,20 +480,12 @@ public class Quiver extends Item implements IBaubleExpanded {
                 && ItemStack.areItemStackTagsEqual(first, second);
     }
 
-    private static ItemStack findNonfullQuiver(EntityPlayer player, ItemStack arrow) {
+    private static ItemStack findNonfullEquippedQuiver(EntityPlayer player, ItemStack arrow) {
         ItemStack quiver = findMatchingNonfullQuiverInBaubles(player, arrow, true);
         if (quiver != null) {
             return quiver;
         }
-        quiver = findMatchingNonfullQuiver(player == null ? null : player.inventory, arrow, true);
-        if (quiver != null) {
-            return quiver;
-        }
-        quiver = findMatchingNonfullQuiverInBaubles(player, arrow, false);
-        if (quiver != null) {
-            return quiver;
-        }
-        return findMatchingNonfullQuiver(player == null ? null : player.inventory, arrow, false);
+        return findMatchingNonfullQuiverInBaubles(player, arrow, false);
     }
 
     private static ItemStack findMatchingNonfullQuiverInBaubles(EntityPlayer player, ItemStack arrow) {
@@ -561,7 +556,7 @@ public class Quiver extends Item implements IBaubleExpanded {
     }
 
     private static IInventory getBaublesInventory(EntityPlayer player) {
-        if (player == null || !Loader.isModLoaded("Baubles")) {
+        if (player == null || !com.voidsrift.riftflux.util.ModPresence.isLoaded("Baubles")) {
             return null;
         }
         return BaublesApi.getBaubles(player);

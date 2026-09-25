@@ -1,6 +1,7 @@
 package com.voidsrift.riftflux.mixin.early;
 
 import com.voidsrift.riftflux.ModConfig;
+import com.voidsrift.riftflux.vortex.event.DimensionManagerFastLookupCache;
 import cpw.mods.fml.common.FMLCommonHandler;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
@@ -52,6 +53,7 @@ public abstract class MixinDimensionManager_FastLookups {
             if (riftflux$worlds.put(dimensionId, world) != world) {
                 riftflux$loadedDimensionIds.add(dimensionId);
                 riftflux$loadedDimensionIdSnapshotDirty = true;
+                riftflux$rebuildDimensionSnapshot();
             }
         }
     }
@@ -65,10 +67,12 @@ public abstract class MixinDimensionManager_FastLookups {
             riftflux$worlds.remove(dimensionId);
             riftflux$loadedDimensionIds.remove(dimensionId);
             riftflux$loadedDimensionIdSnapshotDirty = true;
+            riftflux$rebuildDimensionSnapshot();
         } else {
             if (riftflux$worlds.put(dimensionId, world) != world) {
                 riftflux$loadedDimensionIds.add(dimensionId);
                 riftflux$loadedDimensionIdSnapshotDirty = true;
+                riftflux$rebuildDimensionSnapshot();
             }
         }
     }
@@ -105,6 +109,7 @@ public abstract class MixinDimensionManager_FastLookups {
             snapshot[index] = Integer.valueOf(ids[index]);
         }
         riftflux$loadedDimensionIdSnapshot = snapshot;
+        DimensionManagerFastLookupCache.publishLoadedDimensionIds(ids);
         riftflux$loadedDimensionIdSnapshotDirty = false;
     }
 

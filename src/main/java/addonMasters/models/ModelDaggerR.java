@@ -11,9 +11,10 @@ package addonMasters.models;
 import net.minecraft.client.model.ModelBase;
 import net.minecraft.client.model.ModelRenderer;
 import net.minecraft.entity.Entity;
+import rpgInventory.models.MainShield;
 
 public class ModelDaggerR
-extends ModelBase {
+extends MainShield {
     public ModelRenderer Shape1;
     public ModelRenderer Shape2;
     public ModelRenderer Shape3;
@@ -592,6 +593,10 @@ extends ModelBase {
         this.Shape82.setTextureSize(64, 32);
         this.Shape82.mirror = true;
         this.setRotation(this.Shape82, 0.0f, 0.0f, 0.0f);
+        for (Object r : this.boxList) {
+            ModelRenderer ren = (ModelRenderer)r;
+            this.parts.add(ren);
+        }
     }
 
     public void render(Entity entity, float f, float f1, float f2, float f3, float f4, float f5) {
@@ -766,10 +771,14 @@ extends ModelBase {
         this.Shape82.render(f5);
     }
 
+    @Override
+    public void renderShield(float f5) {
+        this.renderDaggerR(f5);
+    }
+
     private void setRotation(ModelRenderer model, float x, float y, float z) {
         model.rotateAngleX = x;
         model.rotateAngleY = y;
         model.rotateAngleZ = z;
     }
 }
-

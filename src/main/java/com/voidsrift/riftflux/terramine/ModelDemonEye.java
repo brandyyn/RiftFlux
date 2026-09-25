@@ -3,6 +3,7 @@ package com.voidsrift.riftflux.terramine;
 import net.minecraft.client.model.ModelBase;
 import net.minecraft.client.model.ModelRenderer;
 import net.minecraft.entity.Entity;
+import org.lwjgl.opengl.GL11;
 
 public class ModelDemonEye extends ModelBase {
     ModelRenderer eye;
@@ -92,6 +93,13 @@ public class ModelDemonEye extends ModelBase {
     public void render(Entity entity, float f, float f1, float f2, float f3, float f4, float f5) {
         super.render(entity, f, f1, f2, f3, f4, f5);
         this.setRotationAngles(f, f1, f2, f3, f4, f5, entity);
+        GL11.glPushMatrix();
+        // All parts are authored around the eye's centre at model Y=20. Rotate the
+        // assembled model around that point so flight pitch does not pivot at its feet.
+        float pivotY = 20.0F * f5;
+        GL11.glTranslatef(0.0F, pivotY, 0.0F);
+        GL11.glRotatef(f4, 1.0F, 0.0F, 0.0F);
+        GL11.glTranslatef(0.0F, -pivotY, 0.0F);
         this.eye.render(f5);
         this.eyetop.render(f5);
         this.eyebottom.render(f5);
@@ -103,6 +111,7 @@ public class ModelDemonEye extends ModelBase {
         this.tail2.render(f5);
         this.tail3.render(f5);
         this.tail4.render(f5);
+        GL11.glPopMatrix();
     }
 
     private void setRotation(ModelRenderer model, float x, float y, float z) {

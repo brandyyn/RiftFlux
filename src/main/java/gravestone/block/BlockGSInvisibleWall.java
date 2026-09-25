@@ -1,10 +1,13 @@
 package gravestone.block;
 
 import gravestone.core.GSBlock;
+import gravestone.block.enums.EnumMemorials;
+import gravestone.tileentity.TileEntityGSMemorial;
 import java.util.List;
 import net.minecraft.block.Block;
 import net.minecraft.block.material.Material;
 import net.minecraft.entity.Entity;
+import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.util.MathHelper;
 import net.minecraft.util.MovingObjectPosition;
@@ -69,6 +72,26 @@ public class BlockGSInvisibleWall extends Block {
       // below avoids duplicate collision boxes and movement jitter.
       AxisAlignedBB ownerCell = AxisAlignedBB.getBoundingBox(ownerX, ownerY, ownerZ,
               ownerX + 1.0D, ownerY + 1.0D, ownerZ + 1.0D);
+
+      // Cross and obelisk pedestals occupy a real 3x3 footprint at their
+      // bottom layer. The memorial block contributes the centre cell; helper
+      // cells must contribute their own full cube or players can walk through
+      // the sides of the base (especially where vegetation was replaced).
+      TileEntity ownerTile = world.getTileEntity(ownerX, ownerY, ownerZ);
+      TileEntityGSMemorial memorial = ownerTile instanceof TileEntityGSMemorial
+              ? (TileEntityGSMemorial) ownerTile
+              : null;
+      if (memorial != null && y == ownerY && isThreeByThreeBase(memorial.getMemorialType())) {
+         if (query == null || !query.intersectsWith(ownerCell)) {
+            AxisAlignedBB baseCell = AxisAlignedBB.getBoundingBox(x, y, z,
+                    x + 1.0D, y + 1.0D, z + 1.0D);
+            if (query == null || query.intersectsWith(baseCell)) {
+               list.add(baseCell);
+            }
+         }
+         return;
+      }
+
       if (query.intersectsWith(ownerCell)) {
          return;
       }
@@ -89,6 +112,52 @@ public class BlockGSInvisibleWall extends Block {
       }
 
       ((BlockGSMemorial)GSBlock.memorial).addCollisionBoxesToList(world, ownerX, ownerY, ownerZ, query, list, entity);
+   }
+
+   private static boolean isThreeByThreeBase(EnumMemorials type) {
+      switch (type) {
+      case WOODEN_CROSS:
+      case SANDSTONE_CROSS:
+      case STONE_CROSS:
+      case MOSSY_CROSS:
+      case IRON_CROSS:
+      case GOLDEN_CROSS:
+      case DIAMOND_CROSS:
+      case EMERALD_CROSS:
+      case LAPIS_CROSS:
+      case REDSTONE_CROSS:
+      case OBSIDIAN_CROSS:
+      case QUARTZ_CROSS:
+      case ICE_CROSS:
+      case WOODEN_CELTIC_CROSS:
+      case SANDSTONE_CELTIC_CROSS:
+      case MOSSY_CELTIC_CROSS:
+      case IRON_CELTIC_CROSS:
+      case GOLDEN_CELTIC_CROSS:
+      case DIAMOND_CELTIC_CROSS:
+      case EMERALD_CELTIC_CROSS:
+      case LAPIS_CELTIC_CROSS:
+      case REDSTONE_CELTIC_CROSS:
+      case OBSIDIAN_CELTIC_CROSS:
+      case QUARTZ_CELTIC_CROSS:
+      case ICE_CELTIC_CROSS:
+      case WOODEN_OBELISK:
+      case SANDSTONE_OBELISK:
+      case STONE_OBELISK:
+      case MOSSY_OBELISK:
+      case IRON_OBELISK:
+      case GOLDEN_OBELISK:
+      case DIAMOND_OBELISK:
+      case EMERALD_OBELISK:
+      case LAPIS_OBELISK:
+      case REDSTONE_OBELISK:
+      case OBSIDIAN_OBELISK:
+      case QUARTZ_OBELISK:
+      case ICE_OBELISK:
+         return true;
+      default:
+         return false;
+      }
    }
 
    public MovingObjectPosition collisionRayTrace(World world, int x, int y, int z, Vec3 start, Vec3 end) {

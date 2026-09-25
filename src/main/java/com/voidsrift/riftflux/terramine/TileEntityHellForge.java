@@ -1,6 +1,6 @@
 package com.voidsrift.riftflux.terramine;
 
-import rpgInventory.block.te.TEMold;
-
-public class TileEntityHellForge extends TEMold {
+/** Compatibility name for worlds or integrations that still reference the old package. */
+@Deprecated
+public class TileEntityHellForge extends com.voidsrift.riftflux.vortex.hellforge.TileEntityHellForge {
 }

@@ -11,9 +11,6 @@
 package de.sanandrew.core.manpack.util.javatuples;
 
 import de.sanandrew.core.manpack.init.ManPackLoadingPlugin;
-import de.sanandrew.core.manpack.util.javatuples.Decade;
-import de.sanandrew.core.manpack.util.javatuples.Ennead;
-import de.sanandrew.core.manpack.util.javatuples.Octet;
 import de.sanandrew.core.manpack.util.javatuples.Pair;
 import de.sanandrew.core.manpack.util.javatuples.Quartet;
 import de.sanandrew.core.manpack.util.javatuples.Quintet;
@@ -204,17 +201,7 @@ Comparable<Tuple> {
             case 7: {
                 return Septet.fromArray(values);
             }
-            case 8: {
-                return Octet.fromArray(values);
-            }
-            case 9: {
-                return Ennead.fromArray(values);
-            }
-            case 10: {
-                return Decade.fromArray(values);
-            }
         }
         throw new RuntimeException(String.format("Cannot create Tuple with size %d!", values.length));
     }
 }
-

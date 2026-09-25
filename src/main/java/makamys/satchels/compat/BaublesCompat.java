@@ -31,6 +31,7 @@ public final class BaublesCompat {
     private static final String[] RUCKSACK_COMPAT_TYPES = {TYPE_RUCKSACK, "backpack"};
     private static boolean slotsRegistered = false;
     private static Map<String, String[]> itemSlotMappings;
+    private static String[] loadedItemSlotMappings;
 
     private BaublesCompat() {
     }
@@ -40,46 +41,48 @@ public final class BaublesCompat {
             return;
         }
         slotsRegistered = true;
-        parseItemSlotMappings();
-        if (ModConfig.customBaubleSlots == null) {
-            return;
+        ensureItemSlotMappingsLoaded();
+        if (ModConfig.customBaubleSlots != null) {
+            for (String entry : ModConfig.customBaubleSlots) {
+                CustomSlotDefinition definition = parseCustomSlot(entry);
+                if (definition == null) continue;
+                if ("chester_staff".equals(definition.type)
+                        && (!ModConfig.enableChesterModule || !ModConfig.enableChesterBaubleSlot)) {
+                    continue;
+                }
+                if (TYPE_RUCKSACK.equals(definition.type) && !ModConfig.rucksackBaubleEnabled) {
+                    continue;
+                }
+                if ("accessories".equals(definition.type) && !ModConfig.enableTerraArtsModule) {
+                    continue;
+                }
+                // These canonical names are the RPGInventory slot definitions in
+                // Rift Flux's default list. Keep them out when that module is
+                // disabled; ordinary Baubles' built-in ring/amulet slots remain
+                // untouched.
+                if (isRpgInventorySlotType(definition.type)
+                        && !ModConfig.enableRpgInventoryModule) {
+                    continue;
+                }
+                // RPGInventory uses the dedicated gem_* family for shield, cape,
+                // and gauntlet. Keep the ordinary charm slot available for
+                // integrations such as Twilight Forest.
+                if (isRemovedRpgNativeSlotType(definition.type)) {
+                    continue;
+                }
+                tryRegister(definition.type, definition.count);
+            }
         }
-        for (String entry : ModConfig.customBaubleSlots) {
-            CustomSlotDefinition definition = parseCustomSlot(entry);
-            if (definition == null) continue;
-            if ("chester_staff".equals(definition.type)
-                    && (!ModConfig.enableChesterModule || !ModConfig.enableChesterBaubleSlot)) {
-                continue;
-            }
-            if (TYPE_RUCKSACK.equals(definition.type) && !ModConfig.rucksackBaubleEnabled) {
-                continue;
-            }
-            if ("accessories".equals(definition.type) && !ModConfig.enableTerraArtsModule) {
-                continue;
-            }
-            // These canonical names are the RPGInventory slot definitions in
-            // Rift Flux's default list. Keep them out when that module is
-            // disabled; ordinary Baubles' built-in ring/amulet slots remain
-            // untouched.
-            if (isRpgInventorySlotType(definition.type)
-                    && !ModConfig.enableRpgInventoryModule) {
-                continue;
-            }
-            // RPGInventory uses the dedicated gem_* family for these four
-            // accessory roles. Ignore stale/manual native definitions so the
-            // regular shield, cape, gauntlet, and charm slots are not added
-            // back after the RPG slot cleanup runs.
-            if (isRemovedRpgNativeSlotType(definition.type)) {
-                continue;
-            }
-            tryRegister(definition.type, definition.count);
+        // Existing config files do not receive newly added default list
+        // entries. Ensure the requested TF Bauble-only mode still has a real
+        // ordinary charm slot after upgrading from an older config.
+        if (ModConfig.twilightForestCharmsRequireBauble) {
+            tryRegister("charm", 1);
         }
     }
 
     public static String[] getTypes(String itemId, String... defaults) {
-        if (itemSlotMappings == null) {
-            parseItemSlotMappings();
-        }
+        ensureItemSlotMappingsLoaded();
         String[] configured = itemSlotMappings.get(normalizeItemId(itemId));
         if (configured != null) return configured;
         if (defaults == null) return new String[0];
@@ -88,12 +91,37 @@ public final class BaublesCompat {
                 : defaults;
     }
 
+    public static String[] getTypes(ItemStack stack, String... defaults) {
+        String[] configured = getConfiguredTypes(stack);
+        if (configured != null) {
+            return configured;
+        }
+        if (defaults == null) {
+            return new String[0];
+        }
+        if (stack != null && stack.getItem() != null) {
+            String itemId = normalizeItemId(Item.itemRegistry.getNameForObject(stack.getItem()));
+            if (ITEM_RUCKSACK.equals(itemId) && contains(defaults, TYPE_RUCKSACK)) {
+                return RUCKSACK_COMPAT_TYPES;
+            }
+        }
+        return defaults;
+    }
+
     /** Returns explicit mapping, preserving null versus an intentional empty mapping. */
     public static String[] getConfiguredTypes(String itemId) {
-        if (itemSlotMappings == null) {
-            parseItemSlotMappings();
-        }
+        ensureItemSlotMappingsLoaded();
         return itemSlotMappings.get(normalizeItemId(itemId));
+    }
+
+    public static String[] getConfiguredTypes(ItemStack stack) {
+        if (stack == null || stack.getItem() == null) {
+            return null;
+        }
+        ensureItemSlotMappingsLoaded();
+        String itemId = normalizeItemId(Item.itemRegistry.getNameForObject(stack.getItem()));
+        String[] metadataMapping = itemSlotMappings.get(itemId + "@" + stack.getItemDamage());
+        return metadataMapping != null ? metadataMapping : itemSlotMappings.get(itemId);
     }
 
     public static boolean equipToFirstEmpty(EntityPlayer player, ItemStack stack, String[] types) {
@@ -201,6 +229,13 @@ public final class BaublesCompat {
             }
         }
         itemSlotMappings = parsed;
+        loadedItemSlotMappings = ModConfig.baubleItemSlotMappings;
+    }
+
+    private static void ensureItemSlotMappingsLoaded() {
+        if (itemSlotMappings == null || loadedItemSlotMappings != ModConfig.baubleItemSlotMappings) {
+            parseItemSlotMappings();
+        }
     }
 
     private static CustomSlotDefinition parseCustomSlot(String entry) {
@@ -246,15 +281,13 @@ public final class BaublesCompat {
                 || "ring".equals(type)
                 || "shield".equals(type)
                 || "cape".equals(type)
-                || "gauntlet".equals(type)
-                || "charm".equals(type);
+                || "gauntlet".equals(type);
     }
 
     private static boolean isRemovedRpgNativeSlotType(String type) {
         return "shield".equals(type)
                 || "cape".equals(type)
-                || "gauntlet".equals(type)
-                || "charm".equals(type);
+                || "gauntlet".equals(type);
     }
 
     private static boolean contains(String[] values, String expected) {

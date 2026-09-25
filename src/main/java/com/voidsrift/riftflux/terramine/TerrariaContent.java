@@ -15,11 +15,10 @@ import net.minecraft.entity.Entity;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.ResourceLocation;
-import net.minecraft.util.WeightedRandomChestContent;
 import net.minecraft.init.Items;
-import net.minecraftforge.common.ChestGenHooks;
 import net.minecraftforge.client.MinecraftForgeClient;
 import cpw.mods.fml.client.registry.ClientRegistry;
+import terraWorld.terraArts.Common.Tile.TileEntityTAChest;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -50,20 +49,45 @@ public final class TerrariaContent {
     public static Block jungleSporeBlock;
     public static Block moonglowBlock;
     public static Block demonAltarBlock;
-    public static Block hellForgeBlock;
     public static Block terraMineChestBlock;
     public static Block terraMineGoldChestBlock;
+    public static Block terraMineDiamondChestBlock;
+    public static Block terraMineGemstoneChestBlock;
+    public static Block terraMineDarknessChestBlock;
 
-    /**
-     * Selects the TerraMine appearance for a TerraArts loot tier. The loot
-     * rarity itself is stored on the tile entity, so the two visual variants
-     * can represent all five existing key/loot tiers without losing progress.
-     */
+    /** Selects the TerraMine appearance for a TerraArts key/loot tier. */
     public static Block getTerraArtsChestBlock(int rarity) {
         if (!ModConfig.enableTerraModule) {
             return null;
         }
-        return rarity >= 3 ? terraMineGoldChestBlock : terraMineChestBlock;
+        switch (TerraMineChestLockInfo.clampTier(rarity)) {
+            case 1:
+                return terraMineGoldChestBlock;
+            case 2:
+                return terraMineDiamondChestBlock;
+            case 3:
+                return terraMineGemstoneChestBlock;
+            case 4:
+                return terraMineDarknessChestBlock;
+            default:
+                return terraMineChestBlock;
+        }
+    }
+
+    /** Creates the correctly sized/default-tier tile for a chest variant. */
+    public static TileEntityTAChest createTerraMineChestTile(int rarity) {
+        switch (TerraMineChestLockInfo.clampTier(rarity)) {
+            case 1:
+                return new TileEntityTerraMineGoldChest();
+            case 2:
+                return new TileEntityTerraMineDiamondChest();
+            case 3:
+                return new TileEntityTerraMineGemstoneChest();
+            case 4:
+                return new TileEntityTerraMineDarknessChest();
+            default:
+                return new TileEntityTerraMineWoodChest();
+        }
     }
 
     private static boolean preInited;
@@ -82,11 +106,6 @@ public final class TerrariaContent {
         preInited = true;
 
         if (!ModConfig.enableTerraModule) {
-            if (ModConfig.enableRpgInventoryModule) {
-                hellForgeBlock = new BlockHellForge();
-                GameRegistry.registerBlock(hellForgeBlock, "hellforge");
-                GameRegistry.registerTileEntity(TileEntityHellForge.class, Constants.MODID + ":hellforge");
-            }
             if (isDestroyerRequiredByInvasion()) {
                 registerDestroyerEntities();
             }
@@ -113,9 +132,14 @@ public final class TerrariaContent {
         jungleSporeBlock = new BlockTerraPlant("jungle_spore", "jungle_spore", BlockTerraPlant.PlacementRule.ANY_SOLID);
         moonglowBlock = new BlockTerraPlant("moonglow", "moonglow", BlockTerraPlant.PlacementRule.ANY_SOLID);
         demonAltarBlock = new BlockDemonAltar();
-        hellForgeBlock = new BlockHellForge();
-        terraMineChestBlock = new BlockTerraMineChest(false);
-        terraMineGoldChestBlock = new BlockTerraMineChest(true);
+        terraMineChestBlock = new BlockTerraMineChest(false, 0, "terramine_chest", "terramine:Chest");
+        terraMineGoldChestBlock = new BlockTerraMineChest(true, 1, "terramine_gold_chest", "terramine:GoldChest");
+        terraMineDiamondChestBlock = new BlockTerraMineChest(
+                true, 2, "terramine_diamond_chest", "terramine:DiamondChest");
+        terraMineGemstoneChestBlock = new BlockTerraMineChest(
+                true, 3, "terramine_gemstone_chest", "terramine:GemChest");
+        terraMineDarknessChestBlock = new BlockTerraMineChest(
+                true, 4, "terramine_darkness_chest", "terramine:DarknessChest");
 
         GameRegistry.registerItem(lens, "lens");
         GameRegistry.registerItem(blackLens, "black_lens");
@@ -137,15 +161,25 @@ public final class TerrariaContent {
         GameRegistry.registerBlock(jungleSporeBlock, "jungle_spore");
         GameRegistry.registerBlock(moonglowBlock, "moonglow");
         GameRegistry.registerBlock(demonAltarBlock, "demon_altar");
-        GameRegistry.registerBlock(hellForgeBlock, "hellforge");
         GameRegistry.registerBlock(terraMineChestBlock, terraWorld.terraArts.Common.Block.ItemBlockTAChest.class,
                 "terramine_chest");
         GameRegistry.registerBlock(terraMineGoldChestBlock, terraWorld.terraArts.Common.Block.ItemBlockTAChest.class,
                 "terramine_gold_chest");
+        GameRegistry.registerBlock(terraMineDiamondChestBlock, terraWorld.terraArts.Common.Block.ItemBlockTAChest.class,
+                "terramine_diamond_chest");
+        GameRegistry.registerBlock(terraMineGemstoneChestBlock, terraWorld.terraArts.Common.Block.ItemBlockTAChest.class,
+                "terramine_gemstone_chest");
+        GameRegistry.registerBlock(terraMineDarknessChestBlock, terraWorld.terraArts.Common.Block.ItemBlockTAChest.class,
+                "terramine_darkness_chest");
         GameRegistry.registerTileEntity(TileEntityDemonAltar.class, Constants.MODID + ":demon_altar");
-        GameRegistry.registerTileEntity(TileEntityHellForge.class, Constants.MODID + ":hellforge");
         GameRegistry.registerTileEntity(TileEntityTerraMineWoodChest.class, Constants.MODID + ":terramine_chest");
         GameRegistry.registerTileEntity(TileEntityTerraMineGoldChest.class, Constants.MODID + ":terramine_gold_chest");
+        GameRegistry.registerTileEntity(
+                TileEntityTerraMineDiamondChest.class, Constants.MODID + ":terramine_diamond_chest");
+        GameRegistry.registerTileEntity(
+                TileEntityTerraMineGemstoneChest.class, Constants.MODID + ":terramine_gemstone_chest");
+        GameRegistry.registerTileEntity(
+                TileEntityTerraMineDarknessChest.class, Constants.MODID + ":terramine_darkness_chest");
         iceRod.setHarvestLevel("sword", 0);
         caneOfSomaria.setHarvestLevel("sword", 0);
 
@@ -164,10 +198,6 @@ public final class TerrariaContent {
         }
 
         GameRegistry.registerWorldGenerator(new TerraPlantWorldGenerator(), 0);
-        ChestGenHooks.addItem(
-                ChestGenHooks.DUNGEON_CHEST,
-                new WeightedRandomChestContent(new ItemStack(whoopieCushion), 1, 1, 8)
-        );
     }
 
     public static void initClient() {
@@ -176,8 +206,7 @@ public final class TerrariaContent {
         }
         clientInited = true;
 
-        if (!ModConfig.enableTerraModule && !isDestroyerRequiredByInvasion()
-                && !ModConfig.enableRpgInventoryModule) {
+        if (!ModConfig.enableTerraModule && !isDestroyerRequiredByInvasion()) {
             return;
         }
 
@@ -192,43 +221,45 @@ public final class TerrariaContent {
         }
 
         if (!ModConfig.enableTerraModule) {
-            registerHellForgeRenderer();
             return;
         }
 
         ResourceLocation demonAltarTexture = new ResourceLocation(Constants.MODID, "textures/models/demon_altar.png");
-        ResourceLocation hellForgeTexture = new ResourceLocation(Constants.MODID, "textures/models/hellforge.png");
 
         ClientRegistry.bindTileEntitySpecialRenderer(
                 TileEntityDemonAltar.class,
                 new RenderDemonNecromancyAltar(demonAltarTexture)
         );
-        ClientRegistry.bindTileEntitySpecialRenderer(
-                TileEntityHellForge.class,
-                new RenderTerraModelTileEntity(hellForgeTexture, new ModelHellForge(), 90.0F, 270.0F, 180.0F, 0.0F)
-        );
-
-        ResourceLocation terraMineChestTexture = new ResourceLocation("terramine", "textures/blockmodels/chest.png");
-        ResourceLocation terraMineGoldChestTexture = new ResourceLocation("terramine", "textures/blockmodels/golden.png");
+        ResourceLocation terraMineChestTexture = BlockTerraMineChest.getModelTextureForTier(0);
+        ResourceLocation terraMineGoldChestTexture = BlockTerraMineChest.getModelTextureForTier(1);
+        ResourceLocation terraMineDiamondChestTexture = BlockTerraMineChest.getModelTextureForTier(2);
+        ResourceLocation terraMineGemstoneChestTexture = BlockTerraMineChest.getModelTextureForTier(3);
+        ResourceLocation terraMineDarknessChestTexture = BlockTerraMineChest.getModelTextureForTier(4);
         ClientRegistry.bindTileEntitySpecialRenderer(
                 TileEntityTerraMineWoodChest.class,
-                new RenderTerraMineChestTileEntity(terraMineChestTexture)
+                new RenderTerraMineChestTileEntity(BlockTerraMineChest.getModelTextureForTier(0))
         );
         ClientRegistry.bindTileEntitySpecialRenderer(
                 TileEntityTerraMineGoldChest.class,
-                new RenderTerraMineChestTileEntity(terraMineGoldChestTexture)
+                new RenderTerraMineChestTileEntity(BlockTerraMineChest.getModelTextureForTier(1))
+        );
+        ClientRegistry.bindTileEntitySpecialRenderer(
+                TileEntityTerraMineDiamondChest.class,
+                new RenderTerraMineChestTileEntity(BlockTerraMineChest.getModelTextureForTier(2))
+        );
+        ClientRegistry.bindTileEntitySpecialRenderer(
+                TileEntityTerraMineGemstoneChest.class,
+                new RenderTerraMineChestTileEntity(BlockTerraMineChest.getModelTextureForTier(3))
+        );
+        ClientRegistry.bindTileEntitySpecialRenderer(
+                TileEntityTerraMineDarknessChest.class,
+                new RenderTerraMineChestTileEntity(BlockTerraMineChest.getModelTextureForTier(4))
         );
 
         if (demonAltarBlock != null) {
             MinecraftForgeClient.registerItemRenderer(
                     Item.getItemFromBlock(demonAltarBlock),
                     new RenderTerraModelItem(demonAltarTexture, new ModelDemonAltar(), 225.0F)
-            );
-        }
-        if (hellForgeBlock != null) {
-            MinecraftForgeClient.registerItemRenderer(
-                    Item.getItemFromBlock(hellForgeBlock),
-                    new RenderTerraModelItem(hellForgeTexture, new ModelHellForge(), 225.0F)
             );
         }
         if (terraMineChestBlock != null) {
@@ -243,6 +274,24 @@ public final class TerrariaContent {
                     new RenderTerraModelItem(terraMineGoldChestTexture, new ModelTerraMineChest(1), 225.0F)
             );
         }
+        if (terraMineDiamondChestBlock != null) {
+            MinecraftForgeClient.registerItemRenderer(
+                    Item.getItemFromBlock(terraMineDiamondChestBlock),
+                    new RenderTerraModelItem(terraMineDiamondChestTexture, new ModelTerraMineChest(2), 225.0F)
+            );
+        }
+        if (terraMineGemstoneChestBlock != null) {
+            MinecraftForgeClient.registerItemRenderer(
+                    Item.getItemFromBlock(terraMineGemstoneChestBlock),
+                    new RenderTerraModelItem(terraMineGemstoneChestTexture, new ModelTerraMineChest(3), 225.0F)
+            );
+        }
+        if (terraMineDarknessChestBlock != null) {
+            MinecraftForgeClient.registerItemRenderer(
+                    Item.getItemFromBlock(terraMineDarknessChestBlock),
+                    new RenderTerraModelItem(terraMineDarknessChestTexture, new ModelTerraMineChest(4), 225.0F)
+            );
+        }
     }
 
     /** Keep old TerraMine names resolvable when worlds or scripts use them. */
@@ -254,6 +303,12 @@ public final class TerrariaContent {
         LegacyRegistryAliasHelper.registerItemAliases(Item.getItemFromBlock(terraMineChestBlock), "terramine:TerraChest");
         LegacyRegistryAliasHelper.registerBlockAliases(terraMineGoldChestBlock, "terramine:GoldenChest");
         LegacyRegistryAliasHelper.registerItemAliases(Item.getItemFromBlock(terraMineGoldChestBlock), "terramine:GoldenChest");
+        LegacyRegistryAliasHelper.registerBlockAliases(terraMineDiamondChestBlock, "terramine:DiamondChest");
+        LegacyRegistryAliasHelper.registerItemAliases(Item.getItemFromBlock(terraMineDiamondChestBlock), "terramine:DiamondChest");
+        LegacyRegistryAliasHelper.registerBlockAliases(terraMineGemstoneChestBlock, "terramine:GemChest");
+        LegacyRegistryAliasHelper.registerItemAliases(Item.getItemFromBlock(terraMineGemstoneChestBlock), "terramine:GemChest");
+        LegacyRegistryAliasHelper.registerBlockAliases(terraMineDarknessChestBlock, "terramine:DarknessChest");
+        LegacyRegistryAliasHelper.registerItemAliases(Item.getItemFromBlock(terraMineDarknessChestBlock), "terramine:DarknessChest");
     }
 
     public static Block resolveLegacyBlockAlias(String fullName) {
@@ -267,6 +322,16 @@ public final class TerrariaContent {
         if ("GoldenChest".equalsIgnoreCase(key) || "terramine_gold_chest".equalsIgnoreCase(key)) {
             return terraMineGoldChestBlock;
         }
+        if ("DiamondChest".equalsIgnoreCase(key) || "terramine_diamond_chest".equalsIgnoreCase(key)) {
+            return terraMineDiamondChestBlock;
+        }
+        if ("GemChest".equalsIgnoreCase(key) || "GemstoneChest".equalsIgnoreCase(key)
+                || "terramine_gemstone_chest".equalsIgnoreCase(key)) {
+            return terraMineGemstoneChestBlock;
+        }
+        if ("DarknessChest".equalsIgnoreCase(key) || "terramine_darkness_chest".equalsIgnoreCase(key)) {
+            return terraMineDarknessChestBlock;
+        }
         return null;
     }
 
@@ -278,21 +343,6 @@ public final class TerrariaContent {
     private static boolean isTerraMineName(String fullName) {
         return fullName != null
                 && fullName.regionMatches(true, 0, "terramine:", 0, "terramine:".length());
-    }
-
-    private static void registerHellForgeRenderer() {
-        if (hellForgeBlock == null) {
-            return;
-        }
-        ResourceLocation texture = new ResourceLocation(Constants.MODID, "textures/models/hellforge.png");
-        ClientRegistry.bindTileEntitySpecialRenderer(
-                TileEntityHellForge.class,
-                new RenderTerraModelTileEntity(texture, new ModelHellForge(), 90.0F, 270.0F, 180.0F, 0.0F)
-        );
-        MinecraftForgeClient.registerItemRenderer(
-                Item.getItemFromBlock(hellForgeBlock),
-                new RenderTerraModelItem(texture, new ModelHellForge(), 225.0F)
-        );
     }
 
     private static void registerEntities() {

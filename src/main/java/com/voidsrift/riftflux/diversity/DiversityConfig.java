@@ -1,6 +1,7 @@
 package com.voidsrift.riftflux.diversity;
 
 import diversity.utils.Economy;
+import com.voidsrift.riftflux.util.RiftFluxConfigSafety;
 import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 import it.unimi.dsi.fastutil.ints.IntSet;
 import it.unimi.dsi.fastutil.objects.Object2IntLinkedOpenHashMap;
@@ -216,7 +217,7 @@ public final class DiversityConfig {
     public static void syncEconomy(Configuration config) {
         Economy.syncPrices(config, ECONOMY_CATEGORY);
         if (config.hasChanged()) {
-            config.save();
+            RiftFluxConfigSafety.save(config);
         }
     }
 

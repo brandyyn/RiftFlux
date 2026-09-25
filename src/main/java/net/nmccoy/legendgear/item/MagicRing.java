@@ -104,7 +104,7 @@ implements IBauble {
     }
 
     public static boolean PlayerWears(EntityPlayer player, RingType type) {
-        return Loader.isModLoaded((String)"Baubles")
+        return com.voidsrift.riftflux.util.ModPresence.isLoaded((String)"Baubles")
                 && LegendGearBaublesHelper.findFirstMatchingSlot(player, LegendGear2.magicRing, type.ordinal()) >= 0;
     }
 

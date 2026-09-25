@@ -49,8 +49,7 @@ item.betterstorage.masterKey.name=Hoved-Nøgle
 itemGroup.betterstorage=BetterStorage
 
 # Keys
-key.betterstorage.backpackOpen=[BetterStorage] Åben Taske
-key.betterstorage.drinkingHelmet=[BetterStorage] Brug Drikkehjelm
+key.betterstorage.backpackOpen=Åben Taske
 
 # Container materials
 material.betterstorage.iron=Jern

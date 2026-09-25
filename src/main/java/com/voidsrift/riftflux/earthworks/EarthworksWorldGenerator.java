@@ -1,15 +1,41 @@
 package com.voidsrift.riftflux.earthworks;
 
 import com.voidsrift.riftflux.ModConfig;
+import com.voidsrift.riftflux.util.ConfigResolver;
 import cpw.mods.fml.common.IWorldGenerator;
+import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
+import it.unimi.dsi.fastutil.ints.IntSet;
 import java.util.Random;
 import net.minecraft.block.Block;
 import net.minecraft.init.Blocks;
 import net.minecraft.util.MathHelper;
 import net.minecraft.world.World;
+import net.minecraft.world.biome.BiomeGenBase;
 import net.minecraft.world.chunk.IChunkProvider;
 
 public final class EarthworksWorldGenerator implements IWorldGenerator {
+    private final IntSet dimensionWhitelist;
+    private final IntSet dimensionBlacklist;
+    private final IntSet biomeWhitelist;
+    private final IntSet biomeBlacklist;
+    private final boolean hasDimensionWhitelist;
+    private final boolean hasBiomeWhitelist;
+
+    public EarthworksWorldGenerator() {
+        this.dimensionWhitelist = new IntOpenHashSet(
+                ModConfig.earthworksDimensionWhitelist == null
+                        ? new int[0]
+                        : ModConfig.earthworksDimensionWhitelist);
+        this.dimensionBlacklist = new IntOpenHashSet(
+                ModConfig.earthworksDimensionBlacklist == null
+                        ? new int[0]
+                        : ModConfig.earthworksDimensionBlacklist);
+        this.hasDimensionWhitelist = !this.dimensionWhitelist.isEmpty();
+        this.biomeWhitelist = resolveBiomeIds(ModConfig.earthworksBiomeWhitelist);
+        this.biomeBlacklist = resolveBiomeIds(ModConfig.earthworksBiomeBlacklist);
+        this.hasBiomeWhitelist = hasEntries(ModConfig.earthworksBiomeWhitelist);
+    }
+
     @Override
     public void generate(
             Random random,
@@ -19,6 +45,12 @@ public final class EarthworksWorldGenerator implements IWorldGenerator {
             IChunkProvider chunkGenerator,
             IChunkProvider chunkProvider
     ) {
+        if (world == null
+                || world.provider == null
+                || !isDimensionAllowed(world.provider.dimensionId)) {
+            return;
+        }
+
         generateVeins(
                 random,
                 chunkX,
@@ -65,7 +97,53 @@ public final class EarthworksWorldGenerator implements IWorldGenerator {
         );
     }
 
-    private static void generateVeins(
+    private boolean isDimensionAllowed(int dimensionId) {
+        return !this.dimensionBlacklist.contains(dimensionId)
+                && (!this.hasDimensionWhitelist || this.dimensionWhitelist.contains(dimensionId));
+    }
+
+    private boolean isBiomeAllowed(BiomeGenBase biome) {
+        return biome != null
+                && !this.biomeBlacklist.contains(biome.biomeID)
+                && (!this.hasBiomeWhitelist || this.biomeWhitelist.contains(biome.biomeID));
+    }
+
+    private static IntSet resolveBiomeIds(String[] entries) {
+        IntSet ids = new IntOpenHashSet();
+        if (!hasEntries(entries)) {
+            return ids;
+        }
+        BiomeGenBase[] biomes = BiomeGenBase.getBiomeGenArray();
+        if (biomes == null) {
+            return ids;
+        }
+        for (BiomeGenBase biome : biomes) {
+            if (biome == null) {
+                continue;
+            }
+            for (String entry : entries) {
+                if (ConfigResolver.matchesBiomeEntry(biome, entry)) {
+                    ids.add(biome.biomeID);
+                    break;
+                }
+            }
+        }
+        return ids;
+    }
+
+    private static boolean hasEntries(String[] entries) {
+        if (entries == null) {
+            return false;
+        }
+        for (String entry : entries) {
+            if (entry != null && !entry.trim().isEmpty()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private void generateVeins(
             Random random,
             int chunkX,
             int chunkZ,
@@ -95,6 +173,9 @@ public final class EarthworksWorldGenerator implements IWorldGenerator {
             int x = chunkX * 16 + random.nextInt(16);
             int y = minY + random.nextInt(yRange);
             int z = chunkZ * 16 + random.nextInt(16);
+            if (!isBiomeAllowed(world.getBiomeGenForCoords(x, z))) {
+                continue;
+            }
             generateChunkLocalVein(random, world, chunkX, chunkZ, block, veinSize, x, y, z, actualHeight);
         }
     }

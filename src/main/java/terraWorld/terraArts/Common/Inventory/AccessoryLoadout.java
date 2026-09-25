@@ -38,6 +38,9 @@ public final class AccessoryLoadout {
     public static final long MOON_STONE = 1L << 23;
     public static final long CELESTIAL_STONE = 1L << 24;
     public static final long NIGHT_VISION = 1L << 25;
+    /** Individual Ankh variants; ANKH_CLEANSE remains the shared capability bit. */
+    public static final long ANKH_CHARM = 1L << 26;
+    public static final long ANKH_SHIELD = 1L << 27;
 
     private ItemStack[] artifacts = new ItemStack[0];
     private long effects;
@@ -76,6 +79,8 @@ public final class AccessoryLoadout {
             if (item instanceof ItemArtifact_BracerOfWind) effects |= WIND_BRACER;
             if (item instanceof ItemArtifact_FluffyBoots || item instanceof ItemArtifact_ArcticDivingGear) effects |= SOFT_ROCKET_FLIGHT;
             if (item instanceof ItemArtifact_Ankh || item instanceof ItemArtifact_AnkhShield) effects |= ANKH_CLEANSE;
+            if (item instanceof ItemArtifact_Ankh) effects |= ANKH_CHARM;
+            if (item instanceof ItemArtifact_AnkhShield) effects |= ANKH_SHIELD;
             if (item instanceof ItemArtifact_AnkhShield || item instanceof ItemArtifact_ObsidianShield) effects |= FIRE_CLEANSE;
             if (item instanceof ItemArtifact_WaterWalkers || item instanceof ItemArtifact_LavaWalkers) effects |= WATER_WALK;
             if (item instanceof ItemArtifact_LavaWalkers) effects |= LAVA_WALK;

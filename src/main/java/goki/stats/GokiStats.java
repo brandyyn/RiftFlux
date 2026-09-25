@@ -81,7 +81,7 @@ public class GokiStats {
 
     public void postInit(FMLPostInitializationEvent event) {
         packetPipeline.postInitialise();
-        if (Loader.isModLoaded((String)"NOT-PlayerAPI-sjkdghdsjkghghdkghdgjk")) {
+        if (com.voidsrift.riftflux.util.ModPresence.isLoaded((String)"NOT-PlayerAPI-sjkdghdsjkghghdkghdgjk")) {
             Reference.isPlayerAPILoaded = true;
             Stat.STAT_ATHLETICISM.enabled = false;
             Stat.STAT_CLIMBING.enabled = false;

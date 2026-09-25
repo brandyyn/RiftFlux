@@ -28,7 +28,7 @@ public final class SlingshotAmmoHelper {
     private static final String ACTION_ENDER_PEARL = "enderpearl";
     private static final String ACTION_SWAP = "swap";
     private static final SpecialAmmoBehavior RELEASE_BEHAVIOR =
-            new SpecialAmmoBehavior(0.0D, 0.0f, 0.0f, ACTION_RELEASE);
+            new SpecialAmmoBehavior(0.0D, 0.0f, 0.0f, ACTION_RELEASE, 0.0D, 1.0D);
     private static volatile boolean exactAmmoCacheInitialized;
     private static volatile String[] exactAmmoConfig;
     private static volatile Item exactAmmoPebble;
@@ -177,11 +177,26 @@ public final class SlingshotAmmoHelper {
         if (behavior.getDamage() > 0.0D) {
             addTooltipLine(tooltip, EnumChatFormatting.GRAY + "Damage: " + formatNumber(behavior.getDamage()));
         }
+        if (behavior.getDamageMultiplierChance() > 0.0D && behavior.getDamageMultiplier() > 0.0D) {
+            addTooltipLine(
+                    tooltip,
+                    EnumChatFormatting.GRAY
+                            + formatNumber(behavior.getDamageMultiplierChance() * 100.0D)
+                            + "% chance for "
+                            + formatNumber(behavior.getDamageMultiplier())
+                            + "x damage"
+            );
+        }
         if (behavior.getKnockbackStrength() > 0.0f) {
             addTooltipLine(tooltip, EnumChatFormatting.GRAY + "Knockback: " + formatNumber(behavior.getKnockbackStrength()));
         }
         if (behavior.isExplosive()) {
-            addTooltipLine(tooltip, EnumChatFormatting.GRAY + "Explodes on impact: strength " + formatNumber(behavior.getExplosionStrength()));
+            if (stack.getItem() == Item.getItemFromBlock(Blocks.tnt)) {
+                addTooltipLine(tooltip, EnumChatFormatting.GRAY + "Explodes on impact");
+                addTooltipLine(tooltip, EnumChatFormatting.GRAY + "Can be thrown");
+            } else {
+                addTooltipLine(tooltip, EnumChatFormatting.GRAY + "Explodes on impact: strength " + formatNumber(behavior.getExplosionStrength()));
+            }
         }
         if (behavior.isCapture()) {
             addTooltipLine(tooltip, EnumChatFormatting.GRAY + "Captures hit mobs into a Rift Chest");
@@ -653,16 +668,41 @@ public final class SlingshotAmmoHelper {
         private final float knockbackStrength;
         private final float explosionStrength;
         private final String action;
+        private final double damageMultiplierChance;
+        private final double damageMultiplier;
 
-        private SpecialAmmoBehavior(double damage, float knockbackStrength, float explosionStrength, String action) {
+        private SpecialAmmoBehavior(double damage,
+                                    float knockbackStrength,
+                                    float explosionStrength,
+                                    String action,
+                                    double damageMultiplierChance,
+                                    double damageMultiplier) {
             this.damage = damage;
             this.knockbackStrength = knockbackStrength;
             this.explosionStrength = explosionStrength;
             this.action = action == null ? "" : action.trim().toLowerCase(Locale.ROOT);
+            this.damageMultiplierChance = damageMultiplierChance;
+            this.damageMultiplier = damageMultiplier;
         }
 
         public double getDamage() {
             return this.damage;
+        }
+
+        public double getDamage(Random random) {
+            if (this.damageMultiplierChance <= 0.0D || this.damageMultiplier <= 0.0D
+                    || random == null || random.nextDouble() >= this.damageMultiplierChance) {
+                return this.damage;
+            }
+            return this.damage * this.damageMultiplier;
+        }
+
+        public double getDamageMultiplierChance() {
+            return this.damageMultiplierChance;
+        }
+
+        public double getDamageMultiplier() {
+            return this.damageMultiplier;
         }
 
         public float getKnockbackStrength() {
@@ -766,7 +806,16 @@ public final class SlingshotAmmoHelper {
             float knockback = parts.length >= 3 ? (float)parseDouble(parts[2], 0.0D) : 0.0f;
             float explosion = parts.length >= 4 ? (float)parseDouble(parts[3], 0.0D) : 0.0f;
             String action = parts.length >= 5 ? parts[4].trim() : "";
-            SpecialAmmoBehavior behavior = new SpecialAmmoBehavior(Math.max(0.0D, damage), Math.max(0.0f, knockback), Math.max(0.0f, explosion), action);
+            double multiplierChance = parts.length >= 6 ? parseChancePercent(parts[5], 0.0D) / 100.0D : 0.0D;
+            double multiplier = parts.length >= 7 ? Math.max(0.0D, parseDouble(parts[6], 1.0D)) : 1.0D;
+            SpecialAmmoBehavior behavior = new SpecialAmmoBehavior(
+                    Math.max(0.0D, damage),
+                    Math.max(0.0f, knockback),
+                    Math.max(0.0f, explosion),
+                    action,
+                    multiplierChance,
+                    multiplier
+            );
 
             String normalizedOre = normalizeOreName(match);
             if (CaseInsensitiveString.startsWith(match, "ore:")

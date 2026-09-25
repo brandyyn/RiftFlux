@@ -10,6 +10,8 @@ import com.voidsrift.riftflux.baubles.BaubleSlotDisplayNames;
 import com.voidsrift.riftflux.baubles.BaubleSlotCompatibility;
 import com.voidsrift.riftflux.baubles.CreativeBaubleSlotResolver;
 import com.voidsrift.riftflux.baubles.RiftFluxBaubleSlot;
+import com.voidsrift.riftflux.client.CreativeInventoryClickBridge;
+import com.voidsrift.riftflux.client.GlTextureStateCompat;
 import com.voidsrift.riftflux.mixin.accessor.GuiContainerAccessor;
 import com.voidsrift.riftflux.mixin.accessor.GuiScreenAccessor;
 import net.minecraft.client.Minecraft;
@@ -28,6 +30,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.lwjgl.input.Keyboard;
 import org.lwjgl.opengl.GL11;
+import org.lwjgl.opengl.GL13;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -45,6 +48,14 @@ public abstract class MixinGuiContainer_BaublesSlotClickBounds {
     private Container rf$baubleAttachedContainer;
     @Unique
     private int rf$baubleAttachedLayoutVersion = Integer.MIN_VALUE;
+    @Unique
+    private boolean rf$slotRenderStatePushed;
+    @Unique
+    private int rf$slotActiveTexture;
+    @Unique
+    private int rf$slotClientActiveTexture;
+    @Unique
+    private int rf$slotTextureBinding;
 
     @Inject(method = "initGui", at = @At("RETURN"))
     private void rf$attachBaubleSlotsToContainer(CallbackInfo ci) {
@@ -86,20 +97,32 @@ public abstract class MixinGuiContainer_BaublesSlotClickBounds {
      */
     @Inject(method = "func_146977_a", at = @At("HEAD"), cancellable = true)
     private void rf$beginSlotRender(Slot slot, CallbackInfo ci) {
-        if (BaublesAlwaysVisibleOverlay.isNeiRecipeGuiActive()
-                && (slot instanceof RiftFluxBaubleSlot
-                || CreativeBaubleSlotResolver.resolve(slot) != null)) {
+        rf$slotRenderStatePushed = false;
+        boolean baubleSlot = slot instanceof RiftFluxBaubleSlot
+                || CreativeBaubleSlotResolver.resolve(slot) != null;
+        if (!baubleSlot) {
+            // Vanilla and NEI slots must retain their normal render path.  In
+            // particular, do not wrap every inventory slot in a GL attribute
+            // stack: third-party item renderers and NEI keep texture-manager
+            // state for the following slots.
+            return;
+        }
+        if (BaublesAlwaysVisibleOverlay.isNeiRecipeGuiActive()) {
             // NEI draws the previous inventory underneath its recipe window.
             // Skip Baubles slots in that nested draw, without suppressing the
             // inventory background itself.
             ci.cancel();
             return;
         }
+        rf$slotActiveTexture = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
+        rf$slotClientActiveTexture = GL11.glGetInteger(GL13.GL_CLIENT_ACTIVE_TEXTURE);
+        rf$slotTextureBinding = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
         GL11.glPushAttrib(GL11.GL_ENABLE_BIT
                 | GL11.GL_COLOR_BUFFER_BIT
                 | GL11.GL_TEXTURE_BIT
                 | GL11.GL_DEPTH_BUFFER_BIT
                 | GL11.GL_CURRENT_BIT);
+        rf$slotRenderStatePushed = true;
         GL11.glEnable(GL11.GL_TEXTURE_2D);
         GL11.glEnable(GL11.GL_ALPHA_TEST);
         GL11.glEnable(GL11.GL_BLEND);
@@ -109,10 +132,14 @@ public abstract class MixinGuiContainer_BaublesSlotClickBounds {
 
     @Inject(method = "func_146977_a", at = @At("RETURN"))
     private void rf$endSlotRender(Slot slot, CallbackInfo ci) {
+        if (!rf$slotRenderStatePushed) {
+            return;
+        }
+        rf$slotRenderStatePushed = false;
         GL11.glPopAttrib();
-        // Do not leave the state restored from a broken renderer active for
-        // the next slot.  Restore the baseline expected by vanilla's next
-        // item draw instead.
+        GlTextureStateCompat.activate(rf$slotActiveTexture);
+        GlTextureStateCompat.restore(rf$slotTextureBinding);
+        GlTextureStateCompat.activateClient(rf$slotClientActiveTexture);
         GL11.glEnable(GL11.GL_TEXTURE_2D);
         GL11.glEnable(GL11.GL_ALPHA_TEST);
         GL11.glEnable(GL11.GL_BLEND);
@@ -458,14 +485,8 @@ public abstract class MixinGuiContainer_BaublesSlotClickBounds {
         }
 
         sourceSlot.slotNumber = sourceSlotNumber;
-        // Creative's inventory tab does not use PlayerControllerMP.windowClick.
-        // GuiContainerCreative calls the real player container directly, then
-        // detects changes.  Going through windowClick here sends the normal
-        // click packet path and drops the returned stack on creative clients,
-        // making a bauble look deleted when it is taken out.
-        source.slotClick(sourceSlotNumber, mouseButton, mode, player);
-        source.detectAndSendChanges();
-        return true;
+        return CreativeInventoryClickBridge.click(
+                player, source, sourceSlotNumber, mouseButton, mode);
     }
 
     @Unique
@@ -480,18 +501,15 @@ public abstract class MixinGuiContainer_BaublesSlotClickBounds {
             return;
         }
         GuiContainerAccessor accessor = (GuiContainerAccessor) (Object) gui;
-        int gridTop = BaublesInventoryLayout.getGridTopOnScreen(gui.height, slotCount);
-        int rowOffset = BaublesInventoryLayout.getRowOffset(slotCount);
-        int centerOffset = (gui.width - 176) / 2;
         int order = 0;
         for (Object value : gui.inventorySlots.inventorySlots) {
             if (!(value instanceof RiftFluxBaubleSlot)) {
                 continue;
             }
             RiftFluxBaubleSlot slot = (RiftFluxBaubleSlot) value;
-            int left = centerOffset + BaublesInventoryLayout.getSlotX(order, slotCount);
-            int top = gridTop
-                    + (rowOffset + order / BaublesInventoryLayout.getColumns(slotCount)) * 18;
+            int left = BaublesInventoryLayout.getSlotXOnScreen(gui.width, order, slotCount);
+            int top = BaublesInventoryLayout.getSlotYOnScreen(
+                    gui.width, gui.height, order, slotCount);
             slot.xDisplayPosition = left - accessor.getGuiLeft();
             slot.yDisplayPosition = top - accessor.getGuiTop();
             if (++order >= slotCount) {

@@ -12,6 +12,7 @@
  */
 package terraWorld.terraArts.Common.Item;
 
+import com.voidsrift.riftflux.ModConfig;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import java.util.List;
@@ -19,7 +20,9 @@ import net.minecraft.client.renderer.texture.IIconRegister;
 import net.minecraft.creativetab.CreativeTabs;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
+import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.util.IIcon;
+import com.voidsrift.riftflux.terramine.TerraMineChestLockInfo;
 
 public class ItemKey
 extends Item {
@@ -30,8 +33,26 @@ extends Item {
         this.setHasSubtypes(true);
     }
 
+    @Override
+    public int getItemStackLimit(ItemStack stack) {
+        return ModConfig.getTerraArtsKeyMaxStackSize(stack == null ? 0 : stack.getItemDamage());
+    }
+
+    @Override
+    public int getItemStackLimit() {
+        return ModConfig.getTerraArtsKeyMaxStackSize();
+    }
+
     public String getUnlocalizedName(ItemStack stk) {
         return super.getUnlocalizedName(stk) + ".type." + this.unlocalizedNames[stk.getItemDamage()];
+    }
+
+    @Override
+    public String getItemStackDisplayName(ItemStack stack) {
+        int tier = stack == null ? 0 : stack.getItemDamage();
+        return TerraMineChestLockInfo.getTierColor(tier)
+                + super.getItemStackDisplayName(stack)
+                + EnumChatFormatting.RESET;
     }
 
     @SideOnly(value=Side.CLIENT)
@@ -53,4 +74,3 @@ extends Item {
         }
     }
 }
-

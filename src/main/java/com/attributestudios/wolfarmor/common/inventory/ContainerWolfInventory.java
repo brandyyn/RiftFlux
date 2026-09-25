@@ -2,6 +2,7 @@ package com.attributestudios.wolfarmor.common.inventory;
 
 import com.attributestudios.wolfarmor.entity.passive.WolfArmorCarrier;
 import com.voidsrift.riftflux.wolfarmor.WolfStorageItemMatcher;
+import makamys.satchels.item.ItemPouch;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.passive.EntityWolf;
 import net.minecraft.inventory.Container;
@@ -162,6 +163,7 @@ public class ContainerWolfInventory extends Container {
     private final class PouchSlot extends Slot {
         private PouchSlot(IInventory inventory, int index, int x, int y) {
             super(inventory, index, x, y);
+            setBackgroundIcon(ItemPouch.emptyIcon);
         }
 
         @Override

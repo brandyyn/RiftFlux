@@ -39,6 +39,8 @@ public abstract class MixinRenderGlobal_CelestialEventTextures {
     @Unique
     private long rf$textureSelectionSeed = Long.MIN_VALUE;
     @Unique
+    private int rf$textureSelectionSyncRevision = Integer.MIN_VALUE;
+    @Unique
     private ResourceLocation rf$selectedSunTexture;
     @Unique
     private ResourceLocation rf$selectedMoonTexture;
@@ -124,9 +126,11 @@ public abstract class MixinRenderGlobal_CelestialEventTextures {
                 ? 0L
                 : Math.floorDiv(this.theWorld.getWorldTime(), 24000L);
         long eventSeed = com.voidsrift.riftflux.client.sky.CelestialFogEventClientState.getEventSeed(this.theWorld);
+        int syncRevision = com.voidsrift.riftflux.client.sky.CelestialFogEventClientState.getSyncRevision(this.theWorld);
         if (this.rf$textureSelectionSeed == eventSeed
                 && this.rf$textureSelectionWorld == this.theWorld
                 && this.rf$textureSelectionDay == day
+                && this.rf$textureSelectionSyncRevision == syncRevision
                 && this.rf$selectedSunTexture != null
                 && this.rf$selectedMoonTexture != null) {
             return;
@@ -135,6 +139,7 @@ public abstract class MixinRenderGlobal_CelestialEventTextures {
         this.rf$textureSelectionWorld = this.theWorld;
         this.rf$textureSelectionDay = day;
         this.rf$textureSelectionSeed = eventSeed;
+        this.rf$textureSelectionSyncRevision = syncRevision;
         this.rf$selectedSunTexture = rf$defaultSun;
         this.rf$selectedMoonTexture = rf$defaultMoon;
         if (!ModConfig.enableCelestialEventTextures) {

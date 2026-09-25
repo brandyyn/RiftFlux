@@ -4,6 +4,7 @@ import cpw.mods.fml.common.registry.GameRegistry;
 import gravestone.config.GraveStoneConfig;
 import gravestone.core.compatibility.GSCompatibilityBaubles;
 import gravestone.core.compatibility.GSCompatibilityTravellersGear;
+import gravestone.core.compatibility.GSCompatibilityTwilightForest;
 import java.util.List;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
@@ -32,7 +33,15 @@ public final class GraveStoneDeathInventory {
       NBTTagList keptItems = new NBTTagList();
       player.getEntityData().removeTag(EXTRACTED_ITEMS_KEY);
 
+      // Capture a Twilight Forest Charm of Keeping before the normal death
+      // pass moves any player slots. Charm handling must see the original
+      // slots so it can preserve the same items that Twilight Forest would
+      // keep and prevent its later death handler from consuming a second
+      // charm.
+      GSCompatibilityTwilightForest.captureCharmOfKeeping(player, keptItems);
+      GSCompatibilityTwilightForest.captureKeptPlayerSlots(player, keptItems);
       GSCompatibilityBaubles.extractCarrierContentsForDeath(player);
+      GSCompatibilityTwilightForest.captureKeptBaubles(player, keptItems);
 
       for(int slot = 0; slot < player.inventory.mainInventory.length; ++slot) {
          ItemStack stack = player.inventory.mainInventory[slot];
@@ -93,6 +102,14 @@ public final class GraveStoneDeathInventory {
 
    public static void addKeptBauble(NBTTagList keptItems, int slot, ItemStack stack) {
       addKeptItem(keptItems, INVENTORY_BAUBLES, slot, stack);
+   }
+
+   public static void addKeptMain(NBTTagList keptItems, int slot, ItemStack stack) {
+      addKeptItem(keptItems, INVENTORY_MAIN, slot, stack);
+   }
+
+   public static void addKeptArmor(NBTTagList keptItems, int slot, ItemStack stack) {
+      addKeptItem(keptItems, INVENTORY_ARMOR, slot, stack);
    }
 
    public static void addKeptTravellersGear(NBTTagList keptItems, int slot, ItemStack stack) {

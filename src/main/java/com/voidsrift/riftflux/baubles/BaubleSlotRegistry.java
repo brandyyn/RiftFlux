@@ -19,8 +19,7 @@ public final class BaubleSlotRegistry {
     // belong to Baubles and its addons; do not seed or remove them here.
     private static final List<String> REGISTERED_TYPES = new ArrayList<String>(Arrays.asList(
             UNKNOWN, "ring", "amulet", "belt", "universal", "head", "body", "charm",
-            "cape", "shield", "quiver", "gauntlet", "earring", "wings",
-            "gem_ring", "gem_amulet", "gem_shield", "gem_cape", "gem_gauntlet", "gem_charm"
+            "cape", "shield", "quiver", "gauntlet", "earring", "wings"
     ));
     private static final List<String> ASSIGNED_SLOTS = new ArrayList<String>();
 

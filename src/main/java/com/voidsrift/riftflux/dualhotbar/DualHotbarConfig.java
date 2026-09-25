@@ -8,7 +8,7 @@ public final class DualHotbarConfig {
     public static boolean doubleTap;
     public static boolean keyCombo;
     public static int doubleTapTime;
-    public static int numHotbars = 4;
+    public static int numHotbars = 2;
     public static boolean heldItemTooltipAboveBars;
     public static int heldItemTooltipPadding;
 
@@ -29,10 +29,28 @@ public final class DualHotbarConfig {
             twoLayerRendering = true;
         }
 
-        if (numHotbars < 1 || numHotbars > 4) {
+        if (numHotbars < 1 || numHotbars > 2) {
             numHotbars = 1;
         }
 
         DualHotbarState.applyConfigDefaults();
+    }
+
+    /**
+     * Returns the vertical offset needed to align Backhand's single offhand
+     * slot with the lowest row rendered by RiftFlux's dual hotbar.
+     *
+     * Backhand draws its HUD slot independently from RiftFlux.  When extra
+     * hotbar rows are stacked, the Backhand draw must be translated down by
+     * the same amount as the lowest row so it remains on the visible hotbar.
+     */
+    public static int getLowestRowOffsetY() {
+        if (!enable || (!twoLayerRendering && numHotbars != 4)) {
+            return 0;
+        }
+        if (twoLayerRendering) {
+            return 20 * (numHotbars - 1);
+        }
+        return 20 * (numHotbars / 2 - 1);
     }
 }

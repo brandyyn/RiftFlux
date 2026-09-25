@@ -7,6 +7,7 @@
 package tk.nukeduck.hearts;
 
 import com.voidsrift.riftflux.ModConfig;
+import com.voidsrift.riftflux.util.RiftFluxConfigSafety;
 import com.voidsrift.riftflux.util.ConfiguredPotionEffectHelper;
 import it.unimi.dsi.fastutil.floats.FloatArrayList;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
@@ -52,6 +53,7 @@ public class HeartsConfig {
     private String[] starLanternAuraEffects = new String[0];
 
     public HeartsConfig(File file) {
+        RiftFluxConfigSafety.prepare(file);
         this.config = new Configuration(file);
     }
 
@@ -79,6 +81,7 @@ public class HeartsConfig {
             return this;
         }
 
+        RiftFluxConfigSafety.prepare(this.config);
         this.config.load();
         this.maxHearts = this.config.getInt("maxHearts", "general", 10, 0, Integer.MAX_VALUE, "Sets how many extra hearts a player can gain");
         this.heartsPerCrystal = this.config.getInt("heartsPerCrystal", "general", 2, 1, 20, "Sets how many hearts one consumed heart crystal grants");
@@ -100,7 +103,7 @@ public class HeartsConfig {
         this.starLanternAuraEnabled = this.config.getBoolean("starLanternAuraEnabled", "general", true, "If true, star lanterns apply configurable potion effects in a radius.");
         this.starLanternAuraRadius = this.config.getFloat("starLanternAuraRadius", "general", 6.0f, 0.0f, 64.0f, "Radius around a star lantern that receives the configured aura effects.");
         this.starLanternAuraEffects = this.config.getStringList("starLanternAuraEffects", "general", new String[]{"legendgearManaRegen,1,4"}, "Format per entry: potionNameOrId,level,durationSeconds");
-        this.config.save();
+        ModConfig.saveConfig();
         return this;
     }
 

@@ -35,7 +35,7 @@ public final class BlockSoap extends Block {
         return true;
     }
 
-    private static void spawnBubbleParticles(World world, int x, int y, int z) {
+    static void spawnBubbleParticles(World world, int x, int y, int z) {
         for (int i = 0; i < 16; i++) {
             double px = x + 0.1D + world.rand.nextDouble() * 0.8D;
             double py = y + 0.1D + world.rand.nextDouble() * 0.8D;

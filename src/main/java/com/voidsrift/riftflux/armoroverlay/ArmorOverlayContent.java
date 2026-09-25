@@ -25,7 +25,7 @@ public final class ArmorOverlayContent {
             return;
         }
 
-        if (Loader.isModLoaded("armoroverlay")) {
+        if (com.voidsrift.riftflux.util.ModPresence.isLoaded("armoroverlay")) {
             activated = true;
             return;
         }

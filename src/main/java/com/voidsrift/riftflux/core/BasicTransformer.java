@@ -7,7 +7,11 @@ import net.minecraft.launchwrapper.IClassTransformer;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.objectweb.asm.ClassReader;
+import org.objectweb.asm.ClassVisitor;
 import org.objectweb.asm.ClassWriter;
+import org.objectweb.asm.Handle;
+import org.objectweb.asm.Label;
+import org.objectweb.asm.MethodVisitor;
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.Type;
 import org.objectweb.asm.tree.*;
@@ -42,6 +46,12 @@ public class BasicTransformer implements IClassTransformer {
                 && transformedName.equals("net.minecraft.crash.CrashReport")) {
             transformed = transformCrashReport(transformedName, transformed);
         }
+        if (ModConfig.enableIsModLoadedCachingTransformer) {
+            transformed = transformIsModLoadedCalls(transformedName, transformed);
+        }
+        if (transformedName.equals("cpw.mods.fml.common.Loader")) {
+            transformed = transformRuntimeDisableInvalidation(transformed);
+        }
         if (ModConfig.disableDragonAPILogging) {
             if (transformedName.equals("Reika.DragonAPI.DragonAPICore")) {
                 transformed = transformDragonAPICoreLogging(transformedName, transformed);
@@ -59,6 +69,155 @@ public class BasicTransformer implements IClassTransformer {
         if(transformedName.equals("Reika.DragonAPI.Auxiliary.DragonAPIEventWatcher"))
             transformed = transformDragonAPI(transformedName, transformed);
         return transformed;
+    }
+
+    private static byte[] transformIsModLoadedCalls(String name, byte[] classBytes) {
+        if (name == null
+                || name.startsWith("com.voidsrift.riftflux.")
+                || name.equals("cpw.mods.fml.common.Loader")) {
+            return classBytes;
+        }
+
+        if (!containsLiteralIsModLoadedCall(classBytes)) {
+            return classBytes;
+        }
+
+        ClassNode classNode = readClass(classBytes);
+        boolean modified = false;
+        for (MethodNode method : classNode.methods) {
+            for (AbstractInsnNode instruction = method.instructions.getFirst(); instruction != null; instruction = instruction.getNext()) {
+                if (!(instruction instanceof MethodInsnNode)) {
+                    continue;
+                }
+                MethodInsnNode methodInsn = (MethodInsnNode) instruction;
+                if (methodInsn.getOpcode() != Opcodes.INVOKESTATIC
+                        || !methodInsn.owner.equals("cpw/mods/fml/common/Loader")
+                        || !methodInsn.name.equals("isModLoaded")
+                        || !methodInsn.desc.equals("(Ljava/lang/String;)Z")) {
+                    continue;
+                }
+                AbstractInsnNode previous = instruction.getPrevious();
+                if (!(previous instanceof LdcInsnNode)
+                        || !(((LdcInsnNode) previous).cst instanceof String)) {
+                    continue;
+                }
+                methodInsn.owner = "com/voidsrift/riftflux/util/ModPresence";
+                methodInsn.name = "isLoaded";
+                modified = true;
+            }
+        }
+        return modified ? writeClass(classNode) : classBytes;
+    }
+
+    private static boolean containsLiteralIsModLoadedCall(byte[] classBytes) {
+        final boolean[] found = new boolean[1];
+        new ClassReader(classBytes).accept(new ClassVisitor(Opcodes.ASM5) {
+            @Override
+            public MethodVisitor visitMethod(int access, String name, String descriptor,
+                                             String signature, String[] exceptions) {
+                return new MethodVisitor(Opcodes.ASM5) {
+                    private boolean previousInstructionWasStringLiteral;
+
+                    @Override
+                    public void visitLdcInsn(Object value) {
+                        previousInstructionWasStringLiteral = value instanceof String;
+                    }
+
+                    @Override
+                    public void visitMethodInsn(int opcode, String owner, String name, String descriptor) {
+                        if (previousInstructionWasStringLiteral
+                                && opcode == Opcodes.INVOKESTATIC
+                                && "cpw/mods/fml/common/Loader".equals(owner)
+                                && "isModLoaded".equals(name)
+                                && "(Ljava/lang/String;)Z".equals(descriptor)) {
+                            found[0] = true;
+                        }
+                        previousInstructionWasStringLiteral = false;
+                    }
+
+                    @Override
+                    public void visitInsn(int opcode) {
+                        previousInstructionWasStringLiteral = false;
+                    }
+
+                    @Override
+                    public void visitIntInsn(int opcode, int operand) {
+                        previousInstructionWasStringLiteral = false;
+                    }
+
+                    @Override
+                    public void visitVarInsn(int opcode, int var) {
+                        previousInstructionWasStringLiteral = false;
+                    }
+
+                    @Override
+                    public void visitTypeInsn(int opcode, String type) {
+                        previousInstructionWasStringLiteral = false;
+                    }
+
+                    @Override
+                    public void visitFieldInsn(int opcode, String owner, String name, String descriptor) {
+                        previousInstructionWasStringLiteral = false;
+                    }
+
+                    @Override
+                    public void visitInvokeDynamicInsn(String name, String descriptor, Handle bootstrapMethodHandle,
+                                                        Object... bootstrapMethodArguments) {
+                        previousInstructionWasStringLiteral = false;
+                    }
+
+                    @Override
+                    public void visitJumpInsn(int opcode, Label label) {
+                        previousInstructionWasStringLiteral = false;
+                    }
+
+                    @Override
+                    public void visitIincInsn(int var, int increment) {
+                        previousInstructionWasStringLiteral = false;
+                    }
+
+                    @Override
+                    public void visitTableSwitchInsn(int min, int max, Label dflt, Label... labels) {
+                        previousInstructionWasStringLiteral = false;
+                    }
+
+                    @Override
+                    public void visitLookupSwitchInsn(Label dflt, int[] keys, Label... labels) {
+                        previousInstructionWasStringLiteral = false;
+                    }
+
+                    @Override
+                    public void visitMultiANewArrayInsn(String descriptor, int dims) {
+                        previousInstructionWasStringLiteral = false;
+                    }
+                };
+            }
+        }, ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
+        return found[0];
+    }
+
+    private static byte[] transformRuntimeDisableInvalidation(byte[] classBytes) {
+        ClassNode classNode = readClass(classBytes);
+        boolean modified = false;
+        for (MethodNode method : classNode.methods) {
+            if (!method.name.equals("runtimeDisableMod")
+                    || !method.desc.equals("(Ljava/lang/String;)V")) {
+                continue;
+            }
+            for (AbstractInsnNode instruction = method.instructions.getFirst(); instruction != null; instruction = instruction.getNext()) {
+                if (instruction.getOpcode() == Opcodes.RETURN) {
+                    method.instructions.insertBefore(instruction, new MethodInsnNode(
+                            Opcodes.INVOKESTATIC,
+                            "com/voidsrift/riftflux/util/ModPresence",
+                            "invalidate",
+                            "()V",
+                            false
+                    ));
+                    modified = true;
+                }
+            }
+        }
+        return modified ? writeClass(classNode) : classBytes;
     }
 
     /**
@@ -153,7 +312,7 @@ public class BasicTransformer implements IClassTransformer {
     public static byte[] transformDragonAPI(String name, byte[] classBytes) {
         if (side == Side.SERVER)
             return classBytes;
-        LOG.info("Patching class with name " + name);
+        LOG.info("Adding DragonAPI startup jingle config gate to {}", name);
         ClassNode classNode = new ClassNode();
         ClassReader reader = new ClassReader(classBytes);
         reader.accept(classNode, 0);
@@ -173,7 +332,18 @@ public class BasicTransformer implements IClassTransformer {
                 "print",
                 "print",
                 "()V");
-        mn.instructions.insert(min,new InsnNode(Opcodes.RETURN));
+        LabelNode playJingle = new LabelNode();
+        InsnList jingleGate = new InsnList();
+        jingleGate.add(new FieldInsnNode(
+                Opcodes.GETSTATIC,
+                "com/voidsrift/riftflux/ModConfig",
+                "playDragonAPIStartupJingle",
+                "Z"
+        ));
+        jingleGate.add(new JumpInsnNode(Opcodes.IFNE, playJingle));
+        jingleGate.add(new InsnNode(Opcodes.RETURN));
+        jingleGate.add(playJingle);
+        mn.instructions.insert(min, jingleGate);
         ClassWriter writer = new SafeClassWriter(ClassWriter.COMPUTE_FRAMES);
         classNode.accept(writer);
         return writer.toByteArray();

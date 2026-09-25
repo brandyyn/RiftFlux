@@ -27,7 +27,6 @@ extends GuiScreen {
     private boolean closedWithButton;
     private static final int offset = 80;
     private final int[] skills = new int[ClassBonus.skillNames.length];
-    private int[] skillsPrev = null;
     byte cl = (byte)-1;
     private final GuiScreen parentScreen;
 
@@ -123,7 +122,6 @@ extends GuiScreen {
     public void initGui() {
         this.closedWithButton = false;
         this.buttonList.clear();
-        this.updateSkillList();
         if (this.cl < 0) {
             this.cl = PlayerExtendedProperties.getPlayerClass((EntityPlayer)this.mc.thePlayer);
         }
@@ -159,16 +157,7 @@ extends GuiScreen {
         }
     }
 
-    private void updateSkillList() {
-        if (this.skillsPrev == null) {
-            this.skillsPrev = new int[this.skills.length];
-            for (int i = 0; i < this.skills.length; ++i) {
-                this.skillsPrev[i] = PlayerExtendedProperties.getSkillFromIndex((EntityPlayer)this.mc.thePlayer, i);
-            }
-        }
-    }
-
     private int getSkillOffset(int i) {
-        return this.skillsPrev[i] + this.skills[i];
+        return PlayerExtendedProperties.getSkillFromIndex((EntityPlayer)this.mc.thePlayer, i) + this.skills[i];
     }
 }

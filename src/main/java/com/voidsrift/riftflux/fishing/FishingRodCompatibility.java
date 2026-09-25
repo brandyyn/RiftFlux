@@ -45,8 +45,12 @@ public final class FishingRodCompatibility {
         SERVER_PROFILES.clear();
         blacklistAll = false;
 
+        // A wildcard row is an explicit opt-in for all ItemFishingRod
+        // implementations.  Do not synthesize one when it is absent: an
+        // omitted '*' row must leave vanilla and other mod rods on their
+        // native fishing paths.
         RodProfile global = RodProfile.defaults(null);
-        wildcardProfile = global;
+        wildcardProfile = null;
         if (rules != null) {
             for (String rawRule : rules) {
                 String rule = trim(rawRule);
@@ -139,7 +143,10 @@ public final class FishingRodCompatibility {
             return explicit == null ? null : explicit.forItem(item);
         }
         if (item instanceof ItemFishingRod) {
-            return wildcardProfile == null ? RodProfile.defaults(item) : wildcardProfile.forItem(item);
+            // No wildcard row means ordinary rods stay native.  Defaults are
+            // only the values used to parse an explicitly configured row;
+            // they are not an implicit support profile.
+            return wildcardProfile == null ? null : wildcardProfile.forItem(item);
         }
         return null;
     }

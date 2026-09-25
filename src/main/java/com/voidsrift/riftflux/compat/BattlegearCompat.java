@@ -17,7 +17,11 @@ public final class BattlegearCompat {
             return availableCache.booleanValue();
         }
 
-        boolean present = Loader.isModLoaded("battlegear2");
+        boolean present = false;
+        if (!Loader.isModLoaded("battlegear2")) {
+            availableCache = Boolean.FALSE;
+            return false;
+        }
         try {
             Class.forName(
                     "mods.battlegear2.api.core.IInventoryPlayerBattle",
@@ -26,7 +30,8 @@ public final class BattlegearCompat {
             );
             present = true;
         } catch (Throwable ignored) {
-            // If the mod is present but its API class is missing, reflection below still fails closed.
+            // Battlegear-for-Backhand omits the legacy inventory API; do not
+            // activate any RiftFlux Battlegear integration for that fork.
         }
         availableCache = Boolean.valueOf(present);
         return present;

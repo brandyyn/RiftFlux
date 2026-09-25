@@ -36,8 +36,6 @@ package addonDread.minions;
 import addonDread.minions.CustomMinionEntitySelector;
 import addonDread.minions.IMinion;
 import addonDread.minions.MinionRegistry;
-import java.util.ArrayList;
-import java.util.List;
 import net.minecraft.command.IEntitySelector;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityAgeable;
@@ -93,20 +91,15 @@ IMinion {
         this.tasks.addTask(2, (EntityAIBase)this.aiSit);
         this.player = this.worldObj.getPlayerEntityByName(this.func_152113_b());
         this.setSize(0.7f, 1.7f);
+        MinionRegistry.register(this);
     }
 
     public EntityMinionZ(World var1, EntityPlayer player) {
         this(var1);
-        List<IMinion> list;
         this.player = player;
         this.setSize(1.0f, 1.0f);
         this.targetTasks.addTask(2, (EntityAIBase)new EntityAINearestAttackableTarget((EntityCreature)this, EntityLiving.class, 0, true, false, (IEntitySelector)new CustomMinionEntitySelector(player)));
-        if (!MinionRegistry.playerMinions.containsKey(player.getDisplayName())) {
-            MinionRegistry.playerMinions.put(player.getDisplayName(), new ArrayList());
-        }
-        if (!(list = MinionRegistry.playerMinions.get(player.getDisplayName())).contains(this)) {
-            list.add(this);
-        }
+        MinionRegistry.register(player, this);
     }
 
     public boolean attackEntityAsMob(Entity par1Entity) {
@@ -188,10 +181,7 @@ IMinion {
     }
 
     public void onDeath(DamageSource par1DamageSource) {
-        List<IMinion> list;
-        if (this.player != null && MinionRegistry.playerMinions.containsKey(this.player.getDisplayName()) && (list = MinionRegistry.playerMinions.get(this.player.getDisplayName())).contains(this)) {
-            list.remove(this);
-        }
+        MinionRegistry.unregister(this);
         super.onDeath(par1DamageSource);
     }
 
@@ -232,5 +222,4 @@ IMinion {
         super.writeEntityToNBT(var1);
     }
 }
-
 

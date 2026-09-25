@@ -17,7 +17,7 @@ public final class OpenBlocksGliderCompat {
     }
 
     public static boolean isAvailable() {
-        if (Loader.isModLoaded("OpenBlocks") || Loader.isModLoaded("openblocks")) {
+        if (com.voidsrift.riftflux.util.ModPresence.isLoaded("OpenBlocks") || com.voidsrift.riftflux.util.ModPresence.isLoaded("openblocks")) {
             initialize();
             return availableCache != null && availableCache.booleanValue();
         }

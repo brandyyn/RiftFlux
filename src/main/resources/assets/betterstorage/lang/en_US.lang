@@ -49,8 +49,7 @@ item.betterstorage.masterKey.name=Master Key
 itemGroup.betterstorage=BetterStorage
 
 # Keys
-key.betterstorage.backpackOpen=[BetterStorage] Open Backpack
-key.betterstorage.drinkingHelmet=[BetterStorage] Use Drinking Helmet
+key.betterstorage.backpackOpen=Open Backpack
 
 # Container materials
 material.betterstorage.iron=Iron
@@ -153,3 +152,4 @@ config.betterstorage.general.enableWarningMessages=Debug Messages
 config.betterstorage.general.enableWarningMessages.tooltip=If disabled, prevents certain warning messages from being logged to the console.
 config.betterstorage.general.enableChristmasEvent=Christmas Event
 config.betterstorage.general.enableChristmasEvent.tooltip=If disabled, prevents the christmas event from happening. You monster.
+item.betterstorage.frienderman_spawn_egg.name=Frienderman Spawn Egg

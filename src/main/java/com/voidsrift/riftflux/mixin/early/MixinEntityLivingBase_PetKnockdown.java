@@ -9,10 +9,12 @@ import com.voidsrift.riftflux.pets.PetKnockdownTimeout;
 import com.voidsrift.riftflux.pets.PetKnockdownTimeoutAccess;
 import net.minecraft.entity.EntityLiving;
 import net.minecraft.entity.EntityLivingBase;
+import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.potion.Potion;
 import net.minecraft.util.DamageSource;
 import net.minecraft.util.MathHelper;
+import net.nmccoy.legendgear.legacy.items.ItemTitanBand;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
@@ -140,6 +142,14 @@ public abstract class MixinEntityLivingBase_PetKnockdown
     @Unique
     private void riftflux$holdKnockedDownPet(float health) {
         EntityLivingBase self = (EntityLivingBase) (Object) this;
+        // Titan Band owns the position of its passenger, including a protected
+        // pet that happens to be in knockdown state. Do not let the pet's
+        // stationary knockdown anchor dismount or overwrite the Titan carry.
+        if (self.ridingEntity instanceof EntityPlayer
+                && ItemTitanBand.isTitanBandPassenger((EntityPlayer) self.ridingEntity, self)) {
+            this.riftflux$knockdownRotationLocked = false;
+            return;
+        }
         if (health <= 0.0F || health > PetKnockdown.KNOCKDOWN_HEALTH) {
             if (PetKnockdownCarry.hasState(self)) {
                 PetKnockdownCarry.clearState(self);

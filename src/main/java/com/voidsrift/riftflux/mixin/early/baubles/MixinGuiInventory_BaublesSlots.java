@@ -70,7 +70,7 @@ public abstract class MixinGuiInventory_BaublesSlots {
             slot.xDisplayPosition = BaublesInventoryLayout.getSlotXOnScreen(
                     screenWidth, order, slotCount) - guiLeft;
             slot.yDisplayPosition = BaublesInventoryLayout.getSlotYOnScreen(
-                    screenHeight, order, slotCount) - guiTop;
+                    screenWidth, screenHeight, order, slotCount) - guiTop;
             order++;
         }
         rf$lastBaubleLayoutVersion = BaublesInventoryLayout.getSlotLayoutVersion();

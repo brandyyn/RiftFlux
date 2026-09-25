@@ -73,7 +73,12 @@ public final class TerraArtsContent {
         if ("ta.key".equalsIgnoreCase(key)) {
             return ItemRegistry.key;
         }
-        return ItemRegistry.getByRegistryName(key);
+        Item item = ItemRegistry.getByRegistryName(key);
+        if (item != null) {
+            return item;
+        }
+        Block chest = resolveChestReplacement(key);
+        return chest == null ? null : Item.getItemFromBlock(chest);
     }
 
     public static Block resolveLegacyBlockAlias(String fullName) {
@@ -109,13 +114,20 @@ public final class TerraArtsContent {
         if (name == null || !ModConfig.enableTerraModule) {
             return null;
         }
-        if ("ironChest".equalsIgnoreCase(name) || "goldChest".equalsIgnoreCase(name)) {
+        if ("ironChest".equalsIgnoreCase(name)) {
             return TerrariaContent.terraMineChestBlock;
         }
-        if ("diamondChest".equalsIgnoreCase(name)
-                || "gemChest".equalsIgnoreCase(name)
-                || "darknessChest".equalsIgnoreCase(name)) {
+        if ("goldChest".equalsIgnoreCase(name)) {
             return TerrariaContent.terraMineGoldChestBlock;
+        }
+        if ("diamondChest".equalsIgnoreCase(name)) {
+            return TerrariaContent.terraMineDiamondChestBlock;
+        }
+        if ("gemChest".equalsIgnoreCase(name)) {
+            return TerrariaContent.terraMineGemstoneChestBlock;
+        }
+        if ("darknessChest".equalsIgnoreCase(name)) {
+            return TerrariaContent.terraMineDarknessChestBlock;
         }
         return null;
     }

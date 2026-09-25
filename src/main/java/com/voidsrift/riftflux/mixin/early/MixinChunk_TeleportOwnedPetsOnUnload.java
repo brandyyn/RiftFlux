@@ -2,9 +2,6 @@ package com.voidsrift.riftflux.mixin.early;
 
 import com.voidsrift.riftflux.ModConfig;
 import com.voidsrift.riftflux.pets.PetKnockdown;
-import com.voidsrift.riftflux.pets.PetBehaviorMode;
-import com.voidsrift.riftflux.pets.PetRosterData;
-import com.voidsrift.riftflux.pets.PetRosterEntry;
 import com.voidsrift.riftflux.pets.PetRosterService;
 import java.util.List;
 import net.minecraft.entity.EntityLivingBase;
@@ -86,17 +83,16 @@ public abstract class MixinChunk_TeleportOwnedPetsOnUnload {
         if (!pet.isTamed() || pet.isSitting() || pet.getLeashed()) {
             return false;
         }
-        PetRosterData roster = PetRosterData.get(pet.worldObj);
-        PetRosterEntry entry = roster == null ? null : roster.get(pet.getUniqueID());
-        if (entry != null && entry.mode != PetBehaviorMode.FOLLOWING) {
+        if (ModConfig.enablePetRosterSystem && !PetRosterService.allowsOwnerRecall(pet)) {
             return false;
         }
         if (pet.worldObj != owner.worldObj) {
             return false;
         }
 
+        double teleportDistance = PetRosterService.getFollowingTeleportDistance(pet, minDistance);
         double distanceSq = pet.getDistanceSqToEntity(owner);
-        return distanceSq >= minDistance * minDistance;
+        return distanceSq >= teleportDistance * teleportDistance;
     }
 
     @Unique

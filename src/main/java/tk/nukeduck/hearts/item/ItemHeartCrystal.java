@@ -35,6 +35,7 @@ import net.minecraft.util.IIcon;
 import net.minecraft.world.World;
 import tk.nukeduck.hearts.HeartColorData;
 import tk.nukeduck.hearts.HeartCrystal;
+import tk.nukeduck.hearts.renderer.BakedHeartCrystalTextures;
 
 public class ItemHeartCrystal
 extends ItemBlock {
@@ -57,6 +58,20 @@ extends ItemBlock {
     public IIcon getIconFromDamage(int damage) {
         Block block = Block.getBlockFromItem(this);
         return block != null ? block.getIcon(1, 0) : this.itemIcon;
+    }
+
+    @SideOnly(value=Side.CLIENT)
+    @Override
+    public IIcon getIconIndex(ItemStack stack) {
+        IIcon baked = BakedHeartCrystalTextures.getBlockIcon(HeartColorData.getColor(stack));
+        return baked != null ? baked : super.getIconIndex(stack);
+    }
+
+    @SideOnly(value=Side.CLIENT)
+    @Override
+    public IIcon getIcon(ItemStack stack, int pass) {
+        IIcon baked = BakedHeartCrystalTextures.getBlockIcon(HeartColorData.getColor(stack));
+        return baked != null ? baked : super.getIcon(stack, pass);
     }
 
     @SideOnly(value=Side.CLIENT)

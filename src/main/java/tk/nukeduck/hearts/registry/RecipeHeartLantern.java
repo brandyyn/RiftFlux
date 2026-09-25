@@ -1,18 +1,30 @@
 package tk.nukeduck.hearts.registry;
 
-import net.minecraft.init.Blocks;
 import net.minecraft.inventory.InventoryCrafting;
+import net.minecraft.init.Blocks;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
-import net.minecraft.item.crafting.IRecipe;
+import net.minecraft.item.crafting.ShapedRecipes;
 import net.minecraft.world.World;
 import tk.nukeduck.hearts.HeartColorData;
 
-public final class RecipeHeartLantern implements IRecipe {
-    private final boolean stainedCore;
+public final class RecipeHeartLantern extends ShapedRecipes {
+    private final int expectedColor;
+    private final ItemStack recipeOutput;
 
-    public RecipeHeartLantern(boolean stainedCore) {
-        this.stainedCore = stainedCore;
+    public RecipeHeartLantern() {
+        this(HeartColorData.NO_TINT);
+    }
+
+    public RecipeHeartLantern(int expectedColor) {
+        super(3, 3, createIngredients(expectedColor), createOutput(expectedColor));
+        this.expectedColor = expectedColor;
+        this.recipeOutput = createOutput(expectedColor);
+    }
+
+    @Override
+    public ItemStack getRecipeOutput() {
+        return this.recipeOutput;
     }
 
     @Override
@@ -40,25 +52,16 @@ public final class RecipeHeartLantern implements IRecipe {
         return 9;
     }
 
-    @Override
-    public ItemStack getRecipeOutput() {
-        return new ItemStack(HeartsBlocks.lantern);
-    }
-
     private boolean matchesAt(InventoryCrafting inventory) {
         int heartCount = 0;
         for (int y = 0; y < 3; ++y) {
             for (int x = 0; x < 3; ++x) {
                 ItemStack stack = inventory.getStackInRowAndColumn(x, y);
                 if (x == 1 && y == 1) {
-                    if (!this.isHeartCrystal(stack)) {
+                    if (!this.isHeartCrystal(stack) || !this.matchesColor(stack)) {
                         return false;
                     }
                     ++heartCount;
-                } else if (x == 1 && y == 0) {
-                    if (!this.isCore(stack)) {
-                        return false;
-                    }
                 } else if (!this.isGlass(stack)) {
                     return false;
                 }
@@ -75,13 +78,30 @@ public final class RecipeHeartLantern implements IRecipe {
         return stack != null && stack.getItem() == Item.getItemFromBlock(Blocks.glass);
     }
 
-    private boolean isCore(ItemStack stack) {
-        if (stack == null) {
-            return false;
+    private boolean matchesColor(ItemStack stack) {
+        return this.expectedColor == HeartColorData.NO_TINT
+                || HeartColorData.getColor(stack) == this.expectedColor;
+    }
+
+    private static ItemStack[] createIngredients(int color) {
+        ItemStack[] ingredients = new ItemStack[9];
+        Item glass = Item.getItemFromBlock(Blocks.glass);
+        Item crystal = Item.getItemFromBlock(HeartsBlocks.crystal);
+        for (int slot = 0; slot < ingredients.length; ++slot) {
+            ingredients[slot] = new ItemStack(glass);
         }
-        Item expected = Item.getItemFromBlock(
-                this.stainedCore ? Blocks.stained_hardened_clay : Blocks.hardened_clay
-        );
-        return stack.getItem() == expected;
+        ingredients[4] = new ItemStack(crystal);
+        if (color != HeartColorData.NO_TINT) {
+            HeartColorData.setColor(ingredients[4], color);
+        }
+        return ingredients;
+    }
+
+    private static ItemStack createOutput(int color) {
+        ItemStack output = new ItemStack(HeartsBlocks.lantern);
+        if (color != HeartColorData.NO_TINT) {
+            HeartColorData.setColor(output, color);
+        }
+        return output;
     }
 }

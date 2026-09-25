@@ -81,7 +81,7 @@ public abstract class MixinGuiContainerCreative_BaublesSlots {
             creativeSlot.xDisplayPosition = BaublesInventoryLayout.getSlotXOnScreen(
                     screenWidth, order, slotCount) - guiLeft;
             creativeSlot.yDisplayPosition = BaublesInventoryLayout.getSlotYOnScreen(
-                    screenHeight, order, slotCount) - guiTop;
+                    screenWidth, screenHeight, order, slotCount) - guiTop;
             order++;
             if (order >= slotCount) {
                 break;

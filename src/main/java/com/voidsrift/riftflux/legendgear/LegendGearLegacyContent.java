@@ -149,6 +149,7 @@ public final class LegendGearLegacyContent {
         LegendGear.magicMirrorDurability = 0;
         ensureProxy();
         LegendGear.magicMirror = registerItem(new MagicMirror(), "magicMirror");
+        registerMagicMirrorEventHandler();
         LocalLooksContent.preInit();
         activated = true;
     }
@@ -742,6 +743,7 @@ public final class LegendGearLegacyContent {
     }
 
     private static void registerEventHandlers() {
+        registerMagicMirrorEventHandler();
         MinecraftForge.EVENT_BUS.register(new ForgeEventHooksHandler());
         FMLCommonHandler.instance().bus().register(new QuiverCraftingHandler());
         MinecraftForge.EVENT_BUS.register(new WhirlwindBootsTooltipHandler());
@@ -759,6 +761,12 @@ public final class LegendGearLegacyContent {
         MinecraftForge.EVENT_BUS.register(LegendGear.bombBag);
         MinecraftForge.EVENT_BUS.register(LegendGear.aeroAmulet);
         MinecraftForge.EVENT_BUS.register(LegendGear.itemMagicPowder);
+    }
+
+    private static void registerMagicMirrorEventHandler() {
+        if (LegendGear.magicMirror != null) {
+            FMLCommonHandler.instance().bus().register(LegendGear.magicMirror);
+        }
     }
 
     private static void registerEntities() {

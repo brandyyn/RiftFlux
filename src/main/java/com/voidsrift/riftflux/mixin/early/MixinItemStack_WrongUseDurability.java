@@ -2,6 +2,7 @@ package com.voidsrift.riftflux.mixin.early;
 
 import com.voidsrift.riftflux.ModConfig;
 import net.minecraft.entity.EntityLivingBase;
+import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import org.spongepowered.asm.mixin.Mixin;
@@ -45,6 +46,12 @@ public abstract class MixinItemStack_WrongUseDurability {
 
         // Only care about the "2 durability" cases (vanilla wrong-use)
         if (amount != 2) {
+            return;
+        }
+
+        // Preserve vanilla's creative-mode exemption before replacing its
+        // damageItem(2, ...) behavior with the one-durability path.
+        if (entity instanceof EntityPlayer && ((EntityPlayer) entity).capabilities.isCreativeMode) {
             return;
         }
 

@@ -1,6 +1,8 @@
 package gravestone.structures.village;
 
 import gravestone.block.GraveStoneHelper;
+import gravestone.block.BlockGSCandle;
+import gravestone.block.BlockGSSkullCandle;
 import gravestone.core.GSBlock;
 import gravestone.tileentity.TileEntityGSSkullCandle;
 import java.util.List;
@@ -68,12 +70,12 @@ public class ComponentGSVillageUndertaker extends Village {
       this.fillWithBlocks(world, boundingBox, 9, 1, 0, 10, 1, 0, Blocks.nether_brick_fence, Blocks.nether_brick_fence, false);
       this.fillWithBlocks(world, boundingBox, 5, 1, 0, 5, 3, 0, Blocks.nether_brick_fence, Blocks.nether_brick_fence, false);
       this.fillWithBlocks(world, boundingBox, 11, 1, 0, 11, 3, 0, Blocks.nether_brick_fence, Blocks.nether_brick_fence, false);
-      this.placeBlockAtCurrentPosition(world, GSBlock.candle, 0, 1, 2, 1, boundingBox);
-      this.placeBlockAtCurrentPosition(world, GSBlock.candle, 0, 1, 2, 4, boundingBox);
-      this.placeBlockAtCurrentPosition(world, GSBlock.candle, 0, 2, 2, 5, boundingBox);
-      this.placeBlockAtCurrentPosition(world, GSBlock.candle, 0, 4, 2, 5, boundingBox);
-      this.placeBlockAtCurrentPosition(world, GSBlock.candle, 0, 7, 2, 0, boundingBox);
-      this.placeBlockAtCurrentPosition(world, GSBlock.candle, 0, 9, 2, 0, boundingBox);
+      this.placeBlockAtCurrentPosition(world, GSBlock.candle, BlockGSCandle.NIGHT_GREEN_METADATA, 1, 2, 1, boundingBox);
+      this.placeBlockAtCurrentPosition(world, GSBlock.candle, BlockGSCandle.NIGHT_GREEN_METADATA, 1, 2, 4, boundingBox);
+      this.placeBlockAtCurrentPosition(world, GSBlock.candle, BlockGSCandle.NIGHT_GREEN_METADATA, 2, 2, 5, boundingBox);
+      this.placeBlockAtCurrentPosition(world, GSBlock.candle, BlockGSCandle.NIGHT_GREEN_METADATA, 4, 2, 5, boundingBox);
+      this.placeBlockAtCurrentPosition(world, GSBlock.candle, BlockGSCandle.NIGHT_GREEN_METADATA, 7, 2, 0, boundingBox);
+      this.placeBlockAtCurrentPosition(world, GSBlock.candle, BlockGSCandle.NIGHT_GREEN_METADATA, 9, 2, 0, boundingBox);
       this.fillWithMetadataBlocks(world, boundingBox, 2, 1, 4, 4, 1, 4, GSBlock.graveStone, graveMeta, GSBlock.graveStone, graveMeta, false);
       this.fillWithMetadataBlocks(world, boundingBox, 5, 1, 2, 5, 3, 2, Blocks.stained_hardened_clay, darkClayMeta, Blocks.stained_hardened_clay, darkClayMeta, false);
       this.fillWithMetadataBlocks(world, boundingBox, 5, 1, 5, 5, 3, 5, Blocks.stained_hardened_clay, darkClayMeta, Blocks.stained_hardened_clay, darkClayMeta, false);
@@ -92,7 +94,7 @@ public class ComponentGSVillageUndertaker extends Village {
       this.placeDoorAtCurrentPosition(world, boundingBox, random, 8, 1, 2, this.getMetadataWithOffset(Blocks.wooden_door, 3));
       this.fillWithBlocks(world, boundingBox, 6, 1, 3, 6, 1, 4, Blocks.bookshelf, Blocks.bookshelf, false);
       this.placeBlockAtCurrentPosition(world, Blocks.bookshelf, 0, 10, 1, 4, boundingBox);
-      this.generateSkullCandle(world, boundingBox, 0, 10, 2, 4, this.coordBaseMode);
+      this.generateSkullCandle(world, boundingBox, BlockGSSkullCandle.NIGHT_GREEN_METADATA_MASK, 10, 2, 4, this.coordBaseMode);
       this.generatePainting(world, 5, 2, 3, this.coordBaseMode);
       this.generateBed(world, 9, 1, 3, boundingBox);
       int stairsMeta = this.getMetadataWithOffset(Blocks.stone_stairs, 3);

@@ -1,11 +1,13 @@
 package com.voidsrift.riftflux.client.photomode;
 
+import com.voidsrift.riftflux.client.GlTextureStateCompat;
 import com.voidsrift.riftflux.waterlogging.RiftFluxFluidloggedLookup;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockLiquid;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.OpenGlHelper;
 import net.minecraft.client.renderer.RenderBlocks;
 import net.minecraft.client.renderer.Tessellator;
 import net.minecraft.client.renderer.texture.TextureMap;
@@ -16,6 +18,7 @@ import net.minecraftforge.client.event.RenderWorldLastEvent;
 import net.minecraftforge.fluids.BlockFluidBase;
 import net.minecraftforge.fluids.RenderBlockFluid;
 import org.lwjgl.opengl.GL11;
+import org.lwjgl.opengl.GL13;
 
 public final class PhotoModeLiquidBoundaryRenderer {
 
@@ -64,6 +67,11 @@ public final class PhotoModeLiquidBoundaryRenderer {
         double cameraX = camera.lastTickPosX + (camera.posX - camera.lastTickPosX) * partialTicks;
         double cameraY = camera.lastTickPosY + (camera.posY - camera.lastTickPosY) * partialTicks;
         double cameraZ = camera.lastTickPosZ + (camera.posZ - camera.lastTickPosZ) * partialTicks;
+        int previousActiveTexture = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
+        int previousClientActiveTexture = GL11.glGetInteger(GL13.GL_CLIENT_ACTIVE_TEXTURE);
+        int previousMatrixMode = GL11.glGetInteger(GL11.GL_MATRIX_MODE);
+        GlTextureStateCompat.activate(OpenGlHelper.defaultTexUnit);
+        int previousTexture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
         GL11.glPushAttrib(
                 GL11.GL_ENABLE_BIT
                         | GL11.GL_COLOR_BUFFER_BIT
@@ -72,6 +80,7 @@ public final class PhotoModeLiquidBoundaryRenderer {
                         | GL11.GL_CURRENT_BIT
                         | GL11.GL_POLYGON_BIT
         );
+        GL11.glMatrixMode(GL11.GL_MODELVIEW);
         GL11.glPushMatrix();
         boolean lightmapEnabled = false;
         try {
@@ -102,6 +111,11 @@ public final class PhotoModeLiquidBoundaryRenderer {
             }
             GL11.glPopMatrix();
             GL11.glPopAttrib();
+            GlTextureStateCompat.activate(OpenGlHelper.defaultTexUnit);
+            GlTextureStateCompat.restore(previousTexture);
+            GlTextureStateCompat.activate(previousActiveTexture);
+            GlTextureStateCompat.activateClient(previousClientActiveTexture);
+            GL11.glMatrixMode(previousMatrixMode);
         }
     }
 

@@ -17,5 +17,13 @@ extends ModelBase {
 
     public void renderShield(float f5) {
     }
-}
 
+    /**
+     * Item renderers need the same complete model that the player renderer
+     * uses.  Most shield models implement that path in renderShield; models
+     * with special player-only GL state can override this hook.
+     */
+    public void renderItemModel(float f5) {
+        this.renderShield(f5);
+    }
+}

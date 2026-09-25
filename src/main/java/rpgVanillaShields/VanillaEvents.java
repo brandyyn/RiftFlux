@@ -20,7 +20,6 @@ import net.minecraftforge.event.entity.living.LivingHurtEvent;
 import rpgInventory.RpgInventoryMod;
 import rpgInventory.gui.rpginv.PlayerRpgInventory;
 import rpgVanillaShields.ItemRpgInvShields;
-import rpgVanillaShields.RpgVanillaShields;
 
 public class VanillaEvents {
     public void damageItem(ItemStack item, PlayerRpgInventory inv, EntityPlayer p, int slot, int amount) {
@@ -43,15 +42,8 @@ public class VanillaEvents {
             PlayerRpgInventory inv = PlayerRpgInventory.get(player);
             ItemStack shield = inv.getShield();
             if (shield != null && shield.getItem() instanceof ItemRpgInvShields) {
-                if (shield.getItem() == RpgVanillaShields.shieldWood) {
-                    damageReduction = 0.30f;
-                } else if (shield.getItem() == RpgVanillaShields.shieldIron) {
-                    damageReduction = 0.4f;
-                } else if (shield.getItem() == RpgVanillaShields.shieldGold) {
-                    damageReduction = 0.60f;
-                } else if (shield.getItem() == RpgVanillaShields.shieldDiamond) {
-                    damageReduction = 0.80f;
-                }
+                damageReduction = (float)(((ItemRpgInvShields)shield.getItem())
+                        .getInnateDamageReductionPercent(evt.source) / 100.0D);
                 evt.ammount = Math.max(0.0f, evt.ammount * (1.0f - damageReduction));
             }
         }

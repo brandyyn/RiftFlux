@@ -1,6 +1,5 @@
 package com.voidsrift.riftflux.mixin.early.heartcrystal;
 
-import net.minecraft.block.Block;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.EnumAction;
 import net.minecraft.item.ItemStack;
@@ -9,8 +8,8 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import com.voidsrift.riftflux.riftflux;
 import tk.nukeduck.hearts.item.ItemHeartCrystal;
-import tk.nukeduck.hearts.registry.HeartsBlocks;
 import java.util.Random;
 
 @Mixin(EntityPlayer.class)
@@ -26,7 +25,11 @@ public abstract class MixinEntityPlayer_HeartCrystalEatParticles {
 
         EntityPlayer self = (EntityPlayer)(Object)this;
         Random rng = self.getRNG();
-        String particle = "blockcrack_" + Block.getIdFromBlock(HeartsBlocks.crystal) + "_0";
+        if (iterations == 1) {
+            riftflux.proxy.spawnColoredHeartEatParticles(self.worldObj, self, stack, 16);
+        } else if (iterations <= 25 && iterations % 4 == 0) {
+            riftflux.proxy.spawnColoredHeartEatParticles(self.worldObj, self, stack, 5);
+        }
         int loops = Math.max(0, iterations);
         for (int i = 0; i < loops; ++i) {
             Vec3 velocity = Vec3.createVectorHelper(((double)rng.nextFloat() - 0.5) * 0.1, Math.random() * 0.1 + 0.1, 0.0);
@@ -36,7 +39,16 @@ public abstract class MixinEntityPlayer_HeartCrystalEatParticles {
             origin.rotateAroundX(-self.rotationPitch * (float)Math.PI / 180.0f);
             origin.rotateAroundY(-self.rotationYaw * (float)Math.PI / 180.0f);
             origin = origin.addVector(self.posX, self.posY + (double)self.getEyeHeight(), self.posZ);
-            self.worldObj.spawnParticle(particle, origin.xCoord, origin.yCoord, origin.zCoord, velocity.xCoord, velocity.yCoord + 0.05, velocity.zCoord);
+            riftflux.proxy.spawnColoredHeartBlockParticle(
+                    self.worldObj,
+                    origin.xCoord,
+                    origin.yCoord,
+                    origin.zCoord,
+                    velocity.xCoord,
+                    velocity.yCoord + 0.05,
+                    velocity.zCoord,
+                    stack
+            );
         }
 
         self.playSound("random.eat", 0.5f + 0.5f * (float)rng.nextInt(2), (rng.nextFloat() - rng.nextFloat()) * 0.2f + 1.0f);

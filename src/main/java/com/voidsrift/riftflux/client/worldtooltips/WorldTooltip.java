@@ -4,7 +4,9 @@ import com.voidsrift.riftflux.ModConfig;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import net.minecraft.client.Minecraft;
+import com.voidsrift.riftflux.client.GlTextureStateCompat;
 import net.minecraft.client.gui.FontRenderer;
+import net.minecraft.client.renderer.OpenGlHelper;
 import net.minecraft.client.renderer.Tessellator;
 import net.minecraft.client.renderer.entity.RenderManager;
 import net.minecraft.entity.item.EntityItem;
@@ -12,6 +14,7 @@ import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.EnumChatFormatting;
 import org.lwjgl.opengl.GL11;
+import org.lwjgl.opengl.GL13;
 
 @SideOnly(Side.CLIENT)
 public final class WorldTooltip {
@@ -149,6 +152,12 @@ public final class WorldTooltip {
         int drawX = -width / 2;
         int drawY = -height;
 
+        int previousActiveTexture = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
+        int previousClientActiveTexture = GL11.glGetInteger(GL13.GL_CLIENT_ACTIVE_TEXTURE);
+        int previousActiveTextureBinding = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+        GlTextureStateCompat.activate(OpenGlHelper.defaultTexUnit);
+        GlTextureStateCompat.activateClient(OpenGlHelper.defaultTexUnit);
+        int previousDefaultTextureBinding = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
         // Preserve only the state this renderer mutates so the tooltip is isolated without the overhead of GL_ALL_ATTRIB_BITS.
         GL11.glPushAttrib(ATTRIB_MASK);
         GL11.glPushMatrix();
@@ -178,6 +187,11 @@ public final class WorldTooltip {
         } finally {
             GL11.glPopMatrix();
             GL11.glPopAttrib();
+            GlTextureStateCompat.activate(OpenGlHelper.defaultTexUnit);
+            GlTextureStateCompat.restore(previousDefaultTextureBinding);
+            GlTextureStateCompat.activate(previousActiveTexture);
+            GlTextureStateCompat.restore(previousActiveTextureBinding);
+            GlTextureStateCompat.activateClient(previousClientActiveTexture);
         }
     }
 

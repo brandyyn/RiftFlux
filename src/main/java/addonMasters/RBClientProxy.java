@@ -40,12 +40,15 @@ import addonMasters.entity.pet.ChickenPet;
 import addonMasters.entity.pet.SpiderPet;
 import addonMasters.entity.renderers.RenderPet;
 import addonMasters.models.LionHead;
+import addonMasters.models.DaggerShield;
 import addonMasters.models.ModelBeastArmor;
 import addonMasters.models.ModelRogueArmor;
 import addonMasters.render.AxeRender;
 import addonMasters.render.LionHeadRenderer;
 import addonMasters.render.RenderDagger;
+import addonMasters.render.RogueBashRenderer;
 import cpw.mods.fml.client.registry.RenderingRegistry;
+import cpw.mods.fml.common.FMLCommonHandler;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.ModelBase;
 import net.minecraft.client.model.ModelBiped;
@@ -136,10 +139,12 @@ extends RBCommonProxy {
 
     @Override
     public void registerRendering() {
+        FMLCommonHandler.instance().bus().register(new RogueDaggerClientInputHandler());
         if (RpgConfig.instance.render3D) {
             MinecraftForgeClient.registerItemRenderer((Item)RpgMastersAddon.beastAxe, (IItemRenderer)new AxeRender());
             MinecraftForgeClient.registerItemRenderer((Item)RpgMastersAddon.daggers, (IItemRenderer)new RenderDagger());
             MinecraftForgeClient.registerItemRenderer((Item)RpgMastersAddon.beastShield, (IItemRenderer)new LionHeadRenderer(new LionHead(), "subaraki:jewels/lion.png"));
+            MinecraftForgeClient.registerItemRenderer((Item)RpgMastersAddon.rogueBash, (IItemRenderer)new RogueBashRenderer(new DaggerShield(), "subaraki:jewels/DaggerShield.png"));
         }
         RenderingRegistry.registerEntityRenderingHandler(BullPet.class, (Render)new RenderPet());
         RenderingRegistry.registerEntityRenderingHandler(SpiderPet.class, (Render)new RenderPet());

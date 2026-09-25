@@ -19,12 +19,15 @@ import gravestone.models.block.memorials.ModelStocks;
 import gravestone.models.block.memorials.ModelVillagerMemorial;
 import gravestone.tileentity.TileEntityGSMemorial;
 import gravestone.core.Resources;
+import com.voidsrift.riftflux.client.GlTextureStateCompat;
 import java.util.Map;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.item.ItemStack;
+import net.minecraft.client.renderer.OpenGlHelper;
 import net.minecraft.util.IIcon;
 import net.minecraft.util.ResourceLocation;
 import org.lwjgl.opengl.GL11;
+import org.lwjgl.opengl.GL13;
 
 @SideOnly(Side.CLIENT)
 public class TileEntityGSMemorialRenderer extends TileEntityGSRenderer {
@@ -67,20 +70,30 @@ public class TileEntityGSMemorialRenderer extends TileEntityGSRenderer {
               ? null : GraveStoneMaterialTexture.getTexture(materialIcon,
                       getMaterialTextureWidth(model),
                       getMaterialTextureHeight(model));
-      if (materialTexture == null) {
-         // Older Gravestone releases reference obelisk textures that were
-         // never shipped.  Keep the model renderable until a material sprite
-         // is available instead of binding a guaranteed missing resource.
-         this.bindTextureByName(shapeTextureAvailable ? shapeTexture : Resources.MEMORIAL_QUARTZ_OBELISK);
-      } else {
-         this.bindTextureByName(materialTexture);
-      }
+      int previousActiveTexture = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
+      int previousActiveTextureBinding = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+      int previousClientActiveTexture = GL11.glGetInteger(GL13.GL_CLIENT_ACTIVE_TEXTURE);
+      int previousMatrixMode = GL11.glGetInteger(GL11.GL_MATRIX_MODE);
+      GlTextureStateCompat.activate(OpenGlHelper.defaultTexUnit);
+      int previousDefaultTexture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+      GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
+      GL11.glMatrixMode(GL11.GL_MODELVIEW);
       GL11.glPushMatrix();
-      if (tileEntity.getWorldObj() != null) {
-         GL11.glTranslatef((float)x + 0.5F, (float)y + 1.5F, (float)z + 0.5F);
-         GL11.glScalef(1.0F, -1.0F, -1.0F);
-      } else {
-         switch(memorialType) {
+      try {
+         if (materialTexture == null) {
+            // Older Gravestone releases reference obelisk textures that were
+            // never shipped.  Keep the model renderable until a material sprite
+            // is available instead of binding a guaranteed missing resource.
+            this.bindTextureByName(shapeTextureAvailable ? shapeTexture : Resources.MEMORIAL_QUARTZ_OBELISK);
+         } else {
+            this.bindTextureByName(materialTexture);
+         }
+
+         if (tileEntity.getWorldObj() != null) {
+            GL11.glTranslatef((float)x + 0.5F, (float)y + 1.5F, (float)z + 0.5F);
+            GL11.glScalef(1.0F, -1.0F, -1.0F);
+         } else {
+            switch(memorialType) {
          case WOODEN_CROSS:
          case SANDSTONE_CROSS:
          case STONE_CROSS:
@@ -113,10 +126,10 @@ public class TileEntityGSMemorialRenderer extends TileEntityGSRenderer {
          default:
             GL11.glTranslatef((float)x + 0.5F, (float)y + 0.8F, (float)z + 0.5F);
             GL11.glScalef(0.7F, -0.7F, -0.7F);
+            }
          }
-      }
 
-      switch(getMemorialDirection(meta)) {
+         switch(getMemorialDirection(meta)) {
       case 0:
          GL11.glRotatef(0.0F, 0.0F, 1.0F, 0.0F);
          break;
@@ -131,7 +144,6 @@ public class TileEntityGSMemorialRenderer extends TileEntityGSRenderer {
       }
 
       materialTextureActive = materialTexture != null;
-      try {
          model.setPedestalTexture(memorialType.getPedestalTexture());
          switch(memorialType) {
          case WOODEN_CREEPER_STATUE:
@@ -179,6 +191,13 @@ public class TileEntityGSMemorialRenderer extends TileEntityGSRenderer {
       } finally {
          materialTextureActive = false;
          GL11.glPopMatrix();
+         GL11.glPopAttrib();
+         GlTextureStateCompat.activate(OpenGlHelper.defaultTexUnit);
+         GlTextureStateCompat.restore(previousDefaultTexture);
+         GlTextureStateCompat.activate(previousActiveTexture);
+         GlTextureStateCompat.restore(previousActiveTextureBinding);
+         GlTextureStateCompat.activateClient(previousClientActiveTexture);
+         GL11.glMatrixMode(previousMatrixMode);
       }
    }
 

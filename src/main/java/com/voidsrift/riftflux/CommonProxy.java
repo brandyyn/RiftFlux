@@ -118,7 +118,7 @@ public class CommonProxy {
         // no-op on server
     }
 
-    public void applyCelestialFogEventSync(int dimensionId, boolean dayFog, boolean nightFog, boolean weatherFog, boolean dayMist, boolean nightMist, int mistHeight, long eventSeed) {
+    public void applyCelestialFogEventSync(int dimensionId, boolean dayFog, boolean nightFog, boolean weatherFog, boolean dayMist, boolean nightMist, int mistHeight, long eventSeed, byte sunEventOverride, byte moonEventOverride, String sunEventTextureOverride, String moonEventTextureOverride) {
         // no-op on server
     }
 
@@ -166,6 +166,19 @@ public class CommonProxy {
         // no-op on server
     }
 
+    public void spawnColoredHeartBlockParticle(
+            World world,
+            double x,
+            double y,
+            double z,
+            double velocityX,
+            double velocityY,
+            double velocityZ,
+            ItemStack stack
+    ) {
+        // no-op on server
+    }
+
     public void spawnColoredHeartEatParticles(
             World world,
             EntityPlayer player,
@@ -183,6 +196,22 @@ public class CommonProxy {
             double velocityX,
             double velocityY,
             double velocityZ
+    ) {
+        // no-op on server
+    }
+
+    public void spawnColoredHeartBlockHitParticle(
+            World world,
+            double x,
+            double y,
+            double z,
+            double velocityX,
+            double velocityY,
+            double velocityZ,
+            int blockX,
+            int blockY,
+            int blockZ,
+            ItemStack stack
     ) {
         // no-op on server
     }

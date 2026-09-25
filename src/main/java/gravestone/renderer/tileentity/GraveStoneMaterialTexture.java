@@ -1,5 +1,6 @@
 package gravestone.renderer.tileentity;
 
+import com.voidsrift.riftflux.client.GlTextureStateCompat;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
@@ -11,12 +12,14 @@ import java.util.Map;
 import javax.imageio.ImageIO;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.IResource;
+import net.minecraft.client.renderer.OpenGlHelper;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.client.renderer.texture.TextureManager;
 import net.minecraft.util.IIcon;
 import net.minecraft.util.ResourceLocation;
 import org.lwjgl.opengl.GL11;
+import org.lwjgl.opengl.GL13;
 
 /**
  * Isolates a block sprite from the shared block atlas before it is used on a
@@ -81,11 +84,22 @@ final class GraveStoneMaterialTexture {
 
       TextureManager textureManager = Minecraft.getMinecraft().getTextureManager();
       ResourceLocation location = textureManager.getDynamicTextureLocation("gravestone_material", texture);
-      textureManager.bindTexture(location);
-      GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_NEAREST);
-      GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_NEAREST);
-      GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S, GL11.GL_REPEAT);
-      GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, GL11.GL_REPEAT);
+      int previousActiveTexture = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
+      int previousTexture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+      GlTextureStateCompat.activate(OpenGlHelper.defaultTexUnit);
+      int previousDefaultTexture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+      try {
+         textureManager.bindTexture(location);
+         GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_NEAREST);
+         GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_NEAREST);
+         GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S, GL11.GL_REPEAT);
+         GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, GL11.GL_REPEAT);
+      } finally {
+         GlTextureStateCompat.activate(OpenGlHelper.defaultTexUnit);
+         GlTextureStateCompat.restore(previousDefaultTexture);
+         GlTextureStateCompat.activate(previousActiveTexture);
+         GlTextureStateCompat.restore(previousTexture);
+      }
       texturesBySize.put(sizeKey, location);
       return location;
    }

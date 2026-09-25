@@ -6,10 +6,13 @@ import cpw.mods.fml.common.FMLLog;
 import cpw.mods.fml.common.eventhandler.EventPriority;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import java.nio.ByteBuffer;
+import java.nio.FloatBuffer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.WorldClient;
+import net.minecraft.client.renderer.OpenGlHelper;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraftforge.client.event.RenderWorldLastEvent;
+import org.lwjgl.BufferUtils;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL12;
 import org.lwjgl.opengl.GL13;
@@ -18,7 +21,8 @@ import org.lwjgl.opengl.GL20;
 import org.lwjgl.opengl.GLContext;
 
 public class FogDistanceGradientRenderer {
-    private static final float NEAR_PLANE = 0.05F;
+    private static final ThreadLocal<FloatBuffer> PROJECTION_MATRIX = new ThreadLocal<FloatBuffer>();
+    private static final ThreadLocal<float[]> PROJECTION_PARAMETERS = new ThreadLocal<float[]>();
     private int depthTexture = -1;
     private int textureWidth = -1;
     private int textureHeight = -1;
@@ -28,6 +32,8 @@ public class FogDistanceGradientRenderer {
     private int uniformFarPlane = -1;
     private int uniformProjectionScaleX = -1;
     private int uniformProjectionScaleY = -1;
+    private int uniformProjectionOffsetX = -1;
+    private int uniformProjectionOffsetY = -1;
     private int uniformFogStart = -1;
     private int uniformFogEnd = -1;
     private int uniformGradientStart = -1;
@@ -38,6 +44,16 @@ public class FogDistanceGradientRenderer {
     private boolean shaderFailed;
     private boolean warnedNoShaderSupport;
     private boolean warnedShaderFailure;
+
+    public static boolean mayRunForWorld(WorldClient world) {
+        return world != null
+                && world.provider != null
+                && SunriseSkyTintHelper.shouldUseFogDistanceGradient(world);
+    }
+
+    public static boolean isReadyForWorld(WorldClient world) {
+        return mayRunForWorld(world) && FogDistanceGradientState.isReady(world);
+    }
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public void onRenderWorldLast(RenderWorldLastEvent event) {
@@ -83,9 +99,14 @@ public class FogDistanceGradientRenderer {
             return;
         }
 
+        float[] projection = readProjectionParameters();
+        if (projection == null) {
+            return;
+        }
+
         ensureTextures(mc.displayWidth, mc.displayHeight);
         copyDepthTexture(mc.displayWidth, mc.displayHeight);
-        renderGradient(program, FogDistanceGradientState.getFogColor(), farColor);
+        renderGradient(program, FogDistanceGradientState.getFogColor(), farColor, projection);
     }
 
     private void ensureTextures(int width, int height) {
@@ -132,7 +153,7 @@ public class FogDistanceGradientRenderer {
         }
     }
 
-    private void renderGradient(int program, float[] baseColor, float[] farColor) {
+    private void renderGradient(int program, float[] baseColor, float[] farColor, float[] projection) {
         float fogStart = FogDistanceGradientState.getFogStart();
         float fogEnd = Math.max(fogStart + 1.0F, FogDistanceGradientState.getFogEnd());
         float gradientStart = fogStart + (fogEnd - fogStart) * clamp01(ModConfig.celestialFogDistanceGradientStartPercent / 100.0F);
@@ -141,11 +162,15 @@ public class FogDistanceGradientRenderer {
             gradientEnd = gradientStart + 1.0F;
         }
 
-        float projectionFar = Math.max(FogDistanceGradientState.getProjectionFar(), fogEnd + 1.0F);
+        float projectionFar = projection[1];
         float strength = clamp01(ModConfig.celestialFogDistanceGradientStrengthPercent / 100.0F);
 
         int previousActiveTexture = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
+        int previousClientActiveTexture = GL11.glGetInteger(GL13.GL_CLIENT_ACTIVE_TEXTURE);
         int previousTexture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+        GlTextureStateCompat.activate(OpenGlHelper.defaultTexUnit);
+        int previousDefaultTexture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+        GlTextureStateCompat.activate(previousActiveTexture);
         int previousMatrixMode = GL11.glGetInteger(GL11.GL_MATRIX_MODE);
         int previousProgram = GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM);
         boolean projectionPushed = false;
@@ -178,10 +203,12 @@ public class FogDistanceGradientRenderer {
 
             GL20.glUseProgram(program);
             GL20.glUniform1i(uniformDepth, 0);
-            GL20.glUniform1f(uniformNearPlane, NEAR_PLANE);
+            GL20.glUniform1f(uniformNearPlane, projection[0]);
             GL20.glUniform1f(uniformFarPlane, projectionFar);
-            GL20.glUniform1f(uniformProjectionScaleX, FogDistanceGradientState.getProjectionScaleX());
-            GL20.glUniform1f(uniformProjectionScaleY, FogDistanceGradientState.getProjectionScaleY());
+            GL20.glUniform1f(uniformProjectionScaleX, projection[2]);
+            GL20.glUniform1f(uniformProjectionScaleY, projection[3]);
+            GL20.glUniform1f(uniformProjectionOffsetX, projection[4]);
+            GL20.glUniform1f(uniformProjectionOffsetY, projection[5]);
             GL20.glUniform1f(uniformFogStart, fogStart);
             GL20.glUniform1f(uniformFogEnd, fogEnd);
             GL20.glUniform1f(uniformGradientStart, gradientStart);
@@ -190,6 +217,9 @@ public class FogDistanceGradientRenderer {
             GL20.glUniform3f(uniformBaseColor, baseColor[0], baseColor[1], baseColor[2]);
             GL20.glUniform3f(uniformFarColor, farColor[0], farColor[1], farColor[2]);
 
+            // glTexCoord2f writes coordinates for the client-active texture unit,
+            // which is independent of the server unit used to sample uDepth.
+            GlTextureStateCompat.activateClient(GL13.GL_TEXTURE0);
             GL11.glBegin(GL11.GL_QUADS);
             GL11.glTexCoord2f(0.0F, 0.0F);
             GL11.glVertex2f(0.0F, 0.0F);
@@ -211,10 +241,59 @@ public class FogDistanceGradientRenderer {
             }
             GL20.glUseProgram(previousProgram);
             GL11.glPopAttrib();
+            GlTextureStateCompat.activateClient(previousClientActiveTexture);
+            GlTextureStateCompat.activate(OpenGlHelper.defaultTexUnit);
+            GlTextureStateCompat.restore(previousDefaultTexture);
             GlTextureStateCompat.activate(previousActiveTexture);
             GlTextureStateCompat.restore(previousTexture);
             GL11.glMatrixMode(previousMatrixMode);
         }
+    }
+
+    private static float[] readProjectionParameters() {
+        FloatBuffer matrix = PROJECTION_MATRIX.get();
+        if (matrix == null) {
+            matrix = BufferUtils.createFloatBuffer(16);
+            PROJECTION_MATRIX.set(matrix);
+        }
+        matrix.clear();
+        GL11.glGetFloat(GL11.GL_PROJECTION_MATRIX, matrix);
+
+        float scaleX = matrix.get(0);
+        float scaleY = matrix.get(5);
+        float depthScale = matrix.get(10);
+        float depthOffset = matrix.get(14);
+        if (Math.abs(matrix.get(11) + 1.0F) > 0.01F || Math.abs(matrix.get(15)) > 0.01F) {
+            return null;
+        }
+
+        float near = depthOffset / (depthScale - 1.0F);
+        float far = depthOffset / (depthScale + 1.0F);
+        float offsetX = matrix.get(8);
+        float offsetY = matrix.get(9);
+        if (scaleX <= 0.0F || scaleY <= 0.0F
+                || Float.isNaN(scaleX) || Float.isInfinite(scaleX)
+                || Float.isNaN(scaleY) || Float.isInfinite(scaleY)
+                || near <= 0.0F || far <= near
+                || Float.isNaN(near) || Float.isInfinite(near)
+                || Float.isNaN(far) || Float.isInfinite(far)
+                || Float.isNaN(offsetX) || Float.isInfinite(offsetX)
+                || Float.isNaN(offsetY) || Float.isInfinite(offsetY)) {
+            return null;
+        }
+
+        float[] parameters = PROJECTION_PARAMETERS.get();
+        if (parameters == null) {
+            parameters = new float[6];
+            PROJECTION_PARAMETERS.set(parameters);
+        }
+        parameters[0] = near;
+        parameters[1] = far;
+        parameters[2] = scaleX;
+        parameters[3] = scaleY;
+        parameters[4] = offsetX;
+        parameters[5] = offsetY;
+        return parameters;
     }
 
     private int getShaderProgram() {
@@ -236,6 +315,8 @@ public class FogDistanceGradientRenderer {
                         "uniform float uFarPlane;\n" +
                         "uniform float uProjectionScaleX;\n" +
                         "uniform float uProjectionScaleY;\n" +
+                        "uniform float uProjectionOffsetX;\n" +
+                        "uniform float uProjectionOffsetY;\n" +
                         "uniform float uFogStart;\n" +
                         "uniform float uFogEnd;\n" +
                         "uniform float uGradientStart;\n" +
@@ -250,8 +331,8 @@ public class FogDistanceGradientRenderer {
                         "}\n" +
                         "float radialDistance(float viewZ, vec2 uv) {\n" +
                         "    vec2 ndc = uv * 2.0 - 1.0;\n" +
-                        "    float x = ndc.x / max(uProjectionScaleX, 0.001);\n" +
-                        "    float y = ndc.y / max(uProjectionScaleY, 0.001);\n" +
+                        "    float x = (ndc.x + uProjectionOffsetX) / max(uProjectionScaleX, 0.001);\n" +
+                        "    float y = (ndc.y + uProjectionOffsetY) / max(uProjectionScaleY, 0.001);\n" +
                         "    return viewZ * sqrt(1.0 + x * x + y * y);\n" +
                         "}\n" +
                         "float ramp(float edge0, float edge1, float value) {\n" +
@@ -302,6 +383,8 @@ public class FogDistanceGradientRenderer {
         uniformFarPlane = GL20.glGetUniformLocation(program, "uFarPlane");
         uniformProjectionScaleX = GL20.glGetUniformLocation(program, "uProjectionScaleX");
         uniformProjectionScaleY = GL20.glGetUniformLocation(program, "uProjectionScaleY");
+        uniformProjectionOffsetX = GL20.glGetUniformLocation(program, "uProjectionOffsetX");
+        uniformProjectionOffsetY = GL20.glGetUniformLocation(program, "uProjectionOffsetY");
         uniformFogStart = GL20.glGetUniformLocation(program, "uFogStart");
         uniformFogEnd = GL20.glGetUniformLocation(program, "uFogEnd");
         uniformGradientStart = GL20.glGetUniformLocation(program, "uGradientStart");

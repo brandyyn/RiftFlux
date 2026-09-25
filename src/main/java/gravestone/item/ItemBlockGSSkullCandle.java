@@ -13,6 +13,6 @@ public class ItemBlockGSSkullCandle extends ItemBlock {
    }
 
    public String getUnlocalizedName(ItemStack itemStack) {
-      return this.getUnlocalizedName() + "." + EnumSkullCandle.values()[itemStack.getItemDamage()].getName();
+      return this.getUnlocalizedName() + "." + EnumSkullCandle.getByID(itemStack.getItemDamage()).getName();
    }
 }

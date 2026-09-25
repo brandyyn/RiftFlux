@@ -4,7 +4,7 @@ import codechicken.nei.event.NEIRegisterHandlerInfosEvent;
 import codechicken.nei.recipe.GuiRecipeTab;
 import codechicken.nei.recipe.HandlerInfo;
 import com.voidsrift.riftflux.Constants;
-import com.voidsrift.riftflux.terramine.TerrariaContent;
+import com.voidsrift.riftflux.vortex.hellforge.HellforgeContent;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import net.minecraft.item.ItemStack;
 import net.minecraftforge.common.MinecraftForge;
@@ -42,12 +42,12 @@ public final class HellforgeNeiTheme {
     }
 
     private static HandlerInfo createHandlerInfo() {
-        if (TerrariaContent.hellForgeBlock == null) {
+        if (HellforgeContent.hellForgeBlock == null) {
             return null;
         }
         return new HandlerInfo.Builder(
                 RpgInventoryForgeRecipeHandler.class, "RiftFlux", Constants.MODID)
-                .setDisplayStack(new ItemStack(TerrariaContent.hellForgeBlock))
+                .setDisplayStack(new ItemStack(HellforgeContent.hellForgeBlock))
                 .setWidth(166)
                 .setHeight(100)
                 .setMaxRecipesPerPage(1)

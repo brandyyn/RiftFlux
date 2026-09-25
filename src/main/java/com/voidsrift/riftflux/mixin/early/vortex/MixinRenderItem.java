@@ -34,6 +34,7 @@ public abstract class MixinRenderItem {
    private static boolean doNullDroppedStack;
    private static ItemStack starSparkleGuiStack;
    private static ItemStack starSparkleDroppedStack;
+   private static boolean starSparkleDroppedOverlayPending;
 
    @Inject(
       method = {"renderItemIntoGUI(Lnet/minecraft/client/gui/FontRenderer;Lnet/minecraft/client/renderer/texture/TextureManager;Lnet/minecraft/item/ItemStack;IIZ)V"},
@@ -164,6 +165,7 @@ public abstract class MixinRenderItem {
    )
    public void onRenderDroppedItem(EntityItem p_77020_1_, IIcon p_77020_2_, int p_77020_3_, float p_77020_4_, float p_77020_5_, float p_77020_6_, float p_77020_7_, int pass, CallbackInfo ci, Tessellator tessellator, float f14, float f15, float f4, float f5, float f6, float f7, float f8, float f10, float f9, ItemStack itemStack) {
       starSparkleDroppedStack = itemStack;
+      starSparkleDroppedOverlayPending = false;
       hasCustomGlintDroppedStack = false;
       doSubtractDroppedStack = false;
       doNullDroppedStack = false;
@@ -242,7 +244,10 @@ public abstract class MixinRenderItem {
 )
    )
    public void onRenderItemIn2D(Tessellator p_78439_0_, float p_78439_1_, float p_78439_2_, float p_78439_3_, float p_78439_4_, int p_78439_5_, int p_78439_6_, float p_78439_7_) {
-      if (hasCustomGlintDroppedStack && !doNullDroppedStack) {
+      if (doNullDroppedStack) {
+            // The base dropped item was drawn before vanilla entered its glint pass.
+            // Do not draw that pass for the null-glint sentinel.
+      } else if (hasCustomGlintDroppedStack) {
             GL11.glPushAttrib(GL11.GL_COLOR_BUFFER_BIT | GL11.GL_CURRENT_BIT);
             try {
                beginCustomGlintPass(doSubtractDroppedStack);
@@ -255,14 +260,26 @@ public abstract class MixinRenderItem {
       } else {
          ItemRenderer.renderItemIn2D(p_78439_0_, p_78439_1_, p_78439_2_, p_78439_3_, p_78439_4_, p_78439_5_, p_78439_6_, p_78439_7_);
       }
-      StarSparkleOverlayRenderer.renderHeldOverlay(
-            p_78439_0_,
-            p_78439_5_,
-            p_78439_6_,
-            p_78439_7_,
-            starSparkleDroppedStack
-      );
+      starSparkleDroppedOverlayPending |= StarSparkleOverlayRenderer.hasOverlay(starSparkleDroppedStack);
 
+   }
+
+   @Inject(
+      method = {"renderDroppedItem(Lnet/minecraft/entity/item/EntityItem;Lnet/minecraft/util/IIcon;IFFFFI)V"},
+      at = @At(
+         value = "INVOKE",
+         target = "Lorg/lwjgl/opengl/GL11;glMatrixMode(I)V",
+         ordinal = 1,
+         shift = At.Shift.AFTER
+      ),
+      remap = false
+   )
+   public void onRenderDroppedStarSparkleOverlay(EntityItem entity, IIcon icon, int copies, float partialTicks, float red, float green, float blue, int pass, CallbackInfo ci) {
+      if (!starSparkleDroppedOverlayPending) {
+         return;
+      }
+      starSparkleDroppedOverlayPending = false;
+      StarSparkleOverlayRenderer.renderHeldOverlay(Tessellator.instance, starSparkleDroppedStack);
    }
 
    private static void beginCustomGlintPass(boolean subtractive) {

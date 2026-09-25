@@ -1,5 +1,7 @@
 package com.voidsrift.riftflux.placeditem;
 
+import com.voidsrift.riftflux.optimization.ItemDropSpreadController;
+import com.voidsrift.riftflux.riftflux;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import net.minecraft.block.Block;
@@ -23,6 +25,8 @@ import net.minecraft.client.renderer.texture.IIconRegister;
 import net.minecraft.client.particle.EffectRenderer;
 import net.minecraft.util.Vec3;
 import java.util.List;
+import tk.nukeduck.hearts.HeartColorData;
+import tk.nukeduck.hearts.item.ItemHeartCrystal;
 
 public class BlockPlacedItem extends Block {
     public BlockPlacedItem() {
@@ -242,6 +246,12 @@ public class BlockPlacedItem extends Block {
         if (tile != null) {
             ItemStack stack = tile.getStack();
             if (stack != null && stack.getItem() != null) {
+                if (stack.getItem() instanceof ItemHeartCrystal) {
+                    IIcon icon = stack.getIconIndex();
+                    if (icon != null) {
+                        return icon;
+                    }
+                }
                 if (stack.getItem() instanceof ItemBlock) {
                     Block block = Block.getBlockFromItem(stack.getItem());
                     if (block != null) {
@@ -289,15 +299,16 @@ public class BlockPlacedItem extends Block {
         if (te instanceof TilePlacedItem) {
             TilePlacedItem tile = (TilePlacedItem) te;
             if (tile.getStack() != null) {
-                float fX = x + world.rand.nextFloat();
-                float fY = y + world.rand.nextFloat();
-                float fZ = z + world.rand.nextFloat();
+                float fX = x + ItemDropSpreadController.compressHorizontalRandom(world.rand.nextFloat());
+                float fY = y + ItemDropSpreadController.compressVerticalRandom(world.rand.nextFloat());
+                float fZ = z + ItemDropSpreadController.compressHorizontalRandom(world.rand.nextFloat());
                 EntityItem entityItem = new EntityItem(world, fX, fY, fZ, tile.getStack());
                 tile.setStack(null);
                 float f = 0.05F;
                 entityItem.motionX = (-0.5F + world.rand.nextFloat()) * f;
                 entityItem.motionY = (4.0F + world.rand.nextFloat()) * f;
                 entityItem.motionZ = (-0.5F + world.rand.nextFloat()) * f;
+                ItemDropSpreadController.applyBlockDropMotion(entityItem);
                 world.spawnEntityInWorld(entityItem);
             }
         }
@@ -353,14 +364,15 @@ public class BlockPlacedItem extends Block {
         if (stack == null) {
             return null;
         }
-        float fX = x + world.rand.nextFloat();
-        float fY = y + world.rand.nextFloat();
-        float fZ = z + world.rand.nextFloat();
+        float fX = x + ItemDropSpreadController.compressHorizontalRandom(world.rand.nextFloat());
+        float fY = y + ItemDropSpreadController.compressVerticalRandom(world.rand.nextFloat());
+        float fZ = z + ItemDropSpreadController.compressHorizontalRandom(world.rand.nextFloat());
         EntityItem entityItem = new EntityItem(world, fX, fY, fZ, stack);
         float f = 0.05F;
         entityItem.motionX = (-0.5F + world.rand.nextFloat()) * f;
         entityItem.motionY = (4.0F + world.rand.nextFloat()) * f;
         entityItem.motionZ = (-0.5F + world.rand.nextFloat()) * f;
+        ItemDropSpreadController.applyBlockDropMotion(entityItem);
         world.spawnEntityInWorld(entityItem);
         return entityItem;
     }
@@ -404,14 +416,54 @@ public class BlockPlacedItem extends Block {
     @Override
     public boolean addHitEffects(World world, MovingObjectPosition target, EffectRenderer effectRenderer) {
         ItemStack stack = getPlacedStack(world, target.blockX, target.blockY, target.blockZ);
-        String particle = getParticleName(stack, false);
-        if (particle == null) {
-            return false;
+        if (stack != null && stack.getItem() instanceof ItemHeartCrystal) {
+            this.setBlockBoundsBasedOnState(world, target.blockX, target.blockY, target.blockZ);
+            double inset = 0.1D;
+            double px = target.blockX + world.rand.nextDouble()
+                    * (this.getBlockBoundsMaxX() - this.getBlockBoundsMinX() - inset * 2.0D)
+                    + inset + this.getBlockBoundsMinX();
+            double py = target.blockY + world.rand.nextDouble()
+                    * (this.getBlockBoundsMaxY() - this.getBlockBoundsMinY() - inset * 2.0D)
+                    + inset + this.getBlockBoundsMinY();
+            double pz = target.blockZ + world.rand.nextDouble()
+                    * (this.getBlockBoundsMaxZ() - this.getBlockBoundsMinZ() - inset * 2.0D)
+                    + inset + this.getBlockBoundsMinZ();
+            switch (target.sideHit) {
+                case 0:
+                    py = target.blockY + this.getBlockBoundsMinY() - inset;
+                    break;
+                case 1:
+                    py = target.blockY + this.getBlockBoundsMaxY() + inset;
+                    break;
+                case 2:
+                    pz = target.blockZ + this.getBlockBoundsMinZ() - inset;
+                    break;
+                case 3:
+                    pz = target.blockZ + this.getBlockBoundsMaxZ() + inset;
+                    break;
+                case 4:
+                    px = target.blockX + this.getBlockBoundsMinX() - inset;
+                    break;
+                case 5:
+                    px = target.blockX + this.getBlockBoundsMaxX() + inset;
+                    break;
+                default:
+                    break;
+            }
+            riftflux.proxy.spawnColoredHeartBlockHitParticle(
+                    world, px, py, pz, 0.0D, 0.0D, 0.0D,
+                    target.blockX, target.blockY, target.blockZ, stack
+            );
+            return true;
         }
         Vec3 hitVec = target.hitVec;
         double px = hitVec != null ? hitVec.xCoord : target.blockX + 0.5D;
         double py = hitVec != null ? hitVec.yCoord : target.blockY + 0.5D;
         double pz = hitVec != null ? hitVec.zCoord : target.blockZ + 0.5D;
+        String particle = getParticleName(stack, false);
+        if (particle == null) {
+            return false;
+        }
         world.spawnParticle(particle, px, py, pz, 0.0D, 0.0D, 0.0D);
         return true;
     }
@@ -420,6 +472,18 @@ public class BlockPlacedItem extends Block {
     @Override
     public boolean addDestroyEffects(World world, int x, int y, int z, int meta, EffectRenderer effectRenderer) {
         ItemStack stack = getPlacedStack(world, x, y, z);
+        if (stack != null && stack.getItem() instanceof ItemHeartCrystal) {
+            for (int i = 0; i < 1; i++) {
+                double px = x + world.rand.nextDouble();
+                double py = y + world.rand.nextDouble();
+                double pz = z + world.rand.nextDouble();
+                double mx = px - x - 0.5D;
+                double my = py - y - 0.5D;
+                double mz = pz - z - 0.5D;
+                spawnHeartCrystalParticle(world, stack, px, py, pz, mx, my, mz);
+            }
+            return true;
+        }
         String particle = getParticleName(stack, false);
         if (particle == null) {
             return false;
@@ -443,6 +507,15 @@ public class BlockPlacedItem extends Block {
         if (stack == null) {
             return false;
         }
+        if (spawnHeartCrystalParticle(world, stack,
+                entity.posX + (world.rand.nextDouble() - 0.5D) * entity.width,
+                entity.boundingBox.minY + 0.1D,
+                entity.posZ + (world.rand.nextDouble() - 0.5D) * entity.width,
+                (world.rand.nextDouble() - 0.5D) * 0.02D,
+                0.0D,
+                (world.rand.nextDouble() - 0.5D) * 0.02D)) {
+            return true;
+        }
         if (!(stack.getItem() instanceof ItemBlock)) {
             return true;
         }
@@ -465,6 +538,18 @@ public class BlockPlacedItem extends Block {
         ItemStack stack = getPlacedStack(world, x, y, z);
         if (stack == null) {
             return false;
+        }
+        if (stack.getItem() instanceof ItemHeartCrystal) {
+            int count = Math.min(6, numberOfParticles);
+            for (int i = 0; i < count; i++) {
+                double px = entity.posX + (world.rand.nextDouble() - 0.5D) * entity.width;
+                double py = entity.boundingBox.minY + 0.1D;
+                double pz = entity.posZ + (world.rand.nextDouble() - 0.5D) * entity.width;
+                double mx = (world.rand.nextDouble() - 0.5D) * 0.02D;
+                double mz = (world.rand.nextDouble() - 0.5D) * 0.02D;
+                spawnHeartCrystalParticle(world, stack, px, py, pz, mx, 0.0D, mz);
+            }
+            return true;
         }
         if (!(stack.getItem() instanceof ItemBlock)) {
             return true;
@@ -493,6 +578,26 @@ public class BlockPlacedItem extends Block {
             return ((TilePlacedItem) te).getStack();
         }
         return null;
+    }
+
+    @SideOnly(Side.CLIENT)
+    private static boolean spawnHeartCrystalParticle(World world, ItemStack stack,
+            double x, double y, double z,
+            double velocityX, double velocityY, double velocityZ) {
+        if (stack == null || !(stack.getItem() instanceof ItemHeartCrystal)) {
+            return false;
+        }
+        riftflux.proxy.spawnColoredHeartBlockParticle(
+                world,
+                x,
+                y,
+                z,
+                velocityX,
+                velocityY,
+                velocityZ,
+                stack
+        );
+        return true;
     }
 
     @SideOnly(Side.CLIENT)

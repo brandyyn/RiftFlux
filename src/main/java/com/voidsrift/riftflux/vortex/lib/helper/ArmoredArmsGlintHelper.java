@@ -1,7 +1,6 @@
 package com.voidsrift.riftflux.vortex.lib.helper;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.item.ItemDye;
 import net.minecraft.item.ItemStack;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL14;
@@ -83,6 +82,7 @@ public final class ArmoredArmsGlintHelper {
     public static void endArmorGlintPass() {
         armorGlintPass = false;
         resetBlendEquation();
+        currentArmorStack = null;
     }
 
     public static boolean hasVisibleCustomGlint(ItemStack itemStack) {
@@ -131,7 +131,7 @@ public final class ArmoredArmsGlintHelper {
 
     private static void applyGlintArgs(ItemStack itemStack, Args args) {
         subtractiveBlend = false;
-        if (!EnchantHelper.hasCustomGlint(itemStack)) {
+        if (!EnchantHelper.hasCustomGlint(itemStack) || isNullGlint(itemStack)) {
             return;
         }
 
@@ -148,7 +148,7 @@ public final class ArmoredArmsGlintHelper {
 
     private static void applyGlint3fArgs(ItemStack itemStack, Args args) {
         subtractiveBlend = false;
-        if (!EnchantHelper.hasCustomGlint(itemStack)) {
+        if (!EnchantHelper.hasCustomGlint(itemStack) || isNullGlint(itemStack)) {
             return;
         }
 
@@ -170,7 +170,7 @@ public final class ArmoredArmsGlintHelper {
         }
 
         ItemStack armorStack = getArmorStackForGlint();
-        if (!EnchantHelper.hasCustomGlint(armorStack)) {
+        if (!EnchantHelper.hasCustomGlint(armorStack) || isNullGlint(armorStack)) {
             GL11.glColor3f(1.0F, 1.0F, 1.0F);
             return;
         }
@@ -184,27 +184,8 @@ public final class ArmoredArmsGlintHelper {
     }
 
     private static GlintColor resolveColor(int customGlint) {
-        switch (customGlint) {
-            case 7:
-                return new GlintColor(0.36F, 0.36F, 0.36F, true);
-            case 8:
-                return new GlintColor(0.36F, 0.36F, 0.36F, false);
-            case 11:
-                return new GlintColor(0.72F, 0.39F, 0.02F, true);
-            case 12:
-                return new GlintColor(0.35F, 0.48F, 0.57F, true);
-            case 13:
-                return new GlintColor(0.54F, 0.22F, 0.57F, true);
-            case 15:
-                return new GlintColor(0.52F, 0.52F, 0.52F, true);
-            case 16:
-                return new GlintColor(0.0F, 0.0F, 0.0F, false);
-            default:
-                float[] colors = customGlint >= 0 && customGlint <= 15
-                        ? EnchantHelper.generateColorsForGlint(ItemDye.field_150922_c[15 - customGlint])
-                        : EnchantHelper.generateColorsForGlint(customGlint);
-                return new GlintColor(colors[0], colors[1], colors[2], false);
-        }
+        EnchantHelper.GlintColor resolved = EnchantHelper.resolveGlintColor(customGlint);
+        return new GlintColor(resolved.red, resolved.green, resolved.blue, resolved.subtractive);
     }
 
     private static final class GlintColor {

@@ -43,7 +43,7 @@ public final class BlessingHelper {
             "Diver",
             "Berserker",
             "Rogue",
-            "Paratrooper",
+            "Panther",
             "Porcupine"
     };
 

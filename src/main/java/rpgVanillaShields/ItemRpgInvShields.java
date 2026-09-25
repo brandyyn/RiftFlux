@@ -47,20 +47,70 @@ extends ItemRpgInvArmor {
     }
 
     @Override
-    public int getBlockChance() {
+    public double getBlockChancePercent() {
         if (((Object)((Object)this)).equals(RpgVanillaShields.shieldWood)) {
-            return 75;
+            return configuredBlockChance(4.0D);
         }
         if (((Object)((Object)this)).equals(RpgVanillaShields.shieldIron)) {
-            return 50;
+            return configuredBlockChance(7.0D);
         }
         if (((Object)((Object)this)).equals(RpgVanillaShields.shieldGold)) {
-            return 25;
+            return configuredBlockChance(10.0D);
         }
         if (((Object)((Object)this)).equals(RpgVanillaShields.shieldDiamond)) {
-            return 10;
+            return configuredBlockChance(16.0D);
         }
-        return super.getBlockChance();
+        return super.getBlockChancePercent();
+    }
+
+    @Override
+    public double getInnateDamageReductionPercent() {
+        if (((Object)((Object)this)).equals(RpgVanillaShields.shieldWood)) {
+            return configuredDamageReduction(12.0D);
+        }
+        if (((Object)((Object)this)).equals(RpgVanillaShields.shieldIron)) {
+            return configuredDamageReduction(20.0D);
+        }
+        if (((Object)((Object)this)).equals(RpgVanillaShields.shieldGold)) {
+            return configuredDamageReduction(14.0D);
+        }
+        if (((Object)((Object)this)).equals(RpgVanillaShields.shieldDiamond)) {
+            return configuredDamageReduction(32.0D);
+        }
+        return super.getInnateDamageReductionPercent();
+    }
+
+    @Override
+    public double getInnateMeleeDamageReductionPercent() {
+        if (((Object)((Object)this)).equals(RpgVanillaShields.shieldWood)) {
+            return configuredMeleeDamageReduction(12.0D);
+        }
+        if (((Object)((Object)this)).equals(RpgVanillaShields.shieldIron)) {
+            return configuredMeleeDamageReduction(20.0D);
+        }
+        if (((Object)((Object)this)).equals(RpgVanillaShields.shieldGold)) {
+            return configuredMeleeDamageReduction(14.0D);
+        }
+        if (((Object)((Object)this)).equals(RpgVanillaShields.shieldDiamond)) {
+            return configuredMeleeDamageReduction(32.0D);
+        }
+        return super.getInnateMeleeDamageReductionPercent();
+    }
+
+    @Override
+    public double getInnateRangedDamageReductionPercent() {
+        if (((Object)((Object)this)).equals(RpgVanillaShields.shieldWood)) {
+            return configuredRangedDamageReduction(8.0D);
+        }
+        if (((Object)((Object)this)).equals(RpgVanillaShields.shieldIron)) {
+            return configuredRangedDamageReduction(14.0D);
+        }
+        if (((Object)((Object)this)).equals(RpgVanillaShields.shieldGold)) {
+            return configuredRangedDamageReduction(25.0D);
+        }
+        if (((Object)((Object)this)).equals(RpgVanillaShields.shieldDiamond)) {
+            return configuredRangedDamageReduction(28.0D);
+        }
+        return super.getInnateRangedDamageReductionPercent();
     }
 }
-

@@ -1,5 +1,7 @@
 package com.voidsrift.riftflux.net;
 
+import com.voidsrift.riftflux.compat.hats.HatsPetService;
+import cpw.mods.fml.common.Loader;
 import cpw.mods.fml.common.network.simpleimpl.IMessage;
 import cpw.mods.fml.common.network.simpleimpl.IMessageHandler;
 import cpw.mods.fml.common.network.simpleimpl.MessageContext;
@@ -30,6 +32,9 @@ public final class MsgPetRosterRequest implements IMessage {
                 public void run() {
                     if (RFNetwork.CH != null) {
                         RFNetwork.CH.sendTo(MsgPetRosterSync.forPlayer(player), player);
+                    }
+                    if (com.voidsrift.riftflux.util.ModPresence.isLoaded("Hats")) {
+                        HatsPetService.syncLoadedPets(player);
                     }
                 }
             });

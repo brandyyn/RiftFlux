@@ -188,6 +188,24 @@
       }
     ]
   },
+  "cardboard_open": {
+    "category": "block",
+    "sounds": [
+      {
+        "name": "cardboard_open",
+        "stream": false
+      }
+    ]
+  },
+  "cardboard_close": {
+    "category": "block",
+    "sounds": [
+      {
+        "name": "cardboard_close",
+        "stream": false
+      }
+    ]
+  },
   "axolotl_attack": {
     "category": "neutral",
     "sounds": [
@@ -251,6 +269,18 @@
     "category": "hostile",
     "sounds": [
       { "name": "wam/cyclops_eat", "stream": false }
+    ]
+  },
+  "cyclops_eat_food": {
+    "category": "hostile",
+    "sounds": [
+      { "name": "wam/cyclops_eat_food", "stream": false }
+    ]
+  },
+  "cyclops_eat_item": {
+    "category": "hostile",
+    "sounds": [
+      { "name": "wam/cyclops_eat_item", "stream": false }
     ]
   },
   "cyclops_growl": {

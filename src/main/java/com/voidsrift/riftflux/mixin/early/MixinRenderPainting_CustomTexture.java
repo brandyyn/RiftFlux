@@ -1,7 +1,9 @@
 package com.voidsrift.riftflux.mixin.early;
 
 import com.voidsrift.riftflux.painting.CustomPaintingRegistry;
+import com.voidsrift.riftflux.client.GlTextureStateCompat;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.OpenGlHelper;
 import net.minecraft.client.renderer.Tessellator;
 import net.minecraft.client.renderer.entity.RenderPainting;
 import net.minecraft.entity.item.EntityPainting;
@@ -14,6 +16,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import org.lwjgl.opengl.GL11;
+import org.lwjgl.opengl.GL13;
 
 @Mixin(RenderPainting.class)
 public abstract class MixinRenderPainting_CustomTexture {
@@ -56,7 +59,14 @@ public abstract class MixinRenderPainting_CustomTexture {
             return;
         }
 
+        int previousActiveTexture = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
+        int previousClientActiveTexture = GL11.glGetInteger(GL13.GL_CLIENT_ACTIVE_TEXTURE);
+        int previousActiveTextureBinding = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
         GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_COLOR_BUFFER_BIT | GL11.GL_CURRENT_BIT | GL11.GL_TEXTURE_BIT);
+        GlTextureStateCompat.activate(OpenGlHelper.defaultTexUnit);
+        GlTextureStateCompat.activateClient(OpenGlHelper.defaultTexUnit);
+        int previousDefaultTexture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+        try {
 
         ResourceLocation frontTexture = CustomPaintingRegistry.getCustomTexture(painting.art);
         boolean fullTexture = false;
@@ -171,8 +181,15 @@ public abstract class MixinRenderPainting_CustomTexture {
         tessellator.addVertexWithUV((double)left, (double)top, (double)f2, (double)uLeftEdge1, (double)artV0);
         tessellator.draw();
 
-        GL11.glPopAttrib();
         ci.cancel();
+        } finally {
+            GL11.glPopAttrib();
+            GlTextureStateCompat.activate(OpenGlHelper.defaultTexUnit);
+            GlTextureStateCompat.restore(previousDefaultTexture);
+            GlTextureStateCompat.activate(previousActiveTexture);
+            GlTextureStateCompat.restore(previousActiveTextureBinding);
+            GlTextureStateCompat.activateClient(previousClientActiveTexture);
+        }
     }
 
     private int riftflux$getBrightness(EntityPainting painting, float offsetX, float offsetY) {

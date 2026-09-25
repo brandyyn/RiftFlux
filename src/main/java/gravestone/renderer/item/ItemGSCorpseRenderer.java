@@ -71,6 +71,7 @@ public class ItemGSCorpseRenderer implements IItemRenderer {
       float previousBrightnessX = OpenGlHelper.lastBrightnessX;
       float previousBrightnessY = OpenGlHelper.lastBrightnessY;
       GlTextureStateCompat.activate(OpenGlHelper.defaultTexUnit);
+      int previousDefaultTexture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
       GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
       GL11.glMatrixMode(GL11.GL_MODELVIEW);
       GL11.glPushMatrix();
@@ -92,6 +93,8 @@ public class ItemGSCorpseRenderer implements IItemRenderer {
          GL11.glMatrixMode(GL11.GL_MODELVIEW);
          GL11.glPopMatrix();
          GL11.glPopAttrib();
+         GlTextureStateCompat.activate(OpenGlHelper.defaultTexUnit);
+         GlTextureStateCompat.restore(previousDefaultTexture);
          GlTextureStateCompat.activate(previousActiveTexture);
          GlTextureStateCompat.restore(previousTexture);
          GlTextureStateCompat.activateClient(previousClientActiveTexture);

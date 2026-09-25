@@ -1,9 +1,13 @@
 package com.voidsrift.riftflux;
 
 import com.voidsrift.riftflux.util.ConfigResolver;
+import com.voidsrift.riftflux.util.RiftFluxConfigSafety;
+import com.voidsrift.riftflux.util.RiftFluxConfiguration;
 import com.voidsrift.riftflux.world.MoonPhaseHelper;
 import com.voidsrift.riftflux.chronos.ChronosDimensionSettings;
+import cpw.mods.fml.common.FMLLog;
 import net.minecraftforge.common.config.Configuration;
+import net.minecraftforge.common.config.ConfigCategory;
 import net.minecraftforge.common.config.Property;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -36,6 +40,8 @@ public class ModConfig {
     private static final String MOB_SPAWNER_CATEGORY = "mob spawners";
     private static final String POST_PROCESSING_CATEGORY = "post processing";
     private static final String CLAY_SOLDIERS_CATEGORY = "claysoldiers";
+    private static final String SMALL_PLATE_PRESSER_CATEGORY = "smallplatepresser";
+    private static final String LOOT_CATEGORY = "loot";
     private static final String BETTER_STORAGE_CATEGORY = "BetterStorage";
     private static final String BETTER_STORAGE_TILE_CATEGORY = "BetterStorage.tile";
     private static final String BETTER_STORAGE_ITEM_CATEGORY = "BetterStorage.item";
@@ -47,6 +53,7 @@ public class ModConfig {
     private static final String TERRA_ARTS_CATEGORY = "TerraArts";
     private static final String TERRA_ARTS_WORLD_CATEGORY = "TerraArts.world";
     private static final String TERRA_ARTS_ACCESSORIES_CATEGORY = "TerraArts.accessories";
+    private static final String TERRA_ARTS_CLIENT_CATEGORY = "TerraArts.client";
     private static final String EARTHWORKS_CATEGORY = "Earthworks";
     private static final String EARTHWORKS_WORLD_CATEGORY = "Earthworks.world";
     private static final String FERRETS_CATEGORY = "Ferrets";
@@ -236,15 +243,42 @@ public class ModConfig {
             "sun_event|1.0|-1",
             "moon_event|1.0|-1"
     };
+    private static final String[] DEFAULT_TERRA_ARTS_CHEST_LOOT_POOL_SELECTIONS = new String[]{
+            "iron|dungeonChest",
+            "gold|dungeonChest",
+            "diamond|dungeonChest",
+            "gemstone|dungeonChest",
+            "darkness|dungeonChest"
+    };
+    private static final String[] DEFAULT_TERRA_ARTS_CHEST_LOCK_COMPATIBILITY = new String[]{
+            "wooden|iron,gold,diamond,gemstone,darkness",
+            "gold|iron,gold,diamond,gemstone,darkness",
+            "diamond|iron,gold,diamond,gemstone,darkness",
+            "gemstone|diamond,gemstone,darkness",
+            "darkness|diamond,gemstone,darkness"
+    };
+    private static final String[] DEFAULT_TERRA_ARTS_CHEST_LOOT_POOL_ENTRIES = new String[0];
+    private static final String[] DEFAULT_TERRA_ARTS_CHEST_TERRA_ARTS_ITEMS_BY_TIER = new String[]{
+            "iron|regenBand,aglet,iceSkates,obsidianSkull",
+            "gold|baloonRed,hermesBoots,windBracer,flippers,divingGear",
+            "diamond|luckyHorseshoe,cobaltShield,starCloak,titansGlove,goldenCross,waterWalkers,jellyfishsNeclase,magmaStone",
+            "gemstone|cloudInABottle,blizzardInABottle,sandstormInABottle,rocketBoots,lavaWalkers,obsidianHorseshoe,obsidianShield,jellyfishsDG,lavaAmulet,golemsEye,sunStone,moonStone,luckyEmerald",
+            "darkness|ankh,cloudInABaloon,blizzardInABaloon,sandstormInABaloon,fluffyBoots,wings,starVeil,ankhShield,ADG,celestialStone,paladinsShield"
+    };
+    private static final int[] DEFAULT_TERRA_ARTS_KEY_MAX_STACK_SIZES = new int[]{1, 1, 1, 1, 1};
 
     public static Configuration config;
     public static boolean enableConfigHotReload;
     public static boolean replaceWindowIcon;
     public static String windowIconPath;
+    public static boolean armourersWorkshopDisableWardrobeDisplaySettingsTab;
     public static boolean disableVanillaHorizon;
     public static boolean keepMountWhenTeleporting;
     public static boolean alwaysEatWhenFull;
     public static boolean milkDoesNotClearPotionEffects;
+    public static int potionMaxStackSize;
+    public static int tntMaxStackSize;
+    public static int eyeOfEnderMaxStackSize;
     public static boolean dimensionTransitionsEnabled;
     public static int dimensionTransitionCheckIntervalTicks;
     public static int dimensionTransitionSafeSearchRadius;
@@ -288,6 +322,9 @@ public class ModConfig {
     public static boolean disableGeoStrataCrystalSpikeFullbright;
     public static boolean disableGeoStrataArcticSpiresFreezing;
     public static boolean disableDragonAPILogging;
+    public static boolean disableDragonAPIUpdateChecks;
+    public static boolean playDragonAPIStartupJingle;
+    public static boolean optimizeDragonAPIParticleRenderLoop;
     public static boolean restoreEntityPushingPlayer;
     public static boolean playerStomping;
     public static boolean playerStompingOnlyPlayers;
@@ -300,8 +337,11 @@ public class ModConfig {
     public static boolean optimizeDragonAPIParticleRenderFastPaths;
     public static boolean limitDragonAPIParticleRenderDistance;
     public static boolean optimizeChromatiCraftRenderEventFastPaths;
+    public static boolean optimizeChromatiCraftWorldShaderDispatch;
     public static boolean optimizeChromatiCraftCliffsChunkGeneration;
+    public static boolean removeChromatiCraftItemSuffix;
     public static boolean disableChromatiCraftItemFabricator;
+    public static boolean disableChromatiCraftPylonProximityOverlay;
     public static int[] chromatiCraftCrystalDimensionWhitelist;
     public static int[] chromatiCraftCrystalDimensionBlacklist;
     public static boolean chromatiCraftNetherBedrockBreakableLikeObsidian;
@@ -325,6 +365,10 @@ public class ModConfig {
     public static boolean fixChocolateQuestDivideByZero;
     public static boolean hideChocolateQuestGeneratingStructureOverlay;
     public static boolean thaumcraftOnlyWarpResearchRequiresMinigame;
+    public static boolean thaumcraftCrucibleExplodesWhenOverflowBlocked;
+    public static int thaumcraftCrucibleOverflowCheckRadius;
+    public static boolean thaumcraftDisableCrucibleDuplication;
+    public static boolean thaumcraftEssentiaTrailIgnoresBlocks;
     public static boolean thaumcraftEerieBiomeHeavyDarkFog;
     public static boolean thaumcraftTaintedLandHeavyDarkFog;
     public static float thaumcraftEerieBiomeFogThicknessPercent;
@@ -425,6 +469,7 @@ public class ModConfig {
     public static String[] jukeboxAutoLoopBlacklist;
     public static boolean jukeboxRedstoneRestartEnabled;
     public static boolean pulseLockedHoppers;
+    public static String[] riftFluxLootEntries;
 
     public static boolean enableBedChill;
 
@@ -449,6 +494,8 @@ public class ModConfig {
     public static boolean disableUnderwaterOverlay;
     public static boolean fixUnderwaterMobDarkening;
     public static boolean enablePostProcessing;
+    public static boolean enablePostProcessMultipliedExposure;
+    public static boolean enableAngelicaFullscreenQuadVbo;
     public static boolean postProcessConfigHotSwap;
     public static int[] postProcessDimensionWhitelist;
     public static int[] postProcessDimensionBlacklist;
@@ -477,6 +524,7 @@ public class ModConfig {
     public static float postProcessBloomResolutionPercent;
     public static boolean enablePostProcessWorldBloomCache;
     public static boolean enablePostProcessCelestialBloomCache;
+    public static boolean postProcessCelestialBloomAfterAtmosphere;
     public static boolean postProcessBloomCacheHighPrecision;
     public static boolean postProcessBloomCacheUsePackedFormat;
     public static boolean enablePostProcessPersistentRenderTarget;
@@ -486,16 +534,29 @@ public class ModConfig {
     public static float postProcessCelestialBloomRadiusPixels;
     public static int postProcessCelestialBloomStartTime;
     public static int postProcessCelestialBloomEndTime;
+    public static int postProcessMultipliedExposureStartTime;
+    public static int postProcessMultipliedExposureEndTime;
     public static boolean enableCelestialEventTextures;
     public static float celestialSunEventChance;
     public static float celestialMoonEventChance;
     public static String[] celestialSunEventTextures;
     public static String[] celestialMoonEventTextures;
+    public static String[] celestialSunEventNames;
+    public static String[] celestialMoonEventNames;
     public static String celestialSunEventTexture;
     public static String celestialMoonEventTexture;
     public static boolean celestialFullSunriseSunsetTint;
+    public static int celestialRainSkyColor;
+    public static int celestialThunderSkyColor;
+    public static int celestialNightSkyColor;
+    public static float celestialWeatherSkyColorStrengthPercent;
+    public static int celestialRainFogDayColor;
+    public static int celestialRainFogNightColor;
+    public static int celestialThunderFogDayColor;
+    public static int celestialThunderFogNightColor;
     public static boolean celestialCloudsStayDaytimeWhite;
     public static boolean celestialCloudsStayDaytimeWhiteDuringWeather;
+    public static boolean celestialWeatherCloudsUseNightColor;
     public static boolean celestialCloudTimeFade;
     public static int celestialCloudFadeOutTime;
     public static int celestialCloudFadeInTime;
@@ -509,13 +570,24 @@ public class ModConfig {
     public static float celestialBetaStyleFogBiomeTintWeatherEventChancePercent;
     public static float celestialBetaStyleFogBiomeTintDayEventChancePercent;
     public static float celestialBetaStyleFogBiomeTintNightEventChancePercent;
+    public static float celestialFallingStarsNightEventChancePercent;
+    public static boolean celestialFallingStarsAllowMagicPowderConversion;
+    public static int celestialFallingStarsGroupMin;
+    public static int celestialFallingStarsGroupMax;
+    public static float celestialFallingStarsBetweenMinSeconds;
+    public static float celestialFallingStarsBetweenMaxSeconds;
+    public static float celestialFallingStarsGroupWaitMinSeconds;
+    public static float celestialFallingStarsGroupWaitMaxSeconds;
     public static int[] celestialFogHorizonDimensionWhitelist;
     public static int[] celestialFogHorizonDimensionBlacklist;
     public static int[] celestialFogChanceEventDimensionWhitelist;
     public static int[] celestialFogChanceEventDimensionBlacklist;
     public static boolean celestialBlackNightFog;
+    public static int celestialNightFogColor;
     public static float celestialFogDesaturationPercent;
     public static float celestialNightFogDesaturationPercent;
+    public static float celestialFogDarknessPercent;
+    public static float celestialNightFogDarknessPercent;
     public static boolean celestialFogDistanceGradient;
     public static float celestialFogDistanceGradientStrengthPercent;
     public static float celestialFogDistanceGradientStartPercent;
@@ -539,6 +611,7 @@ public class ModConfig {
     public static boolean betaStarsDisableBetterSkiesStars;
     public static boolean suppressTwilightForestStars;
     public static boolean disableTwilightForestEnforcedProgression;
+    public static boolean twilightForestCharmsRequireBauble;
 
     // Zelda
     public static boolean zeldaHeartsEnabled;
@@ -646,6 +719,13 @@ public class ModConfig {
     public static int levelUpDiggingFlintCount;
     public static boolean levelUpRenderHudTopLeft;
     public static boolean levelUpRenderHudExpBar;
+    public static boolean levelUpShowSkillPointsText;
+    public static boolean levelUpShowSkillPointsTextInInventory;
+    public static boolean levelUpSkillPointsTextClickOpensGui;
+    public static int levelUpSkillPointsTextXOffset;
+    public static int levelUpSkillPointsTextYOffset;
+    public static int levelUpInventorySkillPointsTextX;
+    public static int levelUpInventorySkillPointsTextY;
     public static boolean levelUpChangeFovWithSpeed;
     public static boolean levelUpRegisterTalismanOfWonder;
     public static boolean levelUpEnableUnlearningBook;
@@ -681,6 +761,7 @@ public class ModConfig {
     public static boolean blessingsAllowInfernoOnFirstJoin;
     public static boolean blessingsPillarGenEnabled;
     public static int blessingsPillarGenChance;
+    public static int[] blessingsPillarGenBlockedYRange;
     public static int alienArtifactMinYLevel;
     public static int alienArtifactMaxYLevel;
     public static String[] alienArtifactBiomeNameWhitelist;
@@ -706,6 +787,8 @@ public class ModConfig {
     public static String[] hostileMobSpawnDisabledMoonPhases;
     public static boolean[] hostileMobSpawnDisabledMoonPhaseFlags;
     public static int hostileMobSpawnGracePeriodDays;
+    public static int[] hostileMobSpawnGracePeriodDimensionWhitelist;
+    public static int[] hostileMobSpawnGracePeriodDimensionBlacklist;
     public static boolean limitSurfaceHostileMobSpawningToTimeWindow;
     public static int surfaceHostileMobSpawnStartTime;
     public static int surfaceHostileMobSpawnEndTime;
@@ -736,10 +819,12 @@ public class ModConfig {
     // Terraria module
     public static boolean enableTerraModule;
     public static float demonEyeHealth;
+    public static float demonEyeUnhangRange;
     public static float eyeOfCthulhuHealth;
     public static int eyeOfCthulhuExperience;
     public static float lensDropChance;
     public static float blackLensDropChance;
+    public static boolean demonEyeDropsRequirePlayerKill;
     public static String[] eyeOfCthulhuDrops;
     public static boolean eyeOfCthulhuMusicEnabled;
     public static int eyeOfCthulhuDemonEyeWaveCount;
@@ -787,6 +872,7 @@ public class ModConfig {
     public static boolean iceRodUseLegendGearMana;
     public static float iceRodLegendGearManaCost;
     public static boolean magicIceRequireSilkTouch;
+    public static boolean magicPowderPermanentBlockConversionEnabled;
     public static int caneOfSomariaDurability;
     public static float caneOfSomariaBlockLifetimeSeconds;
     public static float caneOfSomariaSpawnDistance;
@@ -853,6 +939,7 @@ public class ModConfig {
     public static int lushTreeCaveChance;
     public static int lushTreeCaveMinY;
     public static int lushTreeCaveMaxY;
+    public static String[] lushTreeCaveDimensionHeightRanges;
     public static int lushTreeCaveMinSurfaceClearance;
     public static int lushTreeCaveMinSpheres;
     public static int lushTreeCaveMaxSpheres;
@@ -1024,6 +1111,9 @@ public static String riftExplorerSlingshotAmmoIconCorner;
 public static boolean riftExplorerSlingshotBlockBossCapture;
 public static String[] riftExplorerSlingshotCaptureMobBlacklist;
     public static float riftExplorerSlingshotBaseDamage;
+    public static boolean riftExplorerSlingshotCriticalHits;
+    public static int riftExplorerSlingshotCriticalDamageMin;
+    public static int riftExplorerSlingshotCriticalDamageMax;
     public static String[] riftExplorerDisabledLongbowArrows;
     public static int riftExplorerLongbowDurability;
     public static boolean riftExplorerLongbowArrowsFromScreenCenter;
@@ -1124,7 +1214,7 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
     public static String[] inventoryPetsNEIBlacklist;
     public static String[] inventoryPetsEnabledEntries;
     public static String[] inventoryPetsDungeonLootEntries;
-    public static int inventoryPetsDungeonLootWeight;
+    public static int inventoryPetsDungeonLootChance;
     public static float inventoryPetsBananaDamage;
 
     private static final String[] DEFAULT_INVENTORY_PET_NEI_WHITELIST = new String[]{"banana"};
@@ -1259,6 +1349,113 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
 
     private static final String INVENTORY_PET_DUNGEON_LOOT_COMMENT =
             Arrays.toString(DEFAULT_INVENTORY_PET_DUNGEON_LOOT);
+
+    private static String[] getDefaultRiftFluxLootEntries() {
+        ArrayList<String> entries = new ArrayList<String>();
+
+        // Magic Powder is the one always-visible default for this shared list.
+        addRiftFluxLootEntry(entries, "dungeonChest", "riftflux:itemMagicPowder", 1, 1, 6);
+
+        if (specialArmorLootSlimeHelmet) {
+            addRiftFluxLootEntry(entries, "dungeonChest", "riftflux:slime_helmet", 8, 1, 1);
+        }
+        if (specialArmorLootDoubleJumpBoots) {
+            addRiftFluxLootEntry(entries, "dungeonChest", "riftflux:double_jump_boots", 8, 1, 1);
+        }
+        if (specialArmorLootSkates) {
+            addRiftFluxLootEntry(entries, "dungeonChest", "riftflux:skates", 8, 1, 1);
+        }
+        if (specialArmorLootHeavyBoots) {
+            addRiftFluxLootEntry(entries, "dungeonChest", "riftflux:heavy_boots", 8, 1, 1);
+        }
+
+        if (enableLevelUpModule && levelUpEnableUnlearningBook
+                && levelUpUnlearningBookDungeonLootWeight > 0) {
+            String metadata = levelUpUnlearningBookResetClass ? "@1" : "@0";
+            addRiftFluxLootEntry(
+                    entries,
+                    "dungeonChest",
+                    "levelup:respecBook" + metadata,
+                    levelUpUnlearningBookDungeonLootWeight,
+                    1,
+                    1
+            );
+        }
+
+        if (poptartDungeonLootWeight > 0) {
+            addRiftFluxLootEntry(entries, "dungeonChest", "riftflux:poptart", poptartDungeonLootWeight, 1, 2);
+        }
+        if (vortexGlintRuneDungeonLoot) {
+            addRiftFluxLootEntry(entries, "dungeonChest", "riftflux:glintrune@0-16", 1, 1, 1);
+        }
+
+        if (enableTerraModule) {
+            addRiftFluxLootEntry(entries, "dungeonChest", "riftflux:whoopie_cushion", 8, 1, 1);
+        }
+
+        if (satchelsEnablePouchUpgradeLoot && satchelsPouchUpgradeWeight > 0) {
+            addRiftFluxLootEntry(entries, "dungeonChest", "riftflux:pouch_upgrade", satchelsPouchUpgradeWeight, 1, 1);
+        }
+
+        if (zeldaHeartsEnabled) {
+            addRiftFluxLootEntry(entries, "dungeonChest", "zelda:heartPiece", 10, 1, 2);
+        }
+
+        if (enableRiftExplorerModule) {
+            addRiftFluxLootEntry(entries, "villageBlacksmith", "riftflux:slingshot", 5, 1, 2);
+            addRiftFluxLootEntry(entries, "pyramidDesertyChest", "riftflux:slingshot", 5, 1, 2);
+            addRiftFluxLootEntry(entries, "pyramidJungleChest", "riftflux:slingshot", 5, 1, 2);
+            addRiftFluxLootEntry(entries, "pyramidDesertyChest", "riftflux:boomerang", 2, 1, 1);
+            addRiftFluxLootEntry(entries, "pyramidJungleChest", "riftflux:boomerang", 2, 1, 1);
+            addRiftFluxLootEntry(entries, "dungeonChest", "riftflux:boomerang", 2, 1, 1);
+            addRiftFluxLootEntry(entries, "strongholdCorridor", "riftflux:boomerang", 2, 1, 1);
+        }
+
+        if (enableRpgInventoryModule) {
+            String[] rpgPools = new String[]{
+                    "dungeonChest",
+                    "villageBlacksmith",
+                    "pyramidJungleChest",
+                    "pyramidDesertyChest",
+                    "mineshaftCorridor"
+            };
+            if (rpgInventoryMoldLootRarity > 0) {
+                for (String pool : rpgPools) {
+                    addRiftFluxLootEntry(entries, pool, "rpginventorymod:item.moldNeck", rpgInventoryMoldLootRarity, 1, 1);
+                    addRiftFluxLootEntry(entries, pool, "rpginventorymod:item.moldRing", rpgInventoryMoldLootRarity, 1, 1);
+                    addRiftFluxLootEntry(entries, pool, "rpginventorymod:item.moldGlove", rpgInventoryMoldLootRarity, 1, 1);
+                }
+            }
+            for (String pool : rpgPools) {
+                addRiftFluxLootEntry(entries, pool, "minecraft:gold_ingot", 15, 1, 3);
+                addRiftFluxLootEntry(entries, pool, "minecraft:gold_block", 8, 1, 1);
+            }
+            String[] rpgRarePools = new String[]{
+                    "dungeonChest",
+                    "mineshaftCorridor",
+                    "strongholdCorridor",
+                    "strongholdLibrary",
+                    "strongholdCrossing"
+            };
+            for (String pool : rpgRarePools) {
+                addRiftFluxLootEntry(entries, pool, "rpginventorymod:item.petCandy", 1, 1, 1);
+            }
+        }
+
+        return entries.toArray(new String[entries.size()]);
+    }
+
+    private static void addRiftFluxLootEntry(
+            List<String> entries,
+            String pool,
+            String item,
+            int rarity,
+            int minimum,
+            int maximum) {
+        if (rarity > 0 && minimum > 0 && maximum >= minimum && maximum <= 64) {
+            entries.add(pool + "|" + item + "|" + rarity + "|" + minimum + "|" + maximum);
+        }
+    }
 
     private static final String[] DEFAULT_PALARIA_NIMATIN_DROPS = new String[]{
             "riftflux:petBanana|0.30",
@@ -1419,6 +1616,27 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
     public static int baublesSlotsBackgroundGreen;
     public static int baublesSlotsBackgroundBlue;
     public static int baublesSlotsBackgroundOpacity;
+    public static boolean battlegearSlotsInInventoryEnabled;
+    public static boolean battlegearHideInventoryTab;
+    public static boolean battlegearSlotsAlwaysVisible;
+    public static boolean battlegearInventoryArrowsEnabled;
+    public static boolean battlegearExplosiveArrowUsesTnt;
+    public static float battlegearExplosiveArrowTntStrength;
+    public static boolean battlegearNumberKeysSelectInventory;
+    public static boolean battlegearShieldBashOnAttack;
+    public static boolean battlegearRightClickOffhandAttack;
+    public static int battlegearDualWieldAttackIFrames;
+    public static boolean battlegearDisableQuiver;
+    public static boolean battlegearDisableChainItem;
+    public static boolean battlegearDisableFlagPoles;
+    public static boolean battlegearDisableFlagSystem;
+    public static boolean battlegearDisableIronBow;
+    public static boolean battlegearDisableDiamondBow;
+    public static boolean battlegearSlotsBackgroundEnabled;
+    public static int battlegearSlotsBackgroundRed;
+    public static int battlegearSlotsBackgroundGreen;
+    public static int battlegearSlotsBackgroundBlue;
+    public static int battlegearSlotsBackgroundOpacity;
     public static float chesterTeleportDistance;
     public static String chesterInventoryColor;
     public static String shadowChesterInventoryColor;
@@ -1440,6 +1658,7 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
     public static boolean bubbleBlocksRequireSilkTouch;
     public static boolean enableBookPiles;
     public static float bookPileEnchantingPowerPerBook;
+    public static boolean bookPileInstantPickup;
 
     // Toontown-style fishing module
     public static boolean enableFishingModule;
@@ -1507,6 +1726,8 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
 
     // LegendGear module
     public static boolean enableLegendGearModule;
+    /** Client-only: overlay armor state on the LegendGear mana icons. */
+    public static boolean legendGearManaArmorOverlayEnabled;
     public static boolean enableLocalLooksModule;
     public static String legendGearStardustRemovalItem;
     public static int legendGearMagicProtectionId;
@@ -1557,8 +1778,10 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
     public static boolean legendGearLegacyMagicMirrorAllowed;
     public static int legendGearLegacyMagicMirrorDurability;
     public static boolean legendGearLegacyMagicMirrorInventoryOnly;
+    public static int legendGearLegacyMagicMirrorInventoryScanIntervalTicks;
     public static boolean legendGearLegacyMagicMirrorManaEnabled;
     public static float legendGearLegacyMagicMirrorManaCost;
+    public static boolean legendGearLegacyMagicMirrorTeleportEffectsEnabled;
     public static String[] legendGearFortuneCookiePotionEffects;
     public static String[] legendGearSweetSnackPotionEffects;
     public static boolean legendGearLegacyMedallionsAllowed;
@@ -1610,6 +1833,8 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
     public static boolean legendGearMagicBoomerangBreakPlants;
     public static boolean legendGearMagicBoomerangActivateLegacyPlants;
     public static boolean legendGearMagicBoomerangPickupBombFlowerBombs;
+    public static boolean legendGearScytheWindPlantShearingEnabled;
+    public static boolean legendGearSpellsProtectOwnedPets;
     public static boolean legendGearEnableBadBow;
     public static int legendGearDashRingMaxAirJumps;
     public static boolean legendGearDashRingUseOriginalBehavior;
@@ -1794,6 +2019,7 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
     public static int deathRespawnDelaySeconds;
     public static boolean allowChatOnDeathScreen;
     public static boolean allowChatOnPauseScreen;
+    public static boolean returnToGameOnE;
     public static boolean enableBetaLeavesLook;
     public static boolean enableBeta18SwampColors;
     public static boolean enableBeta18SwampWaterColor;
@@ -1829,6 +2055,8 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
     public static int chatBubblesMaxLineLength;
     public static boolean enableChatSelectionCopy;
     public static boolean renderBackhandSlot;
+    public static boolean backhandSurvivalSlotMoveUpOnePixel;
+    public static boolean hideNormalInventoryCraftingText;
     public static boolean inventoryShortcutsHotSwap;
     public static boolean inventoryPhotoModeIconEnabled;
     public static int inventoryPhotoModeIconX;
@@ -1850,6 +2078,11 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
     public static int inventoryWaypointsIconY;
     public static int inventoryWaypointsTextX;
     public static int inventoryWaypointsTextY;
+    public static boolean inventoryHatsIconEnabled;
+    public static int inventoryHatsIconX;
+    public static int inventoryHatsIconY;
+    public static int inventoryHatsTextX;
+    public static int inventoryHatsTextY;
     public static boolean inventoryPetRosterIconEnabled;
     public static boolean inventoryPetRosterIconHideWhenEmpty;
     public static int inventoryPetRosterIconX;
@@ -1933,6 +2166,12 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
     public static boolean spinThrownKnockedDownPets;
     public static float thrownKnockedDownPetSpinSpeed;
     public static boolean enablePrimedTntPickupAndThrow;
+    public static boolean punchTntToIgnite;
+    public static boolean punchTntRequiresEmptyHand;
+    /** Defaults enabled even before the persisted config has been loaded. */
+    public static boolean shearsDefusePrimedTnt = true;
+    public static boolean shearsBreakTntDropsItem;
+    public static String[] primedTntDefuseItems;
     public static boolean spinThrownPrimedTnt;
     public static float thrownPrimedTntSpinSpeed;
     public static boolean showPetKnockdownDizzyStars;
@@ -2010,6 +2249,8 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
 
     // vortex configs
     public static boolean enableVortexGearModule;
+    public static boolean enableRiftRoses;
+    public static int riftRoseNaturalSpawnRarity;
     public static boolean enableUnloader;
     public static int[] unloaderBlacklistedDimensions;
     public static boolean enablePlacedItem;
@@ -2029,14 +2270,14 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
     public static String[] voidLotusBiomeBlacklist;
     public static int[] voidLotusDimensionWhitelist;
     public static int[] voidLotusDimensionBlacklist;
-    public static String[] moonlightVoidLotusBiomeWhitelist;
-    public static String[] moonlightVoidLotusBiomeBlacklist;
-    public static int[] moonlightVoidLotusDimensionWhitelist;
-    public static int[] moonlightVoidLotusDimensionBlacklist;
+    public static String[] moonlitVoidLotusBiomeWhitelist;
+    public static String[] moonlitVoidLotusBiomeBlacklist;
+    public static int[] moonlitVoidLotusDimensionWhitelist;
+    public static int[] moonlitVoidLotusDimensionBlacklist;
     public static int voidLotusGenerationRarity;
-    public static int moonlightVoidLotusGenerationRarity;
+    public static int moonlitVoidLotusGenerationRarity;
     public static int voidLotusDropChancePercent;
-    public static int moonlightVoidLotusDropChancePercent;
+    public static int moonlitVoidLotusDropChancePercent;
     public static boolean placeableGunpowderSetsFireBelow;
     public static boolean placeableGunpowderEmitsRedstone;
     public static boolean placeableGunpowderIgnitesHbmBarrels;
@@ -2079,8 +2320,16 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
     public static float starmetalToolSpeed;
     public static float starmetalToolDamage;
     public static boolean GluttonyCharm;
+    public static float gluttonyCharmEatingSpeedPercent;
+    public static int gluttonyCharmHungerCheckIntervalSeconds;
     public static int highlanderPotionEffectId;
     public static boolean enableClaySoldiersModule;
+    public static boolean enableSmallPlatePresser;
+    public static String[] smallPlatePresserPressingBlocks;
+    public static String[] smallPlatePresserItemWhitelist;
+    public static String[] smallPlatePresserItemBlacklist;
+    public static String[] smallPlatePresserCustomMappings;
+    public static int smallPlatePresserOutputAmount;
     public static boolean enableBetterStorageModule;
     public static boolean betterStorageRenderCapeWithBackpack;
     public static boolean betterStorageMatchBackpackGuiColor;
@@ -2147,6 +2396,10 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
     public static int rpgInventoryDreadMasochismPotionId;
     public static boolean enableTerraArtsModule;
     public static boolean enableEarthworksModule;
+    public static String[] earthworksBiomeWhitelist;
+    public static String[] earthworksBiomeBlacklist;
+    public static int[] earthworksDimensionWhitelist;
+    public static int[] earthworksDimensionBlacklist;
     public static int earthworksChalkSpawnRate;
     public static int earthworksChalkMinSpawn;
     public static int earthworksChalkMaxSpawn;
@@ -2161,9 +2414,17 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
     public static int terraArtsWoodChestMaxY;
     public static int terraArtsGoldChestMinY;
     public static int terraArtsGoldChestMaxY;
+    /** Inventory rows by chest tier: wooden, gold, diamond, gemstone, darkness. */
+    public static int[] terraArtsChestRows;
     public static Int2ObjectMap<TerraArtsChestDimensionSettings> terraArtsChestDimensionSettings;
-    public static int[] terraArtsChestExtractionSlots;
     public static double[] terraArtsChestRarityThresholds;
+    public static double[] terraArtsChestNaturalSpawnWeights;
+    public static boolean[][] terraArtsChestLockCompatibility;
+    public static String[] terraArtsChestLootPoolSelections;
+    public static String[] terraArtsChestLootPoolEntries;
+    public static String[] terraArtsChestTerraArtsItemsByTier;
+    public static int terraArtsChestCustomLootRolls;
+    public static boolean terraArtsChestGuaranteeTerraArtsItem;
     public static boolean terraArtsLogChestGeneration;
     public static double terraArtsKeyGenerationChance;
     public static boolean terraArtsChestsRequireKeys;
@@ -2171,6 +2432,10 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
     public static boolean terraArtsChestsConsumeKeys;
     public static boolean terraArtsChestsGeneratePlatforms;
     public static int terraArtsChestRendererId;
+    /** Client-only visual option; never used for server-side chest behavior. */
+    public static boolean terraArtsChestGlintRuneTintsLatches;
+    /** Maximum stack size for TerraArts keys, in iron through darkness order. */
+    public static int[] terraArtsKeyMaxStackSizes;
     public static float terraArtsBalloonJumpBoost;
     public static float terraArtsCloudDoubleJumpVelocity;
     public static float terraArtsBlizzardDoubleJumpVelocity;
@@ -2184,9 +2449,10 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
     public static int terraArtsHermesChargeTicks;
     public static float terraArtsHermesSpeedMultiplier;
     public static boolean terraArtsRocketParticles;
+    public static String[] terraArtsAnkhPotionWhitelist;
+    public static String[] terraArtsAnkhPotionBlacklist;
+    public static float terraArtsAnkhManaDrainPerTick;
     public static boolean rpgInventoryRender3DItems;
-    public static boolean rpgInventoryLapisJewelryRepairsWeapons;
-    public static boolean rpgInventoryExperimentalGloveRendering;
     public static boolean rpgInventoryDisableMoldRecipes;
     public static int rpgInventoryMoldLootRarity;
     public static boolean rpgInventoryEnableInvisibilityCloak;
@@ -2207,6 +2473,7 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
     public static String[] rpgInventoryAccessoryEffects;
     public static String[] rpgInventoryEquipmentDurabilities;
     public static String[] rpgInventoryArmorProtection;
+    public static String[] rpgInventoryShieldBlockChances;
     public static String[] rpgInventoryItemDamageAmounts;
     public static float rpgInventoryMageLegendGearManaDiscountPercent;
     public static float rpgInventoryArchmageLegendGearManaDiscountPercent;
@@ -2220,6 +2487,11 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
     public static int rpgInventoryPaladinAbilityDurationSeconds;
     public static int rpgInventoryBeastmasterAbilityDurationSeconds;
     public static int rpgInventoryRogueAbilityDurationSeconds;
+    public static float rpgInventoryRogueLungeDamage;
+    public static float rpgInventoryRogueDaggerDualAttackDamageMultiplier;
+    public static float rpgInventoryRogueDaggerDashCooldownSeconds;
+    public static float rpgInventoryRogueDaggerDashManaPercent;
+    public static float rpgInventoryRogueDaggerDashStaminaPercent;
     public static int vortexGearTribalAbilityDurationSeconds;
     public static int vortexGearThiefAbilityDurationSeconds;
     public static int vortexGearScaleAbilityDurationSeconds;
@@ -2237,6 +2509,77 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
             try {
                 int value = Integer.parseInt(parts[1].trim());
                 return value >= 0 ? value : fallback;
+            } catch (NumberFormatException ignored) {
+                return fallback;
+            }
+        }
+        return fallback;
+    }
+
+    /** Converts the configurable Rogue Dagger dash cooldown to server ticks. */
+    public static int rpgInventoryRogueDaggerDashCooldownTicks() {
+        return Math.max(0, Math.round(rpgInventoryRogueDaggerDashCooldownSeconds * 20.0F));
+    }
+
+    /**
+     * Returns the configured RPGInventory full-block percentage for one
+     * shield. A value of zero disables that shield's full-block roll.
+     */
+    public static double rpgInventoryShieldBlockChance(String itemName, double fallback) {
+        if (itemName == null || rpgInventoryShieldBlockChances == null) {
+            return fallback;
+        }
+        for (String entry : rpgInventoryShieldBlockChances) {
+            if (entry == null) continue;
+            String[] parts = entry.split("\\|", -1);
+            if (parts.length < 2 || !itemName.equalsIgnoreCase(parts[0].trim())) continue;
+            try {
+                double value = Double.parseDouble(parts[1].trim());
+                return value >= 0.0D && value <= 100.0D
+                        && !Double.isNaN(value) && !Double.isInfinite(value) ? value : fallback;
+            } catch (NumberFormatException ignored) {
+                return fallback;
+            }
+        }
+        return fallback;
+    }
+
+    /**
+     * Returns the configured legacy/shared damage-reduction percentage for one
+     * shield. This is also the melee value in the source-aware format.
+     */
+    public static double rpgInventoryShieldDamageReduction(String itemName, double fallback) {
+        return rpgInventoryShieldProtectionPercent(itemName, 2, fallback);
+    }
+
+    /** Returns the configured melee damage-reduction percentage for one shield. */
+    public static double rpgInventoryShieldMeleeDamageReduction(String itemName, double fallback) {
+        return rpgInventoryShieldProtectionPercent(itemName, 2, fallback);
+    }
+
+    /**
+     * Returns the configured ranged damage-reduction percentage for one shield.
+     * Three-part entries remain valid and use their shared reduction for both
+     * melee and ranged damage.
+     */
+    public static double rpgInventoryShieldRangedDamageReduction(String itemName, double fallback) {
+        return rpgInventoryShieldProtectionPercent(itemName, 3,
+                rpgInventoryShieldProtectionPercent(itemName, 2, fallback));
+    }
+
+    private static double rpgInventoryShieldProtectionPercent(
+            String itemName, int valueIndex, double fallback) {
+        if (itemName == null || rpgInventoryShieldBlockChances == null) {
+            return fallback;
+        }
+        for (String entry : rpgInventoryShieldBlockChances) {
+            if (entry == null) continue;
+            String[] parts = entry.split("\\|", -1);
+            if (parts.length <= valueIndex || !itemName.equalsIgnoreCase(parts[0].trim())) continue;
+            try {
+                double value = Double.parseDouble(parts[valueIndex].trim());
+                return value >= 0.0D && value <= 100.0D
+                        && !Double.isNaN(value) && !Double.isInfinite(value) ? value : fallback;
             } catch (NumberFormatException ignored) {
                 return fallback;
             }
@@ -2270,6 +2613,9 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
     public static boolean lowTpsPortalTimers;
     public static boolean lowTpsTntFuseTimers;
     public static boolean lowTpsWorldTime;
+    public static float itemDropHorizontalSpreadMultiplier;
+    public static float itemDropVerticalSpreadMultiplier;
+    public static double itemPickupRange;
     public static boolean multithreadedMobPathfindingEnabled;
     public static int multithreadedMobPathfindingThreads;
     public static int multithreadedMobPathfindingQueueSize;
@@ -2290,26 +2636,79 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
     public static boolean multithreadedInvasionDensityPlanningEnabled;
     public static int multithreadedInvasionDensityPlanningMaxSubmissionsPerTick;
     public static int multithreadedInvasionDensityPlanningMaxSubmissionsPerDimensionPerTick;
+    public static int multithreadedInvasionDensityPlanningMaxMobs;
     public static boolean multithreadedMobTargetSelectionEnabled;
     public static int multithreadedMobTargetSelectionMaxSubmissionsPerTick;
     public static int multithreadedMobTargetSelectionMaxSubmissionsPerDimensionPerTick;
+    public static int multithreadedMobTargetSelectionMaxCandidates;
     public static boolean persistentChunkCacheEnabled;
     public static boolean fastDimensionManagerLookupsEnabled;
     public static boolean fastUuidConstructorsEnabled;
+    public static boolean fastUuidStringFormattingEnabled;
     public static boolean fastMathApproximationsEnabled;
     public static boolean adaptiveServerTickLoopEnabled;
     public static int adaptiveServerTickLoopCatchUpMilliseconds;
+    public static boolean enableIsModLoadedCachingTransformer;
     public static int serverPacketSchedulerMaxActionsPerTick;
     public static int serverPacketSchedulerMaxMillisecondsPerTick;
     public static int serverPacketSchedulerMaxQueueSize;
+    public static int asyncOptimizationMaxSnapshotUnitsPerTick;
     public static int asyncOptimizationMaxResultApplicationsPerTick;
+    public static int asyncOptimizationMaxResultMillisecondsPerTick;
+    public static boolean asyncOptimizationPathRevisionTrackingEnabled;
 
     public static synchronized void init(File file){
         if (config != null) {
             return;
         }
-        config = new Configuration(file);
+        config = new RiftFluxConfiguration(file);
+        migrateIntegratedModuleConfigCategories();
         syncConfig();
+    }
+
+    private static void migrateIntegratedModuleConfigCategories() {
+        migrateIntegratedModuleConfigCategories("gokistats.");
+        migrateIntegratedModuleConfigCategories("morebows.");
+    }
+
+    private static void migrateIntegratedModuleConfigCategories(String oldPrefix) {
+        if (config == null) {
+            return;
+        }
+
+        List<String> categories = new ArrayList<String>(config.getCategoryNames());
+        for (String oldName : categories) {
+            if (!oldName.startsWith(oldPrefix)) {
+                continue;
+            }
+
+            String newName = oldName.substring(oldPrefix.length());
+            if (newName.isEmpty()) {
+                continue;
+            }
+
+            ConfigCategory oldCategory = config.getCategory(oldName);
+            ConfigCategory newCategory = config.getCategory(newName);
+            if ((newCategory.getComment() == null || newCategory.getComment().isEmpty())
+                    && oldCategory.getComment() != null) {
+                newCategory.setComment(oldCategory.getComment());
+            }
+
+            List<Property> properties = new ArrayList<Property>(oldCategory.getValues().values());
+            for (Property property : properties) {
+                if (newCategory.containsKey(property.getName())) {
+                    FMLLog.warning("[RiftFlux] Kept %s.%s because %s already defines that config key.",
+                            oldName, property.getName(), newName);
+                    continue;
+                }
+                newCategory.put(property.getName(), property);
+                oldCategory.remove(property.getName());
+            }
+
+            if (oldCategory.isEmpty()) {
+                config.removeCategory(oldCategory);
+            }
+        }
     }
 
     public static boolean reload() {
@@ -2322,6 +2721,12 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
             return true;
         } catch (RuntimeException e) {
             return false;
+        }
+    }
+
+    public static void saveConfig() {
+        if (config != null) {
+            RiftFluxConfigSafety.save(config);
         }
     }
 
@@ -2413,9 +2818,9 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 "Allow another player to open an equipped backpack by right-clicking its wearer.");
         betterStorageDropBackpackOnDeath = config.getBoolean("dropBackpackOnDeath", BETTER_STORAGE_GENERAL_CATEGORY, true,
                 "Place backpacks as blocks on death instead of spilling their stored items.");
-        betterStorageCardboardBoxRows = config.getInt("cardboardBoxRows", BETTER_STORAGE_GENERAL_CATEGORY, 1, 1, 3,
+        betterStorageCardboardBoxRows = config.getInt("cardboardBoxRows", BETTER_STORAGE_GENERAL_CATEGORY, 2, 1, 3,
                 "Number of inventory rows in cardboard boxes.");
-        betterStorageCardboardBoxUses = config.getInt("cardboardBoxUses", BETTER_STORAGE_GENERAL_CATEGORY, 4, 0, Integer.MAX_VALUE,
+        betterStorageCardboardBoxUses = config.getInt("cardboardBoxUses", BETTER_STORAGE_GENERAL_CATEGORY, 64, 0, Integer.MAX_VALUE,
                 "Number of times a cardboard box can be picked up while holding contents. Set to 0 for unlimited uses. This value is synchronized by the server.");
         betterStorageCardboardBoxShowContents = config.getBoolean("cardboardBoxShowContents", BETTER_STORAGE_GENERAL_CATEGORY, true,
                 "Show cardboard box contents in item tooltips.");
@@ -2487,7 +2892,7 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 "Enabled",
                 DIMENSION_TRANSITIONS_CATEGORY,
                 true,
-                "Enable configurable drop/climb dimension transitions. Checks are server-only and indexed by source dimension."
+                "Enable configurable drop/climb dimension transitions. Route checks run server-side and are indexed by source dimension; configured acquisition rules also use this system to record held items."
         );
         dimensionTransitionCheckIntervalTicks = config.getInt(
                 "CheckIntervalTicks",
@@ -2495,7 +2900,7 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 3,
                 1,
                 1200,
-                "How often active dimensions check player height. 1 checks every tick; default 3 checks every 0.15 seconds. Higher values reduce checks but can delay or miss very brief threshold crossings."
+                "Server ticks between route checks and held-item acquisition checks. 1 checks every tick; 3 checks every 0.15 seconds. Higher values reduce overhead but increase response delay; crossings are detected when consecutive sampled positions straddle the trigger height."
         );
         dimensionTransitionSafeSearchRadius = config.getInt(
                 "SafeSearchRadius",
@@ -2503,7 +2908,7 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 64,
                 0,
                 256,
-                "Horizontal block radius searched for a safe surface. Larger values can generate more destination chunks during a transition."
+                "Maximum horizontal block radius around the requested X/Z searched for a safe destination. 0 checks only that column. Loaded chunks are checked first; wider searches may load more destination chunks."
         );
         dimensionTransitionSafeSearchVerticalDepth = config.getInt(
                 "SafeSearchVerticalDepth",
@@ -2511,7 +2916,7 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 64,
                 1,
                 256,
-                "Maximum distance searched downward from each column's surface or configured arrival height."
+                "Vertical distance searched per candidate column. Searches downward from the requested arrival height or the column surface, whichever is lower, and also searches upward when needed. If the requested feet position is blocked, a safe position below it is preferred over one above the obstruction. Midair routes first test the requested height, then use this surface search if blocked."
         );
         dimensionTransitionCooldownTicks = config.getInt(
                 "TransitionCooldownTicks",
@@ -2519,7 +2924,7 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 20,
                 1,
                 1200,
-                "Cooldown after a successful transition. Prevents linked boundaries from immediately retriggering."
+                "Server ticks after a successful transfer before that player can trigger another route. Prevents linked boundaries from immediately retriggering."
         );
         dimensionTransitionFailedSearchRetryTicks = config.getInt(
                 "FailedSearchRetryTicks",
@@ -2527,41 +2932,47 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 100,
                 20,
                 6000,
-                "Delay before retrying a route when no safe destination was found. Prevents repeated expensive searches."
+                "Server ticks before retrying a route after a failed transition attempt, including a missing required item without a fallback or no safe destination. Prevents repeated expensive searches."
         );
         dimensionTransitionFallbackToWorldSpawn = config.getBoolean(
                 "FallbackToWorldSpawn",
                 DIMENSION_TRANSITIONS_CATEGORY,
                 true,
-                "If an equivalent/exact destination has no safe surface in range, search around destination world spawn. This handles empty or void terrain without creating blocks."
+                "If an EXACT/EQUIVALENT route cannot find a safe target within its search range, also search around the destination world's spawn. No blocks are created. Spawn-coordinate routes do not use this setting."
         );
         dimensionTransitionRoutes = config.getStringList(
                 "Routes",
                 DIMENSION_TRANSITIONS_CATEGORY,
                 DEFAULT_DIMENSION_TRANSITION_ROUTES,
-                "Dimension transition routes. Format: sourceDimension|UP/DOWN|triggerY|destinationDimension|arrivalY|coordinateMode. "
-                        + "UP only triggers while ascending; DOWN only while descending. coordinateMode: EQUIVALENT (portal movement-factor scaling), "
-                        + "EXACT, BED_THEN_WORLD_SPAWN, or WORLD_SPAWN. Spawn modes use their safe bed/spawn Y and ignore arrivalY. "
-                        + "First matching route wins. Defaults: Overworld void -> Nether roof, Nether ceiling -> Overworld surface."
+                "Each entry is sourceDimension|direction|triggerY|destinationDimension|arrivalY|coordinateMode. "
+                        + "direction DOWN triggers while falling at or below triggerY; UP triggers while rising at or above triggerY. "
+                        + "EQUIVALENT scales X/Z by the source/destination movement factors (portal-style); EXACT keeps X/Z unchanged; "
+                        + "BED_THEN_WORLD_SPAWN uses a verified bed in the destination, otherwise world spawn; WORLD_SPAWN always uses world spawn. "
+                        + "EXACT/EQUIVALENT use arrivalY as the target height; spawn modes ignore arrivalY. "
+                        + "Optional suffixes: |true allows an EXACT/EQUIVALENT route to arrive in open air; |modid:item[@metadata] requires that item in main inventory or armor; "
+                        + "|item|true combines an item requirement with midair arrival; |item|missingAction|fallbackDimension|fallbackArrivalY selects a route when the item is missing. "
+                        + "For the fallback form, NO_TELEPORT/CANCEL/NONE leaves the player in the source; BED_THEN_WORLD_SPAWN, WORLD_SPAWN, EXACT, and EQUIVALENT choose the fallback destination. "
+                        + "Append |true to the 10-field fallback form to allow midair on the primary route. Examples: 0|DOWN|-10|-1|255|EQUIVALENT|true; "
+                        + "1|DOWN|-10|-60|255|EXACT|customitems:orpheus_pearl|WORLD_SPAWN|1|0. Midair requires a clear two-block player volume; open sky above the world's block height counts as clear. Blocked targets use surface-safe search. First matching route wins."
         );
-        String accessRuleFormat = "Format: sourceDimension|modid:item[@metadata]|missingAction|fallbackDimension|arrivalY. "
-                + "missingAction: NO_TELEPORT, BED_THEN_WORLD_SPAWN, WORLD_SPAWN, EXACT, or EQUIVALENT. "
-                + "Fallback dimension/arrival Y are ignored by NO_TELEPORT; arrival Y is ignored by spawn actions.";
+        String accessRuleFormat = "Format: sourceDimension|modid:item[@metadata]|missingAction|fallbackDimension|fallbackArrivalY. "
+                + "These are global rules for every route from sourceDimension and are checked in addition to any route-local item. "
+                + "missingAction NO_TELEPORT/CANCEL/NONE leaves the player in the source; BED_THEN_WORLD_SPAWN, WORLD_SPAWN, EXACT, and EQUIVALENT use the configured fallback. "
+                + "fallbackDimension and fallbackArrivalY are ignored when no fallback is selected, and fallbackArrivalY is ignored by spawn modes.";
         dimensionTransitionRequiredInventoryItems = config.getStringList(
                 "RequiredInventoryItems",
                 DIMENSION_TRANSITIONS_CATEGORY,
                 NO_DIMENSION_TRANSITION_ACCESS_RULES,
-                "Per-source-dimension items that must currently exist in main inventory or armor. "
-                        + accessRuleFormat + " Example: 0|minecraft:ender_pearl|BED_THEN_WORLD_SPAWN|0|0. "
-                        + "Blank means zero inventory checks."
+                "Optional global inventory gates. Every listed item must currently exist in the player's main inventory or armor for routes from its source dimension. "
+                        + accessRuleFormat + " Use a route suffix instead when a requirement should apply to only one route. "
+                        + "Example: 0|minecraft:ender_pearl|BED_THEN_WORLD_SPAWN|0|0. Blank means no global inventory gates."
         );
         dimensionTransitionRequiredAcquiredItems = config.getStringList(
                 "RequiredAcquiredItems",
                 DIMENSION_TRANSITIONS_CATEGORY,
                 NO_DIMENSION_TRANSITION_ACCESS_RULES,
-                "Per-source-dimension permanent unlocks. Holding or crafting the item once records an unlock in persisted player NBT. "
-                        + accessRuleFormat + " Example: 1|minecraft:dragon_egg|NO_TELEPORT|0|0. "
-                        + "Blank means zero acquisition tracking."
+                "Optional global permanent unlock gates. Holding the item in main/offhand or crafting it once records an unlock in persisted player NBT; the item is not required in inventory after unlock. "
+                        + accessRuleFormat + " Example: 1|minecraft:dragon_egg|NO_TELEPORT|0|0. Blank means no acquisition tracking."
         );
     }
 
@@ -2590,6 +3001,14 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 "config/itlt/icon.png",
                 "PNG file used for the window icon. Relative paths resolve from the Minecraft game directory; absolute paths are also supported. Defaults to ITLT's config/itlt/icon.png. Requires restart."
         );
+        Property armourersWorkshopDisplaySettingsTabProperty = config.get(
+                Configuration.CATEGORY_GENERAL,
+                "DisableArmourersWorkshopWardrobeDisplaySettingsTab",
+                true,
+                "If true, removes Armourer's Workshop's Wardrobe display settings tab. Requires restart."
+        );
+        armourersWorkshopDisplaySettingsTabProperty.setRequiresMcRestart(true);
+        armourersWorkshopDisableWardrobeDisplaySettingsTab = armourersWorkshopDisplaySettingsTabProperty.getBoolean(false);
         disableVanillaHorizon = config.getBoolean(
                 "DisableVanillaHorizon",
                 "celestial",
@@ -2607,6 +3026,30 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 Configuration.CATEGORY_GENERAL,
                 true,
                 "If true, players can eat food even when their hunger bar is full. Creative-mode restrictions still apply."
+        );
+        potionMaxStackSize = config.getInt(
+                "PotionMaxStackSize",
+                Configuration.CATEGORY_GENERAL,
+                1,
+                1,
+                64,
+                "Global maximum stack size for every ItemPotion, including modded potion items. RiftFlux enforces this at the ItemStack limit, taking priority over item-defined limits."
+        );
+        tntMaxStackSize = config.getInt(
+                "TntMaxStackSize",
+                Configuration.CATEGORY_GENERAL,
+                16,
+                1,
+                64,
+                "Maximum inventory stack size for vanilla TNT. RiftFlux enforces this at the ItemStack limit, taking priority over item-defined limits."
+        );
+        eyeOfEnderMaxStackSize = config.getInt(
+                "EyeOfEnderMaxStackSize",
+                Configuration.CATEGORY_GENERAL,
+                16,
+                1,
+                64,
+                "Maximum inventory stack size for vanilla Eyes of Ender. RiftFlux enforces this at the ItemStack limit, taking priority over item-defined limits."
         );
         Property milkDoesNotClearPotionEffectsProperty = config.get(
                 Configuration.CATEGORY_GENERAL,
@@ -2644,6 +3087,7 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 "GoldChestMaxY", TERRA_ARTS_WORLD_CATEGORY, 44, 1, 255,
                 "Maximum Y level for generated gold TerraArts/TerraMine chests. Gold chests are intended for underground generation. The chest block itself uses this Y. Requires restart."
         );
+        terraArtsChestRows = getTerraArtsChestRows();
         terraArtsChestDimensionSettings = TerraArtsChestDimensionSettings.parse(
                 config.getStringList(
                         "ChestDimensionWhitelist",
@@ -2659,16 +3103,57 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 terraArtsGoldChestMinY,
                 terraArtsGoldChestMaxY
         );
-        terraArtsChestExtractionSlots = sanitizeTerraArtsChestSlots(config.get(
-                TERRA_ARTS_WORLD_CATEGORY, "ChestAutomationExtractionSlots",
-                new int[]{0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17},
-                "TerraArts chest inventory slots that hoppers and other automation may extract. "
-                        + "Indices 0-17 run left-to-right, then top-to-bottom; this does not restrict player access."
-        ).getIntList());
-        terraArtsChestRarityThresholds = getTerraArtsRarityThresholds();
+        terraArtsChestLootPoolSelections = config.getStringList(
+                "ChestLootPoolSelections",
+                TERRA_ARTS_WORLD_CATEGORY,
+                DEFAULT_TERRA_ARTS_CHEST_LOOT_POOL_SELECTIONS,
+                "Loot source selected for each TerraArts/TerraMine lock tier. Format: tier|pool[,pool...]. "
+                        + "The tier may be iron, gold, diamond, gemstone, darkness, or 0-4. "
+                        + "A source matching a Forge ChestGenHooks table (for example dungeonChest, mineshaftCorridor, "
+                        + "pyramidDesertChest, pyramidJungleChest, strongholdCorridor, strongholdCrossing, "
+                        + "strongholdLibrary, villageBlacksmith, bonusChest, or netherFortress) uses that table. "
+                        + "Add @weight to source names for weighted selection, such as dungeonChest@3,mineshaftCorridor@1. "
+                        + "Use custom:poolName to force a configurable pool, forge:poolName to require a Forge table, or none to disable non-artifact loot for that tier. "
+                        + "These selectors control lock/loot tiers; ChestNaturalSpawnWeights controls the visual chest variant independently."
+        );
+        terraArtsChestLootPoolEntries = config.getStringList(
+                "ChestLootPoolEntries",
+                TERRA_ARTS_WORLD_CATEGORY,
+                DEFAULT_TERRA_ARTS_CHEST_LOOT_POOL_ENTRIES,
+                "Additional configurable chest loot. Format: pool|item[@metadata]|weight|minCount|maxCount. "
+                        + "Entries are appended to a selected Forge pool with the same name, or form a custom-only pool when selected with custom:pool. "
+                        + "Item ids use the normal modid:item format; TerraArts artifact code names (for example rocketBoots or ankh) are also accepted. "
+                        + "Counts are inclusive and capped at 64. Example: treasure|minecraft:gold_ingot|10|1|3."
+        );
+        terraArtsChestTerraArtsItemsByTier = config.getStringList(
+                "ChestTerraArtsItemsByTier",
+                TERRA_ARTS_WORLD_CATEGORY,
+                DEFAULT_TERRA_ARTS_CHEST_TERRA_ARTS_ITEMS_BY_TIER,
+                "Guaranteed TerraArts artifact candidates by lock tier. Format: tier|item[,item...]. "
+                        + "The default list preserves the original TerraArts rarity tables. Item ids may be registry names or TerraArts artifact code names; append @metadata when needed. "
+                        + "Use tier|none to intentionally remove the guaranteed artifact for one tier. Invalid names fall back to that tier's built-in list."
+        );
+        terraArtsChestCustomLootRolls = config.getInt(
+                "ChestCustomLootRolls",
+                TERRA_ARTS_WORLD_CATEGORY,
+                3,
+                0,
+                18,
+                "Number of weighted rolls used when a selected custom-only pool has no Forge ChestGenHooks table. "
+                        + "This does not add extra rolls to Forge pools; custom entries appended to Forge pools use that pool's normal count."
+        );
+        terraArtsChestGuaranteeTerraArtsItem = config.getBoolean(
+                "ChestGuaranteeTerraArtsItem",
+                TERRA_ARTS_WORLD_CATEGORY,
+                true,
+                "If true, generated chests place one configured TerraArts artifact from their lock tier in the first slot. Set false to use only the selected loot pool."
+        );
+        terraArtsChestRarityThresholds = getTerraArtsRarityWeights();
+        terraArtsChestNaturalSpawnWeights = getTerraArtsNaturalSpawnWeights();
+        terraArtsChestLockCompatibility = getTerraArtsChestLockCompatibility();
         terraArtsLogChestGeneration = config.getBoolean(
                 "LogChestGeneration", TERRA_ARTS_WORLD_CATEGORY, false,
-                "Logs coordinates and rarity whenever a TerraArts chest generates."
+                "Logs coordinates, lock tier, and visual chest tier whenever a TerraArts chest generates."
         );
         terraArtsKeyGenerationChance = config.getFloat(
                 "KeyGenerationChance", TERRA_ARTS_WORLD_CATEGORY, 0.4F, 0.0F, 1.0F,
@@ -2694,6 +3179,13 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 "ChestRendererId", TERRA_ARTS_CATEGORY, 1736001, 1, Integer.MAX_VALUE,
                 "Legacy TerraArts chest render ID. Change only to resolve a renderer conflict. Requires restart."
         );
+        terraArtsChestGlintRuneTintsLatches = config.getBoolean(
+                "ChestGlintRuneTintsLatches",
+                TERRA_ARTS_CLIENT_CATEGORY,
+                false,
+                "Client-only visual setting. If true, Glint Runes also recolour TerraArts/TerraMine chest latches. If false, latches always keep their rarity colour."
+        );
+        terraArtsKeyMaxStackSizes = getTerraArtsKeyMaxStackSizes();
         terraArtsBalloonJumpBoost = config.getFloat(
                 "BalloonJumpBoost", TERRA_ARTS_ACCESSORIES_CATEGORY, 0.2F, 0.0F, 2.0F,
                 "Extra vertical velocity applied to normal and balloon-assisted double jumps."
@@ -2746,11 +3238,56 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 "RocketParticles", TERRA_ARTS_ACCESSORIES_CATEGORY, true,
                 "Render one lightweight rocket/fluffy-boots particle every other flight tick."
         );
+        terraArtsAnkhPotionWhitelist = config.getStringList(
+                "AnkhPotionWhitelist", TERRA_ARTS_ACCESSORIES_CATEGORY, new String[0],
+                "Additional potion names or IDs that the Ankh Charm blocks. "
+                        + "Entries may be vanilla names (for example poison), mod potion names, or numeric IDs. "
+                        + "A whitelist entry explicitly opts the potion in, even if the mod does not mark it negative. "
+                        + "The Ankh Shield remains vanilla-negative-only."
+        );
+        terraArtsAnkhPotionBlacklist = config.getStringList(
+                "AnkhPotionBlacklist", TERRA_ARTS_ACCESSORIES_CATEGORY, new String[0],
+                "Potion names or IDs that the Ankh Charm must never block. "
+                        + "Blacklist entries override the Charm whitelist and default vanilla set; the Ankh Shield ignores these lists."
+        );
+        terraArtsAnkhManaDrainPerTick = config.getFloat(
+                "AnkhManaDrainPerTick", TERRA_ARTS_ACCESSORIES_CATEGORY, 0.05F, 0.0F, 20.0F,
+                "LegendGear mana fatigue drained per server tick while the Ankh Charm blocks a negative potion. "
+                        + "0.05 drains a full 20-point mana pool in 400 ticks (20 seconds); passive LegendGear recharge is paused while this fee is active. "
+                        + "Ankh Shield never drains mana."
+        );
         enableEarthworksModule = config.getBoolean(
                 "EnableModule", EARTHWORKS_CATEGORY, true,
                 "Enables RiftFlux's native Earthworks module. Requires restart."
         );
         config.addCustomCategoryComment(EARTHWORKS_WORLD_CATEGORY, "World Gen Configs");
+        earthworksBiomeWhitelist = config.getStringList(
+                "BiomeWhitelist",
+                EARTHWORKS_WORLD_CATEGORY,
+                new String[0],
+                "Biomes where Earthworks ores may generate. Leave empty to allow every biome in an allowed dimension. "
+                        + "Entries may be biome IDs, exact names, name:<name>, or dictionary types such as type:FOREST. "
+                        + "The biome blacklist takes precedence. Requires restart."
+        );
+        earthworksBiomeBlacklist = config.getStringList(
+                "BiomeBlacklist",
+                EARTHWORKS_WORLD_CATEGORY,
+                new String[0],
+                "Biomes where Earthworks ores must never generate. Uses the same entry format as BiomeWhitelist and takes precedence over it. Requires restart."
+        );
+        earthworksDimensionWhitelist = ConfigResolver.parseIntegerList(config.getStringList(
+                "DimensionWhitelist",
+                EARTHWORKS_WORLD_CATEGORY,
+                new String[]{"0"},
+                "Dimension IDs where Earthworks ores may generate. Defaults to the overworld (0). "
+                        + "The dimension blacklist takes precedence. Requires restart."
+        ));
+        earthworksDimensionBlacklist = ConfigResolver.parseIntegerList(config.getStringList(
+                "DimensionBlacklist",
+                EARTHWORKS_WORLD_CATEGORY,
+                new String[0],
+                "Dimension IDs where Earthworks ores must never generate. Takes precedence over DimensionWhitelist. Requires restart."
+        ));
         earthworksChalkSpawnRate = config.getInt(
                 "chalk_spawn_rate", EARTHWORKS_WORLD_CATEGORY, 3, 0, 42,
                 "Attempts the world generator will make to spawn a CHALK vein per chunk.  Set to 0 to turn off CHALK."
@@ -2827,7 +3364,7 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 SKINPORT_CATEGORY,
                 "RenderArmBackfaces",
                 true,
-                "Render both winding directions for SkinPort arm layers, matching modern Minecraft's hand-layer rendering. Requires restart."
+                "Render both winding directions for SkinPort player arm layers in the magic mirror preview. Requires restart."
         );
         skinPortArmBackfacesProperty.setRequiresMcRestart(true);
         skinPortRenderArmBackfaces = skinPortArmBackfacesProperty.getBoolean(true);
@@ -2836,18 +3373,6 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 RPG_INVENTORY_CATEGORY,
                 true,
                 "Render RPGInventory equipment as fancy 3D items."
-        );
-        rpgInventoryLapisJewelryRepairsWeapons = config.getBoolean(
-                "LapisJewelryRepairsWeapons",
-                RPG_INVENTORY_CATEGORY,
-                false,
-                "Allow lapis jewelry to repair held weapons."
-        );
-        rpgInventoryExperimentalGloveRendering = config.getBoolean(
-                "ExperimentalFirstPersonGloveRendering",
-                RPG_INVENTORY_CATEGORY,
-                false,
-                "Render equipped gloves in first person. Experimental and unfinished."
         );
         rpgInventoryEnableInvisibilityCloak = config.getBoolean(
                 "EnableInvisibilityCloak",
@@ -3023,9 +3548,16 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                         "radiant_amulet|dodge_chance|5", "radiant_amulet|mana_regen|10", "radiant_amulet|mana_cost_reduction|10",
                         "radiant_gauntlets|dodge_chance|5", "radiant_gauntlets|mana_regen|10", "radiant_gauntlets|mana_cost_reduction|10"
                 },
-                "Accessory buffs. Format: item|effect|amount. An item may have multiple lines. Effects: speed (percent), "
+                "Accessory buffs. Format: item|effect|amount. For repair effects, amount is whole durability points restored per repair. "
+                        + "Set an item's optional interval inside the repair effect name, for example ring|nightrepair(interval=600)|1. "
+                        + "That interval applies to all of the item's repair effects; if omitted, it defaults to 400 ticks. "
+                        + "An item may have multiple lines. Effects: speed (percent), "
                         + "melee_damage, ranged_damage, healing (percent), mining_speed (percent), damage_reduction (percent), "
-                        + "water_breathing (air per tick), spell_damage, dodge_chance, mana_regen, mana_cost_reduction, and cleanse. Requires restart."
+                        + "water_breathing (air per tick), spell_damage, dodge_chance, mana_regen, mana_cost_reduction, cleanse, "
+                        + "and selfrepair (any time), nightrepair (night only), dayrepair (day only), skynightrepair (night with sky exposure), "
+                        + "or skydayrepair (day with sky exposure), each repairing whole durability points on one damaged, repairable, "
+                        + "single-stack tool in the main inventory. Tool repair has no default entries. "
+                        + "Requires restart."
         );
         rpgInventoryEquipmentDurabilities = config.getStringList(
                 "EquipmentDurabilities",
@@ -3034,7 +3566,7 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                         "elmBow|350", "rageBreaker|1024",
                         "paladinPride|1024", "Skull|1024", "forestAxe|1280",
                         "shieldArcher|200", "shieldBerserker|450", "shieldalchemist|500", "archTome|300",
-                        "shieldNecro|250", "shieldPaladin|450", "dagger|800", "shieldBeastMaster|250",
+                        "shieldNecro|250", "shieldPaladin|450", "dagger|800", "rogueBash|800", "shieldBeastMaster|250",
                         "shieldWood|75", "shieldIron|200", "shieldGold|250", "shieldDiamond|500",
                         "mage1|440", "mage2|640", "mage3|600", "mage4|520",
                         "archer1|440", "archer2|640", "archer3|600", "archer4|520",
@@ -3077,6 +3609,21 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                         "riftflux:magicLeggings|6", "riftflux:magicBoots|3"
                 },
                 "Per-piece armor protection points. Format: item-id-or-alias|points. Registry IDs use modid:item. 0 disables protection. Requires restart."
+        );
+        rpgInventoryShieldBlockChances = config.getStringList(
+                "ShieldBlockChances",
+                RPG_INVENTORY_CATEGORY,
+                new String[]{
+                        "shieldWood|4.0|12.0|8.0", "shieldIron|7.0|20.0|14.0",
+                        "shieldGold|10.0|14.0|25.0", "shieldDiamond|16.0|32.0|28.0",
+                        "shieldBerserker|14.0|38.0|12.0", "shieldArcher|12.0|18.0|42.0",
+                        "shieldalchemist|9.0|15.0|22.0", "archTome|11.0|22.0|35.0",
+                        "shieldNecro|8.0|24.0|20.0", "shieldPaladin|18.0|34.0|30.0",
+                        "shieldBeastMaster|10.0|27.0|16.0", "dagger|6.0|16.0|28.0", "rogueBash|6.0|16.0|28.0"
+                },
+                "RPGInventory shield protection. Format: item-id-or-alias|block-percent|melee-reduction-percent|ranged-reduction-percent. "
+                        + "Block percent 0 disables full blocking and 100 blocks every eligible attack; reduction values are innate passive protection for that source, and 0 disables that source. "
+                        + "Legacy three-part entries use their reduction value for both melee and ranged damage. Defaults are role-balanced per shield. Requires restart."
         );
         rpgInventoryItemDamageAmounts = config.getStringList(
                 "ItemDamageAmounts",
@@ -3134,6 +3681,31 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
         rpgInventoryRogueAbilityDurationSeconds = config.getInt(
                 "RogueSetAbilityDurationSeconds", RPG_INVENTORY_CATEGORY, 5, 0, 3600,
                 "Cooldown duration after activating the Rogue set ability. 0 disables the cooldown."
+        );
+        rpgInventoryRogueLungeDamage = config.getFloat(
+                "RogueDaggerLungeDamage", RPG_INVENTORY_CATEGORY, 6.0F, 0.0F, 1000.0F,
+                "Damage dealt to each mob contacted by the Rogue Dagger ground lunge."
+        );
+        rpgInventoryRogueDaggerDualAttackDamageMultiplier = config.getFloat(
+                "RogueDaggerDualAttackDamageMultiplier", RPG_INVENTORY_CATEGORY, 1.5F,
+                0.0F, 1000.0F,
+                "Damage multiplier for each dagger hit in the crouch-right-click dual-dagger attack. "
+                        + "1.0 is normal damage; 1.5 is the default."
+        );
+        rpgInventoryRogueDaggerDashCooldownSeconds = config.getFloat(
+                "RogueDaggerDashCooldownSeconds", RPG_INVENTORY_CATEGORY, 1.0F, 0.0F, 3600.0F,
+                "Cooldown for Rogue Dagger dash and ground-lunge abilities in seconds. "
+                        + "The default 1.0 seconds equals 20 ticks; 0 disables the cooldown."
+        );
+        rpgInventoryRogueDaggerDashManaPercent = config.getFloat(
+                "RogueDaggerDashManaPercent", RPG_INVENTORY_CATEGORY, 25.0F, 0.0F, 100.0F,
+                "Percentage of the maximum LegendGear mana consumed by the two-dagger Rogue Dagger dash. "
+                        + "0 disables this resource cost."
+        );
+        rpgInventoryRogueDaggerDashStaminaPercent = config.getFloat(
+                "RogueDaggerDashStaminaPercent", RPG_INVENTORY_CATEGORY, 25.0F, 0.0F, 100.0F,
+                "Percentage of the maximum Darwin Sprinting System stamina consumed by the two-dagger Rogue Dagger dash. "
+                        + "0 disables this resource cost."
         );
         vortexGearTribalAbilityDurationSeconds = config.getInt(
                 "VortexGearTribalAbilityDurationSeconds", RPG_INVENTORY_CATEGORY, 10, 0, 3600,
@@ -3194,6 +3766,66 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 true,
                 "Enables RiftFlux's native Clay Soldiers module. Requires restart."
         );
+        Property smallPlatePresserEnabledProperty = config.get(
+                SMALL_PLATE_PRESSER_CATEGORY,
+                "EnableSmallPlatePresser",
+                true,
+                "Adds the small plate presser behavior to downward-facing vanilla pistons. Requires restart. [default: true]"
+        );
+        smallPlatePresserEnabledProperty.setRequiresMcRestart(true);
+        enableSmallPlatePresser = smallPlatePresserEnabledProperty.getBoolean(true);
+        Property smallPlatePresserBlocksProperty = config.get(
+                SMALL_PLATE_PRESSER_CATEGORY,
+                "PressingBlocks",
+                new String[]{"minecraft:obsidian"},
+                "Blocks a downward-facing piston may press against. Use modid:block, bare names for vanilla blocks, "
+                        + "or modid:block:metadata. Omit metadata to accept every metadata value; comma-separated "
+                        + "values are also accepted. Requires restart. [default: [minecraft:obsidian]]"
+        );
+        smallPlatePresserBlocksProperty.setRequiresMcRestart(true);
+        smallPlatePresserPressingBlocks = smallPlatePresserBlocksProperty.getStringList();
+        Property smallPlatePresserItemWhitelistProperty = config.get(
+                SMALL_PLATE_PRESSER_CATEGORY,
+                "ItemWhitelist",
+                new String[0],
+                "Optional whitelist of plate output items the small plate presser may craft. Empty allows all outputs. "
+                        + "Use modid:item[:metadata], bare names for vanilla items, modid or modid:* for all items from a mod, "
+                        + "or * metadata; comma-separated values are also accepted. Requires restart. [default: ]"
+        );
+        smallPlatePresserItemWhitelistProperty.setRequiresMcRestart(true);
+        smallPlatePresserItemWhitelist = smallPlatePresserItemWhitelistProperty.getStringList();
+        Property smallPlatePresserItemBlacklistProperty = config.get(
+                SMALL_PLATE_PRESSER_CATEGORY,
+                "ItemBlacklist",
+                new String[0],
+                "Plate output items the small plate presser must never craft. Use modid:item[:metadata], bare names for "
+                        + "vanilla items, modid or modid:* for all items from a mod, or * metadata; comma-separated values "
+                        + "are also accepted. This takes precedence over ItemWhitelist. Requires restart. [default: ]"
+        );
+        smallPlatePresserItemBlacklistProperty.setRequiresMcRestart(true);
+        smallPlatePresserItemBlacklist = smallPlatePresserItemBlacklistProperty.getStringList();
+        Property smallPlatePresserCustomMappingsProperty = config.get(
+                SMALL_PLATE_PRESSER_CATEGORY,
+                "CustomMappings",
+                new String[0],
+                "Explicit block-to-item presser recipes. Format: input-block|output-item. Use modid:block[:metadata]|"
+                        + "modid:item[:metadata], bare names for vanilla entries, and * metadata for any input block "
+                        + "metadata. Explicit mappings take precedence over ore-dictionary block/plate matching for the "
+                        + "same input block; comma-separated values are also accepted. Requires restart. [default: ]"
+        );
+        smallPlatePresserCustomMappingsProperty.setRequiresMcRestart(true);
+        smallPlatePresserCustomMappings = smallPlatePresserCustomMappingsProperty.getStringList();
+        Property smallPlatePresserOutputAmountProperty = config.get(
+                SMALL_PLATE_PRESSER_CATEGORY,
+                "OutputAmount",
+                3,
+                "Number of plates produced by each successful small plate presser operation. "
+                        + "Valid values are 1-64. Requires restart. [range: 1 ~ 64, default: 3]"
+        );
+        smallPlatePresserOutputAmountProperty.setMinValue(1);
+        smallPlatePresserOutputAmountProperty.setMaxValue(64);
+        smallPlatePresserOutputAmountProperty.setRequiresMcRestart(true);
+        smallPlatePresserOutputAmount = smallPlatePresserOutputAmountProperty.getInt(3);
         claySoldiersUseOldHurtSound = config.getBoolean(
                 "Use old hurt sound",
                 CLAY_SOLDIERS_CATEGORY,
@@ -3348,6 +3980,20 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 "If true, suppresses DragonAPI's logging sinks and logger entry points with the ASM core transformer. This also silences Reika mod logging routed through DragonAPI's shared logger classes. Requires restart."
         );
 
+        disableDragonAPIUpdateChecks = config.getBoolean(
+                "DisableDragonAPIUpdateChecks",
+                "dragonapi",
+                true,
+                "If true, prevents DragonAPI from checking online mod versions and showing its related update or version verification notifications. Requires restart."
+        );
+
+        playDragonAPIStartupJingle = config.getBoolean(
+                "PlayDragonAPIStartupJingle",
+                "dragonapi",
+                false,
+                "If true, plays DragonAPI's three-note startup jingle after client loading completes. Requires restart."
+        );
+
         restoreEntityPushingPlayer = config.getBoolean(
                 "RestoreEntityPushingPlayer",
                 "general",
@@ -3433,11 +4079,25 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 "If true, prevents DragonAPI particles from rendering beyond Minecraft's current render-distance setting. Requires restart."
         );
 
+        optimizeDragonAPIParticleRenderLoop = config.getBoolean(
+                "OptimizeDragonAPIParticleRenderLoop",
+                "dragonapi",
+                true,
+                "If true, walks DragonAPI's particle lists by index instead of using fail-fast iterators or allocating per-frame snapshots. This avoids ConcurrentModificationException if a particle list changes during rendering and shows new particles on the next frame. Also reuses per-pass camera and render-distance values. Requires restart."
+        );
+
         optimizeChromatiCraftRenderEventFastPaths = config.getBoolean(
                 "OptimizeChromatiCraftRenderEventFastPaths",
                 "chromaticraft",
                 true,
                 "If true, adds common-path short-circuits to ChromatiCraft's DragonAPI block, entity, and tile render listeners. This keeps the DragonAPI callbacks intact for ChromatiCraft while skipping most work when none of ChromatiCraft's special render features are active. Requires restart."
+        );
+
+        optimizeChromatiCraftWorldShaderDispatch = config.getBoolean(
+                "OptimizeChromatiCraftWorldShaderDispatch",
+                "chromaticraft",
+                true,
+                "If true, skips DragonAPI's inactive ChromatiCraft world-shader dispatch and preserves the driver's batched terrain display-list call. Active Monument/Void rituals and standalone VoidMonster compatibility behavior remain unchanged. Requires restart."
         );
 
         optimizeChromatiCraftCliffsChunkGeneration = config.getBoolean(
@@ -3447,11 +4107,25 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 "If true, skips ChromatiCraft's Glowing Cliffs auxiliary generation and cave-indicator passes on chunks that do not actually contain any Glowing Cliffs biome cells. This does not change generated content in relevant chunks; it only avoids wasted work in unrelated chunks. Requires restart."
         );
 
+        removeChromatiCraftItemSuffix = config.getBoolean(
+                "RemoveChromatiCraftItemSuffix",
+                "chromaticraft",
+                true,
+                "If true, removes a trailing ' Item' from ChromatiCraft-owned item display names. For example, 'Mercury Item' becomes 'Mercury'. Requires restart."
+        );
+
         disableChromatiCraftItemFabricator = config.getBoolean(
                 "DisableChromatiCraftItemFabricator",
                 "chromaticraft",
                 true,
                 "If true, prevents ChromatiCraft from registering the Item Fabricator casting recipe and its NEI recipe handler. Requires restart."
+        );
+
+        disableChromatiCraftPylonProximityOverlay = config.getBoolean(
+                "DisablePylonProximityOverlay",
+                "chromaticraft",
+                true,
+                "If true, disables ChromatiCraft's pylon aura overlay that appears when the player is near generated pylons. Explicit pylon flash effects can still render."
         );
 
         chromatiCraftCrystalDimensionWhitelist = ConfigResolver.parseIntegerList(config.getStringList(
@@ -3538,7 +4212,7 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 "DisableThermalDynamicsFacades",
                 "general",
                 true,
-                "If true, disables ThermalDynamics facades/covers (creative tab, recipes, placement, and persisted cover data)."
+                "If true, completely disables ThermalDynamics facades/covers (creative tab, discovery scan, recipe, listings, and new placement) without modifying existing world data."
         );
 
         thaumcraftOnlyWarpResearchRequiresMinigame = config.getBoolean(
@@ -3546,6 +4220,32 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 "thaumcraft",
                 true,
                 "If true, direct-learn warp research creates a Thaumcraft research note instead of completing immediately. This lets Thaumcraft's own research_difficulty setting stay in control while keeping warp research dangerous. Requires restart."
+        );
+        thaumcraftCrucibleExplodesWhenOverflowBlocked = config.getBoolean(
+                "CrucibleExplodesWhenOverflowBlocked",
+                "thaumcraft",
+                true,
+                "If true, a Thaumcraft crucible creates a TNT-strength explosion when a normal flux overflow occurs and every position in its configured overflow area is blocked. Requires restart."
+        );
+        thaumcraftCrucibleOverflowCheckRadius = config.getInt(
+                "CrucibleOverflowCheckRadius",
+                "thaumcraft",
+                3,
+                1,
+                16,
+                "Block radius searched for normal crucible overflow placement before an enabled blocked-overflow explosion. Radius 1 is a 3x3x3 area; radius 2 is 5x5x5; radius 3 is the default 7x7x7 area. Requires restart."
+        );
+        thaumcraftDisableCrucibleDuplication = config.getBoolean(
+                "DisableCrucibleDuplication",
+                "thaumcraft",
+                true,
+                "If true, disables Thaumcraft crucible and Thaumatorium recipes that output more than one item, including nugget-style duplication. Research remains available, but those recipes cannot craft. Requires restart."
+        );
+        thaumcraftEssentiaTrailIgnoresBlocks = config.getBoolean(
+                "EssentiaTrailIgnoresBlocks",
+                "thaumcraft",
+                true,
+                "If true, Thaumcraft essentia trail particles can pass through solid blocks while travelling from jars to an infusion altar. This changes the client-side visual only; server-side essentia source selection already ignores intervening blocks. Requires restart."
         );
         thaumcraftEerieBiomeHeavyDarkFog = config.getBoolean(
                 "EerieBiomeHeavyDarkFog",
@@ -3642,7 +4342,7 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
 
         showInfiniteDurabilityTooltip = config.getBoolean(
                 "ShowInfiniteDurabilityTooltip", "general", true,
-                "If true, non-stackable items with zero maximum durability show a 'Durability: Infinite' tooltip line when EnableUniversalDurabilityTooltip is true."
+                "If true, non-stackable tools, weapons, bows, and fishing rods with zero maximum durability show a 'Durability: Infinite' tooltip line when EnableUniversalDurabilityTooltip is true."
         );
 
         String infiniteDurabilityTooltipColorName = config.getString(
@@ -3976,7 +4676,7 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
 
         hotbarSelectorAboveItemText = config.getBoolean(
                 "HotbarSelectorAboveItemText", "general", true,
-                "If true, render the hotbar selector above item count text. If false, render beneath text like vanilla."
+                "If true, render the hotbar selector above item count text and overlapping HUD text. If false, render beneath text like vanilla."
         );
 
         enableHeldItemTooltipRarityColor = config.getBoolean(
@@ -4047,6 +4747,18 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 POST_PROCESSING_CATEGORY,
                 true,
                 "If true, applies configurable post processing to the 3D scene after world and hand rendering. HUDs and menus are left untouched."
+        );
+        enablePostProcessMultipliedExposure = config.getBoolean(
+                "EnablePostProcessMultipliedExposure",
+                POST_PROCESSING_CATEGORY,
+                false,
+                "If true, intentionally renders the celestial post-processing pass a second time during the configured world-time window. This recreates the multiplied/overexposed sky effect without adding any skybox geometry and requires EnablePostProcessing."
+        );
+        enableAngelicaFullscreenQuadVbo = config.getBoolean(
+                "EnableAngelicaFullscreenQuadVbo",
+                POST_PROCESSING_CATEGORY,
+                true,
+                "If true and Angelica is loaded, post-processing fullscreen quads use Angelica's tracked VBO/client-array path. If the backend is unavailable, RiftFlux falls back to the compatible immediate-mode path."
         );
         postProcessConfigHotSwap = config.getBoolean(
                 "EnablePostProcessingConfigHotSwap",
@@ -4242,6 +4954,12 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 true,
                 "If true, celestial bloom precomputes its full-resolution bright pass once per pixel and reuses it for blur samples. Falls back to direct bloom if framebuffer caching is unavailable."
         );
+        postProcessCelestialBloomAfterAtmosphere = config.getBoolean(
+                "PostProcessCelestialBloomAfterAtmosphere",
+                POST_PROCESSING_CATEGORY,
+                true,
+                "If true, applies celestial bloom after sky, clouds, and fog render, but limits bloom sources and receivers to far-distance pixels so nearby terrain and lights keep their normal appearance."
+        );
         postProcessBloomCacheHighPrecision = config.getBoolean(
                 "PostProcessBloomCacheHighPrecision",
                 POST_PROCESSING_CATEGORY,
@@ -4306,6 +5024,22 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 23999,
                 "World time tick when sky-only bloom ends. No sky bloom is applied after this time unless the window wraps past midnight."
         );
+        postProcessMultipliedExposureStartTime = config.getInt(
+                "PostProcessMultipliedExposureStartTime",
+                POST_PROCESSING_CATEGORY,
+                12500,
+                0,
+                23999,
+                "World time tick when the intentional multiplied celestial exposure starts. No additional celestial pass is applied before this time unless the window wraps past midnight."
+        );
+        postProcessMultipliedExposureEndTime = config.getInt(
+                "PostProcessMultipliedExposureEndTime",
+                POST_PROCESSING_CATEGORY,
+                21500,
+                0,
+                23999,
+                "World time tick when the intentional multiplied celestial exposure ends. No additional celestial pass is applied after this time unless the window wraps past midnight."
+        );
         postProcessGlobalSettings = PostProcessDimensionSettings.fromGlobal();
         postProcessDimensionOverrides = PostProcessDimensionSettings.parse(config.getStringList(
                 "PostProcessDimensionOverrides",
@@ -4340,6 +5074,13 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 "client",
                 true,
                 "If true, pressing chat/command keys on the pause screen opens chat without leaving the pause menu."
+        );
+
+        returnToGameOnE = config.getBoolean(
+                "ReturnToGameOnE",
+                "client",
+                true,
+                "If true, pressing E on the pause screen returns to the game. Requires restart."
         );
 
         enableBetaLeavesLook = config.getBoolean(
@@ -4486,6 +5227,20 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 true,
                 "Render the Backhand offhand slot background in supported inventory screens. "
                         + "Disabling this only hides the slot background; the slot remains usable."
+        );
+
+        backhandSurvivalSlotMoveUpOnePixel = config.getBoolean(
+                "MoveSurvivalSlotUpOnePixel",
+                "backhand",
+                true,
+                "Move the Backhand offhand slot up by one pixel in the survival inventory container."
+        );
+
+        hideNormalInventoryCraftingText = config.getBoolean(
+                "HideNormalInventoryCraftingText",
+                "client",
+                true,
+                "Hide the Crafting label in the normal player inventory, including Satchels' replacement GUI."
         );
 
         inventoryShortcutsHotSwap = config.getBoolean(
@@ -4645,6 +5400,44 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 Integer.MIN_VALUE,
                 Integer.MAX_VALUE,
                 "Waypoints hover text Y offset from the icon's top-left corner."
+        );
+        inventoryHatsIconEnabled = config.getBoolean(
+                "HatsIconEnabled",
+                "Inventory Shortcuts",
+                true,
+                "Show the Hats shortcut icon in the player inventory when the Hats mod is installed."
+        );
+        inventoryHatsIconX = config.getInt(
+                "HatsIconX",
+                "Inventory Shortcuts",
+                46,
+                Integer.MIN_VALUE,
+                Integer.MAX_VALUE,
+                "Hats icon X offset from the middle of the screen."
+        );
+        inventoryHatsIconY = config.getInt(
+                "HatsIconY",
+                "Inventory Shortcuts",
+                -8,
+                Integer.MIN_VALUE,
+                Integer.MAX_VALUE,
+                "Hats icon Y offset from the middle of the screen."
+        );
+        inventoryHatsTextX = config.getInt(
+                "HatsTextX",
+                "Inventory Shortcuts",
+                4,
+                Integer.MIN_VALUE,
+                Integer.MAX_VALUE,
+                "Hats hover text X offset from the icon's top-left corner."
+        );
+        inventoryHatsTextY = config.getInt(
+                "HatsTextY",
+                "Inventory Shortcuts",
+                -56,
+                Integer.MIN_VALUE,
+                Integer.MAX_VALUE,
+                "Hats hover text Y offset from the icon's top-left corner."
         );
         inventoryPetRosterIconEnabled = config.getBoolean(
                 "PetRosterIconEnabled",
@@ -4889,6 +5682,18 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 "Legacy single sun texture for event days. Used only when CelestialSunEventTextures is empty."
         );
 
+        celestialSunEventNames = sanitizeCelestialEventNameList(config.getStringList(
+                "CelestialSunEventNames",
+                "celestial",
+                new String[]{"sunspiked"},
+                "Command names for CelestialSunEventTextures. Entries are paired by position with the sun texture list; " +
+                        "use /riftflux event <name> (or /rf event <name>) to toggle one event texture. " +
+                        "Names may contain letters, numbers, underscores, and hyphens."
+        ), celestialEventTextureCount(celestialSunEventTextures, celestialSunEventTexture), "sun_");
+        config.getCategory("celestial")
+                .get("CelestialSunEventNames")
+                .set(celestialSunEventNames);
+
         celestialMoonEventChance = config.getFloat(
                 "CelestialMoonEventChance",
                 "celestial",
@@ -4918,12 +5723,80 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 "textures/environment/moon_phases.png",
                 "Legacy single moon texture for event days. Used only when CelestialMoonEventTextures is empty."
         );
+        celestialMoonEventNames = sanitizeCelestialEventNameList(config.getStringList(
+                "CelestialMoonEventNames",
+                "celestial",
+                new String[]{"moonphases"},
+                "Command names for CelestialMoonEventTextures. Entries are paired by position with the moon texture list; " +
+                        "use /riftflux event <name> (or /rf event <name>) to toggle one event texture. " +
+                        "Names may contain letters, numbers, underscores, and hyphens."
+        ), celestialEventTextureCount(celestialMoonEventTextures, celestialMoonEventTexture), "moon_");
+        config.getCategory("celestial")
+                .get("CelestialMoonEventNames")
+                .set(celestialMoonEventNames);
         celestialFullSunriseSunsetTint = config.getBoolean(
                 "CelestialFullSunriseSunsetTint",
                 "celestial",
                 true,
                 "If true, sunrise and sunset tint the full sky and fog instead of only the direction you are looking."
         );
+        String celestialRainSkyColorRaw = config.getString(
+                "CelestialRainSkyColor",
+                "celestial",
+                "0x2D3C61",
+                "Sky color during rain. Accepts #RRGGBB, 0xRRGGBB, or RRGGBB."
+        );
+        celestialRainSkyColor = parseRgbColor(celestialRainSkyColorRaw, 0x2D3C61);
+        String celestialThunderSkyColorRaw = config.getString(
+                "CelestialThunderSkyColor",
+                "celestial",
+                "0x2A2638",
+                "Sky color during thunderstorms. Accepts #RRGGBB, 0xRRGGBB, or RRGGBB."
+        );
+        celestialThunderSkyColor = parseRgbColor(celestialThunderSkyColorRaw, 0x2A2638);
+        String celestialNightSkyColorRaw = config.getString(
+                "CelestialNightSkyColor",
+                "celestial",
+                "0x020817",
+                "Sky color during nighttime after sunrise and sunset tint have finished. Accepts #RRGGBB, 0xRRGGBB, or RRGGBB."
+        );
+        celestialNightSkyColor = parseRgbColor(celestialNightSkyColorRaw, 0x020817);
+        celestialWeatherSkyColorStrengthPercent = config.getFloat(
+                "CelestialWeatherSkyColorStrengthPercent",
+                "celestial",
+                100.0F,
+                0.0F,
+                100.0F,
+                "Strength of the configured rain and thunder sky colors. 0 disables the weather sky tint; 100 fully reaches the configured color at maximum weather strength."
+        );
+        String celestialRainFogDayColorRaw = config.getString(
+                "CelestialRainFogDayColor",
+                "celestial",
+                "0x2D3C61",
+                "Fog color during daytime rain. Accepts #RRGGBB, 0xRRGGBB, or RRGGBB."
+        );
+        celestialRainFogDayColor = parseRgbColor(celestialRainFogDayColorRaw, 0x2D3C61);
+        String celestialRainFogNightColorRaw = config.getString(
+                "CelestialRainFogNightColor",
+                "celestial",
+                "0x2D3C61",
+                "Fog color during nighttime rain. Accepts #RRGGBB, 0xRRGGBB, or RRGGBB."
+        );
+        celestialRainFogNightColor = parseRgbColor(celestialRainFogNightColorRaw, 0x2D3C61);
+        String celestialThunderFogDayColorRaw = config.getString(
+                "CelestialThunderFogDayColor",
+                "celestial",
+                "0x2A2638",
+                "Fog color during daytime thunderstorms. Accepts #RRGGBB, 0xRRGGBB, or RRGGBB."
+        );
+        celestialThunderFogDayColor = parseRgbColor(celestialThunderFogDayColorRaw, 0x2A2638);
+        String celestialThunderFogNightColorRaw = config.getString(
+                "CelestialThunderFogNightColor",
+                "celestial",
+                "0x2A2638",
+                "Fog color during nighttime thunderstorms. Accepts #RRGGBB, 0xRRGGBB, or RRGGBB."
+        );
+        celestialThunderFogNightColor = parseRgbColor(celestialThunderFogNightColorRaw, 0x2A2638);
         celestialCloudsStayDaytimeWhite = config.getBoolean(
                 "CelestialCloudsStayDaytimeWhite",
                 "celestial",
@@ -4935,6 +5808,12 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 "celestial",
                 false,
                 "If true, CelestialCloudsStayDaytimeWhite also keeps clouds pure white during rain and thunderstorms instead of applying vanilla weather darkening."
+        );
+        celestialWeatherCloudsUseNightColor = config.getBoolean(
+                "CelestialWeatherCloudsUseNightColor",
+                "celestial",
+                true,
+                "If true, rain and thunder clouds use the corresponding nighttime weather cloud colors, including during daytime weather."
         );
         celestialCloudTimeFade = config.getBoolean(
                 "CelestialCloudTimeFade",
@@ -4986,7 +5865,7 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 "CelestialFogMatchesSky",
                 "celestial",
                 true,
-                "If true, normal overworld-style fog inherits the current sky tint, including biome sky color."
+                "If true, normal overworld-style fog starts from the exact final sky tint, including biome, weather, and sunrise/sunset colors, then applies configured fog desaturation and darkness."
         );
         celestialBetaStyleFogBiomeTint = config.getBoolean(
                 "CelestialBetaStyleFogBiomeTint",
@@ -5030,6 +5909,68 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 100.0F,
                 "Server-side chance per Minecraft night that a fog event appears during the night without rain. 0 disables random nighttime fog events."
         );
+        celestialFallingStarsNightEventChancePercent = config.getFloat(
+                "CelestialFallingStarsNightEventChancePercent",
+                "celestial",
+                0.5F,
+                0.0F,
+                100.0F,
+                "Server-side chance per Minecraft night for a LegendGear falling-star shower. During an active shower, falling stars continue spawning throughout the night. Requires the LegendGear module and a dimension with a sky."
+        );
+        celestialFallingStarsAllowMagicPowderConversion = config.getBoolean(
+                "CelestialFallingStarsAllowMagicPowderConversion",
+                "celestial",
+                true,
+                "Allow Magic Powder to convert starshower stars into Vortex starmetal lumps."
+        );
+        celestialFallingStarsGroupMin = config.getInt(
+                "CelestialFallingStarsGroupMin",
+                "celestial",
+                5,
+                1,
+                15,
+                "Minimum number of quiet Stardust stars in each starshower group."
+        );
+        celestialFallingStarsGroupMax = config.getInt(
+                "CelestialFallingStarsGroupMax",
+                "celestial",
+                15,
+                1,
+                15,
+                "Maximum number of quiet Stardust stars in each starshower group."
+        );
+        celestialFallingStarsBetweenMinSeconds = config.getFloat(
+                "CelestialFallingStarsBetweenMinSeconds",
+                "celestial",
+                0.3F,
+                0.05F,
+                60.0F,
+                "Minimum seconds between individual stars in one starshower group."
+        );
+        celestialFallingStarsBetweenMaxSeconds = config.getFloat(
+                "CelestialFallingStarsBetweenMaxSeconds",
+                "celestial",
+                0.6F,
+                0.05F,
+                60.0F,
+                "Maximum seconds between individual stars in one starshower group."
+        );
+        celestialFallingStarsGroupWaitMinSeconds = config.getFloat(
+                "CelestialFallingStarsGroupWaitMinSeconds",
+                "celestial",
+                3.0F,
+                0.0F,
+                600.0F,
+                "Minimum seconds to wait after a starshower group before starting the next group."
+        );
+        celestialFallingStarsGroupWaitMaxSeconds = config.getFloat(
+                "CelestialFallingStarsGroupWaitMaxSeconds",
+                "celestial",
+                33.0F,
+                0.0F,
+                600.0F,
+                "Maximum seconds to wait after a starshower group before starting the next group."
+        );
         celestialFogHorizonDimensionWhitelist = ConfigResolver.parseIntegerList(config.getStringList(
                 "CelestialFogHorizonDimensionWhitelist",
                 "celestial",
@@ -5058,15 +5999,22 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 "CelestialBlackNightFog",
                 "celestial",
                 true,
-                "If true, night-time fog is forced fully black after sunrise and sunset tint have finished. Ignored while CelestialFogMatchesSky or CelestialBetaStyleFogBiomeTint is enabled."
+                "If true, night-time fog is forced to CelestialNightFogColor after sunrise and sunset tint have finished. Ignored while CelestialFogMatchesSky or CelestialBetaStyleFogBiomeTint is enabled."
         );
+        String celestialNightFogColorRaw = config.getString(
+                "CelestialNightFogColor",
+                "celestial",
+                "0x020817",
+                "Night-time fog color used by CelestialBlackNightFog. Accepts #RRGGBB, 0xRRGGBB, or RRGGBB."
+        );
+        celestialNightFogColor = parseRgbColor(celestialNightFogColorRaw, 0x020817);
         celestialFogDesaturationPercent = config.getFloat(
                 "CelestialFogDesaturationPercent",
                 "celestial",
                 15.0F,
                 0.0F,
                 100.0F,
-                "Desaturates fog colors by this percentage for RiftFlux celestial fog modes (CelestialFogMatchesSky, CelestialBlackNightFog, CelestialBetaStyleFogBiomeTint). 0 disables desaturation."
+                "Desaturates fog colors after the final sky tint for RiftFlux celestial fog modes. 0 disables desaturation."
         );
         celestialNightFogDesaturationPercent = config.getFloat(
                 "CelestialNightFogDesaturationPercent",
@@ -5075,6 +6023,22 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 0.0F,
                 100.0F,
                 "Separate night-time fog desaturation/brightness lift. 0 keeps night fog black; higher values make night fog less black without changing daytime fog."
+        );
+        celestialFogDarknessPercent = config.getFloat(
+                "CelestialFogDarknessPercent",
+                "celestial",
+                0.0F,
+                0.0F,
+                100.0F,
+                "Darkens daytime fog by this percentage after the final sky tint and desaturation. 0 leaves fog brightness unchanged; 100 makes fog black."
+        );
+        celestialNightFogDarknessPercent = config.getFloat(
+                "CelestialNightFogDarknessPercent",
+                "celestial",
+                0.0F,
+                0.0F,
+                100.0F,
+                "Separate nighttime fog darkness. 0 leaves fog brightness unchanged; 100 makes fog black."
         );
         celestialFogDistanceGradient = config.getBoolean(
                 "CelestialFogDistanceGradient",
@@ -5238,6 +6202,15 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
         disableTwilightForestProgressionProperty.setRequiresMcRestart(true);
         disableTwilightForestEnforcedProgression = disableTwilightForestProgressionProperty.getBoolean(true);
 
+        Property twilightForestCharmsRequireBaubleProperty = config.get(
+                "twilightforest",
+                "TwilightForestCharmsRequireBauble",
+                true,
+                "If true, Twilight Forest Charms of Life and Charms of Keeping only work while equipped in a Baubles charm slot instead of from the main inventory. Requires restart."
+        );
+        twilightForestCharmsRequireBaubleProperty.setRequiresMcRestart(true);
+        twilightForestCharmsRequireBauble = twilightForestCharmsRequireBaubleProperty.getBoolean(true);
+
         zeldaHeartsEnabled = config.getBoolean(
                 "EnableHeartsModule",
                 "zelda",
@@ -5264,7 +6237,7 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
         zeldaHeartLowHealthShakeEnabled = config.getBoolean(
                 "EnableLowHealthHeartShake",
                 "zelda",
-                true,
+                false,
                 "If true, hearts jitter while health is low. If false, low health does not animate the heart HUD."
         );
 
@@ -5842,6 +6815,56 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 true,
                 "Render the LevelUp HUD above the vanilla experience bar."
         );
+        levelUpShowSkillPointsText = config.getBoolean(
+                "ShowSkillPointsText",
+                "LevelUp",
+                true,
+                "Show the LevelUp skill points or class selection text on the HUD and in the inventory when enabled."
+        );
+        levelUpShowSkillPointsTextInInventory = config.getBoolean(
+                "ShowSkillPointsTextInInventory",
+                "LevelUp",
+                true,
+                "Show the LevelUp skill points or class selection text in the player inventory."
+        );
+        levelUpSkillPointsTextClickOpensGui = config.getBoolean(
+                "ClickSkillPointsTextToOpenGui",
+                "LevelUp",
+                true,
+                "If true, clicking the skill points text in the inventory opens the LevelUp skills or class screen."
+        );
+        levelUpSkillPointsTextXOffset = config.getInt(
+                "SkillPointsTextXOffset",
+                "LevelUp",
+                0,
+                Integer.MIN_VALUE,
+                Integer.MAX_VALUE,
+                "Horizontal pixel offset for the LevelUp skill points text above the experience bar."
+        );
+        levelUpSkillPointsTextYOffset = config.getInt(
+                "SkillPointsTextYOffset",
+                "LevelUp",
+                0,
+                Integer.MIN_VALUE,
+                Integer.MAX_VALUE,
+                "Vertical pixel offset for the LevelUp skill points text above the experience bar."
+        );
+        levelUpInventorySkillPointsTextX = config.getInt(
+                "InventorySkillPointsTextX",
+                "LevelUp",
+                100,
+                Integer.MIN_VALUE,
+                Integer.MAX_VALUE,
+                "Horizontal position in pixels from the upper-left corner of the player inventory window."
+        );
+        levelUpInventorySkillPointsTextY = config.getInt(
+                "InventorySkillPointsTextY",
+                "LevelUp",
+                72,
+                Integer.MIN_VALUE,
+                Integer.MAX_VALUE,
+                "Vertical position in pixels from the upper-left corner of the player inventory window."
+        );
         levelUpChangeFovWithSpeed = config.getBoolean(
                 "ChangeFovWithSpeed",
                 "LevelUp",
@@ -6066,6 +7089,16 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 "Literal 1 in N chance per newly generated chunk to place one alien artifact. The default 333 is one chance per 333 chunks. A successful roll places at most one artifact."
         );
 
+        blessingsPillarGenBlockedYRange = getIntRangeConfig(
+                "Blessings",
+                "BlessingsPillarGenBlockedYRange",
+                60,
+                111,
+                0,
+                254,
+                "Inclusive Y range where blessing pillars must never generate. Format: [minimum, maximum]. Default: [60, 111]."
+        );
+
         alienArtifactMinYLevel = config.getInt(
                 "AlienArtifactMinYLevel",
                 "Blessings",
@@ -6244,6 +7277,20 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                         + "0 allows hostile spawning immediately. Uses the current Minecraft day, so custom day speeds, sleeping, and time changes affect the grace period.\n"
                         + "Applies to vanilla, modded, and RiftFlux-configured mobs. Spawn eggs, mob spawners, structures, commands, and scripted boss/minion spawns are not affected."
         );
+        hostileMobSpawnGracePeriodDimensionWhitelist = config.get(
+                MOB_SPAWNING_CATEGORY,
+                "HostileMobSpawnGracePeriodDimensionWhitelist",
+                new int[]{0},
+                "Dimensions where HostileMobSpawnGracePeriodDays applies. Empty applies to every dimension. "
+                        + "Default is only the Overworld (dimension 0)."
+        ).getIntList();
+        hostileMobSpawnGracePeriodDimensionBlacklist = config.get(
+                MOB_SPAWNING_CATEGORY,
+                "HostileMobSpawnGracePeriodDimensionBlacklist",
+                new int[0],
+                "Dimensions where HostileMobSpawnGracePeriodDays never applies. "
+                        + "Blacklist takes priority over HostileMobSpawnGracePeriodDimensionWhitelist."
+        ).getIntList();
 
         limitSurfaceHostileMobSpawningToTimeWindow = config.getBoolean(
                 "LimitSurfaceHostileMobSpawningToTimeWindow",
@@ -6478,6 +7525,15 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 "Max health for Demon Eye."
         );
 
+        demonEyeUnhangRange = config.getFloat(
+                "DemonEyeUnhangRange",
+                "terraria",
+                5.0F,
+                0.0F,
+                128.0F,
+                "Distance in blocks at which a hanging Demon Eye wakes and starts flying."
+        );
+
         eyeOfCthulhuHealth = config.getFloat(
                 "EyeOfCthulhuHealth",
                 "terraria",
@@ -6512,6 +7568,13 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 0.0F,
                 1.0F,
                 "Chance (0.0-1.0) for a Demon Eye to drop a Black Lens."
+        );
+
+        demonEyeDropsRequirePlayerKill = config.getBoolean(
+                "DemonEyeDropsRequirePlayerKill",
+                "terraria",
+                true,
+                "Require a direct player kill before Demon Eyes drop loot. Non-player kills drop nothing; player kills still use the configured Demon Eye drop chances."
         );
 
         eyeOfCthulhuDrops = config.getStringList(
@@ -6930,6 +7993,13 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 "If true, temporary Magic Ice only drops permanent Magic Ice when broken with Silk Touch."
         );
 
+        magicPowderPermanentBlockConversionEnabled = config.getBoolean(
+                "MagicPowderPermanentBlockConversionEnabled",
+                "terraria",
+                true,
+                "If true, right-clicking temporary Bubble, Magic Ice, or Somaria blocks with Magic Powder makes them permanent."
+        );
+
         caneOfSomariaBlockLifetimeSeconds = config.getFloat(
                 "CaneOfSomariaBlockLifetimeSeconds",
                 "terraria",
@@ -7160,6 +8230,13 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 "legendgear",
                 true,
                 "Master switch for integrated LegendGear content (items, blocks, entities, rituals, mana, and worldgen)."
+        );
+
+        legendGearManaArmorOverlayEnabled = config.getBoolean(
+                "ShowArmorOnManaBar",
+                "legendgear",
+                false,
+                "Client-side display option. If true, armor is shown on the LegendGear mana bar with orange/mixed icons. If false, the mana bar uses its normal blue icons regardless of equipped armor."
         );
 
         enableLocalLooksModule = config.getBoolean(
@@ -7530,7 +8607,7 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
         legendGearLegacyMagicMirrorDurability = config.getInt(
                 "legacyMagicMirrorDurability",
                 "legendgear",
-                64,
+                0,
                 0,
                 32767,
                 "Durability for the legacy Magic Mirror. Set to 0 for unlimited uses."
@@ -7540,7 +8617,16 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 "legacyMagicMirrorInventoryOnly",
                 "legendgear",
                 true,
-                "Server-authoritative Magic Mirror rule. If true, position capture, use, and teleportation only work while the exact mirror stack is in the player's main inventory or supported offhand."
+                "Server-authoritative Magic Mirror rule. If true, position capture, use, and teleportation only work while the exact mirror stack is in the player's main inventory, Backhand offhand, Satchels satchel/pouch storage, or equipped RiftFlux rucksack storage."
+        );
+
+        legendGearLegacyMagicMirrorInventoryScanIntervalTicks = config.getInt(
+                "legacyMagicMirrorInventoryScanIntervalTicks",
+                "legendgear",
+                400,
+                20,
+                72000,
+                "Server-side interval between Magic Mirror scans of supported extended inventories, in ticks. 20 ticks = 1 second; default 400 ticks = 20 seconds."
         );
 
         legendGearLegacyMagicMirrorManaEnabled = config.getBoolean(
@@ -7557,6 +8643,13 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 0.0F,
                 20.0F,
                 "Total LegendGear mana drained over one Magic Mirror use. 20 is a full mana bar; 10 is half a bar; 0 disables the cost."
+        );
+
+        legendGearLegacyMagicMirrorTeleportEffectsEnabled = config.getBoolean(
+                "legacyMagicMirrorTeleportEffectsEnabled",
+                "legendgear",
+                true,
+                "If true, the legacy Magic Mirror shows its charging and teleport particles and sounds. If false, it still drains mana and teleports normally, but without those effects."
         );
 
         legendGearFortuneCookiePotionEffects = config.getStringList(
@@ -7985,6 +9078,20 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 "legendgear",
                 true,
                 "If true, a thrown Magic Boomerang defuses grounded unowned LegendGear bombs, such as bombs spawned by Bomb Flowers, and carries the bomb item back."
+        );
+
+        legendGearScytheWindPlantShearingEnabled = config.getBoolean(
+                "scytheWindPlantShearingEnabled",
+                "legendgear",
+                false,
+                "If true, Scythewind can shear shearable plant blocks and drop their sheared items. If false, Scythewind does not affect plant blocks."
+        );
+
+        legendGearSpellsProtectOwnedPets = config.getBoolean(
+                "spellsProtectOwnedPets",
+                "legendgear",
+                true,
+                "If true, LegendGear spell damage cannot hurt pets owned by the spell caster."
         );
 
         legendGearEnableBadBow = config.getBoolean(
@@ -8927,6 +10034,13 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 "Maximum cave center Y. Final center also respects sphere radius and surface clearance. Requires restart."
         );
 
+        lushTreeCaveDimensionHeightRanges = config.getStringList(
+                "DimensionHeightRanges",
+                "lush tree caves",
+                new String[0],
+                "Optional per-dimension cave center Y ranges. Format: dimensionId|minY|maxY, one entry per dimension (example: -1|20|48). Overrides MinCenterY and MaxCenterY for listed dimensions. DimensionWhitelist, sphere radius, world height, and surface clearance still apply. Empty uses global center Y settings. Reversed ranges are accepted and normalized. Requires restart."
+        );
+
         lushTreeCaveMinSurfaceClearance = config.getInt(
                 "MinSurfaceClearance",
                 "lush tree caves",
@@ -9639,9 +10753,10 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                         "minecraft:hay_block|1|3",
                         "minecraft:ender_chest|0|0|0|capture",
                         "minecraft:ender_pearl|6|0|0|enderpearl",
-                        "minecraft:ender_eye|9|0|0|teleport"
+                        "minecraft:ender_eye|9|0|0|teleport",
+                        "minecraft:diamond_block|21|0|0||15|2"
                 },
-                "Special slingshot ammo behavior entries. Format: match|damage|knockback|explosionStrength|action, or use \"ore:name : damage\" for damage-only ore dictionary entries. Damage is exact for special ammo before enchantment and ranged blessing bonuses. Actions: capture, teleport, enderpearl. teleport randomly teleports hit mobs; enderpearl teleports the shooter to block hits and swaps the shooter with hit mobs. A positive explosionStrength makes the ammo explode on impact and damage terrain."
+                "Special slingshot ammo behavior entries. Format: match|damage|knockback|explosionStrength|action|multiplierChance|damageMultiplier. The last two fields are optional; multiplierChance accepts 0-1 or 0-100 values, and damageMultiplier is applied to the special damage when the chance succeeds. Example: minecraft:diamond_block|21|0|0||15|2. You can also use \"ore:name : damage\" for a damage-only ore dictionary entry. Damage is exact for special ammo before enchantment and ranged blessing bonuses. Actions: capture, teleport, enderpearl. teleport randomly teleports hit mobs; enderpearl teleports the shooter to block hits and swaps the shooter with hit mobs. A positive explosionStrength makes the ammo explode on impact and damage terrain."
         );
         riftExplorerSlingshotDisabledAmmoItems = config.getStringList(
                 "SlingshotDisabledAmmoItems",
@@ -9688,6 +10803,28 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 0.0F,
                 1000.0F,
                 "Base damage for normal slingshot ammo before projectile speed, Power enchantment, and ranged blessing bonuses. Special ammo with configured damage uses its own damage value."
+        );
+        riftExplorerSlingshotCriticalHits = config.getBoolean(
+                "SlingshotCriticalHits",
+                "riftexplorer",
+                true,
+                "If true, fully charged normal slingshot ammo can critically hit. Special ammo with configured damage is unaffected."
+        );
+        riftExplorerSlingshotCriticalDamageMin = config.getInt(
+                "SlingshotCriticalDamageMin",
+                "riftexplorer",
+                0,
+                0,
+                1000,
+                "Minimum bonus damage added by a fully charged normal slingshot critical hit, inclusive."
+        );
+        riftExplorerSlingshotCriticalDamageMax = config.getInt(
+                "SlingshotCriticalDamageMax",
+                "riftexplorer",
+                2,
+                0,
+                1000,
+                "Maximum bonus damage added by a fully charged normal slingshot critical hit, inclusive."
         );
         riftExplorerDisabledLongbowArrows = config.getStringList(
                 "DisabledLongbowArrows",
@@ -10462,15 +11599,17 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                         "Valid names: " + INVENTORY_PET_DUNGEON_LOOT_COMMENT
         );
 
-        inventoryPetsDungeonLootWeight = config.getInt(
-                "DungeonLootWeight",
+        Property inventoryPetsDungeonLootChanceProperty = config.get(
                 "inventorypets",
-                1,
-                0,
-                Integer.MAX_VALUE,
-                "Dungeon chest weight for each enabled Inventory Pet.\n" +
-                        "Set to 0 to disable all Inventory Pet dungeon loot."
+                "DungeonLootChance",
+                77,
+                "One-in-N chance for the entire eligible Inventory Pets list to add one pet to each dungeon chest.\n" +
+                        "This is one shared roll for the complete list, not one roll per pet. Set to 0 to disable all Inventory Pet dungeon loot. Requires restart."
         );
+        inventoryPetsDungeonLootChanceProperty.setMinValue(0);
+        inventoryPetsDungeonLootChanceProperty.setMaxValue(Integer.MAX_VALUE);
+        inventoryPetsDungeonLootChanceProperty.setRequiresMcRestart(true);
+        inventoryPetsDungeonLootChance = inventoryPetsDungeonLootChanceProperty.getInt(77);
 
         inventoryPetsBananaDamage = config.getFloat(
                 "BananaDamage",
@@ -10510,11 +11649,20 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                         "chester:eyebone=chester_staff",
                         "riftflux:rucksack=rucksack",
                         "riftflux:satchel=satchel",
-                        "riftflux:pouch=pouch"
+                        "riftflux:pouch=pouch",
+                        "riftflux:gluttonycharm=gem_charm",
+                        "twilightforest:charmoflife1=gem_charm",
+                        "twilightforest:charmoflife2=gem_charm",
+                        "twilightforest:charmofkeeping1=gem_charm",
+                        "twilightforest:charmofkeeping2=gem_charm",
+                        "twilightforest:charmofkeeping3=gem_charm",
+                        "legendgear:charmpendant@0=gem_charm",
+                        "legendgear:charmpendant@3=gem_charm",
+                        "legendgear:charmpendant@4=gem_charm"
                 },
-                "Bauble slot types accepted by configured Bauble items from any mod. Format: item_id=slot_type,slot_type.\n" +
+                "Bauble slot types accepted by configured Bauble items from any mod. Format: item_id[@metadata]=slot_type,slot_type.\n" +
                         "Known Baubles Expanded types include amulet, ring, belt, head, body, charm, cape, shield, quiver, gauntlet, earring, wings, and universal.\n" +
-                        "Example: riftflux:rucksack=wings,body. Leave the right side empty to disable Bauble equipping for that item. Requires restart."
+                        "Example: riftflux:rucksack=wings,body. Metadata-specific entries override a generic item entry. Leave the right side empty to disable Bauble equipping for that item. Requires restart."
         );
 
         baubleSlotTypeMappings = config.getStringList(
@@ -10523,7 +11671,7 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 new String[0],
                 "Makes one Baubles slot type accept items from another slot type. Format: existing_type=additional_type,additional_type.\n" +
                         "Example: ring=charm means items for ring slots can also use charm slots, and charm items can use ring slots. The relationship works both ways, so charm=ring has the same result.\n" +
-                        "Use slot type names on both sides, not item IDs. This affects all items using those types; it does not create slots. RPGInventory gem_* slots remain separate. Requires restart."
+                        "Use slot type names on both sides, not item IDs. This affects all items using those types; it does not create slots. RPGInventory gem_* slots remain separate unless explicitly mapped. Requires restart."
         );
 
         customBaubleSlots = config.getStringList(
@@ -10540,10 +11688,11 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                         "gem_shield=1",
                         "gem_cape=1",
                         "gem_gauntlet=1",
+                        "charm=1",
                         "gem_charm=1"
                 },
                         "Custom Baubles Expanded slot types Rift Flux should register. Format: slot_type=count.\n" +
-                        "TerraArts artifacts use the accessories type; the default is six Accessory Slots. RPGInventory keeps distinct gem_* storage types, while BaubleSlotTypeMappings controls cross-family item acceptance. Rift Flux supports more than Baubles Expanded's original 20-slot table. Requires restart."
+                        "TerraArts artifacts use the accessories type; the default is six Accessory Slots. RPGInventory keeps distinct gem_* storage types, while BaubleSlotTypeMappings controls cross-family item acceptance. No custom type, including gem_*, is created unless it appears in this list. Rift Flux supports more than Baubles Expanded's original 20-slot table. Requires restart."
         );
 
         baublesSlotsInInventoryEnabled = config.getBoolean(
@@ -10631,6 +11780,149 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 0,
                 100,
                 "Opacity percentage (0-100) for the Baubles slot background."
+        );
+
+        battlegearSlotsInInventoryEnabled = config.getBoolean(
+                "ShowSlotsInPlayerInventory",
+                "battlegear",
+                true,
+                "Show Battlegear's six weapon slots beside the Baubles slot panel in the player inventory. "
+                        + "These are the real Battlegear slots, so Battlegear's item validation and equipment renders remain active. Requires restart."
+        );
+        battlegearHideInventoryTab = config.getBoolean(
+                "HideInventoryTab",
+                "battlegear",
+                true,
+                "Hide Battlegear's separate inventory tab when its weapon slots are shown beside the Baubles panel. Requires restart."
+        );
+        battlegearSlotsAlwaysVisible = config.getBoolean(
+                "AlwaysShowSlotsInGui",
+                "battlegear",
+                true,
+                "Keep Battlegear's six weapon slots visible beside the Baubles panel over other container GUIs, including chests. "
+                        + "NEI recipe screens are excluded. The same canonical Battlegear slots are attached to the open container so they remain interactive."
+        );
+        battlegearInventoryArrowsEnabled = config.getBoolean(
+                "AllowInventoryArrows",
+                "battlegear",
+                true,
+                "Allow registered Battlegear/compatible special arrows to fire from the player's main inventory when no loaded quiver supplies one. A registered special arrow takes priority over ordinary vanilla arrows."
+        );
+        battlegearExplosiveArrowUsesTnt = config.getBoolean(
+                "ExplosiveArrowUsesTnt",
+                "battlegear",
+                true,
+                "Make Battlegear's explosive arrows use TNT-strength explosions and require TNT instead of gunpowder in their crafting recipe. Requires restart."
+        );
+        battlegearExplosiveArrowTntStrength = config.getFloat(
+                "ExplosiveArrowTntStrength",
+                "battlegear",
+                3.0F,
+                0.0F,
+                64.0F,
+                "Explosion strength for Battlegear's explosive arrows when ExplosiveArrowUsesTnt is enabled. Vanilla TNT uses 4.0; the default is 3.0."
+        );
+        battlegearNumberKeysSelectInventory = config.getBoolean(
+                "NumberKeysSelectInventory",
+                "battlegear",
+                true,
+                "While Battlegear mode is active, number keys 1-9 select the matching normal hotbar slot instead of a Battlegear weapon slot. "
+                        + "In inventory screens, hovered Battlegear slots also swap with the matching normal hotbar slot. "
+                        + "Set false to restore Battlegear's native number-key weapon-slot selection."
+        );
+        battlegearShieldBashOnAttack = config.getBoolean(
+                "ShieldBashOnAttack",
+                "battlegear",
+                true,
+                "Remove Battlegear's Special keybind and trigger shield bash by left-clicking while holding right click with a shield in Battlemode. Requires restart."
+        );
+        battlegearRightClickOffhandAttack = config.getBoolean(
+                "RightClickOffhandAttack",
+                "battlegear",
+                true,
+                "When both selected Battlegear slots hold melee weapons, right-click swings the offhand and attacks the targeted entity instead of blocking or interacting. Alternating hands uses DualWieldAttackIFrames. Shields, bows, food, and other use items retain their normal controls. Must be enabled on the server as well as the client."
+        );
+        battlegearDualWieldAttackIFrames = config.getInt(
+                "DualWieldAttackIFrames",
+                "battlegear",
+                15,
+                0,
+                20,
+                "Maximum hurt-resistance ticks when alternating attacks with both Battlegear weapon slots against the same target. Lower values let the two weapons hit more quickly; 20 is vanilla and 15 matches the Backhand PR default."
+        );
+        battlegearDisableQuiver = config.getBoolean(
+                "DisableQuiver",
+                "battlegear",
+                true,
+                "Disable Battlegear's quiver item, recipe, and dispenser integration. The separate LegendGear quiver is unaffected. Requires restart."
+        );
+        battlegearDisableChainItem = config.getBoolean(
+                "DisableChainItem",
+                "battlegear",
+                true,
+                "Disable Battlegear's chain item and all recipes that use it. Requires restart."
+        );
+        battlegearDisableFlagPoles = config.getBoolean(
+                "DisableFlagPoles",
+                "battlegear",
+                true,
+                "Disable Battlegear's flag pole block and its recipes. Requires restart."
+        );
+        battlegearDisableFlagSystem = config.getBoolean(
+                "DisableFlagSystem",
+                "battlegear",
+                true,
+                "Disable Battlegear's flag pole and heraldry crest system, including its recipes and runtime hooks. Requires restart."
+        );
+        battlegearDisableIronBow = config.getBoolean(
+                "DisableIronBow",
+                "battlegear",
+                true,
+                "Disable Battlegear's iron bow and its recipes. Requires restart."
+        );
+        battlegearDisableDiamondBow = config.getBoolean(
+                "DisableDiamondBow",
+                "battlegear",
+                true,
+                "Disable Battlegear's diamond bow and its recipes. Requires restart."
+        );
+        battlegearSlotsBackgroundEnabled = config.getBoolean(
+                "ShowSlotBackground",
+                "battlegear",
+                true,
+                "Draw a configurable translucent light-red square behind each Battlegear weapon slot."
+        );
+        battlegearSlotsBackgroundRed = config.getInt(
+                "SlotBackgroundRed",
+                "battlegear",
+                245,
+                0,
+                255,
+                "Red channel (0-255) for the Battlegear slot background."
+        );
+        battlegearSlotsBackgroundGreen = config.getInt(
+                "SlotBackgroundGreen",
+                "battlegear",
+                150,
+                0,
+                255,
+                "Green channel (0-255) for the Battlegear slot background."
+        );
+        battlegearSlotsBackgroundBlue = config.getInt(
+                "SlotBackgroundBlue",
+                "battlegear",
+                150,
+                0,
+                255,
+                "Blue channel (0-255) for the Battlegear slot background."
+        );
+        battlegearSlotsBackgroundOpacity = config.getInt(
+                "SlotBackgroundOpacity",
+                "battlegear",
+                30,
+                0,
+                100,
+                "Opacity percentage (0-100) for the Battlegear slot background."
         );
 
         chesterTeleportDistance = config.getFloat(
@@ -10770,7 +12062,7 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 "EnableBookPiles",
                 "supplementaries",
                 true,
-                "Allow vanilla books to be placed and stacked into decorative book piles. Requires restart."
+                "Allow books to be placed and stacked into decorative book piles, including on top of vanilla and modded chests. Requires restart."
         );
 
         bookPileEnchantingPowerPerBook = config.getFloat(
@@ -10780,6 +12072,13 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 0.0F,
                 15.0F,
                 "Enchanting-table power supplied by each book in a pile. Four books at the default equal one bookshelf."
+        );
+
+        bookPileInstantPickup = config.getBoolean(
+                "BookPileInstantPickup",
+                "supplementaries",
+                true,
+                "Immediately try to pick up books removed from a pile. When disabled, removed books appear as item drops."
         );
 
         config.addCustomCategoryComment(
@@ -10995,7 +12294,7 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 "RodRules",
                 "fishing",
                 DEFAULT_FISHING_ROD_RULES,
-                "Per-rod settings use item|jellybeans|min cast|max cast|selector ticks|shadow radius|shadow count|loot mode|loot pool|max hooks|multi-hook threshold|multi-hook jellybeans|secondary range reduction percent|hook texture. Threshold is normalized 0.0-1.0: 0.75 means the cast must release at 75% or farther into the red half. A rod below its threshold casts one hook and uses the normal jellybean cost; at/above it, it casts max hooks and uses the multi-hook jellybean cost. The secondary range reduction applies equally to each extra hook (15 means every extra hook is 15% shorter than the main hook). Hook texture is a client resource location such as riftflux:textures/entity/fishing_hook_jellybean.png; global, default, or empty keeps vanilla's hook texture. Example: riftflux:jellybean_lace|1|global|global|global|global|global|global|global|2|0.75|2|15|riftflux:textures/entity/fishing_hook_jellybean.png. The default * row applies to every ItemFishingRod, including vanilla, and global values can be kept with the word global. Jellybeans accepts a fixed count (1) or a multiplier such as x2. loot mode is mixed, catalog, or forge. The loot pool must match a LootPoolNames ID. Explicit rows can opt in compatible non-vanilla rods; standard rods must expose a normal EntityFishHook."
+                "Per-rod settings use item|jellybeans|min cast|max cast|selector ticks|shadow radius|shadow count|loot mode|loot pool|max hooks|multi-hook threshold|multi-hook jellybeans|secondary range reduction percent|hook texture. Threshold is normalized 0.0-1.0: 0.75 means the cast must release at 75% or farther into the red half. A rod below its threshold casts one hook and uses the normal jellybean cost; at/above it, it casts max hooks and uses the multi-hook jellybean cost. The secondary range reduction applies equally to each extra hook (15 means every extra hook is 15% shorter than the main hook). Hook texture is a client resource location such as riftflux:textures/entity/fishing_hook_jellybean.png; global, default, or empty keeps vanilla's hook texture. Example: riftflux:jellybean_lace|1|global|global|global|global|global|global|global|2|0.75|2|15|riftflux:textures/entity/fishing_hook_jellybean.png. The optional * row applies to every ItemFishingRod, including vanilla; if no * row exists, ordinary rods keep their native fishing behavior. Global values can be kept with the word global. Jellybeans accepts a fixed count (1) or a multiplier such as x2. loot mode is mixed, catalog, or forge. The loot pool must match a LootPoolNames ID. Explicit rows can opt in compatible non-vanilla rods; standard rods must expose a normal EntityFishHook."
         );
         fishingRodBlacklist = config.getStringList(
                 "BlacklistedRods",
@@ -11489,7 +12788,7 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 "dualhotbar",
                 2,
                 1,
-                4,
+                2,
                 "How many hotbar rows (9 slots each)."
         );
 
@@ -11649,7 +12948,7 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
         enableSafeEntityTick = config.get("general", "EnableSafeEntityTick", false,
                         "Defensive opt-in: catch NullPointerExceptions from entity ticks and temporarily skip those entities. " +
                                 "Disabled by default because it wraps every server entity tick.")
-                .getBoolean(false);
+                .getBoolean(true);
 
         safeEntityTickLog = config.get("general", "SafeEntityTickLog", false,
                         "Log when an entity tick NPE is suppressed and a cooldown is applied.")
@@ -11839,7 +13138,7 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 "AllowTorchesOnAnyBlock",
                 "general",
                 true,
-                "If true, vanilla torches and blocks extending BlockTorch can be placed on any non-air block, including leaves. Requires restart."
+                "If true, vanilla torches, blocks extending BlockTorch, and Gravestone candles can be placed on any non-air support block, including leaves. Requires restart."
         );
         doubleSidedTorchRendering = config.getBoolean(
                 "DoubleSidedTorchRendering",
@@ -12145,6 +13444,41 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 "general",
                 true,
                 "If true, empty-hand right-click picks up primed vanilla or modded EntityTNTPrimed entities and another right-click throws them."
+        );
+
+        punchTntToIgnite = config.getBoolean(
+                "punchTntToIgnite",
+                "general",
+                true,
+                "If true, punching a placed vanilla TNT block ignites it instead of breaking it. The required hand is controlled by punchTntRequiresEmptyHand."
+        );
+
+        punchTntRequiresEmptyHand = config.getBoolean(
+                "punchTntRequiresEmptyHand",
+                "general",
+                false,
+                "If true, punchTntToIgnite only works with an empty main hand (fist). If false, it also works while holding any main-hand item or tool."
+        );
+
+        shearsDefusePrimedTnt = config.getBoolean(
+                "shearsDefusePrimedTnt",
+                "general",
+                true,
+                "If true (default), using shears on a primed TNT entity stops its fuse and drops a TNT item."
+        );
+
+        shearsBreakTntDropsItem = config.getBoolean(
+                "shearsBreakTntDropsItem",
+                "general",
+                true,
+                "If true, breaking a placed TNT block with shears drops a TNT item instead of igniting it."
+        );
+
+        primedTntDefuseItems = config.getStringList(
+                "primedTntDefuseItems",
+                "general",
+                new String[0],
+                "Additional item registry names that can defuse a primed TNT entity. Use the standard item-list syntax modid:item or modid:item@metadata; omit @metadata to match every variant. Vanilla and modded shears remain allowed separately when shearsDefusePrimedTnt is true."
         );
 
         spinThrownPrimedTnt = config.getBoolean(
@@ -12691,6 +14025,26 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
         vortexGearModule.setRequiresMcRestart(true);
         enableVortexGearModule = vortexGearModule.getBoolean(true);
 
+        Property riftRosesProperty = config.get(
+                "vortex",
+                "EnableRiftRoses",
+                true,
+                "If true, registers the Rift Rose block with the Rift Flux purple texture and enables rare natural Rift Rose patches. Requires restart."
+        );
+        riftRosesProperty.setRequiresMcRestart(true);
+        enableRiftRoses = riftRosesProperty.getBoolean(true);
+
+        Property riftRoseNaturalSpawnRarityProperty = config.get(
+                "vortex",
+                "RiftRoseNaturalSpawnRarity",
+                66,
+                "One-in-N chance for a naturally generated poppy patch to become a Rift Rose patch. 66 means Rift Roses generate 66 times less often than vanilla poppy patches. Requires restart."
+        );
+        riftRoseNaturalSpawnRarityProperty.setMinValue(1);
+        riftRoseNaturalSpawnRarityProperty.setMaxValue(Integer.MAX_VALUE);
+        riftRoseNaturalSpawnRarityProperty.setRequiresMcRestart(true);
+        riftRoseNaturalSpawnRarity = riftRoseNaturalSpawnRarityProperty.getInt(66);
+
         enableUnloader = config.getBoolean("EnableUnloader", "unloader", true,
                 "Enable the Unloader port.");
 
@@ -12812,53 +14166,53 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
 
         voidLotusBiomeWhitelist = config.getStringList(
                 "voidLotusBiomeWhitelist", "vortex", new String[0],
-                "Biome entries where Void Lotus and Moonlight Void Lotus may generate. Empty allows every biome. "
+                "Biome entries where Void Lotus and Moonlit Void Lotus may generate. Empty allows every biome. "
                         + "Entries accept biome IDs, names, types, or dictionary tags."
         );
         voidLotusBiomeBlacklist = config.getStringList(
                 "voidLotusBiomeBlacklist", "vortex", new String[0],
-                "Biome entries where Void Lotus and Moonlight Void Lotus must never generate. Blacklist takes precedence."
+                "Biome entries where Void Lotus and Moonlit Void Lotus must never generate. Blacklist takes precedence."
         );
         voidLotusDimensionWhitelist = config.get(
                 "vortex", "voidLotusDimensionWhitelist", new int[0],
-                "Dimension IDs where Void Lotus and Moonlight Void Lotus may generate. Empty allows every dimension."
+                "Dimension IDs where Void Lotus and Moonlit Void Lotus may generate. Empty allows every dimension."
         ).getIntList();
         voidLotusDimensionBlacklist = config.get(
                 "vortex", "voidLotusDimensionBlacklist", new int[0],
-                "Dimension IDs where Void Lotus and Moonlight Void Lotus must never generate. Blacklist takes precedence."
+                "Dimension IDs where Void Lotus and Moonlit Void Lotus must never generate. Blacklist takes precedence."
         ).getIntList();
-        moonlightVoidLotusBiomeWhitelist = config.getStringList(
-                "moonlightVoidLotusBiomeWhitelist", "vortex", new String[0],
-                "Biome entries where Moonlight Void Lotus may generate. Empty allows every biome. "
+        moonlitVoidLotusBiomeWhitelist = config.getStringList(
+                "moonlitVoidLotusBiomeWhitelist", "vortex", new String[0],
+                "Biome entries where Moonlit Void Lotus may generate. Empty allows every biome. "
                         + "Entries accept biome IDs, names, types, or dictionary tags."
         );
-        moonlightVoidLotusBiomeBlacklist = config.getStringList(
-                "moonlightVoidLotusBiomeBlacklist", "vortex", new String[0],
-                "Biome entries where Moonlight Void Lotus must never generate. Blacklist takes precedence."
+        moonlitVoidLotusBiomeBlacklist = config.getStringList(
+                "moonlitVoidLotusBiomeBlacklist", "vortex", new String[0],
+                "Biome entries where Moonlit Void Lotus must never generate. Blacklist takes precedence."
         );
-        moonlightVoidLotusDimensionWhitelist = config.get(
-                "vortex", "moonlightVoidLotusDimensionWhitelist", new int[0],
-                "Dimension IDs where Moonlight Void Lotus may generate. Empty allows every dimension."
+        moonlitVoidLotusDimensionWhitelist = config.get(
+                "vortex", "moonlitVoidLotusDimensionWhitelist", new int[0],
+                "Dimension IDs where Moonlit Void Lotus may generate. Empty allows every dimension."
         ).getIntList();
-        moonlightVoidLotusDimensionBlacklist = config.get(
-                "vortex", "moonlightVoidLotusDimensionBlacklist", new int[0],
-                "Dimension IDs where Moonlight Void Lotus must never generate. Blacklist takes precedence."
+        moonlitVoidLotusDimensionBlacklist = config.get(
+                "vortex", "moonlitVoidLotusDimensionBlacklist", new int[0],
+                "Dimension IDs where Moonlit Void Lotus must never generate. Blacklist takes precedence."
         ).getIntList();
         voidLotusGenerationRarity = config.getInt(
                 "voidLotusGenerationRarity", "vortex", 150, 1, Integer.MAX_VALUE,
                 "Literal 1 in N chance per newly generated chunk for Void Lotus, after biome and dimension filters. The default 150 is approximately 33% less likely than the original 1-in-100 rate."
         );
-        moonlightVoidLotusGenerationRarity = config.getInt(
-                "moonlightVoidLotusGenerationRarity", "vortex", 150, 1, Integer.MAX_VALUE,
-                "Literal 1 in N chance per newly generated chunk for Moonlight Void Lotus, after biome and dimension filters."
+        moonlitVoidLotusGenerationRarity = config.getInt(
+                "moonlitVoidLotusGenerationRarity", "vortex", 150, 1, Integer.MAX_VALUE,
+                "Literal 1 in N chance per newly generated chunk for Moonlit Void Lotus, after biome and dimension filters."
         );
         voidLotusDropChancePercent = config.getInt(
                 "voidLotusDropChancePercent", "vortex", 33, 0, 100,
                 "Percent chance for a Void Lotus to drop Void Essence when broken."
         );
-        moonlightVoidLotusDropChancePercent = config.getInt(
-                "moonlightVoidLotusDropChancePercent", "vortex", 66, 0, 100,
-                "Percent chance for a Moonlight Void Lotus to drop Void Essence when broken."
+        moonlitVoidLotusDropChancePercent = config.getInt(
+                "moonlitVoidLotusDropChancePercent", "vortex", 66, 0, 100,
+                "Percent chance for a Moonlit Void Lotus to drop Void Essence when broken."
         );
 
         placeableGunpowderSetsFireBelow = config.getBoolean(
@@ -12920,14 +14274,14 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
 
         butterflyKnifeStaminaBoost = config.getBoolean(
                 "butterflyKnifeStaminaBoost",
-                "dss",
+                "Darwin Sprinting System",
                 true,
                 "If true and DSS is enabled, restore stamina when flicking shortly after a successful backstab."
         );
 
         butterflyKnifeStaminaBoostAmount = config.getFloat(
                 "butterflyKnifeStaminaBoostAmount",
-                "dss",
+                "Darwin Sprinting System",
                 2.0F,
                 0.0F,
                 Float.MAX_VALUE,
@@ -13184,7 +14538,25 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
         );
 
         GluttonyCharm = config.getBoolean("GluttonyCharm", "vortex", false,
-                "Gives the gluttony charm an autofeeding functionality. Right-click to put in food items.");
+                "Enables Gluttony Charm automatic eating from the player's inventory. When false, automatic eating is disabled; an equipped charm still allows eating while full and applies its speed bonus.");
+
+        gluttonyCharmEatingSpeedPercent = config.getFloat(
+                "GluttonyCharmEatingSpeedPercent",
+                "vortex",
+                33.0F,
+                0.0F,
+                99.0F,
+                "Percent faster food use while the equipped Gluttony Charm is active. This is applied after other food-use modifiers, including Spice of Life."
+        );
+
+        gluttonyCharmHungerCheckIntervalSeconds = config.getInt(
+                "GluttonyCharmHungerCheckIntervalSeconds",
+                "vortex",
+                60,
+                1,
+                3600,
+                "How often the equipped, enabled Gluttony Charm checks the player's inventory for food, in seconds."
+        );
 
         highlanderPotionEffectId = config.getInt(
                 "HighlanderPotionEffectId",
@@ -13195,12 +14567,35 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 "Configured potion ID for the Highland Spirit head buff effect. Vanilla Minecraft supports IDs 0-31; Forge 1.7.10 commonly exposes IDs 0-255. IDs above 255 require EndlessIDs or an equivalent ID-extension mod. EndlessIDs supports IDs 0-65535. The configured ID is never changed automatically; startup stops if it is occupied."
         );
 
+        config.setCategoryComment(
+                LOOT_CATEGORY,
+                "Universal weighted loot entries added by RiftFlux to Forge chest pools. "
+                        + "Remove an entry to disable it, or add repeated entries to place one item in multiple pools."
+        );
+        Property riftFluxLootEntriesProperty = config.get(
+                LOOT_CATEGORY,
+                "Entries",
+                getDefaultRiftFluxLootEntries(),
+                "Format: pool|item[@metadata]|rarity|minAmount|maxAmount. "
+                        + "Pool uses a Forge ChestGenHooks name such as dungeonChest, mineshaftCorridor, "
+                        + "pyramidDesertyChest, pyramidJungleChest, strongholdCorridor, strongholdCrossing, "
+                        + "strongholdLibrary, villageBlacksmith, bonusChest, or netherFortress; dungeon, village, "
+                        + "mineshaft, pyramidDesert, and pyramidJungle are accepted aliases. "
+                        + "Use custom:poolName for a TerraArts custom-only pool, or forge:poolName to force a Forge pool. "
+                        + "Rarity is a positive relative weight. Amounts are inclusive and capped at 64. "
+                        + "Omitted rarity and amount fields default to 1. Explicit zero or invalid numeric fields disable that row. "
+                        + "Metadata accepts one value, a comma-separated list, or an inclusive range such as 0-16. "
+                        + "Missing item IDs are ignored with a warning. Requires restart."
+        );
+        riftFluxLootEntriesProperty.setRequiresMcRestart(true);
+        riftFluxLootEntries = riftFluxLootEntriesProperty.getStringList();
+
         DualHotbarConfig.syncFromModConfig();
         zelda.Config.syncFromModConfig();
         de.sanandrew.mods.claysoldiers.util.ModConfig.syncConfig();
         terraWorld.terraArts.Utils.TAConfig.syncFromModConfig();
 
-        config.save();
+        saveConfig();
     }
 
     private static void syncServersideOptimizationsConfig() {
@@ -13253,6 +14648,27 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 "Compensate vanilla primed TNT fuses. This changes explosion timing during lag and is enabled in the default performance profile.");
         lowTpsWorldTime = config.getBoolean("LowTpsWorldTime", SERVERSIDE_OPTIMIZATIONS_CATEGORY, true,
                 "Compensate daylight time when Chronos is not active. Chronos retains ownership when its time-control module is enabled.");
+        Property itemDropHorizontalSpread = config.get(
+                SERVERSIDE_OPTIMIZATIONS_CATEGORY,
+                "ItemDropHorizontalSpreadMultiplier",
+                0.33D,
+                "Multiplier for horizontal item-drop position and launch spread when a block is broken. 1.0 preserves vanilla, 0.33 makes the default radius 67% tighter, and 0.0 centers horizontal randomness. Requires restart.");
+        itemDropHorizontalSpread.setMinValue(0.0D).setMaxValue(2.0D).setRequiresMcRestart(true);
+        itemDropHorizontalSpreadMultiplier = (float) itemDropHorizontalSpread.getDouble(0.33D);
+        Property itemDropVerticalSpread = config.get(
+                SERVERSIDE_OPTIMIZATIONS_CATEGORY,
+                "ItemDropVerticalSpreadMultiplier",
+                0.66D,
+                "Multiplier for vertical item-drop position and launch motion when a block is broken. 1.0 preserves vanilla vertical behavior; 0.66 makes the default vertical spread 34% tighter. Requires restart.");
+        itemDropVerticalSpread.setMinValue(0.0D).setMaxValue(2.0D).setRequiresMcRestart(true);
+        itemDropVerticalSpreadMultiplier = (float) itemDropVerticalSpread.getDouble(0.66D);
+        Property itemPickupRangeProperty = config.get(
+                SERVERSIDE_OPTIMIZATIONS_CATEGORY,
+                "ItemPickupRange",
+                1.0D,
+                "Horizontal distance in blocks at which a player can pick up items. Vanilla's default is 1.0. The vanilla vertical pickup padding remains 0.5 blocks. Requires restart.");
+        itemPickupRangeProperty.setMinValue(0.0D).setMaxValue(64.0D).setRequiresMcRestart(true);
+        itemPickupRange = itemPickupRangeProperty.getDouble(1.0D);
         serverPacketSchedulerMaxActionsPerTick = config.getInt(
                 "ServerPacketSchedulerMaxActionsPerTick",
                 SERVERSIDE_OPTIMIZATIONS_CATEGORY,
@@ -13277,14 +14693,41 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 262144,
                 "Maximum queued server packet actions. New actions are discarded through their onDiscard callback when this bound is reached, preventing unbounded packet backlog memory use."
         );
+        asyncOptimizationMaxSnapshotUnitsPerTick = config.getInt(
+                "AsyncOptimizationMaxSnapshotUnitsPerTick",
+                SERVERSIDE_OPTIMIZATIONS_CATEGORY,
+                1048576,
+                16384,
+                16777216,
+                "Global weighted server-thread snapshot budget shared by pathfinding, target, Soot, Invasion, and fishing planners. "
+                        + "A unit is approximately one copied block or a small fixed candidate-work weight."
+        );
         asyncOptimizationMaxResultApplicationsPerTick = config.getInt(
                 "AsyncOptimizationMaxResultApplicationsPerTick",
                 SERVERSIDE_OPTIMIZATIONS_CATEGORY,
                 64,
                 8,
                 1024,
-                "Global cap on completed async planner results applied on the server thread in one tick. Remaining results stay queued for later ticks to prevent completion bursts."
+                "Hard global cap on completed async planner results applied on the server thread in one tick. "
+                        + "The shared wall-time budget is enforced first; remaining results stay queued."
         );
+        asyncOptimizationMaxResultMillisecondsPerTick = config.getInt(
+                "AsyncOptimizationMaxResultMillisecondsPerTick",
+                SERVERSIDE_OPTIMIZATIONS_CATEGORY,
+                2,
+                1,
+                20,
+                "Global server-thread wall-time budget for applying completed async planner results."
+        );
+        Property pathRevisionTracking = config.get(
+                SERVERSIDE_OPTIMIZATIONS_CATEGORY,
+                "EnableAsyncPathRevisionTracking",
+                true,
+                "Track per-chunk block revisions in path snapshots. Unchanged snapshot regions skip the expensive full live-path collision rescan; "
+                        + "any hooked block or metadata mutation forces the existing validation gate. Requires restart."
+        );
+        pathRevisionTracking.setRequiresMcRestart(true);
+        asyncOptimizationPathRevisionTrackingEnabled = pathRevisionTracking.getBoolean(true);
 
         Property threadedPathfinding = config.get(
                 SERVERSIDE_OPTIMIZATIONS_CATEGORY,
@@ -13341,8 +14784,8 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 524288,
                 4096,
                 8388608,
-                "Global server-thread budget for copying collision blocks into path snapshots each tick. "
-                        + "This bounds snapshot spikes while leaving the worker A* searches asynchronous."
+                "Legacy path-only snapshot budget retained for existing config files. "
+                        + "AsyncOptimizationMaxSnapshotUnitsPerTick is now the shared budget for every planner."
         );
         multithreadedMobPathfindingMaxSnapshotMillisecondsPerTick = config.getInt(
                 "MultithreadedMobPathfindingMaxSnapshotMillisecondsPerTick",
@@ -13350,8 +14793,8 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 2,
                 1,
                 20,
-                "Server-thread wall-time budget for copying path collision snapshots each tick. "
-                        + "When exhausted, new snapshots wait for the next tick while worker searches continue."
+                "Legacy path-only snapshot wall-time budget retained for existing config files. "
+                        + "Snapshot admission now uses the shared weighted coordinator budget."
         );
         multithreadedMobPathfindingMaxVisitedNodes = config.getInt(
                 "MultithreadedMobPathfindingMaxVisitedNodes",
@@ -13459,6 +14902,15 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 16,
                 "Per-dimension Invasion mob-density snapshot budget."
         );
+        multithreadedInvasionDensityPlanningMaxMobs = config.getInt(
+                "MultithreadedInvasionDensityPlanningMaxMobs",
+                SERVERSIDE_OPTIMIZATIONS_CATEGORY,
+                2048,
+                64,
+                16384,
+                "Maximum Invasion mob coordinates copied into one immutable density snapshot. "
+                        + "This bounds allocation during pathological invasions."
+        );
 
         Property mobTargetSelection = config.get(
                 SERVERSIDE_OPTIMIZATIONS_CATEGORY,
@@ -13485,6 +14937,14 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 1,
                 128,
                 "Per-dimension nearest-target snapshot budget. Keeps one busy dimension from starving others."
+        );
+        multithreadedMobTargetSelectionMaxCandidates = config.getInt(
+                "MultithreadedMobTargetSelectionMaxCandidates",
+                SERVERSIDE_OPTIMIZATIONS_CATEGORY,
+                256,
+                16,
+                4096,
+                "Maximum nearest-target candidates copied into one immutable snapshot. The nearest candidates are retained."
         );
 
         Property persistentChunkCache = config.get(
@@ -13517,6 +14977,16 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
         fastUuidConstructors.setRequiresMcRestart(true);
         fastUuidConstructorsEnabled = fastUuidConstructors.getBoolean(true);
 
+        Property fastUuidStringFormatting = config.get(
+                SERVERSIDE_OPTIMIZATIONS_CATEGORY,
+                "EnableFastUuidStringFormatting",
+                true,
+                "Use allocation-reduced canonical UUID formatting for hot optional-mod paths such as Ars Magica 2. "
+                        + "UUID contents and String map/NBT/network formats remain unchanged. Requires restart."
+        );
+        fastUuidStringFormatting.setRequiresMcRestart(true);
+        fastUuidStringFormattingEnabled = fastUuidStringFormatting.getBoolean(true);
+
         Property fastMathApproximations = config.get(
                 SERVERSIDE_OPTIMIZATIONS_CATEGORY,
                 "EnableFastMathApproximations",
@@ -13545,6 +15015,15 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 "Maximum accumulated catch-up budget after vanilla detects a multi-second stall. 50 runs one tick at a time; "
                         + "larger values recover more simulation time but create larger CPU bursts. Requires restart."
         );
+        Property isModLoadedCachingTransformer = config.get(
+                SERVERSIDE_OPTIMIZATIONS_CATEGORY,
+                "EnableIsModLoadedCachingTransformer",
+                false,
+                "Rewrite literal Loader.isModLoaded calls from every mod to RiftFlux's post-load cache. "
+                        + "Calls with dynamic mod IDs remain unchanged. Runtime mod disabling clears the cache. Requires restart."
+        );
+        isModLoadedCachingTransformer.setRequiresMcRestart(true);
+        enableIsModLoadedCachingTransformer = isModLoadedCachingTransformer.getBoolean(false);
     }
 
     /** Registers every integrated Invasion setting in riftflux.cfg, even when the module is disabled. */
@@ -13702,7 +15181,6 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
         invasionSmallRemnantDropBlacklist = config.getStringList(
                 "small-remnant-drop-blacklist", category, new String[0],
                 "Invasion mobs forbidden from dropping Small Remnants. Blacklist takes precedence over whitelist. Natural night variants are controlled separately.");
-        config.get(category, "update-messages-enabled", false, "Unused legacy update-notification switch retained as an Invasion setting.");
         config.get(category, "enable-log-file", false, "Write Invasion diagnostic messages to logs/invasion_log.log.");
         config.get(category, "mobs-drop-small-remnants", true, "Allow Invasion mobs to drop Small Remnants.");
         config.get(category, "destructed-blocks-drop", true, "Allow blocks destroyed by Invasion mobs to drop items.");
@@ -13893,6 +15371,7 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
         config.get(category, "AllowFlowersOnAllGraves", true, "Allow supported vanilla and modded flowers to be placed or generated on every gravestone type, including horizontal, statue, and sword graves.");
         config.get(category, "RenderGravesFlowers", true, "Enable grave flower rendering. Disable to improve rendering performance.");
         config.get(category, "RandomizeEnchantedGravestoneGlintColors", true, "Give each newly generated enchanted gravestone one random glint colour instead of the default purple. Existing gravestones and gravestones with an explicitly selected Glint Rune colour are unchanged.");
+        config.get(category, "CraftedCandlesTurnGreenAtNight", false, "When enabled, candles made by crafting use the same green flame at night as structure candles. When disabled (default), crafted candles always use an orange flame until Magic Powder is used on them. Structure candles remain night-green.");
         config.get(category, "VanillaRendererForSwordsGraves", true, "Controls sword gravestone rendering mode. The vanilla renderer uses considerably more resources.");
         config.get(category, "SavedItemsCount", 40, "Amount of inventory slots stored in a grave when a player dies. Valid range: 0-40; 40 stores all standard inventory slots.");
         config.get(category, "SpawnRate", 1000, "Amount of ticks between mob spawn attempts by graves. Must be greater than 600.");
@@ -14246,6 +15725,59 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
             unique.add(entry);
         }
         return unique.toArray(new String[unique.size()]);
+    }
+
+    private static String[] sanitizeCelestialEventNameList(String[] values, int textureCount, String fallbackPrefix) {
+        if (textureCount <= 0) {
+            return new String[0];
+        }
+        String[] sanitized = new String[textureCount];
+        Set<String> used = new HashSet<String>();
+        for (int i = 0; i < textureCount; i++) {
+            String name = values != null && i < values.length && values[i] != null
+                    ? values[i].trim()
+                    : "";
+            if (!isValidCelestialEventName(name)) {
+                name = fallbackPrefix + i;
+            }
+
+            String uniqueKey = name.toLowerCase(Locale.ROOT);
+            if (!used.add(uniqueKey)) {
+                name = fallbackPrefix + i;
+                uniqueKey = name.toLowerCase(Locale.ROOT);
+                int suffix = 2;
+                while (!used.add(uniqueKey)) {
+                    name = fallbackPrefix + i + "_" + suffix++;
+                    uniqueKey = name.toLowerCase(Locale.ROOT);
+                }
+            }
+            sanitized[i] = name;
+        }
+        return sanitized;
+    }
+
+    private static int celestialEventTextureCount(String[] textures, String legacyTexture) {
+        if (textures != null && textures.length > 0) {
+            return textures.length;
+        }
+        return legacyTexture == null || legacyTexture.trim().isEmpty() ? 0 : 1;
+    }
+
+    private static boolean isValidCelestialEventName(String name) {
+        if (name == null || name.isEmpty()) {
+            return false;
+        }
+        for (int i = 0; i < name.length(); i++) {
+            char character = name.charAt(i);
+            if ((character < 'a' || character > 'z')
+                    && (character < 'A' || character > 'Z')
+                    && (character < '0' || character > '9')
+                    && character != '_'
+                    && character != '-') {
+                return false;
+            }
+        }
+        return true;
     }
 
     private static String[] sanitizeSimpleStringList(String[] values) {
@@ -14823,7 +16355,7 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
             return;
         }
         config.get("chatbubbles", key, defaultValue, comment).set(Boolean.toString(value));
-        config.save();
+        saveConfig();
     }
 
     private static void saveChatBubblesInt(String key, int defaultValue, int value, String comment) {
@@ -14831,7 +16363,7 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
             return;
         }
         config.get("chatbubbles", key, defaultValue, comment).set(Integer.toString(value));
-        config.save();
+        saveConfig();
     }
 
     private static void saveChatBubblesFloat(String key, float defaultValue, float value, String comment) {
@@ -14839,7 +16371,7 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
             return;
         }
         config.get("chatbubbles", key, defaultValue, comment).set(Float.toString(value));
-        config.save();
+        saveConfig();
     }
 
     private static void saveChatBubblesString(String key, String defaultValue, String value, String comment) {
@@ -14847,7 +16379,7 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
             return;
         }
         config.get("chatbubbles", key, defaultValue, comment).set(value);
-        config.save();
+        saveConfig();
     }
 
     // parse the string of IDs into a set
@@ -14924,36 +16456,276 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 comment + " Vanilla/Forge supports IDs 0-255; IDs above 255 require EndlessIDs or an equivalent ID-extension mod. EndlessIDs supports IDs 0-65535.");
     }
 
-    private static double[] getTerraArtsRarityThresholds() {
-        double[] defaults = {0.5D, 0.2D, 0.1D, 0.03D};
-        double[] configured = config.get(
+    private static boolean[][] getTerraArtsChestLockCompatibility() {
+        String[] configured = config.getStringList(
+                "ChestLockCompatibility",
                 TERRA_ARTS_WORLD_CATEGORY,
+                DEFAULT_TERRA_ARTS_CHEST_LOCK_COMPATIBILITY,
+                "Which lock/key tiers may be assigned to each visual chest variant when chests generate naturally. "
+                        + "Format: chest|lock[,lock...]. Chest and lock names are wooden/iron, gold, diamond, gemstone/gem, or darkness; numeric tiers 0-4 are also accepted. "
+                        + "Example: gemstone|diamond,gemstone,darkness. Missing or invalid rows use their defaults. "
+                        + "This affects natural generation only; it does not change manually placed chests. Requires restart."
+        );
+        boolean[][] defaults = parseTerraArtsChestLockCompatibility(DEFAULT_TERRA_ARTS_CHEST_LOCK_COMPATIBILITY);
+        boolean[][] result = new boolean[5][5];
+        boolean[] configuredRows = new boolean[5];
+        if (configured != null) {
+            for (String rawEntry : configured) {
+                if (rawEntry == null) {
+                    continue;
+                }
+                String entry = rawEntry.trim();
+                int separator = entry.indexOf('|');
+                if (separator <= 0 || separator >= entry.length() - 1) {
+                    continue;
+                }
+                int chestTier = parseTerraArtsTier(entry.substring(0, separator));
+                if (chestTier < 0) {
+                    continue;
+                }
+                boolean[] row = new boolean[5];
+                String[] lockTokens = entry.substring(separator + 1).split(",");
+                for (String lockToken : lockTokens) {
+                    int lockTier = parseTerraArtsTier(lockToken);
+                    if (lockTier >= 0) {
+                        row[lockTier] = true;
+                    }
+                }
+                boolean hasAllowedTier = false;
+                for (boolean allowed : row) {
+                    if (allowed) {
+                        hasAllowedTier = true;
+                        break;
+                    }
+                }
+                if (!hasAllowedTier) {
+                    continue;
+                }
+                result[chestTier] = row;
+                configuredRows[chestTier] = true;
+            }
+        }
+        for (int chestTier = 0; chestTier < result.length; chestTier++) {
+            if (!configuredRows[chestTier]) {
+                result[chestTier] = defaults[chestTier].clone();
+            }
+        }
+        return result;
+    }
+
+    private static boolean[][] parseTerraArtsChestLockCompatibility(String[] entries) {
+        boolean[][] result = new boolean[5][5];
+        if (entries == null) {
+            return result;
+        }
+        for (String rawEntry : entries) {
+            if (rawEntry == null) {
+                continue;
+            }
+            String entry = rawEntry.trim();
+            int separator = entry.indexOf('|');
+            if (separator <= 0 || separator >= entry.length() - 1) {
+                continue;
+            }
+            int chestTier = parseTerraArtsTier(entry.substring(0, separator));
+            if (chestTier < 0) {
+                continue;
+            }
+            for (String lockToken : entry.substring(separator + 1).split(",")) {
+                int lockTier = parseTerraArtsTier(lockToken);
+                if (lockTier >= 0) {
+                    result[chestTier][lockTier] = true;
+                }
+            }
+        }
+        return result;
+    }
+
+    private static int parseTerraArtsTier(String rawTier) {
+        if (rawTier == null) {
+            return -1;
+        }
+        String value = rawTier.trim().toLowerCase(Locale.ROOT);
+        if ("iron".equals(value) || "wood".equals(value) || "wooden".equals(value)) {
+            return 0;
+        }
+        if ("gold".equals(value)) {
+            return 1;
+        }
+        if ("diamond".equals(value)) {
+            return 2;
+        }
+        if ("gem".equals(value) || "gemstone".equals(value)) {
+            return 3;
+        }
+        if ("darkness".equals(value)) {
+            return 4;
+        }
+        try {
+            int numeric = Integer.parseInt(value);
+            return numeric >= 0 && numeric <= 4 ? numeric : -1;
+        } catch (NumberFormatException ignored) {
+            return -1;
+        }
+    }
+
+    private static double[] getTerraArtsRarityWeights() {
+        return getTerraArtsChestWeights(
                 "ChestRarityThresholds",
+                "Per-tier weighted percentage for the lock and loot tier of naturally generated chests, in iron, gold, diamond, gemstone, darkness order. "
+                        + "Use five non-negative values; they are normalized by their total, so 50,30,10,7,3 gives 50%, 30%, 10%, 7%, and 3%. "
+                        + "Values do not need to add to exactly 100. This controls the required key and loot tier, not the chest's visual variant."
+        );
+    }
+
+    private static int[] getTerraArtsChestRows() {
+        int[] defaults = {1, 2, 3, 4, 5};
+        Property property = config.get(
+                TERRA_ARTS_WORLD_CATEGORY,
+                "ChestRows",
                 defaults,
-                "Descending thresholds for iron, gold, diamond, gem, and darkness chest selection. Exactly four values."
-        ).getDoubleList();
+                "Number of 9-slot inventory rows by TerraArts/TerraMine chest tier, in wooden, gold, diamond, gemstone, darkness order. "
+                        + "Use five values from 1 to 54. Default: 1,2,3,4,5 rows. Requires restart."
+        );
+        int[] configured = property.getIntList();
         if (configured.length != defaults.length) {
+            property.set(defaults);
             return defaults;
         }
-        double previous = 1.0D;
-        for (int i = 0; i < configured.length; i++) {
-            if (configured[i] < 0.0D || configured[i] > previous) {
+        for (int rows : configured) {
+            if (rows < 1 || rows > 54) {
+                property.set(defaults);
                 return defaults;
             }
-            previous = configured[i];
         }
         return configured;
     }
 
-    private static int[] sanitizeTerraArtsChestSlots(int[] configured) {
-        IntOpenHashSet seen = new IntOpenHashSet();
-        IntArrayList slots = new IntArrayList();
-        if (configured != null) {
-            for (int slot : configured) {
-                if (slot >= 0 && slot < 18 && seen.add(slot)) slots.add(slot);
+    private static int[] getTerraArtsKeyMaxStackSizes() {
+        int[] defaults = DEFAULT_TERRA_ARTS_KEY_MAX_STACK_SIZES.clone();
+        Property property = config.get(
+                TERRA_ARTS_CATEGORY,
+                "KeyMaxStackSizes",
+                defaults,
+                "Maximum stack size for TerraArts keys in iron, gold, diamond, gemstone, darkness order. Use five values from 1 to 64. Default: 1,1,1,1,1."
+        );
+        int[] configured = property.getIntList();
+        if (configured.length != defaults.length) {
+            property.set(defaults);
+            return defaults;
+        }
+        for (int value : configured) {
+            if (value < 1 || value > 64) {
+                property.set(defaults);
+                return defaults;
             }
         }
-        return slots.toIntArray();
+        return configured;
+    }
+
+    public static int getTerraArtsKeyMaxStackSize(int metadata) {
+        int[] limits = terraArtsKeyMaxStackSizes;
+        if (limits == null || limits.length == 0) {
+            return 1;
+        }
+        int index = metadata < 0 || metadata >= limits.length ? 0 : metadata;
+        int limit = limits[index];
+        return limit < 1 ? 1 : Math.min(limit, 64);
+    }
+
+    public static int getTerraArtsKeyMaxStackSize() {
+        int[] limits = terraArtsKeyMaxStackSizes;
+        if (limits == null || limits.length == 0) {
+            return 1;
+        }
+        int maximum = 1;
+        for (int limit : limits) {
+            if (limit > maximum) {
+                maximum = limit;
+            }
+        }
+        return Math.min(maximum, 64);
+    }
+
+    public static int getPotionMaxStackSize() {
+        return potionMaxStackSize < 1 ? 1 : Math.min(potionMaxStackSize, 64);
+    }
+
+    public static int getTntMaxStackSize() {
+        return tntMaxStackSize < 1 ? 1 : Math.min(tntMaxStackSize, 64);
+    }
+
+    public static int getEyeOfEnderMaxStackSize() {
+        return eyeOfEnderMaxStackSize < 1 ? 1 : Math.min(eyeOfEnderMaxStackSize, 64);
+    }
+
+    private static double[] getTerraArtsNaturalSpawnWeights() {
+        return getTerraArtsChestWeights(
+                "ChestNaturalSpawnWeights",
+                "Per-tier weighted percentage for the visual chest variant of naturally generated chests, in wooden, gold, diamond, gemstone, darkness order. "
+                        + "Use five non-negative values; they are normalized by their total, so 66,33,11,3.3,1.1 gives the default visual weighting. "
+                        + "Values do not need to add to exactly 100. This is independent from ChestRarityThresholds, which controls lock and loot tiers.",
+                new double[]{66.0D, 33.0D, 11.0D, 3.3D, 1.1D}
+        );
+    }
+
+    private static double[] getTerraArtsChestWeights(String propertyName, String comment) {
+        return getTerraArtsChestWeights(
+                propertyName,
+                comment,
+                new double[]{50.0D, 30.0D, 10.0D, 7.0D, 3.0D}
+        );
+    }
+
+    private static double[] getTerraArtsChestWeights(
+            String propertyName,
+            String comment,
+            double[] defaults
+    ) {
+        Property property = config.get(
+                TERRA_ARTS_WORLD_CATEGORY,
+                propertyName,
+                defaults,
+                comment
+        );
+        double[] configured = property.getDoubleList();
+        if (configured.length != defaults.length) {
+            property.set(defaults);
+            return normalizeTerraArtsChestWeights(defaults);
+        }
+        double total = 0.0D;
+        for (double weight : configured) {
+            if (Double.isNaN(weight) || Double.isInfinite(weight) || weight < 0.0D) {
+                property.set(defaults);
+                return normalizeTerraArtsChestWeights(defaults);
+            }
+            total += weight;
+        }
+        if (total <= 0.0D || Double.isInfinite(total)) {
+            property.set(defaults);
+            return normalizeTerraArtsChestWeights(defaults);
+        }
+        // Store normalized weights so the generator can select a tier with a
+        // single [0,1) roll, while the config remains percentage-oriented.
+        for (int i = 0; i < configured.length; i++) {
+            configured[i] /= total;
+        }
+        return configured;
+    }
+
+    private static double[] normalizeTerraArtsChestWeights(double[] values) {
+        double[] normalized = values.clone();
+        double total = 0.0D;
+        for (double value : normalized) {
+            total += value;
+        }
+        if (total <= 0.0D || Double.isInfinite(total) || Double.isNaN(total)) {
+            return new double[]{0.5D, 0.3D, 0.1D, 0.07D, 0.03D};
+        }
+        for (int i = 0; i < normalized.length; i++) {
+            normalized[i] /= total;
+        }
+        return normalized;
     }
 
     private static boolean getChromatiCraftNetherStructureEnabled(String structureName, boolean defaultValue) {
@@ -15088,6 +16860,15 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
         return celestialFogChanceEventDimensionWhitelist == null
                 || celestialFogChanceEventDimensionWhitelist.length == 0
                 || containsInt(celestialFogChanceEventDimensionWhitelist, dimensionId);
+    }
+
+    public static boolean isHostileMobSpawnGracePeriodDimensionAllowed(int dimensionId) {
+        if (containsInt(hostileMobSpawnGracePeriodDimensionBlacklist, dimensionId)) {
+            return false;
+        }
+        return hostileMobSpawnGracePeriodDimensionWhitelist == null
+                || hostileMobSpawnGracePeriodDimensionWhitelist.length == 0
+                || containsInt(hostileMobSpawnGracePeriodDimensionWhitelist, dimensionId);
     }
 
     private static boolean containsInt(int[] values, int needle) {

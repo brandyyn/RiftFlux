@@ -20,4 +20,10 @@ public class BlockVoidFlux extends Block {
     public int getLightValue() {
         return ModConfig.voidFluxLightLevel;
     }
+
+    /** Match obsidian: pistons cannot move Void Flux or move through it. */
+    @Override
+    public int getMobilityFlag() {
+        return 2;
+    }
 }

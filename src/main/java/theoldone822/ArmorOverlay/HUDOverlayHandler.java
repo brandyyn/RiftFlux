@@ -65,8 +65,9 @@ public class HUDOverlayHandler {
         ScaledResolution scale = event.resolution != null ? event.resolution : new ScaledResolution(mc, mc.displayWidth, mc.displayHeight);
         int left = scale.getScaledWidth() / 2 - 91;
         int top = HUDOverlayHandler.getArmorOverlayTop(scale, player);
-        int stats = !Loader.isModLoaded((String)"ArmorDamageRecalc") ? ForgeHooks.getTotalArmorValue(player) : (int)Math.floor(ExtendedHandler.getExtendedArmorValue((EntityLivingBase)player));
-        if (ArmorOverlay.overlayLevels == 3 && ArmorOverlay.armorPices == 2 && !Loader.isModLoaded((String)"ArmorDamageRecalc")) {
+        boolean armorDamageRecalcLoaded = com.voidsrift.riftflux.util.ModPresence.isLoaded("ArmorDamageRecalc");
+        int stats = !armorDamageRecalcLoaded ? ForgeHooks.getTotalArmorValue(player) : (int)Math.floor(ExtendedHandler.getExtendedArmorValue((EntityLivingBase)player));
+        if (ArmorOverlay.overlayLevels == 3 && ArmorOverlay.armorPices == 2 && !armorDamageRecalcLoaded) {
             HUDOverlayHandler.drawAromrOverlay(stats, mc, left, top);
         } else {
             if (ArmorOverlay.armorPices == 4) {

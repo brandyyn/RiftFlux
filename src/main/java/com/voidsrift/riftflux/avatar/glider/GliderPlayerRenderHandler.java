@@ -2,21 +2,27 @@ package com.voidsrift.riftflux.avatar.glider;
 
 import cpw.mods.fml.common.network.FMLNetworkEvent;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
+import cpw.mods.fml.common.eventhandler.EventPriority;
+import it.unimi.dsi.fastutil.objects.Reference2ObjectOpenHashMap;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraftforge.client.event.RenderPlayerEvent;
 import net.minecraftforge.event.world.WorldEvent;
 import org.lwjgl.opengl.GL11;
 
-import java.util.Collections;
-import java.util.Map;
-import java.util.WeakHashMap;
-
 public class GliderPlayerRenderHandler {
-    private final Map<EntityPlayer, LimbSwingState> limbSwingBackup =
-            Collections.synchronizedMap(new WeakHashMap<EntityPlayer, LimbSwingState>());
+    // RenderPlayerEvent.Pre/Post and the cleanup events all run on the client thread.
+    // Keep identity semantics, but avoid taking a monitor on every rendered player.
+    private final Reference2ObjectOpenHashMap<EntityPlayer, LimbSwingState> limbSwingBackup =
+            new Reference2ObjectOpenHashMap<EntityPlayer, LimbSwingState>();
 
-    @SubscribeEvent
+    @SubscribeEvent(priority = EventPriority.LOWEST)
     public void onRenderPlayerPre(RenderPlayerEvent.Pre event) {
+        // A later cancellation would skip RenderPlayerEvent.Post and strand
+        // the matrix pushed below. Run last and decline already-cancelled
+        // renders so the push/pop pair remains one render transaction.
+        if (event.isCanceled()) {
+            return;
+        }
         EntityPlayer player = event.entityPlayer;
         boolean holdingGlider = GliderItemHelper.isHoldingGlider(player);
         if (!holdingGlider) {

@@ -1,12 +1,14 @@
 package com.voidsrift.riftflux.bookpile;
 
 import com.voidsrift.riftflux.ModConfig;
+import com.voidsrift.riftflux.optimization.ItemDropSpreadController;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import java.util.Random;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockContainer;
 import net.minecraft.block.material.Material;
+import net.minecraft.client.particle.EffectRenderer;
 import net.minecraft.client.renderer.texture.IIconRegister;
 import net.minecraft.entity.item.EntityItem;
 import net.minecraft.entity.player.EntityPlayer;
@@ -26,7 +28,9 @@ public final class BlockBookPile extends BlockContainer {
     public BlockBookPile() {
         super(Material.cloth);
         this.setBlockName("riftflux.book_pile");
-        this.setHardness(0.1F);
+        // A pile should take a moment to break rather than disappearing on a
+        // near-instant hand tap, while remaining softer than ordinary blocks.
+        this.setHardness(0.3F);
         this.setStepSound(Block.soundTypeCloth);
         this.setCreativeTab(null);
     }
@@ -50,7 +54,8 @@ public final class BlockBookPile extends BlockContainer {
     }
 
     private boolean hasSolidFloor(World world, int x, int y, int z) {
-        return World.doesBlockHaveSolidTopSurface(world, x, y - 1, z);
+        return BookPilePlacement.isChestBlock(world, x, y - 1, z)
+                || World.doesBlockHaveSolidTopSurface(world, x, y - 1, z);
     }
 
     @Override
@@ -71,18 +76,45 @@ public final class BlockBookPile extends BlockContainer {
         }
         TileEntityBookPile pile = (TileEntityBookPile)tile;
         ItemStack held = player.getCurrentEquippedItem();
-        if (held != null) {
-            return false;
+        if (held != null && player.isSneaking() && BookPilePlacement.isPlaceableBook(held)) {
+            // Handle stacking at the block boundary as well as through the
+            // item-use/event hooks.  Block activation is the authoritative
+            // path for an already placed pile, so this remains reliable when
+            // another block or item consumes the interaction event first.
+            return BookPilePlacement.tryPlaceOrStack(held, player, world, x, y, z, side);
         }
         if (!world.isRemote) {
+            int previousCount = pile.getBookCount();
             ItemStack removed = pile.removeTopBook();
             if (removed != null) {
-                player.inventory.setInventorySlotContents(player.inventory.currentItem, removed);
+                EntityItem drop = new EntityItem(
+                        world,
+                        x + 0.5D,
+                        y + 0.25D + 0.125D * previousCount,
+                        z + 0.5D,
+                        removed.copy()
+                );
+                drop.motionX = 0.0D;
+                drop.motionY = 0.0D;
+                drop.motionZ = 0.0D;
+                drop.delayBeforeCanPickup = 0;
+                world.spawnEntityInWorld(drop);
+
+                if (ModConfig.bookPileInstantPickup) {
+                    drop.onCollideWithPlayer(player);
+                }
+                if (pile.getBookCount() == 0) {
+                    world.setBlockToAir(x, y, z);
+                }
+                world.playSoundEffect(
+                        x + 0.5D,
+                        y + 0.5D,
+                        z + 0.5D,
+                        "random.pop",
+                        0.3F,
+                        1.2F
+                );
             }
-            if (pile.getBookCount() == 0) {
-                world.setBlockToAir(x, y, z);
-            }
-            world.playSoundEffect(x + 0.5D, y + 0.5D, z + 0.5D, "random.pop", 0.3F, 1.2F);
         }
         return true;
     }
@@ -106,6 +138,7 @@ public final class BlockBookPile extends BlockContainer {
     private static void spawnBook(World world, int x, int y, int z, ItemStack stack) {
         EntityItem entity = new EntityItem(world, x + 0.5D, y + 0.25D, z + 0.5D, stack.copy());
         entity.delayBeforeCanPickup = 10;
+        ItemDropSpreadController.applyBlockDropMotion(entity);
         world.spawnEntityInWorld(entity);
     }
 
@@ -177,6 +210,28 @@ public final class BlockBookPile extends BlockContainer {
     @Override
     public int quantityDropped(Random random) {
         return 0;
+    }
+
+    /** Suppress vanilla's destroy particles; the pile's books are rendered by its tile entity. */
+    @Override
+    @SideOnly(Side.CLIENT)
+    public boolean addDestroyEffects(
+            World world,
+            int x,
+            int y,
+            int z,
+            int metadata,
+            EffectRenderer effectRenderer
+    ) {
+        // The pile is rendered by its tile entity and has no block-dust texture.
+        return true;
+    }
+
+    @Override
+    @SideOnly(Side.CLIENT)
+    public boolean addHitEffects(World world, MovingObjectPosition target, EffectRenderer effectRenderer) {
+        // Suppress vanilla's fallback to the pile's placeholder block sprite.
+        return true;
     }
 
     @Override

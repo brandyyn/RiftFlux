@@ -9,22 +9,23 @@ import net.minecraft.entity.boss.BossStatus;
 import net.minecraft.entity.boss.IBossDisplayData;
 import net.minecraft.util.MathHelper;
 import net.minecraft.util.ResourceLocation;
+import cpw.mods.fml.common.network.FMLNetworkEvent;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.common.gameevent.TickEvent;
+import it.unimi.dsi.fastutil.objects.Reference2ObjectOpenHashMap;
+import net.minecraftforge.event.world.WorldEvent;
 
 import java.util.List;
-
-import java.util.Collections;
-import java.util.Map;
-import java.util.WeakHashMap;
 
 public class RenderEyeOfCthulhu extends RenderLiving {
     private static final ResourceLocation EYE_TEXTURE = new ResourceLocation("riftflux:textures/entities/eye_of_cthulhu.png");
     private static final String WDMLA_ENTITY_DRAWABLE = "com.gtnewhorizons.wdmla.impl.ui.drawable.EntityDrawable";
     private static final String WDMLA_GUI_DRAW = "com.gtnewhorizons.wdmla.overlay.GuiDraw";
     private static final String WAILA_GUI_DRAW = "mcp.mobius.waila.overlay.GuiDraw";
-    private static final Map<EntityLivingBase, YawSmoothingState> SMOOTH_YAWS =
-            Collections.synchronizedMap(new WeakHashMap<EntityLivingBase, YawSmoothingState>());
+    // Rendering and the client tick both run on the client thread. Explicit world cleanup
+    // gives us the same lifetime boundary as the old weak map without a monitor per lookup.
+    private static final Reference2ObjectOpenHashMap<EntityLivingBase, YawSmoothingState> SMOOTH_YAWS =
+            new Reference2ObjectOpenHashMap<EntityLivingBase, YawSmoothingState>();
 
     public RenderEyeOfCthulhu(ModelBase model, float shadowSize) {
         super(model, shadowSize);
@@ -96,6 +97,18 @@ public class RenderEyeOfCthulhu extends RenderLiving {
                 updateYawForTick((EntityLivingBase) entity);
             }
         }
+    }
+
+    @SubscribeEvent
+    public void onWorldUnload(WorldEvent.Unload event) {
+        if (event != null && event.world != null && event.world.isRemote) {
+            SMOOTH_YAWS.clear();
+        }
+    }
+
+    @SubscribeEvent
+    public void onClientDisconnect(FMLNetworkEvent.ClientDisconnectionFromServerEvent event) {
+        SMOOTH_YAWS.clear();
     }
 
     private static float resolveFacingYaw(EntityLivingBase living, float fallbackYaw) {

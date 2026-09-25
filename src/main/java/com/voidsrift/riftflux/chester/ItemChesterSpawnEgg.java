@@ -12,10 +12,14 @@ import net.minecraft.world.World;
 import net.minecraftforge.common.util.ForgeDirection;
 
 public class ItemChesterSpawnEgg extends Item {
-    private static final int PRIMARY_COLOR = 0x164BF0;
-    private static final int SECONDARY_COLOR = 0xC4A000;
+    private final int chesterType;
+    private final int primaryColor;
+    private final int secondaryColor;
 
-    public ItemChesterSpawnEgg() {
+    public ItemChesterSpawnEgg(int chesterType, int primaryColor, int secondaryColor) {
+        this.chesterType = chesterType;
+        this.primaryColor = primaryColor;
+        this.secondaryColor = secondaryColor;
         setHasSubtypes(false);
         setMaxStackSize(64);
         setCreativeTab(CreativeTabs.tabMisc);
@@ -42,6 +46,7 @@ public class ItemChesterSpawnEgg extends Item {
 
         ForgeDirection direction = ForgeDirection.getOrientation(side);
         EntityChester chester = new EntityChester(world);
+        chester.setChesterType(chesterType);
         chester.setLocationAndAngles(
                 x + direction.offsetX + 0.5D,
                 y + direction.offsetY + 0.2D,
@@ -80,6 +85,6 @@ public class ItemChesterSpawnEgg extends Item {
     @Override
     @SideOnly(Side.CLIENT)
     public int getColorFromItemStack(ItemStack stack, int pass) {
-        return pass == 0 ? PRIMARY_COLOR : SECONDARY_COLOR;
+        return pass == 0 ? primaryColor : secondaryColor;
     }
 }

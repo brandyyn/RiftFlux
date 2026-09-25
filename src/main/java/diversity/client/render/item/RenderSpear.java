@@ -52,7 +52,8 @@ implements IItemRenderer {
         TextureManager texturemanager = Minecraft.getMinecraft().getTextureManager();
         IIcon iicon = entityLivingBase.getItemIcon(item, 0);
         if (iicon == null) {
-            GL11.glPopMatrix();
+            // Forge owns the surrounding equipped-item matrix. This renderer
+            // never pushes one, so popping here underflows the caller's stack.
             return;
         }
         TextureUtil.func_152777_a((boolean)false, (boolean)false, (float)1.0f);

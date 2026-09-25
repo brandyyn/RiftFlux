@@ -26,6 +26,7 @@ public final class PetKnockdownDizzyStarRenderer {
     private static final double MAX_DISTANCE = 64.0D;
     private static final int FULL_BRIGHT = 0xF000F0;
     private static boolean bootstrapped;
+    private static int previewRenderDepth;
 
     private PetKnockdownDizzyStarRenderer() {
     }
@@ -38,9 +39,23 @@ public final class PetKnockdownDizzyStarRenderer {
         MinecraftForge.EVENT_BUS.register(INSTANCE);
     }
 
+    /** Suppresses world-space star rendering while a GUI model is being drawn. */
+    public static void beginPreviewRender() {
+        ++previewRenderDepth;
+    }
+
+    /** Ends the matching GUI preview render scope. */
+    public static void endPreviewRender() {
+        if (previewRenderDepth > 0) {
+            --previewRenderDepth;
+        }
+    }
+
     @SubscribeEvent
     public void onRenderLivingPost(RenderLivingEvent.Post event) {
-        if (!ModConfig.showPetKnockdownDizzyStars || !(event.entity instanceof EntityLivingBase)) {
+        if (previewRenderDepth > 0
+                || !ModConfig.showPetKnockdownDizzyStars
+                || !(event.entity instanceof EntityLivingBase)) {
             return;
         }
 
@@ -80,18 +95,21 @@ public final class PetKnockdownDizzyStarRenderer {
         float starSize = Math.max(0.24F, Math.min(0.45F, entity.width * 0.28F));
 
         int previousActiveTexture = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
+        int previousClientActiveTexture = GL11.glGetInteger(GL13.GL_CLIENT_ACTIVE_TEXTURE);
+        int previousMatrixMode = GL11.glGetInteger(GL11.GL_MATRIX_MODE);
         float previousBrightnessX = OpenGlHelper.lastBrightnessX;
         float previousBrightnessY = OpenGlHelper.lastBrightnessY;
         GlTextureStateCompat.activate(OpenGlHelper.defaultTexUnit);
-        mc.getTextureManager().bindTexture(STAR_TEXTURE);
-        OpenGlHelper.setLightmapTextureCoords(
-                OpenGlHelper.lightmapTexUnit,
-                FULL_BRIGHT % 65536,
-                FULL_BRIGHT / 65536
-        );
-
+        int previousTexture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
         GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
+        GL11.glMatrixMode(GL11.GL_MODELVIEW);
         try {
+            mc.getTextureManager().bindTexture(STAR_TEXTURE);
+            OpenGlHelper.setLightmapTextureCoords(
+                    OpenGlHelper.lightmapTexUnit,
+                    FULL_BRIGHT % 65536,
+                    FULL_BRIGHT / 65536
+            );
             GL11.glDisable(GL11.GL_LIGHTING);
             GL11.glEnable(GL11.GL_TEXTURE_2D);
             GL11.glEnable(GL11.GL_BLEND);
@@ -126,7 +144,11 @@ public final class PetKnockdownDizzyStarRenderer {
                     previousBrightnessX,
                     previousBrightnessY
             );
+            GlTextureStateCompat.activate(OpenGlHelper.defaultTexUnit);
+            GlTextureStateCompat.restore(previousTexture);
             GlTextureStateCompat.activate(previousActiveTexture);
+            GlTextureStateCompat.activateClient(previousClientActiveTexture);
+            GL11.glMatrixMode(previousMatrixMode);
         }
     }
 

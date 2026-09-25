@@ -1,11 +1,12 @@
 package com.voidsrift.riftflux.mixin.early;
 
 import com.voidsrift.riftflux.ModConfig;
+import com.voidsrift.riftflux.combat.BowCenteringHelper;
+import com.voidsrift.riftflux.combat.CenteredArrowState;
 import com.voidsrift.riftflux.combat.volley.VolleyArrow;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.projectile.EntityArrow;
-import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.world.World;
 import org.spongepowered.asm.mixin.Mixin;
@@ -16,12 +17,20 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
-import zairus.worldexplorer.archery.items.LongBow;
 
 @Mixin(EntityArrow.class)
-public class MixinEntityArrow_NoRandomSpread implements VolleyArrow {
+public class MixinEntityArrow_NoRandomSpread implements VolleyArrow, CenteredArrowState {
     @Unique
     private boolean riftFlux$volleyArrow;
+
+    @Unique
+    private boolean riftFlux$centeredAtSpawn;
+
+    @Unique
+    private boolean riftFlux$centeredByConfig;
+
+    @Unique
+    private double riftFlux$centeredRenderDistance;
 
     @Shadow
     private int ticksInAir;
@@ -39,22 +48,67 @@ public class MixinEntityArrow_NoRandomSpread implements VolleyArrow {
         return ModConfig.vanillaArrowInaccuracy;
     }
 
+    /**
+     * Battlegear's bow subclasses and quiver implementations do not all use
+     * the vanilla three-argument constructor signature.  All of them set the
+     * shooter before calling setThrowableHeading, so that method is the shared
+     * point where the final projectile origin can be corrected without
+     * depending on a particular bow entry point or constructor overload.
+     */
     @Inject(
-            method = "<init>(Lnet/minecraft/world/World;Lnet/minecraft/entity/EntityLivingBase;F)V",
-            at = @At("RETURN")
+            method = "setThrowableHeading(DDDFF)V",
+            at = @At("HEAD")
     )
-    private void riftflux$centerBowArrow(World world, EntityLivingBase shooter, float power, CallbackInfo ci) {
-        ItemStack held = shooter.getHeldItem();
-        boolean fromLongbow = held != null && held.getItem() instanceof LongBow;
-        boolean center = fromLongbow
-                ? ModConfig.riftExplorerLongbowArrowsFromScreenCenter
-                : ModConfig.bowArrowsFromScreenCenter;
-        if (center) {
+    private void riftflux$centerBowArrow(
+            double motionX,
+            double motionY,
+            double motionZ,
+            float velocity,
+            float inaccuracy,
+            CallbackInfo ci
+    ) {
+        if (this.shootingEntity instanceof EntityLivingBase
+                && !this.riftFlux$centeredAtSpawn
+                && BowCenteringHelper.shouldCenterArrow(
+                        (EntityLivingBase) this.shootingEntity,
+                        BowCenteringHelper.getEffectiveBow((EntityLivingBase) this.shootingEntity))) {
+            EntityLivingBase shooter = (EntityLivingBase) this.shootingEntity;
+            net.minecraft.item.ItemStack bow = BowCenteringHelper.getEffectiveBow(shooter);
             ((EntityArrow)(Object)this).setPosition(
                     shooter.posX,
                     shooter.posY + (double)shooter.getEyeHeight(),
                     shooter.posZ
             );
+            BowCenteringHelper.rememberCentering(
+                    (EntityArrow) (Object) this,
+                    shooter,
+                    bow);
+            this.riftFlux$centeredAtSpawn = true;
+        }
+    }
+
+    /**
+     * Some Battlegear bow implementations call the shared heading method
+     * before their constructor finishes initializing the projectile.  Their
+     * remaining constructor code can then restore vanilla's hand-side offset.
+     * Re-apply the configured origin at the end of every EntityArrow
+     * constructor so dedicated-slot bows use the same origin as normal bows.
+     */
+    @Inject(method = "<init>", at = @At("RETURN"))
+    private void riftflux$finalizeCenteredBowOrigin(CallbackInfo ci) {
+        if (this.shootingEntity instanceof EntityLivingBase
+                && BowCenteringHelper.shouldCenterArrow(
+                        (EntityLivingBase) this.shootingEntity,
+                        BowCenteringHelper.getEffectiveBow((EntityLivingBase) this.shootingEntity))) {
+            EntityLivingBase shooter = (EntityLivingBase) this.shootingEntity;
+            net.minecraft.item.ItemStack bow = BowCenteringHelper.getEffectiveBow(shooter);
+            ((EntityArrow) (Object) this).setPosition(
+                    shooter.posX,
+                    shooter.posY + (double) shooter.getEyeHeight(),
+                    shooter.posZ
+            );
+            BowCenteringHelper.rememberCentering((EntityArrow) (Object) this, shooter, bow);
+            this.riftFlux$centeredAtSpawn = true;
         }
     }
 
@@ -66,6 +120,22 @@ public class MixinEntityArrow_NoRandomSpread implements VolleyArrow {
     @Override
     public void riftFlux$setVolleyArrow(boolean volleyArrow) {
         this.riftFlux$volleyArrow = volleyArrow;
+    }
+
+    @Override
+    public boolean riftFlux$isCenteredByConfig() {
+        return this.riftFlux$centeredByConfig;
+    }
+
+    @Override
+    public void riftFlux$setCenteredByConfig(boolean centered, double renderDistance) {
+        this.riftFlux$centeredByConfig = centered;
+        this.riftFlux$centeredRenderDistance = renderDistance;
+    }
+
+    @Override
+    public double riftFlux$getCenteredRenderDistance() {
+        return this.riftFlux$centeredRenderDistance;
     }
 
     @Inject(method = "writeEntityToNBT", at = @At("TAIL"))
@@ -112,13 +182,13 @@ public class MixinEntityArrow_NoRandomSpread implements VolleyArrow {
     }
 
     private boolean riftflux$isCenteredArrow() {
+        if (this.riftFlux$centeredByConfig) {
+            return true;
+        }
         if (!(this.shootingEntity instanceof EntityLivingBase)) {
             return ModConfig.bowArrowsFromScreenCenter;
         }
-        ItemStack held = ((EntityLivingBase)this.shootingEntity).getHeldItem();
-        return held != null && held.getItem() instanceof LongBow
-                ? ModConfig.riftExplorerLongbowArrowsFromScreenCenter
-                : ModConfig.bowArrowsFromScreenCenter;
+        return BowCenteringHelper.shouldCenterArrow((EntityLivingBase)this.shootingEntity);
     }
 
     private double riftflux$getDistanceSqFromShooterEyes(double x, double y, double z) {

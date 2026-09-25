@@ -4,9 +4,13 @@ import com.voidsrift.riftflux.ModConfig;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import net.minecraft.block.Block;
+import net.minecraft.creativetab.CreativeTabs;
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 
+import java.util.Random;
+import java.util.List;
 import java.util.Set;
 
 public class BlockSomariaBlock extends BlockIceRodIce {
@@ -30,8 +34,18 @@ public class BlockSomariaBlock extends BlockIceRodIce {
     public BlockSomariaBlock() {
         super("somaria_block", "somaria_block");
         this.setStepSound(SILENT_BLOCK_SOUND);
+        this.setHardness(1.5F);
+        this.setResistance(10.0F);
+        this.setHarvestLevel("pickaxe", 0);
         this.setLightOpacity(255);
         this.slipperiness = 0.6F;
+    }
+
+    @Override
+    @SideOnly(Side.CLIENT)
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public void getSubBlocks(Item item, CreativeTabs tab, List list) {
+        list.add(new ItemStack(this, 1, PERMANENT_METADATA));
     }
 
     @Override
@@ -42,6 +56,15 @@ public class BlockSomariaBlock extends BlockIceRodIce {
     @Override
     protected boolean requiresSilkTouchToDrop() {
         return ModConfig.somariaBlockRequireSilkTouch;
+    }
+
+    @Override
+    public Item getItemDropped(int meta, Random rand, int fortune) {
+        if (meta == PERMANENT_METADATA) {
+            Block dropBlock = getDropBlock();
+            return dropBlock == null ? null : Item.getItemFromBlock(dropBlock);
+        }
+        return super.getItemDropped(meta, rand, fortune);
     }
 
     @Override

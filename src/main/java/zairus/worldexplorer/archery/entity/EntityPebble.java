@@ -97,6 +97,7 @@ implements IProjectile, IThrowableEntity, IEntitySyncData, IEntityAdditionalSpaw
     private float explosionStrength;
     private ItemStack pickupStack;
     private boolean critical;
+    private static final int THROWN_SPAWN_DATA_BYTES = 104;
 
     public EntityPebble(World world) {
         super(world);
@@ -158,6 +159,10 @@ implements IProjectile, IThrowableEntity, IEntitySyncData, IEntityAdditionalSpaw
         this.motionZ = MathHelper.cos((float)(this.rotationYaw / 180.0f * (float)Math.PI)) * MathHelper.cos((float)(this.rotationPitch / 180.0f * (float)Math.PI));
         this.motionY = -MathHelper.sin((float)(this.rotationPitch / 180.0f * (float)Math.PI));
         this.setThrowableHeading(this.motionX, this.motionY, this.motionZ, f * 1.5f, 1.0f);
+        this.fallDistance = 0.0f;
+        this.isAirBorne = true;
+        this.velocityChanged = true;
+        this.resetInterpolationToCurrentPosition();
     }
 
     protected void entityInit() {
@@ -183,8 +188,15 @@ implements IProjectile, IThrowableEntity, IEntitySyncData, IEntityAdditionalSpaw
 
     @SideOnly(value=Side.CLIENT)
     public void setPositionAndRotation2(double p_70056_1_, double p_70056_3_, double p_70056_5_, float p_70056_7_, float p_70056_8_, int p_70056_9_) {
-        this.setPosition(p_70056_1_, p_70056_3_, p_70056_5_);
         this.setRotation(p_70056_7_, p_70056_8_);
+        double deltaX = p_70056_1_ - this.posX;
+        double deltaY = p_70056_3_ - this.posY;
+        double deltaZ = p_70056_5_ - this.posZ;
+        double deltaSq = deltaX * deltaX + deltaY * deltaY + deltaZ * deltaZ;
+        if (deltaSq > 4.0D) {
+            this.setPosition(p_70056_1_, p_70056_3_, p_70056_5_);
+            this.resetInterpolationToCurrentPosition();
+        }
     }
 
     @SideOnly(value=Side.CLIENT)
@@ -201,6 +213,17 @@ implements IProjectile, IThrowableEntity, IEntitySyncData, IEntityAdditionalSpaw
             this.setLocationAndAngles(this.posX, this.posY, this.posZ, this.rotationYaw, this.rotationPitch);
             this.ticksInGround = 0;
         }
+    }
+
+    private void resetInterpolationToCurrentPosition() {
+        this.prevPosX = this.posX;
+        this.prevPosY = this.posY;
+        this.prevPosZ = this.posZ;
+        this.lastTickPosX = this.posX;
+        this.lastTickPosY = this.posY;
+        this.lastTickPosZ = this.posZ;
+        this.prevRotationYaw = this.rotationYaw;
+        this.prevRotationPitch = this.rotationPitch;
     }
 
     public void onUpdate() {
@@ -292,8 +315,13 @@ implements IProjectile, IThrowableEntity, IEntitySyncData, IEntityAdditionalSpaw
                     }
                     float f2 = MathHelper.sqrt_double((double)(this.motionX * this.motionX + this.motionY * this.motionY + this.motionZ * this.motionZ));
                     int k = this.fixedDamage ? MathHelper.ceiling_double_int((double)this.damage) : MathHelper.ceiling_double_int((double)((double)f2 * this.damage));
-                    if (this.getIsCritical() && !this.fixedDamage) {
-                        k += this.rand.nextInt(k / 2 + 2);
+                    if (this.getIsCritical() && !this.fixedDamage && ModConfig.riftExplorerSlingshotCriticalHits) {
+                        int minimumBonus = Math.max(0, ModConfig.riftExplorerSlingshotCriticalDamageMin);
+                        int maximumBonus = Math.max(minimumBonus, ModConfig.riftExplorerSlingshotCriticalDamageMax);
+                        k += minimumBonus;
+                        if (maximumBonus > minimumBonus) {
+                            k += this.rand.nextInt(maximumBonus - minimumBonus + 1);
+                        }
                     }
                     DamageSource damagesource = null;
                     damagesource = this.shootingEntity == null ? new EntityDamageSourceIndirect("pebble", (Entity)this, (Entity)this).setProjectile() : new EntityDamageSourceIndirect("pebble", (Entity)this, this.shootingEntity).setProjectile();
@@ -754,6 +782,21 @@ implements IProjectile, IThrowableEntity, IEntitySyncData, IEntityAdditionalSpaw
         } else {
             ByteBufUtils.writeTag(buffer, null);
         }
+        buffer.writeDouble(this.posX);
+        buffer.writeDouble(this.posY);
+        buffer.writeDouble(this.posZ);
+        buffer.writeDouble(this.motionX);
+        buffer.writeDouble(this.motionY);
+        buffer.writeDouble(this.motionZ);
+        buffer.writeDouble(this.prevPosX);
+        buffer.writeDouble(this.prevPosY);
+        buffer.writeDouble(this.prevPosZ);
+        buffer.writeDouble(this.lastTickPosX);
+        buffer.writeDouble(this.lastTickPosY);
+        buffer.writeDouble(this.lastTickPosZ);
+        buffer.writeFloat(this.rotationYaw);
+        buffer.writeFloat(this.rotationPitch);
+        buffer.writeInt(0);
     }
 
     @Override
@@ -766,5 +809,27 @@ implements IProjectile, IThrowableEntity, IEntitySyncData, IEntityAdditionalSpaw
         } else {
             this.pickupStack = SlingshotAmmoHelper.defaultPickupStack();
         }
+        if (buffer.readableBytes() < THROWN_SPAWN_DATA_BYTES) {
+            return;
+        }
+        this.setPosition(buffer.readDouble(), buffer.readDouble(), buffer.readDouble());
+        this.motionX = buffer.readDouble();
+        this.motionY = buffer.readDouble();
+        this.motionZ = buffer.readDouble();
+        this.prevPosX = buffer.readDouble();
+        this.prevPosY = buffer.readDouble();
+        this.prevPosZ = buffer.readDouble();
+        this.lastTickPosX = buffer.readDouble();
+        this.lastTickPosY = buffer.readDouble();
+        this.lastTickPosZ = buffer.readDouble();
+        this.rotationYaw = buffer.readFloat();
+        this.prevRotationYaw = this.rotationYaw;
+        this.rotationPitch = buffer.readFloat();
+        this.prevRotationPitch = this.rotationPitch;
+        this.isAirBorne = Math.abs(this.motionX) + Math.abs(this.motionY) + Math.abs(this.motionZ) > 0.0D;
+        if (buffer.readableBytes() >= 4) {
+            buffer.readInt();
+        }
+        this.resetInterpolationToCurrentPosition();
     }
 }

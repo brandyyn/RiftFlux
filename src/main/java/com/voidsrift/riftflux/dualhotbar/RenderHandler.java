@@ -7,7 +7,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.ScaledResolution;
 import net.minecraft.client.settings.GameSettings;
 import net.minecraft.client.renderer.RenderHelper;
-import net.minecraft.client.renderer.Tessellator;
+import net.minecraft.client.renderer.OpenGlHelper;
 import net.minecraft.client.renderer.entity.RenderItem;
 import net.minecraft.client.resources.I18n;
 import net.minecraft.block.material.Material;
@@ -23,6 +23,7 @@ import net.minecraftforge.client.event.RenderGameOverlayEvent;
 import net.minecraftforge.client.event.RenderGameOverlayEvent.ElementType;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL12;
+import org.lwjgl.opengl.GL13;
 import cpw.mods.fml.common.eventhandler.EventPriority;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.common.Loader;
@@ -30,15 +31,15 @@ import com.voidsrift.riftflux.ModConfig;
 import com.voidsrift.riftflux.asgardshield.AsgardShieldHud;
 import com.voidsrift.riftflux.client.hud.HudHealthRowHelper;
 import com.voidsrift.riftflux.client.ScaledResolutionCache;
+import com.voidsrift.riftflux.client.GlTextureStateCompat;
+import com.voidsrift.riftflux.compat.BackhandCompat;
 import com.voidsrift.riftflux.legendgear.LegendGearClientState;
 import com.voidsrift.riftflux.mixin.accessor.GuiIngameHighlightAccessor;
 import net.nmccoy.legendgear.PlayerStarstatsExtension;
 
 public class RenderHandler {
     private static final ResourceLocation WIDGITS = new ResourceLocation("textures/gui/widgets.png");
-    private static final ResourceLocation RIFT_SELECTOR = new ResourceLocation("riftflux:textures/gui/riftselector.png");
     private static final int ALWAYS_SHOW_HELD_ITEM_TOOLTIP_TICKS = 10;
-    private static final int SELECTOR_Y_OFFSET = 1;
     private static final int BATTLEGEAR_SLOT_MIN = 150;
     private static final int BATTLEGEAR_SLOT_MAX = 156;
     private final RenderItem itemRenderer = new RenderItem();
@@ -93,6 +94,11 @@ public class RenderHandler {
 
             int offset = 20;
 
+            int previousActiveTexture = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
+            int previousClientActiveTexture = GL11.glGetInteger(GL13.GL_CLIENT_ACTIVE_TEXTURE);
+            int previousActiveTextureBinding = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+            GlTextureStateCompat.activate(OpenGlHelper.defaultTexUnit);
+            int previousDefaultTextureBinding = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
             boolean pushed = false;
             int previousMatrixMode = GL11.glGetInteger(GL11.GL_MATRIX_MODE);
             try {
@@ -101,8 +107,8 @@ public class RenderHandler {
                 GL11.glPushMatrix();
                 GL11.glMatrixMode(GL11.GL_MODELVIEW);
                 GL11.glPushMatrix();
-                mc.entityRenderer.setupOverlayRendering();
                 pushed = true;
+                mc.entityRenderer.setupOverlayRendering();
 
             GL11.glEnable(GL11.GL_BLEND);
             GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
@@ -178,6 +184,10 @@ public class RenderHandler {
                 }
             }
 
+            if (hasSelector && !ModConfig.hotbarSelectorAboveItemText) {
+                drawSelector(mc, selectorX, selectorY);
+            }
+
             GL11.glDisable(GL11.GL_BLEND);
             GL11.glEnable(GL12.GL_RESCALE_NORMAL);
             RenderHelper.enableGUIStandardItemLighting();
@@ -199,10 +209,6 @@ public class RenderHandler {
                 }
             }
 
-            if (hasSelector) {
-                drawSelectorAfterItems(mc, selectorX, selectorY);
-            }
-
             for (int i = 0; i < 9 * DualHotbarConfig.numHotbars; ++i) {
                 if (DualHotbarConfig.twoLayerRendering) {
                     int x = width / 2 - 90 + (i % 9) * 20 + 2;
@@ -219,6 +225,10 @@ public class RenderHandler {
                     int z = height - 16 - 3 - ((i / 18) * offset);
                     renderInventorySlotOverlay(this.itemRenderer, i, x, z);
                 }
+            }
+
+            if (hasSelector && ModConfig.hotbarSelectorAboveItemText) {
+                HotbarSelectorRenderer.schedule(selectorX, selectorY);
             }
 
             RenderHelper.disableStandardItemLighting();
@@ -239,12 +249,17 @@ public class RenderHandler {
                     GL11.glMatrixMode(previousMatrixMode);
                     GL11.glPopAttrib();
                 }
+                GlTextureStateCompat.activate(OpenGlHelper.defaultTexUnit);
+                GlTextureStateCompat.restore(previousDefaultTextureBinding);
+                GlTextureStateCompat.activate(previousActiveTexture);
+                GlTextureStateCompat.restore(previousActiveTextureBinding);
+                GlTextureStateCompat.activateClient(previousClientActiveTexture);
             }
         }
     }
 
     private void renderBattlegearOverlayIfPresent(RenderGameOverlayEvent.Pre event) {
-        if (!Loader.isModLoaded("battlegear2")) {
+        if (!com.voidsrift.riftflux.compat.BattlegearCompat.isAvailable()) {
             return;
         }
 
@@ -283,9 +298,9 @@ public class RenderHandler {
                 || botaniaSnapshotPlayer != mc.thePlayer
                 || botaniaSnapshotTick != currentTick) {
             BotaniaManaSnapshot rebuilt = new BotaniaManaSnapshot();
-            scanBotaniaManaInventory(inv, rebuilt);
+            scanBotaniaManaInventory(inv, rebuilt, mc.thePlayer);
             IInventory baubles = getBaublesInventory(mc.thePlayer);
-            scanBotaniaManaInventory(baubles, rebuilt);
+            scanBotaniaManaInventory(baubles, rebuilt, null);
             botaniaSnapshot = rebuilt;
             botaniaSnapshotPlayer = mc.thePlayer;
             botaniaSnapshotTick = currentTick;
@@ -417,13 +432,25 @@ public class RenderHandler {
         return null;
     }
 
-    private static void scanBotaniaManaInventory(IInventory inventory, BotaniaManaSnapshot snapshot) {
+    private static void scanBotaniaManaInventory(
+            IInventory inventory,
+            BotaniaManaSnapshot snapshot,
+            EntityPlayer owner) {
         if (inventory == null || snapshot == null) {
             return;
         }
 
         int size = inventory.getSizeInventory();
+        int suppressedBackhandSlot = -1;
+        if (owner != null
+                && inventory == owner.inventory
+                && BackhandCompat.isSuppressedByBattlegear(owner)) {
+            suppressedBackhandSlot = BackhandCompat.getOffhandSlot(owner);
+        }
         for (int i = 0; i < size; i++) {
+            if (i == suppressedBackhandSlot) {
+                continue;
+            }
             ItemStack stack = inventory.getStackInSlot(i);
             if (stack == null) {
                 continue;
@@ -854,7 +881,8 @@ public class RenderHandler {
     }
 
     private static boolean isBattlegearBattlemode(InventoryPlayer inventory) {
-        return inventory != null
+        return com.voidsrift.riftflux.compat.BattlegearCompat.isAvailable()
+                && inventory != null
                 && inventory.currentItem >= BATTLEGEAR_SLOT_MIN
                 && inventory.currentItem < BATTLEGEAR_SLOT_MAX;
     }
@@ -925,10 +953,14 @@ public class RenderHandler {
             GL11.glEnable(GL12.GL_RESCALE_NORMAL);
             RenderHelper.enableGUIStandardItemLighting();
             float anim = (float) itemstack.animationsToGo - partialTicks;
+            int previousMatrixMode = GL11.glGetInteger(GL11.GL_MATRIX_MODE);
+            boolean matrixPushed = false;
 
             try {
                 if (anim > 0.0F) {
+                    GL11.glMatrixMode(GL11.GL_MODELVIEW);
                     GL11.glPushMatrix();
+                    matrixPushed = true;
                     float scale = 1.0F + anim / 5.0F;
                     GL11.glTranslatef((float) (x + 8), (float) (y + 12), 0.0F);
                     GL11.glScalef(1.0F / scale, (scale + 1.0F) / 2.0F, 1.0F);
@@ -936,13 +968,15 @@ public class RenderHandler {
                 }
 
                 itemRenderer.renderItemAndEffectIntoGUI(mc.fontRenderer, mc.getTextureManager(), itemstack, x, y);
-
-                if (anim > 0.0F) {
+            } finally {
+                if (matrixPushed) {
+                    GL11.glMatrixMode(GL11.GL_MODELVIEW);
                     GL11.glPopMatrix();
                 }
-            } finally {
+                GL11.glMatrixMode(previousMatrixMode);
                 GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
                 GL11.glPopAttrib();
+                GlTextureStateCompat.synchronizeCurrentBinding();
             }
 
         }
@@ -957,63 +991,24 @@ public class RenderHandler {
         ItemStack itemstack = mc.thePlayer.inventory.mainInventory[slotIndex];
 
         if (itemstack != null) {
+            float previousZLevel = itemRenderer.zLevel;
             GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_CURRENT_BIT | GL11.GL_COLOR_BUFFER_BIT | GL11.GL_DEPTH_BUFFER_BIT);
-            GL11.glDisable(GL11.GL_LIGHTING);
-            GL11.glDisable(GL11.GL_DEPTH_TEST);
-            GL11.glDepthMask(false);
-            itemRenderer.zLevel = 200.0F;
-            itemRenderer.renderItemOverlayIntoGUI(mc.fontRenderer, mc.getTextureManager(), itemstack, x, y);
-            itemRenderer.zLevel = 0.0F;
-            GL11.glPopAttrib();
+            try {
+                GL11.glDisable(GL11.GL_LIGHTING);
+                GL11.glDisable(GL11.GL_DEPTH_TEST);
+                GL11.glDepthMask(false);
+                itemRenderer.zLevel = 200.0F;
+                itemRenderer.renderItemOverlayIntoGUI(mc.fontRenderer, mc.getTextureManager(), itemstack, x, y);
+            } finally {
+                itemRenderer.zLevel = previousZLevel;
+                GL11.glPopAttrib();
+            }
         }
     }
 
-    private void drawSelectorAfterItems(Minecraft mc, int x, int y) {
-        GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_COLOR_BUFFER_BIT | GL11.GL_DEPTH_BUFFER_BIT);
-        GL11.glEnable(GL11.GL_TEXTURE_2D);
-        GL11.glDisable(GL11.GL_LIGHTING);
-        GL11.glDisable(GL11.GL_CULL_FACE);
-        GL11.glDisable(GL11.GL_DEPTH_TEST);
-        GL11.glEnable(GL11.GL_ALPHA_TEST);
-        GL11.glAlphaFunc(GL11.GL_GREATER, 0.1F);
-        GL11.glEnable(GL11.GL_BLEND);
-        GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
-        GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
-        if (ModConfig.enableHotbarSelectorTexture) {
-            mc.renderEngine.bindTexture(RIFT_SELECTOR);
-            drawCustomSizedTexture(x, y + SELECTOR_Y_OFFSET, 0f, 0f, 24, 24, 24, 22, 24f, 24f);
-            mc.renderEngine.bindTexture(WIDGITS);
-        } else {
-            mc.ingameGUI.drawTexturedModalRect(
-                    x,
-                    y,
-                    0,
-                    22,
-                    24,
-                    22
-            );
-            mc.ingameGUI.drawTexturedModalRect(
-                    x,
-                    y + 21,
-                    0,
-                    22,
-                    24,
-                    1
-            );
-        }
-        GL11.glPopAttrib();
+    private void drawSelector(Minecraft mc, int x, int y) {
+        HotbarSelectorRenderer.draw(x, y);
+        mc.renderEngine.bindTexture(WIDGITS);
     }
 
-    private void drawCustomSizedTexture(int x, int y, float u, float v, int regionWidth, int regionHeight,
-                                        int drawWidth, int drawHeight, float textureWidth, float textureHeight) {
-        float f = 1.0F / textureWidth;
-        float f1 = 1.0F / textureHeight;
-        Tessellator tessellator = Tessellator.instance;
-        tessellator.startDrawingQuads();
-        tessellator.addVertexWithUV(x, y + drawHeight, 0.0D, (u) * f, (v + regionHeight) * f1);
-        tessellator.addVertexWithUV(x + drawWidth, y + drawHeight, 0.0D, (u + regionWidth) * f, (v + regionHeight) * f1);
-        tessellator.addVertexWithUV(x + drawWidth, y, 0.0D, (u + regionWidth) * f, (v) * f1);
-        tessellator.addVertexWithUV(x, y, 0.0D, (u) * f, (v) * f1);
-        tessellator.draw();
-    }
 }

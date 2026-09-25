@@ -1,11 +1,13 @@
 package com.voidsrift.riftflux.invasion.wyrm;
 
+import com.voidsrift.riftflux.client.GlTextureStateCompat;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import net.minecraft.client.renderer.OpenGlHelper;
 import net.minecraft.client.renderer.Tessellator;
 import net.minecraft.util.Vec3;
 import org.lwjgl.opengl.GL11;
+import org.lwjgl.opengl.GL13;
 
 @SideOnly(value=Side.CLIENT)
 public class LaserBoltRenderer {
@@ -24,18 +26,31 @@ public class LaserBoltRenderer {
     public void render(double startX, double startY, double startZ,
             double endX, double endY, double endZ, float size) {
         Tessellator tess = Tessellator.instance;
-        GL11.glDisable((int)3553);
-        GL11.glDisable((int)2896);
-        GL11.glEnable((int)3042);
-        GL11.glBlendFunc((int)770, (int)1);
-        GL11.glDepthMask((boolean)false);
-        OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, 240.0f, 0.0f);
-        this.renderBeam(tess, startX, startY, startZ, endX, endY, endZ, size, CORE_R, CORE_G, CORE_B, CORE_A);
-        this.renderBeam(tess, startX, startY, startZ, endX, endY, endZ, size * 0.4f, 0.8f, 1.0f, 0.9f, 0.95f);
-        GL11.glDepthMask((boolean)true);
-        GL11.glDisable((int)3042);
-        GL11.glEnable((int)2896);
-        GL11.glEnable((int)3553);
+        int previousActiveTexture = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
+        int previousClientActiveTexture = GL11.glGetInteger(GL13.GL_CLIENT_ACTIVE_TEXTURE);
+        float previousBrightnessX = OpenGlHelper.lastBrightnessX;
+        float previousBrightnessY = OpenGlHelper.lastBrightnessY;
+        GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_COLOR_BUFFER_BIT
+                | GL11.GL_DEPTH_BUFFER_BIT | GL11.GL_TEXTURE_BIT | GL11.GL_CURRENT_BIT);
+        try {
+            GL11.glDisable((int)3553);
+            GL11.glDisable((int)2896);
+            GL11.glEnable((int)3042);
+            GL11.glBlendFunc((int)770, (int)1);
+            GL11.glDepthMask((boolean)false);
+            OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, 240.0f, 0.0f);
+            this.renderBeam(tess, startX, startY, startZ, endX, endY, endZ, size, CORE_R, CORE_G, CORE_B, CORE_A);
+            this.renderBeam(tess, startX, startY, startZ, endX, endY, endZ, size * 0.4f, 0.8f, 1.0f, 0.9f, 0.95f);
+        } finally {
+            GL11.glPopAttrib();
+            OpenGlHelper.setLightmapTextureCoords(
+                    OpenGlHelper.lightmapTexUnit,
+                    previousBrightnessX,
+                    previousBrightnessY);
+            GlTextureStateCompat.activate(previousActiveTexture);
+            GlTextureStateCompat.synchronizeCurrentBinding();
+            GlTextureStateCompat.activateClient(previousClientActiveTexture);
+        }
     }
 
     private void renderBeam(Tessellator tess,

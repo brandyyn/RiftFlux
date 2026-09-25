@@ -1,14 +1,17 @@
 package com.voidsrift.riftflux.vortex;
 
 import com.voidsrift.riftflux.riftflux;
+import com.voidsrift.riftflux.rose.RiftRoseContent;
 import com.voidsrift.riftflux.vortex.block.ModBlocks;
 import com.voidsrift.riftflux.vortex.event.EntityEventHandler;
 import com.voidsrift.riftflux.vortex.event.KeyEventHandler;
 import com.voidsrift.riftflux.vortex.event.ModEvents;
 import com.voidsrift.riftflux.vortex.event.RespawnDelayEventHandler;
+import com.voidsrift.riftflux.vortex.event.StarmetalEvents;
 import com.voidsrift.riftflux.vortex.event.WorldEventHandler;
 import com.voidsrift.riftflux.vortex.enchantment.StarSparkleContent;
 import com.voidsrift.riftflux.vortex.item.ModItems;
+import com.voidsrift.riftflux.vortex.hellforge.HellforgeContent;
 import com.voidsrift.riftflux.vortex.hexxitgear.HexxitGearContent;
 import com.voidsrift.riftflux.vortex.lib.crafting.ModRecipes;
 import com.voidsrift.riftflux.vortex.lib.helper.ModHelpers;
@@ -20,9 +23,6 @@ import cpw.mods.fml.common.event.FMLPostInitializationEvent;
 import cpw.mods.fml.common.event.FMLPreInitializationEvent;
 import cpw.mods.fml.common.network.NetworkRegistry;
 import cpw.mods.fml.relauncher.Side;
-import net.minecraft.item.ItemStack;
-import net.minecraft.util.WeightedRandomChestContent;
-import net.minecraftforge.common.ChestGenHooks;
 import net.minecraftforge.common.MinecraftForge;
 
 
@@ -38,6 +38,8 @@ public final class vortexContent {
         com.voidsrift.riftflux.vortex.potion.ModPotions.init();
         ModBlocks.init();
         ModItems.init();
+        HellforgeContent.preInit();
+        RiftRoseContent.preInit();
         StarSparkleContent.preInit();
         HexxitGearContent.preInit();
         ModPackets.init();
@@ -46,12 +48,17 @@ public final class vortexContent {
 
     public static void init(FMLInitializationEvent event) {
         ModRecipes.init();
+        RiftRoseContent.init();
         HexxitGearContent.init();
         StarSparkleContent.init();
-        registerDungeonLoot();
 
         // Events
         MinecraftForge.EVENT_BUS.register(new com.voidsrift.riftflux.vortex.event.CraftingEventHandler());
+        // Placed TNT ignition must be on Forge's authoritative server event bus.
+        // Register explicitly instead of relying on annotation discovery, which
+        // is not guaranteed for every dev or packaged installation.
+        MinecraftForge.EVENT_BUS.register(new com.voidsrift.riftflux.entity.TntIgnitionEvents());
+        MinecraftForge.EVENT_BUS.register(new StarmetalEvents());
         MinecraftForge.EVENT_BUS.register(new EntityEventHandler());
         RespawnDelayEventHandler respawnDelayEventHandler = new RespawnDelayEventHandler();
         MinecraftForge.EVENT_BUS.register(respawnDelayEventHandler);
@@ -85,6 +92,7 @@ public final class vortexContent {
         } catch (Throwable ignored) {
         }
         ModBlocks.initClient();
+        HellforgeContent.initClient();
         HexxitGearContent.initClient();
         try {
             com.voidsrift.riftflux.vortex.client.render.ModRenderers.init();
@@ -105,29 +113,12 @@ public final class vortexContent {
     public static void postInit(FMLPostInitializationEvent event) {
         // Preserve optional compat hooks inside their own modules.
         ModItems.postInitCompat();
+        ModRecipes.postInit();
+        HellforgeContent.postInit();
         HexxitGearContent.postInit();
+        // Register after Spice of Life's init-time food duration handler so this
+        // bonus scales its final eating duration instead of replacing it.
+        MinecraftForge.EVENT_BUS.register(new com.voidsrift.riftflux.vortex.event.GluttonyCharmEatingSpeedHandler());
     }
 
-    private static void registerDungeonLoot() {
-        if (ModItems.poptart != null) {
-            int poptartWeight = Math.max(0, com.voidsrift.riftflux.ModConfig.poptartDungeonLootWeight);
-            if (poptartWeight > 0) {
-                ChestGenHooks.addItem(
-                        ChestGenHooks.DUNGEON_CHEST,
-                        new WeightedRandomChestContent(new ItemStack(ModItems.poptart), 1, 2, poptartWeight)
-                );
-            }
-        }
-
-        if (!com.voidsrift.riftflux.ModConfig.vortexGlintRuneDungeonLoot || ModItems.glintRune == null) {
-            return;
-        }
-
-        for (int meta = 0; meta < 17; ++meta) {
-            ChestGenHooks.addItem(
-                    ChestGenHooks.DUNGEON_CHEST,
-                    new WeightedRandomChestContent(new ItemStack(ModItems.glintRune, 1, meta), 1, 1, 1)
-            );
-        }
-    }
 }

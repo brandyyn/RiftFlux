@@ -12,9 +12,6 @@ public final class FogDistanceGradientState {
     private static float fogBlue;
     private static float fogStart;
     private static float fogEnd;
-    private static float projectionFar;
-    private static float projectionScaleX = 1.0F;
-    private static float projectionScaleY = 1.0F;
 
     private FogDistanceGradientState() {
     }
@@ -27,14 +24,11 @@ public final class FogDistanceGradientState {
         fogBlue = clamp01(blue);
     }
 
-    public static void setFogDistance(WorldClient world, float start, float end, float far, float scaleX, float scaleY) {
+    public static void setFogDistance(WorldClient world, float start, float end) {
         distanceWorld = world;
-        distanceValid = world != null && end > start + 0.001F && far > 1.0F;
+        distanceValid = world != null && end > start + 0.001F;
         fogStart = start;
         fogEnd = end;
-        projectionFar = far;
-        projectionScaleX = scaleX < 0.001F ? 1.0F : scaleX;
-        projectionScaleY = scaleY < 0.001F ? 1.0F : scaleY;
     }
 
     public static void invalidate(WorldClient world) {
@@ -66,18 +60,6 @@ public final class FogDistanceGradientState {
 
     public static float getFogEnd() {
         return fogEnd;
-    }
-
-    public static float getProjectionFar() {
-        return projectionFar;
-    }
-
-    public static float getProjectionScaleX() {
-        return projectionScaleX;
-    }
-
-    public static float getProjectionScaleY() {
-        return projectionScaleY;
     }
 
     private static float clamp01(float value) {

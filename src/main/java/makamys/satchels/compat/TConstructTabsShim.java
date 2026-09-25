@@ -10,12 +10,12 @@ public class TConstructTabsShim {
     
     /** Ensures TConstruct tab API is set up. */
     public static void postInit() {
-        if(!Loader.isModLoaded("TConstruct") && TabRegistry.getTabList().isEmpty()) {
+        if(!com.voidsrift.riftflux.util.ModPresence.isLoaded("TConstruct") && TabRegistry.getTabList().isEmpty()) {
             TabRegistry.registerTab(new InventoryTabVanilla());
         }
         
         // These two mods unconditionally register TabRegistry at startup
-        if(!Loader.isModLoaded("TConstruct") && !Loader.isModLoaded("GalacticraftCore") && !Launch.blackboard.containsKey("tconstruct.tabRegistryRegistered")) {
+        if(!com.voidsrift.riftflux.util.ModPresence.isLoaded("TConstruct") && !com.voidsrift.riftflux.util.ModPresence.isLoaded("GalacticraftCore") && !Launch.blackboard.containsKey("tconstruct.tabRegistryRegistered")) {
             MinecraftForge.EVENT_BUS.register(new TabRegistry());
             Launch.blackboard.put("tconstruct.tabRegistryRegistered", true);
         }

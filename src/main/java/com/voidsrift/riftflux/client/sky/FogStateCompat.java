@@ -15,7 +15,7 @@ import org.lwjgl.opengl.GLContext;
 public final class FogStateCompat {
     private static final String BEDDIUM_FOG_GL = "com.ventooth.beddium.modules.TerrainRendering.fog.FogGL";
     private static final String BEDDIUM_FOG_STATE = "com.ventooth.beddium.modules.TerrainRendering.fog.FogState";
-    private static final boolean ANGELICA_LOADED = Loader.isModLoaded("angelica");
+    private static final boolean ANGELICA_LOADED = com.voidsrift.riftflux.util.ModPresence.isLoaded("angelica");
     private static final MethodHandle BEDDIUM_GL_FOG;
     private static final MethodHandle BEDDIUM_GL_FOGF;
     private static final MethodHandle BEDDIUM_GL_FOGI;
@@ -31,7 +31,7 @@ public final class FogStateCompat {
         MethodHandle enable = null;
         MethodHandle disable = null;
         MethodHandle enabledSetter = null;
-        if (!ANGELICA_LOADED && Loader.isModLoaded("beddium")) {
+        if (!ANGELICA_LOADED && com.voidsrift.riftflux.util.ModPresence.isLoaded("beddium")) {
             try {
                 // Beddium's dev jar targets Java 17, so a typed Java 8 compile boundary is impossible here.
                 Class<?> fogGl = Class.forName(BEDDIUM_FOG_GL);

@@ -29,6 +29,7 @@ import net.minecraft.potion.Potion;
 import net.minecraft.potion.PotionEffect;
 import net.minecraft.util.MathHelper;
 import net.minecraft.world.World;
+import net.minecraft.util.StatCollector;
 import net.minecraftforge.event.entity.living.LivingDeathEvent;
 import net.minecraftforge.event.entity.living.LivingDropsEvent;
 import net.minecraftforge.event.entity.living.LivingEvent.LivingUpdateEvent;
@@ -364,9 +365,7 @@ public class ForgeEventHooksHandler {
         }
 
         Item item = stack.getItem();
-        if (item == LegendGear.magicMirror) {
-            this.addTooltip(event, "Hold right-click underground to return to your last open-sky spot.");
-        } else if (item == LegendGear.quiver) {
+        if (item == LegendGear.quiver) {
             this.addTooltip(event, "Right-click to absorb arrows from inventory.");
             this.addTooltip(event, "Sneak-right-click to dump arrows back out.");
         } else if (item == LegendGear.heartPickup) {
@@ -399,14 +398,11 @@ public class ForgeEventHooksHandler {
             this.addTooltip(event, "Right-click a grounded bomb to hold it overhead, then right-click to throw it again.");
         } else if (item == LegendGear.bombBag) {
             this.addTooltip(event, "Right-click to throw one stored bomb.");
-        } else if (item == LegendGear.titanBand) {
-            this.addTooltip(event, "Right-click living mobs to lift them overhead.");
-            this.addTooltip(event, "Right-click again to throw your passenger.");
         } else if (item == LegendGear.rockCandy) {
             this.addTooltip(event, this.getRockCandyTooltip(stack.getItemDamage()));
         } else if (item == LegendGear.itemHookshot) {
         } else if (item == LegendGear.itemKey) {
-            this.addTooltip(event, "Consumable key item for legacy locks.");
+            this.addTooltip(event, StatCollector.translateToLocal("tooltip.legendgear.itemKey"));
         } else if (item == LegendGear.itemMagicPowder) {
             this.addTooltip(event, "Sprinkles transformation magic.");
         } else if (item == LegendGear.itemSlimeSword) {
@@ -628,7 +624,7 @@ public class ForgeEventHooksHandler {
     }
 
     private LocatedStack findBaublesStack(EntityPlayer player, Item item) {
-        if (!LegendGear.amuletsUseBaublesSlot || !Loader.isModLoaded("Baubles")) {
+        if (!LegendGear.amuletsUseBaublesSlot || !com.voidsrift.riftflux.util.ModPresence.isLoaded("Baubles")) {
             return null;
         }
 
@@ -647,7 +643,7 @@ public class ForgeEventHooksHandler {
     }
 
     private IInventory getBaublesInventory(EntityPlayer player) {
-        if (!Loader.isModLoaded("Baubles")) {
+        if (!com.voidsrift.riftflux.util.ModPresence.isLoaded("Baubles")) {
             return null;
         }
         try {

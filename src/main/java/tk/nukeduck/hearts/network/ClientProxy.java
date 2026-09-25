@@ -19,6 +19,7 @@ import tk.nukeduck.hearts.block.TileEntityStarLantern;
 import tk.nukeduck.hearts.network.IProxy;
 import tk.nukeduck.hearts.registry.HeartsBlocks;
 import tk.nukeduck.hearts.renderer.HeartItemRenderer;
+import tk.nukeduck.hearts.renderer.BakedHeartCrystalTextures;
 import tk.nukeduck.hearts.renderer.LanternRenderer;
 import tk.nukeduck.hearts.renderer.HeartCrystalRenderer;
 import tk.nukeduck.hearts.renderer.StarLanternRenderer;
@@ -26,6 +27,10 @@ import tk.nukeduck.hearts.renderer.StarLanternRenderer;
 public class ClientProxy
 implements IProxy {
     public static int renderId;
+
+    public ClientProxy() {
+        BakedHeartCrystalTextures.bootstrap();
+    }
 
     @Override
     public void renderInit() {

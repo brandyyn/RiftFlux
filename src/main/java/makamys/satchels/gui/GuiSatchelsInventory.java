@@ -1,5 +1,6 @@
 package makamys.satchels.gui;
 
+import com.voidsrift.riftflux.client.GlTextureStateCompat;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -196,6 +197,7 @@ public class GuiSatchelsInventory extends GuiInventory {
                 func_146110_a(firstX + edgeXOff, firstY + 18, bottomCornerU, bottomCornerV,
                         7, 7, 14.0F, 21.0F);
                 GL11.glPopAttrib();
+                GlTextureStateCompat.synchronizeCurrentBinding();
             }
         }
         

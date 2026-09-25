@@ -22,13 +22,16 @@ final class SafeDestinationFinder {
             WorldServer destinationWorld
     ) {
         Anchor anchor = resolveAnchor(player, route, destinationWorld);
-        Destination destination = findNear(destinationWorld, anchor);
+        boolean allowMidair = (route.coordinateMode == DimensionTransitionRoute.CoordinateMode.EXACT
+                || route.coordinateMode == DimensionTransitionRoute.CoordinateMode.EQUIVALENT)
+                && route.allowMidairArrival;
+        Destination destination = findNear(destinationWorld, anchor, allowMidair);
         if (destination != null || !ModConfig.dimensionTransitionFallbackToWorldSpawn || anchor.isWorldSpawn) {
             return destination;
         }
 
         ChunkCoordinates spawn = destinationWorld.getSpawnPoint();
-        return findNear(destinationWorld, new Anchor(spawn.posX, spawn.posY, spawn.posZ, true, true));
+        return findNear(destinationWorld, new Anchor(spawn.posX, spawn.posY, spawn.posZ, true, true), false);
     }
 
     private static Anchor resolveAnchor(
@@ -81,23 +84,41 @@ final class SafeDestinationFinder {
 
     private static Destination findNear(
             WorldServer world,
-            Anchor anchor
+            Anchor anchor,
+            boolean allowMidair
     ) {
         // Do not synchronously generate destination chunks when an already-loaded
         // safe spot exists nearby. This pass is cheap and avoids needless terrain
         // generation for normal portal-like transfers.
-        Destination found = findNearPass(world, anchor, false);
-        return found != null ? found : findNearPass(world, anchor, true);
+        if (allowMidair) {
+            Destination midair = findNearPass(world, anchor, false, true);
+            if (midair == null) {
+                midair = findNearPass(world, anchor, true, true);
+            }
+            if (midair != null) {
+                return midair;
+            }
+            // The requested Y was obstructed. Retain the normal safe-surface
+            // fallback instead of teleporting the player into blocks.
+        }
+
+        Destination found = findNearPass(world, anchor, false, false);
+        return found != null ? found : findNearPass(world, anchor, true, false);
     }
 
-    private static Destination findNearPass(WorldServer world, Anchor anchor, boolean loadUnloadedChunks) {
+    private static Destination findNearPass(
+            WorldServer world,
+            Anchor anchor,
+            boolean loadUnloadedChunks,
+            boolean allowMidair
+    ) {
         if (anchor.tryExactFirst
                 && (loadUnloadedChunks || isChunkLoaded(world, anchor.x, anchor.z))
                 && isSafe(world, anchor.x, anchor.y, anchor.z)) {
             return new Destination(anchor.x, anchor.y, anchor.z);
         }
 
-        Destination found = findInColumn(world, anchor.x, anchor.z, anchor.y, loadUnloadedChunks);
+        Destination found = findInColumn(world, anchor.x, anchor.z, anchor.y, loadUnloadedChunks, allowMidair);
         if (found == null) {
             int radiusLimit = ModConfig.dimensionTransitionSafeSearchRadius;
             for (int radius = 1; radius <= radiusLimit && found == null; radius++) {
@@ -107,16 +128,16 @@ final class SafeDestinationFinder {
                 int maxZ = Math.min(29999872, anchor.z + radius);
 
                 for (int x = minX; x <= maxX && found == null; x++) {
-                    found = findInColumn(world, x, minZ, anchor.y, loadUnloadedChunks);
+                    found = findInColumn(world, x, minZ, anchor.y, loadUnloadedChunks, allowMidair);
                 }
                 for (int x = minX; x <= maxX && found == null; x++) {
-                    found = findInColumn(world, x, maxZ, anchor.y, loadUnloadedChunks);
+                    found = findInColumn(world, x, maxZ, anchor.y, loadUnloadedChunks, allowMidair);
                 }
                 for (int z = minZ + 1; z < maxZ && found == null; z++) {
-                    found = findInColumn(world, minX, z, anchor.y, loadUnloadedChunks);
+                    found = findInColumn(world, minX, z, anchor.y, loadUnloadedChunks, allowMidair);
                 }
                 for (int z = minZ + 1; z < maxZ && found == null; z++) {
-                    found = findInColumn(world, maxX, z, anchor.y, loadUnloadedChunks);
+                    found = findInColumn(world, maxX, z, anchor.y, loadUnloadedChunks, allowMidair);
                 }
             }
         }
@@ -129,24 +150,81 @@ final class SafeDestinationFinder {
             int x,
             int z,
             int preferredY,
-            boolean loadUnloadedChunk
+            boolean loadUnloadedChunk,
+            boolean allowMidair
     ) {
         Chunk chunk = getChunk(world, x >> 4, z >> 4, loadUnloadedChunk);
         if (chunk == null) {
             return null;
         }
+        if (allowMidair) {
+            return isMidairClear(world, x, preferredY, z)
+                    ? new Destination(x, preferredY, z)
+                    : null;
+        }
         int surfaceY = chunk.getHeightValue(x & 15, z & 15);
         int worldTop = world.getActualHeight();
         int preferredTop = preferredY == Integer.MAX_VALUE ? preferredY : preferredY + 1;
-        int startY = Math.min(worldTop, Math.min(preferredTop, surfaceY));
+        boolean arrivalHeightClear = isClear(world, x, preferredY, z);
+        int startY = Math.min(worldTop, Math.min(preferredY, surfaceY));
         int endY = Math.max(1, startY - ModConfig.dimensionTransitionSafeSearchVerticalDepth);
 
+        Destination below = null;
         for (int y = startY; y >= endY; y--) {
             if (isSafe(world, x, y, z)) {
-                return new Destination(x, y, z);
+                below = new Destination(x, y, z);
+                break;
             }
         }
-        return null;
+        if (below != null && !arrivalHeightClear) {
+            // If the requested feet position is obstructed, prefer the safe side
+            // below that obstruction (for example, below a bedrock ceiling).
+            return below;
+        }
+
+        long maxUpwardDistance = ModConfig.dimensionTransitionSafeSearchVerticalDepth;
+        if (below != null) {
+            long belowDistance = verticalDistance(below.y, preferredY);
+            if (belowDistance == 0L) {
+                return below;
+            }
+            // A tie favors the downward result, so only search upward positions
+            // that could actually be closer than the one already found.
+            maxUpwardDistance = Math.min(maxUpwardDistance, belowDistance - 1L);
+        }
+        int aboveStartY = Math.max(1, preferredTop);
+        int aboveEndY = (int) Math.min(
+                (long) worldTop,
+                (long) preferredY + maxUpwardDistance
+        );
+        Destination above = null;
+        for (int y = aboveStartY; y <= aboveEndY; y++) {
+            if (isSafe(world, x, y, z)) {
+                above = new Destination(x, y, z);
+                break;
+            }
+        }
+
+        if (below == null) {
+            return above;
+        }
+        if (above == null) {
+            return below;
+        }
+        return verticalDistance(above.y, preferredY) < verticalDistance(below.y, preferredY)
+                ? above
+                : below;
+    }
+
+    private static long verticalDistance(int y, int preferredY) {
+        return Math.abs((long) y - preferredY);
+    }
+
+    private static boolean isMidairClear(WorldServer world, int x, int y, int z) {
+        if (y < 1 || y == Integer.MAX_VALUE) {
+            return false;
+        }
+        return isClear(world, x, y, z) && isClear(world, x, y + 1, z);
     }
 
     private static boolean isChunkLoaded(WorldServer world, int x, int z) {
@@ -176,6 +254,9 @@ final class SafeDestinationFinder {
     }
 
     private static boolean isClear(WorldServer world, int x, int y, int z) {
+        if (y < 0 || y >= world.getActualHeight()) {
+            return true;
+        }
         Block block = world.getBlock(x, y, z);
         Material material = block.getMaterial();
         return !material.isLiquid()

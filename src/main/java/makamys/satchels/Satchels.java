@@ -1,10 +1,7 @@
 package makamys.satchels;
 
 import net.minecraft.entity.player.EntityPlayer;
-import net.minecraft.item.ItemStack;
-import net.minecraft.util.WeightedRandomChestContent;
 import net.minecraft.world.WorldSettings;
-import net.minecraftforge.common.ChestGenHooks;
 import net.minecraftforge.common.MinecraftForge;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -43,10 +40,6 @@ public class Satchels
     
     public static void init(FMLInitializationEvent event)
     {
-        if (ConfigSatchels.enablePouchUpgradeLoot && ConfigSatchels.pouchUpgradeWeight > 0) {
-            ChestGenHooks.addItem(ChestGenHooks.DUNGEON_CHEST, new WeightedRandomChestContent(new ItemStack(SatchelsItems.pouch_upgrade), 1, 1, ConfigSatchels.pouchUpgradeWeight));
-        }
-        
         proxy = createProxy();
         MinecraftForge.EVENT_BUS.register(proxy);
         FMLCommonHandler.instance().bus().register(proxy);
@@ -61,6 +54,10 @@ public class Satchels
         SatchelsItems.postInit();
         ConfigSatchels.reparse();
         proxy.postInit();
+    }
+
+    public static void shutdown() {
+        ConfigSatchels.shutdown();
     }
 
     private static SatchelsProxyCommon createProxy() {

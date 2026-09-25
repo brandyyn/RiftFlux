@@ -6,6 +6,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.WorldClient;
 import net.minecraft.client.settings.GameSettings;
 import net.minecraft.entity.EntityLivingBase;
+import org.lwjgl.input.Keyboard;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -57,12 +58,23 @@ public abstract class MixinMinecraft_IsometricPhotoMode {
         IsometricPhotoModeController.instance().onShutdown();
     }
 
-    @Inject(method = "displayInGameMenu", at = @At("HEAD"), cancellable = true)
-    private void riftflux$exitPhotoModeInsteadOfOpeningPauseMenu(CallbackInfo ci) {
-        if (ModConfig.isometricPhotoModeEscapeExits && this.riftflux$photoModeActive()) {
+    @Redirect(
+            method = "runTick",
+            at = @At(
+                    value = "INVOKE",
+                    target = "Lnet/minecraft/client/Minecraft;displayInGameMenu()V"
+            )
+    )
+    private void riftflux$exitPhotoModeOnEscape(Minecraft minecraft) {
+        if (ModConfig.isometricPhotoModeEscapeExits
+                && this.riftflux$photoModeActive()
+                && Keyboard.getEventKey() == Keyboard.KEY_ESCAPE
+                && Keyboard.getEventKeyState()) {
             IsometricPhotoModeController.instance().disable(true);
-            ci.cancel();
+            return;
         }
+
+        minecraft.displayInGameMenu();
     }
 
     @Redirect(

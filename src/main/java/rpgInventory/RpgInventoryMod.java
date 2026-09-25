@@ -29,7 +29,6 @@
 package rpgInventory;
 
 import cpw.mods.fml.common.FMLCommonHandler;
-import cpw.mods.fml.common.FMLLog;
 import cpw.mods.fml.common.Mod;
 import cpw.mods.fml.common.SidedProxy;
 import cpw.mods.fml.common.event.FMLInitializationEvent;
@@ -47,10 +46,9 @@ import net.minecraft.init.Items;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
-import net.minecraft.util.WeightedRandomChestContent;
-import net.minecraftforge.common.ChestGenHooks;
 import net.minecraftforge.common.MinecraftForge;
 import com.voidsrift.riftflux.ModConfig;
+import com.voidsrift.riftflux.compat.BattlegearCompat;
 import rpgInventory.ToLoad;
 import rpgInventory.accessory.AccessoryRegistry;
 import rpgInventory.config.RpgConfig;
@@ -137,37 +135,6 @@ public class RpgInventoryMod {
         instance = this;
     }
 
-    public void addCandyChestLoot(ItemStack is, int min, int max, int rarity, String item) {
-        FMLLog.info((String)("Adding to chests: " + item), (Object[])new Object[]{min});
-        WeightedRandomChestContent chestGen = new WeightedRandomChestContent(is.copy(), min, max, rarity);
-        ChestGenHooks.getInfo((String)"dungeonChest").addItem(chestGen);
-        ChestGenHooks.getInfo((String)"mineshaftCorridor").addItem(chestGen);
-        ChestGenHooks.getInfo((String)"strongholdCorridor").addItem(chestGen);
-        ChestGenHooks.getInfo((String)"strongholdLibrary").addItem(chestGen);
-        ChestGenHooks.getInfo((String)"strongholdCrossing").addItem(chestGen);
-        ChestGenHooks.getInfo((String)"bonusChest").addItem(chestGen);
-    }
-
-    public void addChestLoot(ItemStack is, int min, int max, int rarity, String item) {
-        FMLLog.info((String)("Adding to chests: " + item), (Object[])new Object[]{min});
-        WeightedRandomChestContent chestGen = new WeightedRandomChestContent(is.copy(), min, max, rarity);
-        ChestGenHooks.getInfo((String)"dungeonChest").addItem(chestGen);
-        ChestGenHooks.getInfo((String)"villageBlacksmith").addItem(chestGen);
-        ChestGenHooks.getInfo((String)"pyramidJungleChest").addItem(chestGen);
-        ChestGenHooks.getInfo((String)"pyramidDesertyChest").addItem(chestGen);
-        ChestGenHooks.getInfo((String)"mineshaftCorridor").addItem(chestGen);
-    }
-
-    public void addRareLoot(ItemStack is, int min, int max, int rarity, String item) {
-        FMLLog.info((String)("Adding to chests: " + item), (Object[])new Object[]{min});
-        WeightedRandomChestContent chestGen = new WeightedRandomChestContent(is.copy(), min, max, rarity);
-        ChestGenHooks.getInfo((String)"dungeonChest").addItem(chestGen);
-        ChestGenHooks.getInfo((String)"mineshaftCorridor").addItem(chestGen);
-        ChestGenHooks.getInfo((String)"strongholdCorridor").addItem(chestGen);
-        ChestGenHooks.getInfo((String)"strongholdLibrary").addItem(chestGen);
-        ChestGenHooks.getInfo((String)"strongholdCrossing").addItem(chestGen);
-    }
-
     public int getUniqueID() {
         return uniqueID++;
     }
@@ -195,8 +162,7 @@ public class RpgInventoryMod {
         if (countClassPieces(player, className) >= MIN_SET_PIECES) {
             return true;
         }
-        PlayerRpgInventory inventory = PlayerRpgInventory.get(player);
-        ItemStack shieldStack = inventory == null ? null : inventory.getShield();
+        ItemStack shieldStack = getEquippedShieldStack(player);
         if (shieldStack == null || !(shieldStack.getItem() instanceof ItemRpgInvArmor)) {
             return false;
         }
@@ -267,8 +233,7 @@ public class RpgInventoryMod {
         if (player == null || shield == null) {
             return false;
         }
-        PlayerRpgInventory inventory = PlayerRpgInventory.get(player);
-        ItemStack equipped = inventory == null ? null : inventory.getShield();
+        ItemStack equipped = getEquippedShieldStack(player);
         if (equipped == null || equipped.getItem() != shield) {
             return false;
         }
@@ -348,8 +313,7 @@ public class RpgInventoryMod {
 
         // A class shield is the third piece when two matching armor pieces are
         // equipped. Keep the base-class identity usable for shielded effects.
-        PlayerRpgInventory inventory = PlayerRpgInventory.get(player);
-        ItemStack shieldStack = inventory == null ? null : inventory.getShield();
+        ItemStack shieldStack = getEquippedShieldStack(player);
         if (shieldStack != null && shieldStack.getItem() instanceof ItemRpgInvArmor) {
             String boundClass = ((ItemRpgInvArmor)shieldStack.getItem()).bindShieldToArmorClass();
             if (boundClass != null && !"none".equals(boundClass)
@@ -361,8 +325,7 @@ public class RpgInventoryMod {
     }
 
     private static ItemRpgInvArmor getActiveShield(EntityPlayer player, String baseClass) {
-        PlayerRpgInventory inventory = PlayerRpgInventory.get(player);
-        ItemStack shieldStack = inventory == null ? null : inventory.getShield();
+        ItemStack shieldStack = getEquippedShieldStack(player);
         if (shieldStack == null || !(shieldStack.getItem() instanceof ItemRpgInvArmor)) {
             return null;
         }
@@ -372,6 +335,42 @@ public class RpgInventoryMod {
             return shield;
         }
         return null;
+    }
+
+    /**
+     * Returns the RPG shield currently contributing shield/class bonuses.
+     * Battlegear keeps its weapon slots outside PlayerRpgInventory, so the
+     * legacy lookup made those items render correctly but behave inertly.
+     */
+    public static ItemStack getEquippedShieldStack(EntityPlayer player) {
+        if (player == null) {
+            return null;
+        }
+        PlayerRpgInventory inventory = PlayerRpgInventory.get(player);
+        ItemStack shield = inventory == null ? null : inventory.getShield();
+        if (isRpgShieldStack(shield)) {
+            return shield;
+        }
+        if (BattlegearCompat.isBattlemode(player)) {
+            ItemStack offhand = BattlegearCompat.getOffhandItem(player);
+            if (isBattlegearRogueDagger(offhand)) {
+                return offhand;
+            }
+            ItemStack mainhand = player.getHeldItem();
+            if (isBattlegearRogueDagger(mainhand)) {
+                return mainhand;
+            }
+        }
+        return null;
+    }
+
+    private static boolean isRpgShieldStack(ItemStack stack) {
+        return stack != null && stack.getItem() instanceof ItemRpgInvArmor
+                && ((ItemRpgInvArmor)stack.getItem()).armorType == ItemRpgInvArmor.SHIELD;
+    }
+
+    private static boolean isBattlegearRogueDagger(ItemStack stack) {
+        return stack != null && stack.getItem() == addonMasters.RpgMastersAddon.daggers;
     }
 
     private static boolean containsIgnoreCase(String value, String part) {
@@ -399,14 +398,6 @@ public class RpgInventoryMod {
         developers.add("artix_all_mighty");
         developers.add("rich1051414");
         proxy.registerRenderInformation();
-        if (ModConfig.rpgInventoryMoldLootRarity > 0) {
-            int moldLootRarity = ModConfig.rpgInventoryMoldLootRarity;
-            this.addChestLoot(new ItemStack(colmold), 1, 1, moldLootRarity, "Amulet Mold");
-            this.addChestLoot(new ItemStack(ringmold), 1, 1, moldLootRarity, "Ring Mold");
-            this.addChestLoot(new ItemStack(wantmold), 1, 1, moldLootRarity, "Gauntlet Mold");
-        }
-        this.addChestLoot(new ItemStack(Items.gold_ingot), 1, 3, 15, "More Golden Ingots");
-        this.addChestLoot(new ItemStack(Blocks.gold_block), 1, 1, 8, "Golden Blocks");
         MinecraftForge.EVENT_BUS.register((Object)new RPGEventHooks());
         FMLCommonHandler.instance().bus().register((Object)new PlayerTracker());
         FMLCommonHandler.instance().bus().register((Object)new ServerTickHandler());

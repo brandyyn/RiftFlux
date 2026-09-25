@@ -49,12 +49,14 @@ public class BlockCabinet extends BlockContainer {
 
     @Override
     public int getRenderBlockPass() {
-        return 1;
+        // Cabinet textures are opaque. Keep geometry in the solid pass so
+        // handle depth writes stay stable from every camera angle.
+        return 0;
     }
 
     @Override
     public boolean canRenderInPass(int pass) {
-        return pass == 1;
+        return pass == 0;
     }
 
     @Override

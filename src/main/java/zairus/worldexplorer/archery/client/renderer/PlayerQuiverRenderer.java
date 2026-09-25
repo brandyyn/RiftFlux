@@ -18,10 +18,12 @@
  */
 package zairus.worldexplorer.archery.client.renderer;
 
+import com.voidsrift.riftflux.client.GlTextureStateCompat;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.ItemRenderer;
+import net.minecraft.client.renderer.OpenGlHelper;
 import net.minecraft.client.renderer.Tessellator;
 import net.minecraft.client.renderer.texture.TextureManager;
 import net.minecraft.entity.Entity;
@@ -31,6 +33,7 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.util.IIcon;
 import net.minecraft.util.ResourceLocation;
 import org.lwjgl.opengl.GL11;
+import org.lwjgl.opengl.GL13;
 import zairus.worldexplorer.archery.client.model.ModelQuiver;
 import zairus.worldexplorer.archery.items.WEArcheryItems;
 import zairus.worldexplorer.core.client.IPlayerRenderer;
@@ -49,6 +52,18 @@ implements IPlayerRenderer {
         if (!CorePlayerManager.getPlayerEquipmentInventory(player).hasQuiver()) {
             return;
         }
+        int previousActiveTexture = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
+        int previousActiveTextureBinding = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+        int previousClientActiveTexture = GL11.glGetInteger(GL13.GL_CLIENT_ACTIVE_TEXTURE);
+        int previousMatrixMode = GL11.glGetInteger(GL11.GL_MATRIX_MODE);
+        GlTextureStateCompat.activate(OpenGlHelper.defaultTexUnit);
+        GlTextureStateCompat.activateClient(OpenGlHelper.defaultTexUnit);
+        int previousDefaultTexture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+        GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
+        GL11.glPushClientAttrib(-1);
+        GL11.glMatrixMode(GL11.GL_MODELVIEW);
+        GL11.glPushMatrix();
+        try {
         TextureManager renderManager = Minecraft.getMinecraft().renderEngine;
         float offsetX = 0.15f;
         float offsetY = 0.1f;
@@ -81,6 +96,19 @@ implements IPlayerRenderer {
             GL11.glEnable((int)2896);
             GL11.glPopMatrix();
         }
+        } finally {
+            GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
+            GL11.glMatrixMode(GL11.GL_MODELVIEW);
+            GL11.glPopMatrix();
+            GL11.glPopClientAttrib();
+            GL11.glPopAttrib();
+            GlTextureStateCompat.activate(OpenGlHelper.defaultTexUnit);
+            GlTextureStateCompat.restore(previousDefaultTexture);
+            GlTextureStateCompat.activate(previousActiveTexture);
+            GlTextureStateCompat.restore(previousActiveTextureBinding);
+            GlTextureStateCompat.activateClient(previousClientActiveTexture);
+            GL11.glMatrixMode(previousMatrixMode);
+        }
     }
 
     private void drawItem(IIcon icon, float thickness) {
@@ -93,4 +121,3 @@ implements IPlayerRenderer {
         ItemRenderer.renderItemIn2D((Tessellator)tessellator, (float)xEnd, (float)yStart, (float)xStart, (float)yEnd, (int)width, (int)height, (float)thickness);
     }
 }
-

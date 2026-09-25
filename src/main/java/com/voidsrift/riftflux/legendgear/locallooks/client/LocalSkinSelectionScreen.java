@@ -10,11 +10,13 @@ import java.awt.Desktop;
 import java.io.File;
 
 public final class LocalSkinSelectionScreen extends GuiScreen {
+    private static final int FOLDER_REFRESH_INTERVAL_TICKS = 40;
     public static final ResourceLocation BACKGROUND_LOCATION =
             new ResourceLocation("locallooks", "textures/gui/background.png");
     private final boolean offhand;
     private SkinListWidget list;
     private GuiButton selectButton;
+    private int folderRefreshTicks;
 
     public LocalSkinSelectionScreen(boolean offhand) {
         this.offhand = offhand;
@@ -35,9 +37,22 @@ public final class LocalSkinSelectionScreen extends GuiScreen {
     @Override
     public void updateScreen() {
         super.updateScreen();
+        if (this.list != null && ++this.folderRefreshTicks >= FOLDER_REFRESH_INTERVAL_TICKS) {
+            this.folderRefreshTicks = 0;
+            this.list.refreshIfChanged();
+        }
         if (this.selectButton != null) {
             this.selectButton.enabled = this.list != null && this.list.hasSelection();
         }
+    }
+
+    @Override
+    protected void keyTyped(char typedChar, int keyCode) {
+        if (this.mc.gameSettings.keyBindInventory.getKeyCode() == keyCode) {
+            this.mc.displayGuiScreen(null);
+            return;
+        }
+        super.keyTyped(typedChar, keyCode);
     }
 
     @Override

@@ -2,9 +2,11 @@ package com.voidsrift.riftflux.pets;
 
 import addonMasters.BeastMasterPetService;
 import com.voidsrift.riftflux.ModConfig;
+import com.voidsrift.riftflux.compat.hats.HatsPetService;
 import com.voidsrift.riftflux.ferrets.EntityFerret;
 import com.voidsrift.riftflux.ferrets.ItemFerret;
 import com.voidsrift.riftflux.entity.MobSeatDismount;
+import cpw.mods.fml.common.Loader;
 import cpw.mods.fml.common.eventhandler.EventPriority;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.common.gameevent.TickEvent;
@@ -17,6 +19,7 @@ import net.minecraftforge.event.entity.EntityJoinWorldEvent;
 import net.minecraftforge.event.entity.living.LivingDeathEvent;
 import net.minecraftforge.event.entity.living.LivingSetAttackTargetEvent;
 import net.minecraftforge.event.entity.player.EntityInteractEvent;
+import net.minecraftforge.event.world.WorldEvent;
 
 public final class PetRosterEvents {
     @SubscribeEvent(priority = EventPriority.HIGHEST)
@@ -43,8 +46,13 @@ public final class PetRosterEvents {
         if (living.getEntityData().getBoolean(PetRosterService.ENTITY_PROVISIONAL_TELEPORT_TAG)) {
             return;
         }
-        if (PetRosterService.track(living, true) == null) {
+        PetRosterEntry tracked = PetRosterService.track(living, true);
+        if (tracked == null) {
             PetRosterService.queuePotentialPetDiscovery(living);
+        } else {
+            if (com.voidsrift.riftflux.util.ModPresence.isLoaded("Hats")) {
+                HatsPetService.syncLoadedEntity(living);
+            }
         }
     }
 
@@ -61,6 +69,13 @@ public final class PetRosterEvents {
         PetRosterService.tickLoadedPets(event.world);
     }
 
+    @SubscribeEvent
+    public void onWorldUnload(WorldEvent.Unload event) {
+        if (event != null && event.world != null) {
+            PetRosterService.clearWorld(event.world);
+        }
+    }
+
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public void onLivingDeath(LivingDeathEvent event) {
         if (!event.isCanceled() && event.entityLiving != null
@@ -73,18 +88,48 @@ public final class PetRosterEvents {
 
     @SubscribeEvent(priority = EventPriority.HIGHEST, receiveCanceled = true)
     public void onEntityInteract(EntityInteractEvent event) {
-        if (!ModConfig.enablePetRosterSystem
-                || event.entityPlayer == null
+        if (event.entityPlayer == null
                 || !(event.target instanceof EntityLivingBase)) {
             return;
         }
         EntityPlayer player = event.entityPlayer;
         EntityLivingBase pet = (EntityLivingBase) event.target;
-        if (pet instanceof EntityFerret
-                && ItemFerret.isPickupInteraction((EntityFerret) pet, player)) {
-            // Let EntityFerret consume empty-hand pickup before roster mode cycling.
+
+        // EntityInteractEvent fires before the target's own interact method.
+        // Taming handlers therefore have not written ownership yet. Queue the
+        // candidate now so the end-of-tick discovery pass can track it after
+        // taming completes and push the roster delta without a relog.
+        if (!player.worldObj.isRemote
+                && ModConfig.enablePetRosterSystem
+                && PetRosterService.isPotentiallyOwnedPet(pet)) {
+            PetRosterService.queuePotentialPetDiscovery(pet);
+        }
+
+        // Avatar seats are an interaction boundary, not a pet-mode control.
+        // Do this before the cancelled-event check: another seat/vehicle
+        // handler may cancel the interaction first, but crouch-right-clicking
+        // a passenger must still eject that passenger instead of cycling its
+        // following/sitting/wandering mode.
+        if (player.isSneaking()
+                && pet.ridingEntity != null
+                && MobSeatDismount.isAvatarSeat(pet.ridingEntity)) {
+            event.setCanceled(true);
+            if (!player.worldObj.isRemote) {
+                if (MobSeatDismount.dismount(pet)) {
+                    markDismountInteraction(player, pet);
+                    player.swingItem();
+                }
+            }
             return;
         }
+
+        if (event.isCanceled() || !ModConfig.enablePetRosterSystem) {
+            return;
+        }
+
+        // Owned pets on ordinary mounts (boats, minecarts, etc.) retain the
+        // same dismount-first interaction, but ownership is required here so
+        // another player's vehicle passenger cannot be forcibly ejected.
         if (player.isSneaking()
                 && pet.ridingEntity != null
                 && PetRosterService.isOwnedBy(pet, player)) {
@@ -95,6 +140,11 @@ public final class PetRosterEvents {
                     player.swingItem();
                 }
             }
+            return;
+        }
+        if (pet instanceof EntityFerret
+                && ItemFerret.isPickupInteraction((EntityFerret) pet, player)) {
+            // Let EntityFerret consume empty-hand pickup before roster mode cycling.
             return;
         }
         if (!player.worldObj.isRemote
@@ -110,8 +160,17 @@ public final class PetRosterEvents {
             }
             return;
         }
+        // Ferret's own interact method toggles its vanilla sit flag whenever
+        // an item is held.  For a crouch interaction that must not bypass the
+        // roster's three-stage mode cycle.  Keep breeding/feeding items on
+        // the native path, then consume every other held-item interaction
+        // here just like the empty-hand path.
         if (held != null
-                || !player.isSneaking()
+                && (!(pet instanceof EntityFerret)
+                || ((EntityFerret) pet).isBreedingItem(held))) {
+            return;
+        }
+        if (!player.isSneaking()
                 || !PetRosterService.isOwnedBy(pet, player)
                 || PetKnockdown.isKnockedDown(pet)) {
             return;

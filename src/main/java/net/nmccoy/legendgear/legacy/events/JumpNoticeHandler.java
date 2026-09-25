@@ -14,7 +14,7 @@ import net.minecraftforge.event.entity.living.LivingEvent.LivingUpdateEvent;
 import net.minecraftforge.event.entity.living.LivingFallEvent;
 
 public class JumpNoticeHandler {
-    private static final int STARBEAM_LAUNCH_PARTICLE_MAX_TICKS = 120;
+    private static final int STARBEAM_LAUNCH_PARTICLE_MAX_TICKS = 12;
     private static final int STARBEAM_JUMP_DISMOUNT_GRACE_TICKS = 5;
     private static final String CLIENT_JUST_JUMPED = "clientJustJumped";
     private static final String JUST_JUMPED = "justJumped";

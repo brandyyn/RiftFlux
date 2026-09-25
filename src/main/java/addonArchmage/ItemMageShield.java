@@ -50,8 +50,22 @@ extends ItemRpgInvArmor {
     }
 
     @Override
-    public int getBlockChance() {
-        return 35;
+    public double getBlockChancePercent() {
+        return configuredBlockChance(11.0D);
+    }
+
+    @Override
+    public double getInnateDamageReductionPercent() {
+        return configuredDamageReduction(22.0D);
+    }
+
+    @Override
+    public double getInnateMeleeDamageReductionPercent() {
+        return configuredMeleeDamageReduction(22.0D);
+    }
+
+    @Override
+    public double getInnateRangedDamageReductionPercent() {
+        return configuredRangedDamageReduction(35.0D);
     }
 }
-

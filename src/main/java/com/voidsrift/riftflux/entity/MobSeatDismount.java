@@ -3,6 +3,8 @@ package com.voidsrift.riftflux.entity;
 import com.voidsrift.riftflux.ModConfig;
 import com.voidsrift.riftflux.avatar.appa.EntityBison;
 import com.voidsrift.riftflux.avatar.appa.EntityBisonSeat;
+import com.voidsrift.riftflux.palaria.entity.EntityNimatin;
+import com.voidsrift.riftflux.palaria.entity.EntityNimatinSeat;
 import com.voidsrift.riftflux.util.ConfigResolver;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLivingBase;
@@ -20,13 +22,24 @@ public final class MobSeatDismount {
         if (passenger.ridingEntity instanceof EntityBisonSeat) {
             EntityBisonSeat seat = (EntityBisonSeat) passenger.ridingEntity;
             EntityBison parent = seat.getParent();
-            if (parent != null) {
-                parent.ejectSeatPassenger(passenger);
+            if (parent != null && parent.ejectSeatPassenger(passenger)) {
+                return true;
+            }
+        }
+        if (passenger.ridingEntity instanceof EntityNimatinSeat) {
+            EntityNimatinSeat seat = (EntityNimatinSeat) passenger.ridingEntity;
+            EntityNimatin parent = seat.getParent();
+            if (parent != null && parent.ejectSeatPassenger(passenger)) {
                 return true;
             }
         }
         passenger.mountEntity(null);
         return true;
+    }
+
+    /** True for the invisible passenger seats owned by Appa or Nimatin. */
+    public static boolean isAvatarSeat(Entity mount) {
+        return mount instanceof EntityBisonSeat || mount instanceof EntityNimatinSeat;
     }
 
     public static boolean dismountWhenAttackedByPlayer(

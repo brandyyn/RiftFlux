@@ -2,7 +2,9 @@ package com.voidsrift.riftflux.terramine;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.ModelChest;
+import net.minecraft.util.ResourceLocation;
 import org.lwjgl.opengl.GL11;
 
 /** Client-only adapter for RiftFlux's common Terra model renderer. */
@@ -11,7 +13,9 @@ public final class ModelTerraMineChest implements TerraModelRenderable {
     private final ModelChest model = new ModelChest();
     private final int defaultLockTier;
     private int lockTier;
+    private int glintRuneTint = TerraMineChestColor.NO_TINT;
     private boolean heldRender;
+    private ResourceLocation latchTexture;
 
     public ModelTerraMineChest() {
         this(0);
@@ -31,8 +35,29 @@ public final class ModelTerraMineChest implements TerraModelRenderable {
         this.lockTier = TerraMineChestLockColor.clampTier(tier);
     }
 
+    public void setGlintRuneTintFromStack(net.minecraft.item.ItemStack stack) {
+        this.glintRuneTint = TerraMineChestColor.getStackTint(stack);
+    }
+
+    public int getGlintRuneTint() {
+        return this.glintRuneTint;
+    }
+
+    public int getVisualTier() {
+        return this.defaultLockTier;
+    }
+
     public void setHeldRender(boolean heldRender) {
         this.heldRender = heldRender;
+    }
+
+    /**
+     * Supplies the unmodified source texture for the separate latch model.
+     * The renderer clears this after each draw so a shared item model cannot
+     * retain another stack's texture state.
+     */
+    public void setLatchTexture(ResourceLocation latchTexture) {
+        this.latchTexture = latchTexture;
     }
 
     @Override
@@ -42,27 +67,24 @@ public final class ModelTerraMineChest implements TerraModelRenderable {
          * models at (.5, 1.5, .5) before inverting Y/Z, so restore TerraMine's
          * original block-local frame with this local-space translation. */
         GL11.glPushMatrix();
-        if (this.heldRender) {
-            // The first/third-person hand model can share depth with the
-            // chest's coplanar vanilla ModelChest faces. Offset only held
-            // renders; inventory/entity/world geometry stays unchanged.
-            GL11.glPushAttrib(GL11.GL_POLYGON_BIT);
-            GL11.glEnable(GL11.GL_POLYGON_OFFSET_FILL);
-            GL11.glPolygonOffset(-1.0F, -1.0F);
-        }
         try {
             GL11.glTranslatef(-0.5F, 0.5F, -0.5F);
             this.model.chestBelow.render(0.0625F);
 
             // ModelChest's closed lid overlaps the upper body seam by one
-            // model unit. Draw lid last with a tiny depth bias so textured
-            // TerraMine faces never compete at that shared edge.
+            // model unit. Draw the lid last with a relative depth bias. The
+            // old held-render path applied the same polygon offset to the
+            // body and lid, which left their coplanar rim faces at the same
+            // depth and therefore did not solve the z-fighting.
             GL11.glPushAttrib(GL11.GL_POLYGON_BIT);
             try {
                 GL11.glEnable(GL11.GL_POLYGON_OFFSET_FILL);
-                GL11.glPolygonOffset(-1.0F, -1.0F);
+                GL11.glPolygonOffset(-1.0F, this.heldRender ? -2.0F : -1.0F);
                 this.model.chestKnob.rotateAngleX = this.model.chestLid.rotateAngleX;
                 this.model.chestLid.render(0.0625F);
+                if (this.latchTexture != null) {
+                    Minecraft.getMinecraft().getTextureManager().bindTexture(this.latchTexture);
+                }
                 TerraMineChestLockColor.apply(this.lockTier);
                 this.model.chestKnob.render(0.0625F);
                 TerraMineChestLockColor.reset();
@@ -70,9 +92,7 @@ public final class ModelTerraMineChest implements TerraModelRenderable {
                 GL11.glPopAttrib();
             }
         } finally {
-            if (this.heldRender) {
-                GL11.glPopAttrib();
-            }
+            this.latchTexture = null;
             GL11.glPopMatrix();
         }
     }

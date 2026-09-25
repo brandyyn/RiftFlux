@@ -21,8 +21,9 @@ import net.minecraft.entity.item.EntityItem;
 import net.minecraft.entity.monster.EntityMob;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.init.Items;
-import net.minecraft.item.Item;
+import net.minecraft.item.ItemFood;
 import net.minecraft.item.ItemStack;
+import net.minecraft.item.EnumAction;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.world.World;
 
@@ -31,6 +32,8 @@ import java.util.List;
 public class EntityCyclops extends EntityMob implements IEntitySyncData {
     private static final double SCAVENGE_RANGE = 10.0D;
     private static final String SOUND_CYCLOPS_IDLE = "riftflux:ender_troll_idle";
+    private static final String SOUND_CYCLOPS_EAT_FOOD = "riftflux:cyclops_eat_food";
+    private static final String SOUND_CYCLOPS_EAT_ITEM = "riftflux:cyclops_eat_item";
     private static final String SOUND_CYCLOPS_HURT = "riftflux:ender_troll_hurt";
     private static final String SOUND_CYCLOPS_DEATH = "riftflux:ender_troll_death";
     private static final String SOUND_HEAVY_WALK = "riftflux:wam_heavy_walk";
@@ -98,7 +101,9 @@ public class EntityCyclops extends EntityMob implements IEntitySyncData {
             entityDropItem(new ItemStack(Items.spider_eye), 0.0F);
         }
 
-        if (ticksExisted % 20 == 0) {
+        // A missing-eye Cyclops eats exactly one edible item, then regrows its eye
+        // and stops scavenging until the next eye-loss cycle.
+        if (!hasEye() && ticksExisted % 20 == 0) {
             scavengeNearbyItems();
         }
     }
@@ -206,19 +211,18 @@ public class EntityCyclops extends EntityMob implements IEntitySyncData {
                 return;
             }
 
-            Item item = stack.getItem();
             stack.stackSize--;
             if (stack.stackSize <= 0) {
                 targetItem.setDead();
             }
 
-            if (item == Items.spider_eye) {
-                setHasEye(true);
-            } else {
-                heal(2.0F);
-            }
+            heal(2.0F);
+            setHasEye(true);
             this.scavengedItem = null;
-            playSound(SOUND_CYCLOPS_IDLE, 0.3F, 1.0F + (rand.nextFloat() - rand.nextFloat()) * 0.2F);
+            String eatSound = stack.getItem() instanceof ItemFood
+                    ? SOUND_CYCLOPS_EAT_FOOD
+                    : SOUND_CYCLOPS_EAT_ITEM;
+            playSound(eatSound, 0.5F, 1.0F + rand.nextFloat() * 0.2F);
             return;
         }
 
@@ -240,7 +244,7 @@ public class EntityCyclops extends EntityMob implements IEntitySyncData {
         }
         ItemStack stack = item.getEntityItem();
         return stack != null
-                && isScavengable(stack.getItem())
+                && isScavengable(stack)
                 && getDistanceSqToEntity(item) <= range * range;
     }
 
@@ -258,7 +262,7 @@ public class EntityCyclops extends EntityMob implements IEntitySyncData {
             }
 
             ItemStack stack = candidate.getEntityItem();
-            if (stack == null || !isScavengable(stack.getItem())) {
+            if (!isScavengable(stack)) {
                 continue;
             }
 
@@ -272,11 +276,10 @@ public class EntityCyclops extends EntityMob implements IEntitySyncData {
         return closest;
     }
 
-    private boolean isScavengable(Item item) {
-        if (item == null) {
-            return false;
-        }
-        return item == Items.beef || item == Items.cooked_beef || (!hasEye() && item == Items.spider_eye);
+    /** Accept vanilla and modded edible items, including custom items using eat action. */
+    private boolean isScavengable(ItemStack stack) {
+        return stack != null && stack.getItem() != null
+                && stack.getItemUseAction() == EnumAction.eat;
     }
 
     private static double getConfiguredMaxHealth(boolean hasEye) {

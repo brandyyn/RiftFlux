@@ -113,7 +113,18 @@ extends MainShield {
         GL11.glEnable((int)3008);
         GL11.glBlendFunc((int)1, (int)771);
         GL11.glColor4f((float)1.0f, (float)1.0f, (float)1.0f, (float)0.5f);
-        super.renderShield(f5);
+        this.renderAnimatedParts(f5);
+    }
+
+    @Override
+    public void renderItemModel(float f5) {
+        // ItemRenderer uses this hook for inventory, hotbar, entity, and
+        // held-item passes.  Keep the same alpha/blend setup as the player
+        // shield render so the aura/guard remain translucent in every view.
+        this.renderShield(f5);
+    }
+
+    private void renderAnimatedParts(float f5) {
         this.Shape1.render(f5);
         this.Shape2.render(f5);
         this.Shape3.render(f5);
@@ -148,4 +159,3 @@ extends MainShield {
         super.setRotationAngles(f, f1, f2, f3, f4, f5, null);
     }
 }
-

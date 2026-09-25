@@ -88,7 +88,7 @@ public class ContainerMaterial {
 	public ResourceLocation getLockerResource(boolean large) {
 		return new BetterStorageResource("textures/models/locker" + (large ? "_large/" : "/") + name + ".png");
 	}
-	
+
 	public ItemStack setMaterial(ItemStack stack) {
 		StackUtils.set(stack, name, TAG_NAME);
 		return stack;

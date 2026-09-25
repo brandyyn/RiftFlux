@@ -13,6 +13,7 @@ import net.mcft.copy.betterstorage.config.setting.IntegerSetting;
 import net.mcft.copy.betterstorage.config.setting.Setting;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraftforge.common.config.Configuration;
+import com.voidsrift.riftflux.util.RiftFluxConfigSafety;
 
 public class Config {
 	
@@ -69,6 +70,7 @@ public class Config {
 	
 	/** Loads settings from the config file. */
 	public void load() {
+		RiftFluxConfigSafety.prepare(forgeConfig);
 		forgeConfig.load();
 		for (Setting setting : settings.values())
 			setting.load(forgeConfig);
@@ -77,7 +79,7 @@ public class Config {
 	public void save() {
 		for (Setting setting : settings.values())
 			setting.save(forgeConfig);
-		forgeConfig.save();
+		RiftFluxConfigSafety.save(forgeConfig);
 	}
 	
 	/** Validates all settings. Invalid settings print

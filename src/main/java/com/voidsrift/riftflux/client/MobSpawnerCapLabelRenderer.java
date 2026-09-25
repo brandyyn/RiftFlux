@@ -84,11 +84,13 @@ public final class MobSpawnerCapLabelRenderer {
         double cameraY = player.lastTickPosY + (player.posY - player.lastTickPosY) * partialTicks;
         double cameraZ = player.lastTickPosZ + (player.posZ - player.lastTickPosZ) * partialTicks;
         int previousActiveTexture = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
+        int previousClientActiveTexture = GL11.glGetInteger(GL13.GL_CLIENT_ACTIVE_TEXTURE);
         int previousMatrixMode = GL11.glGetInteger(GL11.GL_MATRIX_MODE);
         float previousBrightnessX = OpenGlHelper.lastBrightnessX;
         float previousBrightnessY = OpenGlHelper.lastBrightnessY;
 
         GlTextureStateCompat.activate(OpenGlHelper.defaultTexUnit);
+        int previousTexture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
         GL11.glMatrixMode(GL11.GL_MODELVIEW);
         GL11.glPushAttrib(ATTRIB_MASK);
         GL11.glPushMatrix();
@@ -133,7 +135,10 @@ public final class MobSpawnerCapLabelRenderer {
                     previousBrightnessX,
                     previousBrightnessY
             );
+            GlTextureStateCompat.activate(OpenGlHelper.defaultTexUnit);
+            GlTextureStateCompat.restore(previousTexture);
             GlTextureStateCompat.activate(previousActiveTexture);
+            GlTextureStateCompat.activateClient(previousClientActiveTexture);
             GL11.glMatrixMode(previousMatrixMode);
         }
     }

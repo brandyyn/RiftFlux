@@ -23,8 +23,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class MixinEntityRenderer_BetaStyleFogDistance {
     private static final int GL_FOG_DISTANCE_MODE_NV = 34138;
     private static final int GL_EYE_RADIAL_NV = 34139;
-    private static final ThreadLocal<float[]> PROJECTION_SCALE = new ThreadLocal<float[]>();
-
     @Shadow
     private Minecraft mc;
 
@@ -33,9 +31,6 @@ public abstract class MixinEntityRenderer_BetaStyleFogDistance {
 
     @Shadow
     private float farPlaneDistance;
-
-    @Shadow
-    protected abstract float getFOVModifier(float partialTicks, boolean useFovSetting);
 
     @Inject(method = "renderWorld(FJ)V", at = @At("HEAD"))
     private void riftflux$beginMistWorldRender(
@@ -137,38 +132,11 @@ public abstract class MixinEntityRenderer_BetaStyleFogDistance {
         FogStateCompat.fogf(GL11.GL_FOG_END, gradientEnd);
 
         if (SunriseSkyTintHelper.shouldUseFogDistanceGradient(world)) {
-            float[] projectionScale = this.riftflux$estimateProjectionScale(partialTicks);
             FogDistanceGradientState.setFogDistance(
                     world,
                     gradientStart,
-                    gradientEnd,
-                    this.farPlaneDistance * 2.0F,
-                    projectionScale[0],
-                    projectionScale[1]
+                    gradientEnd
             );
         }
-    }
-
-    private float[] riftflux$estimateProjectionScale(float partialTicks) {
-        float fov = this.getFOVModifier(partialTicks, true);
-        if (fov <= 1.0F) {
-            fov = 70.0F;
-        }
-        float aspect = this.mc != null && this.mc.displayHeight > 0
-                ? (float) this.mc.displayWidth / (float) this.mc.displayHeight
-                : 1.0F;
-        if (aspect < 0.001F) {
-            aspect = 1.0F;
-        }
-        float scaleY = (float) (1.0D / Math.tan(Math.toRadians(fov) * 0.5D));
-        float scaleX = scaleY / aspect;
-        float[] projectionScale = PROJECTION_SCALE.get();
-        if (projectionScale == null) {
-            projectionScale = new float[2];
-            PROJECTION_SCALE.set(projectionScale);
-        }
-        projectionScale[0] = scaleX;
-        projectionScale[1] = scaleY;
-        return projectionScale;
     }
 }

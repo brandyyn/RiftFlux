@@ -18,6 +18,7 @@ public enum EnumSkullCandle implements IBlockEnum {
    }
 
    public static EnumSkullCandle getByID(int id) {
-      return id < values().length ? values()[id] : SKELETON_SKULL;
+      int type = id & 3;
+      return type < values().length ? values()[type] : SKELETON_SKULL;
    }
 }

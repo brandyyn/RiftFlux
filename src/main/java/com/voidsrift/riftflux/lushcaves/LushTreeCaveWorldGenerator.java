@@ -4,10 +4,13 @@ import com.voidsrift.riftflux.ModConfig;
 import com.voidsrift.riftflux.terramine.TerrariaContent;
 import com.voidsrift.riftflux.terramine.TileEntityTerraMineWoodChest;
 import com.voidsrift.riftflux.terraarts.TerraArtsChestDimensionSettings;
+import com.voidsrift.riftflux.terraarts.TerraArtsChestLoot;
 import com.voidsrift.riftflux.util.ConfigResolver;
 import cpw.mods.fml.common.IWorldGenerator;
 import cpw.mods.fml.common.FMLLog;
 import cpw.mods.fml.common.registry.GameRegistry;
+import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
+import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 import it.unimi.dsi.fastutil.ints.IntSet;
 import it.unimi.dsi.fastutil.longs.LongArrayList;
@@ -15,11 +18,8 @@ import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import it.unimi.dsi.fastutil.longs.LongSet;
 import net.minecraft.block.Block;
 import net.minecraft.init.Blocks;
-import net.minecraft.inventory.IInventory;
-import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.tileentity.TileEntity;
-import net.minecraft.util.WeightedRandomChestContent;
 import net.minecraft.world.World;
 import net.minecraft.world.WorldType;
 import net.minecraft.world.biome.BiomeGenBase;
@@ -27,13 +27,10 @@ import net.minecraft.world.chunk.IChunkProvider;
 import net.minecraft.world.gen.feature.WorldGenBigTree;
 import net.minecraft.world.gen.feature.WorldGenTrees;
 import net.minecraft.world.gen.feature.WorldGenerator;
-import net.minecraftforge.common.ChestGenHooks;
-import terraWorld.terraArts.API.TAApi;
 import terraWorld.terraArts.Common.Registry.ItemRegistry;
 import terraWorld.terraArts.Common.Tile.TileEntityTAChest;
 import terraWorld.terraArts.Utils.TAConfig;
 
-import java.util.List;
 import java.util.Random;
 
 /**
@@ -57,6 +54,7 @@ public final class LushTreeCaveWorldGenerator implements IWorldGenerator {
     private final IntSet biomeBlacklist;
     private final boolean hasDimensionWhitelist;
     private final boolean hasBiomeWhitelist;
+    private final Int2ObjectMap<HeightRange> dimensionHeightRanges;
     private final ConfiguredBlock[] wallBlocks;
 
     public LushTreeCaveWorldGenerator() {
@@ -67,6 +65,7 @@ public final class LushTreeCaveWorldGenerator implements IWorldGenerator {
         this.biomeWhitelist = resolveBiomeIds(ModConfig.lushTreeCaveBiomeWhitelist);
         this.biomeBlacklist = resolveBiomeIds(ModConfig.lushTreeCaveBiomeBlacklist);
         this.hasBiomeWhitelist = hasEntries(ModConfig.lushTreeCaveBiomeWhitelist);
+        this.dimensionHeightRanges = parseDimensionHeightRanges(ModConfig.lushTreeCaveDimensionHeightRanges);
         this.wallBlocks = resolveWallBlocks(ModConfig.lushTreeCaveWallBlocks);
         for (ConfiguredBlock configured : this.wallBlocks) {
             PROTECTED_WALL_STATES.add(packBlockState(configured.block, configured.metadata));
@@ -106,13 +105,20 @@ public final class LushTreeCaveWorldGenerator implements IWorldGenerator {
 
         int minRadius = Math.min(ModConfig.lushTreeCaveMinSphereRadius, ModConfig.lushTreeCaveMaxSphereRadius);
         int maxRadius = Math.max(ModConfig.lushTreeCaveMinSphereRadius, ModConfig.lushTreeCaveMaxSphereRadius);
-        int minY = Math.max(ModConfig.lushTreeCaveMinY, maxRadius + 3);
+        HeightRange dimensionHeightRange = this.dimensionHeightRanges.get(world.provider.dimensionId);
+        int configuredMinY = dimensionHeightRange == null
+                ? ModConfig.lushTreeCaveMinY
+                : dimensionHeightRange.minY;
+        int configuredMaxY = dimensionHeightRange == null
+                ? ModConfig.lushTreeCaveMaxY
+                : dimensionHeightRange.maxY;
+        int minY = Math.max(configuredMinY, maxRadius + 3);
         int surfaceY = getLoadedTopSolidOrLiquidBlock(world, centerX, centerZ);
         if (surfaceY <= 0) {
             return;
         }
         int maxY = Math.min(
-                Math.min(ModConfig.lushTreeCaveMaxY, world.getActualHeight() - maxRadius - 3),
+                Math.min(configuredMaxY, world.getActualHeight() - maxRadius - 3),
                 surfaceY - ModConfig.lushTreeCaveMinSurfaceClearance);
         if (maxY < minY) {
             return;
@@ -281,11 +287,7 @@ public final class LushTreeCaveWorldGenerator implements IWorldGenerator {
         }
 
         Block chestBlock = TerrariaContent.getTerraArtsChestBlock(0);
-        if (chestBlock == null || TAApi.rarityLists == null || TAApi.rarityLists.length == 0) {
-            return;
-        }
-        List<Item> artifacts = TAApi.rarityLists[0];
-        if (artifacts == null || artifacts.isEmpty()) {
+        if (chestBlock == null) {
             return;
         }
 
@@ -356,14 +358,13 @@ public final class LushTreeCaveWorldGenerator implements IWorldGenerator {
             }
 
             chest.rarity = 0;
-            Item artifact = artifacts.get(random.nextInt(artifacts.size()));
-            ChestGenHooks info = ChestGenHooks.getInfo(ChestGenHooks.DUNGEON_CHEST);
-            WeightedRandomChestContent.generateChestContents(
-                    random,
-                    info.getItems(random),
-                    (IInventory) chest,
-                    info.getCount(random));
-            chest.setInventorySlotContents(0, new ItemStack(artifact, 1, 0));
+            TerraArtsChestLoot.populate(random, chest, 0);
+            if (TerraArtsChestLoot.guaranteesTierItem()) {
+                ItemStack artifact = TerraArtsChestLoot.chooseTerraArtsItem(random, 0);
+                if (artifact != null) {
+                    chest.setInventorySlotContents(0, artifact);
+                }
+            }
             if (ItemRegistry.key != null
                     && random.nextFloat() < TAConfig.keyChance) {
                 chest.setInventorySlotContents(1, new ItemStack(ItemRegistry.key, 1, 1));
@@ -642,7 +643,8 @@ public final class LushTreeCaveWorldGenerator implements IWorldGenerator {
                 || block == Blocks.leaves2 || block == Blocks.tallgrass) {
             return true;
         }
-        return !block.isAir(world, x, y, z) && block.getHarvestLevel(world.getBlockMetadata(x, y, z)) < 0;
+        // Harvest level controls tool requirements; negative hardness marks blocks that worldgen must preserve.
+        return !block.isAir(world, x, y, z) && block.getBlockHardness(world, x, y, z) < 0.0F;
     }
 
     private boolean isDimensionAllowed(int dimensionId) {
@@ -678,6 +680,52 @@ public final class LushTreeCaveWorldGenerator implements IWorldGenerator {
             }
         }
         return ids;
+    }
+
+    private static Int2ObjectMap<HeightRange> parseDimensionHeightRanges(String[] entries) {
+        Int2ObjectMap<HeightRange> ranges = new Int2ObjectOpenHashMap<HeightRange>();
+        if (entries == null) {
+            return ranges;
+        }
+
+        for (String entry : entries) {
+            if (entry == null || entry.trim().isEmpty()) {
+                continue;
+            }
+
+            String[] fields = entry.split("\\|", -1);
+            if (fields.length != 3) {
+                logInvalidDimensionHeightRange(entry, "expected dimensionId|minY|maxY");
+                continue;
+            }
+
+            try {
+                int dimensionId = Integer.parseInt(fields[0].trim());
+                int minY = parseConfiguredHeight(fields[1]);
+                int maxY = parseConfiguredHeight(fields[2]);
+                if (minY > maxY) {
+                    int swap = minY;
+                    minY = maxY;
+                    maxY = swap;
+                }
+                ranges.put(dimensionId, new HeightRange(minY, maxY));
+            } catch (NumberFormatException ignored) {
+                logInvalidDimensionHeightRange(entry, "dimension ID and Y values must be integers from 0 to 255");
+            }
+        }
+        return ranges;
+    }
+
+    private static int parseConfiguredHeight(String raw) {
+        int y = Integer.parseInt(raw.trim());
+        if (y < 0 || y > 255) {
+            throw new NumberFormatException(raw);
+        }
+        return y;
+    }
+
+    private static void logInvalidDimensionHeightRange(String entry, String reason) {
+        FMLLog.warning("[RiftFlux] Ignoring lush tree cave DimensionHeightRanges entry '%s': %s.", entry, reason);
     }
 
     private static ConfiguredBlock[] resolveWallBlocks(String[] entries) {
@@ -839,6 +887,16 @@ public final class LushTreeCaveWorldGenerator implements IWorldGenerator {
         private ConfiguredBlock(Block block, int metadata) {
             this.block = block;
             this.metadata = metadata;
+        }
+    }
+
+    private static final class HeightRange {
+        private final int minY;
+        private final int maxY;
+
+        private HeightRange(int minY, int maxY) {
+            this.minY = minY;
+            this.maxY = maxY;
         }
     }
 }

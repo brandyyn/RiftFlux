@@ -3,14 +3,11 @@ package terraWorld.terraArts.Utils;
 import com.voidsrift.riftflux.ModConfig;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.common.gameevent.TickEvent;
-import it.unimi.dsi.fastutil.ints.IntArrayList;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockIce;
 import net.minecraft.block.material.Material;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
-import net.minecraft.potion.Potion;
-import net.minecraft.potion.PotionEffect;
 import net.minecraft.util.MathHelper;
 import net.minecraft.nbt.NBTTagCompound;
 import terraWorld.terraArts.API.IArtifact;
@@ -20,10 +17,18 @@ import terraWorld.terraArts.Common.Inventory.InventoryArtifacts;
 public final class TAPlayerTickHandler {
     @SubscribeEvent
     public void onPlayerTick(TickEvent.PlayerTickEvent event) {
-        if (event.phase == TickEvent.Phase.START && !event.player.worldObj.isRemote) TAUtils.drainServerActions();
-        if (event.phase != TickEvent.Phase.END || event.player.worldObj.isRemote) return;
         EntityPlayer player = event.player;
+        if (event.phase == TickEvent.Phase.START) {
+            if (!player.worldObj.isRemote) TAUtils.drainServerActions();
+            InventoryArtifacts inventory = TAUtils.getInventory(player);
+            // Evaluate the latch before EntityLivingBase updates PotionEffects
+            // so blocked effects retain their timers but never execute.
+            TAUtils.updateAnkhProtection(player, inventory);
+            return;
+        }
+        if (event.phase != TickEvent.Phase.END || player.worldObj.isRemote) return;
         InventoryArtifacts inventory = TAUtils.getInventory(player);
+        TAUtils.drainAnkhProtectionMana(player, inventory);
         TAUtils.updateInnateEffects(player, inventory.getLoadout());
 
         if (player.onGround || player.isInWater() || player.isOnLadder()) TAUtils.resetGroundState(player);
@@ -44,16 +49,9 @@ public final class TAPlayerTickHandler {
 
     private static void updateCleanse(EntityPlayer player, InventoryArtifacts inventory) {
         AccessoryLoadout loadout = inventory.getLoadout();
-        if (loadout.has(AccessoryLoadout.ANKH_CLEANSE)) {
-            IntArrayList badEffects = new IntArrayList();
-            for (Object value : player.getActivePotionEffects()) {
-                PotionEffect effect = (PotionEffect) value;
-                int id = effect.getPotionID();
-                Potion potion = id >= 0 && id < Potion.potionTypes.length ? Potion.potionTypes[id] : null;
-                if (potion != null && potion.isBadEffect()) badEffects.add(id);
-            }
-            for (int i = 0; i < badEffects.size(); i++) player.removePotionEffect(badEffects.getInt(i));
-        }
+        // Ankh protection is handled by TAUtils before the potion tick.  It
+        // deliberately leaves negative effects present so their durations
+        // continue to count down and synchronise normally.
         if (loadout.has(AccessoryLoadout.FIRE_CLEANSE) && player.isBurning()) player.extinguish();
     }
 

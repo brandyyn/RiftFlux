@@ -8,8 +8,6 @@ import cpw.mods.fml.relauncher.Side;
 import net.minecraft.creativetab.CreativeTabs;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.crafting.CraftingManager;
-import net.minecraft.util.WeightedRandomChestContent;
-import net.minecraftforge.common.ChestGenHooks;
 import net.minecraftforge.common.MinecraftForge;
 import zelda.blocks.ZBlocks;
 import zelda.items.ZItems;
@@ -59,11 +57,6 @@ public class Core {
                 Character.valueOf('x'),
                 ZItems.heartPiece
         );
-        if (Config.HEARTPIECE_RARITY > 0) {
-            ChestGenHooks.getInfo("dungeonChest").addItem(
-                    new WeightedRandomChestContent(new ItemStack(ZItems.heartPiece), 1, 2, Config.HEARTPIECE_RARITY)
-            );
-        }
     }
 
     public static void postInit(FMLPostInitializationEvent e) {

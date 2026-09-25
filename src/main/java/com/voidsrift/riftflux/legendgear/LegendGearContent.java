@@ -37,7 +37,7 @@ public final class LegendGearContent {
             return;
         }
 
-        if (Loader.isModLoaded(LegendGear2.MODID)) {
+        if (com.voidsrift.riftflux.util.ModPresence.isLoaded(LegendGear2.MODID)) {
             activated = true;
             return;
         }

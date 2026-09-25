@@ -1,5 +1,6 @@
 package gravestone.inventory;
 
+import com.voidsrift.riftflux.optimization.ItemDropSpreadController;
 import gravestone.block.GraveStoneHelper;
 import gravestone.block.enums.EnumGraves;
 import gravestone.config.GraveStoneConfig;
@@ -202,19 +203,28 @@ public class GraveInventory implements IInventory {
    }
 
    public static void dropItem(ItemStack items, World world, int x, int y, int z) {
+      dropItem(items, world, x, y, z, false);
+   }
+
+   public static void dropItemFromBlock(ItemStack items, World world, int x, int y, int z) {
+      dropItem(items, world, x, y, z, true);
+   }
+
+   private static void dropItem(ItemStack items, World world, int x, int y, int z, boolean blockDrop) {
       if (items != null) {
          Random random = new Random();
-         float var10 = random.nextFloat() * 0.8F + 0.1F;
-         float var11 = random.nextFloat() * 0.8F + 0.1F;
+         float var10 = (blockDrop ? ItemDropSpreadController.compressHorizontalRandom(random.nextFloat()) : random.nextFloat()) * 0.8F + 0.1F;
+         float var11 = (blockDrop ? ItemDropSpreadController.compressVerticalRandom(random.nextFloat()) : random.nextFloat()) * 0.8F + 0.1F;
 
          EntityItem entityItem;
-         for(float var12 = random.nextFloat() * 0.8F + 0.1F; items.stackSize > 0; world.spawnEntityInWorld(entityItem)) {
+         while (items.stackSize > 0) {
             int var13 = random.nextInt(21) + 10;
             if (var13 > items.stackSize) {
                var13 = items.stackSize;
             }
 
             items.stackSize -= var13;
+            float var12 = (blockDrop ? ItemDropSpreadController.compressHorizontalRandom(random.nextFloat()) : random.nextFloat()) * 0.8F + 0.1F;
             entityItem = new EntityItem(world, (double)((float)x + var10), (double)((float)y + var11), (double)((float)z + var12), new ItemStack(items.getItem(), var13, items.getItemDamage()));
             entityItem.motionX = random.nextGaussian() * (double)0.05F;
             entityItem.motionY = random.nextGaussian() * (double)0.15F;
@@ -222,6 +232,10 @@ public class GraveInventory implements IInventory {
             if (items.hasTagCompound()) {
                entityItem.getEntityItem().setTagCompound((NBTTagCompound)items.getTagCompound().copy());
             }
+            if (blockDrop) {
+               ItemDropSpreadController.applyBlockDropMotion(entityItem);
+            }
+            world.spawnEntityInWorld(entityItem);
          }
       }
 
@@ -238,6 +252,14 @@ public class GraveInventory implements IInventory {
    public void dropAllItems() {
       for(ItemStack stack : this.items) {
          this.dropItem(stack);
+      }
+
+      this.items.clear();
+   }
+
+   public void dropAllItemsFromBlock() {
+      for(ItemStack stack : this.items) {
+         dropItemFromBlock(stack, this.tileEntity.getWorldObj(), this.tileEntity.xCoord, this.tileEntity.yCoord, this.tileEntity.zCoord);
       }
 
       this.items.clear();

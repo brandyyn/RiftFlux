@@ -15,7 +15,8 @@ public abstract class MixinEntityPlayerSP_BubbleBlowerMovement {
             method = "onLivingUpdate",
             at = @At(
                     value = "INVOKE",
-                    target = "Lnet/minecraft/client/entity/EntityPlayerSP;isUsingItem()Z"
+                    target = "Lnet/minecraft/client/entity/EntityPlayerSP;isUsingItem()Z",
+                    ordinal = 0
             )
     )
     private boolean riftflux$applyConfiguredBubbleBlowerMovement(EntityPlayerSP player) {

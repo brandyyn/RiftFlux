@@ -1,7 +1,11 @@
 package com.voidsrift.riftflux.bookpile;
 
+import com.voidsrift.riftflux.ModConfig;
+import net.minecraft.block.Block;
+import net.minecraft.block.BlockChest;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.init.Items;
+import net.minecraft.inventory.IInventory;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.tileentity.TileEntity;
@@ -20,7 +24,10 @@ public final class BookPilePlacement {
             int clickedZ,
             int side
     ) {
-        if (!player.isSneaking() || !isPlaceableBook(held)) {
+        if (!ModConfig.enableBookPiles
+                || BookPileContent.bookPile == null
+                || !player.isSneaking()
+                || !isPlaceableBook(held)) {
             return false;
         }
 
@@ -64,6 +71,47 @@ public final class BookPilePlacement {
             }
         }
         return true;
+    }
+
+    /**
+     * Detects vanilla and modded chest blocks without depending on one chest
+     * implementation.  Most modded chests expose either a chest-like registry
+     * name or an IInventory tile entity; both are needed for compatibility with
+     * older 1.7.10 storage mods.
+     */
+    public static boolean isChestBlock(World world, int x, int y, int z) {
+        if (world == null) {
+            return false;
+        }
+        Block block = world.getBlock(x, y, z);
+        if (block instanceof BlockChest) {
+            return true;
+        }
+        String name = block == null ? null : block.getUnlocalizedName();
+        if (containsIgnoreCase(name, "chest")
+                || containsIgnoreCase(block == null ? null : block.getClass().getName(), "chest")) {
+            return true;
+        }
+        TileEntity tile = world.getTileEntity(x, y, z);
+        return tile instanceof IInventory
+                && (containsIgnoreCase(name, "storage")
+                || containsIgnoreCase(block == null ? null : block.getClass().getName(), "storage")
+                || containsIgnoreCase(tile.getClass().getName(), "chest")
+                || containsIgnoreCase(tile.getClass().getName(), "storage"));
+    }
+
+    /** Allocation-free case-insensitive substring check for interaction paths. */
+    private static boolean containsIgnoreCase(String value, String needle) {
+        if (value == null || needle == null || needle.length() == 0 || value.length() < needle.length()) {
+            return false;
+        }
+        int lastStart = value.length() - needle.length();
+        for (int start = 0; start <= lastStart; start++) {
+            if (value.regionMatches(true, start, needle, 0, needle.length())) {
+                return true;
+            }
+        }
+        return false;
     }
 
     public static boolean isPlaceableBook(ItemStack stack) {

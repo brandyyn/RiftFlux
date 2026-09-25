@@ -47,6 +47,11 @@ public abstract class MixinRenderBlocks_EarthworksWallCTM {
         if (!wall.isRenderingTimberSide() || wall.getTimberLogMetadata() < 0 || access == null) {
             return;
         }
+        // The wall's horizontal faces are Earthworks cap artwork.  Only the
+        // vertical side faces are log surfaces and should enter CTM.
+        if (side < 2) {
+            return;
+        }
 
         IIcon icon = getIconSafe(block.getIcon(access, x, y, z, side));
         cir.setReturnValue(CTMUtils.getBlockIcon(
@@ -76,6 +81,11 @@ public abstract class MixinRenderBlocks_EarthworksWallCTM {
         }
         EarthworksBlockTypes.WallBlock wall = (EarthworksBlockTypes.WallBlock) block;
         if (!wall.isRenderingTimberSide() || wall.getTimberLogMetadata() < 0) {
+            return;
+        }
+        // Keep inventory top/bottom faces on the original Earthworks cap;
+        // CTM is only relevant to the visible vertical wall sides.
+        if (side < 2) {
             return;
         }
 

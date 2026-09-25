@@ -68,13 +68,14 @@ public final class EntityBubbleSudsFX extends EntityFX {
             this.setParticleIcon(BubbleParticleIcons.SUDS[frame]);
             if (!this.popSoundPlayed) {
                 this.popSoundPlayed = true;
-                this.worldObj.playSoundEffect(
+                this.worldObj.playSound(
                         this.posX,
                         this.posY,
                         this.posZ,
                         "riftflux:bubble_pop",
                         0.15F,
-                        2.0F - this.particleScale * 0.2F
+                        2.0F - this.particleScale * 0.2F,
+                        false
                 );
             }
         }

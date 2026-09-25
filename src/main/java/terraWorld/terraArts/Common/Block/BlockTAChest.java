@@ -46,7 +46,6 @@ import net.minecraft.util.ChatComponentText;
 import net.minecraft.util.IChatComponent;
 import net.minecraft.util.IIcon;
 import net.minecraft.util.MathHelper;
-import net.minecraft.util.StatCollector;
 import net.minecraft.world.World;
 import terraWorld.terraArts.Common.Registry.ItemRegistry;
 import terraWorld.terraArts.Common.Tile.TileEntityTAChest;
@@ -54,6 +53,7 @@ import terraWorld.terraArts.Mod.TerraArts;
 import terraWorld.terraArts.Network.TAPacketHandler;
 import terraWorld.terraArts.Utils.EnumOverlay;
 import terraWorld.terraArts.Utils.TAConfig;
+import com.voidsrift.riftflux.terramine.TerraMineChestLockInfo;
 
 public class BlockTAChest
 extends BlockContainer {
@@ -135,6 +135,10 @@ extends BlockContainer {
         for (int i = 3; i < EnumOverlay.values().length + 3; ++i) {
             this.allOverlays[i] = par1IconRegister.registerIcon("terraarts:chestoverlay_" + EnumOverlay.values()[i - 3].getName());
         }
+        // The chest is rendered by a custom renderer, but vanilla still uses
+        // blockIcon for mining fragments.  Leaving it unset produces the
+        // missing/custom item-looking particle instead of a chest fragment.
+        this.blockIcon = this.allOverlays[0];
     }
 
     public boolean onBlockActivated(World par1World, int par2, int par3, int par4, EntityPlayer par5EntityPlayer, int par6, float par7, float par8, float par9) {
@@ -164,7 +168,7 @@ extends BlockContainer {
             par5EntityPlayer.openGui((Object)TerraArts.instance, 374436, par1World, par2, par3, par4);
         } else {
             par5EntityPlayer.addChatMessage((IChatComponent)new ChatComponentText(
-                    StatCollector.translateToLocal("chat.terraarts.chestLocked")));
+                    TerraMineChestLockInfo.getLockedChatMessage(this.type)));
             par1World.playSoundEffect(par2 + 0.5D, par3 + 0.5D, par4 + 0.5D, "random.door_open", 1.0F, 2.0F);
         }
         return true;
@@ -206,13 +210,9 @@ extends BlockContainer {
         chestDropStack.setTagCompound(dropTag);
         EntityItem chestItem = new EntityItem(par1World, (double)par2 + 0.5, (double)par3 + 0.5, (double)par4 + 0.5, chestDropStack);
         chestItem.setPositionAndRotation((double)par2 + 0.5, (double)par3 + 0.5, (double)par4 + 0.5, 1.0f, 1.0f);
-        chestItem.motionX += (par1World.rand.nextDouble() - 0.5D) / 3.0D;
-        chestItem.motionY += par1World.rand.nextDouble() / 3.0D;
-        chestItem.motionZ += (par1World.rand.nextDouble() - 0.5D) / 3.0D;
         if (!par1World.isRemote) {
             par1World.spawnEntityInWorld((Entity)chestItem);
         }
-        par1World.playSoundEffect(par2 + 0.5D, par3 + 0.5D, par4 + 0.5D, "fireworks.blast", 1.0F, 0.1F);
         super.breakBlock(par1World, par2, par3, par4, par5, par6);
     }
 

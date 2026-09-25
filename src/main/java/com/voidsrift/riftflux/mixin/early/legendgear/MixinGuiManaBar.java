@@ -1,5 +1,6 @@
 package com.voidsrift.riftflux.mixin.early.legendgear;
 
+import com.voidsrift.riftflux.ModConfig;
 import com.voidsrift.riftflux.client.hud.HudHealthRowHelper;
 import com.voidsrift.riftflux.client.ScaledResolutionCache;
 import com.voidsrift.riftflux.legendgear.LegendGearClientState;
@@ -32,7 +33,6 @@ public abstract class MixinGuiManaBar extends Gui {
         if (!event.isCancelable() || event.type != RenderGameOverlayEvent.ElementType.ARMOR) {
             return;
         }
-
         Minecraft mc = Minecraft.getMinecraft();
         EntityPlayer player = mc.thePlayer;
         if (player == null) {
@@ -83,10 +83,12 @@ public abstract class MixinGuiManaBar extends Gui {
 
         for (int i = 1; i < 20; i += 2) {
             int icon = 0;
-            if (i < armorValue) {
-                icon = 9;
-            } else if (i == armorValue) {
-                icon = 18;
+            if (ModConfig.legendGearManaArmorOverlayEnabled) {
+                if (i < armorValue) {
+                    icon = 9;
+                } else if (i == armorValue) {
+                    icon = 18;
+                }
             }
 
             if (i < manaMissing) {

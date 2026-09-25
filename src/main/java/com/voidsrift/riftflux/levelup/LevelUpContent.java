@@ -10,10 +10,7 @@ import cpw.mods.fml.common.event.FMLInitializationEvent;
 import cpw.mods.fml.common.event.FMLPreInitializationEvent;
 import cpw.mods.fml.common.registry.GameRegistry;
 import cpw.mods.fml.relauncher.Side;
-import net.minecraft.item.ItemStack;
 import net.minecraft.item.Item;
-import net.minecraft.util.WeightedRandomChestContent;
-import net.minecraftforge.common.ChestGenHooks;
 
 import java.util.Locale;
 
@@ -22,7 +19,6 @@ public final class LevelUpContent {
     private static boolean preInited;
     private static boolean initialized;
     private static boolean activated;
-    private static boolean dungeonLootRegistered;
 
     private LevelUpContent() {
     }
@@ -37,7 +33,7 @@ public final class LevelUpContent {
             return;
         }
 
-        if (Loader.isModLoaded(LevelUp.ID)) {
+        if (com.voidsrift.riftflux.util.ModPresence.isLoaded(LevelUp.ID)) {
             activated = true;
             return;
         }
@@ -59,7 +55,6 @@ public final class LevelUpContent {
         if (module != null) {
             module.init(event);
         }
-        registerUnlearningBookDungeonLoot();
     }
 
     public static boolean isEnabled() {
@@ -96,34 +91,4 @@ public final class LevelUpContent {
         }
     }
 
-    private static void registerUnlearningBookDungeonLoot() {
-        if (dungeonLootRegistered) {
-            return;
-        }
-        dungeonLootRegistered = true;
-
-        if (!ModConfig.levelUpEnableUnlearningBook) {
-            return;
-        }
-
-        int weight = Math.max(0, ModConfig.levelUpUnlearningBookDungeonLootWeight);
-        if (weight <= 0) {
-            return;
-        }
-
-        Item unlearningBook = GameRegistry.findItem(LevelUp.ID, "respecBook");
-        if (unlearningBook == null) {
-            return;
-        }
-
-        ChestGenHooks.addItem(
-                ChestGenHooks.DUNGEON_CHEST,
-                new WeightedRandomChestContent(
-                        new ItemStack(unlearningBook, 1, ModConfig.levelUpUnlearningBookResetClass ? 1 : 0),
-                        1,
-                        1,
-                        weight
-                )
-        );
-    }
 }

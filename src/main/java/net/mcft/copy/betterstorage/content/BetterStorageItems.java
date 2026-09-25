@@ -7,6 +7,7 @@ import net.mcft.copy.betterstorage.item.ItemBackpack;
 import net.mcft.copy.betterstorage.item.ItemBucketSlime;
 import net.mcft.copy.betterstorage.item.ItemDrinkingHelmet;
 import net.mcft.copy.betterstorage.item.ItemEnderBackpack;
+import net.mcft.copy.betterstorage.item.ItemFriendermanSpawnEgg;
 import net.mcft.copy.betterstorage.item.ItemPresentBook;
 import net.mcft.copy.betterstorage.item.cardboard.ItemCardboardArmor;
 import net.mcft.copy.betterstorage.item.cardboard.ItemCardboardAxe;
@@ -35,6 +36,7 @@ public final class BetterStorageItems {
 	
 	public static ItemBackpack itemBackpack;
 	public static ItemEnderBackpack itemEnderBackpack;
+	public static ItemFriendermanSpawnEgg friendermanSpawnEgg;
 	
 	public static ItemCardboardArmor cardboardHelmet;
 	public static ItemCardboardArmor cardboardChestplate;
@@ -64,6 +66,7 @@ public final class BetterStorageItems {
 		
 		itemBackpack        = MiscUtils.conditionalNew(ItemBackpack.class, GlobalConfig.backpackEnabled);
 		itemEnderBackpack   = MiscUtils.conditionalNew(ItemEnderBackpack.class, GlobalConfig.enderBackpackEnabled);
+		friendermanSpawnEgg = new ItemFriendermanSpawnEgg();
 		
 		cardboardHelmet     = conditionalNewArmor(GlobalConfig.cardboardHelmetEnabled, 0);
 		cardboardChestplate = conditionalNewArmor(GlobalConfig.cardboardChestplateEnabled, 1);

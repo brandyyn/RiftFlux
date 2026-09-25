@@ -9,11 +9,9 @@ import cpw.mods.fml.common.event.FMLInitializationEvent;
 import cpw.mods.fml.common.event.FMLPreInitializationEvent;
 import cpw.mods.fml.common.registry.GameRegistry;
 import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.util.WeightedRandomChestContent;
-import net.minecraftforge.common.ChestGenHooks;
 import cpw.mods.fml.client.registry.RenderingRegistry;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -196,27 +194,6 @@ public final class InventoryPetsContent {
             return;
         }
         initialized = true;
-
-        Set<String> enabled = getConfiguredPetKeys(ModConfig.inventoryPetsDungeonLootEntries);
-
-        int weight = Math.max(0, ModConfig.inventoryPetsDungeonLootWeight);
-        if (weight <= 0 || enabled.isEmpty()) {
-            return;
-        }
-
-        for (PetDefinition definition : PETS) {
-            if (definition.item == null) {
-                continue;
-            }
-            if (!isPetEnabled(definition, enabled)) {
-                continue;
-            }
-            ChestGenHooks.addItem(
-                    ChestGenHooks.DUNGEON_CHEST,
-                    new WeightedRandomChestContent(new ItemStack(definition.item), 1, 1, weight)
-            );
-        }
-
         EntityBananaBoomerang.BOOMERANG_DAMAGE = ModConfig.inventoryPetsBananaDamage;
     }
 
@@ -249,6 +226,28 @@ public final class InventoryPetsContent {
             }
         }
         return Arrays.copyOf(registered, count);
+    }
+
+    public static Item[] getDungeonLootItems() {
+        if (!isEnabled()) {
+            return new Item[0];
+        }
+
+        Set<String> registered = getConfiguredPetKeys(ModConfig.inventoryPetsEnabledEntries);
+        Set<String> loot = getConfiguredPetKeys(ModConfig.inventoryPetsDungeonLootEntries);
+        if (registered.isEmpty() || loot.isEmpty()) {
+            return new Item[0];
+        }
+
+        ArrayList<Item> eligible = new ArrayList<Item>();
+        for (PetDefinition definition : PETS) {
+            if (definition.item != null
+                    && isPetEnabled(definition, registered)
+                    && isPetEnabled(definition, loot)) {
+                eligible.add(definition.item);
+            }
+        }
+        return eligible.toArray(new Item[eligible.size()]);
     }
 
     public static Item resolveLegacyItemAlias(String fullName) {

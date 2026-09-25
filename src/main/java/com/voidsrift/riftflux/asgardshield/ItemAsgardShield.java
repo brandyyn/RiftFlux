@@ -147,6 +147,11 @@ public class ItemAsgardShield extends Item {
     }
 
     @Override
+    public boolean isFull3D() {
+        return true;
+    }
+
+    @Override
     public int getMaxItemUseDuration(ItemStack stack) {
         return 72000;
     }

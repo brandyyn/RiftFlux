@@ -9,3 +9,4 @@ gui.riftflux.inventoryShortcut.photoMode=Pictobox
 gui.riftflux.inventoryShortcut.gokiStats=Persönliche Fähigkeiten
 gui.riftflux.inventoryShortcut.levelUp=Klassenfertigkeiten
 gui.riftflux.inventoryShortcut.waypoints=Wegpunkte
+tooltip.riftflux.bookpile.placeable=Platzierbar

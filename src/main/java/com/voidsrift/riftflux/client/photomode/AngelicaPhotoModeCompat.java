@@ -5,7 +5,7 @@ import cpw.mods.fml.common.Loader;
 
 public final class AngelicaPhotoModeCompat {
 
-    private static final boolean ANGELICA_LOADED = Loader.isModLoaded("angelica");
+    private static final boolean ANGELICA_LOADED = com.voidsrift.riftflux.util.ModPresence.isLoaded("angelica");
     private AngelicaPhotoModeCompat() {
     }
 

@@ -17,6 +17,8 @@
 package addonDread;
 
 import addonDread.RpgDreadAddon;
+import addonDread.minions.IMinion;
+import addonDread.minions.MinionRegistry;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -29,11 +31,28 @@ import net.minecraft.potion.Potion;
 import net.minecraft.potion.PotionEffect;
 import net.minecraftforge.event.entity.living.LivingEvent;
 import net.minecraftforge.event.entity.living.LivingHurtEvent;
+import net.minecraftforge.event.entity.EntityJoinWorldEvent;
+import net.minecraftforge.event.world.WorldEvent;
 import rpgInventory.RpgInventoryMod;
 import rpgInventory.gui.rpginv.PlayerRpgInventory;
 
 public class DreadEventHooks {
     public static Map<String, Integer> CustomPotionList = new ConcurrentHashMap<String, Integer>();
+
+    @SubscribeEvent
+    public void onEntityJoinWorld(EntityJoinWorldEvent event) {
+        if (event != null && event.world != null && !event.world.isRemote
+                && event.entity instanceof IMinion) {
+            MinionRegistry.register((IMinion) event.entity);
+        }
+    }
+
+    @SubscribeEvent
+    public void onWorldUnload(WorldEvent.Unload event) {
+        if (event != null && event.world != null && !event.world.isRemote) {
+            MinionRegistry.clearWorld(event.world);
+        }
+    }
 
     @SubscribeEvent
     public void onLivingUpdate(LivingEvent.LivingUpdateEvent evt) {
@@ -152,4 +171,3 @@ public class DreadEventHooks {
         p.motionZ = mZ;
     }
 }
-

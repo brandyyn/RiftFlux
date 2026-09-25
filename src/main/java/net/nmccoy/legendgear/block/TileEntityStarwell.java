@@ -184,7 +184,7 @@ extends TileEntity {
                 if (!entity.worldObj.isRemote && height < ceiling + 2.0f && height > ceiling - 7.0f) {
                     ItemStack neckslot;
                     pse.skylensTagCharge = 3;
-                    if (Loader.isModLoaded((String)"Baubles")
+                    if (com.voidsrift.riftflux.util.ModPresence.isLoaded((String)"Baubles")
                             && this.flightCharge > 0
                             && (neckslot = LegendGearBaublesHelper.findFirstMatchingStack((EntityPlayer) entity, LegendGear2.charmPendant, 1, 2)) != null) {
                         should_launch = true;

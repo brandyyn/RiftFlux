@@ -81,6 +81,10 @@ public abstract class TileEntityGSGrave extends TileEntity {
       this.inventory.dropAllItems();
    }
 
+   public void dropAllItemsFromBlock() {
+      this.inventory.dropAllItemsFromBlock();
+   }
+
    public GSGraveStoneDeathText getDeathTextComponent() {
       return this.gSDeathText;
    }

@@ -4,12 +4,14 @@ import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.common.network.FMLNetworkEvent;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
+import com.voidsrift.riftflux.mist.CelestialSpawnEvents;
 import net.minecraft.client.multiplayer.WorldClient;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.world.WorldEvent;
 
 public final class CelestialFogEventClientState {
     private static volatile Int2ObjectOpenHashMap<State> states = new Int2ObjectOpenHashMap<State>();
+    private static int syncRevision;
     private static boolean registered;
 
     private CelestialFogEventClientState() {
@@ -26,16 +28,31 @@ public final class CelestialFogEventClientState {
     }
 
     public static synchronized void applySync(
-            int dimensionId, boolean dayFog, boolean nightFog, boolean weatherFog, boolean dayMist, boolean nightMist, int mistHeight, long eventSeed
+            int dimensionId, boolean dayFog, boolean nightFog, boolean weatherFog, boolean dayMist, boolean nightMist,
+            int mistHeight, long eventSeed, byte sunEventOverride, byte moonEventOverride,
+            String sunEventTextureOverride, String moonEventTextureOverride
     ) {
         Int2ObjectOpenHashMap<State> replacement = new Int2ObjectOpenHashMap<State>(states);
-        replacement.put(dimensionId, new State(dayFog, nightFog, weatherFog, dayMist, nightMist, mistHeight, eventSeed));
+        replacement.put(dimensionId, new State(
+                dayFog, nightFog, weatherFog, dayMist, nightMist,
+                mistHeight, eventSeed, ++syncRevision
+        ));
         states = replacement;
+        CelestialSpawnEvents.setSunEventOverride(dimensionId, sunEventOverride);
+        CelestialSpawnEvents.setMoonEventOverride(dimensionId, moonEventOverride);
+        CelestialSpawnEvents.setSunEventTextureOverride(dimensionId, sunEventTextureOverride);
+        CelestialSpawnEvents.setMoonEventTextureOverride(dimensionId, moonEventTextureOverride);
     }
 
     public static long getEventSeed(WorldClient world) {
         State state = getState(world);
         return state == null ? 0 : state.eventSeed;
+    }
+
+    /** Changes whenever a server sync changes a dimension's manual event state. */
+    public static int getSyncRevision(WorldClient world) {
+        State state = getState(world);
+        return state == null ? 0 : state.syncRevision;
     }
 
     public static boolean isMistActive(WorldClient world) {
@@ -68,16 +85,19 @@ public final class CelestialFogEventClientState {
     }
 
     public static synchronized void clearAll() {
+        syncRevision++;
         states = new Int2ObjectOpenHashMap<State>();
+        CelestialSpawnEvents.clearAllEventOverrides();
     }
 
     private static synchronized void clearDimension(int dimensionId) {
-        if (!states.containsKey(dimensionId)) {
-            return;
+        if (states.containsKey(dimensionId)) {
+            Int2ObjectOpenHashMap<State> replacement = new Int2ObjectOpenHashMap<State>(states);
+            replacement.remove(dimensionId);
+            states = replacement;
+            syncRevision++;
         }
-        Int2ObjectOpenHashMap<State> replacement = new Int2ObjectOpenHashMap<State>(states);
-        replacement.remove(dimensionId);
-        states = replacement;
+        CelestialSpawnEvents.clearEventOverrides(dimensionId);
     }
 
     private static State getState(WorldClient world) {
@@ -113,8 +133,9 @@ public final class CelestialFogEventClientState {
         private final boolean dayFog;
         private final boolean nightFog;
         private final boolean weatherFog;
+        private final int syncRevision;
 
-        private State(boolean dayFog, boolean nightFog, boolean weatherFog, boolean dayMist, boolean nightMist, int mistHeight, long eventSeed) {
+        private State(boolean dayFog, boolean nightFog, boolean weatherFog, boolean dayMist, boolean nightMist, int mistHeight, long eventSeed, int syncRevision) {
             this.dayMist = dayMist;
             this.nightMist = nightMist;
             this.mistHeight = mistHeight;
@@ -122,6 +143,7 @@ public final class CelestialFogEventClientState {
             this.dayFog = dayFog;
             this.nightFog = nightFog;
             this.weatherFog = weatherFog;
+            this.syncRevision = syncRevision;
         }
     }
 }

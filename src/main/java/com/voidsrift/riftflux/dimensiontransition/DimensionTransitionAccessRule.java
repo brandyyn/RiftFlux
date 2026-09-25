@@ -37,8 +37,11 @@ final class DimensionTransitionAccessRule {
         this.metadata = metadata;
         this.unlockKey = sourceDimension + "|" + this.configuredItemId;
         this.fallbackRoute = fallbackRoute;
-        this.resolvedItem = GameRegistry.findItem(modId, itemName);
-        this.runtimeResolutionAttempted = this.resolvedItem != null;
+        // Do not touch GameRegistry while Forge is still loading config. Some
+        // early mixins target GameRegistry and require it to remain unloaded
+        // until the normal startup phase has completed.
+        this.resolvedItem = null;
+        this.runtimeResolutionAttempted = false;
     }
 
     boolean matches(ItemStack stack) {

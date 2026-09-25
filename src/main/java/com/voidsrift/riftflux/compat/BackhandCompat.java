@@ -39,7 +39,7 @@ public final class BackhandCompat {
     }
 
     public static boolean isAvailable() {
-        if (Loader.isModLoaded("backhand")) {
+        if (com.voidsrift.riftflux.util.ModPresence.isLoaded("backhand")) {
             return true;
         }
         if (classPresentCache != null) {
@@ -57,7 +57,7 @@ public final class BackhandCompat {
     }
 
     public static ItemStack getOffhandItem(EntityPlayer player) {
-        if (!isAvailable() || player == null) {
+        if (!isAvailable() || player == null || isSuppressedByBattlegear(player)) {
             return null;
         }
         ItemStack offhand = getOffhandItemInternal(player);
@@ -75,7 +75,7 @@ public final class BackhandCompat {
     }
 
     public static boolean isUsingOffhand(EntityPlayer player) {
-        if (!isAvailable() || player == null) {
+        if (!isAvailable() || player == null || isSuppressedByBattlegear(player)) {
             return false;
         }
         return isUsingOffhandInternal(player);
@@ -126,17 +126,25 @@ public final class BackhandCompat {
     }
 
     public static boolean isOffhandActive(EntityPlayer player) {
-        if (!isAvailable() || player == null) {
+        if (!isAvailable() || player == null || isSuppressedByBattlegear(player)) {
             return false;
         }
         return isUsingOffhand(player);
     }
 
     public static boolean isOffhandItemInUse(EntityPlayer player) {
-        if (!isAvailable() || player == null) {
+        if (!isAvailable() || player == null || isSuppressedByBattlegear(player)) {
             return false;
         }
         return isOffhandItemInUseInternal(player);
+    }
+
+    /** Starts Backhand's left-arm swing animation without swapping inventory slots. */
+    public static void swingOffhandItem(EntityPlayer player) {
+        if (!isAvailable() || player == null || isSuppressedByBattlegear(player)) {
+            return;
+        }
+        swingOffhandItemInternal(player);
     }
 
     public static boolean isExecutingOffhandAction() {
@@ -160,7 +168,7 @@ public final class BackhandCompat {
     }
 
     public static void setOffhandItemInUse(EntityPlayer player, boolean inUse) {
-        if (!isAvailable() || player == null) {
+        if (!isAvailable() || player == null || isSuppressedByBattlegear(player)) {
             return;
         }
         setOffhandItemInUseInternal(player, inUse);
@@ -174,11 +182,14 @@ public final class BackhandCompat {
         if (!isAvailable() || player == null) {
             return action.getAsBoolean();
         }
+        if (isSuppressedByBattlegear(player)) {
+            return false;
+        }
         return useOffhandItemInternal(player, action);
     }
 
     public static boolean isOffhandStack(EntityPlayer player, ItemStack stack) {
-        if (!isAvailable() || player == null || stack == null) {
+        if (!isAvailable() || player == null || stack == null || isSuppressedByBattlegear(player)) {
             return false;
         }
         ItemStack offhand = getOffhandItem(player);
@@ -202,6 +213,15 @@ public final class BackhandCompat {
             return true;
         }
         return false;
+    }
+
+    /**
+     * Battlegear's weapon-set slots own the active offhand while battlemode is
+     * enabled. RiftFlux must treat Backhand's separate offhand as absent for
+     * HUD, overlays, item-use, and other client-side consumers until it ends.
+     */
+    public static boolean isSuppressedByBattlegear(EntityPlayer player) {
+        return player != null && BattlegearCompat.isBattlemode(player);
     }
 
     public static boolean mainhandConsumesRightClick(ItemStack stack) {
@@ -288,6 +308,13 @@ public final class BackhandCompat {
             return ((IBackhandPlayer) player).isOffhandItemInUse();
         }
         return false;
+    }
+
+    @Optional.Method(modid = "backhand")
+    private static void swingOffhandItemInternal(EntityPlayer player) {
+        if (player instanceof IBackhandPlayer) {
+            ((IBackhandPlayer) player).swingOffItem();
+        }
     }
 
     @SafeVarargs

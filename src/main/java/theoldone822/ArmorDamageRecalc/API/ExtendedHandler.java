@@ -148,7 +148,7 @@ public class ExtendedHandler {
             }
             i += l;
         }
-        if (Loader.isModLoaded((String)"TravellersGear") && living instanceof EntityPlayer) {
+        if (com.voidsrift.riftflux.util.ModPresence.isLoaded((String)"TravellersGear") && living instanceof EntityPlayer) {
             ItemStack[] titemstack = getTravellersGearInventory((EntityPlayer)living);
             if (titemstack == null || titemstack.length == 0) {
                 return i;

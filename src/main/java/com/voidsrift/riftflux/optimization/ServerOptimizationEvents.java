@@ -13,20 +13,13 @@ public final class ServerOptimizationEvents {
     public void onServerTick(TickEvent.ServerTickEvent event) {
         if (event.phase == TickEvent.Phase.START) {
             AsyncOptimizationExecutor.beginServerTick();
+            AsyncOptimizationCoordinator.beginServerTick();
             if (ModConfig.lowTpsTimerCompensationEnabled) {
                 LowTpsCompensator.onServerTickStart();
             }
         }
         if (event.phase == TickEvent.Phase.END) {
-            if (ModConfig.multithreadedMobPathfindingEnabled) {
-                AsyncMobPathfinding.drainCompleted();
-            }
-            if (ModConfig.multithreadedMobDecisionPlanningEnabled
-                    || ModConfig.multithreadedSootTargetPlanningEnabled
-                    || ModConfig.multithreadedInvasionDensityPlanningEnabled
-                    || ModConfig.multithreadedMobTargetSelectionEnabled) {
-                AsyncMobDecisionPlanning.drainCompleted();
-            }
+            AsyncOptimizationCoordinator.drainCompleted();
         }
     }
 
@@ -59,6 +52,9 @@ public final class ServerOptimizationEvents {
     public void onWorldUnload(WorldEvent.Unload event) {
         if (ModConfig.persistentChunkCacheEnabled && event.world instanceof PersistentChunkCacheAccess) {
             ((PersistentChunkCacheAccess) event.world).riftflux$clearPersistentChunkCache();
+        }
+        if (event.world instanceof BlockRevisionAccess) {
+            ((BlockRevisionAccess) event.world).riftflux$clearBlockRevisions();
         }
     }
 

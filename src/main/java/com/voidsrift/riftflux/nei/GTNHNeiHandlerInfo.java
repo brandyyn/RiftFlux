@@ -22,7 +22,7 @@ public final class GTNHNeiHandlerInfo {
         }
         registered = true;
 
-        if (!Loader.isModLoaded("NotEnoughItems")) {
+        if (!com.voidsrift.riftflux.util.ModPresence.isLoaded("NotEnoughItems")) {
             return;
         }
         if (!com.voidsrift.riftflux.ModConfig.enableClaySoldiersModule) {

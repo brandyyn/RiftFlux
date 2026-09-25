@@ -149,5 +149,13 @@ public final class RFNetwork {
         // Server-authoritative LocalLooks skin selection (ID 49)
         CH.registerMessage(MsgSetLocalLooks.Handler.class, MsgSetLocalLooks.class, 49, Side.SERVER);
 
+        // Optional Hats pet selector bridge (IDs 50-51). Keep these IDs registered
+        // on every side so a server/client with different optional-mod sets keeps
+        // the same channel layout; the handlers no-op when Hats is absent.
+        CH.registerMessage(MsgPetHatSelection.Handler.class, MsgPetHatSelection.class, 50, Side.SERVER);
+        CH.registerMessage(MsgPetHatSync.Handler.class, MsgPetHatSync.class, 51, Side.CLIENT);
+
+        CH.registerMessage(MsgBattlegearOffhandAttack.Handler.class, MsgBattlegearOffhandAttack.class, 52, Side.SERVER);
+
     }
 }

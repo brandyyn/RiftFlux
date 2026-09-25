@@ -52,17 +52,14 @@ public class DashRingClientHandler {
 
         boolean requiresSprinting = LegendGear2.CONFIG_DASH_RING_AIR_JUMPS_REQUIRE_SPRINTING;
         boolean jumpStarted = jumpPressed && !MagicRing.wasDashJumpPressed(player);
-        if (player.isSprinting()
-                && PlayerStarstatsExtension.availableMana(player) > 0.0F) {
-            player.getEntityData().setBoolean(EntityGrindStar.STARBEAM_LAUNCH_PARTICLES, true);
-            player.getEntityData().setInteger(EntityGrindStar.STARBEAM_LAUNCH_PARTICLE_START, player.ticksExisted);
-        }
 
         if (!physicallyGrounded
                 && !wasGrounded
                 && jumpStarted
                 && PlayerStarstatsExtension.availableMana(player) > 0.0F
                 && (!requiresSprinting || player.isSprinting())) {
+            player.getEntityData().setBoolean(EntityGrindStar.STARBEAM_LAUNCH_PARTICLES, true);
+            player.getEntityData().setInteger(EntityGrindStar.STARBEAM_LAUNCH_PARTICLE_START, player.ticksExisted);
             boolean preserveSprintState = player.isSprinting();
             double clientMotionX = player.motionX;
             double clientMotionZ = player.motionZ;

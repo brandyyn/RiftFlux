@@ -3,9 +3,8 @@ package net.mcft.copy.betterstorage.misc.handlers;
 import net.mcft.copy.betterstorage.BetterStorage;
 import net.mcft.copy.betterstorage.config.GlobalConfig;
 import net.mcft.copy.betterstorage.item.ItemBackpack;
-import net.mcft.copy.betterstorage.misc.EquipmentSlot;
 import net.mcft.copy.betterstorage.network.packet.PacketBackpackOpen;
-import net.mcft.copy.betterstorage.network.packet.PacketDrinkingHelmetUse;
+import com.voidsrift.riftflux.ModConfig;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.settings.KeyBinding;
 import net.minecraft.entity.player.EntityPlayer;
@@ -23,19 +22,17 @@ import cpw.mods.fml.relauncher.SideOnly;
 @SideOnly(Side.CLIENT)
 public class KeyBindingHandler {
 	
-	public static final KeyBinding backpackOpen =
-			new KeyBinding("key.betterstorage.backpackOpen", Keyboard.KEY_B, "key.categories.gameplay");
-	public static final KeyBinding drinkingHelmet =
-			new KeyBinding("key.betterstorage.drinkingHelmet", Keyboard.KEY_F, "key.categories.gameplay");
-	
-	private static final KeyBinding[] bindings = new KeyBinding[]{ backpackOpen, drinkingHelmet };
+	public static KeyBinding backpackOpen;
 	
 	public KeyBindingHandler() {
-		MinecraftForge.EVENT_BUS.register(this);
-		FMLCommonHandler.instance().bus().register(this);
-		
-		ClientRegistry.registerKeyBinding(backpackOpen);
-		ClientRegistry.registerKeyBinding(drinkingHelmet);
+		if (ModConfig.betterStorageEnableBackpackOpen) {
+			backpackOpen = new KeyBinding("key.betterstorage.backpackOpen", Keyboard.KEY_B, "RiftFlux");
+			ClientRegistry.registerKeyBinding(backpackOpen);
+		}
+		if (backpackOpen != null) {
+			MinecraftForge.EVENT_BUS.register(this);
+			FMLCommonHandler.instance().bus().register(this);
+		}
 	}
 	
 	@SubscribeEvent
@@ -43,11 +40,9 @@ public class KeyBindingHandler {
 		Minecraft mc = Minecraft.getMinecraft();
 		EntityPlayer player = mc.thePlayer;
 		if (!mc.inGameHasFocus || (player == null)) return;
-		if (backpackOpen.isPressed() && (ItemBackpack.getBackpack(player) != null) &&
+		if ((backpackOpen != null) && backpackOpen.isPressed() && (ItemBackpack.getBackpack(player) != null) &&
 		    BetterStorage.globalConfig.getBoolean(GlobalConfig.enableBackpackOpen))
 			BetterStorage.networkChannel.sendToServer(new PacketBackpackOpen());
-		else if (drinkingHelmet.isPressed() && (player.getEquipmentInSlot(EquipmentSlot.HEAD) != null))
-			BetterStorage.networkChannel.sendToServer(new PacketDrinkingHelmetUse());
 	}
 	
 }

@@ -10,6 +10,7 @@ import cpw.mods.fml.common.Optional;
 import cpw.mods.fml.common.FMLLog;
 
 import net.minecraft.init.Items;
+import net.minecraft.init.Blocks;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import com.voidsrift.riftflux.bubblewand.BubbleWandContent;
@@ -22,12 +23,17 @@ import com.voidsrift.riftflux.gravestone.GravestoneTypeGrouping;
 import com.voidsrift.riftflux.inventorypets.InventoryPetsContent;
 import com.voidsrift.riftflux.placeditem.PlacedItemContent;
 import com.voidsrift.riftflux.terramine.TerrariaContent;
+import com.voidsrift.riftflux.terramine.BlockSomariaBlock;
+import com.voidsrift.riftflux.terraarts.TerraArtsContent;
 import com.voidsrift.riftflux.vortex.block.ModBlocks;
+import com.voidsrift.riftflux.vortex.hellforge.HellforgeContent;
+import com.voidsrift.riftflux.pistonpress.SmallPlatePresserLogic;
 import net.nmccoy.legendgear.LegendGear2;
 import net.nmccoy.legendgear.legacy.LegendGear;
 import gravestone.core.GSBlock;
 import de.sanandrew.mods.claysoldiers.util.RegistryBlocks;
 import de.sanandrew.mods.claysoldiers.util.RegistryItems;
+import terraWorld.terraArts.Common.Registry.BlockRegistry;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -148,12 +154,41 @@ public class NEIRiftFluxConfig implements IConfigureNEI {
                 RpgInventoryForgeRecipeHandler handler = new RpgInventoryForgeRecipeHandler();
                 API.registerRecipeHandler(handler);
                 API.registerUsageHandler(handler);
-                if (TerrariaContent.hellForgeBlock != null) {
-                    API.addRecipeCatalyst(new ItemStack(TerrariaContent.hellForgeBlock), handler);
+                if (HellforgeContent.hellForgeBlock != null) {
+                    API.addRecipeCatalyst(new ItemStack(HellforgeContent.hellForgeBlock), handler);
                 }
                 FMLLog.info("[RiftFlux] NEI plugin loaded: RPGInventory Hellforge handler registered.");
             } catch (Throwable t) {
                 FMLLog.severe("[RiftFlux] Failed to register RPGInventory Hellforge NEI handler: %s", t);
+            }
+        }
+        if (com.voidsrift.riftflux.ModConfig.enableSmallPlatePresser) {
+            try {
+                SmallPlatePresserLogic.refresh();
+                if (SmallPlatePresserLogic.hasRecipes()) {
+                    SmallPlatePresserNeiTheme.registerHandlerInfoListener();
+                    SmallPlatePresserNeiTheme.installHandlerInfo();
+                    SmallPlatePresserRecipeHandler handler = new SmallPlatePresserRecipeHandler();
+                    API.registerRecipeHandler(handler);
+                    API.registerUsageHandler(handler);
+                    API.addRecipeCatalyst(new ItemStack(Blocks.piston), handler);
+                    FMLLog.info("[RiftFlux] NEI plugin loaded: small plate presser handler registered for pistons.");
+                }
+            } catch (Throwable t) {
+                FMLLog.severe("[RiftFlux] Failed to register small plate presser NEI handler: %s", t);
+            }
+        }
+        if (TerraArtsContent.isEnabled() && BlockRegistry.tt != null) {
+            try {
+                TerraArtsCombineryNeiTheme.registerHandlerInfoListener();
+                TerraArtsCombineryNeiTheme.installHandlerInfo();
+                TerraArtsCombineryRecipeHandler handler = new TerraArtsCombineryRecipeHandler();
+                API.registerRecipeHandler(handler);
+                API.registerUsageHandler(handler);
+                API.addRecipeCatalyst(new ItemStack(BlockRegistry.tt), handler);
+                FMLLog.info("[RiftFlux] NEI plugin loaded: Terra Arts Tinker's Table handler registered.");
+            } catch (Throwable t) {
+                FMLLog.severe("[RiftFlux] Failed to register Terra Arts Tinker's Table NEI handler: %s", t);
             }
         }
         if (com.voidsrift.riftflux.ModConfig.enableClaySoldiersModule) {
@@ -224,6 +259,15 @@ public class NEIRiftFluxConfig implements IConfigureNEI {
                 API.hideItem(new ItemStack(TerrariaContent.iceRodBlock));
             } catch (Throwable t) {
                 FMLLog.severe("[RiftFlux] Failed to hide temporary magic ice block in NEI: %s", t);
+            }
+        }
+        if (TerrariaContent.somariaBlock != null) {
+            try {
+                List<ItemStack> variants = new ArrayList<ItemStack>();
+                variants.add(new ItemStack(TerrariaContent.somariaBlock, 1, BlockSomariaBlock.PERMANENT_METADATA));
+                API.setItemListEntries(Item.getItemFromBlock(TerrariaContent.somariaBlock), variants);
+            } catch (Throwable t) {
+                FMLLog.severe("[RiftFlux] Failed to expose permanent Somaria Block in NEI: %s", t);
             }
         }
         if (LegendGear2.starPieceBlock != null) {

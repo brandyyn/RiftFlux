@@ -8,7 +8,6 @@ import java.util.concurrent.ThreadLocalRandom;
 import net.minecraft.enchantment.Enchantment;
 import net.minecraft.enchantment.EnchantmentDurability;
 import net.minecraft.init.Items;
-import net.minecraft.item.ItemDye;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import com.voidsrift.riftflux.vortex.item.ModItems;
@@ -107,26 +106,19 @@ public class EnchantHelper {
 
    @SideOnly(Side.CLIENT)
    public static GlintColor resolveGlintColor(int value) {
-      switch (value) {
-      case 7:
-         return new GlintColor(true, true, 0.36F, 0.36F, 0.36F);
-      case 8:
-         return new GlintColor(true, false, 0.36F, 0.36F, 0.36F);
-      case 11:
-         return new GlintColor(true, true, 0.72F, 0.39F, 0.02F);
-      case 12:
-         return new GlintColor(true, true, 0.35F, 0.48F, 0.57F);
-      case 13:
-         return new GlintColor(true, true, 0.54F, 0.22F, 0.57F);
-      case 15:
-         return new GlintColor(true, true, 0.52F, 0.52F, 0.52F);
-      case 16:
+      if (value == GlintRuneColors.BLANK_RUNE_METADATA) {
          return new GlintColor(false, false, 0.0F, 0.0F, 0.0F);
-      default:
-         int color = value >= 0 && value <= 15 ? ItemDye.field_150922_c[15 - value] : value;
-         float[] colors = generateColorsForGlint(color);
-         return new GlintColor(true, false, colors[0], colors[1], colors[2]);
       }
+      if (GlintRuneColors.isColoredRune(value)) {
+         return new GlintColor(
+               true,
+               GlintRuneColors.isSubtractiveGlint(value),
+               GlintRuneColors.getGlintRed(value),
+               GlintRuneColors.getGlintGreen(value),
+               GlintRuneColors.getGlintBlue(value));
+      }
+      float[] colors = generateColorsForGlint(value);
+      return new GlintColor(true, false, colors[0], colors[1], colors[2]);
    }
 
    @SideOnly(Side.CLIENT)

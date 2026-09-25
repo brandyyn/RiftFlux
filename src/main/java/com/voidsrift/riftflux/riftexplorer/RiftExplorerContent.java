@@ -2,6 +2,7 @@ package com.voidsrift.riftflux.riftexplorer;
 
 import com.voidsrift.riftflux.ModConfig;
 import cpw.mods.fml.common.FMLCommonHandler;
+import cpw.mods.fml.common.Loader;
 import cpw.mods.fml.common.event.FMLInitializationEvent;
 import cpw.mods.fml.common.event.FMLPostInitializationEvent;
 import cpw.mods.fml.common.event.FMLPreInitializationEvent;
@@ -81,6 +82,11 @@ public final class RiftExplorerContent {
             invokeLifecycle(proxy, "init", FMLInitializationEvent.class, event);
             registerCoreRecipesWithoutStudyDesk();
             registerEventHandlers();
+            // Keep Battlegear's optional API out of the active class-loading path
+            // when that mod is not installed.
+            if (com.voidsrift.riftflux.compat.BattlegearCompat.isAvailable()) {
+                RiftExplorerArrowCompat.register();
+            }
             applyRiftFluxAdjustments();
         } catch (Exception e) {
             throw new RuntimeException("Failed to initialize integrated Rift Explorer module", e);

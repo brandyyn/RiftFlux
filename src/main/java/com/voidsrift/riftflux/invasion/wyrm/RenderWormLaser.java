@@ -1,5 +1,6 @@
 package com.voidsrift.riftflux.invasion.wyrm;
 
+import com.voidsrift.riftflux.client.GlTextureStateCompat;
 import com.voidsrift.riftflux.invasion.wyrm.LaserBoltRenderer;
 import com.voidsrift.riftflux.invasion.wyrm.EntityWormLaser;
 import com.voidsrift.riftflux.invasion.wyrm.EntityWormSegment;
@@ -9,6 +10,7 @@ import net.minecraft.client.renderer.entity.Render;
 import net.minecraft.entity.Entity;
 import net.minecraft.util.ResourceLocation;
 import org.lwjgl.opengl.GL11;
+import org.lwjgl.opengl.GL13;
 
 @SideOnly(value=Side.CLIENT)
 public class RenderWormLaser
@@ -47,11 +49,23 @@ extends Render {
         double lx = laser.lastTickPosX + (laser.posX - laser.lastTickPosX) * (double)partialTick;
         double ly = laser.lastTickPosY + (laser.posY - laser.lastTickPosY) * (double)partialTick;
         double lz = laser.lastTickPosZ + (laser.posZ - laser.lastTickPosZ) * (double)partialTick;
+        int previousActiveTexture = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
+        int previousClientActiveTexture = GL11.glGetInteger(GL13.GL_CLIENT_ACTIVE_TEXTURE);
+        int previousMatrixMode = GL11.glGetInteger(GL11.GL_MATRIX_MODE);
+        GlTextureStateCompat.activate(net.minecraft.client.renderer.OpenGlHelper.defaultTexUnit);
+        GL11.glMatrixMode(GL11.GL_MODELVIEW);
         GL11.glPushMatrix();
-        GL11.glTranslated((double)x, (double)y, (double)z);
-        GL11.glTranslated((double)(-lx), (double)(-ly), (double)(-lz));
-        this.laserRenderer.render(ox, oy, oz, targetX, targetY, targetZ, BEAM_SIZE);
-        GL11.glPopMatrix();
+        try {
+            GL11.glTranslated((double)x, (double)y, (double)z);
+            GL11.glTranslated((double)(-lx), (double)(-ly), (double)(-lz));
+            this.laserRenderer.render(ox, oy, oz, targetX, targetY, targetZ, BEAM_SIZE);
+        } finally {
+            GL11.glMatrixMode(GL11.GL_MODELVIEW);
+            GL11.glPopMatrix();
+            GlTextureStateCompat.activate(previousActiveTexture);
+            GlTextureStateCompat.activateClient(previousClientActiveTexture);
+            GL11.glMatrixMode(previousMatrixMode);
+        }
     }
 
     @Override

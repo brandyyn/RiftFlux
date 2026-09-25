@@ -43,7 +43,7 @@ implements ICommand {
     }
 
     public boolean canCommandSenderUseCommand(ICommandSender p_71519_1_) {
-        return true;
+        return p_71519_1_.canCommandSenderUseCommand(2, getCommandName());
     }
 
     public List addTabCompletionOptions(ICommandSender p_71516_1_, String[] p_71516_2_) {
@@ -54,4 +54,3 @@ implements ICommand {
         return false;
     }
 }
-

@@ -49,8 +49,7 @@ item.betterstorage.masterKey.name=Chave Mestra
 itemGroup.betterstorage=BetterStorage
 
 # Keys
-key.betterstorage.backpackOpen=[BetterStorage] Abrir Mochila
-key.betterstorage.drinkingHelmet=[BetterStorage] Usar Capacete de Beber
+key.betterstorage.backpackOpen=Abrir Mochila
 
 # Container materials
 material.betterstorage.iron=Ferro

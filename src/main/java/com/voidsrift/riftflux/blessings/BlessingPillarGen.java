@@ -11,6 +11,7 @@ import net.minecraft.world.World;
 import net.minecraft.world.biome.BiomeGenBase;
 import net.minecraft.world.chunk.IChunkProvider;
 import net.minecraftforge.common.BiomeDictionary;
+import net.minecraftforge.common.util.ForgeDirection;
 
 import java.util.Random;
 
@@ -124,17 +125,31 @@ public class BlessingPillarGen implements IWorldGenerator {
     }
 
     private static boolean canPlacePillarAt(World world, Block pillar, int x, int y, int z) {
-        if (world == null || pillar == null || y <= 0 || world.isAirBlock(x, y - 1, z)) {
+        if (world == null || pillar == null || y <= 0 || isBlockedHeight(y) || world.isAirBlock(x, y - 1, z)) {
             return false;
         }
         Block ground = world.getBlock(x, y - 1, z);
-        if (ground == null || ground.isReplaceable(world, x, y - 1, z) || ground == Blocks.leaves) {
+        if (ground == null
+                || ground.isReplaceable(world, x, y - 1, z)
+                || ground == Blocks.leaves
+                || ground == Blocks.leaves2
+                || !world.isSideSolid(x, y - 1, z, ForgeDirection.UP)) {
             return false;
         }
         if (!world.isAirBlock(x, y, z) || !world.isAirBlock(x, y + 1, z)) {
             return false;
         }
         return pillar.canPlaceBlockAt(world, x, y, z);
+    }
+
+    private static boolean isBlockedHeight(int y) {
+        int[] range = ModConfig.blessingsPillarGenBlockedYRange;
+        if (range == null || range.length < 2) {
+            return false;
+        }
+        int min = Math.min(range[0], range[1]);
+        int max = Math.max(range[0], range[1]);
+        return y >= min && y <= max;
     }
 
     private boolean isBiomeAllowed(BiomeGenBase biome) {

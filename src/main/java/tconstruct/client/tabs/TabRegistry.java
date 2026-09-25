@@ -88,7 +88,7 @@ public class TabRegistry
         // If at least one potion is active...
         if (!mc.thePlayer.getActivePotionEffects().isEmpty())
         {
-            if (Loader.isModLoaded("NotEnoughItems"))
+            if (com.voidsrift.riftflux.util.ModPresence.isLoaded("NotEnoughItems"))
             {
                 try 
                 {

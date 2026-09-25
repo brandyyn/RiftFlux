@@ -29,7 +29,7 @@ public abstract class MixinAngelicaModelPartBatcher_SkinPortBackfaces {
             ModelPartMeshBuilder builder,
             CallbackInfoReturnable<Boolean> cir
     ) {
-        if (SkinPortBackfaceRenderState.isActive()) {
+        if (SkinPortBackfaceRenderState.isActiveFor(part)) {
             cir.setReturnValue(false);
         }
     }

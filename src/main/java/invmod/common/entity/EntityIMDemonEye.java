@@ -2,6 +2,7 @@ package invmod.common.entity;
 
 import com.voidsrift.riftflux.ModConfig;
 import com.voidsrift.riftflux.palaria.PalariaMobDrops;
+import com.voidsrift.riftflux.terramine.DemonEyeFlightOrientation;
 import invmod.common.mod_Invasion;
 import invmod.common.nexus.INexusAccess;
 import net.minecraft.entity.Entity;
@@ -32,6 +33,12 @@ public class EntityIMDemonEye extends EntityIMLiving {
 		this.isImmuneToFire = false;
 		this.targetModeTicks = 0;
 		this.targetingPlayer = false;
+	}
+
+	@Override
+	public void onUpdate() {
+		super.onUpdate();
+		DemonEyeFlightOrientation.update(this);
 	}
 
 	@Override
@@ -205,6 +212,10 @@ public class EntityIMDemonEye extends EntityIMLiving {
 
 	@Override
 	protected void dropFewItems(boolean recentlyHit, int looting) {
+		if (ModConfig.demonEyeDropsRequirePlayerKill && !recentlyHit) {
+			return;
+		}
+
 		super.dropFewItems(recentlyHit, looting);
 		PalariaMobDrops.dropConfigured(this, getConfiguredDropEntries());
 	}

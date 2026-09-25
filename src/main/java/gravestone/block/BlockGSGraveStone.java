@@ -416,8 +416,12 @@ public class BlockGSGraveStone extends BlockContainer {
 
          if (EnchantmentHelper.getSilkTouchModifier(player)) {
             this.dropBlock(world, x, y, z);
-         } else {
+         } else if (!GraveStoneConfig.graveBlockRequiresSilkTouch) {
             this.dropBlockWithoutInfo(world, x, y, z);
+         } else if (tileEntity.isSwordGrave()) {
+            // Sword graves still release their stored sword when the grave
+            // block itself is not eligible to drop without Silk Touch.
+            tileEntity.dropSword();
          }
       }
 
@@ -449,15 +453,37 @@ public class BlockGSGraveStone extends BlockContainer {
    }
 
    public float getExplosionResistance(Entity par1Entity, World world, int x, int y, int z, double explosionX, double explosionY, double explosionZ) {
-      return this.getExplosionResistance(par1Entity);
+      return isPlayerDeathGrave(world, x, y, z)
+              && GraveStoneConfig.protectGravesFromExplosions
+            ? 1.8E7F
+            : super.getExplosionResistance(par1Entity, world, x, y, z, explosionX, explosionY, explosionZ);
    }
 
    public float getExplosionResistance(Entity par1Entity) {
-      return GraveStoneConfig.protectGravesFromExplosions ? 1.8E7F : super.getExplosionResistance(par1Entity);
+      return super.getExplosionResistance(par1Entity);
+   }
+
+   /** Only graves created for a player death receive an owner. */
+   public static boolean isPlayerDeathGrave(World world, int x, int y, int z) {
+      TileEntity tileEntity = world.getTileEntity(x, y, z);
+      return tileEntity instanceof TileEntityGSGraveStone
+            && ((TileEntityGSGraveStone)tileEntity).hasOwner();
+   }
+
+   /**
+    * Explosion drop hooks run before {@link #onBlockExploded}.  Returning true
+    * here would therefore leak a grave item even when the explosion itself is
+    * prevented from removing the block.
+    */
+   public boolean canDropFromExplosion(Explosion explosion) {
+      if (GraveStoneConfig.protectGravesFromExplosions) {
+         return false;
+      }
+      return super.canDropFromExplosion(explosion);
    }
 
    public void onBlockExploded(World world, int x, int y, int z, Explosion explosion) {
-      if (!GraveStoneConfig.protectGravesFromExplosions) {
+      if (!GraveStoneConfig.protectGravesFromExplosions || !isPlayerDeathGrave(world, x, y, z)) {
          GravestoneRemovalGuard.beginAuthorizedRemoval();
          try {
             super.onBlockExploded(world, x, y, z, explosion);
@@ -634,7 +660,7 @@ public class BlockGSGraveStone extends BlockContainer {
       TileEntityGSGraveStone tileEntity = (TileEntityGSGraveStone)world.getTileEntity(x, y, z);
       removeInteractionWalls(world, x, y, z, tileEntity);
       if (tileEntity != null) {
-         tileEntity.dropAllItems();
+         tileEntity.dropAllItemsFromBlock();
       }
 
       super.breakBlock(world, x, y, z, block, par6);
@@ -653,7 +679,14 @@ public class BlockGSGraveStone extends BlockContainer {
          if (GraveStoneConfig.onlyPlayersCanBreakGraves || GraveStoneConfig.protectGravesFromExplosions) {
             return;
          }
-         this.dropBlockWithoutInfo(world, x, y, z);
+         if (!GraveStoneConfig.graveBlockRequiresSilkTouch) {
+            this.dropBlockWithoutInfo(world, x, y, z);
+         } else {
+            TileEntityGSGraveStone grave = (TileEntityGSGraveStone)world.getTileEntity(x, y, z);
+            if (grave != null && grave.isSwordGrave()) {
+               grave.dropSword();
+            }
+         }
          GravestoneRemovalGuard.beginAuthorizedRemoval();
          try {
             world.setBlock(x, y, z, Blocks.air, 0, 2);

@@ -1,7 +1,11 @@
 package com.voidsrift.riftflux.mixin.early;
 
+import com.voidsrift.riftflux.compat.BackhandCompat;
+import com.voidsrift.riftflux.compat.BattlegearCompat;
 import net.minecraft.client.network.NetHandlerPlayClient;
+import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.inventory.Container;
+import net.minecraft.entity.player.InventoryPlayer;
 import net.minecraft.item.ItemStack;
 import net.minecraft.network.play.server.S2FPacketSetSlot;
 import net.minecraft.network.play.server.S30PacketWindowItems;
@@ -36,7 +40,25 @@ public abstract class MixinNetHandlerPlayClient_WindowItemsClamp {
             return;
         }
         boolean changed = sanitizeStacks(stacks);
-        int max = container.inventorySlots.size();
+        // Backhand's window synchronisation hook indexes the packet with its
+        // extended offhand slot, or with currentItem while Battlegear has a
+        // weapon-set slot selected. Those indices are valid inventory
+        // indices, but they are not necessarily present in this window's
+        // compact packet array (normally only 108 entries). Keep enough
+        // trailing entries for Backhand before it performs that access.
+        // Do not expand to client container size: RiftFlux appends six
+        // client-side WeaponSlots to chest windows, and null padding would
+        // overwrite the real Battlegear inventory when vanilla applies packet
+        // entries.
+        EntityPlayer player = this.gameController.thePlayer;
+        int required = getBackhandPacketLength(player);
+        if (stacks.length < required) {
+            ItemStack[] expanded = new ItemStack[required];
+            System.arraycopy(stacks, 0, expanded, 0, stacks.length);
+            stacks = expanded;
+            changed = true;
+        }
+        int max = Math.max(container.inventorySlots.size(), required);
         if (stacks.length > max) {
             ItemStack[] trimmed = new ItemStack[max];
             System.arraycopy(stacks, 0, trimmed, 0, max);
@@ -46,6 +68,29 @@ public abstract class MixinNetHandlerPlayClient_WindowItemsClamp {
         if (changed) {
             setItemStacks(packet, stacks);
         }
+    }
+
+    private static int getBackhandPacketLength(EntityPlayer player) {
+        if (!BackhandCompat.isAvailable() || player == null || player.inventory == null
+                || player.inventory.mainInventory == null) {
+            return 0;
+        }
+
+        int required = 0;
+        if (BattlegearCompat.isBattlemode(player)) {
+            int currentSlot = player.inventory.mainInventory.length - 1 + player.inventory.currentItem;
+            if (currentSlot >= 0 && currentSlot < Integer.MAX_VALUE - 1) {
+                required = currentSlot + 1;
+            }
+        }
+
+        int offhandSlot = BackhandCompat.getOffhandSlot(player);
+        if ((BackhandCompat.isOffhandItemInUse(player) || BattlegearCompat.isBattlemode(player))
+                && offhandSlot >= 0
+                && offhandSlot < Integer.MAX_VALUE - InventoryPlayer.getHotbarSize() - 1) {
+            required = Math.max(required, offhandSlot + InventoryPlayer.getHotbarSize() + 1);
+        }
+        return required;
     }
 
     @Inject(method = {"handleSetSlot", "func_147266_a"}, at = @At("HEAD"))

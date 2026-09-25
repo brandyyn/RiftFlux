@@ -28,8 +28,17 @@ public abstract class MixinBlockTorch_AnySupport {
     private void riftflux$placeAgainstAnySupport(World world, int x, int y, int z, int side,
                                                  float hitX, float hitY, float hitZ, int meta,
                                                  CallbackInfoReturnable<Integer> cir) {
-        if (!ModConfig.allowTorchesOnAnyBlock
-                || !this.riftflux$hasSupportForSide(world, x, y, z, side)) {
+        if (!ModConfig.allowTorchesOnAnyBlock) {
+            return;
+        }
+
+        if (world.getBlock(x, y, z) == Blocks.tallgrass
+                && this.riftflux$isSupportBlock(world, x, y - 1, z)) {
+            cir.setReturnValue(5);
+            return;
+        }
+
+        if (!this.riftflux$hasSupportForSide(world, x, y, z, side)) {
             return;
         }
 
@@ -99,6 +108,9 @@ public abstract class MixinBlockTorch_AnySupport {
 
     @Unique
     private int riftflux$getFirstSupportMeta(World world, int x, int y, int z) {
+        if (this.riftflux$isSupportBlock(world, x, y - 1, z)) {
+            return 5;
+        }
         if (this.riftflux$isSupportBlock(world, x - 1, y, z)) {
             return 1;
         }
@@ -110,9 +122,6 @@ public abstract class MixinBlockTorch_AnySupport {
         }
         if (this.riftflux$isSupportBlock(world, x, y, z + 1)) {
             return 4;
-        }
-        if (this.riftflux$isSupportBlock(world, x, y - 1, z)) {
-            return 5;
         }
         return 0;
     }

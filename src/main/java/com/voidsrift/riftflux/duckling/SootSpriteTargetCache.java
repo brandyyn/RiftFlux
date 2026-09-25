@@ -64,14 +64,16 @@ public final class SootSpriteTargetCache {
      * Captures item candidates on the server thread for immutable worker-side nearest-target selection.
      * The returned data contains no EntityItem or ItemStack references.
      */
-    public static AsyncMobDecisionPlanning.SootItemCandidate[] captureItemCandidates(
+    public static AsyncMobDecisionPlanning.SootItemCandidate captureItemCandidates(
             EntitySootSprite sprite,
             double horizontalRange,
             double verticalRange
     ) {
         World world = sprite == null ? null : sprite.worldObj;
         if (world == null || sprite == null || world.isRemote) {
-            return new AsyncMobDecisionPlanning.SootItemCandidate[0];
+            return new AsyncMobDecisionPlanning.SootItemCandidate(
+                    new int[0], new double[0], new double[0], new double[0], 0
+            );
         }
         return getWorldCache(world).captureItemCandidates(world, sprite, horizontalRange, verticalRange);
     }
@@ -80,7 +82,7 @@ public final class SootSpriteTargetCache {
      * Captures inventory targets and runs the task-specific validity predicate on the server thread.
      * Workers only receive immutable coordinates for already-valid candidates.
      */
-    public static AsyncMobDecisionPlanning.SootInventoryCandidate[] captureInventoryCandidates(
+    public static AsyncMobDecisionPlanning.SootInventoryCandidate captureInventoryCandidates(
             EntitySootSprite sprite,
             int horizontalRange,
             int verticalRange,
@@ -88,7 +90,7 @@ public final class SootSpriteTargetCache {
     ) {
         World world = sprite == null ? null : sprite.worldObj;
         if (world == null || sprite == null || world.isRemote || validator == null) {
-            return new AsyncMobDecisionPlanning.SootInventoryCandidate[0];
+            return new AsyncMobDecisionPlanning.SootInventoryCandidate(new int[0], new int[0], new int[0], 0);
         }
         return getWorldCache(world).captureInventoryCandidates(world, sprite, horizontalRange, verticalRange, validator);
     }
@@ -152,7 +154,7 @@ public final class SootSpriteTargetCache {
             return best;
         }
 
-        AsyncMobDecisionPlanning.SootItemCandidate[] captureItemCandidates(
+        AsyncMobDecisionPlanning.SootItemCandidate captureItemCandidates(
                 World world,
                 EntitySootSprite sprite,
                 double horizontalRange,
@@ -181,12 +183,13 @@ public final class SootSpriteTargetCache {
                 this.itemScans.put(chunkX, yBucket, chunkZ, cached);
             }
 
-            ArrayList<AsyncMobDecisionPlanning.SootItemCandidate> result =
-                    new ArrayList<AsyncMobDecisionPlanning.SootItemCandidate>(
-                            Math.min(cached.entries.size(), Math.max(1, ModConfig.multithreadedSootTargetPlanningMaxCandidates))
-                    );
             int maxCandidates = Math.max(1, ModConfig.multithreadedSootTargetPlanningMaxCandidates);
+            int[] entityIds = new int[maxCandidates];
+            double[] xs = new double[maxCandidates];
+            double[] ys = new double[maxCandidates];
+            double[] zs = new double[maxCandidates];
             double[] candidateDistances = new double[maxCandidates];
+            int count = 0;
             for (int i = 0; i < cached.entries.size(); i++) {
                 EntityItem item = cached.entries.get(i).get();
                 if (item == null || item.isDead) {
@@ -206,8 +209,12 @@ public final class SootSpriteTargetCache {
                 }
 
                 double distance = dx * dx + dy * dy + dz * dz;
-                addNearestItemCandidate(
-                        result,
+                count = addNearestItemCandidate(
+                        entityIds,
+                        xs,
+                        ys,
+                        zs,
+                        count,
                         candidateDistances,
                         maxCandidates,
                         item.getEntityId(),
@@ -218,7 +225,7 @@ public final class SootSpriteTargetCache {
                 );
             }
             this.pruneIfNeeded(now);
-            return result.toArray(new AsyncMobDecisionPlanning.SootItemCandidate[result.size()]);
+            return new AsyncMobDecisionPlanning.SootItemCandidate(entityIds, xs, ys, zs, count);
         }
 
         TileEntity findNearestTile(World world, EntitySootSprite sprite, int horizontalRange, int verticalRange, TileValidator validator) {
@@ -260,7 +267,7 @@ public final class SootSpriteTargetCache {
             return best;
         }
 
-        AsyncMobDecisionPlanning.SootInventoryCandidate[] captureInventoryCandidates(
+        AsyncMobDecisionPlanning.SootInventoryCandidate captureInventoryCandidates(
                 World world,
                 EntitySootSprite sprite,
                 int horizontalRange,
@@ -276,12 +283,12 @@ public final class SootSpriteTargetCache {
             int minChunkZ = minZ >> 4;
             int maxChunkZ = maxZ >> 4;
             long now = world.getTotalWorldTime();
-            ArrayList<AsyncMobDecisionPlanning.SootInventoryCandidate> result =
-                    new ArrayList<AsyncMobDecisionPlanning.SootInventoryCandidate>(
-                            Math.max(1, ModConfig.multithreadedSootTargetPlanningMaxCandidates)
-                    );
             int maxCandidates = Math.max(1, ModConfig.multithreadedSootTargetPlanningMaxCandidates);
+            int[] xs = new int[maxCandidates];
+            int[] ys = new int[maxCandidates];
+            int[] zs = new int[maxCandidates];
             double[] candidateDistances = new double[maxCandidates];
+            int count = 0;
 
             for (int chunkX = minChunkX; chunkX <= maxChunkX; chunkX++) {
                 for (int chunkZ = minChunkZ; chunkZ <= maxChunkZ; chunkZ++) {
@@ -300,18 +307,22 @@ public final class SootSpriteTargetCache {
                         double dy = pos.y + 0.5D - sprite.posY;
                         double dz = pos.z + 0.5D - sprite.posZ;
                         double distance = dx * dx + dy * dy + dz * dz;
-                        addNearestInventoryCandidate(
-                                result, candidateDistances, maxCandidates, pos.x, pos.y, pos.z, distance
+                        count = addNearestInventoryCandidate(
+                                xs, ys, zs, count, candidateDistances, maxCandidates, pos.x, pos.y, pos.z, distance
                         );
                     }
                 }
             }
             this.pruneIfNeeded(now);
-            return result.toArray(new AsyncMobDecisionPlanning.SootInventoryCandidate[result.size()]);
+            return new AsyncMobDecisionPlanning.SootInventoryCandidate(xs, ys, zs, count);
         }
 
-        private static void addNearestItemCandidate(
-                ArrayList<AsyncMobDecisionPlanning.SootItemCandidate> result,
+        private static int addNearestItemCandidate(
+                int[] entityIds,
+                double[] xs,
+                double[] ys,
+                double[] zs,
+                int count,
                 double[] distances,
                 int maxCandidates,
                 int entityId,
@@ -320,10 +331,13 @@ public final class SootSpriteTargetCache {
                 double z,
                 double distance
         ) {
-            if (result.size() < maxCandidates) {
-                distances[result.size()] = distance;
-                result.add(new AsyncMobDecisionPlanning.SootItemCandidate(entityId, x, y, z));
-                return;
+            if (count < maxCandidates) {
+                distances[count] = distance;
+                entityIds[count] = entityId;
+                xs[count] = x;
+                ys[count] = y;
+                zs[count] = z;
+                return count + 1;
             }
             int farthest = 0;
             for (int i = 1; i < maxCandidates; i++) {
@@ -333,15 +347,19 @@ public final class SootSpriteTargetCache {
             }
             if (distance < distances[farthest]) {
                 distances[farthest] = distance;
-                result.set(
-                        farthest,
-                        new AsyncMobDecisionPlanning.SootItemCandidate(entityId, x, y, z)
-                );
+                entityIds[farthest] = entityId;
+                xs[farthest] = x;
+                ys[farthest] = y;
+                zs[farthest] = z;
             }
+            return count;
         }
 
-        private static void addNearestInventoryCandidate(
-                ArrayList<AsyncMobDecisionPlanning.SootInventoryCandidate> result,
+        private static int addNearestInventoryCandidate(
+                int[] xs,
+                int[] ys,
+                int[] zs,
+                int count,
                 double[] distances,
                 int maxCandidates,
                 int x,
@@ -349,10 +367,12 @@ public final class SootSpriteTargetCache {
                 int z,
                 double distance
         ) {
-            if (result.size() < maxCandidates) {
-                distances[result.size()] = distance;
-                result.add(new AsyncMobDecisionPlanning.SootInventoryCandidate(x, y, z));
-                return;
+            if (count < maxCandidates) {
+                distances[count] = distance;
+                xs[count] = x;
+                ys[count] = y;
+                zs[count] = z;
+                return count + 1;
             }
             int farthest = 0;
             for (int i = 1; i < maxCandidates; i++) {
@@ -362,8 +382,11 @@ public final class SootSpriteTargetCache {
             }
             if (distance < distances[farthest]) {
                 distances[farthest] = distance;
-                result.set(farthest, new AsyncMobDecisionPlanning.SootInventoryCandidate(x, y, z));
+                xs[farthest] = x;
+                ys[farthest] = y;
+                zs[farthest] = z;
             }
+            return count;
         }
 
         private List<WeakReference<EntityItem>> collectItemRefs(World world, AxisAlignedBB bounds) {

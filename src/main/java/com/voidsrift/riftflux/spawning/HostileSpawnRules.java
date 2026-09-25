@@ -27,6 +27,10 @@ public final class HostileSpawnRules {
             return true;
         }
 
+        if (!ModConfig.isHostileMobSpawnGracePeriodDimensionAllowed(world.provider.dimensionId)) {
+            return true;
+        }
+
         int phase = world.provider.getMoonPhase(world.getWorldTime());
         boolean[] disabledPhases = ModConfig.hostileMobSpawnDisabledMoonPhaseFlags;
         return disabledPhases == null

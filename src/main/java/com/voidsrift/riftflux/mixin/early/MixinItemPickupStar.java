@@ -2,11 +2,13 @@ package com.voidsrift.riftflux.mixin.early;
 
 import com.voidsrift.riftflux.Constants;
 import com.voidsrift.riftflux.ModConfig;
+import com.voidsrift.riftflux.client.GlTextureStateCompat;
 import com.voidsrift.riftflux.client.PickupStarClientTracker;
 import com.voidsrift.riftflux.net.MsgClearPickupTag;
 import com.voidsrift.riftflux.net.RFNetwork;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.inventory.GuiContainer;
+import net.minecraft.client.renderer.OpenGlHelper;
 import net.minecraft.client.renderer.Tessellator;
 import net.minecraft.inventory.Container;
 import net.minecraft.inventory.Slot;
@@ -16,6 +18,7 @@ import net.minecraft.util.ResourceLocation;
 import org.lwjgl.input.Keyboard;
 import org.lwjgl.input.Mouse;
 import org.lwjgl.opengl.GL11;
+import org.lwjgl.opengl.GL13;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
@@ -198,11 +201,15 @@ public abstract class MixinItemPickupStar {
         if (slots.isEmpty()) return;
         if (!rf$hasStarredSlot(slots)) return;
 
-        Minecraft.getMinecraft().getTextureManager().bindTexture(TEX);
-
+        int previousActiveTexture = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
+        int previousClientActiveTexture = GL11.glGetInteger(GL13.GL_CLIENT_ACTIVE_TEXTURE);
+        int previousMatrixMode = GL11.glGetInteger(GL11.GL_MATRIX_MODE);
+        GlTextureStateCompat.activate(OpenGlHelper.defaultTexUnit);
+        int previousTexture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
         // Force clean state so the star isn't tinted or dark
         GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
         try {
+            Minecraft.getMinecraft().getTextureManager().bindTexture(TEX);
             GL11.glDisable(GL11.GL_LIGHTING);
             GL11.glDisable(GL11.GL_DEPTH_TEST);
             GL11.glEnable(GL11.GL_TEXTURE_2D);
@@ -239,6 +246,11 @@ public abstract class MixinItemPickupStar {
             // restore everything and ensure no lingering tint
             GL11.glColor4f(1F, 1F, 1F, 1F);
             GL11.glPopAttrib();
+            GlTextureStateCompat.activate(OpenGlHelper.defaultTexUnit);
+            GlTextureStateCompat.restore(previousTexture);
+            GlTextureStateCompat.activate(previousActiveTexture);
+            GlTextureStateCompat.activateClient(previousClientActiveTexture);
+            GL11.glMatrixMode(previousMatrixMode);
         }
     }
 

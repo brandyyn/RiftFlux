@@ -40,12 +40,14 @@ public class BlockStonePath extends Block {
 
     @Override
     public int getRenderBlockPass() {
-        return 1;
+        // Stone path textures are opaque. Keep its custom slabs in the solid
+        // pass so depth behavior matches other opaque furniture geometry.
+        return 0;
     }
 
     @Override
     public boolean canRenderInPass(int pass) {
-        return pass == 1;
+        return pass == 0;
     }
 
     @Override

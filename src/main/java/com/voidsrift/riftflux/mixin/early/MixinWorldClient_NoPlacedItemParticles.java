@@ -1,7 +1,9 @@
 package com.voidsrift.riftflux.mixin.early;
 
+import com.voidsrift.riftflux.bookpile.BookPileParticleHelper;
 import com.voidsrift.riftflux.placeditem.BlockPlacedItem;
 import com.voidsrift.riftflux.placeditem.TilePlacedItem;
+import com.voidsrift.riftflux.riftflux;
 import net.minecraft.block.Block;
 import net.minecraft.client.multiplayer.WorldClient;
 import net.minecraft.item.Item;
@@ -13,6 +15,8 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import tk.nukeduck.hearts.block.BlockHeartCrystal;
+import tk.nukeduck.hearts.item.ItemHeartCrystal;
 
 @Mixin(WorldClient.class)
 public abstract class MixinWorldClient_NoPlacedItemParticles {
@@ -35,6 +39,10 @@ public abstract class MixinWorldClient_NoPlacedItemParticles {
             return;
         }
         WorldClient world = (WorldClient) (Object) this;
+        if (BookPileParticleHelper.isBookPileBlockParticle(name)) {
+            ci.cancel();
+            return;
+        }
         int bx = MathHelper.floor_double(x);
         int by = MathHelper.floor_double(y - 0.2D);
         int bz = MathHelper.floor_double(z);
@@ -44,6 +52,20 @@ public abstract class MixinWorldClient_NoPlacedItemParticles {
             return;
         }
         Block belowBlock = world.getBlock(bx, by - 1, bz);
+        ItemStack heartStack = null;
+        if (block instanceof BlockHeartCrystal) {
+            heartStack = ((BlockHeartCrystal) block).getColoredStack(world, bx, by, bz);
+        } else if (belowBlock instanceof BlockHeartCrystal) {
+            heartStack = ((BlockHeartCrystal) belowBlock).getColoredStack(world, bx, by - 1, bz);
+        }
+        if (heartStack != null) {
+            riftflux.proxy.spawnColoredHeartBlockParticle(
+                    world, x, y, z, motionX, motionY, motionZ,
+                    heartStack
+            );
+            ci.cancel();
+            return;
+        }
         if (name.startsWith("blockdust") && belowBlock instanceof BlockPlacedItem) {
             ci.cancel();
             return;
@@ -58,6 +80,14 @@ public abstract class MixinWorldClient_NoPlacedItemParticles {
             }
         }
         if (stack != null) {
+            if (stack.getItem() instanceof ItemHeartCrystal) {
+                riftflux.proxy.spawnColoredHeartBlockParticle(
+                        world, x, y, z, motionX, motionY, motionZ,
+                        stack
+                );
+                ci.cancel();
+                return;
+            }
             if ((name.startsWith("blockdust") || name.startsWith("blockcrack"))
                     && !(stack.getItem() instanceof ItemBlock)) {
                 ci.cancel();

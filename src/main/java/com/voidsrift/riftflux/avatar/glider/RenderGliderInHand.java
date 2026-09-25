@@ -60,6 +60,7 @@ public class RenderGliderInHand implements IItemRenderer {
             int previousTexture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
             int previousMatrixMode = GL11.glGetInteger(GL11.GL_MATRIX_MODE);
             GlTextureStateCompat.activate(OpenGlHelper.defaultTexUnit);
+            int previousDefaultTexture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
             GL11.glMatrixMode(GL11.GL_MODELVIEW);
             GL11.glPushMatrix();
             GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
@@ -67,7 +68,7 @@ public class RenderGliderInHand implements IItemRenderer {
                 renderFlatItem(item, living);
             } finally {
                 restoreRenderState(previousActiveTexture, previousClientActiveTexture,
-                        previousTexture, previousMatrixMode);
+                        previousTexture, previousDefaultTexture, previousMatrixMode);
             }
             return;
         }
@@ -77,6 +78,7 @@ public class RenderGliderInHand implements IItemRenderer {
         int previousTexture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
         int previousMatrixMode = GL11.glGetInteger(GL11.GL_MATRIX_MODE);
         GlTextureStateCompat.activate(OpenGlHelper.defaultTexUnit);
+        int previousDefaultTexture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
         GL11.glMatrixMode(GL11.GL_MODELVIEW);
         GL11.glPushMatrix();
         GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
@@ -88,7 +90,7 @@ public class RenderGliderInHand implements IItemRenderer {
             this.model.render((Entity) data[1], 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0625f);
         } finally {
             restoreRenderState(previousActiveTexture, previousClientActiveTexture,
-                    previousTexture, previousMatrixMode);
+                    previousTexture, previousDefaultTexture, previousMatrixMode);
         }
     }
 
@@ -100,39 +102,42 @@ public class RenderGliderInHand implements IItemRenderer {
         TextureManager textureManager = mc.getTextureManager();
         textureManager.bindTexture(textureManager.getResourceLocation(item.getItemSpriteNumber()));
         TextureUtil.func_152777_a(false, false, 1.0f);
-        Tessellator tessellator = Tessellator.instance;
+        try {
+            Tessellator tessellator = Tessellator.instance;
 
-        int passes = item.getItem().requiresMultipleRenderPasses()
-                ? item.getItem().getRenderPasses(item.getItemDamage())
-                : 1;
+            int passes = item.getItem().requiresMultipleRenderPasses()
+                    ? item.getItem().getRenderPasses(item.getItemDamage())
+                    : 1;
 
-        for (int pass = 0; pass < passes; pass++) {
-            IIcon icon = living != null ? living.getItemIcon(item, pass) : item.getItem().getIcon(item, pass);
-            if (icon == null) {
-                continue;
+            for (int pass = 0; pass < passes; pass++) {
+                IIcon icon = living != null ? living.getItemIcon(item, pass) : item.getItem().getIcon(item, pass);
+                if (icon == null) {
+                    continue;
+                }
+                int color = item.getItem().getColorFromItemStack(item, pass);
+                float r = (float) (color >> 16 & 255) / 255.0f;
+                float g = (float) (color >> 8 & 255) / 255.0f;
+                float b = (float) (color & 255) / 255.0f;
+                GL11.glColor4f(r, g, b, 1.0f);
+                ItemRenderer.renderItemIn2D(
+                        tessellator,
+                        icon.getMaxU(),
+                        icon.getMinV(),
+                        icon.getMinU(),
+                        icon.getMaxV(),
+                        icon.getIconWidth(),
+                        icon.getIconHeight(),
+                        0.0625f
+                );
             }
-            int color = item.getItem().getColorFromItemStack(item, pass);
-            float r = (float) (color >> 16 & 255) / 255.0f;
-            float g = (float) (color >> 8 & 255) / 255.0f;
-            float b = (float) (color & 255) / 255.0f;
-            GL11.glColor4f(r, g, b, 1.0f);
-            ItemRenderer.renderItemIn2D(
-                    tessellator,
-                    icon.getMaxU(),
-                    icon.getMinV(),
-                    icon.getMinU(),
-                    icon.getMaxV(),
-                    icon.getIconWidth(),
-                    icon.getIconHeight(),
-                    0.0625f
-            );
-        }
 
-        if (item.hasEffect(0)) {
-            renderEnchantmentGlint(textureManager, tessellator);
+            if (item.hasEffect(0)) {
+                renderEnchantmentGlint(textureManager, tessellator);
+            }
+        } finally {
+            TextureUtil.func_147945_b();
+            GL11.glColor4f(1.0f, 1.0f, 1.0f, 1.0f);
         }
-        TextureUtil.func_147945_b();
-        GL11.glColor4f(1.0f, 1.0f, 1.0f, 1.0f);
     }
 
     private void renderEnchantmentGlint(TextureManager textureManager, Tessellator tessellator) {
@@ -176,11 +181,14 @@ public class RenderGliderInHand implements IItemRenderer {
             int previousActiveTexture,
             int previousClientActiveTexture,
             int previousTexture,
+            int previousDefaultTexture,
             int previousMatrixMode
     ) {
         GL11.glMatrixMode(GL11.GL_MODELVIEW);
         GL11.glPopMatrix();
         GL11.glPopAttrib();
+        GlTextureStateCompat.activate(OpenGlHelper.defaultTexUnit);
+        GlTextureStateCompat.restore(previousDefaultTexture);
         GlTextureStateCompat.activate(previousActiveTexture);
         GlTextureStateCompat.restore(previousTexture);
         GlTextureStateCompat.activateClient(previousClientActiveTexture);

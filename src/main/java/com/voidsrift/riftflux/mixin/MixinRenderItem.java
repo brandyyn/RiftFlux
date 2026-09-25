@@ -229,7 +229,9 @@ public abstract class MixinRenderItem {
 )
    )
    public void onRenderItemIn2D(Tessellator p_78439_0_, float p_78439_1_, float p_78439_2_, float p_78439_3_, float p_78439_4_, int p_78439_5_, int p_78439_6_, float p_78439_7_) {
-      if (hasCustomGlintDroppedStack && !doNullDroppedStack) {
+      if (doNullDroppedStack) {
+            // The base dropped item was rendered before vanilla entered this glint pass.
+      } else if (hasCustomGlintDroppedStack) {
             if (doSubtractDroppedStack) {
                GL14.glBlendEquation(32779);
             }

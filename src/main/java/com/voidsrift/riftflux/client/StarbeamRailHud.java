@@ -82,18 +82,25 @@ public final class StarbeamRailHud extends Gui {
         int jumpY = showCustomMountPrompt ? topY - LINE_HEIGHT - 2 : topY;
         int promptY = topY;
 
-        GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_COLOR_BUFFER_BIT | GL11.GL_DEPTH_BUFFER_BIT);
-        GL11.glDisable(GL11.GL_DEPTH_TEST);
-        GL11.glDepthMask(false);
-        GL11.glEnable(GL11.GL_BLEND);
-        GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
-        if (showJumpPrompt) {
-            this.drawCentered(mc, res, JUMP_PROMPT, jumpY, (opacity << 24) | 0xFFFFFF);
+        boolean statePushed = false;
+        try {
+            GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_COLOR_BUFFER_BIT | GL11.GL_DEPTH_BUFFER_BIT);
+            statePushed = true;
+            GL11.glDisable(GL11.GL_DEPTH_TEST);
+            GL11.glDepthMask(false);
+            GL11.glEnable(GL11.GL_BLEND);
+            GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+            if (showJumpPrompt) {
+                this.drawCentered(mc, res, JUMP_PROMPT, jumpY, (opacity << 24) | 0xFFFFFF);
+            }
+            if (showCustomMountPrompt) {
+                this.drawCentered(mc, res, this.getMountPrompt(mc), promptY, (opacity << 24) | 0xFFFFFF);
+            }
+        } finally {
+            if (statePushed) {
+                GL11.glPopAttrib();
+            }
         }
-        if (showCustomMountPrompt) {
-            this.drawCentered(mc, res, this.getMountPrompt(mc), promptY, (opacity << 24) | 0xFFFFFF);
-        }
-        GL11.glPopAttrib();
     }
 
     @SubscribeEvent

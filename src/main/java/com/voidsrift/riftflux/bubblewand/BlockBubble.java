@@ -1,7 +1,7 @@
 package com.voidsrift.riftflux.bubblewand;
 
 import com.voidsrift.riftflux.ModConfig;
-import com.voidsrift.riftflux.riftflux;
+import com.voidsrift.riftflux.util.MagicPowderBlockHelper;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import java.util.List;
@@ -69,6 +69,33 @@ public final class BlockBubble extends Block {
     @Override
     public TileEntity createTileEntity(World world, int metadata) {
         return new TileEntityBubble();
+    }
+
+    @Override
+    public boolean onBlockActivated(
+            World world,
+            int x,
+            int y,
+            int z,
+            EntityPlayer player,
+            int side,
+            float hitX,
+            float hitY,
+            float hitZ
+    ) {
+        if (world.getBlockMetadata(x, y, z) != 0
+                || !MagicPowderBlockHelper.isHoldingMagicPowder(player)) {
+            return false;
+        }
+        if (world.isRemote) {
+            return true;
+        }
+
+        world.setBlockMetadataWithNotify(x, y, z, 1, 3);
+        MagicPowderBlockHelper.consume(player);
+        playPlacementParticles(world, x, y, z);
+        world.playSoundEffect(x + 0.5D, y + 0.5D, z + 0.5D, "riftflux:bubble_place", 1.0F, 0.8F);
+        return true;
     }
 
     @Override
@@ -205,30 +232,11 @@ public final class BlockBubble extends Block {
     @Override
     @SideOnly(Side.CLIENT)
     public boolean addDestroyEffects(World world, int x, int y, int z, int metadata, EffectRenderer effectRenderer) {
-        spawnBubbleBlockParticles(world, x, y, z);
+        // Use the same floating suds that soap produces. The normal block
+        // destroy path is suppressed here, so this remains the only visual
+        // effect for a broken bubble block.
+        BlockSoap.spawnBubbleParticles(world, x, y, z);
         return true;
-    }
-
-    private static void spawnBubbleBlockParticles(World world, int x, int y, int z) {
-        final int subdivisions = 4;
-        for (int px = 0; px < subdivisions; px++) {
-            for (int py = 0; py < subdivisions; py++) {
-                for (int pz = 0; pz < subdivisions; pz++) {
-                    double particleX = x + (px + 0.5D) / subdivisions;
-                    double particleY = y + (py + 0.5D) / subdivisions;
-                    double particleZ = z + (pz + 0.5D) / subdivisions;
-                    riftflux.proxy.spawnBubbleBlockParticle(
-                            world,
-                            particleX,
-                            particleY,
-                            particleZ,
-                            (particleX - x - 0.5D) * 0.18D,
-                            (particleY - y - 0.5D) * 0.18D,
-                            (particleZ - z - 0.5D) * 0.18D
-                    );
-                }
-            }
-        }
     }
 
     public static void playPlacementParticles(World world, int x, int y, int z) {

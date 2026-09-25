@@ -32,18 +32,28 @@ final class DimensionTransitionAccess {
         }
     }
 
-    static DimensionTransitionAccessRule findMissingRule(EntityPlayerMP player, int sourceDimension) {
-        DimensionTransitionAccessRule[] rules = DimensionTransitionConfig.getAccessRules(sourceDimension);
+    static DimensionTransitionAccessRule findMissingRule(
+            EntityPlayerMP player,
+            DimensionTransitionRoute route
+    ) {
+        if (route.requiredItemRule != null && !isSatisfied(player, route.requiredItemRule)) {
+            return route.requiredItemRule;
+        }
+
+        DimensionTransitionAccessRule[] rules = DimensionTransitionConfig.getAccessRules(route.sourceDimension);
         for (int i = 0; i < rules.length; i++) {
             DimensionTransitionAccessRule rule = rules[i];
-            boolean satisfied = rule.requirementMode == DimensionTransitionAccessRule.RequirementMode.ACQUIRED_ONCE
-                    ? isUnlocked(player, rule.unlockKey)
-                    : hasInInventory(player, rule);
-            if (!satisfied) {
+            if (!isSatisfied(player, rule)) {
                 return rule;
             }
         }
         return null;
+    }
+
+    private static boolean isSatisfied(EntityPlayerMP player, DimensionTransitionAccessRule rule) {
+        return rule.requirementMode == DimensionTransitionAccessRule.RequirementMode.ACQUIRED_ONCE
+                ? isUnlocked(player, rule.unlockKey)
+                : hasInInventory(player, rule);
     }
 
     private static boolean hasInInventory(EntityPlayerMP player, DimensionTransitionAccessRule rule) {

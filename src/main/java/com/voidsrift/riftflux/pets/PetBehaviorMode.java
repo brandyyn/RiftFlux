@@ -6,12 +6,31 @@ public enum PetBehaviorMode {
     WANDERING;
 
     public PetBehaviorMode next() {
-        PetBehaviorMode[] values = values();
-        return values[(this.ordinal() + 1) % values.length];
+        // Keep the interaction order explicit.  Do not derive this from enum
+        // ordinals: the ordinal is persisted in the roster/NBT and a future
+        // declaration reorder must not silently change the right-click cycle.
+        switch (this) {
+            case FOLLOWING:
+                return SITTING;
+            case SITTING:
+                return WANDERING;
+            case WANDERING:
+            default:
+                return FOLLOWING;
+        }
     }
 
     public static PetBehaviorMode fromOrdinal(int ordinal) {
-        PetBehaviorMode[] values = values();
-        return ordinal >= 0 && ordinal < values.length ? values[ordinal] : FOLLOWING;
+        // These numeric ids are part of the saved roster and network payload.
+        // Keep their meaning stable even if the enum declaration is reordered.
+        switch (ordinal) {
+            case 1:
+                return SITTING;
+            case 2:
+                return WANDERING;
+            case 0:
+            default:
+                return FOLLOWING;
+        }
     }
 }

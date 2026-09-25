@@ -1,6 +1,7 @@
 package invmod.client.render;
 
 import com.voidsrift.riftflux.terramine.ModelDemonEye;
+import com.voidsrift.riftflux.terramine.RenderDemonEye;
 
 import java.awt.Color;
 import java.awt.image.BufferedImage;
@@ -9,19 +10,18 @@ import java.io.InputStream;
 import javax.imageio.ImageIO;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.entity.RenderLiving;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.entity.Entity;
 import net.minecraft.util.ResourceLocation;
 
-public class RenderVoidEye extends RenderLiving {
+public class RenderVoidEye extends RenderDemonEye {
 	private static final ResourceLocation BASE_TEXTURE =
 			new ResourceLocation("riftflux:textures/entities/demon_eye.png");
 	private ResourceLocation voidTexture;
 	private boolean textureLoadAttempted;
 
-	public RenderVoidEye() {
-		super(new ModelDemonEye(), 0.5F);
+    public RenderVoidEye() {
+        super(new ModelDemonEye(), 0.5F);
 	}
 
 	@Override

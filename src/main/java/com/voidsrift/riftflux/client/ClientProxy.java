@@ -8,15 +8,18 @@ import com.voidsrift.riftflux.chester.ChesterContent;
 import com.voidsrift.riftflux.baubles.BaubleTooltipHandler;
 import com.voidsrift.riftflux.baubles.BaublesAlwaysVisibleOverlay;
 import com.voidsrift.riftflux.compat.hats.HatsKeybinds;
+import com.voidsrift.riftflux.compat.hats.HatsPetClientEvents;
 import com.voidsrift.riftflux.compat.chromaticraft.ChromatiCraftItemFabricatorTooltipHandler;
 import com.voidsrift.riftflux.dualhotbar.DualHotbarClient;
+import com.voidsrift.riftflux.battlegear.BattlegearShieldBarLayout;
+import com.voidsrift.riftflux.battlegear.BattlegearNumberKeyHandler;
 import com.voidsrift.riftflux.duckling.DucklingContent;
 import com.voidsrift.riftflux.fence.FenceOverrideClientState;
 import com.voidsrift.riftflux.client.chatcopy.ChatSelectionManager;
 import com.voidsrift.riftflux.client.chatbubbles.ChatBubblesClient;
 import com.voidsrift.riftflux.client.photomode.IsometricPhotoModeHandler;
 import com.voidsrift.riftflux.client.inventory.InventoryShortcutHandler;
-import com.voidsrift.riftflux.client.particle.EntityColoredBreakingFX;
+import com.voidsrift.riftflux.client.particle.EntityColoredHeartCrystalDiggingFX;
 import com.voidsrift.riftflux.client.sky.CelestialFogEventClientState;
 import com.voidsrift.riftflux.client.sky.FogDistanceGradientRenderer;
 import com.voidsrift.riftflux.glowstonedust.GlowstoneDustContent;
@@ -34,6 +37,7 @@ import com.voidsrift.riftflux.palaria.PalariaMobContent;
 import com.voidsrift.riftflux.axolotl.AxolotlContent;
 import com.voidsrift.riftflux.blessings.BlessingContent;
 import com.voidsrift.riftflux.bubblewand.BubbleWandContent;
+import com.voidsrift.riftflux.bubblewand.client.BubbleWandClientEvents;
 import com.voidsrift.riftflux.bookpile.BookPileContent;
 import com.voidsrift.riftflux.bubblewand.client.EntityBubblePopFX;
 import com.voidsrift.riftflux.bubblewand.client.EntityBubbleSudsFX;
@@ -60,11 +64,14 @@ import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
+import net.minecraft.client.particle.EntityReddustFX;
 import net.minecraft.util.Vec3;
 import net.minecraft.world.World;
 import net.minecraftforge.common.MinecraftForge;
 import java.util.Random;
 import tk.nukeduck.hearts.HeartColorData;
+import tk.nukeduck.hearts.registry.HeartsBlocks;
+import tk.nukeduck.hearts.renderer.BakedHeartCrystalTextures;
 
 public class ClientProxy extends CommonProxy {
     private final terraWorld.terraArts.Network.Proxy.ClientProxy terraArtsGuiProxy =
@@ -273,8 +280,12 @@ public class ClientProxy extends CommonProxy {
     }
 
     @Override
-    public void applyCelestialFogEventSync(int dimensionId, boolean dayFog, boolean nightFog, boolean weatherFog, boolean dayMist, boolean nightMist, int mistHeight, long eventSeed) {
-        CelestialFogEventClientState.applySync(dimensionId, dayFog, nightFog, weatherFog, dayMist, nightMist, mistHeight, eventSeed);
+    public void applyCelestialFogEventSync(int dimensionId, boolean dayFog, boolean nightFog, boolean weatherFog, boolean dayMist, boolean nightMist, int mistHeight, long eventSeed, byte sunEventOverride, byte moonEventOverride, String sunEventTextureOverride, String moonEventTextureOverride) {
+        CelestialFogEventClientState.applySync(
+                dimensionId, dayFog, nightFog, weatherFog, dayMist, nightMist,
+                mistHeight, eventSeed, sunEventOverride, moonEventOverride,
+                sunEventTextureOverride, moonEventTextureOverride
+        );
     }
 
     @Override
@@ -328,7 +339,38 @@ public class ClientProxy extends CommonProxy {
             int metadata,
             int color
     ) {
-        EntityColoredBreakingFX particle = new EntityColoredBreakingFX(
+        float brightness = world.rand.nextFloat() * 0.7F + 0.3F;
+        float red = (color >> 16 & 255) / 255.0F * brightness;
+        float green = (color >> 8 & 255) / 255.0F * brightness;
+        float blue = (color & 255) / 255.0F * brightness;
+        EntityReddustFX particle = new EntityReddustFX(
+                world,
+                x,
+                y,
+                z,
+                1.0F,
+                red,
+                green,
+                blue
+        );
+        particle.motionX = velocityX;
+        particle.motionY = velocityY;
+        particle.motionZ = velocityZ;
+        Minecraft.getMinecraft().effectRenderer.addEffect(particle);
+    }
+
+    @Override
+    public void spawnColoredHeartBlockParticle(
+            World world,
+            double x,
+            double y,
+            double z,
+            double velocityX,
+            double velocityY,
+            double velocityZ,
+            ItemStack stack
+    ) {
+        EntityColoredHeartCrystalDiggingFX particle = new EntityColoredHeartCrystalDiggingFX(
                 world,
                 x,
                 y,
@@ -336,11 +378,44 @@ public class ClientProxy extends CommonProxy {
                 velocityX,
                 velocityY,
                 velocityZ,
-                item,
-                metadata,
-                color
+                HeartsBlocks.crystal,
+                0,
+                stack
         );
         Minecraft.getMinecraft().effectRenderer.addEffect(particle);
+    }
+
+    @Override
+    public void spawnColoredHeartBlockHitParticle(
+            World world,
+            double x,
+            double y,
+            double z,
+            double velocityX,
+            double velocityY,
+            double velocityZ,
+            int blockX,
+            int blockY,
+            int blockZ,
+            ItemStack stack
+    ) {
+        EntityColoredHeartCrystalDiggingFX particle = new EntityColoredHeartCrystalDiggingFX(
+                world,
+                x,
+                y,
+                z,
+                velocityX,
+                velocityY,
+                velocityZ,
+                HeartsBlocks.crystal,
+                0,
+                stack
+        );
+        Minecraft.getMinecraft().effectRenderer.addEffect(
+                particle.applyColourMultiplier(blockX, blockY, blockZ)
+                        .multiplyVelocity(0.2F)
+                        .multipleParticleScaleBy(0.6F)
+        );
     }
 
     @Override
@@ -410,6 +485,9 @@ public class ClientProxy extends CommonProxy {
         if (ModConfig.enableBubbleWand) {
             com.voidsrift.riftflux.bubblewand.client.BubbleParticleIcons.bootstrap();
         }
+        if (ModConfig.enableHeartCrystalModule) {
+            BakedHeartCrystalTextures.bootstrap();
+        }
         com.voidsrift.riftflux.geostrata.client.GeoStrataDecoGenTextureEvents.bootstrap();
     }
 
@@ -437,6 +515,10 @@ public class ClientProxy extends CommonProxy {
             IsometricPhotoModeHandler.bootstrap();
         }
         InventoryShortcutHandler.bootstrap();
+        if (com.voidsrift.riftflux.compat.BattlegearCompat.isAvailable()) {
+            BattlegearNumberKeyHandler.bootstrap();
+            BattlegearShieldBarLayout.bootstrap();
+        }
         if (ModConfig.enableChatSelectionCopy) {
             ChatSelectionManager.bootstrap();
         }
@@ -491,8 +573,9 @@ public class ClientProxy extends CommonProxy {
         if (PalariaMobContent.isEnabled()) {
             NimatinJumpHud.bootstrap();
         }
-        if (Loader.isModLoaded("Hats")) {
+        if (com.voidsrift.riftflux.util.ModPresence.isLoaded("Hats")) {
             HatsKeybinds.ensureRegistered();
+            HatsPetClientEvents.bootstrap();
         }
         if (ModConfig.enableFenceTextureModule) {
             MinecraftForge.EVENT_BUS.register(new FenceOverrideClientEvents());
@@ -503,7 +586,7 @@ public class ClientProxy extends CommonProxy {
         MinecraftForge.EVENT_BUS.register(new LegendGearManaTooltipHandler());
         MinecraftForge.EVENT_BUS.register(new BaubleTooltipHandler());
         BaublesAlwaysVisibleOverlay.bootstrap();
-        if (ModConfig.disableChromatiCraftItemFabricator && Loader.isModLoaded("ChromatiCraft")) {
+        if (ModConfig.disableChromatiCraftItemFabricator && com.voidsrift.riftflux.util.ModPresence.isLoaded("ChromatiCraft")) {
             MinecraftForge.EVENT_BUS.register(new ChromatiCraftItemFabricatorTooltipHandler());
         }
         PetKnockdownTimeoutRenderer.bootstrap();
@@ -511,6 +594,9 @@ public class ClientProxy extends CommonProxy {
         PetTeleportEffectRenderer.bootstrap();
         MinecraftForge.EVENT_BUS.register(new UniversalDurabilityTooltipHandler());
         MinecraftForge.EVENT_BUS.register(new IceRodPlacementPreviewRenderer());
+        if (ModConfig.enableBubbleWand) {
+            MinecraftForge.EVENT_BUS.register(new BubbleWandClientEvents());
+        }
         com.voidsrift.riftflux.geostrata.client.GeoStrataDecoGenTextureEvents.bootstrap();
         SparklestoneContent.initClient();
         StarryOverlayRenderer.bootstrap();

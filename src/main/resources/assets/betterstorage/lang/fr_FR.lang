@@ -49,8 +49,7 @@ item.betterstorage.masterKey.name=Passe-Partout
 itemGroup.betterstorage=BetterStorage
 
 # Keys
-key.betterstorage.backpackOpen=[BetterStorage] Ouvrir le sac à dos Backpack
-key.betterstorage.drinkingHelmet=[BetterStorage] Utiliser le Casque d'hydratation
+key.betterstorage.backpackOpen=Ouvrir le sac à dos Backpack
 
 # Container materials
 material.betterstorage.iron=Fer

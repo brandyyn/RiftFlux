@@ -126,7 +126,6 @@ item.FORTUNE_RING.desc=Find more emerald shards
 item.record.dragondot.name=Music Disc
 item.record.dragondot.desc=Dragondot's Return
 
-entity.fallingStar.name=Falling Star
 potion.legendgearManaRegen=Mana Regen
 potion.legendgearJumpPenalty=Grounded
 
@@ -254,6 +253,7 @@ item.itemHookshot.name=Hookshot
 item.ironKey.name=Iron Key
 item.goldKey.name=Gold Key
 item.diamondKey.name=Diamond Key
+tooltip.legendgear.itemKey=Dungeon Item Only
 item.itemMagicPowder.name=Magic Powder
 item.slimeSword.name=Slime Sword
 item.itemHeadband.name=Headband of Valor

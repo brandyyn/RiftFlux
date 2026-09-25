@@ -43,7 +43,7 @@ extends MSCommonProxy {
     public void registerRendering() {
         if (RpgConfig.instance.render3D) {
             MinecraftForgeClient.registerItemRenderer((net.minecraft.item.Item)RpgArchmageAddon.archBook,
-                    (net.minecraftforge.client.IItemRenderer)new BookRenderer(new ModelMageBook(), "subaraki:jewels/talisman.png"));
+                    (net.minecraftforge.client.IItemRenderer)new BookRenderer(new ModelMageBook(), "subaraki:jewels/archMageShield.png"));
         }
     }
 }

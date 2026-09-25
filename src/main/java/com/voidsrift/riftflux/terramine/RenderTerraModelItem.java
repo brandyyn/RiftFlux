@@ -1,5 +1,6 @@
 package com.voidsrift.riftflux.terramine;
 
+import com.voidsrift.riftflux.ModConfig;
 import com.voidsrift.riftflux.client.GlTextureStateCompat;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
@@ -57,10 +58,12 @@ public class RenderTerraModelItem implements IItemRenderer {
     @Override
     public void renderItem(ItemRenderType type, ItemStack item, Object... data) {
         int previousActiveTexture = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
+        int previousActiveTextureBinding = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
         int previousClientActiveTexture = GL11.glGetInteger(GL13.GL_CLIENT_ACTIVE_TEXTURE);
         int previousMatrixMode = GL11.glGetInteger(GL11.GL_MATRIX_MODE);
         boolean rescaleNormalEnabled = GL11.glIsEnabled(GL12.GL_RESCALE_NORMAL);
         GlTextureStateCompat.activate(OpenGlHelper.defaultTexUnit);
+        GlTextureStateCompat.activateClient(OpenGlHelper.defaultTexUnit);
         int previousTexture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
         boolean texture2dEnabled = GL11.glIsEnabled(GL11.GL_TEXTURE_2D);
         GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
@@ -74,21 +77,34 @@ public class RenderTerraModelItem implements IItemRenderer {
             if (this.model instanceof ModelTerraMineChest) {
                 ModelTerraMineChest chestModel = (ModelTerraMineChest) this.model;
                 chestModel.setLockTierFromStack(item);
+                chestModel.setGlintRuneTintFromStack(item);
                 chestModel.setHeldRender(type == ItemRenderType.EQUIPPED
                         || type == ItemRenderType.EQUIPPED_FIRST_PERSON);
+                chestModel.setLatchTexture(
+                        !ModConfig.terraArtsChestGlintRuneTintsLatches
+                                && chestModel.getGlintRuneTint() != TerraMineChestColor.NO_TINT
+                                ? this.texture
+                                : null);
+            }
+            ResourceLocation renderTexture = this.texture;
+            if (this.model instanceof ModelTerraMineChest) {
+                renderTexture = TerraMineChestTextureCache.getTexture(
+                        Minecraft.getMinecraft().getTextureManager(),
+                        this.texture,
+                        ((ModelTerraMineChest) this.model).getGlintRuneTint());
             }
 
             if (type == ItemRenderType.INVENTORY) {
                 GL11.glTranslatef(0.5F, 1.5F, 0.5F);
                 GL11.glScalef(1.0F, -1.0F, -1.0F);
-                Minecraft.getMinecraft().getTextureManager().bindTexture(this.texture);
+                Minecraft.getMinecraft().getTextureManager().bindTexture(renderTexture);
                 this.model.renderAll();
             } else if (type == ItemRenderType.EQUIPPED) {
                 GL11.glTranslatef(0.32F, 1.82F, 0.77F);
                 GL11.glScalef(1.0F, -1.0F, -1.0F);
                 GL11.glRotatef(this.rotation, 0.0F, 1.0F, 0.0F);
                 GL11.glRotatef(-15.0F, 1.0F, 0.0F, 0.0F);
-                Minecraft.getMinecraft().getTextureManager().bindTexture(this.texture);
+                Minecraft.getMinecraft().getTextureManager().bindTexture(renderTexture);
                 this.model.renderAll();
             } else if (type == ItemRenderType.EQUIPPED_FIRST_PERSON) {
                 GL11.glTranslatef(0.6F, 0.65F, 0.6F);
@@ -96,13 +112,13 @@ public class RenderTerraModelItem implements IItemRenderer {
                 GL11.glRotatef(this.rotation, 0.0F, 1.0F, 0.0F);
                 GL11.glRotatef(180.0F, 1.0F, 0.0F, 0.0F);
                 GL11.glTranslatef(0.5F, -1.5F, -0.5F);
-                Minecraft.getMinecraft().getTextureManager().bindTexture(this.texture);
+                Minecraft.getMinecraft().getTextureManager().bindTexture(renderTexture);
                 this.model.renderAll();
             } else {
                 GL11.glTranslatef(0.5F, 1.5F, 0.5F);
                 GL11.glScalef(1.0F, -1.0F, -1.0F);
                 GL11.glRotatef(this.rotation, 0.0F, 1.0F, 0.0F);
-                Minecraft.getMinecraft().getTextureManager().bindTexture(this.texture);
+                Minecraft.getMinecraft().getTextureManager().bindTexture(renderTexture);
                 this.model.renderAll();
             }
         } finally {
@@ -116,6 +132,7 @@ public class RenderTerraModelItem implements IItemRenderer {
             GlTextureStateCompat.activate(OpenGlHelper.defaultTexUnit);
             GlTextureStateCompat.restore(previousTexture);
             GlTextureStateCompat.activate(previousActiveTexture);
+            GlTextureStateCompat.restore(previousActiveTextureBinding);
             GlTextureStateCompat.activateClient(previousClientActiveTexture);
             GL11.glMatrixMode(previousMatrixMode);
         }

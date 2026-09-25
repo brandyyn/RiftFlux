@@ -4,11 +4,13 @@ import com.voidsrift.riftflux.ModConfig;
 import cpw.mods.fml.common.eventhandler.EventPriority;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import net.minecraft.item.Item;
+import net.minecraft.item.ItemBow;
 import net.minecraft.item.ItemFishingRod;
+import net.minecraft.item.ItemSword;
 import net.minecraft.item.ItemStack;
+import net.minecraft.item.ItemTool;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.util.EnumChatFormatting;
-import net.minecraft.creativetab.CreativeTabs;
 import net.minecraftforge.event.entity.player.ItemTooltipEvent;
 
 import java.util.List;
@@ -71,11 +73,10 @@ public class UniversalDurabilityTooltipHandler {
             return false;
         }
 
-        CreativeTabs tab = item.getCreativeTab();
         return item instanceof ItemFishingRod
-                || item.isFull3D()
-                || tab == CreativeTabs.tabTools
-                || tab == CreativeTabs.tabCombat;
+                || item instanceof ItemTool
+                || item instanceof ItemSword
+                || item instanceof ItemBow;
     }
 
     private static boolean isDurabilityLine(String text) {

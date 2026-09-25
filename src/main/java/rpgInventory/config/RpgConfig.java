@@ -12,15 +12,11 @@ public class RpgConfig {
     public static RpgConfig instance = new RpgConfig();
     public boolean render3D = true;
     public boolean useSpell = true;
-    public boolean lapisWeaponRepair = true;
-    public boolean glovesFprendering = false;
 
     private RpgConfig() {
     }
 
     public void syncFromRiftFluxConfig() {
         this.render3D = ModConfig.rpgInventoryRender3DItems;
-        this.lapisWeaponRepair = ModConfig.rpgInventoryLapisJewelryRepairsWeapons;
-        this.glovesFprendering = ModConfig.rpgInventoryExperimentalGloveRendering;
     }
 }

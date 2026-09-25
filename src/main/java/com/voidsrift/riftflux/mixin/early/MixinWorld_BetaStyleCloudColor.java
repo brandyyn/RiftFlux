@@ -20,17 +20,27 @@ public abstract class MixinWorld_BetaStyleCloudColor {
         }
 
         WorldClient world = (WorldClient) (Object) this;
+        Vec3 cloud = cir.getReturnValue();
+        if (cloud == null) {
+            return;
+        }
+
+        float[] weatherCloud = SunriseSkyTintHelper.resolveWeatherCloudColor(
+                world,
+                partialTicks,
+                new float[] { (float) cloud.xCoord, (float) cloud.yCoord, (float) cloud.zCoord }
+        );
+        if (weatherCloud != null && weatherCloud.length >= 3) {
+            cir.setReturnValue(Vec3.createVectorHelper(weatherCloud[0], weatherCloud[1], weatherCloud[2]));
+            return;
+        }
+
         float[] daytimeWhite = SunriseSkyTintHelper.resolveDaytimeWhiteCloudColor(world, partialTicks);
         if (daytimeWhite != null && daytimeWhite.length >= 3) {
             cir.setReturnValue(Vec3.createVectorHelper(daytimeWhite[0], daytimeWhite[1], daytimeWhite[2]));
             return;
         }
         if (!SunriseSkyTintHelper.shouldUseBetaStyleBiomeFog(world)) {
-            return;
-        }
-
-        Vec3 cloud = cir.getReturnValue();
-        if (cloud == null) {
             return;
         }
 

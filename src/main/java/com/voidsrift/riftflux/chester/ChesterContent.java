@@ -19,6 +19,7 @@ public final class ChesterContent {
 
     public static Item eyeBone;
     public static Item chesterSpawnEgg;
+    public static Item shadowChesterSpawnEgg;
 
     private static boolean preInited;
     private static boolean initialized;
@@ -44,9 +45,19 @@ public final class ChesterContent {
                 .setCreativeTab(CreativeTabs.tabMisc)
                 .setTextureName(MODID + ":eyebone")
                 .setUnlocalizedName("eyebone");
-        chesterSpawnEgg = new ItemChesterSpawnEgg();
+        chesterSpawnEgg = new ItemChesterSpawnEgg(
+                EntityChester.TYPE_NORMAL,
+                0x70401F,
+                0xB87938
+        ).setUnlocalizedName("chester_spawn_egg");
+        shadowChesterSpawnEgg = new ItemChesterSpawnEgg(
+                EntityChester.TYPE_SHADOW,
+                0x3F3545,
+                0x776B7D
+        ).setUnlocalizedName("shadow_chester_spawn_egg");
         GameRegistry.registerItem(eyeBone, "eyebone", MODID);
         GameRegistry.registerItem(chesterSpawnEgg, "chester_spawn_egg");
+        GameRegistry.registerItem(shadowChesterSpawnEgg, "shadow_chester_spawn_egg");
 
         RiftFluxEntityRegistry.registerModEntity(
                 EntityChester.class,

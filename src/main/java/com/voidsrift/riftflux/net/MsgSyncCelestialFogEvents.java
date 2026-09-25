@@ -1,6 +1,7 @@
 package com.voidsrift.riftflux.net;
 
 import com.voidsrift.riftflux.riftflux;
+import cpw.mods.fml.common.network.ByteBufUtils;
 import cpw.mods.fml.common.network.simpleimpl.IMessage;
 import cpw.mods.fml.common.network.simpleimpl.IMessageHandler;
 import cpw.mods.fml.common.network.simpleimpl.MessageContext;
@@ -15,11 +16,15 @@ public class MsgSyncCelestialFogEvents implements IMessage {
     private boolean dayFog;
     private boolean nightFog;
     private boolean weatherFog;
+    private byte sunEventOverride;
+    private byte moonEventOverride;
+    private String sunEventTextureOverride;
+    private String moonEventTextureOverride;
 
     public MsgSyncCelestialFogEvents() {
     }
 
-    public MsgSyncCelestialFogEvents(int dimensionId, boolean dayFog, boolean nightFog, boolean weatherFog, boolean dayMist, boolean nightMist, int mistHeight, long eventSeed) {
+    public MsgSyncCelestialFogEvents(int dimensionId, boolean dayFog, boolean nightFog, boolean weatherFog, boolean dayMist, boolean nightMist, int mistHeight, long eventSeed, byte sunEventOverride, byte moonEventOverride, String sunEventTextureOverride, String moonEventTextureOverride) {
         this.dayMist = dayMist;
         this.nightMist = nightMist;
         this.mistHeight = mistHeight;
@@ -28,6 +33,10 @@ public class MsgSyncCelestialFogEvents implements IMessage {
         this.dayFog = dayFog;
         this.nightFog = nightFog;
         this.weatherFog = weatherFog;
+        this.sunEventOverride = sunEventOverride;
+        this.moonEventOverride = moonEventOverride;
+        this.sunEventTextureOverride = sunEventTextureOverride;
+        this.moonEventTextureOverride = moonEventTextureOverride;
     }
 
     @Override
@@ -40,6 +49,10 @@ public class MsgSyncCelestialFogEvents implements IMessage {
         this.nightMist = buf.readBoolean();
         this.mistHeight = buf.readInt();
         this.eventSeed = buf.readLong();
+        this.sunEventOverride = buf.readByte();
+        this.moonEventOverride = buf.readByte();
+        this.sunEventTextureOverride = emptyToNull(ByteBufUtils.readUTF8String(buf));
+        this.moonEventTextureOverride = emptyToNull(ByteBufUtils.readUTF8String(buf));
     }
 
     @Override
@@ -52,6 +65,10 @@ public class MsgSyncCelestialFogEvents implements IMessage {
         buf.writeBoolean(this.nightMist);
         buf.writeInt(this.mistHeight);
         buf.writeLong(this.eventSeed);
+        buf.writeByte(this.sunEventOverride);
+        buf.writeByte(this.moonEventOverride);
+        ByteBufUtils.writeUTF8String(buf, this.sunEventTextureOverride == null ? "" : this.sunEventTextureOverride);
+        ByteBufUtils.writeUTF8String(buf, this.moonEventTextureOverride == null ? "" : this.moonEventTextureOverride);
     }
 
     public static class Handler implements IMessageHandler<MsgSyncCelestialFogEvents, IMessage> {
@@ -65,18 +82,28 @@ public class MsgSyncCelestialFogEvents implements IMessage {
             final boolean nightMist = message.nightMist;
             final int mistHeight = message.mistHeight;
             final long eventSeed = message.eventSeed;
+            final byte sunEventOverride = message.sunEventOverride;
+            final byte moonEventOverride = message.moonEventOverride;
+            final String sunEventTextureOverride = message.sunEventTextureOverride;
+            final String moonEventTextureOverride = message.moonEventTextureOverride;
             ClientPacketScheduler.enqueue(new Runnable() {
                 @Override
                 public void run() {
                     if (riftflux.proxy != null) {
                         riftflux.proxy.applyCelestialFogEventSync(
                                 dimensionId, dayFog, nightFog, weatherFog,
-                                dayMist, nightMist, mistHeight, eventSeed
+                                dayMist, nightMist, mistHeight, eventSeed,
+                                sunEventOverride, moonEventOverride,
+                                sunEventTextureOverride, moonEventTextureOverride
                         );
                     }
                 }
             });
             return null;
         }
+    }
+
+    private static String emptyToNull(String value) {
+        return value == null || value.isEmpty() ? null : value;
     }
 }

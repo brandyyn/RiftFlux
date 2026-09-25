@@ -49,8 +49,7 @@ item.betterstorage.masterKey.name=萬能鑰匙
 itemGroup.betterstorage=更好存儲
 
 # Keys
-key.betterstorage.backpackOpen=[更好存儲] 打開背包
-key.betterstorage.drinkingHelmet=[更好存儲] 使用嗜飲頭盔
+key.betterstorage.backpackOpen=打開背包
 
 # Container materials
 material.betterstorage.iron=鐵

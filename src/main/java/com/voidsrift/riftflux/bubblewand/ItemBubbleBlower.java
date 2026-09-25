@@ -23,6 +23,7 @@ import net.minecraft.util.Vec3;
 import net.minecraft.world.World;
 
 public final class ItemBubbleBlower extends ItemIceRod {
+    private static final String USE_TICKS_KEY = "riftflux_bubble_blower_use_ticks";
 
     @SideOnly(Side.CLIENT)
     private IIcon usingIcon;
@@ -44,6 +45,7 @@ public final class ItemBubbleBlower extends ItemIceRod {
             deployStasisBubble(stack, world, player);
             return stack;
         }
+        player.getEntityData().setInteger(USE_TICKS_KEY, 0);
         player.setItemInUse(stack, getMaxItemUseDuration(stack));
         return stack;
     }
@@ -106,13 +108,12 @@ public final class ItemBubbleBlower extends ItemIceRod {
 
     @Override
     public void onUsingTick(ItemStack stack, EntityPlayer player, int count) {
-        if (!player.capabilities.isCreativeMode && !ModConfig.bubbleWandInfiniteUses) {
-            int damage = stack.getItemDamage() + 1;
-            if (damage > stack.getMaxDamage()) {
-                player.clearItemInUse();
-                return;
-            }
-            stack.setItemDamage(damage);
+        int useTicks = player.getEntityData().getInteger(USE_TICKS_KEY) + 1;
+        player.getEntityData().setInteger(USE_TICKS_KEY, useTicks);
+        if (!player.capabilities.isCreativeMode && !ModConfig.bubbleWandInfiniteUses
+                && useTicks >= getCharges(stack)) {
+            player.stopUsingItem();
+            return;
         }
 
         World world = player.worldObj;
@@ -138,6 +139,19 @@ public final class ItemBubbleBlower extends ItemIceRod {
                     look.yCoord * speed + (0.5D - world.rand.nextFloat()) * 0.04D,
                     look.zCoord * speed + (0.5D - world.rand.nextFloat()) * 0.08D
             );
+        }
+    }
+
+    @Override
+    public void onPlayerStoppedUsing(ItemStack stack, World world, EntityPlayer player, int count) {
+        int useTicks = player.getEntityData().getInteger(USE_TICKS_KEY);
+        player.getEntityData().removeTag(USE_TICKS_KEY);
+        if (world.isRemote || player.capabilities.isCreativeMode || ModConfig.bubbleWandInfiniteUses || useTicks <= 0) {
+            return;
+        }
+        int cost = Math.min(useTicks, Math.max(0, stack.getMaxDamage() - stack.getItemDamage()));
+        if (cost > 0) {
+            stack.setItemDamage(stack.getItemDamage() + cost);
         }
     }
 

@@ -3,10 +3,13 @@ package com.voidsrift.riftflux.legendgear.locallooks;
 import com.voidsrift.riftflux.ModConfig;
 import com.voidsrift.riftflux.net.MsgSyncPlayerData;
 import com.voidsrift.riftflux.net.RFNetwork;
+import com.voidsrift.riftflux.net.sync.PlayerSyncHelper;
+import cpw.mods.fml.common.FMLCommonHandler;
 import net.nmccoy.legendgear.legacy.items.MagicMirror;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.server.MinecraftServer;
 import net.minecraftforge.common.MinecraftForge;
 
 import java.awt.image.BufferedImage;
@@ -29,12 +32,20 @@ public final class LocalLooksContent {
         return ModConfig.enableLocalLooksModule;
     }
 
+    /** Supported Minecraft skin atlas dimensions for modern and 1.7.10 skins. */
+    public static boolean isSupportedSkinSize(int width, int height) {
+        return width > 0 && height > 0
+                && (width == height || (width == 64 && height == 32));
+    }
+
     public static void preInit() {
         if (bootstrapped) {
             return;
         }
         bootstrapped = true;
-        MinecraftForge.EVENT_BUS.register(new LocalLooksEvents());
+        LocalLooksEvents events = new LocalLooksEvents();
+        MinecraftForge.EVENT_BUS.register(events);
+        FMLCommonHandler.instance().bus().register(events);
     }
 
     public static LocalLooksPlayerData get(EntityPlayer player) {
@@ -65,6 +76,7 @@ public final class LocalLooksContent {
 
         if (!customSkin) {
             data.setState(false, "", slimArms, null);
+            saveWorldState(player, data);
             syncToEveryone(player, data);
             return;
         }
@@ -76,7 +88,54 @@ public final class LocalLooksContent {
         }
 
         data.setState(true, skinUrl == null ? "" : skinUrl, slimArms, skinBytes);
+        saveWorldState(player, data);
         syncToEveryone(player, data);
+    }
+
+    /** Applies the saved choice for this server world after a player is recreated. */
+    public static LocalLooksPlayerData restoreWorldState(EntityPlayer player) {
+        if (!isEnabled() || player == null || player.worldObj == null || player.worldObj.isRemote) {
+            return null;
+        }
+
+        LocalLooksPlayerData playerData = get(player);
+        LocalLooksWorldData worldData = LocalLooksWorldData.get(player.worldObj);
+        if (playerData == null || worldData == null) {
+            return playerData;
+        }
+
+        LocalLooksWorldData.SkinState state = worldData.get(player.getUniqueID());
+        if (state == null) {
+            // The extended player property is loaded from playerdata before
+            // the login event. Preserve it when an older world has no
+            // LocalLooksWorldData record, then seed the world record so later
+            // reconnects have an explicit server-world value.
+            saveWorldState(player, playerData);
+        } else {
+            playerData.setState(
+                    state.hasCustomSkin(),
+                    state.getSkinUrl(),
+                    state.hasSlimArms(),
+                    state.getSkinBytes()
+            );
+        }
+        return playerData;
+    }
+
+    static void saveWorldState(EntityPlayer player, LocalLooksPlayerData data) {
+        if (player == null || data == null || player.worldObj == null || player.worldObj.isRemote) {
+            return;
+        }
+        LocalLooksWorldData worldData = LocalLooksWorldData.get(player.worldObj);
+        if (worldData != null) {
+            worldData.set(
+                    player.getUniqueID(),
+                    data.hasCustomSkin(),
+                    data.getSkinUrl(),
+                    data.hasSlimArms(),
+                    data.getSkinBytes()
+            );
+        }
     }
 
     private static String sanitizeUrl(String requestedUrl) {
@@ -106,18 +165,38 @@ public final class LocalLooksContent {
         }
         try {
             BufferedImage image = ImageIO.read(new ByteArrayInputStream(bytes));
-            return image != null && image.getWidth() > 0 && image.getWidth() == image.getHeight();
+            return image != null && isSupportedSkinSize(image.getWidth(), image.getHeight());
         } catch (IOException ignored) {
             return false;
         }
     }
 
-    private static void syncToEveryone(EntityPlayerMP player, LocalLooksPlayerData data) {
+    static void syncToEveryone(EntityPlayerMP player, LocalLooksPlayerData data) {
         if (RFNetwork.CH == null) {
             return;
         }
         NBTTagCompound tag = new NBTTagCompound();
         data.rf$writeSyncData(tag);
         RFNetwork.CH.sendToAll(new MsgSyncPlayerData(player.getEntityId(), data.rf$getSyncKey(), tag));
+    }
+
+    static void syncWorldStateTo(EntityPlayerMP target) {
+        if (target == null || RFNetwork.CH == null) {
+            return;
+        }
+        MinecraftServer server = MinecraftServer.getServer();
+        if (server == null || server.getConfigurationManager() == null) {
+            return;
+        }
+        for (Object entry : server.getConfigurationManager().playerEntityList) {
+            if (!(entry instanceof EntityPlayer)) {
+                continue;
+            }
+            EntityPlayer player = (EntityPlayer) entry;
+            LocalLooksPlayerData data = get(player);
+            if (data != null) {
+                PlayerSyncHelper.syncTo(player, data, target);
+            }
+        }
     }
 }

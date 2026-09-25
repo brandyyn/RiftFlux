@@ -167,7 +167,12 @@ public class ItemBlockGSMemorial extends ItemBlock {
          for(byte shiftY = 0; shiftY < maxY; ++shiftY) {
             for(byte shiftZ = startZ; shiftZ < maxZ; ++shiftZ) {
                for(byte shiftX = startX; shiftX < maxX; ++shiftX) {
-                  if (Block.getIdFromBlock(world.getBlock(x + shiftX, y + shiftY, z + shiftZ)) != airBlockId) {
+                  int checkX = x + shiftX;
+                  int checkY = y + shiftY;
+                  int checkZ = z + shiftZ;
+                  Block existing = world.getBlock(checkX, checkY, checkZ);
+                  if (Block.getIdFromBlock(existing) != airBlockId
+                        && !existing.isReplaceable(world, checkX, checkY, checkZ)) {
                      return false;
                   }
                }

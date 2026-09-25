@@ -2,6 +2,7 @@ package com.voidsrift.riftflux.blessings;
 
 import com.voidsrift.riftflux.Constants;
 import com.voidsrift.riftflux.ModConfig;
+import com.voidsrift.riftflux.command.RiftFluxCommandHelp;
 import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.common.event.FMLPreInitializationEvent;
 import cpw.mods.fml.common.event.FMLServerStartingEvent;
@@ -81,7 +82,11 @@ public final class BlessingContent {
         if (!ModConfig.blessingsEnabled) {
             return;
         }
-        event.registerServerCommand(new CommandCurrentBlessing());
-        event.registerServerCommand(new CommandSetBlessing());
+        CommandCurrentBlessing currentBlessing = new CommandCurrentBlessing();
+        event.registerServerCommand(currentBlessing);
+        RiftFluxCommandHelp.register(currentBlessing, "Blessings");
+        CommandSetBlessing setBlessing = new CommandSetBlessing();
+        event.registerServerCommand(setBlessing);
+        RiftFluxCommandHelp.register(setBlessing, "Blessings");
     }
 }

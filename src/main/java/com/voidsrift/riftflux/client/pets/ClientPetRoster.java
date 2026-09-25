@@ -17,6 +17,7 @@ public final class ClientPetRoster {
     private static volatile Map<UUID, PetRosterEntry> petsByUuid = Collections.emptyMap();
     private static volatile boolean requiresOcarina = true;
     private static volatile boolean allowRenaming = true;
+    private static UUID selectedPetUuid;
     private static UUID previewUuid;
     private static NBTTagCompound previewSnapshot;
 
@@ -63,6 +64,10 @@ public final class ClientPetRoster {
         Collections.sort(updated, PetRosterOrdering.INSTANCE);
         pets = Collections.unmodifiableList(updated);
         petsByUuid = index(updated);
+        if (updatedEntry.petUuid.equals(previewUuid)) {
+            previewUuid = null;
+            previewSnapshot = null;
+        }
         notifyScreen();
     }
 
@@ -104,6 +109,14 @@ public final class ClientPetRoster {
 
     public static boolean allowRenaming() {
         return allowRenaming;
+    }
+
+    public static UUID getSelectedPetUuid() {
+        return selectedPetUuid;
+    }
+
+    public static void setSelectedPetUuid(UUID uuid) {
+        selectedPetUuid = uuid;
     }
 
     public static int getTeleportCooldownSeconds(PetRosterEntry entry) {

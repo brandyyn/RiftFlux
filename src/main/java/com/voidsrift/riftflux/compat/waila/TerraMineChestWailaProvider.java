@@ -5,6 +5,7 @@ import java.util.List;
 import mcp.mobius.waila.api.IWailaConfigHandler;
 import mcp.mobius.waila.api.IWailaDataAccessor;
 import mcp.mobius.waila.api.IWailaDataProvider;
+import net.minecraft.block.Block;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
@@ -12,11 +13,10 @@ import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.world.World;
 import com.voidsrift.riftflux.terramine.BlockTerraMineChest;
-import com.voidsrift.riftflux.terramine.TerrariaContent;
+import com.voidsrift.riftflux.terramine.TerraMineChestColor;
 import com.voidsrift.riftflux.terramine.TileEntityTerraMineChest;
-import com.voidsrift.riftflux.terramine.TileEntityTerraMineGoldChest;
 
-/** Supplies Waila with the custom chest stack, including its lock tier. */
+/** Supplies Waila with the custom chest stack, including lock tier and rune tint. */
 public final class TerraMineChestWailaProvider implements IWailaDataProvider {
     private static final String RARITY_TAG = "rarity";
 
@@ -28,12 +28,11 @@ public final class TerraMineChestWailaProvider implements IWailaDataProvider {
         }
 
         TileEntityTerraMineChest chest = (TileEntityTerraMineChest) tile;
-        BlockTerraMineChest block = chest instanceof TileEntityTerraMineGoldChest
-                ? (BlockTerraMineChest) TerrariaContent.terraMineGoldChestBlock
-                : (BlockTerraMineChest) TerrariaContent.terraMineChestBlock;
-        if (block == null) {
+        Block blockAtChest = chest.getBlockType();
+        if (!(blockAtChest instanceof BlockTerraMineChest)) {
             return null;
         }
+        BlockTerraMineChest block = (BlockTerraMineChest) blockAtChest;
 
         Item item = Item.getItemFromBlock(block);
         if (item == null) {
@@ -50,6 +49,11 @@ public final class TerraMineChestWailaProvider implements IWailaDataProvider {
         ItemStack result = new ItemStack(item, 1, 0);
         NBTTagCompound stackTag = new NBTTagCompound();
         stackTag.setInteger(RARITY_TAG, rarity);
+        stackTag.setBoolean("unlocked", chest.unlocked);
+        int runeTint = chest.getGlintRuneTint();
+        if (runeTint >= 0) {
+            stackTag.setInteger(TerraMineChestColor.NBT_GLINT_RUNE_TINT, runeTint & 0xFFFFFF);
+        }
         result.setTagCompound(stackTag);
         return result;
     }
@@ -81,6 +85,13 @@ public final class TerraMineChestWailaProvider implements IWailaDataProvider {
 
         NBTTagCompound result = tag == null ? new NBTTagCompound() : tag;
         result.setInteger(RARITY_TAG, effectiveRarity((TileEntityTerraMineChest) tile));
+        result.setBoolean("unlocked", ((TileEntityTerraMineChest) tile).unlocked);
+        int runeTint = ((TileEntityTerraMineChest) tile).getGlintRuneTint();
+        if (runeTint >= 0) {
+            result.setInteger(TerraMineChestColor.NBT_GLINT_RUNE_TINT, runeTint & 0xFFFFFF);
+        } else {
+            result.removeTag(TerraMineChestColor.NBT_GLINT_RUNE_TINT);
+        }
         return result;
     }
 

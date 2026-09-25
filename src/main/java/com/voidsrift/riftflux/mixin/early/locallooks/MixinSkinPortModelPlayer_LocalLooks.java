@@ -16,7 +16,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 }, remap = false)
 @Pseudo
 public abstract class MixinSkinPortModelPlayer_LocalLooks {
-    @Shadow
+    @Shadow(remap = false)
     public boolean smallArms;
 
     @Inject(method = "func_78088_a(Lnet/minecraft/entity/Entity;FFFFFF)V", at = @At("HEAD"))

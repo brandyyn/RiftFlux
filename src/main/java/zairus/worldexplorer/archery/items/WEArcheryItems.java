@@ -5,8 +5,6 @@ import cpw.mods.fml.common.registry.GameRegistry;
 import net.minecraft.init.Items;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
-import net.minecraft.util.WeightedRandomChestContent;
-import net.minecraftforge.common.ChestGenHooks;
 import net.minecraftforge.common.MinecraftForge;
 import zairus.worldexplorer.core.WorldExplorer;
 import zairus.worldexplorer.core.items.WEItem;
@@ -52,14 +50,6 @@ public class WEArcheryItems {
         GameRegistry.registerItem(boomerang, boomerang.getUnlocalizedName());
         GameRegistry.registerItem(longbow, longbow.getUnlocalizedName());
         GameRegistry.registerItem(blowpipe, blowpipe.getUnlocalizedName());
-
-        ChestGenHooks.addItem("villageBlacksmith", new WeightedRandomChestContent(new ItemStack(slingshot), 1, 2, 5));
-        ChestGenHooks.addItem("pyramidDesertyChest", new WeightedRandomChestContent(new ItemStack(slingshot), 1, 2, 5));
-        ChestGenHooks.addItem("pyramidJungleChest", new WeightedRandomChestContent(new ItemStack(slingshot), 1, 2, 5));
-        ChestGenHooks.addItem("pyramidDesertyChest", new WeightedRandomChestContent(new ItemStack(boomerang), 1, 1, 2));
-        ChestGenHooks.addItem("pyramidJungleChest", new WeightedRandomChestContent(new ItemStack(boomerang), 1, 1, 2));
-        ChestGenHooks.addItem("dungeonChest", new WeightedRandomChestContent(new ItemStack(boomerang), 1, 1, 2));
-        ChestGenHooks.addItem("strongholdCorridor", new WeightedRandomChestContent(new ItemStack(boomerang), 1, 1, 2));
 
         if (ModConfig.riftExplorerPebblesDropFromGrass && SlingshotAmmoHelper.isPebbleAllowed()) {
             MinecraftForge.addGrassSeed(new ItemStack(pebble), 4);

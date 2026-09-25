@@ -15,6 +15,7 @@ import net.minecraft.inventory.Container;
 import net.minecraft.inventory.IInventory;
 import net.minecraft.inventory.Slot;
 import net.minecraft.item.ItemStack;
+import com.voidsrift.riftflux.terramine.TileEntityTerraMineChest;
 import terraWorld.terraArts.Common.Tile.TileEntityTAChest;
 
 public class ContainerChest
@@ -28,7 +29,11 @@ extends Container {
         int i;
         this.tileEntityDispenser = par2TileEntityDispenser;
         this.chestSlotCount = Math.max(1, par2TileEntityDispenser.getSizeInventory());
-        boolean dispenserLayout = this.chestSlotCount <= 9;
+        // Legacy TerraArts chests retain their 3x3 dispenser layout. The
+        // Terramine variants are real 9-column chests, so one configured row
+        // is nine slots and each additional row is visible in the GUI.
+        boolean dispenserLayout = !(par2TileEntityDispenser instanceof TileEntityTerraMineChest)
+                && this.chestSlotCount <= 9;
         this.chestRows = dispenserLayout ? 3 : Math.max(1, (this.chestSlotCount + 8) / 9);
         this.tileEntityDispenser.openInventory();
         int chestX = dispenserLayout ? 62 : 8;

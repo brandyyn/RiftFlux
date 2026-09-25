@@ -9,7 +9,7 @@ import org.lwjgl.opengl.GL13;
 /** Keeps optional Angelica texture-cache state aligned with raw GL restores. */
 public final class GlTextureStateCompat {
 
-    private static final boolean ANGELICA_LOADED = Loader.isModLoaded("angelica");
+    private static final boolean ANGELICA_LOADED = com.voidsrift.riftflux.util.ModPresence.isLoaded("angelica");
 
     private GlTextureStateCompat() {
     }
@@ -54,6 +54,15 @@ public final class GlTextureStateCompat {
      * still bound and skip the next bind.
      */
     public static void synchronizeCurrentBinding() {
+        int activeTexture = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
+        // Attribute-stack restores change the driver's active unit without
+        // updating GeckoLib or Angelica's unit caches. Align those caches with
+        // the driver before recording the binding, or it can be assigned to
+        // the wrong unit and make later item/entity texture binds get skipped.
+        GlStateManager.setActiveTexture(activeTexture);
+        if (ANGELICA_LOADED) {
+            AngelicaTextureState.activate(activeTexture);
+        }
         int texture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
         GlStateManager.bindTexture(texture);
         if (ANGELICA_LOADED) {

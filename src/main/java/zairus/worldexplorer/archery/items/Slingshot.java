@@ -52,12 +52,12 @@ public class Slingshot extends WEItemRanged {
         entityPebble.setPickupStack(ammoStack);
         SlingshotAmmoHelper.SpecialAmmoBehavior behavior = ammoSelection == null ? null : ammoSelection.getBehavior();
         if (behavior != null) {
-            entityPebble.setDamage(behavior.getDamage());
+            entityPebble.setDamage(behavior.getDamage(itemRand));
             entityPebble.setFixedDamage(true);
             entityPebble.setSpecialKnockbackStrength(behavior.getKnockbackStrength());
             entityPebble.setExplosionStrength(behavior.getExplosionStrength());
         }
-        if (pull == 1.0F) {
+        if (pull == 1.0F && ModConfig.riftExplorerSlingshotCriticalHits) {
             entityPebble.setIsCritical(true);
         }
         int power = EnchantmentHelper.getEnchantmentLevel(Enchantment.power.effectId, stack);

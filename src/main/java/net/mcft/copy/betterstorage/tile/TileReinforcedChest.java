@@ -5,9 +5,13 @@ import net.mcft.copy.betterstorage.proxy.ClientProxy;
 import net.mcft.copy.betterstorage.tile.entity.TileEntityReinforcedChest;
 import net.mcft.copy.betterstorage.utils.WorldUtils;
 import net.minecraft.block.material.Material;
+import net.minecraft.client.particle.EffectRenderer;
+import net.minecraft.client.particle.EntityDiggingFX;
 import net.minecraft.client.renderer.texture.IIconRegister;
+import net.minecraft.init.Blocks;
 import net.minecraft.item.ItemBlock;
 import net.minecraft.tileentity.TileEntity;
+import net.minecraft.util.IIcon;
 import net.minecraft.world.IBlockAccess;
 import net.minecraft.world.World;
 import net.minecraftforge.common.util.ForgeDirection;
@@ -37,6 +41,38 @@ public class TileReinforcedChest extends TileLockable {
 	@SideOnly(Side.CLIENT)
 	public void registerBlockIcons(IIconRegister iconRegister) {
 		blockIcon = iconRegister.registerIcon("log_oak");
+	}
+
+	/** The TESR uses chest models; destruction debris uses the spruce material surface. */
+	@Override
+	@SideOnly(Side.CLIENT)
+	public boolean addDestroyEffects(World world, int x, int y, int z, int metadata,
+	                                EffectRenderer effectRenderer) {
+		IIcon spruceSide = Blocks.log.getIcon(2, 1);
+
+		final int count = 4;
+		for (int ix = 0; ix < count; ix++) {
+			for (int iy = 0; iy < count; iy++) {
+				for (int iz = 0; iz < count; iz++) {
+					double px = x + (ix + 0.5D) / count;
+					double py = y + (iy + 0.5D) / count;
+					double pz = z + (iz + 0.5D) / count;
+					EntityDiggingFX particle = new EntityDiggingFX(
+							world,
+							px,
+							py,
+							pz,
+							px - x - 0.5D,
+							py - y - 0.5D,
+							pz - z - 0.5D,
+							this,
+							metadata).applyColourMultiplier(x, y, z);
+					particle.setParticleIcon(spruceSide);
+					effectRenderer.addEffect(particle);
+				}
+			}
+		}
+		return true;
 	}
 	
 	@Override

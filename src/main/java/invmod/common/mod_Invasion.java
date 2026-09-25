@@ -1,5 +1,6 @@
 package invmod.common;
 
+import com.voidsrift.riftflux.command.RiftFluxCommandHelp;
 import invmod.common.creativetab.CreativeTabInvmod;
 import invmod.common.entity.EntityIMBird;
 import invmod.common.entity.EntityIMBolt;
@@ -198,8 +199,6 @@ public class mod_Invasion
 		0.0F, 0.0F, 0.0F, 0.0F, 0.0F, 0.0F, 0.0F, 0.0F, 0.0F, 0.45F, 0.3F, 0.0F, 0.65F, 0.0F, 0.0F, 0.0F, 0.0F };
 	
 	//NOOB HAUS: Declare them values.. Declare em good
-	private static boolean alreadyNotified;
-	private static boolean updateNotifications;
 	private static boolean enableLog;
 	private static boolean destructedBlocksDrop;
 	private static boolean mobsDropSmallRemnants;
@@ -292,12 +291,9 @@ public class mod_Invasion
 		}
 
 		//NOOB HAUS: Get the config file - store it into a variable; pass all that shiz thru common.configInvasion
-		alreadyNotified = false;
-		
 		configInvasion = new ConfigInvasion();
 		configInvasion.loadConfig();
 		
-		updateNotifications = configInvasion.getPropertyValueBoolean("update-messages-enabled", false);
 		enableLog = configInvasion.getPropertyValueBoolean("enable-log-file", false);
 		destructedBlocksDrop = configInvasion.getPropertyValueBoolean("destructed-blocks-drop", true);
 		mobsDropSmallRemnants = configInvasion.getPropertyValueBoolean("mobs-drop-small-remnants", true);
@@ -341,8 +337,6 @@ public class mod_Invasion
 
 	public void load(FMLInitializationEvent event) 
 	{
-		//removed along VersionChecker
-		//new ThreadGetData();
 		//Register to receive subscribed events
 		FMLCommonHandler.instance().bus().register(this);
 		MinecraftForge.EVENT_BUS.register(this);
@@ -385,7 +379,9 @@ public class mod_Invasion
 		ICommandManager commandManager = FMLCommonHandler.instance().getMinecraftServerInstance().getCommandManager();
 		if ((commandManager instanceof CommandHandler)) 
 		{
-			((CommandHandler) commandManager).registerCommand(new InvasionCommand());
+			InvasionCommand invasion = new InvasionCommand();
+			((CommandHandler) commandManager).registerCommand(invasion);
+			RiftFluxCommandHelp.register(invasion, "Invasion");
 		}
 	}
 
@@ -412,18 +408,6 @@ public class mod_Invasion
 		event.entityLiving.addPotionEffect(new PotionEffect(Potion.moveSlowdown.id, 300, 2));
 	}
 
-	/*@SubscribeEvent
-    public void PlayerLoggedInEvent (cpw.mods.fml.common.gameevent.PlayerEvent.PlayerLoggedInEvent event)
-    {
-		try {
-			if(getUpdateNotifications() && !alreadyNotified)
-			{
-				alreadyNotified=true;
-				//VersionChecker.checkForUpdates((EntityPlayerMP)event.player);
-			}
-		} catch(Exception e) {}
-    }*/
-	
 	//load mobhealth config
 	private void loadHealthConfig()
 	{
@@ -692,7 +676,7 @@ public class mod_Invasion
 	{
 		Item legiaBow = MoreBowsContent.getLegiaBow();
 		Item blazingBow = MoreBowsContent.getBlazingBow();
-		Item finalBow = Loader.isModLoaded("TwilightForest")
+		Item finalBow = com.voidsrift.riftflux.util.ModPresence.isLoaded("TwilightForest")
 				? TwilightForestRecipeCompat.getTripleBow()
 				: MoreBowsContent.getCrystalBow();
 		if (finalBow == null) {
@@ -1291,19 +1275,6 @@ public class mod_Invasion
 	}
 
     
-    public static boolean getUpdateNotifications()
-    {
-    	return updateNotifications;
-    }
-    /*public static Version getVersionNumber()
-    {
-    	return versionNumber;
-    }
-    
-    public static String getLatestVersionNumber()
-    {
-    	return latestVersionNumber;
-    }*/
     public static String getRecentNews()
     {
     	return recentNews;

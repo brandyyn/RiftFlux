@@ -28,6 +28,7 @@ package net.nmccoy.legendgear.entity;
 
 import com.voidsrift.riftflux.ModConfig;
 import com.voidsrift.riftflux.legendgear.LegendGearAdditionsContent;
+import com.voidsrift.riftflux.pets.PetRosterService;
 import cpw.mods.fml.common.registry.IEntityAdditionalSpawnData;
 import io.netty.buffer.ByteBuf;
 import java.util.ArrayList;
@@ -100,6 +101,15 @@ implements IEntityAdditionalSpawnData {
         if (fireSeconds > 0) {
             living.setFire(fireSeconds);
         }
+    }
+
+    private static boolean shouldProtectOwnedPet(EntitySpellEffect spell, EntityLivingBase living) {
+        return ModConfig.legendGearSpellsProtectOwnedPets
+                && spell != null
+                && spell.caster != null
+                && living != null
+                && PetRosterService.isOwnedPet(living)
+                && PetRosterService.isOwnedBy(living, spell.caster);
     }
 
     public EntitySpellEffect withOverrideFireSeconds(int fireSeconds) {
@@ -222,7 +232,7 @@ implements IEntityAdditionalSpawnData {
                 this.worldObj.playSoundAtEntity((Entity)this, "legendgear:spell." + this.spellType.toString(), 2.5f, 1.0f);
             }
         }
-        if (this.lifeTicks == this.spellType.sleepTime && !this.worldObj.isRemote && this.spellType.affectsBlocks) {
+        if (this.lifeTicks == this.spellType.sleepTime && !this.worldObj.isRemote && this.spellType.shouldAffectBlocks()) {
             this.affectBlocks();
         }
         if (this.lifeTicks >= this.spellType.sleepTime && !this.worldObj.isRemote) {
@@ -312,6 +322,9 @@ implements IEntityAdditionalSpawnData {
 
             @Override
             public boolean affectLiving(EntitySpellEffect spell, EntityLivingBase living) {
+                if (EntitySpellEffect.shouldProtectOwnedPet(spell, living)) {
+                    return false;
+                }
                 float damage = (float)spell.power;
                 if (living.equals((Object)spell.caster)) {
                     damage = 4.0f;
@@ -411,6 +424,11 @@ implements IEntityAdditionalSpawnData {
             float inScale = 0.06f;
 
             @Override
+            public boolean shouldAffectBlocks() {
+                return ModConfig.legendGearScytheWindPlantShearingEnabled;
+            }
+
+            @Override
             public boolean affectBlock(EntitySpellEffect spell, int x, int y, int z) {
                 if (spell.worldObj.isRemote) {
                     return false;
@@ -419,6 +437,9 @@ implements IEntityAdditionalSpawnData {
                 int meta = spell.worldObj.getBlockMetadata(x, y, z);
                 if (target instanceof IShearable) {
                     IShearable shearable = (IShearable)target;
+                    if (!shearable.isShearable(null, (IBlockAccess)spell.worldObj, x, y, z)) {
+                        return false;
+                    }
                     ArrayList<ItemStack> items = shearable.onSheared(null, (IBlockAccess)spell.worldObj, x, y, z, 0);
                     for (ItemStack stack : items) {
                         EntityItem ei = new EntityItem(spell.worldObj, (double)x + 0.5, (double)y + 0.5, (double)z + 0.5, stack);
@@ -432,9 +453,8 @@ implements IEntityAdditionalSpawnData {
                         }
                         spell.worldObj.spawnEntityInWorld((Entity)ei);
                     }
-                    if (spell.worldObj.setBlockToAir(x, y, z)) {
-                        target.onBlockDestroyedByPlayer(spell.worldObj, x, y, z, meta);
-                    }
+                    // Shearing is not player destruction; some plants restore a cut state from that callback.
+                    spell.worldObj.setBlockToAir(x, y, z);
                     return true;
                 }
                 if (target.getBlockHardness(spell.worldObj, x, y, z) == 0.0f && target.getHarvestTool(meta) == null) {
@@ -489,6 +509,9 @@ implements IEntityAdditionalSpawnData {
 
             @Override
             public boolean affectLiving(EntitySpellEffect spell, EntityLivingBase living) {
+                if (EntitySpellEffect.shouldProtectOwnedPet(spell, living)) {
+                    return false;
+                }
                 if (spell.isCrit && living == spell.caster) {
                     return false;
                 }
@@ -541,7 +564,14 @@ implements IEntityAdditionalSpawnData {
             return false;
         }
 
+        public boolean shouldAffectBlocks() {
+            return this.affectsBlocks;
+        }
+
         public boolean affectLiving(EntitySpellEffect spell, EntityLivingBase living) {
+            if (EntitySpellEffect.shouldProtectOwnedPet(spell, living)) {
+                return false;
+            }
             if (this.element != Spell.Element.Harmless) {
                 boolean hit;
                 float damage = (float)spell.power;

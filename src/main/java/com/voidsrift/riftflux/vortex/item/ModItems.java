@@ -17,6 +17,7 @@ public class ModItems {
    public static Item gluttonyCharm;
    public static Item poptart;
    public static Item starmetalLumps;
+   public static Item ingotMold;
    public static Item starmetalIngot;
    public static Item starmetalSword;
    public static Item starmetalShovel;
@@ -84,6 +85,7 @@ public class ModItems {
               15
       );
       starmetalLumps = registerStarmetal(new ItemStarmetal(), "starmetal_lumps");
+      ingotMold = registerVortexItem(new ItemIngotMold(), "ingot_mold");
       starmetalIngot = registerStarmetal(new ItemStarmetal(), "starmetal_ingot");
       starmetalSword = registerStarmetal(new ItemStarmetalSword(STARMETAL), "starmetal_sword");
       starmetalShovel = registerStarmetal(new ItemStarmetalSpade(STARMETAL), "starmetal_shovel");
@@ -94,6 +96,10 @@ public class ModItems {
    }
 
    private static Item registerStarmetal(Item item, String name) {
+      return registerVortexItem(item, name);
+   }
+
+   private static Item registerVortexItem(Item item, String name) {
       item.setUnlocalizedName(name).setTextureName("riftflux:" + name);
       GameRegistry.registerItem(item, name);
       return item;

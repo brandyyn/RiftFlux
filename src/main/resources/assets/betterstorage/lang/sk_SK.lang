@@ -53,8 +53,7 @@ itemGroup.betterstorage=BetterStorage
 # Actually, I don't know if I should translate that but "Better Storage" is "Lepšie Skladovanie".
 
 # Keys
-key.betterstorage.backpackOpen=[BetterStorage] Otvoriť batoh
-key.betterstorage.drinkingHelmet=[BetterStorage] Použiť napájaciu prilbu
+key.betterstorage.backpackOpen=Otvoriť batoh
 
 # Container materials
 material.betterstorage.iron=Železná

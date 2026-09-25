@@ -38,7 +38,10 @@ public abstract class MixinModelBiped_BubbleBlowerPose {
         }
         EntityPlayer player = (EntityPlayer)entity;
         ItemStack using = player.getItemInUse();
-        if (using == null || using.getItem() != BubbleWandContent.bubbleBlower) {
+        if (!player.isUsingItem()
+                || player.getItemInUseCount() <= 0
+                || using == null
+                || using.getItem() != BubbleWandContent.bubbleBlower) {
             return;
         }
 

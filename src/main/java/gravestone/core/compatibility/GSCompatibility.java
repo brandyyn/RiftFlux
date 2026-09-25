@@ -16,42 +16,42 @@ public class GSCompatibility {
    }
 
    public void checkMods() {
-      if (Loader.isModLoaded("MoCreatures")) {
+      if (com.voidsrift.riftflux.util.ModPresence.isLoaded("MoCreatures")) {
          GSCompatibilityMoCreatures.isInstalled = true;
          GSCompatibilityMoCreatures.addMobs();
       }
 
-      if (Loader.isModLoaded("battlegear2")) {
+      if (com.voidsrift.riftflux.util.ModPresence.isLoaded("battlegear2")) {
          GSCompatibilityBattlegear.isInstalled = true;
       }
 
-      if (Loader.isModLoaded("camping")) {
+      if (com.voidsrift.riftflux.util.ModPresence.isLoaded("camping")) {
          GSCompatibilityTheCampingMod.isInstalled = true;
       }
 
-      if (Loader.isModLoaded("arsmagica2")) {
+      if (com.voidsrift.riftflux.util.ModPresence.isLoaded("arsmagica2")) {
          GSCompatibilityisArsMagica.isInstalled = true;
       }
 
-      if (Loader.isModLoaded("Backpack")) {
+      if (com.voidsrift.riftflux.util.ModPresence.isLoaded("Backpack")) {
          GSCompatibilityBackpacksMod.isInstalled = true;
       }
 
-      if (Loader.isModLoaded("Thaumcraft")) {
+      if (com.voidsrift.riftflux.util.ModPresence.isLoaded("Thaumcraft")) {
          GSCompatibilityThaumcraft.addReciepes();
          GSCompatibilityThaumcraft.addAspects();
          GSCompatibilityThaumcraft.addSwords();
       }
 
-      if (Loader.isModLoaded("Baubles")) {
+      if (com.voidsrift.riftflux.util.ModPresence.isLoaded("Baubles")) {
          GSCompatibilityBaubles.isInstalled = true;
       }
 
-      if (Loader.isModLoaded("TravellersGear")) {
+      if (com.voidsrift.riftflux.util.ModPresence.isLoaded("TravellersGear")) {
          GSCompatibilityTravellersGear.isInstalled = true;
       }
 
-      if (Loader.isModLoaded("Mariculture")) {
+      if (com.voidsrift.riftflux.util.ModPresence.isLoaded("Mariculture")) {
          GSCompatibilityMariculture.isInstalled = true;
       }
 
@@ -59,36 +59,36 @@ public class GSCompatibility {
          GSCompatibilityRpgInventory.isInstalled = true;
       }
 
-      if (Loader.isModLoaded("TConstruct")) {
+      if (com.voidsrift.riftflux.util.ModPresence.isLoaded("TConstruct")) {
          GSCompatibilityTinkerConstruct.isInstalled = true;
       }
 
-      if (Loader.isModLoaded("GalacticraftCore")) {
+      if (com.voidsrift.riftflux.util.ModPresence.isLoaded("GalacticraftCore")) {
          GSCompatibilityGalacticraft.isInstalled = true;
       }
 
-      if (Loader.isModLoaded("Forestry")) {
+      if (com.voidsrift.riftflux.util.ModPresence.isLoaded("Forestry")) {
          GSCompatibilityForestry.isInstalled = true;
          GSCompatibilityForestry.addBackpack();
       }
 
-      if (Loader.isModLoaded("SophisticatedWolves")) {
+      if (com.voidsrift.riftflux.util.ModPresence.isLoaded("SophisticatedWolves")) {
          GSCompatibilitySophisticatedWolves.isInstalled = true;
       }
 
-      if (Loader.isModLoaded("EnderIO")) {
+      if (com.voidsrift.riftflux.util.ModPresence.isLoaded("EnderIO")) {
          GSCompatibilityEnderIO.isInstalled = true;
       }
 
-      if (Loader.isModLoaded("TwilightForest")) {
+      if (com.voidsrift.riftflux.util.ModPresence.isLoaded("TwilightForest")) {
          GSCompatibilityTwilightForest.isInstalled = true;
       }
 
-      if (Loader.isModLoaded("antiqueatlas")) {
+      if (com.voidsrift.riftflux.util.ModPresence.isLoaded("antiqueatlas")) {
          GSCompatibilityAntiqueAtlas.isInstalled = true;
       }
 
-      if (Loader.isModLoaded("witchery")) {
+      if (com.voidsrift.riftflux.util.ModPresence.isLoaded("witchery")) {
          GSCompatibilityWitchery.isInstalled = true;
       }
 

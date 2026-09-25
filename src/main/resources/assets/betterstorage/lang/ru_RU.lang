@@ -49,8 +49,7 @@ item.betterstorage.masterKey.name=Отмычка
 itemGroup.betterstorage=BetterStorage
 
 # Keys
-key.betterstorage.backpackOpen=[BetterStorage] Открыть рюкзак
-key.betterstorage.drinkingHelmet=[BetterStorage] Использовать питьевой шлем
+key.betterstorage.backpackOpen=Открыть рюкзак
 
 # Container materials
 material.betterstorage.iron=железный

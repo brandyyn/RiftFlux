@@ -43,6 +43,8 @@ import terraWorld.terraArts.Utils.EnumOverlay;
 public class TileEntityTAChest
 extends TileEntity
 implements ISidedInventory {
+    private static final int[] ALL_SLOTS_9 = createSlotIndexes(9);
+    private static final int[] ALL_SLOTS_18 = createSlotIndexes(18);
     public int textureIndex = -1;
     public int rarity = -1;
     public boolean unlocked = false;
@@ -89,7 +91,7 @@ implements ISidedInventory {
             boolean hasNoSky = p.hasNoSky;
             BiomeDictionary.Type[] t = BiomeDictionary.getTypesForBiome((BiomeGenBase)b);
             List<BiomeDictionary.Type> tp = Arrays.asList(t);
-            if (Loader.isModLoaded((String)"Thaumcraft")) {
+            if (com.voidsrift.riftflux.util.ModPresence.isLoaded((String)"Thaumcraft")) {
                 if ("thaumcraft.common.lib.world.dim.WorldProviderOuter".equals(p.getClass().getName())) {
                     this.textureIndex = EnumOverlay.ELDRITCH.getID();
                     return;
@@ -380,7 +382,10 @@ implements ISidedInventory {
 
     @Override
     public int[] getAccessibleSlotsFromSide(int side) {
-        return terraWorld.terraArts.Utils.TAConfig.slotsToExtract;
+        int size = this.getSizeInventory();
+        if (size == ALL_SLOTS_9.length) return ALL_SLOTS_9;
+        if (size == ALL_SLOTS_18.length) return ALL_SLOTS_18;
+        return createSlotIndexes(size);
     }
 
     @Override
@@ -390,10 +395,15 @@ implements ISidedInventory {
 
     @Override
     public boolean canExtractItem(int slot, ItemStack stack, int side) {
-        for (int configured : terraWorld.terraArts.Utils.TAConfig.slotsToExtract) {
-            if (configured == slot) return true;
+        return slot >= 0 && slot < this.getSizeInventory();
+    }
+
+    private static int[] createSlotIndexes(int size) {
+        int[] slots = new int[Math.max(0, size)];
+        for (int i = 0; i < slots.length; i++) {
+            slots[i] = i;
         }
-        return false;
+        return slots;
     }
 
     public void onDataPacket(NetworkManager net, S35PacketUpdateTileEntity pkt) {

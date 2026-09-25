@@ -30,6 +30,9 @@ extends ModelBiped {
     ModelRenderer ToeTipL;
     ModelRenderer TieTop;
     ModelRenderer TieBottom;
+    ModelRenderer NecroHoodBack1;
+    ModelRenderer NecroHoodBack2;
+    ModelRenderer NecroHoodBack3;
 
     public ModelNecroArmor(float par1) {
         super(par1, 0.0f, 65, 64);
@@ -83,6 +86,32 @@ extends ModelBiped {
         this.TieBottom.setTextureSize(65, 64);
         this.TieBottom.mirror = true;
         this.setRotation(this.TieBottom, 0.0f, 0.0f, 0.0f);
+        // Exact rear extension geometry from ModelHoodHelmet.Shape1-3. The
+        // copied shapes reuse the rear-face region of the Necromancer hood
+        // atlas so every face stays on the Necromancer texture.
+        this.NecroHoodBack1 = new ModelRenderer((ModelBase)this, 48, 8);
+        // Keep the extension just outside the headwear shell.  Starting at
+        // exactly z=5.0 puts its inner face on the shell's rear face and
+        // causes depth-buffer flicker along the side seam.
+        this.NecroHoodBack1.addBox(-3.5f, -8.8f, 5.01f, 7, 5, 1);
+        this.NecroHoodBack1.setRotationPoint(0.0f, 0.0f, 0.0f);
+        this.NecroHoodBack1.setTextureSize(65, 64);
+        // Match bipedHeadwear's atlas orientation; mirroring here puts the
+        // shell's transparent side strip on the visible right edge.
+        this.NecroHoodBack1.mirror = false;
+        this.setRotation(this.NecroHoodBack1, 0.0f, 0.0f, 0.0f);
+        this.NecroHoodBack2 = new ModelRenderer((ModelBase)this, 48, 8);
+        this.NecroHoodBack2.addBox(-3.0f, -8.6f, 6.01f, 6, 3, 1);
+        this.NecroHoodBack2.setRotationPoint(0.0f, 0.0f, 0.0f);
+        this.NecroHoodBack2.setTextureSize(65, 64);
+        this.NecroHoodBack2.mirror = false;
+        this.setRotation(this.NecroHoodBack2, 0.0f, 0.0f, 0.0f);
+        this.NecroHoodBack3 = new ModelRenderer((ModelBase)this, 48, 8);
+        this.NecroHoodBack3.addBox(-1.333333f, -8.5f, 7.01f, 3, 1, 1);
+        this.NecroHoodBack3.setRotationPoint(0.0f, 0.0f, 0.0f);
+        this.NecroHoodBack3.setTextureSize(65, 64);
+        this.NecroHoodBack3.mirror = false;
+        this.setRotation(this.NecroHoodBack3, 0.0f, 0.0f, 0.0f);
         this.bipedBody.addChild(this.TieBottom);
         this.bipedBody.addChild(this.TieTop);
         this.bipedRightLeg.addChild(this.ToeTipR);
@@ -91,6 +120,9 @@ extends ModelBiped {
         this.bipedLeftLeg.addChild(this.ToeTipL);
         this.bipedLeftArm.addChild(this.Shape1);
         this.bipedLeftArm.addChild(this.Shape2);
+        this.bipedHeadwear.addChild(this.NecroHoodBack1);
+        this.bipedHeadwear.addChild(this.NecroHoodBack2);
+        this.bipedHeadwear.addChild(this.NecroHoodBack3);
     }
 
     @Deprecated
@@ -100,7 +132,7 @@ extends ModelBiped {
 
     public void render(Entity entity, float f, float f1, float f2, float f3, float f4, float f5) {
         super.render(entity, f, f1, f2, f3, f4, f5);
-        this.setRotationAngles(f, f1, f2, f3, f4, f5, entity);
+        super.setRotationAngles(f, f1, f2, f3, f4, f5, entity);
     }
 
     private void setRotation(ModelRenderer model, float x, float y, float z) {
@@ -123,5 +155,3 @@ extends ModelBiped {
         this.TieTop.showModel = this.TieBottom.showModel = show;
     }
 }
-
-

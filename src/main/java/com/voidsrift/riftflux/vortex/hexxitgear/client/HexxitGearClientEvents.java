@@ -1,6 +1,7 @@
 package com.voidsrift.riftflux.vortex.hexxitgear.client;
 
 import com.voidsrift.riftflux.vortex.hexxitgear.item.ItemHexxitCape;
+import cpw.mods.fml.client.registry.RenderingRegistry;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import net.minecraft.item.ItemStack;
 import net.minecraftforge.common.MinecraftForge;
@@ -14,6 +15,10 @@ public final class HexxitGearClientEvents {
     }
 
     public static void init() {
+        if (MoonlitVoidLotusRenderIds.renderId < 0) {
+            MoonlitVoidLotusRenderIds.renderId = RenderingRegistry.getNextAvailableRenderId();
+            RenderingRegistry.registerBlockHandler(new RenderMoonlitVoidLotus());
+        }
         MinecraftForge.EVENT_BUS.register(INSTANCE);
     }
 

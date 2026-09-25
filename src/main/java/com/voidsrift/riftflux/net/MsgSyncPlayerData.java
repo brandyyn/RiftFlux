@@ -1,5 +1,8 @@
 package com.voidsrift.riftflux.net;
 
+import com.voidsrift.riftflux.legendgear.locallooks.LocalLooksContent;
+import com.voidsrift.riftflux.legendgear.locallooks.LocalLooksPlayerData;
+import com.voidsrift.riftflux.legendgear.locallooks.client.LocalLooksSkinClient;
 import com.voidsrift.riftflux.net.sync.IPlayerSyncData;
 import cpw.mods.fml.common.network.ByteBufUtils;
 import cpw.mods.fml.common.network.simpleimpl.IMessage;
@@ -64,8 +67,15 @@ public class MsgSyncPlayerData implements IMessage {
                         return;
                     }
                     Object properties = ((EntityPlayer) entity).getExtendedProperties(syncKey);
+                    if (!(properties instanceof IPlayerSyncData)
+                            && LocalLooksPlayerData.EXT_PROP_NAME.equals(syncKey)) {
+                        properties = LocalLooksContent.get((EntityPlayer) entity);
+                    }
                     if (properties instanceof IPlayerSyncData) {
                         ((IPlayerSyncData) properties).rf$readSyncData(tag);
+                        if (LocalLooksPlayerData.EXT_PROP_NAME.equals(syncKey)) {
+                            LocalLooksSkinClient.invalidate((EntityPlayer) entity);
+                        }
                     }
                 }
             });

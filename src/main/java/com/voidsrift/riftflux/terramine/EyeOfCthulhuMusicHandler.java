@@ -30,6 +30,15 @@ public class EyeOfCthulhuMusicHandler {
     private static final String[] TICKER_DELAY_FIELD_NAMES = {"field_147676_d", "timeUntilNextMusic"};
     private static final ResourceLocation EYE_GROWL = new ResourceLocation("mob.enderdragon.growl");
     private static final Int2ObjectOpenHashMap<EyeGrowlSound> ACTIVE_GROWLS = new Int2ObjectOpenHashMap<EyeGrowlSound>();
+    // BossStatus is polled once per client tick, but its display name normally stays
+    // unchanged for the whole encounter.  Cache the normalized value and translations
+    // so StringUtils/trim/toLowerCase do not create garbage every tick.
+    private static String cachedBossBarName;
+    private static String cachedNormalizedBossBarName = "";
+    private static String cachedEyeLegacyName;
+    private static String cachedEyeModdedName;
+    private static String cachedDestroyerLegacyName;
+    private static String cachedDestroyerModdedName;
     private EyeThemeSound activeSound;
     private Field musicTickerField;
     private Field tickerCurrentSoundField;
@@ -152,6 +161,7 @@ public class EyeOfCthulhuMusicHandler {
         stopCurrent(mc);
         stopAllGrowls(mc);
         restoreBackgroundMusic(mc);
+        clearBossNameCache();
     }
 
     private void suppressBackgroundMusic(Minecraft mc) {
@@ -335,7 +345,7 @@ public class EyeOfCthulhuMusicHandler {
     }
 
     private static boolean isEyeBossBarName(String name) {
-        String current = normalizeBossName(name);
+        String current = normalizeCurrentBossName(name);
         if (current.isEmpty()) {
             return false;
         }
@@ -343,17 +353,18 @@ public class EyeOfCthulhuMusicHandler {
             return true;
         }
 
-        String legacyName = normalizeBossName(StatCollector.translateToLocal("entity.EyeOfCthulhu.name"));
+        ensureTranslatedBossNames();
+        String legacyName = cachedEyeLegacyName;
         if (!legacyName.isEmpty() && current.equals(legacyName)) {
             return true;
         }
 
-        String moddedName = normalizeBossName(StatCollector.translateToLocal("entity.riftflux.EyeOfCthulhu.name"));
+        String moddedName = cachedEyeModdedName;
         return !moddedName.isEmpty() && current.equals(moddedName);
     }
 
     private static boolean isDestroyerBossBarName(String name) {
-        String current = normalizeBossName(name);
+        String current = normalizeCurrentBossName(name);
         if (current.isEmpty()) {
             return false;
         }
@@ -361,13 +372,42 @@ public class EyeOfCthulhuMusicHandler {
             return true;
         }
 
-        String legacyName = normalizeBossName(StatCollector.translateToLocal("entity.DestroyerHead.name"));
+        ensureTranslatedBossNames();
+        String legacyName = cachedDestroyerLegacyName;
         if (!legacyName.isEmpty() && current.equals(legacyName)) {
             return true;
         }
 
-        String moddedName = normalizeBossName(StatCollector.translateToLocal("entity.riftflux.DestroyerHead.name"));
+        String moddedName = cachedDestroyerModdedName;
         return !moddedName.isEmpty() && current.equals(moddedName);
+    }
+
+    private static String normalizeCurrentBossName(String text) {
+        if (text == cachedBossBarName || (text != null && text.equals(cachedBossBarName))) {
+            return cachedNormalizedBossBarName;
+        }
+        cachedBossBarName = text;
+        cachedNormalizedBossBarName = normalizeBossName(text);
+        return cachedNormalizedBossBarName;
+    }
+
+    private static void ensureTranslatedBossNames() {
+        if (cachedEyeLegacyName != null) {
+            return;
+        }
+        cachedEyeLegacyName = normalizeBossName(StatCollector.translateToLocal("entity.EyeOfCthulhu.name"));
+        cachedEyeModdedName = normalizeBossName(StatCollector.translateToLocal("entity.riftflux.EyeOfCthulhu.name"));
+        cachedDestroyerLegacyName = normalizeBossName(StatCollector.translateToLocal("entity.DestroyerHead.name"));
+        cachedDestroyerModdedName = normalizeBossName(StatCollector.translateToLocal("entity.riftflux.DestroyerHead.name"));
+    }
+
+    private static void clearBossNameCache() {
+        cachedBossBarName = null;
+        cachedNormalizedBossBarName = "";
+        cachedEyeLegacyName = null;
+        cachedEyeModdedName = null;
+        cachedDestroyerLegacyName = null;
+        cachedDestroyerModdedName = null;
     }
 
     private static String normalizeBossName(String text) {

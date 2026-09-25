@@ -1,5 +1,7 @@
 package com.voidsrift.riftflux.mixin.early;
 
+import gravestone.block.BlockGSGraveStone;
+import gravestone.config.GraveStoneConfig;
 import net.minecraft.block.Block;
 import net.minecraft.world.Explosion;
 import net.minecraft.world.World;
@@ -28,7 +30,12 @@ public abstract class MixinTNT {
             )
     )
     private boolean riftflux$alwaysAllowExplosionDrops(Block block, Explosion explosion) {
-        if (ModConfig.enableFullExplosionDrops) {
+        // The full-drop rule must not bypass Gravestone's explosion immunity.
+        // Explosion.doExplosionB asks about drops before invoking
+        // Block.onBlockExploded, so allowing this branch would duplicate a
+        // death grave as a dropped grave item.
+        if (ModConfig.enableFullExplosionDrops
+                && !(block instanceof BlockGSGraveStone && GraveStoneConfig.protectGravesFromExplosions)) {
             return true;
         }
         return block.canDropFromExplosion(explosion);
@@ -44,6 +51,11 @@ public abstract class MixinTNT {
     )
     private void riftflux$forceFullDropChance(Block block, World world, int x, int y, int z,
                                                int meta, float chance, int fortune) {
+        if (block instanceof BlockGSGraveStone
+                && GraveStoneConfig.protectGravesFromExplosions
+                && BlockGSGraveStone.isPlayerDeathGrave(world, x, y, z)) {
+            return;
+        }
         if (ModConfig.enableFullExplosionDrops) {
             chance = 1.0F;
         }

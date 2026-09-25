@@ -24,7 +24,16 @@ public final class PrimedTntCarryEvents {
 
     @SubscribeEvent
     public static void onEntityInteract(EntityInteractEvent event) {
-        if (event == null || event.entityPlayer == null || event.entityPlayer.worldObj.isRemote) {
+        if (event == null || event.entityPlayer == null) {
+            return;
+        }
+
+        // A shears interaction always takes precedence over empty-hand pickup,
+        // even if another subscriber delivered the callbacks in the opposite
+        // order on this installation.
+        if (TntIgnitionEvents.tryDefusePrimedTnt(event)
+                || event.isCanceled()
+                || event.entityPlayer.worldObj.isRemote) {
             return;
         }
 

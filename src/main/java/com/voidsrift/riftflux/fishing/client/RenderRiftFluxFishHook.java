@@ -1,6 +1,7 @@
 package com.voidsrift.riftflux.fishing.client;
 
 import com.voidsrift.riftflux.ModConfig;
+import com.voidsrift.riftflux.client.GlTextureStateCompat;
 import com.voidsrift.riftflux.client.render.CenteredProjectileRenderHelper;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.Tessellator;
@@ -12,6 +13,7 @@ import net.minecraft.util.MathHelper;
 import net.minecraft.util.ResourceLocation;
 import net.minecraft.util.Vec3;
 import org.lwjgl.opengl.GL11;
+import org.lwjgl.opengl.GL13;
 
 /** Renders configured rod bobbers while preserving vanilla line geometry. */
 public final class RenderRiftFluxFishHook extends Render {
@@ -41,30 +43,53 @@ public final class RenderRiftFluxFishHook extends Render {
         ResourceLocation texture = getEntityTexture(hook);
         boolean customTexture = texture != VANILLA_HOOK_TEXTURE;
 
+        int previousActiveTexture = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
+        int previousClientActiveTexture = GL11.glGetInteger(GL13.GL_CLIENT_ACTIVE_TEXTURE);
+        int previousActiveTextureBinding = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+        int previousMatrixMode = GL11.glGetInteger(GL11.GL_MATRIX_MODE);
+        GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
+        GlTextureStateCompat.activate(net.minecraft.client.renderer.OpenGlHelper.defaultTexUnit);
+        GlTextureStateCompat.activateClient(net.minecraft.client.renderer.OpenGlHelper.defaultTexUnit);
+        int previousDefaultTexture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+        GL11.glMatrixMode(GL11.GL_MODELVIEW);
+        try {
         GL11.glPushMatrix();
-        GL11.glTranslatef((float) x, (float) y, (float) z);
-        GL11.glEnable(32826);
-        GL11.glScalef(0.5F, 0.5F, 0.5F);
-        this.bindTexture(texture);
+            try {
+                GL11.glTranslatef((float) x, (float) y, (float) z);
+                GL11.glEnable(32826);
+                GL11.glScalef(0.5F, 0.5F, 0.5F);
+                this.bindTexture(texture);
 
-        Tessellator tessellator = Tessellator.instance;
-        float minU = customTexture ? 0.0F : 8.0F / 128.0F;
-        float maxU = customTexture ? 1.0F : 16.0F / 128.0F;
-        float minV = customTexture ? 0.0F : 16.0F / 128.0F;
-        float maxV = customTexture ? 1.0F : 24.0F / 128.0F;
-        GL11.glRotatef(180.0F - this.renderManager.playerViewY, 0.0F, 1.0F, 0.0F);
-        GL11.glRotatef(-this.renderManager.playerViewX, 1.0F, 0.0F, 0.0F);
-        tessellator.startDrawingQuads();
-        tessellator.setNormal(0.0F, 1.0F, 0.0F);
-        tessellator.addVertexWithUV(-0.5D, -0.5D, 0.0D, minU, maxV);
-        tessellator.addVertexWithUV(0.5D, -0.5D, 0.0D, maxU, maxV);
-        tessellator.addVertexWithUV(0.5D, 0.5D, 0.0D, maxU, minV);
-        tessellator.addVertexWithUV(-0.5D, 0.5D, 0.0D, minU, minV);
-        tessellator.draw();
-        GL11.glDisable(32826);
-        GL11.glPopMatrix();
+                Tessellator tessellator = Tessellator.instance;
+                float minU = customTexture ? 0.0F : 8.0F / 128.0F;
+                float maxU = customTexture ? 1.0F : 16.0F / 128.0F;
+                float minV = customTexture ? 0.0F : 16.0F / 128.0F;
+                float maxV = customTexture ? 1.0F : 24.0F / 128.0F;
+                GL11.glRotatef(180.0F - this.renderManager.playerViewY, 0.0F, 1.0F, 0.0F);
+                GL11.glRotatef(-this.renderManager.playerViewX, 1.0F, 0.0F, 0.0F);
+                tessellator.startDrawingQuads();
+                tessellator.setNormal(0.0F, 1.0F, 0.0F);
+                tessellator.addVertexWithUV(-0.5D, -0.5D, 0.0D, minU, maxV);
+                tessellator.addVertexWithUV(0.5D, -0.5D, 0.0D, maxU, maxV);
+                tessellator.addVertexWithUV(0.5D, 0.5D, 0.0D, maxU, minV);
+                tessellator.addVertexWithUV(-0.5D, 0.5D, 0.0D, minU, minV);
+                tessellator.draw();
+            } finally {
+                GL11.glDisable(32826);
+                GL11.glMatrixMode(GL11.GL_MODELVIEW);
+                GL11.glPopMatrix();
+            }
 
-        renderLine(hook, x, y, z, partialTicks);
+            renderLine(hook, x, y, z, partialTicks);
+        } finally {
+            GL11.glPopAttrib();
+            GlTextureStateCompat.activate(net.minecraft.client.renderer.OpenGlHelper.defaultTexUnit);
+            GlTextureStateCompat.restore(previousDefaultTexture);
+            GlTextureStateCompat.activate(previousActiveTexture);
+            GlTextureStateCompat.restore(previousActiveTextureBinding);
+            GlTextureStateCompat.activateClient(previousClientActiveTexture);
+            GL11.glMatrixMode(previousMatrixMode);
+        }
     }
 
     private void renderLine(

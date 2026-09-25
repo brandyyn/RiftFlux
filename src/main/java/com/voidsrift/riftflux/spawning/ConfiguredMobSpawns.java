@@ -287,7 +287,12 @@ public final class ConfiguredMobSpawns {
 
     /** Filter before the weighted roll; inactive events must not consume spawn attempts. */
     public static BiomeGenBase.SpawnListEntry selectSpawn(
-            World world, List<BiomeGenBase.SpawnListEntry> candidates, int x, int y, int z) {
+            World world, List<BiomeGenBase.SpawnListEntry> candidates,
+            EnumCreatureType creatureType, int x, int y, int z) {
+        if (world == null || candidates == null || candidates.isEmpty()) {
+            return null;
+        }
+
         BiomeGenBase biome = world.getBiomeGenForCoords(x, z);
         long total = 0;
         for (BiomeGenBase.SpawnListEntry candidate : candidates) {
@@ -309,6 +314,46 @@ public final class ConfiguredMobSpawns {
             }
         }
         return null;
+    }
+
+    /** Add active configured mobs before potential-spawn event handlers run. */
+    public static List<BiomeGenBase.SpawnListEntry> addConfiguredCandidates(
+            World world, EnumCreatureType creatureType,
+            List<BiomeGenBase.SpawnListEntry> candidates, int x, int y, int z) {
+        if (world == null || creatureType == null || candidates == null) {
+            return candidates;
+        }
+
+        BiomeGenBase biome = world.getBiomeGenForCoords(x, z);
+        List<BiomeGenBase.SpawnListEntry> expandedCandidates = candidates;
+        for (RuleSet ruleSet : ACTIVE_RULES.values()) {
+            if (ruleSet.creatureType != creatureType
+                    || containsEntityClass(candidates, ruleSet.entityClass)
+                    || !ruleSet.allows(world, y, biome)) {
+                continue;
+            }
+
+            if (expandedCandidates == candidates) {
+                expandedCandidates = new ArrayList<BiomeGenBase.SpawnListEntry>(candidates);
+            }
+            // Some dimension providers return a custom list instead of the biome
+            // registry. Add configured entries here so dimension rules do not
+            // depend on that provider exposing the target mob first.
+            expandedCandidates.add(new BiomeGenBase.SpawnListEntry(
+                    ruleSet.entityClass, 1, 1, 1));
+        }
+        return expandedCandidates;
+    }
+
+    private static boolean containsEntityClass(
+            List<BiomeGenBase.SpawnListEntry> candidates,
+            Class<? extends EntityLiving> entityClass) {
+        for (BiomeGenBase.SpawnListEntry candidate : candidates) {
+            if (candidate != null && candidate.entityClass == entityClass) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static long activeWeight(BiomeGenBase.SpawnListEntry candidate, World world,
@@ -559,6 +604,11 @@ public final class ConfiguredMobSpawns {
     }
 
     private static EnumCreatureType inferCreatureType(Class<? extends EntityLiving> entityClass, String mobName) {
+        EnumCreatureType registeredType = findRegisteredCreatureType(entityClass);
+        if (registeredType != null) {
+            return registeredType;
+        }
+
         String key = ConfigResolver.stripKnownEntityPrefixes(ConfigResolver.normalizeToken(mobName));
         String simple = ConfigResolver.stripKnownEntityPrefixes(ConfigResolver.normalizeToken(entityClass.getSimpleName()));
 
@@ -580,6 +630,44 @@ public final class ConfiguredMobSpawns {
             return EnumCreatureType.monster;
         }
         return EnumCreatureType.creature;
+    }
+
+    private static EnumCreatureType findRegisteredCreatureType(Class<? extends EntityLiving> entityClass) {
+        BiomeGenBase[] biomes = BiomeGenBase.getBiomeGenArray();
+        if (biomes == null || entityClass == null) {
+            return null;
+        }
+
+        EnumCreatureType[] creatureTypes = EnumCreatureType.values();
+        int[] counts = new int[creatureTypes.length];
+        for (BiomeGenBase biome : biomes) {
+            if (biome == null) {
+                continue;
+            }
+            for (EnumCreatureType creatureType : creatureTypes) {
+                List spawnList = biome.getSpawnableList(creatureType);
+                if (spawnList == null) {
+                    continue;
+                }
+                for (Object entryObj : spawnList) {
+                    if (entryObj instanceof BiomeGenBase.SpawnListEntry
+                            && ((BiomeGenBase.SpawnListEntry) entryObj).entityClass == entityClass) {
+                        counts[creatureType.ordinal()]++;
+                        break;
+                    }
+                }
+            }
+        }
+
+        int bestIndex = -1;
+        int bestCount = 0;
+        for (int i = 0; i < counts.length; i++) {
+            if (counts[i] > bestCount) {
+                bestCount = counts[i];
+                bestIndex = i;
+            }
+        }
+        return bestIndex < 0 ? null : creatureTypes[bestIndex];
     }
 
     private static final class RuleSet {

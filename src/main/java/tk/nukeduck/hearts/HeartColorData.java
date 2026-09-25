@@ -12,10 +12,17 @@ public final class HeartColorData {
     public static final int NO_TINT = -1;
     public static final int DEFAULT_ITEM_METADATA = 0;
     private static final int FIRST_COLORED_ITEM_METADATA = 1;
-    private static final int BLUE_RUNE_METADATA = 11;
-    private static final int ORANGE_RUNE_METADATA = 1;
-    private static final int BLUE_RUNE_ICON_COLOR = 0x2A3BE5;
-    private static final int HEART_ORANGE_COLOR = 0xB86305;
+    /**
+     * The established heart colours. These are deliberately separate from
+     * the literal rune colours: the heart textures and effects use this
+     * palette, while rune glints may use a different renderer input.
+     */
+    private static final int[] HEART_COLORS = {
+            0x848484, 0xB86305, 0xA045A8, 0x5A79BA,
+        0xBBAE23, 0x41CD34, 0xAC6779, 0x5C5C5C,
+        0x858585, 0x287697, 0x7B2FBE, 0x2A3BE5,
+            0x51301A, 0x3B511A, 0xB3312C, 0x1E1B1B
+    };
 
     private HeartColorData() {
     }
@@ -111,13 +118,7 @@ public final class HeartColorData {
     }
 
     public static int getHeartColorForRuneMetadata(int metadata) {
-        if (metadata == BLUE_RUNE_METADATA) {
-            return BLUE_RUNE_ICON_COLOR;
-        }
-        if (metadata == ORANGE_RUNE_METADATA) {
-            return HEART_ORANGE_COLOR;
-        }
-        return GlintRuneColors.getRgb(metadata);
+        return GlintRuneColors.isColoredRune(metadata) ? HEART_COLORS[metadata] : NO_TINT;
     }
 
     public static void copyColor(ItemStack source, ItemStack target) {

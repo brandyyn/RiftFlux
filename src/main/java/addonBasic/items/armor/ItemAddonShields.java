@@ -78,17 +78,60 @@ extends ItemRpgInvArmor {
     }
 
     @Override
-    public int getBlockChance() {
+    public double getBlockChancePercent() {
         if (((Object)((Object)this)).equals(RpgBaseAddon.berserkerShield)) {
-            return 43;
+            return configuredBlockChance(14.0D);
         }
         if (((Object)((Object)this)).equals(RpgBaseAddon.archerShield)) {
-            return 75;
+            return configuredBlockChance(12.0D);
         }
         if (((Object)((Object)this)).equals(RpgBaseAddon.talisman)) {
-            return 50;
+            return configuredBlockChance(9.0D);
         }
-        return super.getBlockChance();
+        return super.getBlockChancePercent();
+    }
+
+    @Override
+    public double getInnateDamageReductionPercent() {
+        if (((Object)((Object)this)).equals(RpgBaseAddon.berserkerShield)
+                || ((Object)((Object)this)).equals(RpgBaseAddon.archerShield)
+                || ((Object)((Object)this)).equals(RpgBaseAddon.talisman)) {
+            if (((Object)((Object)this)).equals(RpgBaseAddon.berserkerShield)) {
+                return configuredDamageReduction(38.0D);
+            }
+            if (((Object)((Object)this)).equals(RpgBaseAddon.archerShield)) {
+                return configuredDamageReduction(18.0D);
+            }
+            return configuredDamageReduction(15.0D);
+        }
+        return super.getInnateDamageReductionPercent();
+    }
+
+    @Override
+    public double getInnateMeleeDamageReductionPercent() {
+        if (((Object)((Object)this)).equals(RpgBaseAddon.berserkerShield)) {
+            return configuredMeleeDamageReduction(38.0D);
+        }
+        if (((Object)((Object)this)).equals(RpgBaseAddon.archerShield)) {
+            return configuredMeleeDamageReduction(18.0D);
+        }
+        if (((Object)((Object)this)).equals(RpgBaseAddon.talisman)) {
+            return configuredMeleeDamageReduction(15.0D);
+        }
+        return super.getInnateMeleeDamageReductionPercent();
+    }
+
+    @Override
+    public double getInnateRangedDamageReductionPercent() {
+        if (((Object)((Object)this)).equals(RpgBaseAddon.berserkerShield)) {
+            return configuredRangedDamageReduction(12.0D);
+        }
+        if (((Object)((Object)this)).equals(RpgBaseAddon.archerShield)) {
+            return configuredRangedDamageReduction(42.0D);
+        }
+        if (((Object)((Object)this)).equals(RpgBaseAddon.talisman)) {
+            return configuredRangedDamageReduction(22.0D);
+        }
+        return super.getInnateRangedDamageReductionPercent();
     }
 }
-

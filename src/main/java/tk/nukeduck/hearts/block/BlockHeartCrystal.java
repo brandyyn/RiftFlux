@@ -22,6 +22,7 @@ import java.util.Random;
 import net.minecraft.block.Block;
 import net.minecraft.block.ITileEntityProvider;
 import net.minecraft.block.material.Material;
+import net.minecraft.client.particle.EffectRenderer;
 import net.minecraft.client.renderer.texture.IIconRegister;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.item.EntityItem;
@@ -32,6 +33,7 @@ import net.minecraft.tileentity.TileEntity;
 import net.minecraft.world.IBlockAccess;
 import net.minecraft.world.World;
 import net.minecraft.util.MovingObjectPosition;
+import com.voidsrift.riftflux.riftflux;
 import java.util.ArrayList;
 import tk.nukeduck.hearts.HeartColorData;
 import tk.nukeduck.hearts.HeartCrystal;
@@ -104,6 +106,77 @@ implements ITileEntityProvider {
     @SideOnly(value=Side.CLIENT)
     public void registerBlockIcons(IIconRegister icon) {
         this.blockIcon = icon.registerIcon("hearts:heart_crystal");
+    }
+
+    @SideOnly(Side.CLIENT)
+    @Override
+    public boolean addHitEffects(World world, MovingObjectPosition target, EffectRenderer effectRenderer) {
+        ItemStack stack = this.getColoredStack(world, target.blockX, target.blockY, target.blockZ);
+        if (stack == null) {
+            return false;
+        }
+        double inset = 0.1D;
+        double x = target.blockX + world.rand.nextDouble()
+                * (this.getBlockBoundsMaxX() - this.getBlockBoundsMinX() - inset * 2.0D)
+                + inset + this.getBlockBoundsMinX();
+        double y = target.blockY + world.rand.nextDouble()
+                * (this.getBlockBoundsMaxY() - this.getBlockBoundsMinY() - inset * 2.0D)
+                + inset + this.getBlockBoundsMinY();
+        double z = target.blockZ + world.rand.nextDouble()
+                * (this.getBlockBoundsMaxZ() - this.getBlockBoundsMinZ() - inset * 2.0D)
+                + inset + this.getBlockBoundsMinZ();
+        switch (target.sideHit) {
+            case 0:
+                y = target.blockY + this.getBlockBoundsMinY() - inset;
+                break;
+            case 1:
+                y = target.blockY + this.getBlockBoundsMaxY() + inset;
+                break;
+            case 2:
+                z = target.blockZ + this.getBlockBoundsMinZ() - inset;
+                break;
+            case 3:
+                z = target.blockZ + this.getBlockBoundsMaxZ() + inset;
+                break;
+            case 4:
+                x = target.blockX + this.getBlockBoundsMinX() - inset;
+                break;
+            case 5:
+                x = target.blockX + this.getBlockBoundsMaxX() + inset;
+                break;
+            default:
+                break;
+        }
+        riftflux.proxy.spawnColoredHeartBlockHitParticle(
+                world, x, y, z, 0.0D, 0.0D, 0.0D,
+                target.blockX, target.blockY, target.blockZ, stack
+        );
+        return true;
+    }
+
+    @SideOnly(Side.CLIENT)
+    @Override
+    public boolean addDestroyEffects(World world, int x, int y, int z, int metadata, EffectRenderer effectRenderer) {
+        ItemStack stack = this.getColoredStack(world, x, y, z);
+        if (stack == null) {
+            return false;
+        }
+        for (int i = 0; i < 16; ++i) {
+            double px = x + world.rand.nextDouble();
+            double py = y + world.rand.nextDouble();
+            double pz = z + world.rand.nextDouble();
+            riftflux.proxy.spawnColoredHeartBlockParticle(
+                    world,
+                    px,
+                    py,
+                    pz,
+                    px - x - 0.5D,
+                    py - y - 0.5D,
+                    pz - z - 0.5D,
+                    stack
+            );
+        }
+        return true;
     }
 
     public boolean isOpaqueCube() {
@@ -179,7 +252,7 @@ implements ITileEntityProvider {
         world.setBlockToAir(x, y, z);
     }
 
-    private ItemStack getColoredStack(World world, int x, int y, int z) {
+    public ItemStack getColoredStack(World world, int x, int y, int z) {
         Item item = Item.getItemFromBlock(this);
         if (item == null) {
             return null;

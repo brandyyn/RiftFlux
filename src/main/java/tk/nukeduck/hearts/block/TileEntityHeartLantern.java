@@ -32,8 +32,8 @@ import tk.nukeduck.hearts.HeartsConfig;
 public class TileEntityHeartLantern
 extends TileEntity {
     private static final int DEFAULT_AURA_DURATION_TICKS = 80;
-    private static final int MIN_AURA_REFRESH_INTERVAL_TICKS = 10;
-    private static final int MAX_AURA_REFRESH_INTERVAL_TICKS = 40;
+    private static final int MIN_AURA_REFRESH_INTERVAL_TICKS = 1;
+    private static final int MAX_AURA_REFRESH_INTERVAL_TICKS = 10;
     private static final int CHARGE_TICK_INTERVAL = 4;
     private static final float CHARGE_TICK_CHANCE = 0.2f;
     private static final float CHARGE_INCREMENT = 0.05f;
@@ -63,10 +63,10 @@ extends TileEntity {
             }
         }
 
-        int auraRefreshInterval = this.getAuraRefreshIntervalTicks();
-        if (tick % (long)auraRefreshInterval == 0L) {
-            this.refreshLanternAura();
-        }
+        // Keep the aura boundary continuously maintained. Potion timers may be advanced
+        // by RiftFlux's low-TPS compensation, so a fixed refresh interval can expire an
+        // aura before the next scheduled check even while the player remains in range.
+        this.refreshLanternAura();
 
         if (changed) {
             this.markDirty();
@@ -159,16 +159,23 @@ extends TileEntity {
         double centerY = (double)this.yCoord + 0.5;
         double centerZ = (double)this.zCoord + 0.5;
         double radiusSq = (double)radius * (double)radius;
-        AxisAlignedBB bounds = AxisAlignedBB.getBoundingBox(centerX - (double)radius, centerY - (double)radius, centerZ - (double)radius, centerX + (double)radius, centerY + (double)radius, centerZ + (double)radius);
+        // Include entities whose hitbox reaches the aura boundary. The exact check below
+        // uses the nearest point on the hitbox, so this margin only broadens the candidate query.
+        double queryRadius = (double)radius + 1.0D;
+        AxisAlignedBB bounds = AxisAlignedBB.getBoundingBox(centerX - queryRadius, centerY - queryRadius, centerZ - queryRadius, centerX + queryRadius, centerY + queryRadius, centerZ + queryRadius);
         List<EntityPlayer> players = this.worldObj.getEntitiesWithinAABB(EntityPlayer.class, bounds);
 
         for (EntityPlayer player : players) {
             if (player == null || !player.isEntityAlive()) {
                 continue;
             }
-            double dx = player.posX - centerX;
-            double dy = player.posY + (double)(player.height * 0.5f) - centerY;
-            double dz = player.posZ - centerZ;
+            AxisAlignedBB playerBounds = player.boundingBox;
+            double nearestX = Math.max(playerBounds.minX, Math.min(centerX, playerBounds.maxX));
+            double nearestY = Math.max(playerBounds.minY, Math.min(centerY, playerBounds.maxY));
+            double nearestZ = Math.max(playerBounds.minZ, Math.min(centerZ, playerBounds.maxZ));
+            double dx = nearestX - centerX;
+            double dy = nearestY - centerY;
+            double dz = nearestZ - centerZ;
             if (dx * dx + dy * dy + dz * dz > radiusSq) {
                 continue;
             }
@@ -239,7 +246,10 @@ extends TileEntity {
     }
 
     private int getAuraMinRemainingTicks(int auraDurationTicks) {
-        return Math.min(auraDurationTicks - 1, this.getAuraRefreshIntervalTicks());
+        return Math.min(auraDurationTicks - 1, Math.max(
+                auraDurationTicks / 2,
+                this.getAuraRefreshIntervalTicks()
+        ));
     }
 
     private long getTickOffset() {
