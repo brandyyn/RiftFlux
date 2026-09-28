@@ -554,6 +554,7 @@ public class ClientProxy extends CommonProxy {
         TerraArtsClient.init();
         com.voidsrift.riftflux.earthworks.EarthworksContent.initClient();
         com.voidsrift.riftflux.ferrets.FerretsContent.initClient();
+        com.voidsrift.riftflux.morecreeps.MoreCreepsContent.initClient();
         SpecialArmorContent.initClient();
         InventoryPetsContent.initClient();
         AsgardShieldContent.initClient();

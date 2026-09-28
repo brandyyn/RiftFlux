@@ -52,7 +52,7 @@ public final class TerraArtsCombineryNeiTheme {
                 .setDisplayStack(new ItemStack(BlockRegistry.tt))
                 .setWidth(166)
                 .setHeight(82)
-                .setMaxRecipesPerPage(1)
+                .setMultipleWidgetsAllowed(true)
                 .build();
     }
 }

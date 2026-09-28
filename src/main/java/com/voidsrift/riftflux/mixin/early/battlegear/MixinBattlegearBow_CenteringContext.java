@@ -29,13 +29,17 @@ public abstract class MixinBattlegearBow_CenteringContext {
     private EntityArrow riftflux$centerConstructedArrow(
             net.minecraft.world.World world,
             EntityLivingBase shooter,
-            float velocity
+            float velocity,
+            ItemStack bow,
+            World releaseWorld,
+            EntityPlayer player,
+            int timeLeft
     ) {
         EntityArrow arrow = new EntityArrow(world, shooter, velocity);
         BowCenteringHelper.centerArrowIfConfigured(
                 arrow,
                 shooter,
-                BowCenteringHelper.getFiringBow(shooter));
+                bow);
         return arrow;
     }
 

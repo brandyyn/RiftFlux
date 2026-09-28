@@ -38,17 +38,14 @@ public abstract class MixinBowHookContainerClass2_CenteringContext {
             ItemStack quiver,
             World world,
             EntityPlayer player,
-            float charge
+            float charge,
+            ArrowLooseEvent event
     ) {
         EntityArrow arrow = container.getArrowType(quiver, world, player, charge);
-        ItemStack bow = BowCenteringHelper.getFiringBow(player);
-        if (bow == null) {
-            bow = BowCenteringHelper.getEffectiveBow(player);
-        }
         BowCenteringHelper.centerArrowIfConfigured(
                 arrow,
                 player,
-                bow);
+                event == null ? null : event.bow);
         return arrow;
     }
 

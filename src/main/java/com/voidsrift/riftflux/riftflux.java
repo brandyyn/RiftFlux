@@ -160,6 +160,7 @@ public class riftflux {
         TerraArtsContent.preInit(event);
         EarthworksContent.preInit(event);
         FerretsContent.preInit(event);
+        com.voidsrift.riftflux.morecreeps.MoreCreepsContent.preInit(event);
         TerraArtsGoblinTinkererContent.preInit();
         HotSpringsContent.preInit(event);
         WheatfieldContent.preInit(event);
@@ -295,6 +296,7 @@ public class riftflux {
         TerraArtsContent.init(event);
         EarthworksContent.init();
         FerretsContent.init(event);
+        com.voidsrift.riftflux.morecreeps.MoreCreepsContent.init(event);
         TerraArtsGoblinTinkererContent.init();
         LushTreeCavesContent.init();
         HotSpringsContent.init(event);

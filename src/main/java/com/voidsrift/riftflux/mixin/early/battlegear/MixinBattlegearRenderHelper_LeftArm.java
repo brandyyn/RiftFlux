@@ -187,7 +187,6 @@ public abstract class MixinBattlegearRenderHelper_LeftArm {
             // SkinPort's first-person wrapper applies the left-sleeve flag and
             // draws the left arm with its own pose. Non-SkinPort renderers need
             // Battlegear's right-arm draw redirected to the actual left mesh.
-            GL11.glFrontFace(GL11.GL_CW);
             renderer.renderFirstPersonArm(player);
         } finally {
             try {

@@ -69,6 +69,7 @@ public final class StarSparkleOverlayRenderer {
         int previousClientActiveTexture = GL11.glGetInteger(GL13.GL_CLIENT_ACTIVE_TEXTURE);
         int previousTexture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
         GlTextureStateCompat.activate(OpenGlHelper.defaultTexUnit);
+        GlTextureStateCompat.activateClient(OpenGlHelper.defaultTexUnit);
         int previousDefaultTexture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
         GL11.glPushAttrib(GL11.GL_ENABLE_BIT
                 | GL11.GL_COLOR_BUFFER_BIT
@@ -116,6 +117,7 @@ public final class StarSparkleOverlayRenderer {
         int previousClientActiveTexture = GL11.glGetInteger(GL13.GL_CLIENT_ACTIVE_TEXTURE);
         int previousTexture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
         GlTextureStateCompat.activate(OpenGlHelper.defaultTexUnit);
+        GlTextureStateCompat.activateClient(OpenGlHelper.defaultTexUnit);
         int previousDefaultTexture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
         int previousMatrixMode = GL11.glGetInteger(GL11.GL_MATRIX_MODE);
         GL11.glMatrixMode(GL11.GL_TEXTURE);
@@ -135,11 +137,12 @@ public final class StarSparkleOverlayRenderer {
             GL11.glDepthMask(false);
             GL11.glColorMask(false, false, false, true);
             GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
+            // Match ItemRenderer's parameter order: maxU, minV, minU, maxV.
             ItemRenderer.renderItemIn2D(
                     tessellator,
-                    baseIcon.getMinU(),
                     baseIcon.getMaxU(),
                     baseIcon.getMinV(),
+                    baseIcon.getMinU(),
                     baseIcon.getMaxV(),
                     width,
                     height,
@@ -150,9 +153,9 @@ public final class StarSparkleOverlayRenderer {
             GL11.glBlendFunc(GL11.GL_DST_ALPHA, GL11.GL_ONE);
             ItemRenderer.renderItemIn2D(
                     tessellator,
-                    overlayIcon.getMinU(),
                     overlayIcon.getMaxU(),
                     overlayIcon.getMinV(),
+                    overlayIcon.getMinU(),
                     overlayIcon.getMaxV(),
                     width,
                     height,

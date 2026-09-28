@@ -608,6 +608,11 @@ public final class ConfiguredMobSpawns {
         if (registeredType != null) {
             return registeredType;
         }
+        // More Creeps hostiles extend EntityCreature without IMob, so their type comes from the module's table.
+        EnumCreatureType creepType = com.voidsrift.riftflux.morecreeps.MoreCreepsContent.getCreatureType(entityClass);
+        if (creepType != null) {
+            return creepType;
+        }
 
         String key = ConfigResolver.stripKnownEntityPrefixes(ConfigResolver.normalizeToken(mobName));
         String simple = ConfigResolver.stripKnownEntityPrefixes(ConfigResolver.normalizeToken(entityClass.getSimpleName()));

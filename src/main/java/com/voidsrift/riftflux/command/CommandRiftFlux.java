@@ -5,6 +5,7 @@ import com.voidsrift.riftflux.chatbubbles.ChatBubbleColorManager;
 import com.voidsrift.riftflux.net.MsgSetChatBubblesConfig;
 import com.voidsrift.riftflux.net.RFNetwork;
 import com.voidsrift.riftflux.mist.CelestialSpawnEvents;
+import com.voidsrift.riftflux.morecreeps.command.MoreCreepsCommand;
 import com.voidsrift.riftflux.server.CelestialFogEventServerEvents;
 import net.minecraft.command.CommandBase;
 import net.minecraft.command.CommandException;
@@ -56,8 +57,10 @@ public class CommandRiftFlux extends CommandBase {
             "event",
             "fallingstar",
             "summonfallingstar",
+            "morecreeps",
             "help"
     };
+    private static final String ROOT_USAGE = "/riftflux <help|chatbubble|chatbubblestext|chatbubblesize|chatbubbles|chatbubblephoto|event|fallingstar|morecreeps> ...";
     private static final String[] CHAT_BUBBLE_DIRECT_COMPLETIONS = new String[]{
             "gold",
             "auto",
@@ -219,7 +222,7 @@ public class CommandRiftFlux extends CommandBase {
         if (mode == Mode.CHAT_BUBBLE_SIZE) {
             return "/chatbubblesize <" + ModConfig.CHAT_BUBBLES_TEXT_SCALE_MIN + "-" + ModConfig.CHAT_BUBBLES_TEXT_SCALE_MAX + ">";
         }
-        return "/riftflux <help|chatbubble|chatbubblestext|chatbubblesize|chatbubbles|chatbubblephoto|event|fallingstar> ...";
+        return ROOT_USAGE;
     }
 
     @Override
@@ -271,6 +274,9 @@ public class CommandRiftFlux extends CommandBase {
         if (isEventSubCommand(subCommand)) {
             return completeEvent(args, 1);
         }
+        if (MoreCreepsCommand.isSubCommand(subCommand)) {
+            return MoreCreepsCommand.complete(args, 1);
+        }
         return null;
     }
 
@@ -305,8 +311,10 @@ public class CommandRiftFlux extends CommandBase {
             processEventCommand(sender, remaining, EVENT_USAGE);
         } else if (isFallingStarSubCommand(subCommand)) {
             processFallingStarCommand(sender, remaining);
+        } else if (MoreCreepsCommand.isSubCommand(subCommand)) {
+            MoreCreepsCommand.process(sender, remaining);
         } else {
-            throw new WrongUsageException("/riftflux <help|chatbubble|chatbubblestext|chatbubblesize|chatbubbles|chatbubblephoto|event|fallingstar> ...");
+            throw new WrongUsageException(ROOT_USAGE);
         }
     }
 

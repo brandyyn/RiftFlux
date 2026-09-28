@@ -20,7 +20,6 @@
  */
 package theoldone822.ArmorOverlay;
 
-import com.voidsrift.riftflux.dualhotbar.DualHotbarConfig;
 import com.voidsrift.riftflux.client.hud.HudHealthRowHelper;
 import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.common.Loader;
@@ -49,9 +48,10 @@ public class HUDOverlayHandler {
         MinecraftForge.EVENT_BUS.register((Object)hudOverlayHandler);
     }
 
+    // Draw during the armor pass so active HUD transforms apply directly.
     @SubscribeEvent
     public void onRender(RenderGameOverlayEvent.Post event) {
-        if (event.type != RenderGameOverlayEvent.ElementType.ALL) {
+        if (event.type != RenderGameOverlayEvent.ElementType.ARMOR) {
             return;
         }
         Minecraft mc = Minecraft.getMinecraft();
@@ -85,20 +85,7 @@ public class HUDOverlayHandler {
     private static int getArmorOverlayTop(ScaledResolution scale, EntityClientPlayerMP player) {
         int healthRows = HudHealthRowHelper.getHealthRows(player);
         int y = scale.getScaledHeight() - 39 - healthRows * 10;
-        return y - HUDOverlayHandler.getDualHotbarYOffset();
-    }
-
-    private static int getDualHotbarYOffset() {
-        if (!DualHotbarConfig.enable) {
-            return 0;
-        }
-        if (DualHotbarConfig.twoLayerRendering) {
-            return 20 * Math.max(0, DualHotbarConfig.numHotbars - 1);
-        }
-        if (DualHotbarConfig.numHotbars == 4) {
-            return 20 * Math.max(0, DualHotbarConfig.numHotbars / 2 - 1);
-        }
-        return 0;
+        return y;
     }
 
     public static void drawAromrOverlay(int armorLevel, Minecraft mc, int left, int top) {

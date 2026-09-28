@@ -50,7 +50,7 @@ public final class HellforgeNeiTheme {
                 .setDisplayStack(new ItemStack(HellforgeContent.hellForgeBlock))
                 .setWidth(166)
                 .setHeight(100)
-                .setMaxRecipesPerPage(1)
+                .setMultipleWidgetsAllowed(true)
                 .build();
     }
 
