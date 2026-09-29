@@ -26,6 +26,7 @@ import net.minecraft.world.biome.BiomeGenBase;
 import net.minecraft.world.chunk.IChunkProvider;
 import net.minecraft.world.gen.structure.MapGenVillage;
 import net.minecraft.world.gen.structure.StructureComponent;
+import net.minecraft.world.gen.structure.StructureBoundingBox;
 import net.minecraft.world.gen.structure.StructureStart;
 import net.minecraft.world.gen.structure.StructureVillagePieces;
 
@@ -104,7 +105,8 @@ extends MapGenVillage {
                     coordX * 16 + 8,
                     coordZ * 16 + 8
             );
-            return EnumVillage.canSpawnInBiome(biome);
+            return StructureSpawnRules.isDrySurfaceLocation(this.worldObj, coordX, coordZ)
+                    && EnumVillage.canSpawnInBiome(biome);
         }
         return false;
     }
@@ -157,10 +159,21 @@ extends MapGenVillage {
             }
             this.hasMoreThanTwoComponents = l > 2;
             this.updateBoundingBox();
+            if (this.hasMoreThanTwoComponents && !StructureSpawnRules.isDrySurfaceArea(world, this.getBoundingBox())) {
+                this.components.clear();
+                this.hasMoreThanTwoComponents = false;
+            }
         }
 
         public boolean isSizeableStructure() {
             return this.hasMoreThanTwoComponents;
+        }
+
+        @Override
+        public void generateStructure(World world, Random random, StructureBoundingBox boundingBox) {
+            if (StructureSpawnRules.isDrySurfaceArea(world, boundingBox)) {
+                super.generateStructure(world, random, boundingBox);
+            }
         }
 
         public void func_143022_a(NBTTagCompound p_143022_1_) {

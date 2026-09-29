@@ -24,6 +24,31 @@ import net.minecraftforge.event.world.ChunkWatchEvent;
 import net.minecraftforge.event.world.ExplosionEvent;
 
 public final class SparklestoneEvents {
+    private static final EnumChatFormatting[] TOOLTIP_COLORS = {
+            EnumChatFormatting.BLACK,
+            EnumChatFormatting.DARK_BLUE,
+            EnumChatFormatting.DARK_GREEN,
+            EnumChatFormatting.DARK_AQUA,
+            EnumChatFormatting.DARK_RED,
+            EnumChatFormatting.DARK_PURPLE,
+            EnumChatFormatting.GOLD,
+            EnumChatFormatting.GRAY,
+            EnumChatFormatting.DARK_GRAY,
+            EnumChatFormatting.BLUE,
+            EnumChatFormatting.GREEN,
+            EnumChatFormatting.AQUA,
+            EnumChatFormatting.RED,
+            EnumChatFormatting.LIGHT_PURPLE,
+            EnumChatFormatting.YELLOW,
+            EnumChatFormatting.WHITE
+    };
+    private static final int[] TOOLTIP_RGB = {
+            0x000000, 0x0000AA, 0x00AA00, 0x00AAAA,
+            0xAA0000, 0xAA00AA, 0xFFAA00, 0xAAAAAA,
+            0x555555, 0x5555FF, 0x55FF55, 0x55FFFF,
+            0xFF5555, 0xFF55FF, 0xFFFF55, 0xFFFFFF
+    };
+
     @SubscribeEvent
     public void carryFallingOverlay(EntityJoinWorldEvent event) {
         if (event.world.isRemote || !(event.entity instanceof EntityFallingBlock)) return;
@@ -131,11 +156,41 @@ public final class SparklestoneEvents {
     @SubscribeEvent public void tooltip(ItemTooltipEvent event) {
         Block block = event.itemStack == null ? null : Block.getBlockFromItem(event.itemStack.getItem());
         if (SparkleBlockHelper.isStack(event.itemStack)) {
-            event.toolTip.add(EnumChatFormatting.LIGHT_PURPLE + "Sparklestone glow overlay when placed");
+            event.toolTip.add(getTooltipColor(event.itemStack) + "Sparklestone glow");
         }
         if (SparkleBlockHelper.isStack(event.itemStack) || SparkleBlockHelper.isDedicated(block)) {
             event.toolTip.add(EnumChatFormatting.GRAY + "Use a Glint Rune to tint");
         }
+    }
+
+    private static EnumChatFormatting getTooltipColor(ItemStack stack) {
+        int tint = SparkleBlockHelper.getStackTint(stack);
+        if (tint < 0) return EnumChatFormatting.AQUA;
+
+        for (int metadata = 0; metadata < GlintRuneColors.BLANK_RUNE_METADATA; metadata++) {
+            if (GlintRuneColors.getRgb(metadata) == tint) {
+                EnumChatFormatting runeColor = GlintRuneColors.getNameColor(metadata);
+                if (runeColor != null) return runeColor;
+            }
+        }
+
+        int red = tint >> 16 & 255;
+        int green = tint >> 8 & 255;
+        int blue = tint & 255;
+        int nearest = 0;
+        int nearestDistance = Integer.MAX_VALUE;
+        for (int i = 0; i < TOOLTIP_RGB.length; i++) {
+            int palette = TOOLTIP_RGB[i];
+            int dr = red - (palette >> 16 & 255);
+            int dg = green - (palette >> 8 & 255);
+            int db = blue - (palette & 255);
+            int distance = dr * dr + dg * dg + db * db;
+            if (distance < nearestDistance) {
+                nearestDistance = distance;
+                nearest = i;
+            }
+        }
+        return TOOLTIP_COLORS[nearest];
     }
 
     private static void sendChunk(EntityPlayerMP player, int chunkX, int chunkZ) {

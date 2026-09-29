@@ -245,7 +245,7 @@ public class EntityBubbleScum extends EntityCreepBase implements IEntityCanChang
 
     @Override
     public double getMountedYOffset() {
-        return 0.5D;
+        return 0.5D * com.voidsrift.riftflux.entity.EntityScale.get(this);
     }
 
     /** Thrown off in the look direction of the player it rode (1.12.2 {@code onDismount}). */

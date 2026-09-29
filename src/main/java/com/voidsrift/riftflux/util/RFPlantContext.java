@@ -62,7 +62,8 @@ public class RFPlantContext {
     /**
      * True while an ItemBlock placement is being processed.
      *
-     * <p>The ItemBlock mixin scopes this flag around {@code onItemUse}.  Keep
+     * <p>The ItemBlock mixins scope this flag around {@code onItemUse} and
+     * the client's earlier placement validation. Keep
      * this as a depth check instead of inspecting the stack: plant support
      * validation runs frequently during ordinary world ticks, and
      * {@code Thread#getStackTrace()} allocates on every one of those checks.</p>
@@ -92,6 +93,10 @@ public class RFPlantContext {
     /** Mark a block position as being placed by a player. */
     public static void markPlayerPlaced(World world, int x, int y, int z) {
         if (world == null) return;
+        if (!world.isRemote) {
+            RFPlayerPlacedPlantData.get(world).add(x, y, z);
+            return;
+        }
         synchronized (PLAYER_PLACED) {
             HashSet3D set = PLAYER_PLACED.get(world);
             if (set == null) {
@@ -161,6 +166,9 @@ public class RFPlantContext {
     /** True if this position was previously marked as player-placed. */
     public static boolean isPlayerPlaced(World world, int x, int y, int z) {
         if (world == null) return false;
+        if (!world.isRemote) {
+            return RFPlayerPlacedPlantData.get(world).contains(x, y, z);
+        }
         synchronized (PLAYER_PLACED) {
             HashSet3D set = PLAYER_PLACED.get(world);
             return set != null && set.contains(x, y, z);
@@ -170,6 +178,9 @@ public class RFPlantContext {
     /** Optional cleanup when a bush is removed; purely to limit map size. */
     public static void clearPlayerPlaced(World world, int x, int y, int z) {
         if (world == null) return;
+        if (!world.isRemote) {
+            RFPlayerPlacedPlantData.get(world).remove(x, y, z);
+        }
         long key = CoordinatePacker.pack(x, y, z);
         synchronized (PLAYER_PLACED) {
             HashSet3D set = PLAYER_PLACED.get(world);
@@ -194,6 +205,7 @@ public class RFPlantContext {
 
     public static void clearWorld(World world) {
         if (world == null) return;
+        RFPlayerPlacedPlantData.unload(world);
         synchronized (PLAYER_PLACED) {
             PLAYER_PLACED.remove(world);
         }

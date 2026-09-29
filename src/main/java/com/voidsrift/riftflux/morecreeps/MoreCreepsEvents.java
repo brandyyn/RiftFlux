@@ -1,5 +1,6 @@
 package com.voidsrift.riftflux.morecreeps;
 
+import com.voidsrift.riftflux.morecreeps.util.CreepsEntityScale;
 import com.voidsrift.riftflux.morecreeps.entity.EntityCaveman;
 import com.voidsrift.riftflux.morecreeps.entity.EntityFloob;
 import com.voidsrift.riftflux.morecreeps.entity.EntityGooGoat;
@@ -41,6 +42,32 @@ public final class MoreCreepsEvents {
     public void onEntityJoinWorld(EntityJoinWorldEvent event) {
         if (!MoreCreepsContent.isEntityEnabled(event.entity.getClass())) {
             event.setCanceled(true);
+        }
+    }
+
+    /** Option category mocreeps.drops: a configured list replaces all of a creature's regular drops. */
+    @SubscribeEvent
+    public void onLivingDrops(net.minecraftforge.event.entity.living.LivingDropsEvent event) {
+        if (!(event.entityLiving instanceof com.voidsrift.riftflux.morecreeps.entity.EntityCreepBase)) {
+            return;
+        }
+        com.voidsrift.riftflux.morecreeps.util.CreepsLootList drops = MoreCreepsContent.getConfiguredDrops(event.entityLiving.getClass());
+        if (drops == null) {
+            return;
+        }
+        event.drops.clear();
+        net.minecraft.entity.EntityLivingBase entity = event.entityLiving;
+        java.util.Random rand = entity.getRNG();
+        java.util.List<com.voidsrift.riftflux.morecreeps.util.CreepsLootList.Entry> entries = drops.entries();
+        for (int i = 0; i < entries.size(); i++) {
+            com.voidsrift.riftflux.morecreeps.util.CreepsLootList.Entry entry = entries.get(i);
+            double chance = entry.value > 1.0D ? entry.value / 100.0D : entry.value;
+            if (rand.nextDouble() < chance) {
+                net.minecraft.entity.item.EntityItem item = new net.minecraft.entity.item.EntityItem(entity.worldObj,
+                        entity.posX, entity.posY + 0.5D, entity.posZ, entry.roll(rand));
+                item.delayBeforeCanPickup = 10;
+                event.drops.add(item);
+            }
         }
     }
 

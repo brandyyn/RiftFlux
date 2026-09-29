@@ -85,7 +85,12 @@ public class ItemGSCorpseRenderer implements IItemRenderer {
          }
          GL11.glScalef(scale, scale, scale);
          GL11.glTranslatef(0.0F, -entity.height * 0.5F, 0.0F);
-         RenderManager.instance.renderEntityWithPosYaw(entity, 0.0D, 0.0D, 0.0D, 0.0F, 0.0F);
+         PetPreviewRenderHelper.PreviewState previewState = PetPreviewRenderHelper.beginRender(entity);
+         try {
+            RenderManager.instance.renderEntityWithPosYaw(entity, 0.0D, 0.0D, 0.0D, 0.0F, 0.0F);
+         } finally {
+            previewState.restore();
+         }
       } finally {
          GhostPetRenderer.endDepthWritingPreview();
          OpenGlHelper.setLightmapTextureCoords(

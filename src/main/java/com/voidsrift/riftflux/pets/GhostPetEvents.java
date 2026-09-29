@@ -31,12 +31,13 @@ public final class GhostPetEvents {
 
     @SubscribeEvent(priority = EventPriority.HIGHEST, receiveCanceled = true)
     public void onEntityInteract(EntityInteractEvent event) {
-        if (!(event.target instanceof EntityLivingBase)) {
+        net.minecraft.entity.Entity target = com.voidsrift.riftflux.entity.EntityParts.resolve(event.target);
+        if (!(target instanceof EntityLivingBase)) {
             return;
         }
         EntityPlayer player = event.entityPlayer;
         ItemStack held = player.getCurrentEquippedItem();
-        EntityLivingBase pet = (EntityLivingBase)event.target;
+        EntityLivingBase pet = (EntityLivingBase)target;
         if (held == null || !GhostPetState.isGhost(pet)) {
             return;
         }

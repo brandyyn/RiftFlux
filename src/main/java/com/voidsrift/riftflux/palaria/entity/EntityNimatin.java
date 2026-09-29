@@ -442,14 +442,16 @@ public class EntityNimatin extends EntityTameable implements IEntitySyncData {
         float cos = MathHelper.cos(yawRad);
         double x = posX;
         double z = posZ;
+        // Seat offsets are for a normal-sized Nimatin; they follow ray and mob-size scaling.
+        float sizeScale = com.voidsrift.riftflux.entity.EntityScale.get(this);
         if (passenger == this.riddenByEntity) {
-            x -= sin * DRIVER_FORWARD_OFFSET;
-            z += cos * DRIVER_FORWARD_OFFSET;
+            x -= sin * DRIVER_FORWARD_OFFSET * sizeScale;
+            z += cos * DRIVER_FORWARD_OFFSET * sizeScale;
         } else if (passenger.ridingEntity instanceof EntityNimatinSeat) {
-            x += sin * PASSENGER_BACK_OFFSET;
-            z -= cos * PASSENGER_BACK_OFFSET;
+            x += sin * PASSENGER_BACK_OFFSET * sizeScale;
+            z -= cos * PASSENGER_BACK_OFFSET * sizeScale;
         }
-        float yOffset = passenger == this.riddenByEntity ? RIDER_UP_OFFSET : PASSENGER_UP_OFFSET;
+        float yOffset = (passenger == this.riddenByEntity ? RIDER_UP_OFFSET : PASSENGER_UP_OFFSET) * sizeScale;
         double y = posY + getMountedYOffset() + passenger.getYOffset() + yOffset;
         passenger.setPosition(x, y, z);
         passenger.fallDistance = 0.0F;

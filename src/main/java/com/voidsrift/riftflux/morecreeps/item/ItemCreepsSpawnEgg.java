@@ -25,7 +25,6 @@ import java.util.List;
  * instead of vanilla {@code ItemMonsterPlacer} so no global entity IDs are consumed.
  */
 public class ItemCreepsSpawnEgg extends Item {
-    private static final String TOOLTIP_KEY = "item.morecreeps.spawn_egg.tooltip";
 
     @SideOnly(Side.CLIENT)
     private IIcon overlayIcon;
@@ -89,7 +88,7 @@ public class ItemCreepsSpawnEgg extends Item {
 
     private static Entity spawnCreature(World world, ItemStack stack, double x, double y, double z) {
         MoreCreepsContent.CreepEntry entry = entry(stack);
-        if (entry == null) {
+        if (entry == null || !entry.hasEgg()) {
             return null;
         }
 
@@ -114,13 +113,6 @@ public class ItemCreepsSpawnEgg extends Item {
 
     @Override
     @SideOnly(Side.CLIENT)
-    @SuppressWarnings({"rawtypes"})
-    public void addInformation(ItemStack stack, EntityPlayer player, List lines, boolean advanced) {
-        CreepsItem.addTooltip(TOOLTIP_KEY, lines);
-    }
-
-    @Override
-    @SideOnly(Side.CLIENT)
     public boolean requiresMultipleRenderPasses() {
         return true;
     }
@@ -137,7 +129,7 @@ public class ItemCreepsSpawnEgg extends Item {
     public void getSubItems(Item item, CreativeTabs tab, List list) {
         List<MoreCreepsContent.CreepEntry> entries = MoreCreepsContent.getEggEntries();
         for (int i = 0; i < entries.size(); i++) {
-            if (MoreCreepsContent.isEntityEnabled(entries.get(i).entityClass)) {
+            if (entries.get(i).hasEgg() && MoreCreepsContent.isEntityEnabled(entries.get(i).entityClass)) {
                 list.add(new ItemStack(item, 1, i));
             }
         }

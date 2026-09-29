@@ -35,12 +35,22 @@ public final class BowCenteringHelper {
 
     /** Marks the stack that is currently constructing a projectile. */
     public static void setFiringBow(EntityLivingBase shooter, ItemStack bow) {
+        setFiringBow(shooter, bow, true);
+    }
+
+    /**
+     * Marks a release stack and whether it came from the bow's own release
+     * callback. EntityPlayer.stopUsingItem only exposes its generic item-use
+     * stack, which can still be the main hand while Battlegear releases its
+     * selected left-hand weapon.
+     */
+    public static void setFiringBow(EntityLivingBase shooter, ItemStack bow, boolean authoritative) {
         ArrayDeque<FiringBowContext> contexts = FIRING_BOW.get();
         if (contexts == null) {
             contexts = new ArrayDeque<FiringBowContext>();
             FIRING_BOW.set(contexts);
         }
-        contexts.push(new FiringBowContext(shooter, isBow(bow) ? bow : null));
+        contexts.push(new FiringBowContext(shooter, isBow(bow) ? bow : null, authoritative));
     }
 
     /** Restores the caller's release context after the owning callback returns. */
@@ -113,32 +123,87 @@ public final class BowCenteringHelper {
             EntityLivingBase shooter,
             ItemStack bow
     ) {
-        if (arrow == null || shooter == null || !shouldCenterArrow(shooter, bow)) {
+        if (arrow == null || shooter == null || !isBow(bow)) {
             return;
         }
-        arrow.setPosition(
-                shooter.posX,
-                shooter.posY + (double) shooter.getEyeHeight(),
-                shooter.posZ
-        );
+        boolean centered = shouldCenterArrow(shooter, bow);
         rememberCentering(arrow, shooter, bow);
+        if (!centered) {
+            return;
+        }
+        setArrowPositionAtScreenCenter(arrow, shooter);
     }
 
-    /** Stores the release-time setting so rendering does not re-read hand slots. */
+    /**
+     * Returns Battlegear's currently selected left-hand bow, when one is
+     * equipped. World insertion is the last common point for custom release
+     * methods which do not expose their ItemStack to the regular release
+     * hooks.
+     */
+    public static ItemStack getBattlegearOffhandBow(EntityLivingBase shooter) {
+        if (!(shooter instanceof EntityPlayer)) {
+            return null;
+        }
+        EntityPlayer player = (EntityPlayer) shooter;
+        if (!BattlegearCompat.isBattlemode(player)) {
+            return null;
+        }
+        ItemStack offhand = BattlegearCompat.getOffhandItem(player);
+        return isBow(offhand) ? offhand : null;
+    }
+
+    /** Returns the BG offhand only while that exact stored stack is being used. */
+    public static ItemStack getBattlegearOffhandUseBow(EntityLivingBase shooter) {
+        ItemStack offhand = getBattlegearOffhandBow(shooter);
+        if (offhand == null || !(shooter instanceof EntityPlayer)) {
+            return null;
+        }
+        EntityPlayer player = (EntityPlayer) shooter;
+        return player.isUsingItem() && player.getItemInUse() == offhand ? offhand : null;
+    }
+
+    /** Centers both the current and interpolation origins to prevent an offhand launch smear. */
+    public static void setArrowPositionAtScreenCenter(EntityArrow arrow, EntityLivingBase shooter) {
+        double x = shooter.posX;
+        double y = shooter.posY + (double) shooter.getEyeHeight();
+        double z = shooter.posZ;
+        arrow.setPosition(x, y, z);
+        // EntityArrow is constructed at the weapon-side origin. Updating only
+        // posX/Y/Z leaves its previous render position at that hand, so the
+        // first rendered frame still appears to launch from the side.
+        arrow.prevPosX = x;
+        arrow.prevPosY = y;
+        arrow.prevPosZ = z;
+        arrow.lastTickPosX = x;
+        arrow.lastTickPosY = y;
+        arrow.lastTickPosZ = z;
+    }
+
+    /** Stores the release-time setting, including disabled settings, on the projectile. */
     public static void rememberCentering(EntityArrow arrow, EntityLivingBase shooter, ItemStack bow) {
-        if (arrow instanceof CenteredArrowState) {
+        if (arrow != null && shooter != null && isBow(bow) && arrow instanceof CenteredArrowState) {
             CenteredArrowState state = (CenteredArrowState) arrow;
-            state.riftFlux$setCenteredByConfig(true, getArrowRenderDistance(shooter, bow));
+            state.riftFlux$setCenteredByConfig(
+                    shouldCenterArrow(shooter, bow),
+                    getArrowRenderDistance(shooter, bow));
         }
     }
 
     /** Returns the bow captured for the current nested arrow-construction call. */
     public static ItemStack getFiringBow(EntityLivingBase shooter) {
         ArrayDeque<FiringBowContext> contexts = FIRING_BOW.get();
-        FiringBowContext firingBow = contexts == null || contexts.isEmpty() ? null : contexts.peek();
-        return firingBow != null && firingBow.shooter == shooter && isBow(firingBow.bow)
-                ? firingBow.bow
-                : null;
+        if (contexts == null || contexts.isEmpty()) {
+            return null;
+        }
+        for (FiringBowContext context : contexts) {
+            if (context.shooter == shooter) {
+                if (!context.authoritative) {
+                    continue;
+                }
+                return isBow(context.bow) ? context.bow : null;
+            }
+        }
+        return null;
     }
 
     /** Finds the bow stack that owns the current firing action. */
@@ -165,9 +230,16 @@ public final class BowCenteringHelper {
             }
         }
 
-        // During the release callback this is the authoritative stack that
-        // actually fired.  It also prevents a Battlegear offhand bow from
-        // being mistaken for the source when the main hand fired instead.
+        // Battlegear's selected weapon slot is the actual left-hand item. Its
+        // use path does not reliably publish that stack through vanilla's
+        // itemInUse/held-item accessors, so resolve it before those fallbacks.
+        // Bow release hooks above remain authoritative when the main hand fired.
+        ItemStack battlegearOffhand = getBattlegearOffhandBow(player);
+        if (battlegearOffhand != null) {
+            return battlegearOffhand;
+        }
+
+        // Vanilla's active-use stack is useful for non-Battlegear custom bows.
         ItemStack inUse = player.getItemInUse();
         if (isBow(inUse)) {
             return inUse;
@@ -178,13 +250,8 @@ public final class BowCenteringHelper {
             return mainhand;
         }
 
-        // Battlegear can release a bow from its weapon slot after its normal
-        // held-item accessor has already been restored.  During the use
-        // callback, the item-in-use state is the authoritative boundary, so
-        // resolve that active dedicated-slot bow before falling back to the
-        // ordinary battlemode check.
         ItemStack offhand = BattlegearCompat.getOffhandItem(player);
-        if (isBow(offhand) && (player.isUsingItem() || BattlegearCompat.isBattlemode(player))) {
+        if (isBow(offhand) && player.isUsingItem()) {
             return offhand;
         }
 
@@ -198,10 +265,12 @@ public final class BowCenteringHelper {
     private static final class FiringBowContext {
         private final EntityLivingBase shooter;
         private final ItemStack bow;
+        private final boolean authoritative;
 
-        private FiringBowContext(EntityLivingBase shooter, ItemStack bow) {
+        private FiringBowContext(EntityLivingBase shooter, ItemStack bow, boolean authoritative) {
             this.shooter = shooter;
             this.bow = bow;
+            this.authoritative = authoritative;
         }
     }
 

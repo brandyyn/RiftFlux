@@ -1,29 +1,27 @@
 package com.voidsrift.riftflux.morecreeps.entity;
 
+import com.voidsrift.riftflux.morecreeps.CreepsSide;
 import com.voidsrift.riftflux.morecreeps.item.CreepsParticleParts;
 import com.voidsrift.riftflux.morecreeps.item.ItemsConfig;
 import com.voidsrift.riftflux.morecreeps.sound.CreepsSounds;
 import com.voidsrift.riftflux.morecreeps.util.CreepsEffects;
+import com.voidsrift.riftflux.morecreeps.util.CreepsEntityScale;
 import cpw.mods.fml.common.registry.IEntityAdditionalSpawnData;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.block.Block;
-import net.minecraft.command.IEntitySelector;
 import net.minecraft.entity.Entity;
-import net.minecraft.entity.EntityLiving;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.projectile.EntityThrowable;
 import net.minecraft.init.Blocks;
-import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.util.DamageSource;
 import net.minecraft.util.MathHelper;
 import net.minecraft.util.MovingObjectPosition;
 import net.minecraft.world.World;
 import net.minecraft.world.WorldServer;
 
-import java.util.List;
 import java.util.Random;
 
 /**
@@ -32,14 +30,6 @@ import java.util.Random;
  * (option RayScreenShake).
  */
 public class EntityShrink extends EntityThrowable implements IEntityAdditionalSpawnData {
-    /** Candidates for the near-miss search around a block hit: living non-player entities other than the ray's thrower. */
-    private final IEntitySelector nearMissTargets = new IEntitySelector() {
-        @Override
-        public boolean isEntityApplicable(Entity entity) {
-            return entity instanceof EntityLiving && entity != getThrower();
-        }
-    };
-
     public EntityLivingBase lightValueOwn;
     protected int hitX = -1;
     protected int hitY = -1;
@@ -97,7 +87,24 @@ public class EntityShrink extends EntityThrowable implements IEntityAdditionalSp
             f1 *= 2.0F;
         }
 
+        if (entity instanceof EntityPlayer && ItemsConfig.RAYS_AIM_AT_CROSSHAIR) {
+            // Straight at the crosshair without gravity (getGravityVelocity); spread only with PlayerShotSpread.
+            double[] aim = EntityRay.aimAtCrosshair(entity, posX, posY, posZ);
+            aimed = true;
+            adjustMotion(aim[0], aim[1], aim[2], (float) (2.5D + ((double) worldObj.rand.nextFloat() - 0.5D)),
+                    ItemsConfig.PLAYER_SHOT_SPREAD ? f1 : 0.0F);
+            return;
+        }
+
         adjustMotion(motionX, motionY, motionZ, (float) (2.5D + ((double) worldObj.rand.nextFloat() - 0.5D)), f1);
+    }
+
+    /** Server: fired at the crosshair (option ShotsAimAtCrosshair), so the bolt flies without gravity. */
+    private boolean aimed;
+
+    @Override
+    protected float getGravityVelocity() {
+        return aimed ? 0.0F : super.getGravityVelocity();
     }
 
     private void adjustMotion(double d, double d1, double d2, float f, float f1) {
@@ -131,27 +138,20 @@ public class EntityShrink extends EntityThrowable implements IEntityAdditionalSp
             return;
         }
 
-        // A block hit may be a near miss (the thin ray can slip past a hitbox): look for a target around it.
-        if (rtr.entityHit == null) {
-            int x = rtr.blockX;
-            int y = rtr.blockY;
-            int z = rtr.blockZ;
-
-            // 1.12.2 searched with no exclusion, so the ray itself or a dropped item could be "found" first.
-            @SuppressWarnings("unchecked")
-            List<Entity> nearby = worldObj.getEntitiesWithinAABBExcludingEntity(this,
-                    AxisAlignedBB.getBoundingBox(x - 1.5D, y - 1.5D, z - 1.5D, x + 1.5D, y + 1.5D, z + 1.5D), nearMissTargets);
-            rtr.entityHit = nearby.isEmpty() ? null : nearby.get(0);
-
-            // Nothing nearby and the block is not a full cube: let the ray pass through it.
-            if (rtr.entityHit == null && !isFullCube(x, y, z)) {
-                return;
-            }
+        // Blocks that are not full cubes (grass, flowers, slabs) let the ray pass. 1.12.2 also treated every block hit
+        // as a possible near miss and shrank a creature up to 1.5 blocks away from it; 1.2.5 only shrank what the
+        // bolt touched.
+        if (rtr.entityHit == null && ItemsConfig.PROJECTILES_PASS_PLANTS && !isFullCube(rtr.blockX, rtr.blockY, rtr.blockZ)) {
+            return;
         }
 
         if (rtr.entityHit != null) {
-            if (rtr.entityHit instanceof EntityCreepBase && rtr.entityHit instanceof IEntityCanChangeSize) {
-                applyRay((EntityCreepBase) rtr.entityHit);
+            Entity target = CreepsEntityScale.resolveTarget(rtr.entityHit);
+            if (target instanceof EntityCreepBase && target instanceof IEntityCanChangeSize) {
+                applyRay((EntityCreepBase) target);
+            } else if (CreepsEntityScale.canScale(target) && !CreepsEntityScale.shrink(target)
+                    && ItemsConfig.RAY_ALL_MOBS_SHRINK_KILLS) {
+                finishOff((EntityLivingBase) target);
             }
         } else {
             hitX = rtr.blockX;
@@ -297,11 +297,35 @@ public class EntityShrink extends EntityThrowable implements IEntityAdditionalSp
     public void writeSpawnData(ByteBuf buffer) {
         EntityLivingBase thrower = getThrower();
         buffer.writeInt(thrower == null ? -1 : thrower.getEntityId());
+        buffer.writeDouble(motionX);
+        buffer.writeDouble(motionY);
+        buffer.writeDouble(motionZ);
+        buffer.writeBoolean(aimed);
     }
 
     @Override
     public void readSpawnData(ByteBuf buffer) {
         shooterId = buffer.readInt();
+        motionX = buffer.readDouble();
+        motionY = buffer.readDouble();
+        motionZ = buffer.readDouble();
+        aimed = buffer.readBoolean();
+    }
+
+    /**
+     * Client: the bolt is simulated from the exact motion in the spawn data, so tracker corrections are ignored. They
+     * are quantised and lag a tick behind the local simulation, which made the bolt jitter and drift off the path the
+     * server tests hits along.
+     */
+    @Override
+    @SideOnly(Side.CLIENT)
+    public void setPositionAndRotation2(double x, double y, double z, float yaw, float pitch, int posRotationIncrements) {
+    }
+
+    /** Client: ignored like {@link #setPositionAndRotation2}. */
+    @Override
+    @SideOnly(Side.CLIENT)
+    public void setVelocity(double x, double y, double z) {
     }
 
     /** The shooter on either side (the thrower on the server, the spawn-data entity on the client). */
@@ -313,20 +337,16 @@ public class EntityShrink extends EntityThrowable implements IEntityAdditionalSp
     }
 
     /**
-     * 1.2.5 screen shake: while a player's shrink or grow bolt flies, that player is jolted up or down and back
-     * and forth every tick. Only the local player is moved (client side, with collision); returns the next
-     * direction.
+     * 1.2.5 screen shake: while a player's shrink or grow bolt flies, that player's view is jolted up or down and
+     * back and forth every tick. Only the local shooter's camera shakes ({@link CreepsSide#shakeCamera}); the player
+     * itself is never moved. Returns the next direction.
      */
     static int shakeShooter(Entity shooter, int vibrate, Random rand) {
         if (!(shooter instanceof EntityPlayer) || !((EntityPlayer) shooter).isClientWorld()) {
             return vibrate;
         }
-        double dy = rand.nextGaussian() * 0.35D * vibrate;
-        vibrate = -vibrate;
-        double dx = -MathHelper.sin(shooter.rotationYaw * (float) Math.PI / 180.0F);
-        double dz = MathHelper.cos(shooter.rotationYaw * (float) Math.PI / 180.0F);
-        shooter.moveEntity(vibrate * 0.25D * dx, dy, vibrate * 0.25D * dz);
-        return vibrate;
+        CreepsSide.shakeCamera(vibrate, rand);
+        return -vibrate;
     }
 
     private void smoke() {
@@ -354,14 +374,22 @@ public class EntityShrink extends EntityThrowable implements IEntityAdditionalSp
                 playSound(CreepsSounds.salNobodyShrinksSound, 0.5F, 1.0F);
             }
         } else {
-            if (entityCreep instanceof EntityCreepBaseOwnable && ((EntityCreepBaseOwnable) entityCreep).isTamed()) {
-                // A pet must die properly (owner roster, tombstone) instead of vanishing.
-                entityCreep.attackEntityFrom(DamageSource.outOfWorld, Float.MAX_VALUE);
-            } else {
-                entityCreep.setDead();
-            }
-            smoke();
-            playSound(CreepsSounds.shrinkKillSound, 1.0F, 1.0F / (rand.nextFloat() * 0.1F + 0.95F));
+            finishOff(entityCreep);
         }
+    }
+
+    /**
+     * Kills a creature shot at its smallest size, with the 1.2.5 smoke puff. Tamed pets and mobs from other mods die
+     * properly (owner rosters, tombstones, drops) instead of vanishing. Server side.
+     */
+    private void finishOff(EntityLivingBase target) {
+        if (target instanceof EntityCreepBase
+                && !(target instanceof EntityCreepBaseOwnable && ((EntityCreepBaseOwnable) target).isTamed())) {
+            target.setDead();
+        } else {
+            target.attackEntityFrom(DamageSource.outOfWorld, Float.MAX_VALUE);
+        }
+        smoke();
+        playSound(CreepsSounds.shrinkKillSound, 1.0F, 1.0F / (rand.nextFloat() * 0.1F + 0.95F));
     }
 }

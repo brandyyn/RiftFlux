@@ -35,7 +35,9 @@ public class EntityCastleKing extends EntityCreepBase {
         baseAttackDamage = 4.0D;
         baseHealth = (float) rand.nextInt(60) + 60.0F;
 
-        setSize(2.0F, 1.6F);
+        // 1.2.5 used 2 x 1.6, about half the height of its model (a 2-block biped drawn at 2 x 1.5 x 2); the box
+        // now covers the rendered king.
+        setSize(2.0F, 3.0F);
 
         setCurrentItemOrArmor(0, new ItemStack(CreepsItems.gemSword));
 

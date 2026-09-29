@@ -64,6 +64,8 @@ implements IEntityAdditionalSpawnData {
     private final IntOpenHashSet hitEntityIds;
     private boolean riftFluxStarmetal;
     private boolean riftFluxStarShower;
+    /** Size multiplier from the More Creeps grow ray (1 = normal); drawn by RenderFallingStar, synced with the spawn data. */
+    private float riftFluxGrowth = 1.0f;
 
     public EntityFallingStar(World par1World) {
         super(par1World);
@@ -107,6 +109,28 @@ implements IEntityAdditionalSpawnData {
         return this.riftFluxStarShower;
     }
 
+    public float getRiftFluxGrowth() {
+        return this.riftFluxGrowth;
+    }
+
+    /** Client side: applies the growth sent by the server. */
+    public void setRiftFluxGrowth(float growth) {
+        this.riftFluxGrowth = growth;
+    }
+
+    /**
+     * Server side grow-ray hit on a landed star: grows it by {@code step} up to {@code max} and restarts its fade timer
+     * (just below the landing-beam range, so the beam does not reappear). Returns false for stars still falling.
+     */
+    public boolean riftFluxGrow(float step, float max) {
+        if (!this.impact) {
+            return false;
+        }
+        this.riftFluxGrowth = Math.min(max, this.riftFluxGrowth + step);
+        this.dwindle_timer = DWINDLE_TIME - 10;
+        return true;
+    }
+
     public void onCollideWithPlayer(EntityPlayer par1EntityPlayer) {
         if (!this.impact) {
             return;
@@ -117,7 +141,21 @@ implements IEntityAdditionalSpawnData {
                     ? new ItemStack((Item)LegendGear2.starDust, 1, 0)
                     : new ItemStack((Item)LegendGear2.starDust, 1, 1);
         }
-        if (!this.worldObj.isRemote && par1EntityPlayer.inventory.addItemStackToInventory(prize)) {
+        // A star grown by the grow ray to FallingStarBonusSize gives FallingStarBonusItems pieces; what does not fit is
+        // dropped.
+        boolean doubled = this.riftFluxGrowth > 1.0f
+                && this.riftFluxGrowth >= com.voidsrift.riftflux.morecreeps.item.ItemsConfig.FALLING_STAR_BONUS_SIZE
+                && (!this.riftFluxStarmetal || com.voidsrift.riftflux.morecreeps.item.ItemsConfig.FALLING_STAR_GROWTH_STARMETAL);
+        if (doubled) {
+            prize.stackSize *= com.voidsrift.riftflux.morecreeps.item.ItemsConfig.FALLING_STAR_BONUS_ITEMS;
+        }
+        int offered = prize.stackSize;
+        boolean taken = !this.worldObj.isRemote && par1EntityPlayer.inventory.addItemStackToInventory(prize);
+        if (!taken && !this.worldObj.isRemote && doubled && prize.stackSize < offered) {
+            this.entityDropItem(prize, 0.0f);
+            taken = true;
+        }
+        if (taken) {
             int var2;
             this.playSound("random.pop", 0.2f, ((this.rand.nextFloat() - this.rand.nextFloat()) * 0.7f + 1.0f) * 2.0f);
             par1EntityPlayer.worldObj.playSoundAtEntity((Entity)par1EntityPlayer, "legendgear:starcaught", 2.0f, 1.0f);
@@ -308,6 +346,9 @@ implements IEntityAdditionalSpawnData {
         this.special = var1.getBoolean("special");
         this.riftFluxStarmetal = var1.getBoolean("riftfluxStarmetal");
         this.riftFluxStarShower = var1.getBoolean("riftfluxStarShower");
+        if (var1.hasKey("riftfluxGrowth")) {
+            this.riftFluxGrowth = var1.getFloat("riftfluxGrowth");
+        }
         NBTTagList items = var1.getTagList("items", 10);
         for (int i = 0; i < items.tagCount(); ++i) {
             this.contents.add(ItemStack.loadItemStackFromNBT((NBTTagCompound)items.getCompoundTagAt(i)));
@@ -320,6 +361,9 @@ implements IEntityAdditionalSpawnData {
         var1.setBoolean("special", this.special);
         var1.setBoolean("riftfluxStarmetal", this.riftFluxStarmetal);
         var1.setBoolean("riftfluxStarShower", this.riftFluxStarShower);
+        if (this.riftFluxGrowth != 1.0f) {
+            var1.setFloat("riftfluxGrowth", this.riftFluxGrowth);
+        }
         NBTTagList list = new NBTTagList();
         for (int i = 0; i < this.contents.size(); ++i) {
             ItemStack stack = this.contents.get(i);
@@ -335,6 +379,7 @@ implements IEntityAdditionalSpawnData {
         buffer.writeInt(this.dwindle_timer);
         buffer.writeBoolean(this.special);
         buffer.writeBoolean(this.riftFluxStarShower);
+        buffer.writeFloat(this.riftFluxGrowth);
     }
 
     public void readSpawnData(ByteBuf buffer) {
@@ -342,5 +387,6 @@ implements IEntityAdditionalSpawnData {
         this.dwindle_timer = buffer.readInt();
         this.special = buffer.readBoolean();
         this.riftFluxStarShower = buffer.readBoolean();
+        this.riftFluxGrowth = buffer.readFloat();
     }
 }

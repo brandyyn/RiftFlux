@@ -22,6 +22,7 @@ import net.minecraft.world.World;
 import net.minecraft.world.biome.BiomeGenBase;
 import net.minecraft.world.chunk.IChunkProvider;
 import net.minecraft.world.gen.structure.MapGenScatteredFeature;
+import net.minecraft.world.gen.structure.StructureBoundingBox;
 import net.minecraft.world.gen.structure.StructureStart;
 
 public class MapGenStructureDiversity
@@ -68,7 +69,8 @@ public class MapGenStructureDiversity
         z1 *= maxDistanceBetweenScatteredFeatures;
         if (coordX == (x1 += random.nextInt(maxDistanceBetweenScatteredFeatures - minDistanceBetweenScatteredFeatures)) && coordZ == (z1 += random.nextInt(maxDistanceBetweenScatteredFeatures - minDistanceBetweenScatteredFeatures))) {
             BiomeGenBase biome = this.worldObj.getWorldChunkManager().getBiomeGenAt(coordX * 16 + 8, coordZ * 16 + 8);
-            return EnumStructure.canSpawnInBiome(biome);
+            return StructureSpawnRules.isDrySurfaceLocation(this.worldObj, coordX, coordZ)
+                    && EnumStructure.canSpawnInBiome(biome);
         }
         return false;
     }
@@ -133,6 +135,17 @@ public class MapGenStructureDiversity
                 this.components.add(feature);
             }
             this.updateBoundingBox();
+            if (!this.components.isEmpty()
+                    && !StructureSpawnRules.isDrySurfaceArea(world, this.getBoundingBox())) {
+                this.components.clear();
+            }
+        }
+
+        @Override
+        public void generateStructure(World world, Random random, StructureBoundingBox boundingBox) {
+            if (StructureSpawnRules.isDrySurfaceArea(world, boundingBox)) {
+                super.generateStructure(world, random, boundingBox);
+            }
         }
     }
 }

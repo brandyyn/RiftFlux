@@ -287,6 +287,10 @@ public class EntityCreepItem extends Entity {
                 || ownerName.equals(player.getCommandSenderName());
         if (mayPickUp) {
             player.inventory.addItemStackToInventory(itemStack);
+            // The vanilla item pickup pop (EntityItem plays it whenever anything was taken).
+            if (itemStack.stackSize < count) {
+                playSound("random.pop", 0.2F, ((rand.nextFloat() - rand.nextFloat()) * 0.7F + 1.0F) * 2.0F);
+            }
             if (itemStack.stackSize <= 0) {
                 player.onItemPickup(this, count);
                 setDead();

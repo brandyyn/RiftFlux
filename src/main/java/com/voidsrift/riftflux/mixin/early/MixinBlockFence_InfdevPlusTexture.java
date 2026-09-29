@@ -3,6 +3,7 @@ package com.voidsrift.riftflux.mixin.early;
 import com.voidsrift.riftflux.fence.FenceOverrideClientState;
 import com.voidsrift.riftflux.fence.FenceRenderSupport;
 import com.voidsrift.riftflux.fence.client.FenceItemRenderHelper;
+import com.voidsrift.riftflux.legendgear.client.StarryOverlayRenderer;
 import com.voidsrift.riftflux.util.RFBlockAccessWorldResolver;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockFence;
@@ -46,13 +47,14 @@ public abstract class MixinBlockFence_InfdevPlusTexture {
 
         IIcon railIcon = textures.railIcon;
         IIcon postIcon = textures.postIcon;
+        RenderBlocks renderer = (RenderBlocks) (Object) this;
         boolean rendered = false;
         float min = 0.375F;
         float max = 0.625F;
 
         this.setOverrideBlockTexture(postIcon);
         this.setRenderBounds(min, 0.0D, min, max, 1.0D, max);
-        rendered = this.renderStandardBlock(block, x, y, z);
+        rendered = StarryOverlayRenderer.renderCustomStandardBlock(renderer, block, x, y, z);
         this.clearOverrideBlockTexture();
 
         boolean eastWest = block.canConnectFenceTo(this.blockAccess, x - 1, y, z) || block.canConnectFenceTo(this.blockAccess, x + 1, y, z);
@@ -80,12 +82,12 @@ public abstract class MixinBlockFence_InfdevPlusTexture {
 
         if (eastWest) {
             this.setRenderBounds(westMin, topMin, railMin, eastMax, topMax, railMax);
-            rendered |= this.renderStandardBlock(block, x, y, z);
+            rendered |= StarryOverlayRenderer.renderCustomStandardBlock(renderer, block, x, y, z);
         }
 
         if (northSouth) {
             this.setRenderBounds(railMin, topMin, northMin, railMax, topMax, southMax);
-            rendered |= this.renderStandardBlock(block, x, y, z);
+            rendered |= StarryOverlayRenderer.renderCustomStandardBlock(renderer, block, x, y, z);
         }
 
         topMin = 0.375F;
@@ -93,12 +95,12 @@ public abstract class MixinBlockFence_InfdevPlusTexture {
 
         if (eastWest) {
             this.setRenderBounds(westMin, topMin, railMin, eastMax, topMax, railMax);
-            rendered |= this.renderStandardBlock(block, x, y, z);
+            rendered |= StarryOverlayRenderer.renderCustomStandardBlock(renderer, block, x, y, z);
         }
 
         if (northSouth) {
             this.setRenderBounds(railMin, topMin, northMin, railMax, topMax, southMax);
-            rendered |= this.renderStandardBlock(block, x, y, z);
+            rendered |= StarryOverlayRenderer.renderCustomStandardBlock(renderer, block, x, y, z);
         }
 
         this.clearOverrideBlockTexture();

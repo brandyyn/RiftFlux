@@ -35,8 +35,8 @@ extends Render {
         double renderDistance = BowCenteringHelper.getArrowRenderDistance(shooter);
         if (arrow instanceof CenteredArrowState) {
             CenteredArrowState state = (CenteredArrowState) arrow;
-            if (state.riftFlux$isCenteredByConfig()) {
-                centered = true;
+            if (state.riftFlux$hasCenteringConfig()) {
+                centered = state.riftFlux$isCenteredByConfig();
                 renderDistance = state.riftFlux$getCenteredRenderDistance();
             }
         }

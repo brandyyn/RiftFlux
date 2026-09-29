@@ -1,6 +1,7 @@
 package com.voidsrift.riftflux.mixin.early;
 
 import com.voidsrift.riftflux.ModConfig;
+import com.voidsrift.riftflux.entity.IDismountingState;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.network.NetHandlerPlayServer;
@@ -25,7 +26,10 @@ public abstract class MixinNetHandlerPlayServer_TeleportMount {
             float pitch,
             CallbackInfo ci
     ) {
-        if (!ModConfig.keepMountWhenTeleporting || this.playerEntity == null) {
+        // Vanilla also calls setPlayerLocation while dismountEntity lifts the player clear of the mount (the
+        // player still rides at that point); following that move pushed the mount up on every dismount.
+        if (!ModConfig.keepMountWhenTeleporting || this.playerEntity == null
+                || ((IDismountingState) this.playerEntity).riftflux$isDismounting()) {
             return;
         }
 
@@ -38,8 +42,14 @@ public abstract class MixinNetHandlerPlayServer_TeleportMount {
             return;
         }
 
-        double mountY = y - mount.getMountedYOffset() - this.playerEntity.getYOffset();
-        mount.setPosition(x, mountY, z);
+        // Move the mount by the player's displacement so the seat keeps its offset. Rebuilding the mount height from
+        // getMountedYOffset() assumed the vanilla updateRiderPosition and sank mounts with custom seats into the
+        // ground; vanilla also calls setPlayerLocation with the player's own position right after mounting, which
+        // is a zero displacement here.
+        mount.setPosition(
+                mount.posX + (x - this.playerEntity.posX),
+                mount.posY + (y - this.playerEntity.posY),
+                mount.posZ + (z - this.playerEntity.posZ));
         mount.fallDistance = 0.0F;
     }
 }

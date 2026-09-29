@@ -12,6 +12,7 @@ public class ItemGrowRay extends CreepsItem {
         super("grow_ray", "growray");
         setMaxStackSize(1);
         setMaxDamage(ItemsConfig.GROW_RAY_DURABILITY);
+        setFull3D();
     }
 
     @Override

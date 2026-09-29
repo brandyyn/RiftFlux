@@ -57,10 +57,10 @@ public class CommandRiftFlux extends CommandBase {
             "event",
             "fallingstar",
             "summonfallingstar",
-            "morecreeps",
+            "mocreeps",
             "help"
     };
-    private static final String ROOT_USAGE = "/riftflux <help|chatbubble|chatbubblestext|chatbubblesize|chatbubbles|chatbubblephoto|event|fallingstar|morecreeps> ...";
+    private static final String ROOT_USAGE = "/riftflux <help|chatbubble|chatbubblestext|chatbubblesize|chatbubbles|chatbubblephoto|event|fallingstar|mocreeps> ...";
     private static final String[] CHAT_BUBBLE_DIRECT_COMPLETIONS = new String[]{
             "gold",
             "auto",

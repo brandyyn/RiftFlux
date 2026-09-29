@@ -1,0 +1,10 @@
+entity.riftflux.aquaticabyss.serpent.name=Serpent
+entity.riftflux.aquaticabyss.seahorse.name=Seahorse
+entity.riftflux.aquaticabyss.sailfish.name=Sailfish
+entity.riftflux.aquaticabyss.swordfish.name=Swordfish
+entity.riftflux.aquaticabyss.body_part.name=Aquatic Abyss Body Part
+item.aquaticabyss.spawn_egg.name=Spawn
+item.aquaticabyss.short_billfish_spike.name=Short Billfish Spike
+item.aquaticabyss.long_billfish_spike.name=Long Billfish Spike
+item.aquaticabyss.spike_sword.name=Spike Sword
+itemGroup.aquaticabyss=Aquatic Abyss

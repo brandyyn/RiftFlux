@@ -1,6 +1,7 @@
 package com.voidsrift.riftflux.mixin.early.skinport;
 
 import com.voidsrift.riftflux.client.skinport.SkinPortBackfaceRenderState;
+import com.voidsrift.riftflux.client.skinport.SkinPortFirstPersonLeftArm;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import net.minecraft.client.model.ModelBiped;
@@ -55,9 +56,11 @@ public abstract class MixinSkinPortRenderPlayer_Backfaces {
 
             ModelBiped model = renderer.modelBipedMain;
             model.onGround = 0.0F;
+            // Match RenderPlayer's first-person pose. A running age adds the
+            // third-person breathing rotations on top of Battlegear's punch.
             model.setRotationAngles(0.0F, 0.0F, 0.0F, 0.0F, 0.0F, 0.0625F, armPlayer);
             GL11.glColor3f(1.0F, 1.0F, 1.0F);
-            leftArm.render(0.0625F);
+            SkinPortFirstPersonLeftArm.get(model, leftArm).render(0.0625F);
         } finally {
             SkinPortBackfaceRenderState.end();
         }

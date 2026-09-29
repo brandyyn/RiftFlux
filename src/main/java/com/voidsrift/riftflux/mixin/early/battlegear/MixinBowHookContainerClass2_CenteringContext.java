@@ -1,7 +1,7 @@
 package com.voidsrift.riftflux.mixin.early.battlegear;
 
 import com.voidsrift.riftflux.combat.BowCenteringHelper;
-import mods.battlegear2.api.quiver.IArrowContainer2;
+import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.projectile.EntityArrow;
 import net.minecraft.item.ItemStack;
@@ -26,6 +26,29 @@ public abstract class MixinBowHookContainerClass2_CenteringContext {
             method = "onBowFiring(Lnet/minecraftforge/event/entity/player/ArrowLooseEvent;)V",
             at = @At(
                     value = "INVOKE",
+                    target = "Lnet/minecraft/world/World;func_72838_d(Lnet/minecraft/entity/Entity;)Z",
+                    remap = false
+            ),
+            remap = false
+    )
+    private boolean riftflux$centerAtFinalSpawn(
+            World spawnWorld,
+            Entity entity,
+            ArrowLooseEvent event
+    ) {
+        if (entity instanceof EntityArrow && event != null && event.entityPlayer != null) {
+            BowCenteringHelper.centerArrowIfConfigured(
+                    (EntityArrow) entity,
+                    event.entityPlayer,
+                    event.bow);
+        }
+        return spawnWorld.spawnEntityInWorld(entity);
+    }
+
+    @org.spongepowered.asm.mixin.injection.Redirect(
+            method = "onBowFiring(Lnet/minecraftforge/event/entity/player/ArrowLooseEvent;)V",
+            at = @At(
+                    value = "INVOKE",
                     target = "Lmods/battlegear2/api/quiver/IArrowContainer2;getArrowType("
                             + "Lnet/minecraft/item/ItemStack;Lnet/minecraft/world/World;"
                             + "Lnet/minecraft/entity/player/EntityPlayer;F)"
@@ -34,7 +57,7 @@ public abstract class MixinBowHookContainerClass2_CenteringContext {
             remap = false
     )
     private EntityArrow riftflux$centerQuiverArrow(
-            IArrowContainer2 container,
+            mods.battlegear2.api.quiver.IArrowContainer2 container,
             ItemStack quiver,
             World world,
             EntityPlayer player,

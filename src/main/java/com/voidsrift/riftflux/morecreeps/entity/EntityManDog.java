@@ -86,6 +86,12 @@ public class EntityManDog extends EntityCreepBaseOwnable {
         ItemStack itemStack = player.inventory.getCurrentItem();
 
         if (itemStack == null) {
+            if (!isTamed() && PetsConfig.CHANCE_TAMING) {
+                if (!worldObj.isRemote) {
+                    CreepsPetHelper.sendLikesHint(player, this, Items.cooked_porkchop);
+                }
+                return true;
+            }
             if (isTamed()) {
                 setChase(false);
 
@@ -108,13 +114,20 @@ public class EntityManDog extends EntityCreepBaseOwnable {
                 player.inventory.setInventorySlotContents(player.inventory.currentItem, null);
             }
 
-            setTamedFood(getTamedFood() - 1);
+            if (worldObj.isRemote) {
+                return true;
+            }
 
-            EffectHelper.smoke(worldObj, this, rand, false);
-
-            if (getTamedFood() < 1) {
+            boolean tamedNow;
+            if (PetsConfig.CHANCE_TAMING) {
+                tamedNow = CreepsPetHelper.rollTaming(this);
+                CreepsPetHelper.showTamingResult(this, tamedNow);
+            } else {
+                setTamedFood(getTamedFood() - 1);
+                tamedNow = getTamedFood() < 1;
                 EffectHelper.smoke(worldObj, this, rand, false);
-
+            }
+            if (tamedNow) {
                 tame(player);
             }
 

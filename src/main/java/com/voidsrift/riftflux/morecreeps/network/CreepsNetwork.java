@@ -44,6 +44,7 @@ public final class CreepsNetwork {
         CHANNEL.registerMessage(MessageOpenGuiTamableEntityName.Handler.class, MessageOpenGuiTamableEntityName.class, nextId++, Side.CLIENT);
         CHANNEL.registerMessage(MessageSetJumping.Handler.class, MessageSetJumping.class, nextId++, Side.SERVER);
         CHANNEL.registerMessage(MessageCreepsEffect.Handler.class, MessageCreepsEffect.class, nextId++, Side.CLIENT);
+        CHANNEL.registerMessage(MessageFallingStarGrowth.Handler.class, MessageFallingStarGrowth.class, nextId++, Side.CLIENT);
         CHANNEL.registerMessage(MessageOpenGuiPony.Handler.class, MessageOpenGuiPony.class, nextId++, Side.CLIENT);
         CHANNEL.registerMessage(MessagePonyCommand.Handler.class, MessagePonyCommand.class, nextId++, Side.SERVER);
         CHANNEL.registerMessage(MessagePonyTrain.Handler.class, MessagePonyTrain.class, nextId++, Side.SERVER);

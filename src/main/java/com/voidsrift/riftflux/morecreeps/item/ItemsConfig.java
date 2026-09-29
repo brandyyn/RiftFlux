@@ -10,9 +10,9 @@ public final class ItemsConfig {
     private static final String CATEGORY = MoreCreepsConfig.ITEMS_CATEGORY;
 
     // Durability (0 = unbreakable).
-    public static final int RAYGUN_DURABILITY = MoreCreepsConfig.itemDurability("Raygun", 64);
+    public static final int RAYGUN_DURABILITY = MoreCreepsConfig.itemDurability("Raygun", 128);
     public static final int SHRINK_RAY_DURABILITY = MoreCreepsConfig.itemDurability("ShrinkRay", 128);
-    public static final int GROW_RAY_DURABILITY = MoreCreepsConfig.itemDurability("GrowRay", 64);
+    public static final int GROW_RAY_DURABILITY = MoreCreepsConfig.itemDurability("GrowRay", 128);
     public static final int GUN_DURABILITY = MoreCreepsConfig.itemDurability("Gun", 64);
     public static final int EXTINGUISHER_DURABILITY = MoreCreepsConfig.itemDurability("Extinguisher", 1024);
     public static final int EARTH_GEM_DURABILITY = MoreCreepsConfig.itemDurability("EarthGem", 32);
@@ -70,11 +70,50 @@ public final class ItemsConfig {
             "Minimum ticks between two Gun shots of one player. The Gun also fires only once per right click.");
     public static final int MEDICINE_COOLDOWN_TICKS = MoreCreepsConfig.integer(CATEGORY, "MedicineCooldownTicks", 20, 0, 1200,
             "Minimum ticks between two doses of Medicine. 1.2.5 default: 20.");
+    public static final boolean RAYS_AIM_AT_CROSSHAIR = MoreCreepsConfig.bool(CATEGORY, "ShotsAimAtCrosshair", true,
+            "Raygun, gun, shrink ray and grow ray shots fired by a player fly straight to the middle of the screen. False: "
+                    + "the 1.2.5 aim (shots leave from below and beside the eyes parallel to the view, and shrink bolts spread "
+                    + "and drop).");
+    public static final boolean PLAYER_SHOT_SPREAD = MoreCreepsConfig.bool(CATEGORY, "PlayerShotSpread", false,
+            "Raygun, gun, shrink ray and grow ray shots fired by a player get a small random spread (the 1.2.5 shrink ray "
+                    + "wobble, doubled while moving). Off: they fly straight.");
+    public static final boolean PROJECTILES_PASS_PLANTS = MoreCreepsConfig.bool(CATEGORY, "ProjectilesPassThroughPlants", true,
+            "Bullets, rays and shrink/grow bolts fly through blocks without a hitbox (tall grass, flowers, torches...). "
+                    + "False stops them there, as in 1.2.5.");
+    public static final boolean GROW_RAY_GROWS_FALLING_STARS = MoreCreepsConfig.bool(CATEGORY, "GrowRayGrowsFallingStars", true,
+            "The grow ray makes landed LegendGear falling stars bigger and restarts their fade timer; a star grown to "
+                    + "FallingStarBonusSize gives FallingStarBonusItems pieces when you walk into it.");
+    public static final boolean FALLING_STAR_GROWTH_STARMETAL = MoreCreepsConfig.bool(CATEGORY, "FallingStarGrowthStarmetal", true,
+            "The grow ray also grows falling stars turned into Starmetal, and their bonus gives extra Starmetal. Off: Starmetal "
+                    + "stars cannot be grown.");
+    public static final float FALLING_STAR_MAX_GROWTH = MoreCreepsConfig.floating(CATEGORY, "FallingStarMaxGrowth", 2.0F, 1.0F, 10.0F,
+            "Largest size (1 = normal) the grow ray takes a falling star to.");
+    public static final float FALLING_STAR_BONUS_SIZE = MoreCreepsConfig.floating(CATEGORY, "FallingStarBonusSize", 1.5F, 1.0F, 10.0F,
+            "Size (1 = normal) from which a grown falling star gives FallingStarBonusItems pieces instead of one.");
+    public static final int FALLING_STAR_BONUS_ITEMS = MoreCreepsConfig.integer(CATEGORY, "FallingStarBonusItems", 2, 1, 64,
+            "Pieces a falling star grown to FallingStarBonusSize gives when you walk into it.");
+    public static final float FALLING_STAR_GROW_STEP = MoreCreepsConfig.floating(CATEGORY, "FallingStarGrowStep", 0.25F, 0.01F, 10.0F,
+            "How much each grow ray hit adds to a falling star's size (1 = normal size).");
+    public static final boolean RAYS_AFFECT_ALL_MOBS = MoreCreepsConfig.bool(CATEGORY, "RaysAffectAllMobs", true,
+            "Shrink and grow rays resize every mob (vanilla and other mods included; not players or bosses), not only the More Creeps creatures 1.2.5 allowed.");
+    public static final boolean RAY_ALL_MOBS_SHRINK_KILLS = MoreCreepsConfig.bool(CATEGORY, "RayAllMobsShrinkKills", false,
+            "With RaysAffectAllMobs: shooting a mob that is already at RayAllMobsMinSize with the shrink ray kills it, as it does "
+                    + "More Creeps creatures. Off: it just stays at the smallest size.");
+    public static final float RAY_ALL_MOBS_MIN_SIZE = MoreCreepsConfig.floating(CATEGORY, "RayAllMobsMinSize", 0.3F, 0.05F, 1.0F,
+            "With RaysAffectAllMobs: the smallest size (1 = normal) the shrink ray takes other mobs to.");
+    public static final float RAY_ALL_MOBS_MAX_SIZE = MoreCreepsConfig.floating(CATEGORY, "RayAllMobsMaxSize", 3.0F, 1.0F, 10.0F,
+            "With RaysAffectAllMobs: the largest size (1 = normal) the grow ray takes other mobs to.");
+    public static final float RAY_ALL_MOBS_STEP = MoreCreepsConfig.floating(CATEGORY, "RayAllMobsStep", 0.2F, 0.01F, 5.0F,
+            "With RaysAffectAllMobs: how much each shrink or grow ray hit changes another mob's size (1 = normal size).");
     public static final boolean SHRINK_RAY_SCREEN_SHAKE = MoreCreepsConfig.bool(CATEGORY, "RayScreenShake", true,
-            "Shakes the view of a player while their shrink or grow ray bolt is in flight, as in 1.2.5.");
+            "Gently shakes the camera of a player while their shrink or grow ray bolt is in flight, like 1.2.5 (camera only; 1.2.5 moved the player).");
     public static final boolean EXTINGUISHER_EXTRAS = MoreCreepsConfig.bool(CATEGORY, "ExtinguisherExtras", false,
             "Enables the 1.12.2 revival's extinguisher extras: jetpack lift, lava to obsidian or stone, water to ice and damage to fire-immune creatures. 1.2.5 default: false.");
 
     private ItemsConfig() {
+    }
+
+    /** Loads this class, which reads (and registers) all of its options; called before the module saves the config. */
+    public static void load() {
     }
 }

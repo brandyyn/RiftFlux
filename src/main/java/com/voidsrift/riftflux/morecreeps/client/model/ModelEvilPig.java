@@ -2,6 +2,7 @@ package com.voidsrift.riftflux.morecreeps.client.model;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import com.voidsrift.riftflux.morecreeps.entity.EntityEvilPig;
 import net.minecraft.client.model.ModelBase;
 import net.minecraft.client.model.ModelRenderer;
 import net.minecraft.entity.Entity;
@@ -96,16 +97,14 @@ public class ModelEvilPig extends ModelBase {
         headEvilpig5.rotateAngleX = -(f4 / 50.29578F);
         headEvilpig5.rotateAngleY = f3 / 50.29578F;
 
-        // 1.2.5 popped the heads forward one after another (3 pixels, in order 0..5) whenever a shared per-frame
-        // Random hit 1 in 50, and reset the others to their box offsets instead of their rest depth, which left
-        // the heads floating off the body. Here each pig cycles its heads on its own clock at the same average
-        // rate (50 frames, about 17 ticks), with the other heads at rest.
-        int pop = CreepsModelAnim.step(f2, 17.0F, entity.getEntityId()) % 6;
-        headEvilpig.rotationPointZ = HEAD_REST_Z - (pop == 0 ? 3.0F : 0.0F);
-        headEvilpig1.rotationPointZ = HEAD_REST_Z - (pop == 1 ? 3.0F : 0.0F);
-        headEvilpig2.rotationPointZ = HEAD_REST_Z - (pop == 2 ? 3.0F : 0.0F);
-        headEvilpig3.rotationPointZ = HEAD_REST_Z - (pop == 3 ? 3.0F : 0.0F);
-        headEvilpig4.rotationPointZ = HEAD_REST_Z - (pop == 4 ? 3.0F : 0.0F);
-        headEvilpig5.rotationPointZ = HEAD_REST_Z - (pop == 5 ? 3.0F : 0.0F);
+        // The pushed head slides forward and back (EntityEvilPig#getHeadPush); every head stays on the body.
+        EntityEvilPig pig = entity instanceof EntityEvilPig ? (EntityEvilPig) entity : null;
+        float partialTicks = f2 - entity.ticksExisted;
+        headEvilpig.rotationPointZ = HEAD_REST_Z - (pig == null ? 0.0F : pig.getHeadPush(0, partialTicks));
+        headEvilpig1.rotationPointZ = HEAD_REST_Z - (pig == null ? 0.0F : pig.getHeadPush(1, partialTicks));
+        headEvilpig2.rotationPointZ = HEAD_REST_Z - (pig == null ? 0.0F : pig.getHeadPush(2, partialTicks));
+        headEvilpig3.rotationPointZ = HEAD_REST_Z - (pig == null ? 0.0F : pig.getHeadPush(3, partialTicks));
+        headEvilpig4.rotationPointZ = HEAD_REST_Z - (pig == null ? 0.0F : pig.getHeadPush(4, partialTicks));
+        headEvilpig5.rotationPointZ = HEAD_REST_Z - (pig == null ? 0.0F : pig.getHeadPush(5, partialTicks));
     }
 }

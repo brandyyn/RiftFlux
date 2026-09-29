@@ -161,6 +161,7 @@ public class riftflux {
         EarthworksContent.preInit(event);
         FerretsContent.preInit(event);
         com.voidsrift.riftflux.morecreeps.MoreCreepsContent.preInit(event);
+        com.voidsrift.riftflux.aquaticabyss.AquaticAbyssContent.preInit();
         TerraArtsGoblinTinkererContent.preInit();
         HotSpringsContent.preInit(event);
         WheatfieldContent.preInit(event);
@@ -297,6 +298,8 @@ public class riftflux {
         EarthworksContent.init();
         FerretsContent.init(event);
         com.voidsrift.riftflux.morecreeps.MoreCreepsContent.init(event);
+        com.voidsrift.riftflux.aquaticabyss.AquaticAbyssContent.init();
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.register(new com.voidsrift.riftflux.entity.EntityScale.Events());
         TerraArtsGoblinTinkererContent.init();
         LushTreeCavesContent.init();
         HotSpringsContent.init(event);
@@ -325,6 +328,7 @@ public class riftflux {
 
     @EventHandler
     public void postInit(FMLPostInitializationEvent event) {
+        com.voidsrift.riftflux.mobsizes.MobSizes.postInit();
         if (ModConfig.enableBetterStorageModule) {
             net.mcft.copy.betterstorage.BetterStorage.postInit(event);
         }

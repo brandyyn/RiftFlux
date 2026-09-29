@@ -77,8 +77,13 @@ public class WorldGenCastle extends SlicedStructure {
             return false;
         }
         // Biome lookups of chunks that do not exist yet come from the biome generator, so this never loads chunks.
-        return WorldGenStructures.Rules.CASTLE.isBiomeAllowed(
-                world.getBiomeGenForCoords(out[0] + structure.sizeX / 2, out[1] + structure.sizeZ / 2));
+        BiomeGenBase biome = world.getBiomeGenForCoords(out[0] + structure.sizeX / 2, out[1] + structure.sizeZ / 2);
+        if (!WorldGenStructures.Rules.CASTLE.isBiomeAllowed(biome)) {
+            return false;
+        }
+        // Castles mostly stand in the preferred biomes (Extreme Hills by default).
+        return WorldGenStructures.Rules.CASTLE_PREFERRED.isBiomeAllowed(biome)
+                || rand.nextFloat() < MoreCreepsConfig.castleOtherBiomeChance;
     }
 
     @Override
@@ -138,7 +143,9 @@ public class WorldGenCastle extends SlicedStructure {
 
     @Override
     protected void onPlanCreated(World world, Plan plan) {
-        WorldGenStructures.notifyPlayers(world, plan.originX, plan.originY, plan.originZ, new MessagePlayBattleCastleSound());
+        if (LootConfig.CASTLE_VOICE_LINE) {
+            WorldGenStructures.notifyPlayers(world, plan.originX, plan.originY, plan.originZ, new MessagePlayBattleCastleSound());
+        }
     }
 
     @Override

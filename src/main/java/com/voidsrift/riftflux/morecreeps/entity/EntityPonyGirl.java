@@ -30,7 +30,8 @@ public class EntityPonyGirl extends EntityCreepBase {
     public EntityPonyGirl(World world) {
         super(world);
 
-        setSize(0.6F, 0.6F);
+        // 1.2.5 used a 0.6 x 0.6 box; the model (27 px tall, drawn at 0.75 x 0.8) stands 1.35 blocks high.
+        setSize(0.6F, 1.35F);
 
         setModelSize(0.75F);
 

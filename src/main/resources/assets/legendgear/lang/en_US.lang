@@ -225,6 +225,7 @@ item.starglass_sword.name=Starglass Sword
 
 tooltip.legendgear.phoenix_feather.revive=Carry in inventory to revive once on death.
 tooltip.legendgear.phoenix_feather.consume=Consumes one feather and grants brief protection.
+tooltip.legendgear.bomb_bag=Right click to store bombs and throw bombs
 
 tile.starry_sand.name=Starry Sand
 tile.red_starry_sand.name=Red Starry Sand

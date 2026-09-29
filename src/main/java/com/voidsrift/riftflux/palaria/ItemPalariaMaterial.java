@@ -18,7 +18,7 @@ public class ItemPalariaMaterial extends Item {
     @Override
     public void addInformation(ItemStack stack, EntityPlayer player, List list, boolean advanced) {
         if ("item.creeptile_eye".equals(this.getUnlocalizedName(stack))) {
-            list.add(EnumChatFormatting.GRAY + "Nimatin Snack");
+            list.add(EnumChatFormatting.GRAY + "Monster Snack");
         }
     }
 }

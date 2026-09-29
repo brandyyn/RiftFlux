@@ -11,7 +11,25 @@ import net.minecraftforge.event.entity.player.PlayerEvent;
 
 /** Client input only; damage and weapon selection are checked on the server. */
 public final class BattlegearOffhandAttack {
+    private static final ThreadLocal<Boolean> REPEATED_USE_CLICK = new ThreadLocal<>();
+
     private BattlegearOffhandAttack() {}
+
+    public static void setRepeatedUseClick(boolean repeatedUseClick) {
+        if (repeatedUseClick) {
+            REPEATED_USE_CLICK.set(Boolean.TRUE);
+        } else {
+            REPEATED_USE_CLICK.remove();
+        }
+    }
+
+    public static boolean isRepeatedUseClick() {
+        return Boolean.TRUE.equals(REPEATED_USE_CLICK.get());
+    }
+
+    public static void clearRepeatedUseClick() {
+        REPEATED_USE_CLICK.remove();
+    }
 
     public static boolean tryRightClickAttack(Minecraft minecraft, boolean repeatedUseClick) {
         EntityClientPlayerMP player = minecraft.thePlayer;

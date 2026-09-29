@@ -396,8 +396,6 @@ public class ForgeEventHooksHandler {
         } else if (item == LegendGear.bombItem) {
             this.addTooltip(event, "Right-click to throw a bomb.");
             this.addTooltip(event, "Right-click a grounded bomb to hold it overhead, then right-click to throw it again.");
-        } else if (item == LegendGear.bombBag) {
-            this.addTooltip(event, "Right-click to throw one stored bomb.");
         } else if (item == LegendGear.rockCandy) {
             this.addTooltip(event, this.getRockCandyTooltip(stack.getItemDamage()));
         } else if (item == LegendGear.itemHookshot) {

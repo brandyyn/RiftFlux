@@ -12,6 +12,7 @@ public class ItemShrinkRay extends CreepsItem {
         super("shrink_ray", "shrinkray");
         setMaxStackSize(1);
         setMaxDamage(ItemsConfig.SHRINK_RAY_DURABILITY);
+        setFull3D();
     }
 
     @Override

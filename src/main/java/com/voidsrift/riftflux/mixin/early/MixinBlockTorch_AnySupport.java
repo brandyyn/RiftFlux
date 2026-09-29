@@ -150,6 +150,6 @@ public abstract class MixinBlockTorch_AnySupport {
             return false;
         }
         Block block = world.getBlock(x, y, z);
-        return block != null && block != Blocks.air;
+        return block != null && block != Blocks.air && !(block instanceof BlockTorch);
     }
 }

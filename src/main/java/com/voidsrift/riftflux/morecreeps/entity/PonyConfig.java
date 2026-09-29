@@ -31,4 +31,8 @@ public final class PonyConfig {
 
     private PonyConfig() {
     }
+
+    /** Loads this class, which reads (and registers) all of its options; called before the module saves the config. */
+    public static void load() {
+    }
 }

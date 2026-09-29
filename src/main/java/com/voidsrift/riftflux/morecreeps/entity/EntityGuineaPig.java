@@ -201,7 +201,7 @@ public class EntityGuineaPig extends EntityCreepBaseOwnable implements IEntityCa
             Item item = itemStack.getItem();
 
             if (isTamed() && isPlayerOwner(player)) {
-                if (item == Items.diamond) {
+                if (item == Items.diamond && PetsConfig.GUINEA_PIG_HOTEL) {
                     if (!worldObj.isRemote) {
                         if (isRiding()) {
                             player.addChatMessage(new ChatComponentTranslation("entity.morecreeps.guinea_pig.hotel.down"));

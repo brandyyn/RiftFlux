@@ -211,6 +211,19 @@ public class RFEarlyMixins implements IFMLLoadingPlugin, IEarlyMixinLoader {
         // when EnableBookPiles is true.  The hooks perform their runtime
         // config check after ModConfig has been initialized.
         mixins.add("early.MixinItem_BookPilePlacement");
+        if (cpw.mods.fml.relauncher.FMLLaunchHandler.side() == cpw.mods.fml.relauncher.Side.CLIENT) {
+            mixins.add("early.MixinEntityRenderer_FloatingBookPilePick");
+        }
+        mixins.add("early.MixinEntityLivingBase_CreepsScale");
+        mixins.add("early.MixinEntityWaterMob_Breath");
+        if (com.voidsrift.riftflux.pigs.PigsConfig.enableModule) {
+            mixins.add("early.MixinEntityPig_Pet");
+            if (cpw.mods.fml.relauncher.FMLLaunchHandler.side() == cpw.mods.fml.relauncher.Side.CLIENT) {
+                mixins.add("early.MixinRendererLivingEntity_PigHelmet");
+                mixins.add("early.MixinModelQuadruped_PigSitting");
+            }
+        }
+        mixins.add("early.MixinEntity_CreepsScaleSize");
         if (ModConfig.enableGravestoneModule) {
             mixins.add("early.MixinBlockSnow_NoGravestoneSnow");
             mixins.add("early.MixinSlotCrafting_GravestoneChisel");
@@ -224,7 +237,8 @@ public class RFEarlyMixins implements IFMLLoadingPlugin, IEarlyMixinLoader {
         }
         if (ModConfig.allowSugarcaneInWater
                 || ModConfig.fixGeoStrataCrystalSpikeWaterlogging
-                || ModConfig.enableGravestoneModule && ModConfig.waterlogGravestones) {
+                || ModConfig.enableGravestoneModule && ModConfig.waterlogGravestones
+                || ModConfig.enableHeartCrystalModule && ModConfig.waterlogHeartCrystals) {
             mixins.add("early.MixinBlock_LiquidloggedCollision");
             mixins.add("early.MixinRenderBlockFluid_LiquidloggedSides");
             mixins.add("early.MixinBlockFluidClassic_LiquidloggedQuanta");
@@ -239,6 +253,9 @@ public class RFEarlyMixins implements IFMLLoadingPlugin, IEarlyMixinLoader {
             mixins.add("early.MixinEntityRenderer_TerraArtsNightVision");
         }
         if (ModConfig.enableTerraArtsModule) {
+            // Walking accessories add a real collision surface to fluid tops;
+            // this replaces the old post-movement position snap.
+            mixins.add("early.MixinBlock_TerraArtsFluidWalking");
             // Keep Ankh potion effects present and ticking down, but suppress
             // their behaviour while the server-side Ankh latch is active.
             mixins.add("early.MixinPotionEffect_TerraArtsAnkh");
@@ -261,6 +278,14 @@ public class RFEarlyMixins implements IFMLLoadingPlugin, IEarlyMixinLoader {
         if (ModConfig.enableSafeEntityTick) {
             mixins.add("early.MixinEntitySafeTick");
             mixins.add("early.MixinWorldSafeEntityTick");
+        }
+        if (hasClass("rtg.world.gen.ChunkProviderRTG")
+                && hasClass("rtg.config.rtg.ConfigRTG")
+                && hasField("rtg.config.rtg.ConfigRTG", "generateVillages", "Z")
+                && hasField("rtg.config.rtg.ConfigRTG", "generateScatteredFeatures", "Z")
+                && hasMethod("rtg.config.rtg.ConfigRTG", "init", "(Ljava/io/File;)V")) {
+            mixins.add("early.rtg.MixinConfigRTG_DiversityFlags");
+            mixins.add("early.rtg.MixinChunkProviderRTG_DiversityStructures");
         }
         mixins.add("early.MixinFMLProxyPacket_NullDispatcherReject");
         if (ModConfig.reworkVillageGolems) {
@@ -315,6 +340,9 @@ public class RFEarlyMixins implements IFMLLoadingPlugin, IEarlyMixinLoader {
         // mod config has finished loading.
         mixins.add("early.MixinBlockDoublePlant_AnySupport");
         mixins.add("early.MixinBlockBush_AnySupport");
+        mixins.add("early.MixinBlockBushSupportOverrides_AnySupport");
+        mixins.add("early.MixinBlockBushStayOverrides_AnySupport");
+        mixins.add("early.MixinItemSeeds_AnySupport");
         mixins.add("early.MixinBiomeGenBase_WorldGenContext");
         if (ModConfig.enableRiftRoses) {
             mixins.add("early.MixinWorldGenFlowers_RiftRose");
@@ -324,6 +352,9 @@ public class RFEarlyMixins implements IFMLLoadingPlugin, IEarlyMixinLoader {
         }
         mixins.add("early.MixinBlock_PlayerPlacedBushMarker");
         mixins.add("early.MixinItemBlock_PlayerPlacedBushMarker");
+        if (cpw.mods.fml.relauncher.FMLLaunchHandler.side() == cpw.mods.fml.relauncher.Side.CLIENT) {
+            mixins.add("early.MixinItemBlock_AnySupportPrecheck");
+        }
         mixins.add("early.MixinBlockTorch_AnySupport");
         if (ModConfig.deathRespawnDelaySeconds > 0) {
             mixins.add("early.MixinNetHandlerPlayServer_RespawnDelay");
@@ -598,6 +629,15 @@ public class RFEarlyMixins implements IFMLLoadingPlugin, IEarlyMixinLoader {
         if (ModConfig.enablePlaceableGunpowder || ModConfig.enableGlowstoneDust) {
             mixins.add("early.MixinItem_PlaceableDust");
         }
+        if (ModConfig.mushroomsIgnoreLight) {
+            mixins.add("early.MixinBlockMushroom_IgnoreLight");
+        }
+        if (ModConfig.spidersNoFallDamage || ModConfig.slimesNoFallDamage || ModConfig.slimesNoDrown) {
+            mixins.add("early.MixinEntityLivingBase_MobFallAndBreath");
+        }
+        if (ModConfig.slimesSwim) {
+            mixins.add("early.MixinEntitySlime_Swim");
+        }
         if (ModConfig.preventWaterGrassDecay) {
             mixins.add("early.MixinBlockGrass_NoWaterDecay");
         }
@@ -615,6 +655,7 @@ public class RFEarlyMixins implements IFMLLoadingPlugin, IEarlyMixinLoader {
         mixins.add("early.MixinEntityEnderPearl_KeepMount");
         mixins.add("early.MixinCommandTeleport_KeepMount");
         mixins.add("early.MixinNetHandlerPlayServer_TeleportMount");
+        mixins.add("early.MixinEntityLivingBase_DismountingState");
         if (ModConfig.playerOnlyHurtSound) {
             mixins.add("early.MixinEntityLivingBase_CustomPlayerHurtSoundServer");
             if (cpw.mods.fml.relauncher.FMLLaunchHandler.side() == cpw.mods.fml.relauncher.Side.CLIENT) {
@@ -679,7 +720,8 @@ public class RFEarlyMixins implements IFMLLoadingPlugin, IEarlyMixinLoader {
                 mixins.add("early.MixinRenderBlocks_DirectionalCrossedPlants");
             }
             if (ModConfig.allowSugarcaneInWater || ModConfig.fixGeoStrataCrystalSpikeWaterlogging
-                    || ModConfig.enableGravestoneModule && ModConfig.waterlogGravestones) {
+                    || ModConfig.enableGravestoneModule && ModConfig.waterlogGravestones
+                || ModConfig.enableHeartCrystalModule && ModConfig.waterlogHeartCrystals) {
                 mixins.add("early.MixinChunkCache_WaterloggedFluidAccess");
                 if (hasClass(ANGELICA_WORLD_SLICE)) {
                     mixins.add("early.angelica.MixinWorldSlice_WaterloggedFluidAccess");
@@ -691,13 +733,15 @@ public class RFEarlyMixins implements IFMLLoadingPlugin, IEarlyMixinLoader {
                 }
             }
             if (ModConfig.allowSugarcaneInWater
-                    || ModConfig.enableGravestoneModule && ModConfig.waterlogGravestones) {
+                    || ModConfig.enableGravestoneModule && ModConfig.waterlogGravestones
+                || ModConfig.enableHeartCrystalModule && ModConfig.waterlogHeartCrystals) {
                 mixins.add("early.MixinBlock_SugarcaneWaterRenderPass");
                 mixins.add("early.MixinWorldRenderer_SugarcaneWaterRenderPass");
                 mixins.add("early.MixinRenderBlocks_SugarcaneWaterlogging");
             }
             if (ModConfig.allowSugarcaneInWater || ModConfig.fixGeoStrataCrystalSpikeWaterlogging
-                    || ModConfig.enableGravestoneModule && ModConfig.waterlogGravestones) {
+                    || ModConfig.enableGravestoneModule && ModConfig.waterlogGravestones
+                || ModConfig.enableHeartCrystalModule && ModConfig.waterlogHeartCrystals) {
                 mixins.add("early.MixinWorld_SupportedFluidLookup");
             }
             mixins.add("early.MixinRenderBlocks_TorchAllFaces");
@@ -836,6 +880,8 @@ public class RFEarlyMixins implements IFMLLoadingPlugin, IEarlyMixinLoader {
                 }
             }
             mixins.add("early.MixinEntityRenderer_SunriseTint");
+            mixins.add("early.MixinEntityRenderer_CreepsCameraShake");
+            mixins.add("early.MixinRendererLivingEntity_CreepsScale");
             mixins.add("early.MixinEntityRenderer_VoidFogHeight");
             mixins.add("early.MixinWorldClient_VoidParticleHeight");
             if (ModConfig.enableToroHealthModule && ModConfig.toroHealthShowDamageParticles) {
@@ -966,6 +1012,7 @@ public class RFEarlyMixins implements IFMLLoadingPlugin, IEarlyMixinLoader {
                 && battlegearLoaded) {
             mixins.add("early.battlegear.MixinMinecraft_BattlegearNumberKeys");
             mixins.add("early.battlegear.MixinBattlegearClientTick_NumberKeys");
+            mixins.add("early.battlegear.MixinBattlegearClientTick_MenuToggle");
             mixins.add("early.battlegear.MixinBattlegearClientTick_ShieldBash");
             mixins.add("early.battlegear.MixinBattlegearClientTick_OffhandAttack");
         }
@@ -980,6 +1027,7 @@ public class RFEarlyMixins implements IFMLLoadingPlugin, IEarlyMixinLoader {
                 // checked at runtime because early mixin discovery can happen
                 // before RiftFlux reads ModConfig.
                 mixins.add("early.battlegear.MixinMinecraft_BattlegearOffhandAttack");
+                mixins.add("early.battlegear.MixinBattlemodeHookContainerClass_OffhandSwing");
             }
             // Apply the same reduced hurt-immunity window to Battlegear's
             // main-hand and off-hand attacks when both weapon slots are used.
@@ -1012,6 +1060,10 @@ public class RFEarlyMixins implements IFMLLoadingPlugin, IEarlyMixinLoader {
             // the bow. Keep this separate from inventory-arrow support so the
             // normal center/longbow/render-distance settings work even when
             // RiftFlux's inventory-arrow option is disabled.
+            // Capture at the player release boundary too, so custom bows with
+            // their own onPlayerStoppedUsing implementation retain the source.
+            mixins.add("early.MixinEntityPlayer_BowCenteringContext");
+            mixins.add("early.battlegear.MixinWorld_BattlegearBowCentering");
             mixins.add("early.battlegear.MixinItemBow_CenteringContext");
             mixins.add("early.battlegear.MixinBattlegearBow_CenteringContext");
             mixins.add("early.battlegear.MixinBowHookContainerClass2_CenteringContext");
@@ -1263,9 +1315,17 @@ public class RFEarlyMixins implements IFMLLoadingPlugin, IEarlyMixinLoader {
             return false;
         }
         try {
-            ClassLoader loader = RFEarlyMixins.class.getClassLoader();
+            ClassLoader loader = Launch.classLoader != null
+                    ? Launch.classLoader
+                    : RFEarlyMixins.class.getClassLoader();
             String resourceName = className.replace('.', '/') + ".class";
             InputStream stream = loader.getResourceAsStream(resourceName);
+            if (stream == null && loader != RFEarlyMixins.class.getClassLoader()) {
+                ClassLoader fallback = RFEarlyMixins.class.getClassLoader();
+                if (fallback != null) {
+                    stream = fallback.getResourceAsStream(resourceName);
+                }
+            }
             if (stream == null) {
                 return false;
             }
@@ -1293,9 +1353,17 @@ public class RFEarlyMixins implements IFMLLoadingPlugin, IEarlyMixinLoader {
             return false;
         }
         try {
-            ClassLoader loader = RFEarlyMixins.class.getClassLoader();
+            ClassLoader loader = Launch.classLoader != null
+                    ? Launch.classLoader
+                    : RFEarlyMixins.class.getClassLoader();
             String resourceName = className.replace('.', '/') + ".class";
             InputStream stream = loader.getResourceAsStream(resourceName);
+            if (stream == null && loader != RFEarlyMixins.class.getClassLoader()) {
+                ClassLoader fallback = RFEarlyMixins.class.getClassLoader();
+                if (fallback != null) {
+                    stream = fallback.getResourceAsStream(resourceName);
+                }
+            }
             if (stream == null) {
                 return false;
             }

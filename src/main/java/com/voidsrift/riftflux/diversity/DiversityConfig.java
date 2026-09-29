@@ -22,6 +22,7 @@ public final class DiversityConfig {
     public static final String ECONOMY_CATEGORY = "diversity.economy";
 
     public static boolean enableDiversity;
+    public static boolean structuresAvoidWater;
     public static boolean removeVanillaSpawnEgg;
     public static int tickUntilRandomVillagerBecomesChief;
     public static int aztecSpecialDartChance;
@@ -32,11 +33,18 @@ public final class DiversityConfig {
 
     private static final Object2IntLinkedOpenHashMap<String> GENERATION_RATES =
             new Object2IntLinkedOpenHashMap<String>();
+    private static final Object2IntLinkedOpenHashMap<String> GENERATION_RATE_DEFAULTS =
+            new Object2IntLinkedOpenHashMap<String>();
     private static final Map<String, String> BIOME_GROUPS = new LinkedHashMap<String, String>();
+    private static final Map<String, String> BIOME_GROUP_DEFAULTS = new LinkedHashMap<String, String>();
     private static final Map<String, String> BIOME_BLACKLISTS = new LinkedHashMap<String, String>();
+    private static final Map<String, String> BIOME_BLACKLIST_DEFAULTS = new LinkedHashMap<String, String>();
     private static final Object2IntLinkedOpenHashMap<String> BIOME_DEFAULT_WEIGHTS =
             new Object2IntLinkedOpenHashMap<String>();
+    private static final Object2IntLinkedOpenHashMap<String> BIOME_DEFAULT_WEIGHT_DEFAULTS =
+            new Object2IntLinkedOpenHashMap<String>();
     private static final Map<String, String> BIOME_WEIGHT_RULES = new LinkedHashMap<String, String>();
+    private static final Map<String, String> BIOME_WEIGHT_RULE_DEFAULTS = new LinkedHashMap<String, String>();
     private static final IntSet STRUCTURE_DIMENSION_WHITELIST = new IntOpenHashSet();
     private static final IntSet STRUCTURE_DIMENSION_BLACKLIST = new IntOpenHashSet();
     private static boolean allStructureDimensions;
@@ -48,6 +56,9 @@ public final class DiversityConfig {
         GENERATION_RATES.put("MINDISTANCEBETWEENSTRUCTURES", 8);
         GENERATION_RATES.put("MAXDISTANCEBETWEENCAVES", 32);
         GENERATION_RATES.put("MINDISTANCEBETWEENCAVES", 8);
+        for (String key : GENERATION_RATES.keySet()) {
+            GENERATION_RATE_DEFAULTS.put(key, GENERATION_RATES.getInt(key));
+        }
 
         BIOME_GROUPS.put("EGYPTIAN_PYRAMID", "2,17");
         BIOME_GROUPS.put("AZTEC_PYRAMID", "21,22");
@@ -72,10 +83,17 @@ public final class DiversityConfig {
             // Diversity structures/caves should not land in ocean biomes by
             // default. Shroom caves generate around Y=42, below sea level, so
             // keep them eligible for ocean biomes unless user blacklists them.
-            BIOME_BLACKLISTS.put(key, "SHROOM_CAVE".equals(key) ? "" : "type:OCEAN");
+            String blacklist = "SHROOM_CAVE".equals(key) ? "" : "type:OCEAN";
+            BIOME_GROUP_DEFAULTS.put(key, BIOME_GROUPS.get(key));
+            BIOME_BLACKLIST_DEFAULTS.put(key, blacklist);
+            BIOME_DEFAULT_WEIGHT_DEFAULTS.put(key, 10);
+            BIOME_WEIGHT_RULE_DEFAULTS.put(key, "");
+            BIOME_BLACKLISTS.put(key, blacklist);
             BIOME_DEFAULT_WEIGHTS.put(key, 10);
             BIOME_WEIGHT_RULES.put(key, "");
         }
+        BIOME_DEFAULT_WEIGHT_DEFAULTS.put("SHROOM_CAVE", 1);
+        BIOME_WEIGHT_RULE_DEFAULTS.put("SHROOM_CAVE", "type:JUNGLE=10,type:SWAMP=10");
         BIOME_DEFAULT_WEIGHTS.put("SHROOM_CAVE", 1);
         BIOME_WEIGHT_RULES.put("SHROOM_CAVE", "type:JUNGLE=10,type:SWAMP=10");
     }
@@ -89,6 +107,12 @@ public final class DiversityConfig {
                 CATEGORY,
                 true,
                 "Enables RiftFlux's integrated Diversity module. Requires restart."
+        );
+        structuresAvoidWater = config.getBoolean(
+                "STRUCTURES_AVOID_WATER",
+                CATEGORY,
+                true,
+                "Prevents Diversity surface structures from generating over physical water blocks. Disable to skip the bounded block-surface checks; biome filters remain active. Requires restart."
         );
         syncStructureDimensions(config);
 
@@ -104,19 +128,19 @@ public final class DiversityConfig {
             entry.setValue(config.getString(
                     key,
                     CATEGORY,
-                    entry.getValue(),
+                    BIOME_GROUP_DEFAULTS.get(key),
                     "Biome whitelist for this Diversity structure group. Accepts ALL, biome IDs, id:<id>, name:<name>, and type:<BiomeDictionary type>. Requires restart."
             ));
             BIOME_BLACKLISTS.put(key, config.getString(
                     key + "_BIOME_BLACKLIST",
                     CATEGORY,
-                    BIOME_BLACKLISTS.get(key),
+                    BIOME_BLACKLIST_DEFAULTS.get(key),
                     "Biome blacklist; matching entries override the whitelist. Same selector syntax as the whitelist. Requires restart."
             ));
             BIOME_DEFAULT_WEIGHTS.put(key, config.getInt(
                     key + "_WEIGHT",
                     CATEGORY,
-                    BIOME_DEFAULT_WEIGHTS.getInt(key),
+                    BIOME_DEFAULT_WEIGHT_DEFAULTS.getInt(key),
                     0,
                     1000000,
                     "Base selection weight when this structure is allowed in a biome. Zero disables it."
@@ -124,7 +148,7 @@ public final class DiversityConfig {
             BIOME_WEIGHT_RULES.put(key, config.getString(
                     key + "_BIOME_WEIGHTS",
                     CATEGORY,
-                    BIOME_WEIGHT_RULES.get(key),
+                    BIOME_WEIGHT_RULE_DEFAULTS.get(key),
                     "Comma-separated selector=weight overrides. Highest matching weight wins. Example: type:JUNGLE=10,type:SWAMP=10."
             ));
         }
@@ -222,7 +246,7 @@ public final class DiversityConfig {
     }
 
     private static void syncGenerationRate(Configuration config, String key) {
-        int defaultValue = GENERATION_RATES.getInt(key);
+        int defaultValue = GENERATION_RATE_DEFAULTS.getInt(key);
         GENERATION_RATES.put(key, config.getInt(
                 key,
                 CATEGORY,

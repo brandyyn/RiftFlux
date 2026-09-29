@@ -1,7 +1,8 @@
 package com.voidsrift.riftflux.morecreeps.entity;
 
+import com.voidsrift.riftflux.morecreeps.MoreCreepsConfig;
+import com.voidsrift.riftflux.morecreeps.util.CreepsItemList;
 import com.voidsrift.riftflux.morecreeps.sound.CreepsSounds;
-import net.minecraft.block.Block;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.EnumCreatureType;
 import net.minecraft.entity.ai.EntityAIBase;
@@ -13,8 +14,6 @@ import net.minecraft.entity.ai.EntityAISwimming;
 import net.minecraft.entity.ai.EntityAIWander;
 import net.minecraft.entity.ai.EntityAIWatchClosest;
 import net.minecraft.entity.player.EntityPlayer;
-import net.minecraft.init.Blocks;
-import net.minecraft.item.Item;
 import net.minecraft.world.World;
 
 /**
@@ -22,10 +21,6 @@ import net.minecraft.world.World;
  * charges its attacker and flings it into the air. The kill achievement is granted centrally.
  */
 public class EntityRockMonster extends EntityCreepBase implements IEntityCanChangeSize {
-    private static final Block[] DROPS = {
-            Blocks.cobblestone, Blocks.gravel, Blocks.cobblestone, Blocks.gravel, Blocks.iron_ore, Blocks.mossy_cobblestone
-    };
-
     public EntityRockMonster(World world) {
         super(world);
 
@@ -78,10 +73,10 @@ public class EntityRockMonster extends EntityCreepBase implements IEntityCanChan
     /** 1.2.5: 0-2 (plus looting) of one of cobblestone, gravel, iron ore or mossy cobblestone. */
     @Override
     protected void dropFewItems(boolean recentlyHit, int looting) {
-        Item item = Item.getItemFromBlock(DROPS[rand.nextInt(DROPS.length)]);
+        CreepsItemList.Entry drop = MoreCreepsConfig.rockMonsterDrops.pickWeighted(rand);
         int count = rand.nextInt(3 + looting);
-        if (count > 0) {
-            dropItem(item, count);
+        if (drop != null && count > 0) {
+            entityDropItem(drop.createStack(count), 0.0F);
         }
     }
 

@@ -2,6 +2,8 @@ package com.voidsrift.riftflux.compat.waila;
 
 import cpw.mods.fml.common.Loader;
 import cpw.mods.fml.common.event.FMLInterModComms;
+import cpw.mods.fml.relauncher.FMLLaunchHandler;
+import cpw.mods.fml.relauncher.Side;
 import mcp.mobius.waila.api.IWailaRegistrar;
 import net.nmccoy.legendgear.legacy.blocks.TileEntityJar;
 import com.voidsrift.riftflux.bookpile.BlockBookPile;
@@ -21,6 +23,7 @@ public final class RiftFluxWailaCompat {
     private static final ClayJarWailaProvider CLAY_JAR_PROVIDER = new ClayJarWailaProvider();
     private static final BookPileWailaProvider BOOK_PILE_PROVIDER = new BookPileWailaProvider();
     private static final HeartWailaProvider HEART_PROVIDER = new HeartWailaProvider();
+    private static final EntityPartWailaProvider ENTITY_PART_PROVIDER = new EntityPartWailaProvider();
     private static final TerraMineChestWailaProvider TERRA_MINE_CHEST_PROVIDER = new TerraMineChestWailaProvider();
 
     private RiftFluxWailaCompat() {
@@ -34,11 +37,15 @@ public final class RiftFluxWailaCompat {
     }
 
     public static void callbackRegister(IWailaRegistrar registrar) {
+        registrar.registerOverrideEntityProvider(ENTITY_PART_PROVIDER, com.voidsrift.riftflux.aquaticabyss.entity.EntityBodyPart.class);
         registrar.registerBodyProvider(CLAY_JAR_PROVIDER, TileEntityJar.class);
         registrar.registerNBTProvider(CLAY_JAR_PROVIDER, TileEntityJar.class);
         registrar.registerStackProvider(BOOK_PILE_PROVIDER, BlockBookPile.class);
         registrar.registerStackProvider(HEART_PROVIDER, BlockHeartCrystal.class);
         registrar.registerStackProvider(HEART_PROVIDER, BlockLantern.class);
+        if (FMLLaunchHandler.side() == Side.CLIENT) {
+            registrar.registerStackProvider(new StarryOverlayWailaProvider(), net.minecraft.block.Block.class);
+        }
         registrar.registerStackProvider(TERRA_MINE_CHEST_PROVIDER, BlockTerraMineChest.class);
         registrar.registerNBTProvider(HEART_PROVIDER, TileEntityHeartCrystal.class);
         registrar.registerNBTProvider(HEART_PROVIDER, TileEntityHeartLantern.class);

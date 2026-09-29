@@ -46,17 +46,27 @@ public final class CreepsClientEffects {
         return player == mc.thePlayer && mc.gameSettings.keyBindJump.getIsKeyPressed();
     }
 
-    /** Reports jump key changes of the local player to the server (1.12.2 {@code MoreCreepsAndWeirdos.playerTick}). */
+    public static boolean isSprintKeyDown(EntityPlayer player) {
+        Minecraft mc = Minecraft.getMinecraft();
+        return player == mc.thePlayer && mc.gameSettings.keyBindSprint.getIsKeyPressed();
+    }
+
+    /**
+     * Reports jump and sprint key changes of the local player to the server (1.12.2
+     * {@code MoreCreepsAndWeirdos.playerTick}); vanilla sends no sprint state while riding.
+     */
     public static void updateJumpState(EntityPlayer player) {
         if (player != Minecraft.getMinecraft().thePlayer) {
             return;
         }
 
         boolean jumping = isJumpKeyDown(player);
+        boolean sprinting = isSprintKeyDown(player);
         CreepsPlayerData data = CreepsPlayerData.get(player);
-        if (jumping != data.getJumping()) {
-            CreepsNetwork.CHANNEL.sendToServer(new MessageSetJumping(jumping));
+        if (jumping != data.getJumping() || sprinting != data.getSprinting()) {
+            CreepsNetwork.CHANNEL.sendToServer(new MessageSetJumping(jumping, sprinting));
             data.setJumping(jumping);
+            data.setSprinting(sprinting);
         }
     }
 

@@ -18,7 +18,8 @@ public class FxBubblegum extends CreepsFx {
         particleGravity = -0.15F;
         particleScale *= scale;
         particleMaxAge = rand.nextInt(250) + 50;
-        motionX += rand.nextFloat();
+        // 1.2.5 also added motionX += rand.nextFloat() here, so every bubble drifted east whatever way the
+        // player faced; the caller's heading alone sets the direction now.
     }
 
     @Override

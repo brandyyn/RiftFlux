@@ -229,7 +229,7 @@ public class EntityHorseHead extends EntityCreepBase {
                 player.addChatMessage(new ChatComponentTranslation("entity.morecreeps.horse_head.unmount"));
             }
 
-            return false;
+            return true;
         }
 
         rotationYaw = player.rotationYaw;

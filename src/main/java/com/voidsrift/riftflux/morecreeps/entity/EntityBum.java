@@ -1,11 +1,13 @@
 package com.voidsrift.riftflux.morecreeps.entity;
 
+import com.voidsrift.riftflux.morecreeps.util.CreepsItemList;
 import com.voidsrift.riftflux.morecreeps.CreepsSide;
 import com.voidsrift.riftflux.morecreeps.MoreCreepsAchievements;
 import com.voidsrift.riftflux.morecreeps.MoreCreepsConfig;
 import com.voidsrift.riftflux.morecreeps.item.CreepsItems;
 import com.voidsrift.riftflux.morecreeps.sound.CreepsSounds;
 import net.minecraft.block.Block;
+import net.minecraft.block.BlockFlower;
 import net.minecraft.entity.EnumCreatureType;
 import net.minecraft.entity.ai.EntityAIAttackOnCollide;
 import net.minecraft.entity.ai.EntityAIBreakDoor;
@@ -188,9 +190,10 @@ public class EntityBum extends EntityCreepBase implements IMob, IEntityCanChange
             if (itemStack != null) {
                 Item item = itemStack.getItem();
 
-                if (item == Items.diamond || item == Items.gold_ingot || item == Items.iron_ingot) {
+                CreepsItemList.Entry payment = MoreCreepsConfig.bumPayments.find(itemStack);
+                if (payment != null) {
                     if (!worldObj.isRemote) {
-                        acceptPayment(itemStack, item);
+                        acceptPayment(itemStack, payment.value);
                     }
 
                     // The payment was consumed; returning true lets EntityPlayer clear an emptied stack.
@@ -199,7 +202,9 @@ public class EntityBum extends EntityCreepBase implements IMob, IEntityCanChange
                     if (!worldObj.isRemote) {
                         playSound(CreepsSounds.bumDontWantSound, getSoundVolume(), getSoundPitch());
                     }
-                } else if (item == Item.getItemFromBlock(Blocks.yellow_flower) || item == Item.getItemFromBlock(Blocks.red_flower)) {
+
+                    return true;
+                } else if (isFlower(itemStack)) {
                     if (!worldObj.isRemote) {
                         MoreCreepsAchievements.grant(player, MoreCreepsAchievements.bumFlower);
 
@@ -229,12 +234,20 @@ public class EntityBum extends EntityCreepBase implements IMob, IEntityCanChange
                     }
 
                     return true;
-                } else if (!worldObj.isRemote) {
-                    playSound(CreepsSounds.bumPeeSound, getSoundVolume(), getSoundPitch());
+                } else {
+                    if (!worldObj.isRemote) {
+                        playSound(CreepsSounds.bumPeeSound, getSoundVolume(), getSoundPitch());
+                    }
+
+                    return true;
                 }
             }
-        } else if (!worldObj.isRemote) {
-            playSound(CreepsSounds.bumLeaveMeAloneSound, getSoundVolume(), getSoundPitch());
+        } else {
+            if (!worldObj.isRemote) {
+                playSound(CreepsSounds.bumLeaveMeAloneSound, getSoundVolume(), getSoundPitch());
+            }
+
+            return true;
         }
 
         return super.interact(player);
@@ -258,16 +271,9 @@ public class EntityBum extends EntityCreepBase implements IMob, IEntityCanChange
         }
     }
 
-    private void acceptPayment(ItemStack itemStack, Item item) {
-        int value;
-
-        if (item == Items.iron_ingot) {
-            value = rand.nextInt(2) + 1;
-        } else if (item == Items.gold_ingot) {
-            value = rand.nextInt(5) + 1;
-        } else {
-            value = rand.nextInt(10) + 1;
-        }
+    /** Takes one payment item and gives back 1 to {@code maxGifts} gifts (1.2.5: iron 2, gold 5, diamond 10). */
+    private void acceptPayment(ItemStack itemStack, int maxGifts) {
+        int value = rand.nextInt(maxGifts) + 1;
 
         itemStack.stackSize--;
 
@@ -292,14 +298,32 @@ public class EntityBum extends EntityCreepBase implements IMob, IEntityCanChange
             spawnServerParticles("explode", posX, posY + height * 0.5D, posZ, 10, width, height * 0.5D, width, 0.02D);
 
             for (int k = 0; k < value; k++) {
-                // 1.12.2 used Item.getItemById(rand.nextInt(95)), which picks block ids (air, bedrock, spawners...).
-                // 1.2.5 gifted from the first 95 item ids; those are all vanilla items in 1.7.10.
+                CreepsItemList.Entry configured = MoreCreepsConfig.bumGifts.pickWeighted(rand);
+                if (configured != null) {
+                    entityDropItem(configured.createStack(1), 0.0F);
+                    continue;
+                }
+                // Empty BumGifts: 1.2.5 gifted from the first 95 item ids, all vanilla items in 1.7.10 (1.12.2 used
+                // Item.getItemById(rand.nextInt(95)), which picks block ids such as air, bedrock and spawners).
                 Item gift = Item.getItemById(FIRST_ITEM_ID + rand.nextInt(GIFT_ITEM_RANGE));
                 if (gift != null) {
                     dropItem(gift, 1);
                 }
             }
         }
+    }
+
+    /**
+     * Any flower, modded ones included: blocks built on {@code BlockFlower} and the flowering double plants (sunflower,
+     * lilac, rose bush, peony). 1.2.5 took only dandelions and roses.
+     */
+    private static boolean isFlower(ItemStack stack) {
+        Block block = Block.getBlockFromItem(stack.getItem());
+        if (block instanceof BlockFlower) {
+            return true;
+        }
+        int meta = stack.getItemDamage();
+        return block == Blocks.double_plant && (meta == 0 || meta == 1 || meta == 4 || meta == 5);
     }
 
     private void acceptLava(EntityPlayer player, ItemStack itemStack) {
@@ -389,6 +413,12 @@ public class EntityBum extends EntityCreepBase implements IMob, IEntityCanChange
 
         if (peeing != peeingNow) {
             peeing = peeingNow;
+
+            // The pee sound was only a random idle sound, often heard seconds after the pee began.
+            if (peeing && !worldObj.isRemote) {
+                playSound(CreepsSounds.bumLivingPeeSound, getSoundVolume(), getSoundPitch());
+                livingSoundTime = -getTalkInterval();
+            }
 
             updateMoveSpeed();
         }

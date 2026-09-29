@@ -785,7 +785,17 @@ public class EntityCreepBase extends EntityCreature implements IEntitySyncData, 
      * {@link #dropItemsOnDeath()} from both this class and the ownable subclass, dropping loot twice.
      */
     protected void handleDeathDrops(DamageSource cause) {
-        dropItemsOnDeath();
+        dropDeathItems();
+    }
+
+    /**
+     * The creature's own death drops, unless option category mocreeps.drops replaces them (the configured list is
+     * dropped instead by {@code MoreCreepsEvents.onLivingDrops}).
+     */
+    protected final void dropDeathItems() {
+        if (com.voidsrift.riftflux.morecreeps.MoreCreepsContent.getConfiguredDrops(getClass()) == null) {
+            dropItemsOnDeath();
+        }
     }
 
     protected void dropItemsOnDeath() {

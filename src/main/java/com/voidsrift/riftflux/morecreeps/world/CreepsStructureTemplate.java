@@ -661,7 +661,10 @@ public final class CreepsStructureTemplate {
                     outPotential.setTag("Properties", new NBTTagCompound());
                     outPotentials.appendTag(outPotential);
                 }
-                if (outPotentials.tagCount() > 0) {
+                // Only a spawner that really mixes mob types needs SpawnPotentials. With it, the vanilla spawner
+                // renderer builds its preview mob by loading it from NBT without a world, which other mods' entity
+                // data hooks (Ars Magica 2) crash on every frame, flooding the log; EntityId alone spawns the same mob.
+                if (hasSeveralTypes(outPotentials)) {
                     out.setTag("SpawnPotentials", outPotentials);
                 }
             }
@@ -670,6 +673,15 @@ public final class CreepsStructureTemplate {
 
         warnOnce("te:" + id, "Structure {} has unsupported tile entity {}; its data is skipped", name, id);
         return null;
+    }
+
+    private static boolean hasSeveralTypes(NBTTagList potentials) {
+        for (int i = 1; i < potentials.tagCount(); i++) {
+            if (!potentials.getCompoundTagAt(i).getString("Type").equals(potentials.getCompoundTagAt(0).getString("Type"))) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static void copyShort(NBTTagCompound source, NBTTagCompound out, String key) {

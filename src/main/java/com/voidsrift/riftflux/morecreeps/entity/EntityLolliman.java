@@ -302,7 +302,12 @@ public class EntityLolliman extends EntityCreepBase implements IEntityCanChangeS
         playSound(CreepsSounds.lollimanTakeOffSound, 1.0F, (rand.nextFloat() - rand.nextFloat()) * 0.2F + 1.0F);
         spawnTakeOffConfetti();
         if (carrier != null) {
-            MoreCreepsAchievements.grant(carrier, MoreCreepsAchievements.lolliman);
+            if (PetsConfig.LOLLIMAN_TROPHY_EVERY_TIME
+                    && MoreCreepsAchievements.hasAchievement(carrier, MoreCreepsAchievements.lolliman)) {
+                MoreCreepsAchievements.spawnTrophy(carrier);
+            } else {
+                MoreCreepsAchievements.grant(carrier, MoreCreepsAchievements.lolliman);
+            }
         }
 
         baseSpeed = 0.0D;

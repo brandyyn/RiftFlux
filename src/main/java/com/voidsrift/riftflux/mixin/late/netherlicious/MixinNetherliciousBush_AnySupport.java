@@ -40,10 +40,17 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 }, remap = false)
 public abstract class MixinNetherliciousBush_AnySupport {
 
-    @Inject(method = "canBlockStay", at = @At("HEAD"), cancellable = true)
+    // Netherlicious ships vanilla overrides under SRG names; development
+    // dependencies expose MCP names. Match both without remapping mod classes.
+    @Inject(method = {
+            "canBlockStay(Lnet/minecraft/world/World;III)Z",
+            "func_149718_j(Lnet/minecraft/world/World;III)Z"
+    }, at = @At("HEAD"), cancellable = true, remap = false, require = 1)
     private void riftflux$allowStayOnAnySolid(World world, int x, int y, int z,
                                               CallbackInfoReturnable<Boolean> cir) {
-        if (!ModConfig.allowPlantsOnAnyBlock || !RFPlantContext.isPlayerPlaced(world, x, y, z)) {
+        if (!ModConfig.allowPlantsOnAnyBlock
+                || (!RFPlantContext.isPlayerPlaced(world, x, y, z)
+                && !RFPlantContext.isItemBlockPlacementCall())) {
             return;
         }
 

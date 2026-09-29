@@ -1,6 +1,7 @@
 package com.voidsrift.riftflux.morecreeps.world;
 
 import com.voidsrift.riftflux.morecreeps.item.CreepsItems;
+import com.voidsrift.riftflux.morecreeps.util.CreepsLootList;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import net.minecraft.init.Items;
 import net.minecraft.inventory.IInventory;
@@ -18,60 +19,27 @@ import java.util.Random;
  * split over the remaining empty slots, and everything lands in shuffled empty slots.
  */
 public final class CastleLoot {
-    /** {@code chests/castle}. */
-    public static final Table CASTLE = new Table(castlePool(6, 10));
-    public static final Table EARTH_GEM = gemTable(CreepsItems.earthGem, 2);
-    public static final Table FIRE_GEM = gemTable(CreepsItems.fireGem, 3);
-    public static final Table HEALING_GEM = gemTable(CreepsItems.healingGem, 2);
-    public static final Table MINING_GEM = gemTable(CreepsItems.miningGem, 2);
-    public static final Table SKY_GEM = gemTable(CreepsItems.skyGem, 2);
+    /** {@code chests/castle}: the CastleChestLoot rolls. */
+    public static final Table CASTLE = new Table(castlePool());
+    public static final Table EARTH_GEM = gemTable(CreepsItems.earthGem);
+    public static final Table FIRE_GEM = gemTable(CreepsItems.fireGem);
+    public static final Table HEALING_GEM = gemTable(CreepsItems.healingGem);
+    public static final Table MINING_GEM = gemTable(CreepsItems.miningGem);
+    public static final Table SKY_GEM = gemTable(CreepsItems.skyGem);
 
     private CastleLoot() {
     }
 
-    /**
-     * The shared "castle" pool. The plain castle table rolls money 1-6 and goo donuts at weight 10; the gem tables
-     * roll money 1-5 and goo donuts at weight 8.
-     */
-    private static Pool castlePool(int moneyMax, int gooDonutWeight) {
-        return new Pool(4, 8,
-                new Entry(CreepsItems.money, 25, 1, moneyMax),
-                new Entry(Items.arrow, 20, 1, 3),
-                new Entry(Items.wheat, 15, 1, 3),
-                new Entry(CreepsItems.blorpCola, 12, 1, 2),
-                new Entry(CreepsItems.evilEgg, 12, 1, 3),
-                new Entry(Items.cookie, 12, 1, 3),
-                new Entry(Items.reeds, 12, 1, 3),
-                new Entry(CreepsItems.bandaid, 8, 1, 2),
-                new Entry(CreepsItems.lolly, 8, 1, 1),
-                new Entry(Items.golden_boots, 2, 1, 1),
-                new Entry(Items.golden_helmet, 2, 1, 1),
-                new Entry(Items.milk_bucket, 1, 1, 1),
-                new Entry(Items.bucket, 1, 1, 1),
-                new Entry(Items.iron_shovel, 1, 1, 1),
-                new Entry(Items.iron_pickaxe, 1, 1, 1),
-                new Entry(Items.iron_axe, 1, 1, 1),
-                new Entry(Items.wooden_axe, 2, 1, 1),
-                new Entry(Items.bow, 2, 1, 1),
-                new Entry(CreepsItems.gooDonut, gooDonutWeight, 1, 1));
+    /** The shared castle pool (option CastleChestLoot). */
+    private static Pool castlePool() {
+        return new Pool(LootConfig.CASTLE_CHEST_ROLLS_MIN, LootConfig.CASTLE_CHEST_ROLLS_MAX, LootConfig.CASTLE_CHEST);
     }
 
-    /** {@code chests/castle_<gem>_gem}: the gem, 2-6 special rolls, then the castle pool. */
-    private static Table gemTable(Item gem, int emeraldMax) {
-        Pool gemPool = new Pool(1, 1, new Entry(gem, 1, 1, 1));
-        Pool special = new Pool(2, 6,
-                new Entry(CreepsItems.horseHeadGem, 4, 1, 1),
-                new Entry(CreepsItems.shrinkRay, 5, 1, 1),
-                new Entry(CreepsItems.frisbee, 8, 1, 1),
-                new Entry(Items.apple, 10, 2, 2),
-                new Entry(Items.sign, 10, 2, 2),
-                new Entry(Items.leather, 10, 2, 2),
-                new Entry(Items.diamond_helmet, 2, 1, 1),
-                new Entry(Items.diamond, 5, 1, 1),
-                new Entry(Items.emerald, 8, 1, emeraldMax),
-                new Entry(Items.cake, 4, 1, 1),
-                new Entry(Items.paper, 10, 1, 5));
-        return new Table(gemPool, special, castlePool(5, 8));
+    /** {@code chests/castle_<gem>_gem}: the gem, the CastleGemChestLoot rolls, then the castle pool. */
+    private static Table gemTable(Item gem) {
+        return new Table(new FixedItem(gem),
+                new Pool(LootConfig.CASTLE_GEM_CHEST_ROLLS_MIN, LootConfig.CASTLE_GEM_CHEST_ROLLS_MAX, LootConfig.CASTLE_GEM_CHEST),
+                castlePool());
     }
 
     /** 1.12.2 {@code MathHelper.getInt(rand, min, max)}. */
@@ -79,17 +47,36 @@ public final class CastleLoot {
         return min >= max ? min : rand.nextInt(max - min + 1) + min;
     }
 
-    public static final class Table {
-        private final Pool[] pools;
+    /** A part of a loot table that adds stacks. */
+    interface Loot {
+        void generateLoot(List<ItemStack> stacks, Random rand);
+    }
 
-        Table(Pool... pools) {
+    /** A single fixed item (the gem of a gem chest). */
+    static final class FixedItem implements Loot {
+        private final Item item;
+
+        FixedItem(Item item) {
+            this.item = item;
+        }
+
+        @Override
+        public void generateLoot(List<ItemStack> stacks, Random rand) {
+            stacks.add(new ItemStack(item, 1));
+        }
+    }
+
+    public static final class Table {
+        private final Loot[] pools;
+
+        Table(Loot... pools) {
             this.pools = pools;
         }
 
         /** 1.12.2 {@code LootTable.fillInventory}. */
         public void fillInventory(IInventory inventory, Random rand) {
             List<ItemStack> stacks = new ArrayList<ItemStack>();
-            for (Pool pool : pools) {
+            for (Loot pool : pools) {
                 pool.generateLoot(stacks, rand);
             }
 
@@ -156,59 +143,29 @@ public final class CastleLoot {
         }
     }
 
-    static final class Pool {
+    /** Rolls weighted entries of a configured {@link CreepsLootList} min..max times. */
+    static final class Pool implements Loot {
         private final int minRolls;
         private final int maxRolls;
-        private final Entry[] entries;
-        private final int totalWeight;
+        private final CreepsLootList entries;
 
-        Pool(int minRolls, int maxRolls, Entry... entries) {
+        Pool(int minRolls, int maxRolls, CreepsLootList entries) {
             this.minRolls = minRolls;
             this.maxRolls = maxRolls;
             this.entries = entries;
-            int total = 0;
-            for (Entry entry : entries) {
-                total += entry.weight;
-            }
-            this.totalWeight = total;
         }
 
-        void generateLoot(List<ItemStack> stacks, Random rand) {
+        @Override
+        public void generateLoot(List<ItemStack> stacks, Random rand) {
+            if (entries.isEmpty()) {
+                return;
+            }
             int rolls = randomInt(rand, minRolls, maxRolls);
             for (int roll = 0; roll < rolls; roll++) {
-                int pick = rand.nextInt(totalWeight);
-                for (Entry entry : entries) {
-                    pick -= entry.weight;
-                    if (pick < 0) {
-                        entry.addLoot(stacks, rand);
-                        break;
-                    }
+                CreepsLootList.Entry entry = entries.pickWeighted(rand, 0.0D);
+                if (entry != null) {
+                    stacks.add(entry.roll(rand));
                 }
-            }
-        }
-    }
-
-    static final class Entry {
-        private final Item item;
-        private final int weight;
-        private final int minCount;
-        private final int maxCount;
-
-        Entry(Item item, int weight, int minCount, int maxCount) {
-            this.item = item;
-            this.weight = weight;
-            this.minCount = minCount;
-            this.maxCount = maxCount;
-        }
-
-        /** 1.12.2 {@code LootEntryItem.addLoot} with {@code set_count}: oversized stacks are split by max size. */
-        void addLoot(List<ItemStack> stacks, Random rand) {
-            int count = randomInt(rand, minCount, maxCount);
-            int maxStack = item.getItemStackLimit();
-            while (count > 0) {
-                int size = Math.min(count, maxStack);
-                stacks.add(new ItemStack(item, size));
-                count -= size;
             }
         }
     }

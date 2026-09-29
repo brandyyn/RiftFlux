@@ -25,7 +25,6 @@ import tk.nukeduck.hearts.registry.HeartsBlocks;
 
 public class WorldGeneratorHearts
 implements IWorldGenerator {
-    private static final int MAX_FLOOR_SEARCH_DEPTH = 8;
     private static final int SAFE_CHUNK_BORDER = 1;
     private static final int SAFE_CHUNK_WIDTH = 14;
 
@@ -40,66 +39,45 @@ implements IWorldGenerator {
         if (HeartCrystal.config == null) {
             return;
         }
-        int genCount = Math.max(0, HeartCrystal.config.getGenCount());
+        int chunkRarity = Math.max(0, HeartCrystal.config.getGenChunkRarity());
         int maxHeight = Math.min(world.getActualHeight(), Math.max(2, HeartCrystal.config.getGenHeight()));
-        if (genCount == 0 || maxHeight <= 1) {
+        if (chunkRarity == 0 || maxHeight <= 1 || random.nextInt(chunkRarity) != 0) {
             return;
         }
 
-        for (int i = 0; i < genCount; ++i) {
-            if (random.nextBoolean()) {
-                continue;
-            }
+        int x = chunkX + SAFE_CHUNK_BORDER + random.nextInt(SAFE_CHUNK_WIDTH);
+        int z = chunkZ + SAFE_CHUNK_BORDER + random.nextInt(SAFE_CHUNK_WIDTH);
+        int y = 1 + random.nextInt(maxHeight - 1);
 
-            int x = chunkX + SAFE_CHUNK_BORDER + random.nextInt(SAFE_CHUNK_WIDTH);
-            int z = chunkZ + SAFE_CHUNK_BORDER + random.nextInt(SAFE_CHUNK_WIDTH);
-            int y = 1 + random.nextInt(maxHeight - 1);
+        int candidateY = this.findCrystalFloor(world, x, y, z);
+        if (candidateY < 1) {
+            return;
+        }
 
-            int candidateY = this.findCrystalFloor(world, x, y, z);
-            if (candidateY < 1) {
-                continue;
-            }
+        Block ground = world.getBlock(x, candidateY - 1, z);
+        // Plant materials such as flowers and saplings are non-solid, so crystals never sit on foliage; leaves stay valid.
+        if (!ground.getMaterial().isSolid()) {
+            return;
+        }
 
-            Block target = world.getBlock(x, candidateY, z);
-            if (!target.isReplaceable((IBlockAccess)world, x, candidateY, z)) {
-                continue;
-            }
-
-            Block ground = world.getBlock(x, candidateY - 1, z);
-            if (ground.getMaterial() != Material.rock) {
-                continue;
-            }
-
-            world.setBlock(x, candidateY, z, (Block)HeartsBlocks.crystal, 0, 2);
-            TileEntity tileEntity = world.getTileEntity(x, candidateY, z);
-            if (tileEntity instanceof TileEntityHeartCrystal) {
-                TileEntityHeartCrystal crystal = (TileEntityHeartCrystal) tileEntity;
-                crystal.setNaturallyGenerated(true);
-                crystal.setHeartColor(HeartCrystal.config.getGeneratedHeartColor(random));
-                tileEntity.markDirty();
-            }
+        world.setBlock(x, candidateY, z, (Block)HeartsBlocks.crystal, 0, 2);
+        TileEntity tileEntity = world.getTileEntity(x, candidateY, z);
+        if (tileEntity instanceof TileEntityHeartCrystal) {
+            TileEntityHeartCrystal crystal = (TileEntityHeartCrystal) tileEntity;
+            crystal.setNaturallyGenerated(true);
+            crystal.setHeartColor(HeartCrystal.config.getGeneratedHeartColor(random));
+            tileEntity.markDirty();
         }
     }
 
     private int findCrystalFloor(World world, int x, int startY, int z) {
-        int y = startY;
-        int depth = 0;
-
-        while (y > 1 && depth < MAX_FLOOR_SEARCH_DEPTH) {
-            Block current = world.getBlock(x, y, z);
-            if (!current.isReplaceable((IBlockAccess)world, x, y, z)) {
-                return -1;
-            }
-
-            Block ground = world.getBlock(x, y - 1, z);
-            if (!ground.isReplaceable((IBlockAccess)world, x, y - 1, z)) {
+        // Scan down the column to the first open floor so attempts starting inside solid stone still reach caves below.
+        for (int y = startY; y > 1; --y) {
+            if (world.getBlock(x, y, z).isReplaceable((IBlockAccess)world, x, y, z)
+                    && !world.getBlock(x, y - 1, z).isReplaceable((IBlockAccess)world, x, y - 1, z)) {
                 return y;
             }
-
-            --y;
-            ++depth;
         }
-
         return -1;
     }
 }

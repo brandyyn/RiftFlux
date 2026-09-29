@@ -10,6 +10,7 @@ import net.minecraft.init.Blocks;
 import net.minecraft.world.IBlockAccess;
 import net.minecraftforge.fluids.Fluid;
 import net.minecraftforge.fluids.FluidRegistry;
+import tk.nukeduck.hearts.block.BlockHeartCrystal;
 
 public final class RiftFluxFluidloggedLookup {
     private static final int GEOSTRATA_CRYSTAL_ORIENTATION_MASK = 14;
@@ -83,6 +84,10 @@ public final class RiftFluxFluidloggedLookup {
         if (block instanceof BlockGSGraveStone) {
             return ModConfig.enableGravestoneModule
                     && ModConfig.waterlogGravestones;
+        }
+        if (block instanceof BlockHeartCrystal) {
+            return ModConfig.enableHeartCrystalModule
+                    && ModConfig.waterlogHeartCrystals;
         }
 
         return ModConfig.fixGeoStrataCrystalSpikeWaterlogging

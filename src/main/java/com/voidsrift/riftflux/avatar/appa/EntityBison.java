@@ -438,13 +438,15 @@ public class EntityBison extends EntityFamiliar {
         if (passenger == null) {
             return;
         }
+        // Seat offsets are for a normal-sized Appa; they follow ray and mob-size scaling.
+        float sizeScale = com.voidsrift.riftflux.entity.EntityScale.get(this);
         if (passenger == this.riddenByEntity) {
             float yawRad = (float) Math.toRadians(this.rotationYaw);
             float sin = MathHelper.sin(yawRad);
             float cos = MathHelper.cos(yawRad);
-            double px = this.posX - (double) (sin * DRIVER_FORWARD_OFFSET);
-            double pz = this.posZ + (double) (cos * DRIVER_FORWARD_OFFSET);
-            double py = this.posY + this.getMountedYOffset() + passenger.getYOffset() + DRIVER_UP_OFFSET;
+            double px = this.posX - (double) (sin * DRIVER_FORWARD_OFFSET * sizeScale);
+            double pz = this.posZ + (double) (cos * DRIVER_FORWARD_OFFSET * sizeScale);
+            double py = this.posY + this.getMountedYOffset() + passenger.getYOffset() + DRIVER_UP_OFFSET * sizeScale;
             passenger.setPosition(px, py, pz);
             return;
         }
@@ -454,9 +456,9 @@ public class EntityBison extends EntityFamiliar {
         if (passenger.ridingEntity instanceof EntityBisonSeat) {
             EntityBisonSeat seat = (EntityBisonSeat) passenger.ridingEntity;
             float[] offset = getSeatOffset(seat.getSeatIndex());
-            xOffset = offset[0];
-            yOffset = offset[1];
-            zOffset = offset[2];
+            xOffset = offset[0] * sizeScale;
+            yOffset = offset[1] * sizeScale;
+            zOffset = offset[2] * sizeScale;
         }
         // Ferrets are small enough to end up inside Appa's body at the normal
         // mob-seat height. Raise only ferrets by half a block so they remain

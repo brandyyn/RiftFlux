@@ -48,7 +48,6 @@ public final class TAClientTickHandler {
         if (inventory.getLoadout().has(terraWorld.terraArts.Common.Inventory.AccessoryLoadout.HERMES_SPEED)) {
             TAUtils.updateHermesSpeed(player);
         }
-        TAPlayerTickHandler.updateFluidWalking(player, inventory);
         TAPlayerTickHandler.updateSwimming(player, inventory);
         TAPlayerTickHandler.updateIceSkates(player, inventory);
         if (inventory.getLoadout().has(terraWorld.terraArts.Common.Inventory.AccessoryLoadout.HERMES_SPEED)) {

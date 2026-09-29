@@ -54,6 +54,9 @@ public final class PetKnockdown {
         if (!tame && entity instanceof EntityHorse) {
             tame = ((EntityHorse) entity).isTame();
         }
+        if (!tame && entity instanceof com.voidsrift.riftflux.mixinhooks.IPetPig) {
+            tame = ((com.voidsrift.riftflux.mixinhooks.IPetPig) entity).riftflux$isTamed();
+        }
         return tame && hasOwner(owned);
     }
 

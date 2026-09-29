@@ -135,6 +135,21 @@ public final class DucklingContent {
                     new ItemStack(Items.dye, 1, 2));
         }
 
+        // Star candy from the base LegendGear starDust item only (metadata 0) and a sugar cube or More Creeps hard
+        // candy; each recipe is only added when its ingredients are registered (legacy LegendGear, the More Creeps
+        // module). Charged dust, star pieces/stones, and their charged variants must not match.
+        if (net.nmccoy.legendgear.LegendGear2.starDust != null) {
+            ItemStack starDust = new ItemStack(net.nmccoy.legendgear.LegendGear2.starDust, 1, 0);
+            if (net.nmccoy.legendgear.legacy.LegendGear.sugarCube != null) {
+                GameRegistry.addShapelessRecipe(new ItemStack(starCandy, 4),
+                        net.nmccoy.legendgear.legacy.LegendGear.sugarCube, starDust);
+            }
+            if (com.voidsrift.riftflux.morecreeps.item.CreepsItems.hardCandy != null) {
+                GameRegistry.addShapelessRecipe(new ItemStack(starCandy, 4),
+                        com.voidsrift.riftflux.morecreeps.item.CreepsItems.hardCandy, starDust);
+            }
+        }
+
         GameRegistry.addRecipe(new ItemStack(Items.cake),
                 "AAA",
                 "BEB",

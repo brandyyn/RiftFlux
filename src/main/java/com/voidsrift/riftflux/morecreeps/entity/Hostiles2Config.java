@@ -20,6 +20,12 @@ public final class Hostiles2Config {
     public static final boolean salBlackFriday = MoreCreepsConfig.bool(CATEGORY, "SalBlackFriday", false,
             "Sneaky Sal sells at half price on Black Friday, as in the 1.12.2 revival (off in 1.2.5).");
 
+    public static final int salRipOffChance = MoreCreepsConfig.integer(CATEGORY, "SalRipOffChance", 9, 1, 1000,
+            "One in this many RIPOFF SAL attempts succeeds; the rest bring out his rats (1.2.5: 9).");
+    public static final boolean salRipOffFromShop = MoreCreepsConfig.bool(CATEGORY, "SalRipOffFromShop", true,
+            "A successful rip-off takes one of the items currently shown in his shop. False: a random item from the 1.2.5 "
+                    + "rip-off list (bandaid, gems, rays, gun, frisbee, extinguisher).");
+
     public static final boolean rockMonsterAlwaysHostile = MoreCreepsConfig.bool(CATEGORY, "RockMonsterAlwaysHostile", false,
             "Rock Monsters hunt players on sight as in the 1.12.2 revival; off keeps the 1.2.5 peaceful-until-provoked behaviour.");
 
@@ -36,5 +42,9 @@ public final class Hostiles2Config {
             "Growbot Gregg targets and shoots players as in 1.2.5; off limits him to resizable creatures as in the 1.12.2 revival.");
 
     private Hostiles2Config() {
+    }
+
+    /** Loads this class, which reads (and registers) all of its options; called before the module saves the config. */
+    public static void load() {
     }
 }

@@ -31,6 +31,7 @@ public final class MoreCreepsClient {
         CreepsItemInputHandler input = new CreepsItemInputHandler();
         MinecraftForge.EVENT_BUS.register(input);
         FMLCommonHandler.instance().bus().register(input);
+        FMLCommonHandler.instance().bus().register(new CreepsCameraShake());
     }
 
     private static void registerRenderers() {

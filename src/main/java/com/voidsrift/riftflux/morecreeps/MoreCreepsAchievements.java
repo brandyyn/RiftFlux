@@ -200,11 +200,16 @@ public final class MoreCreepsAchievements {
         player.triggerAchievement(achievement);
 
         if (hasAchievement(player, achievement)) {
-            EntityTrophy trophy = new EntityTrophy(player.worldObj);
-            trophy.positionCorrectlyAround(player);
-            trophy.playSound(CreepsSounds.achievementSound, 1.0F, 1.0F);
-            player.worldObj.spawnEntityInWorld(trophy);
+            spawnTrophy(player);
         }
+    }
+
+    /** Spawns the celebration Trophy in front of {@code player} with the achievement sound (server side). */
+    public static void spawnTrophy(EntityPlayer player) {
+        EntityTrophy trophy = new EntityTrophy(player.worldObj);
+        trophy.positionCorrectlyAround(player);
+        trophy.playSound(CreepsSounds.achievementSound, 1.0F, 1.0F);
+        player.worldObj.spawnEntityInWorld(trophy);
     }
 
     /**

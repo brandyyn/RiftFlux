@@ -1,5 +1,6 @@
 package com.voidsrift.riftflux.morecreeps.world;
 
+import com.voidsrift.riftflux.morecreeps.util.CreepsLootList;
 import com.voidsrift.riftflux.morecreeps.MoreCreepsConfig;
 import com.voidsrift.riftflux.morecreeps.entity.EntityBabyMummy;
 import com.voidsrift.riftflux.morecreeps.entity.EntityBlackSoul;
@@ -107,7 +108,9 @@ public class WorldGenPyramid extends SlicedStructure {
 
     @Override
     protected void onPlanCreated(World world, Plan plan) {
-        WorldGenStructures.notifyPlayers(world, plan.originX, plan.originY, plan.originZ, new MessagePlayPyramidDiscoveredSound());
+        if (LootConfig.PYRAMID_VOICE_LINE) {
+            WorldGenStructures.notifyPlayers(world, plan.originX, plan.originY, plan.originZ, new MessagePlayPyramidDiscoveredSound());
+        }
     }
 
     @Override
@@ -242,119 +245,11 @@ public class WorldGenPyramid extends SlicedStructure {
                 ? (TileEntityChest) world.getTileEntity(x + rows - 2, y - 1, z + columns - 2)
                 : null;
 
-        // 1.2.5 left the first slot empty.
+        // 1.2.5 left the first slot empty; every other slot rolls PyramidChestLoot against PyramidChestEmptyWeight.
         for (int i = 1; chest != null && i < chest.getSizeInventory(); i++) {
-            switch (rand.nextInt(50)) {
-                case 0:
-                    chest.setInventorySlotContents(i, new ItemStack(CreepsItems.gooDonut, rand.nextInt(15) + 1));
-
-                    break;
-                case 1:
-                    chest.setInventorySlotContents(i, new ItemStack(CreepsItems.bandaid, rand.nextInt(15) + 1));
-
-                    break;
-                case 2:
-                    chest.setInventorySlotContents(i, new ItemStack(CreepsItems.raygun, 1));
-
-                    break;
-                case 3:
-                    chest.setInventorySlotContents(i, new ItemStack(CreepsItems.money, rand.nextInt(15) + 1));
-
-                    break;
-                case 4:
-                    chest.setInventorySlotContents(i, new ItemStack(CreepsItems.blorpCola, rand.nextInt(10) + 5));
-
-                    break;
-                case 5:
-                    chest.setInventorySlotContents(i, new ItemStack(Items.bread, 1));
-
-                    break;
-                case 6:
-                    chest.setInventorySlotContents(i, new ItemStack(Items.golden_apple, 1));
-
-                    break;
-                case 7:
-                    chest.setInventorySlotContents(i, new ItemStack(Items.gold_ingot, rand.nextInt(3) + 2));
-
-                    break;
-                case 8:
-                    chest.setInventorySlotContents(i, new ItemStack(Items.iron_ingot, rand.nextInt(5) + 2));
-
-                    break;
-                case 9:
-                    chest.setInventorySlotContents(i, new ItemStack(Items.gunpowder, rand.nextInt(4) + 2));
-
-                    break;
-                case 10:
-                    chest.setInventorySlotContents(i, new ItemStack(Items.egg, rand.nextInt(3) + 1));
-
-                    break;
-                case 11:
-                    chest.setInventorySlotContents(i, new ItemStack(Items.wheat, rand.nextInt(12) + 2));
-
-                    break;
-                case 12:
-                    chest.setInventorySlotContents(i, new ItemStack(CreepsItems.evilEgg, rand.nextInt(15) + 1));
-
-                    break;
-                case 13:
-                    chest.setInventorySlotContents(i, new ItemStack(Items.diamond, rand.nextInt(2) + 1));
-
-                    break;
-                case 14:
-                    chest.setInventorySlotContents(i, new ItemStack(Items.iron_sword, 1));
-
-                    break;
-                case 15:
-                    chest.setInventorySlotContents(i, new ItemStack(Items.diamond_sword, 1));
-
-                    break;
-                case 16:
-                    chest.setInventorySlotContents(i, new ItemStack(Items.bone, 1));
-
-                    break;
-                case 17:
-                    chest.setInventorySlotContents(i, new ItemStack(Items.arrow, rand.nextInt(30) + 10));
-
-                    break;
-                case 18:
-                    chest.setInventorySlotContents(i, new ItemStack(Items.stick, 1));
-
-                    break;
-                case 19:
-                    chest.setInventorySlotContents(i, new ItemStack(Items.milk_bucket, 1));
-
-                    break;
-                case 20:
-                    chest.setInventorySlotContents(i, new ItemStack(Items.wheat_seeds, rand.nextInt(6) + 6));
-
-                    break;
-                case 21:
-                    chest.setInventorySlotContents(i, new ItemStack(Items.paper, rand.nextInt(16) + 6));
-
-                    break;
-                case 22:
-                    chest.setInventorySlotContents(i, new ItemStack(Items.book, 1));
-
-                    break;
-                case 23:
-                    chest.setInventorySlotContents(i, new ItemStack(Items.cookie, rand.nextInt(6) + 6));
-
-                    break;
-                case 24:
-                    chest.setInventorySlotContents(i, new ItemStack(Items.cake, rand.nextInt(6) + 6));
-
-                    break;
-                case 25:
-                    chest.setInventorySlotContents(i, new ItemStack(Items.bucket, rand.nextInt(6) + 6));
-
-                    break;
-                case 26:
-                    chest.setInventorySlotContents(i, new ItemStack(CreepsItems.evilEgg, rand.nextInt(40) + 1));
-
-                    break;
-                default:
-                    break;
+            CreepsLootList.Entry entry = LootConfig.PYRAMID_CHEST.pickWeighted(rand, LootConfig.PYRAMID_CHEST_EMPTY_WEIGHT);
+            if (entry != null) {
+                chest.setInventorySlotContents(i, entry.roll(rand));
             }
         }
 

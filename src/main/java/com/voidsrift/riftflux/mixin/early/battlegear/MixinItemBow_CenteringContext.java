@@ -1,6 +1,7 @@
 package com.voidsrift.riftflux.mixin.early.battlegear;
 
 import com.voidsrift.riftflux.combat.BowCenteringHelper;
+import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.projectile.EntityArrow;
@@ -16,6 +17,28 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 /** Applies the same release context to a vanilla bow held in Battlegear. */
 @Mixin(ItemBow.class)
 public abstract class MixinItemBow_CenteringContext {
+
+    @Redirect(
+            method = "onPlayerStoppedUsing(Lnet/minecraft/item/ItemStack;Lnet/minecraft/world/World;"
+                    + "Lnet/minecraft/entity/player/EntityPlayer;I)V",
+            at = @At(
+                    value = "INVOKE",
+                    target = "Lnet/minecraft/world/World;spawnEntityInWorld(Lnet/minecraft/entity/Entity;)Z"
+            )
+    )
+    private boolean riftflux$centerAtFinalSpawn(
+            World spawnWorld,
+            Entity entity,
+            ItemStack bow,
+            World releaseWorld,
+            EntityPlayer player,
+            int timeLeft
+    ) {
+        if (entity instanceof EntityArrow) {
+            BowCenteringHelper.centerArrowIfConfigured((EntityArrow) entity, player, bow);
+        }
+        return spawnWorld.spawnEntityInWorld(entity);
+    }
 
     @Redirect(
             method = "onPlayerStoppedUsing(Lnet/minecraft/item/ItemStack;Lnet/minecraft/world/World;"

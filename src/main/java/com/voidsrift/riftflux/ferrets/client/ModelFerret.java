@@ -133,6 +133,19 @@ public class ModelFerret extends ModelBase {
             rightBackLeg.rotateAngleY = -0.18F;
             leftBackLeg.rotateAngleX = -1.5707964F;
             leftBackLeg.rotateAngleY = 0.18F;
+            if (com.voidsrift.riftflux.ModConfig.ferretSplayedLoafLegs) {
+                // Loaf like a pig: legs flat on the diagonals, front forward and out, back backward and out.
+                // The pitch lays each leg flat (forward or backward), then the yaw turns it 45 degrees outward.
+                float splay = 0.7853982F;
+                rightFrontLeg.rotateAngleX = -1.5707964F;
+                rightFrontLeg.rotateAngleY = splay;
+                leftFrontLeg.rotateAngleX = -1.5707964F;
+                leftFrontLeg.rotateAngleY = -splay;
+                rightBackLeg.rotateAngleX = 1.5707964F;
+                rightBackLeg.rotateAngleY = -splay;
+                leftBackLeg.rotateAngleX = 1.5707964F;
+                leftBackLeg.rotateAngleY = splay;
+            }
             return;
         }
 

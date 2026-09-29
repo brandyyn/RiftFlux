@@ -89,11 +89,12 @@ public final class PetRosterEvents {
     @SubscribeEvent(priority = EventPriority.HIGHEST, receiveCanceled = true)
     public void onEntityInteract(EntityInteractEvent event) {
         if (event.entityPlayer == null
-                || !(event.target instanceof EntityLivingBase)) {
+                || !(com.voidsrift.riftflux.entity.EntityParts.resolve(event.target) instanceof EntityLivingBase)) {
             return;
         }
         EntityPlayer player = event.entityPlayer;
-        EntityLivingBase pet = (EntityLivingBase) event.target;
+        // Long pets (serpents) are clicked through their body-part hitboxes.
+        EntityLivingBase pet = (EntityLivingBase) com.voidsrift.riftflux.entity.EntityParts.resolve(event.target);
 
         // EntityInteractEvent fires before the target's own interact method.
         // Taming handlers therefore have not written ownership yet. Queue the

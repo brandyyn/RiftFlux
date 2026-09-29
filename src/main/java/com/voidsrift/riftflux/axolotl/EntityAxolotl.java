@@ -17,6 +17,8 @@ import net.minecraft.entity.ai.attributes.IAttribute;
 import net.minecraft.entity.ai.attributes.IAttributeInstance;
 import net.minecraft.entity.ai.EntityAIAttackOnCollide;
 import net.minecraft.entity.ai.EntityAIFollowOwner;
+import net.minecraft.entity.ai.EntityAIOwnerHurtByTarget;
+import net.minecraft.entity.ai.EntityAIOwnerHurtTarget;
 import net.minecraft.entity.ai.EntityAIFollowParent;
 import net.minecraft.entity.ai.EntityAIHurtByTarget;
 import net.minecraft.entity.ai.EntityAILookIdle;
@@ -27,6 +29,15 @@ import net.minecraft.entity.ai.EntityAIWander;
 import net.minecraft.entity.ai.EntityAIWatchClosest;
 import net.minecraft.entity.passive.EntitySquid;
 import net.minecraft.entity.passive.EntityTameable;
+import net.minecraft.entity.passive.EntityHorse;
+import net.minecraft.entity.IEntityOwnable;
+import net.minecraft.entity.monster.EntityCreeper;
+import net.minecraft.entity.monster.EntityGhast;
+import net.minecraft.entity.player.EntityPlayerMP;
+import com.voidsrift.riftflux.ModConfig;
+import com.voidsrift.riftflux.pets.PetBehaviorMode;
+import com.voidsrift.riftflux.pets.PetRosterEntry;
+import com.voidsrift.riftflux.pets.PetRosterService;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.init.Blocks;
 import net.minecraft.init.Items;
@@ -51,6 +62,8 @@ public class EntityAxolotl extends EntityTameable implements IEntitySyncData, IE
     private static final int PERRY_SKIN_FLAG = 128;
 
     private int playingDeadTicks;
+    /** Guards against a second mode change from the same click (Battlegear repeats interactions). */
+    private long lastModeCycleTick = Long.MIN_VALUE;
     private int swimCruiseTicks;
     private int swimBurstTicks;
     private int swimBurstCooldown;
@@ -75,12 +88,15 @@ public class EntityAxolotl extends EntityTameable implements IEntitySyncData, IE
         this.tasks.addTask(3, new EntityAIMate(this, 1.0D));
         this.tasks.addTask(4, new EntityAITemptAxolotlFish(this, 1.1D, false));
         this.tasks.addTask(5, new EntityAIFollowParent(this, 1.1D));
-        this.tasks.addTask(6, new EntityAIAttackOnCollide(this, EntitySquid.class, 1.2D, true));
+        this.tasks.addTask(6, new EntityAIAttackOnCollide(this, 1.2D, true));
         this.tasks.addTask(7, new EntityAIWander(this, 0.8D));
         this.tasks.addTask(8, new EntityAIWatchClosest(this, EntityPlayer.class, 6.0F));
         this.tasks.addTask(9, new EntityAILookIdle(this));
-        this.targetTasks.addTask(0, new EntityAIHurtByTarget(this, false));
-        this.targetTasks.addTask(1, new EntityAINearestAttackableTarget(this, EntitySquid.class, 0, true));
+        // Like a tamed wolf: defend the owner, join the owner's attacks, strike back; wild ones still hunt squid.
+        this.targetTasks.addTask(0, new EntityAIOwnerHurtByTarget(this));
+        this.targetTasks.addTask(1, new EntityAIOwnerHurtTarget(this));
+        this.targetTasks.addTask(2, new EntityAIHurtByTarget(this, false));
+        this.targetTasks.addTask(3, new EntityAINearestAttackableTarget(this, EntitySquid.class, 0, true));
         this.setAir(TOTAL_AIR_SUPPLY);
     }
 
@@ -263,7 +279,32 @@ public class EntityAxolotl extends EntityTameable implements IEntitySyncData, IE
     @Override
     public boolean attackEntityAsMob(Entity entity) {
         this.playSound("riftflux:axolotl_attack", 0.5F, this.getSoundPitch());
-        return super.attackEntityAsMob(entity);
+        super.attackEntityAsMob(entity);
+        // EntityLivingBase deals no damage of its own; bite with the attack damage attribute.
+        float damage = (float) this.getEntityAttribute(SharedMonsterAttributes.attackDamage).getAttributeValue();
+        return entity.attackEntityFrom(DamageSource.causeMobDamage(this), damage);
+    }
+
+    /**
+     * Whom a tamed axolotl defends its owner against, like a tamed wolf (no creepers or ghasts, not the owner's own
+     * pets or players the owner may not fight). It only fights for its owner while following.
+     */
+    @Override
+    public boolean func_142018_a(EntityLivingBase target, EntityLivingBase owner) {
+        if (!PetRosterService.hasMode(this, PetBehaviorMode.FOLLOWING) && PetRosterService.getRuntimeEntry(this) != null) {
+            return false;
+        }
+        if (target instanceof EntityCreeper || target instanceof EntityGhast) {
+            return false;
+        }
+        if (target instanceof IEntityOwnable && ((IEntityOwnable) target).getOwner() == owner) {
+            return false;
+        }
+        if (target instanceof EntityHorse && ((EntityHorse) target).isTame()) {
+            return false;
+        }
+        return !(target instanceof EntityPlayer && owner instanceof EntityPlayer
+                && !((EntityPlayer) owner).canAttackPlayer((EntityPlayer) target));
     }
 
     @Override
@@ -295,6 +336,18 @@ public class EntityAxolotl extends EntityTameable implements IEntitySyncData, IE
             if (this.worldObj.isRemote) {
                 return true;
             }
+            if (ModConfig.enablePetRosterSystem && player instanceof EntityPlayerMP) {
+                // Right-click cycles the pet roster mode (following, sitting, wandering), like the Pet Roster page.
+                long now = this.worldObj.getTotalWorldTime();
+                if (now != this.lastModeCycleTick) {
+                    this.lastModeCycleTick = now;
+                    PetRosterEntry entry = PetRosterService.track(this);
+                    if (entry != null) {
+                        PetRosterService.setMode((EntityPlayerMP) player, entry, entry.mode.next());
+                    }
+                }
+                return true;
+            }
             boolean shouldSit = !this.isSitting();
             this.aiSit.setSitting(shouldSit);
             this.setSitting(shouldSit);
@@ -313,7 +366,8 @@ public class EntityAxolotl extends EntityTameable implements IEntitySyncData, IE
         if (held != null && (held.getItem() == Items.water_bucket || held.getItem() == Items.bucket)) {
             return ItemAxolotlBucket.captureAxolotl(held, player, this);
         }
-        if (held != null && AxolotlFishUtil.isFish(held)) {
+        double tameChance = this.isTamed() ? -1.0D : AxolotlTaming.getTameChance(held);
+        if (tameChance >= 0.0D || held != null && this.isTamed() && AxolotlFishUtil.isFish(held)) {
             if (!this.isTamed()) {
                 if (!player.capabilities.isCreativeMode) {
                     --held.stackSize;
@@ -322,7 +376,7 @@ public class EntityAxolotl extends EntityTameable implements IEntitySyncData, IE
                     }
                 }
                 if (!this.worldObj.isRemote) {
-                    if (this.rand.nextInt(3) == 0) {
+                    if (this.rand.nextDouble() < tameChance) {
                         this.setTamed(true);
                         this.func_152115_b(player.getUniqueID().toString());
                         this.setHealth(this.getMaxHealth());

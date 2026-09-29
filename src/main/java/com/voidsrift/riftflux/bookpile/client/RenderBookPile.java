@@ -67,6 +67,8 @@ public final class RenderBookPile extends TileEntitySpecialRenderer implements T
             GL11.glEnable(GL11.GL_CULL_FACE);
             GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
 
+            boolean floating = pile.isFloating();
+            float time = floating ? pile.getWorldObj().getTotalWorldTime() % 24000L + partialTicks : 0.0F;
             int boundType = -1;
             for (int i = 0; i < count; i++) {
                 int type = pile.getVisualType(i);
@@ -75,13 +77,20 @@ public final class RenderBookPile extends TileEntitySpecialRenderer implements T
                     boundType = type;
                 }
                 GL11.glPushMatrix();
+                float angle = pile.getVisualAngle(i);
+                if (floating) {
+                    angle += applyFloatTransform(i, time);
+                }
                 GL11.glTranslatef(0.5F, 0.5F, 0.5F);
                 GL11.glRotatef(-90.0F, 0.0F, 0.0F, 1.0F);
-                GL11.glRotatef(pile.getVisualAngle(i), 1.0F, 0.0F, 0.0F);
+                // After laying the book flat, local X is the world vertical axis.
+                GL11.glRotatef(angle, 1.0F, 0.0F, 0.0F);
                 GL11.glTranslatef(-0.5F, -0.3125F, -0.5F);
                 renderSupplementariesBook(brightness, type != 10);
                 GL11.glPopMatrix();
-                GL11.glTranslatef(0.0F, 0.25F, 0.0F);
+                if (!floating) {
+                    GL11.glTranslatef(0.0F, 0.25F, 0.0F);
+                }
             }
         } finally {
             GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
@@ -98,9 +107,34 @@ public final class RenderBookPile extends TileEntitySpecialRenderer implements T
         }
     }
 
+    /**
+     * Lifts, bobs, and tilts one floating book, returning its extra yaw sway in degrees.
+     * Each book gets its own phase so the pile drifts apart instead of moving as one block.
+     */
+    private static float applyFloatTransform(int index, float time) {
+        float phase = index * 1.9F;
+        float bob = (float)Math.sin(time * 0.045F + phase) * 0.06F;
+        float tilt = (float)Math.sin(time * 0.031F + phase * 1.3F) * 6.0F;
+        GL11.glTranslatef(
+                0.0F,
+                TileEntityBookPile.getFloatingBookBottom(index) + bob,
+                0.0F
+        );
+        GL11.glTranslatef(0.5F, 0.5F, 0.5F);
+        GL11.glRotatef(tilt, 1.0F, 0.0F, 0.0F);
+        GL11.glRotatef(tilt * 0.6F, 0.0F, 0.0F, 1.0F);
+        GL11.glTranslatef(-0.5F, -0.5F, -0.5F);
+        return (float)Math.sin(time * 0.02F + phase * 0.7F) * 30.0F;
+    }
+
     @Override
     public Object angelica$meshKey(TileEntity tile) {
-        return tile instanceof TileEntityBookPile && ((TileEntityBookPile)tile).getBookCount() > 0 ? tile : null;
+        // Floating piles animate every frame, so they use the immediate TESR path instead of a cached mesh.
+        if (!(tile instanceof TileEntityBookPile)) {
+            return null;
+        }
+        TileEntityBookPile pile = (TileEntityBookPile)tile;
+        return pile.getBookCount() > 0 && !pile.isFloating() ? tile : null;
     }
 
     @Override

@@ -363,7 +363,7 @@ public class EntityGooGoat extends EntityCreepBaseOwnable implements IEntityCanC
         if (player.isSneaking() && !bombSet) {
             player.swingItem();
             if (worldObj.isRemote) {
-                return false;
+                return true;
             }
 
             worldObj.playSoundAtEntity(this, BOMB_SET_SOUND, 1.0F, (rand.nextFloat() - rand.nextFloat()) * 0.2F + 1.0F);
@@ -388,10 +388,13 @@ public class EntityGooGoat extends EntityCreepBaseOwnable implements IEntityCanC
                 if (rand.nextInt(10) == 5) {
                     angry = true;
                 }
-                return true;
             }
-        } else if (!bombSet && !worldObj.isRemote) {
-            blowUp();
+            return true;
+        } else if (!bombSet) {
+            if (!worldObj.isRemote) {
+                blowUp();
+            }
+            return true;
         }
         return false;
     }

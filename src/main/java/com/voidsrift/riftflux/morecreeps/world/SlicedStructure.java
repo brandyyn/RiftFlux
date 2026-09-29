@@ -164,6 +164,41 @@ public abstract class SlicedStructure {
         }
     }
 
+    /**
+     * Builds the whole structure at once with its origin at (originX, originZ), for testing (the /rf mocreeps summon
+     * commands). One window covers the entire footprint, so every chunk under it is loaded (generated if needed); the
+     * plan is not saved and the configured rarity, biome and dimension rules are ignored. With {@code force} a site the
+     * plan rejects (no sand under a pyramid, a castle over water) is built anyway where the plan allows it; returns
+     * false when nothing was built.
+     */
+    public final boolean generateNow(World world, int originX, int originZ, long seed, boolean force) {
+        Window full = new Window();
+        full.chunkX = originX >> 4;
+        full.chunkZ = originZ >> 4;
+        full.minX = originX + minDX;
+        full.minZ = originZ + minDZ;
+        full.maxX = originX + maxDX;
+        full.maxZ = originZ + maxDZ;
+        for (int cx = full.minX >> 4; cx <= full.maxX >> 4; cx++) {
+            for (int cz = full.minZ >> 4; cz <= full.maxZ >> 4; cz++) {
+                world.getChunkFromChunkCoords(cx, cz);
+            }
+        }
+
+        Plan plan = new Plan();
+        plan.startChunkX = full.chunkX;
+        plan.startChunkZ = full.chunkZ;
+        plan.originX = originX;
+        plan.originZ = originZ;
+        plan.seed = seed;
+        if (!createPlan(world, plan, full) && !force) {
+            return false;
+        }
+        onPlanCreated(world, plan);
+        placeSlice(world, plan, full);
+        return true;
+    }
+
     private boolean overlaps(int ox, int oz) {
         return ox + minDX <= window.maxX && ox + maxDX >= window.minX
                 && oz + minDZ <= window.maxZ && oz + maxDZ >= window.minZ;

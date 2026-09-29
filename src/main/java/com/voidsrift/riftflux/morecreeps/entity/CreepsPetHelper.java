@@ -88,6 +88,22 @@ final class CreepsPetHelper {
         return true;
     }
 
+    /** Option ChanceTaming: rolls whether this food tames the creature (server side). */
+    static boolean rollTaming(EntityLivingBase creature) {
+        return creature.getRNG().nextInt(PetsConfig.TAMING_CHANCE) == 0;
+    }
+
+    /** Option ChanceTaming: the hint shown for an empty hand, e.g. "Rocket Giraffe likes Cookies" (server side). */
+    static void sendLikesHint(EntityPlayer player, Entity creature, Item food) {
+        player.addChatMessage(new ChatComponentTranslation("entity.morecreeps.likes", creature.getCommandSenderName(),
+                new ChatComponentTranslation(food.getUnlocalizedName() + ".name")));
+    }
+
+    /** Taming feedback both sides see: hearts on success, smoke otherwise (like wolves). Server side. */
+    static void showTamingResult(EntityLivingBase creature, boolean tamed) {
+        creature.worldObj.setEntityState(creature, tamed ? (byte) 7 : (byte) 6);
+    }
+
     /** Server side: advances the wander state 0 -> 1 -> 2 -> 0 and tells the owner. */
     static void cycleWanderState(EntityCreepBase creep, EntityPlayer player) {
         switch (creep.getWanderState()) {
@@ -346,6 +362,83 @@ final class CreepsPetHelper {
                 : (float) LEGACY_LAND_MOVEMENT;
         mount.setAIMoveSpeed(groundSpeed);
         mount.jumpMovementFactor = PetsConfig.FAST_MOUNT_RIDING ? groundSpeed * 0.2F : 0.02F;
+    }
+
+    /**
+     * Server side drive of a mount that gallops while the rider holds sprint and jumps on the jump key (option
+     * RocketGiraffeSprintGallop). The steering hop, gallop speed ({@code leap}, as {@link #driveMount} applied it to the
+     * jump-key gallop) and sounds are the 1.2.5 ones; each press of the jump key on the ground jumps
+     * {@code jumpHeight} blocks, or {@code gallopJumpHeight} while galloping.
+     */
+    static void driveSprintGallopMount(EntityLivingBase mount, EntityLivingBase rider, MountGait gait, double hop,
+                                       double leap, float jumpHeight, float gallopJumpHeight, float walkSpeed,
+                                       float soundPitch) {
+        boolean steering = rider.moveForward != 0.0F || rider.moveStrafing != 0.0F;
+        boolean galloping = steering && rider.moveForward > 0.0F && rider instanceof EntityPlayer
+                && com.voidsrift.riftflux.morecreeps.CreepsSide.isSprintKeyDown((EntityPlayer) rider);
+        boolean jumpKey = rider instanceof EntityPlayer
+                && com.voidsrift.riftflux.morecreeps.CreepsSide.isJumpKeyDown((EntityPlayer) rider);
+
+        if (mount.onGround && jumpKey && !gait.jumping) {
+            mount.motionY = jumpVelocity(galloping ? gallopJumpHeight : jumpHeight);
+            gait.jumping = true;
+        } else if (mount.onGround && steering) {
+            mount.motionY += hop;
+        }
+        if (!jumpKey && mount.onGround) {
+            gait.jumping = false;
+        }
+
+        if (!steering) {
+            gait.gallopTime = 0;
+        }
+        if (rider.moveForward != 0.0F && gait.gallopTime++ > 10) {
+            gait.gallopTime = 0;
+            mount.playSound(mount.handleWaterMovement() ? CreepsSounds.giraffeSplashSound : CreepsSounds.giraffeGallopSound,
+                    1.0F, soundPitch);
+        }
+
+        if (mount.onGround && galloping) {
+            double speed = Math.sqrt(mount.motionX * mount.motionX + mount.motionZ * mount.motionZ);
+            if (speed > 0.13D) {
+                double scale = 0.13D / speed;
+                mount.motionX *= scale;
+                mount.motionZ *= scale;
+            }
+            mount.motionX *= leap;
+            mount.motionZ *= leap;
+        }
+
+        mount.setAIMoveSpeed(walkSpeed);
+        mount.jumpMovementFactor = walkSpeed * 0.2F;
+    }
+
+    /** Upward speed that lifts a living entity {@code height} blocks under 1.7.10 gravity (0.08) and drag (0.98). */
+    static double jumpVelocity(float height) {
+        if (height <= 0.0F) {
+            return 0.0D;
+        }
+        double low = 0.0D;
+        double high = 3.0D;
+        for (int i = 0; i < 30; i++) {
+            double mid = (low + high) * 0.5D;
+            if (jumpHeight(mid) < height) {
+                low = mid;
+            } else {
+                high = mid;
+            }
+        }
+        return high;
+    }
+
+    private static double jumpHeight(double velocity) {
+        double y = 0.0D;
+        double v = velocity;
+        while (v > 0.0D) {
+            y += v;
+            v = (v - 0.08D) * 0.98D;
+        }
+        return y;
     }
 
     /**

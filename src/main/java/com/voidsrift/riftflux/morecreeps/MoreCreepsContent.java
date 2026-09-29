@@ -1,8 +1,10 @@
 package com.voidsrift.riftflux.morecreeps;
 
+import com.voidsrift.riftflux.morecreeps.util.CreepsLootList;
 import com.voidsrift.riftflux.entity.RiftFluxEntityRegistry;
 import com.voidsrift.riftflux.morecreeps.entity.*;
 import com.voidsrift.riftflux.morecreeps.item.CreepsItems;
+import com.voidsrift.riftflux.morecreeps.item.ItemsConfig;
 import com.voidsrift.riftflux.morecreeps.network.CreepsNetwork;
 import com.voidsrift.riftflux.morecreeps.world.WorldGenStructures;
 import com.voidsrift.riftflux.riftflux;
@@ -26,6 +28,7 @@ import java.util.Set;
 public final class MoreCreepsContent {
     private static final Map<Class<?>, EnumCreatureType> CREATURE_TYPES = new HashMap<Class<?>, EnumCreatureType>();
     private static final List<CreepEntry> EGG_ENTRIES = new ArrayList<CreepEntry>();
+    private static final Map<Class<?>, CreepsLootList> DROP_LISTS = new HashMap<Class<?>, CreepsLootList>();
     private static final Set<Class<?>> DISABLED_ENTITIES = new HashSet<Class<?>>();
 
     private static boolean preInited;
@@ -56,6 +59,16 @@ public final class MoreCreepsContent {
 
         CreepsItems.init();
         registerEntities();
+        // Every option class is read now so all options and their descriptions are in the saved file, not only
+        // the ones the start-up code happened to touch.
+        NewMobsConfig.load();
+        NewMobsBConfig.load();
+        PonyConfig.load();
+        PetsConfig.load();
+        HostilesConfig.load();
+        Hostiles2Config.load();
+        ItemsConfig.load();
+        com.voidsrift.riftflux.morecreeps.world.LootConfig.load();
         MoreCreepsConfig.saveIfChanged();
     }
 
@@ -158,7 +171,8 @@ public final class MoreCreepsContent {
         creature(EntityInvisibleMan.class, "invisible_man", "Invisible Man", EnumCreatureType.monster, 0xFFFFFF, 0xFF0000);
         creature(EntityPonyGirl.class, "ponygirl", "Pony Girl", EnumCreatureType.creature, 0x74706A, 0x373532);
         creature(EntityPony.class, "pony", "Pony", EnumCreatureType.creature, 0xB5651D, 0xFFE4B5);
-        creature(EntityPonyCloud.class, "ponycloud", "Pony Cloud", EnumCreatureType.ambient, 0xFFFFFF, 0xADD8E6);
+        // No egg: a Pony Cloud only exists to deliver a bought pony and vanishes on its own without one.
+        creature(EntityPonyCloud.class, "ponycloud", "Pony Cloud", EnumCreatureType.ambient, -1, -1);
         creature(EntityRockMonster.class, "rock_monster", "Rock Monster", EnumCreatureType.monster, 0x74706A, 0x373532);
         creature(EntityDesertLizard.class, "desert_lizard", "Desert Lizard", EnumCreatureType.monster, 0x1C5300, 0x609445);
         creature(EntityHippo.class, "hippo", "Hippo", EnumCreatureType.creature, 0x858585, 0x4D4D4D);
@@ -194,10 +208,23 @@ public final class MoreCreepsContent {
         if (!MoreCreepsConfig.isMobEnabled(name, displayName)) {
             DISABLED_ENTITIES.add(entityClass);
         }
+        CreepsLootList drops = MoreCreepsConfig.lootList(MoreCreepsConfig.DROPS_CATEGORY, name, new String[0],
+                "Replaces the " + displayName + "'s drops. Format: modid:item[@meta]|chance|min-max, one roll per entry "
+                        + "(chance 0-1, e.g. 0.5 = half the time). Empty: its normal drops.");
+        DROP_LISTS.put(entityClass, drops);
     }
 
     private static void projectile(Class<? extends Entity> entityClass, String name, int trackingRange, int updateFrequency) {
         RiftFluxEntityRegistry.registerModEntity(entityClass, MoreCreeps.MODID + "." + name, riftflux.instance, trackingRange, updateFrequency, true);
+    }
+
+    /**
+     * The configured drop list of a creature class (option category mocreeps.drops), or null when it keeps its own
+     * drops. Death only; not a hot path.
+     */
+    public static CreepsLootList getConfiguredDrops(Class<?> entityClass) {
+        CreepsLootList drops = DROP_LISTS.get(entityClass);
+        return drops == null || drops.isEmpty() ? null : drops;
     }
 
     /** False for More Creeps creatures switched off in the "mocreeps.mobs" config; true for every other class. */

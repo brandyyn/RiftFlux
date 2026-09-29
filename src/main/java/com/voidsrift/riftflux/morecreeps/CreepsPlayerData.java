@@ -19,6 +19,7 @@ public final class CreepsPlayerData implements IExtendedEntityProperties {
     private int fine;
     private int drumsTime;
     private boolean jumping;
+    private boolean sprinting;
     /** Saved progress counters for tiered achievements (Floobs killed, prisoners freed, ...), keyed by counter name. */
     private final Object2IntOpenHashMap<String> counters = new Object2IntOpenHashMap<String>();
 
@@ -90,6 +91,15 @@ public final class CreepsPlayerData implements IExtendedEntityProperties {
 
     public void setJumping(boolean value) {
         jumping = value;
+    }
+
+    /** Live sprint key state reported with the jump key (steers galloping mounts). */
+    public boolean getSprinting() {
+        return sprinting;
+    }
+
+    public void setSprinting(boolean value) {
+        sprinting = value;
     }
 
     public int getCounter(String key) {

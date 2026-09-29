@@ -15,6 +15,7 @@ public class ItemRaygun extends CreepsItem {
         super("raygun", "raygun");
         setMaxStackSize(1);
         setMaxDamage(ItemsConfig.RAYGUN_DURABILITY);
+        setFull3D();
     }
 
     @Override

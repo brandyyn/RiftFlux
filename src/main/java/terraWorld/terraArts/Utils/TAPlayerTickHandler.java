@@ -15,12 +15,20 @@ import terraWorld.terraArts.Common.Inventory.AccessoryLoadout;
 import terraWorld.terraArts.Common.Inventory.InventoryArtifacts;
 
 public final class TAPlayerTickHandler {
+    private static final String WATER_WALK_REMAINING = "WaterWalkRemainingTicks";
+    private static final String WATER_WALK_LAST_TICK = "WaterWalkLastTick";
+    private static final String WATER_WALK_LAST_ALLOWED = "WaterWalkLastAllowed";
+    private static final String LAVA_WALK_REMAINING = "LavaWalkRemainingTicks";
+    private static final String LAVA_WALK_LAST_TICK = "LavaWalkLastTick";
+    private static final String LAVA_WALK_LAST_ALLOWED = "LavaWalkLastAllowed";
+
     @SubscribeEvent
     public void onPlayerTick(TickEvent.PlayerTickEvent event) {
         EntityPlayer player = event.player;
         if (event.phase == TickEvent.Phase.START) {
             if (!player.worldObj.isRemote) TAUtils.drainServerActions();
             InventoryArtifacts inventory = TAUtils.getInventory(player);
+            updateFluidWalkingTimers(player, inventory);
             // Evaluate the latch before EntityLivingBase updates PotionEffects
             // so blocked effects retain their timers but never execute.
             TAUtils.updateAnkhProtection(player, inventory);
@@ -34,7 +42,6 @@ public final class TAPlayerTickHandler {
         if (player.onGround || player.isInWater() || player.isOnLadder()) TAUtils.resetGroundState(player);
         if (inventory.getLoadout().has(AccessoryLoadout.HERMES_SPEED)) TAUtils.updateHermesSpeed(player);
         updateCleanse(player, inventory);
-        updateFluidWalking(player, inventory);
         updateBreathing(player, inventory);
         updateSwimming(player, inventory);
         updateLavaCharm(player, inventory);
@@ -55,25 +62,74 @@ public final class TAPlayerTickHandler {
         if (loadout.has(AccessoryLoadout.FIRE_CLEANSE) && player.isBurning()) player.extinguish();
     }
 
-    static void updateFluidWalking(EntityPlayer player, InventoryArtifacts inventory) {
-        if (player.isSneaking()) return;
-        AccessoryLoadout loadout = inventory.getLoadout();
-        boolean water = loadout.has(AccessoryLoadout.WATER_WALK);
-        boolean lava = loadout.has(AccessoryLoadout.LAVA_WALK);
-        if (!water && !lava) return;
-        int y = MathHelper.floor_double(player.boundingBox.minY - 0.05D);
-        int x = MathHelper.floor_double(player.posX);
-        int z = MathHelper.floor_double(player.posZ);
-        Material material = player.worldObj.getBlock(x, y, z).getMaterial();
-        if ((material != Material.water || !water) && (material != Material.lava || !lava)) return;
-        double surface = y + 1.0D;
-        if (player.boundingBox.minY < surface - 0.18D || player.boundingBox.minY > surface + 0.35D) return;
-        if (player.motionY <= 0.0D) {
-            player.setPosition(player.posX, surface, player.posZ);
-            player.motionY = 0.0D;
-            player.onGround = true;
-            player.fallDistance = 0.0F;
+    public static boolean canWalkOnFluid(EntityPlayer player, Material material) {
+        if (player.isSneaking()) return false;
+        AccessoryLoadout loadout = TAUtils.getInventory(player).getLoadout();
+        if (material == Material.water && loadout.has(AccessoryLoadout.WATER_WALK)) {
+            return consumeFluidWalkingTime(player, WATER_WALK_REMAINING, WATER_WALK_LAST_TICK,
+                    WATER_WALK_LAST_ALLOWED, ModConfig.terraArtsWaterWalkingDurationSeconds);
         }
+        if (material == Material.lava && loadout.has(AccessoryLoadout.LAVA_WALK)) {
+            return consumeFluidWalkingTime(player, LAVA_WALK_REMAINING, LAVA_WALK_LAST_TICK,
+                    LAVA_WALK_LAST_ALLOWED, ModConfig.terraArtsLavaWadersDurationSeconds);
+        }
+        return false;
+    }
+
+    private static boolean consumeFluidWalkingTime(EntityPlayer player, String remainingKey, String lastTickKey,
+                                                    String lastAllowedKey, int durationSeconds) {
+        int durationTicks = durationSeconds * 20;
+        if (durationTicks <= 0) return false;
+
+        NBTTagCompound state = TAUtils.runtimeState(player);
+        if (!state.hasKey(remainingKey)) state.setInteger(remainingKey, durationTicks);
+        int remaining = Math.min(state.getInteger(remainingKey), durationTicks);
+        long worldTick = player.worldObj.getTotalWorldTime();
+        if (state.hasKey(lastTickKey) && state.getLong(lastTickKey) == worldTick) {
+            return state.getBoolean(lastAllowedKey);
+        }
+
+        boolean allowed = remaining > 0;
+        if (allowed) state.setInteger(remainingKey, remaining - 1);
+        state.setLong(lastTickKey, worldTick);
+        state.setBoolean(lastAllowedKey, allowed);
+        return allowed;
+    }
+
+    private static void updateFluidWalkingTimers(EntityPlayer player, InventoryArtifacts inventory) {
+        NBTTagCompound state = TAUtils.runtimeState(player);
+        boolean waterTimer = state.hasKey(WATER_WALK_REMAINING);
+        boolean lavaTimer = state.hasKey(LAVA_WALK_REMAINING);
+        if (!waterTimer && !lavaTimer) return;
+
+        AccessoryLoadout loadout = inventory.getLoadout();
+        if (waterTimer && !loadout.has(AccessoryLoadout.WATER_WALK)) {
+            clearFluidWalkingTimer(state, WATER_WALK_REMAINING, WATER_WALK_LAST_TICK, WATER_WALK_LAST_ALLOWED);
+            waterTimer = false;
+        }
+        if (lavaTimer && !loadout.has(AccessoryLoadout.LAVA_WALK)) {
+            clearFluidWalkingTimer(state, LAVA_WALK_REMAINING, LAVA_WALK_LAST_TICK, LAVA_WALK_LAST_ALLOWED);
+            lavaTimer = false;
+        }
+        if ((!waterTimer && !lavaTimer) || !player.onGround) return;
+
+        Material support = player.worldObj.getBlock(
+                MathHelper.floor_double(player.posX),
+                MathHelper.floor_double(player.boundingBox.minY - 0.01D),
+                MathHelper.floor_double(player.posZ)).getMaterial();
+        if (waterTimer && support != Material.water && !player.isInsideOfMaterial(Material.water)) {
+            clearFluidWalkingTimer(state, WATER_WALK_REMAINING, WATER_WALK_LAST_TICK, WATER_WALK_LAST_ALLOWED);
+        }
+        if (lavaTimer && support != Material.lava && !player.isInsideOfMaterial(Material.lava)) {
+            clearFluidWalkingTimer(state, LAVA_WALK_REMAINING, LAVA_WALK_LAST_TICK, LAVA_WALK_LAST_ALLOWED);
+        }
+    }
+
+    private static void clearFluidWalkingTimer(NBTTagCompound state, String remainingKey, String lastTickKey,
+                                               String lastAllowedKey) {
+        state.removeTag(remainingKey);
+        state.removeTag(lastTickKey);
+        state.removeTag(lastAllowedKey);
     }
 
     private static void updateBreathing(EntityPlayer player, InventoryArtifacts inventory) {

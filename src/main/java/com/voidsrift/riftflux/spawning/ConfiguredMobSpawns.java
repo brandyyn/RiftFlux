@@ -613,6 +613,11 @@ public final class ConfiguredMobSpawns {
         if (creepType != null) {
             return creepType;
         }
+        // Aquatic Abyss creatures extend EntityCreature rather than EntityWaterMob, and the Serpent implements IMob.
+        EnumCreatureType aquaticType = com.voidsrift.riftflux.aquaticabyss.AquaticAbyssContent.getCreatureType(entityClass);
+        if (aquaticType != null) {
+            return aquaticType;
+        }
 
         String key = ConfigResolver.stripKnownEntityPrefixes(ConfigResolver.normalizeToken(mobName));
         String simple = ConfigResolver.stripKnownEntityPrefixes(ConfigResolver.normalizeToken(entityClass.getSimpleName()));

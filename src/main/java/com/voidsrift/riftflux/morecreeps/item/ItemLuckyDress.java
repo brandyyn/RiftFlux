@@ -11,7 +11,7 @@ public class ItemLuckyDress extends CreepsItem {
     public ItemLuckyDress() {
         super("lucky_dress", "luckydress");
         setMaxStackSize(16);
-        // Registers the "mocreeps.newmobs" options while items register, before riftflux.cfg is saved.
+        // Registers the Old Lady, Slot Machine and Raging Bull options while items register, before riftflux.cfg is saved.
         NewMobsBConfig.load();
     }
 }

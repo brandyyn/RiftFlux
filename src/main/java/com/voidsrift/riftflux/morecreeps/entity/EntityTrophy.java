@@ -182,7 +182,8 @@ public class EntityTrophy extends EntityCreepBase {
         int result = -1;
         int yChange = 0;
 
-        for (int i = 1; i <= 10; ++i) {
+        // At most TrophyDistance blocks ahead (1.2.5: three); 1.12.2 searched ten, which often put it far away.
+        for (int i = 1; i <= PetsConfig.TROPHY_DISTANCE; ++i) {
             int x = MathHelper.floor_double(player.posX + look.xCoord * i);
             int y = (int) player.posY;
             int z = MathHelper.floor_double(player.posZ + look.zCoord * i);

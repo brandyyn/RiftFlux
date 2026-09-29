@@ -1,6 +1,7 @@
 package com.voidsrift.riftflux.mixin.early;
 
 import com.voidsrift.riftflux.ModConfig;
+import com.voidsrift.riftflux.mixinhooks.PetKnockdownPoseAccess;
 import com.voidsrift.riftflux.pets.PetKnockdown;
 import com.voidsrift.riftflux.pets.PetKnockdownCarry;
 import com.voidsrift.riftflux.pets.PetKnockdownRotationAccess;
@@ -22,7 +23,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.invoke.arg.Args;
 
 @Mixin(RendererLivingEntity.class)
-public abstract class MixinRendererLivingEntity_PetKnockdown {
+public abstract class MixinRendererLivingEntity_PetKnockdown implements PetKnockdownPoseAccess {
     @Unique
     private static final int riftflux$NOT_KNOCKED_DOWN = Integer.MIN_VALUE;
     @Unique
@@ -146,7 +147,12 @@ public abstract class MixinRendererLivingEntity_PetKnockdown {
         if (!PetKnockdown.isKnockedDown(entity)) {
             return;
         }
+        this.riftflux$applyKnockdownPose(entity, bodyYaw, partialTicks);
+        ci.cancel();
+    }
 
+    @Override
+    public void riftflux$applyKnockdownPose(EntityLivingBase entity, float bodyYaw, float partialTicks) {
         float deathRotation = this.getDeathMaxRotation(entity);
         double corpseCenterDistance =
                 Math.sin(Math.toRadians((double) deathRotation)) * (double) entity.height * 0.5D;
@@ -168,6 +174,5 @@ public abstract class MixinRendererLivingEntity_PetKnockdown {
         GL11.glRotatef(180.0F - lockedBodyYaw + thrownSpin, 0.0F, 1.0F, 0.0F);
         GL11.glTranslated(corpseCenterDistance, 0.0D, 0.0D);
         GL11.glRotatef(deathRotation, 0.0F, 0.0F, 1.0F);
-        ci.cancel();
     }
 }

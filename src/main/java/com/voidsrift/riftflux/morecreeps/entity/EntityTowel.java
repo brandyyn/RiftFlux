@@ -81,7 +81,7 @@ public class EntityTowel extends EntityCreepBase {
     /** 1.2.5 default mounted offset for its 1.8-high living hitbox; the Non-Swimmer's sitting offset is built on it. */
     @Override
     public double getMountedYOffset() {
-        return 1.35D;
+        return 1.35D * com.voidsrift.riftflux.entity.EntityScale.get(this);
     }
 
     /**

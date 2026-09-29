@@ -71,7 +71,9 @@ public class EntityRay extends Entity implements IProjectile, IEntityAdditionalS
         setLocationAndAngles(shooter.posX, shooter.posY + (double) shooter.getEyeHeight(), shooter.posZ,
                 shooter.rotationYaw, shooter.rotationPitch);
         posX -= MathHelper.cos(rotationYaw / 180.0F * (float) Math.PI) * 0.16F;
-        posY += spawnYOffset();
+        // Aimed player shots leave just under the eyes like the shrink bolt; from the 1.2.5 muzzle (half a block
+        // down) a shot converging on the crosshair still ran visibly below it for most of its flight.
+        posY += shooter instanceof EntityPlayer && ItemsConfig.RAYS_AIM_AT_CROSSHAIR ? AIMED_MUZZLE_Y_OFFSET : spawnYOffset();
         posZ -= MathHelper.sin(rotationYaw / 180.0F * (float) Math.PI) * 0.16F;
         setPosition(posX, posY, posZ);
         yOffset = 0.0F;
@@ -79,6 +81,22 @@ public class EntityRay extends Entity implements IProjectile, IEntityAdditionalS
         motionX = -MathHelper.sin(rotationYaw / 180.0F * (float) Math.PI) * MathHelper.cos(rotationPitch / 180.0F * (float) Math.PI);
         motionZ = MathHelper.cos(rotationYaw / 180.0F * (float) Math.PI) * MathHelper.cos(rotationPitch / 180.0F * (float) Math.PI);
         motionY = -MathHelper.sin(rotationPitch / 180.0F * (float) Math.PI);
+        if (shooter instanceof EntityPlayer && ItemsConfig.RAYS_AIM_AT_CROSSHAIR) {
+            double[] aim = aimAtCrosshair(shooter, posX, posY, posZ);
+            motionX = aim[0];
+            motionY = aim[1];
+            motionZ = aim[2];
+        }
+        if (shooter instanceof EntityPlayer && ItemsConfig.PLAYER_SHOT_SPREAD) {
+            double spread = playerSpread(shooter);
+            motionX += rand.nextGaussian() * spread;
+            motionY += rand.nextGaussian() * spread;
+            motionZ += rand.nextGaussian() * spread;
+            double length = Math.sqrt(motionX * motionX + motionY * motionY + motionZ * motionZ);
+            motionX /= length;
+            motionY /= length;
+            motionZ /= length;
+        }
         // 1.2.5 normalised (heading * 0.5, pitch in degrees, heading * 0.5) here, so only level shots
         // accelerated; the acceleration now follows the look direction.
         double factor = accelerationFactor();
@@ -104,6 +122,47 @@ public class EntityRay extends Entity implements IProjectile, IEntityAdditionalS
         accelerationX = dx / length * factor;
         accelerationY = dy / length * factor;
         accelerationZ = dz / length * factor;
+    }
+
+    /**
+     * Option PlayerShotSpread: the 1.2.5 shrink ray spread per heading component (0.0075 x 1.6, doubled while the
+     * player moves faster than 0.1 blocks per tick).
+     */
+    static double playerSpread(EntityLivingBase shooter) {
+        double spread = 0.0075D * 1.6D;
+        if (Math.abs(shooter.motionX) > 0.1D || Math.abs(shooter.motionY) > 0.1D || Math.abs(shooter.motionZ) > 0.1D) {
+            spread *= 2.0D;
+        }
+        return spread;
+    }
+
+    /** Muzzle height below the eyes for crosshair-aimed player shots, the shrink bolt's height. */
+    private static final double AIMED_MUZZLE_Y_OFFSET = -0.2D;
+
+    /** Distance to the aimed point when the view hits nothing closer. */
+    private static final double AIM_RANGE = 64.0D;
+
+    /**
+     * Unit direction from the muzzle (fromX, fromY, fromZ) to what the shooter looks at: the first block along the view
+     * within {@link #AIM_RANGE}, or the point that far along it. The muzzle sits below and beside the eyes, so flying
+     * parallel to the view missed the crosshair; converging on the aimed point hits it.
+     */
+    static double[] aimAtCrosshair(EntityLivingBase shooter, double fromX, double fromY, double fromZ) {
+        // Server side (shots spawn there), where a player's eye height is 1.62 above posY.
+        Vec3 eye = Vec3.createVectorHelper(shooter.posX, shooter.posY + shooter.getEyeHeight(), shooter.posZ);
+        Vec3 look = shooter.getLookVec();
+        Vec3 end = eye.addVector(look.xCoord * AIM_RANGE, look.yCoord * AIM_RANGE, look.zCoord * AIM_RANGE);
+        MovingObjectPosition hit = shooter.worldObj.func_147447_a(
+                Vec3.createVectorHelper(eye.xCoord, eye.yCoord, eye.zCoord), end, false, ItemsConfig.PROJECTILES_PASS_PLANTS, false);
+        Vec3 target = hit != null && hit.hitVec != null ? hit.hitVec : end;
+        double dx = target.xCoord - fromX;
+        double dy = target.yCoord - fromY;
+        double dz = target.zCoord - fromZ;
+        double length = Math.sqrt(dx * dx + dy * dy + dz * dz);
+        if (length < 1.0E-4D) {
+            return new double[]{look.xCoord, look.yCoord, look.zCoord};
+        }
+        return new double[]{dx / length, dy / length, dz / length};
     }
 
     /** Acceleration per tick along the heading (1.2.5: 0.2 for rays). */
@@ -188,11 +247,21 @@ public class EntityRay extends Entity implements IProjectile, IEntityAdditionalS
         prevRotationPitch = rotationPitch = (float) (Math.atan2(y, f1) * (180D / Math.PI));
     }
 
+    /**
+     * Client: the flight is simulated from the exact motion and acceleration in the spawn data, so tracker corrections
+     * are ignored. They are quantised, lag a tick behind the local simulation and cap the velocity at 3.9 blocks per
+     * tick (bullets reach about 20), which made shots jump back and forth and drift off the path the server tests hits
+     * along.
+     */
     @Override
     @SideOnly(Side.CLIENT)
     public void setPositionAndRotation2(double x, double y, double z, float yaw, float pitch, int posRotationIncrements) {
-        setPosition(x, y, z);
-        setRotation(yaw, pitch);
+    }
+
+    /** Client: ignored like {@link #setPositionAndRotation2}. */
+    @Override
+    @SideOnly(Side.CLIENT)
+    public void setVelocity(double x, double y, double z) {
     }
 
     @Override
@@ -270,7 +339,7 @@ public class EntityRay extends Entity implements IProjectile, IEntityAdditionalS
     protected MovingObjectPosition findHit() {
         Vec3 start = Vec3.createVectorHelper(posX, posY, posZ);
         Vec3 end = Vec3.createVectorHelper(posX + motionX, posY + motionY, posZ + motionZ);
-        MovingObjectPosition hit = worldObj.rayTraceBlocks(start, end);
+        MovingObjectPosition hit = worldObj.func_147447_a(start, end, false, ItemsConfig.PROJECTILES_PASS_PLANTS, false);
         // The block ray trace walks its start vector, so rebuild both ends.
         start = Vec3.createVectorHelper(posX, posY, posZ);
         end = hit != null ? Vec3.createVectorHelper(hit.hitVec.xCoord, hit.hitVec.yCoord, hit.hitVec.zCoord)
@@ -360,8 +429,11 @@ public class EntityRay extends Entity implements IProjectile, IEntityAdditionalS
             return;
         }
         if (MoreCreepsConfig.rayGunMelt && rand.nextInt(5) == 0) {
-            worldObj.setBlockToAir(xTile, yTile, zTile);
+            worldObj.func_147480_a(xTile, yTile, zTile, MoreCreepsConfig.rayGunDropsBlocks);
         } else if (MoreCreepsConfig.rayGunFire && rand.nextInt(2) == 0) {
+            if (MoreCreepsConfig.rayGunDropsBlocks) {
+                block.dropBlockAsItem(worldObj, xTile, yTile, zTile, inData, 0);
+            }
             worldObj.setBlock(xTile, yTile, zTile, Blocks.fire);
         }
     }

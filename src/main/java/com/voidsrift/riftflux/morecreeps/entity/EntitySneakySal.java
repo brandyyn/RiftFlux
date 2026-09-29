@@ -470,8 +470,13 @@ public class EntitySneakySal extends EntityCreepBase implements IEntityCanChange
 
         setDissedMax(getDissedMax() - 1);
 
-        if (rand.nextInt(9) == 0) {
+        if (rand.nextInt(Hostiles2Config.salRipOffChance) == 0) {
             playSound("mob.chicken.plop", 1.0F, (rand.nextFloat() - rand.nextFloat()) * 0.2F + 1.0F);
+
+            if (Hostiles2Config.salRipOffFromShop) {
+                dropItem(itemDefinitions[getShopItems()[rand.nextInt(SHOWN_ITEMS)]], 1);
+                return;
+            }
 
             switch (rand.nextInt(15) + 1) {
                 case 1:

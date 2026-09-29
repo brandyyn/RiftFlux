@@ -10,6 +10,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.ModelBiped;
 import net.minecraft.client.model.ModelRenderer;
 import net.minecraft.client.renderer.entity.RenderPlayer;
+import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
 import org.lwjgl.opengl.GL11;
@@ -17,10 +18,12 @@ import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyArgs;
 import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.Slice;
 import org.spongepowered.asm.mixin.injection.invoke.arg.Args;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
  * Keep Battlegear's native item and shield paths. Correct only its empty
@@ -36,6 +39,24 @@ public abstract class MixinBattlegearRenderHelper_LeftArm {
     @Shadow
     @Final
     private static ItemStack dummyStack;
+
+    /** First-person fist motion belongs to the render matrix, not the third-person model pose. */
+    @Inject(
+            method = "moveOffHandArm(Lnet/minecraft/entity/Entity;Lnet/minecraft/client/model/ModelBiped;F)V",
+            at = @At("HEAD"),
+            cancellable = true,
+            remap = false,
+            require = 1
+    )
+    private static void riftflux$keepFirstPersonSwingOutOfThirdPersonPose(
+            Entity entity, ModelBiped model, float frame, CallbackInfo ci) {
+        // ModelBiped's Battlegear hook passes the model scale as frame. Applying
+        // that third-person swing here duplicates the interpolated fist motion
+        // with a tick-stepped arm rotation and pivot displacement.
+        if (SkinPortBackfaceRenderState.getFirstPersonLeftArm() == model.bipedLeftArm) {
+            ci.cancel();
+        }
+    }
 
     /**
      * Battlegear can cache null or its dummy sentinel during offhand equip

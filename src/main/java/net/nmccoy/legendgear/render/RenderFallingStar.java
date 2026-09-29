@@ -58,7 +58,7 @@ extends Render {
         float r = Rainbow.r(phase);
         float g = Rainbow.g(phase);
         float b = Rainbow.b(phase);
-        float scale = (float)star.dwindle_timer * 3.0f / (float)EntityFallingStar.DWINDLE_TIME;
+        float scale = (float)star.dwindle_timer * 3.0f / (float)EntityFallingStar.DWINDLE_TIME * star.getRiftFluxGrowth();
         if (star.dwindle_timer > EntityFallingStar.DWINDLE_TIME - 10) {
             GL11.glPushMatrix();
             var10.startDrawingQuads();
@@ -105,7 +105,7 @@ extends Render {
 
     private void renderBanana(Entity entity, double x, double y, double z) {
         EntityFallingStar star = (EntityFallingStar) entity;
-        float scale = (float)star.dwindle_timer * 0.375f / (float)EntityFallingStar.DWINDLE_TIME;
+        float scale = (float)star.dwindle_timer * 0.375f / (float)EntityFallingStar.DWINDLE_TIME * star.getRiftFluxGrowth();
         float phase = (float)(Minecraft.getSystemTime() % 1000L) / 1000.0f;
         GL11.glPushMatrix();
         GL11.glTranslatef((float)x, (float)y, (float)z);

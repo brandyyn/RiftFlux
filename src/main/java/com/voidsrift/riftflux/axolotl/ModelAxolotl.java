@@ -212,6 +212,19 @@ public class ModelAxolotl extends ModelBase {
             this.rightHindLeg.rotateAngleX = 1.5707964F;
             this.rightHindLeg.rotateAngleY = -1.5707964F;
             this.rightHindLeg.rotateAngleZ = 0.0F;
+            if (com.voidsrift.riftflux.ModConfig.axolotlSplayedLoafLegs) {
+                // Loaf like a pig: legs flat on the diagonals, front forward and out, hind backward and out.
+                // The pitch lays each leg flat (forward or backward), then the yaw turns it 45 degrees outward.
+                float splay = 0.7853982F;
+                this.leftFrontLeg.rotateAngleX = -1.5707964F;
+                this.leftFrontLeg.rotateAngleY = -splay;
+                this.rightFrontLeg.rotateAngleX = -1.5707964F;
+                this.rightFrontLeg.rotateAngleY = splay;
+                this.leftHindLeg.rotateAngleX = 1.5707964F;
+                this.leftHindLeg.rotateAngleY = splay;
+                this.rightHindLeg.rotateAngleX = 1.5707964F;
+                this.rightHindLeg.rotateAngleY = -splay;
+            }
             return;
         }
 
@@ -228,12 +241,14 @@ public class ModelAxolotl extends ModelBase {
             this.leftFrontLeg.rotateAngleY = 1.2F;
             this.rightFrontLeg.rotateAngleX = 0.8F - frontSwing;
             this.rightFrontLeg.rotateAngleY = -1.2F;
-            this.leftHindLeg.rotateAngleX = 1.05F - backSwing;
+            // Flatter and less splayed than in the air: at 1.05 / 0.8 the outer corner of each hind foot reached
+            // about 1.5 px below the ground.
+            this.leftHindLeg.rotateAngleX = 1.3F - backSwing * 0.3F;
             this.leftHindLeg.rotateAngleY = 0.55F;
-            this.leftHindLeg.rotateAngleZ = 0.8F;
-            this.rightHindLeg.rotateAngleX = 1.05F + backSwing;
+            this.leftHindLeg.rotateAngleZ = 0.2F;
+            this.rightHindLeg.rotateAngleX = 1.3F + backSwing * 0.3F;
             this.rightHindLeg.rotateAngleY = -0.55F;
-            this.rightHindLeg.rotateAngleZ = -0.8F;
+            this.rightHindLeg.rotateAngleZ = -0.2F;
             return;
         }
 

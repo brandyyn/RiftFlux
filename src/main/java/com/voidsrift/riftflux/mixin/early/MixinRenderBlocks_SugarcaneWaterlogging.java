@@ -16,6 +16,7 @@ import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+import tk.nukeduck.hearts.block.BlockHeartCrystal;
 
 @Mixin(RenderBlocks.class)
 public abstract class MixinRenderBlocks_SugarcaneWaterlogging {
@@ -66,6 +67,9 @@ public abstract class MixinRenderBlocks_SugarcaneWaterlogging {
         return ModConfig.allowSugarcaneInWater && block == Blocks.reeds
                 || ModConfig.enableGravestoneModule
                 && ModConfig.waterlogGravestones
-                && block instanceof BlockGSGraveStone;
+                && block instanceof BlockGSGraveStone
+                || ModConfig.enableHeartCrystalModule
+                && ModConfig.waterlogHeartCrystals
+                && block instanceof BlockHeartCrystal;
     }
 }

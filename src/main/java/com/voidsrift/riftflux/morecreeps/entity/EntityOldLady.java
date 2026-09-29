@@ -165,7 +165,7 @@ public class EntityOldLady extends EntityCreepBase {
             if (!worldObj.isRemote) {
                 player.addChatMessage(new ChatComponentTranslation("entity.morecreeps.old_lady.get_off"));
             }
-            return false;
+            return true;
         }
 
         if (worldObj.isRemote) {
@@ -209,7 +209,7 @@ public class EntityOldLady extends EntityCreepBase {
 
     @Override
     public double getMountedYOffset() {
-        return 0.5D;
+        return 0.5D * com.voidsrift.riftflux.entity.EntityScale.get(this);
     }
 
     @Override

@@ -39,8 +39,13 @@ public final class PostProcessRenderer {
     private static final int BLOOM_TEXTURE_UNIT = GL13.GL_TEXTURE0 + BLOOM_TEXTURE_UNIT_INDEX;
     private static final int DEPTH_TEXTURE_UNIT_INDEX = 2;
     private static final int DEPTH_TEXTURE_UNIT = GL13.GL_TEXTURE0 + DEPTH_TEXTURE_UNIT_INDEX;
+    private static final int CELESTIAL_SKY_TEXTURE_UNIT_INDEX = 3;
+    private static final int CELESTIAL_SKY_TEXTURE_UNIT = GL13.GL_TEXTURE0 + CELESTIAL_SKY_TEXTURE_UNIT_INDEX;
 
     private int sceneTexture = -1;
+    private int celestialSkyTexture = -1;
+    private int celestialSkyWidth = -1;
+    private int celestialSkyHeight = -1;
     private int bloomTexture = -1;
     private int bloomFramebuffer = -1;
     private int fullscreenQuadBuffer = -1;
@@ -72,9 +77,21 @@ public final class PostProcessRenderer {
     private boolean bloomPackedUnsupported;
     private int shaderProgram = -1;
     private int uniformScene = -1;
+    private int uniformCelestialSky = -1;
     private int uniformBloomTexture = -1;
     private int uniformDepth = -1;
+    private int uniformNearPlane = -1;
+    private int uniformFarPlane = -1;
+    private int uniformProjectionScaleX = -1;
+    private int uniformProjectionScaleY = -1;
+    private int uniformProjectionOffsetX = -1;
+    private int uniformProjectionOffsetY = -1;
+    private int uniformProjectionValid = -1;
+    private int uniformFogStart = -1;
+    private int uniformFogEnd = -1;
+    private int uniformFogValid = -1;
     private int uniformTexelSize = -1;
+    private int uniformSceneTexelSize = -1;
     private int uniformGamma = -1;
     private int uniformBrightness = -1;
     private int uniformContrast = -1;
@@ -95,6 +112,7 @@ public final class PostProcessRenderer {
     private int uniformSkyStarBrightness = -1;
     private int uniformSkyStarOnlyGate = -1;
     private int uniformCelestialAtmosphereOnly = -1;
+    private int uniformCelestialFogMask = -1;
     private int uniformApplyColorGrade = -1;
     private int uniformApplyBloom = -1;
     private int uniformCelestialOnly = -1;
@@ -138,6 +156,18 @@ public final class PostProcessRenderer {
     private boolean loggedHookReached;
     private boolean loggedFirstRender;
     private boolean lifecycleRegistered;
+    private final FloatBuffer projectionMatrix = BufferUtils.createFloatBuffer(16);
+    private float projectionNear;
+    private float projectionFar;
+    private float projectionScaleX;
+    private float projectionScaleY;
+    private float projectionOffsetX;
+    private float projectionOffsetY;
+    private boolean projectionValid;
+    // Keep the latest non-cloud world fog range. Cloud rendering can replace the GL fog state.
+    private float fogStart;
+    private float fogEnd;
+    private boolean fogValid;
     private boolean deferredCelestialBloomPending;
     private boolean deferredCelestialBloomPassActive;
     // HBM's chainloader can invoke RenderGlobal.renderSky() inside its own pass.
@@ -177,6 +207,14 @@ public final class PostProcessRenderer {
 
     public static void finishWorldRender(float partialTicks) {
         INSTANCE.finishPersistentWorldRender(partialTicks);
+    }
+
+    public static void captureWorldFogRange(float start, float end) {
+        INSTANCE.fogStart = start;
+        INSTANCE.fogEnd = end;
+        INSTANCE.fogValid = !Float.isNaN(start) && !Float.isInfinite(start)
+                && !Float.isNaN(end) && !Float.isInfinite(end)
+                && start >= 0.0F && end > start;
     }
 
     private void beginPersistentWorldRender(float partialTicks) {
@@ -255,6 +293,12 @@ public final class PostProcessRenderer {
             return;
         }
         if (ModConfig.postProcessCelestialBloomAfterAtmosphere) {
+            // Capture the emission source before translucent clouds change its color.
+            // Display-list compilation cannot capture the framebuffer for a rendered frame.
+            if (isDisplayListRecording() || mc.displayWidth <= 0 || mc.displayHeight <= 0) {
+                return;
+            }
+            INSTANCE.captureCelestialSky(mc.displayWidth, mc.displayHeight);
             INSTANCE.deferredCelestialBloomPending = true;
             return;
         }
@@ -595,6 +639,12 @@ public final class PostProcessRenderer {
             GL11.glDeleteTextures(sceneTexture);
             sceneTexture = -1;
         }
+        if (celestialSkyTexture > 0) {
+            GL11.glDeleteTextures(celestialSkyTexture);
+            celestialSkyTexture = -1;
+        }
+        celestialSkyWidth = -1;
+        celestialSkyHeight = -1;
         if (depthTexture > 0) {
             GL11.glDeleteTextures(depthTexture);
             depthTexture = -1;
@@ -828,12 +878,42 @@ public final class PostProcessRenderer {
     }
 
     private void copySceneTexture(int width, int height) {
+        copyColorTexture(sceneTexture, width, height);
+    }
+
+    private void captureCelestialSky(int width, int height) {
+        if (celestialSkyTexture <= 0 || celestialSkyWidth != width || celestialSkyHeight != height) {
+            int previousActiveTexture = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
+            int previousTexture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+            try {
+                if (celestialSkyTexture > 0) {
+                    GL11.glDeleteTextures(celestialSkyTexture);
+                }
+                celestialSkyTexture = GL11.glGenTextures();
+                GlTextureStateCompat.bind(celestialSkyTexture);
+                GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_LINEAR);
+                GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_LINEAR);
+                GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S, GL12.GL_CLAMP_TO_EDGE);
+                GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, GL12.GL_CLAMP_TO_EDGE);
+                GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL11.GL_RGBA8, width, height, 0,
+                        GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, (ByteBuffer) null);
+                celestialSkyWidth = width;
+                celestialSkyHeight = height;
+            } finally {
+                GlTextureStateCompat.activate(previousActiveTexture);
+                GlTextureStateCompat.restore(previousTexture);
+            }
+        }
+        copyColorTexture(celestialSkyTexture, width, height);
+    }
+
+    private void copyColorTexture(int texture, int width, int height) {
         int previousReadBuffer = GL11.glGetInteger(GL11.GL_READ_BUFFER);
         int currentFramebuffer = GL11.glGetInteger(GL_FRAMEBUFFER_BINDING);
         int previousActiveTexture = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
         int previousTexture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
         try {
-            GlTextureStateCompat.bind(sceneTexture);
+            GlTextureStateCompat.bind(texture);
             GL11.glReadBuffer(currentFramebuffer == 0 ? GL11.GL_BACK : GL_COLOR_ATTACHMENT0);
             GL11.glCopyTexSubImage2D(GL11.GL_TEXTURE_2D, 0, 0, 0, 0, 0, width, height);
         } finally {
@@ -898,11 +978,13 @@ public final class PostProcessRenderer {
 
     private void renderFullscreen(int program, int width, int height, float partialTicks, boolean applyColorGrade, boolean applyBloom, boolean celestialOnly, boolean useBloomTexture, boolean bloomPass) {
         PostProcessDimensionSettings settings = currentSettings();
+        readProjectionParameters();
         int previousProgram = GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM);
         int previousActiveTexture = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
         int previousDefaultTexture = getTextureBinding(OpenGlHelper.defaultTexUnit);
         int previousBloomTexture = getTextureBinding(BLOOM_TEXTURE_UNIT);
         int previousDepthTexture = getTextureBinding(DEPTH_TEXTURE_UNIT);
+        int previousCelestialSkyTexture = getTextureBinding(CELESTIAL_SKY_TEXTURE_UNIT);
         int previousMatrixMode = GL11.glGetInteger(GL11.GL_MATRIX_MODE);
 
         GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_COLOR_BUFFER_BIT | GL11.GL_DEPTH_BUFFER_BIT | GL11.GL_TEXTURE_BIT | GL11.GL_CURRENT_BIT | GL11.GL_VIEWPORT_BIT);
@@ -937,6 +1019,11 @@ public final class PostProcessRenderer {
                 GL11.glEnable(GL11.GL_TEXTURE_2D);
                 GlTextureStateCompat.bind(activeRenderDepthTexture > 0 ? activeRenderDepthTexture : depthTexture);
             }
+            if (deferredCelestialBloomPassActive) {
+                GlTextureStateCompat.activate(CELESTIAL_SKY_TEXTURE_UNIT);
+                GL11.glEnable(GL11.GL_TEXTURE_2D);
+                GlTextureStateCompat.bind(celestialSkyTexture);
+            }
             if (useBloomTexture || depthTextureBound) {
                 GlTextureStateCompat.activate(OpenGlHelper.defaultTexUnit);
             }
@@ -944,6 +1031,7 @@ public final class PostProcessRenderer {
             GL20.glUseProgram(program);
             if (!samplerUniformsUploaded) {
                 GL20.glUniform1i(uniformScene, 0);
+                GL20.glUniform1i(uniformCelestialSky, CELESTIAL_SKY_TEXTURE_UNIT_INDEX);
                 GL20.glUniform1i(uniformBloomTexture, BLOOM_TEXTURE_UNIT_INDEX);
                 GL20.glUniform1i(uniformDepth, DEPTH_TEXTURE_UNIT_INDEX);
                 samplerUniformsUploaded = true;
@@ -953,6 +1041,9 @@ public final class PostProcessRenderer {
                 cachedUniformWidth = width;
                 cachedUniformHeight = height;
             }
+            int sourceWidth = activeRenderSceneTexture > 0 ? worldTextureWidth : textureWidth;
+            int sourceHeight = activeRenderSceneTexture > 0 ? worldTextureHeight : textureHeight;
+            GL20.glUniform2f(uniformSceneTexelSize, 1.0F / sourceWidth, 1.0F / sourceHeight);
             cachedGamma = uploadUniformIfChanged(uniformGamma, clamp01(settings.gamma), cachedGamma);
             cachedBrightness = uploadUniformIfChanged(uniformBrightness, clamp(settings.brightness, -1.0F, 1.0F), cachedBrightness);
             cachedContrast = uploadUniformIfChanged(uniformContrast, clamp(settings.contrast, -1.0F, 1.0F), cachedContrast);
@@ -975,6 +1066,18 @@ public final class PostProcessRenderer {
             cachedSkyStarBrightness = uploadUniformIfChanged(uniformSkyStarBrightness, clamp01(starBrightness), cachedSkyStarBrightness);
             cachedSkyStarOnlyGate = uploadUniformIfChanged(uniformSkyStarOnlyGate, mc != null && mc.theWorld != null ? computeStarOnlyGate(mc, partialTicks) : 0.0F, cachedSkyStarOnlyGate);
             GL20.glUniform1f(uniformCelestialAtmosphereOnly, deferredCelestialBloomPassActive ? 1.0F : 0.0F);
+            GL20.glUniform1f(uniformCelestialFogMask,
+                    deferredCelestialBloomPassActive && isCelestialAtmosphereMaskActive(mc, partialTicks) ? 1.0F : 0.0F);
+            GL20.glUniform1f(uniformNearPlane, projectionNear);
+            GL20.glUniform1f(uniformFarPlane, projectionFar);
+            GL20.glUniform1f(uniformProjectionScaleX, projectionScaleX);
+            GL20.glUniform1f(uniformProjectionScaleY, projectionScaleY);
+            GL20.glUniform1f(uniformProjectionOffsetX, projectionOffsetX);
+            GL20.glUniform1f(uniformProjectionOffsetY, projectionOffsetY);
+            GL20.glUniform1f(uniformProjectionValid, projectionValid ? 1.0F : 0.0F);
+            GL20.glUniform1f(uniformFogStart, fogStart);
+            GL20.glUniform1f(uniformFogEnd, fogEnd);
+            GL20.glUniform1f(uniformFogValid, fogValid ? 1.0F : 0.0F);
             cachedApplyColorGrade = uploadUniformIfChanged(uniformApplyColorGrade, applyColorGrade ? 1.0F : 0.0F, cachedApplyColorGrade);
             cachedApplyBloom = uploadUniformIfChanged(uniformApplyBloom, applyBloom ? 1.0F : 0.0F, cachedApplyBloom);
             cachedCelestialOnly = uploadUniformIfChanged(uniformCelestialOnly, celestialOnly ? 1.0F : 0.0F, cachedCelestialOnly);
@@ -996,7 +1099,39 @@ public final class PostProcessRenderer {
             restoreTextureBinding(OpenGlHelper.defaultTexUnit, previousDefaultTexture);
             restoreTextureBinding(BLOOM_TEXTURE_UNIT, previousBloomTexture);
             restoreTextureBinding(DEPTH_TEXTURE_UNIT, previousDepthTexture);
+            restoreTextureBinding(CELESTIAL_SKY_TEXTURE_UNIT, previousCelestialSkyTexture);
             GlTextureStateCompat.activate(previousActiveTexture);
+        }
+    }
+
+    private void readProjectionParameters() {
+        projectionMatrix.clear();
+        GL11.glGetFloat(GL11.GL_PROJECTION_MATRIX, projectionMatrix);
+        float scaleX = projectionMatrix.get(0);
+        float scaleY = projectionMatrix.get(5);
+        float depthScale = projectionMatrix.get(10);
+        float depthOffset = projectionMatrix.get(14);
+        float offsetX = projectionMatrix.get(8);
+        float offsetY = projectionMatrix.get(9);
+        float near = depthOffset / (depthScale - 1.0F);
+        float far = depthOffset / (depthScale + 1.0F);
+        projectionValid = Math.abs(projectionMatrix.get(11) + 1.0F) <= 0.01F
+                && Math.abs(projectionMatrix.get(15)) <= 0.01F
+                && scaleX > 0.0F && scaleY > 0.0F
+                && near > 0.0F && far > near
+                && !Float.isNaN(scaleX) && !Float.isInfinite(scaleX)
+                && !Float.isNaN(scaleY) && !Float.isInfinite(scaleY)
+                && !Float.isNaN(near) && !Float.isInfinite(near)
+                && !Float.isNaN(far) && !Float.isInfinite(far)
+                && !Float.isNaN(offsetX) && !Float.isInfinite(offsetX)
+                && !Float.isNaN(offsetY) && !Float.isInfinite(offsetY);
+        if (projectionValid) {
+            projectionNear = near;
+            projectionFar = far;
+            projectionScaleX = scaleX;
+            projectionScaleY = scaleY;
+            projectionOffsetX = offsetX;
+            projectionOffsetY = offsetY;
         }
     }
 
@@ -1178,9 +1313,21 @@ public final class PostProcessRenderer {
                         "}\n");
         String fragmentSource = "#version 120\n" +
                         "uniform sampler2D uScene;\n" +
+                        "uniform sampler2D uCelestialSky;\n" +
                         "uniform sampler2D uBloomTexture;\n" +
                         "uniform sampler2D uDepth;\n" +
+                        "uniform float uNearPlane;\n" +
+                        "uniform float uFarPlane;\n" +
+                        "uniform float uProjectionScaleX;\n" +
+                        "uniform float uProjectionScaleY;\n" +
+                        "uniform float uProjectionOffsetX;\n" +
+                        "uniform float uProjectionOffsetY;\n" +
+                        "uniform float uProjectionValid;\n" +
+                        "uniform float uFogStart;\n" +
+                        "uniform float uFogEnd;\n" +
+                        "uniform float uFogValid;\n" +
                         "uniform vec2 uTexelSize;\n" +
+                        "uniform vec2 uSceneTexelSize;\n" +
                         "uniform float uGamma;\n" +
                         "uniform float uBrightness;\n" +
                         "uniform float uContrast;\n" +
@@ -1201,6 +1348,7 @@ public final class PostProcessRenderer {
                         "uniform float uSkyStarBrightness;\n" +
                         "uniform float uSkyStarOnlyGate;\n" +
                         "uniform float uCelestialAtmosphereOnly;\n" +
+                        "uniform float uCelestialFogMask;\n" +
                         "uniform float uApplyColorGrade;\n" +
                         "uniform float uApplyBloom;\n" +
                         "uniform float uCelestialOnly;\n" +
@@ -1209,6 +1357,32 @@ public final class PostProcessRenderer {
                         "varying vec2 vTexCoord;\n" +
                         "float luma(vec3 color) {\n" +
                         "    return dot(color, vec3(0.2126, 0.7152, 0.0722));\n" +
+                        "}\n" +
+                        "float linearViewZ(float depth) {\n" +
+                        "    float z = depth * 2.0 - 1.0;\n" +
+                        "    return (2.0 * uNearPlane * uFarPlane) / max(uFarPlane + uNearPlane - z * (uFarPlane - uNearPlane), 0.000001);\n" +
+                        "}\n" +
+                        "float radialDistance(float depth, vec2 uv) {\n" +
+                        "    vec2 ndc = uv * 2.0 - 1.0;\n" +
+                        "    float x = (ndc.x + uProjectionOffsetX) / max(uProjectionScaleX, 0.001);\n" +
+                        "    float y = (ndc.y + uProjectionOffsetY) / max(uProjectionScaleY, 0.001);\n" +
+                        "    float rayScale = sqrt(1.0 + x * x + y * y);\n" +
+                        "    return linearViewZ(depth) * rayScale;\n" +
+                        "}\n" +
+                        "float celestialDepthMask(float depth, vec2 uv) {\n" +
+                        "    if (uProjectionValid < 0.5) return step(0.999999, depth);\n" +
+                        "    return smoothstep(linearViewZ(0.9994), linearViewZ(0.99995), radialDistance(depth, uv));\n" +
+                        "}\n" +
+                        "float fogAmount(float depth, vec2 uv) {\n" +
+                        "    if (uFogValid < 0.5 || uProjectionValid < 0.5) return 0.0;\n" +
+                        "    float distance = radialDistance(depth, uv);\n" +
+                        "    float amount = clamp((distance - uFogStart) / max(uFogEnd - uFogStart, 0.001), 0.0, 1.0);\n" +
+                        "    return amount * amount * (3.0 - 2.0 * amount);\n" +
+                        "}\n" +
+                        "float fogAwareCelestialMask(float depth, vec2 uv) {\n" +
+                        "    float sceneMask = celestialDepthMask(depth, uv);\n" +
+                        "    float skyMask = celestialDepthMask(1.0, uv);\n" +
+                        "    return mix(sceneMask, skyMask, fogAmount(depth, uv));\n" +
                         "}\n" +
                         "vec3 graded(vec2 uv) {\n" +
                         "    vec3 original = texture2D(uScene, clamp(uv, vec2(0.0), vec2(1.0))).rgb;\n" +
@@ -1236,9 +1410,12 @@ public final class PostProcessRenderer {
                         "    color *= vec3(uRedMultiplier, uGreenMultiplier, uBlueMultiplier);\n" +
                         "    return mix(original, color, gradeMask);\n" +
                         "}\n" +
-                        "vec3 bloomSample(vec2 uv) {\n" +
+                        "vec3 bloomSampleAt(vec2 uv) {\n" +
+                        "    if (uCelestialAtmosphereOnly > 0.5) uv = clamp(uv, uSceneTexelSize * 0.5, vec2(1.0) - uSceneTexelSize * 0.5);\n" +
                         "    vec4 sceneSample = texture2D(uScene, clamp(uv, vec2(0.0), vec2(1.0)));\n" +
                         "    vec3 raw = sceneSample.rgb;\n" +
+                        // Bound atmospheric emission by both the current scene and the captured sky.
+                        "    if (uCelestialAtmosphereOnly > 0.5 && uCelestialFogMask > 0.5) raw = min(raw, texture2D(uCelestialSky, clamp(uv, vec2(0.0), vec2(1.0))).rgb);\n" +
                         "    float bright = max(max(raw.r, raw.g), raw.b);\n" +
                         "    if (uCelestialOnly > 0.5) {\n" +
                         "        float blueLead = raw.b - max(raw.r, raw.g);\n" +
@@ -1249,11 +1426,15 @@ public final class PostProcessRenderer {
                         "        float broadThreshold = mix(1.05, 0.48, uCelestialBloomThreshold);\n" +
                         "        float broadMask = smoothstep(broadThreshold, 1.0, bright) * mix(notBlueSky, 1.0, uCelestialBloomThreshold) * warmOrWhite;\n" +
                         "        float celestialMask = max(starMask, broadMask * uCelestialBloomThreshold);\n" +
+                        "        vec3 celestialBloom = clamp(raw * celestialMask * uCelestialBloomStrength, vec3(0.0), vec3(1.0));\n" +
                         "        if (uCelestialAtmosphereOnly > 0.5) {\n" +
                         "            float depth = texture2D(uDepth, clamp(uv, vec2(0.0), vec2(1.0))).r;\n" +
-                        "            celestialMask *= smoothstep(0.9994, 0.99995, depth);\n" +
+                        // The blur output takes a 1/2.2 power. Encode coverage in that same domain
+                        // so faint mask coverage is not amplified into a bright rim.
+                        "            float coverage = mix(1.0, fogAwareCelestialMask(depth, uv), uCelestialFogMask);\n" +
+                        "            celestialBloom *= pow(coverage, 2.2);\n" +
                         "        }\n" +
-                        "        return clamp(raw * celestialMask * uCelestialBloomStrength, vec3(0.0), vec3(1.0));\n" +
+                        "        return celestialBloom;\n" +
                         "    }\n" +
                         "    float depth = texture2D(uDepth, clamp(uv, vec2(0.0), vec2(1.0))).r;\n" +
                         "    float closeAmount = 1.0 - smoothstep(0.985, 0.9998, depth);\n" +
@@ -1269,6 +1450,17 @@ public final class PostProcessRenderer {
                         "    float highlightBloomScale = clamp((sceneSample.a - 0.02) / 0.10, 0.0, 1.0);\n" +
                         "    float sourceBloomScale = mix(1.0, highlightBloomScale, highlightMarker);\n" +
                         "    return clamp(normalLinear * sourceBloomScale, vec3(0.0), vec3(1.0));\n" +
+                        "}\n" +
+                        // Interpolate bloom after extracting it at matching color/depth pixel centers.
+                        // Sampling filtered color against nearest depth mixes clouds and sky before masking.
+                        "vec3 bloomSample(vec2 uv) {\n" +
+                        "    if (uCelestialAtmosphereOnly < 0.5) return bloomSampleAt(uv);\n" +
+                        "    vec2 pixel = clamp(uv, vec2(0.0), vec2(1.0)) / uSceneTexelSize - vec2(0.5);\n" +
+                        "    vec2 fraction = fract(pixel);\n" +
+                        "    vec2 origin = (floor(pixel) + vec2(0.5)) * uSceneTexelSize;\n" +
+                        "    vec3 bottom = mix(bloomSampleAt(origin), bloomSampleAt(origin + vec2(uSceneTexelSize.x, 0.0)), fraction.x);\n" +
+                        "    vec3 top = mix(bloomSampleAt(origin + vec2(0.0, uSceneTexelSize.y)), bloomSampleAt(origin + uSceneTexelSize), fraction.x);\n" +
+                        "    return mix(bottom, top, fraction.y);\n" +
                         "}\n" +
                         "void main() {\n" +
                         "    vec2 uv = vTexCoord;\n" +
@@ -1317,7 +1509,8 @@ public final class PostProcessRenderer {
                         "        float bloomReceiver = 1.0;\n" +
                         "        if (uCelestialAtmosphereOnly > 0.5) {\n" +
                         "            float depth = texture2D(uDepth, clamp(uv, vec2(0.0), vec2(1.0))).r;\n" +
-                        "            bloomReceiver = smoothstep(0.9994, 0.99995, depth);\n" +
+                        // Fogged geometry receives the same atmospheric colour as the sky.
+                        "            bloomReceiver = mix(1.0, fogAwareCelestialMask(depth, uv), uCelestialFogMask);\n" +
                         "        }\n" +
                         "        color += bloom * uApplyBloom * outputBloomStrength * bloomReceiver;\n" +
                         "        gl_FragColor = vec4(clamp(color, 0.0, 1.0), 1.0);\n" +
@@ -1353,9 +1546,21 @@ public final class PostProcessRenderer {
 
     private void cacheUniforms(int program) {
         uniformScene = GL20.glGetUniformLocation(program, "uScene");
+        uniformCelestialSky = GL20.glGetUniformLocation(program, "uCelestialSky");
         uniformBloomTexture = GL20.glGetUniformLocation(program, "uBloomTexture");
         uniformDepth = GL20.glGetUniformLocation(program, "uDepth");
+        uniformNearPlane = GL20.glGetUniformLocation(program, "uNearPlane");
+        uniformFarPlane = GL20.glGetUniformLocation(program, "uFarPlane");
+        uniformProjectionScaleX = GL20.glGetUniformLocation(program, "uProjectionScaleX");
+        uniformProjectionScaleY = GL20.glGetUniformLocation(program, "uProjectionScaleY");
+        uniformProjectionOffsetX = GL20.glGetUniformLocation(program, "uProjectionOffsetX");
+        uniformProjectionOffsetY = GL20.glGetUniformLocation(program, "uProjectionOffsetY");
+        uniformProjectionValid = GL20.glGetUniformLocation(program, "uProjectionValid");
+        uniformFogStart = GL20.glGetUniformLocation(program, "uFogStart");
+        uniformFogEnd = GL20.glGetUniformLocation(program, "uFogEnd");
+        uniformFogValid = GL20.glGetUniformLocation(program, "uFogValid");
         uniformTexelSize = GL20.glGetUniformLocation(program, "uTexelSize");
+        uniformSceneTexelSize = GL20.glGetUniformLocation(program, "uSceneTexelSize");
         uniformGamma = GL20.glGetUniformLocation(program, "uGamma");
         uniformBrightness = GL20.glGetUniformLocation(program, "uBrightness");
         uniformContrast = GL20.glGetUniformLocation(program, "uContrast");
@@ -1376,6 +1581,7 @@ public final class PostProcessRenderer {
         uniformSkyStarBrightness = GL20.glGetUniformLocation(program, "uSkyStarBrightness");
         uniformSkyStarOnlyGate = GL20.glGetUniformLocation(program, "uSkyStarOnlyGate");
         uniformCelestialAtmosphereOnly = GL20.glGetUniformLocation(program, "uCelestialAtmosphereOnly");
+        uniformCelestialFogMask = GL20.glGetUniformLocation(program, "uCelestialFogMask");
         uniformApplyColorGrade = GL20.glGetUniformLocation(program, "uApplyColorGrade");
         uniformApplyBloom = GL20.glGetUniformLocation(program, "uApplyBloom");
         uniformCelestialOnly = GL20.glGetUniformLocation(program, "uCelestialOnly");
@@ -1449,6 +1655,26 @@ public final class PostProcessRenderer {
         float nightIn = smoothstep(elapsed / fadeTicks);
         float nightOut = smoothstep((windowLength - elapsed) / fadeTicks);
         return clamp01(nightIn * nightOut);
+    }
+
+    private static boolean isCelestialAtmosphereMaskActive(Minecraft mc, float partialTicks) {
+        if (!ModConfig.enablePostProcessCelestialAtmosphereMask) {
+            return false;
+        }
+        if (ModConfig.postProcessCelestialAtmosphereMaskAllDay) {
+            return true;
+        }
+        if (mc == null || mc.theWorld == null) {
+            return false;
+        }
+        float start = clampTime(ModConfig.postProcessCelestialAtmosphereMaskStartTime);
+        float end = clampTime(ModConfig.postProcessCelestialAtmosphereMaskEndTime);
+        float windowLength = wrapTime(end - start);
+        if (windowLength <= 0.0F) {
+            return true;
+        }
+        float time = wrapTime((float) (mc.theWorld.getWorldTime() % 24000L) + partialTicks);
+        return wrapTime(time - start) <= windowLength;
     }
 
     private boolean isMultipliedExposureTimeActive(Minecraft mc, float partialTicks) {

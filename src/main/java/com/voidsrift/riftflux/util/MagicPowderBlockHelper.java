@@ -14,11 +14,14 @@ public final class MagicPowderBlockHelper {
         if (!ModConfig.magicPowderPermanentBlockConversionEnabled || player == null) {
             return false;
         }
-        ItemStack held = player.getCurrentEquippedItem();
-        return held != null
-                && held.getItem() != null
+        return isMagicPowder(player.getCurrentEquippedItem());
+    }
+
+    public static boolean isMagicPowder(ItemStack stack) {
+        return stack != null
+                && stack.getItem() != null
                 && LegendGear.itemMagicPowder != null
-                && held.getItem() == LegendGear.itemMagicPowder;
+                && stack.getItem() == LegendGear.itemMagicPowder;
     }
 
     public static void consume(EntityPlayer player) {
@@ -27,7 +30,7 @@ public final class MagicPowderBlockHelper {
             return;
         }
         ItemStack held = player.getCurrentEquippedItem();
-        if (!isHoldingMagicPowder(player) || held == null) {
+        if (!isMagicPowder(held)) {
             return;
         }
         --held.stackSize;

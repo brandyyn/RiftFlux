@@ -72,7 +72,7 @@ public class EntityEvilScientist extends EntityCreepBase implements IMob, IEntit
 
         experimentTimer = rand.nextInt(100) + 100;
 
-        numExperiments = rand.nextInt(3) + 1;
+        numExperiments = HostilesConfig.evilScientistWaves > 0 ? HostilesConfig.evilScientistWaves : rand.nextInt(3) + 1;
 
         updateAttributes();
     }
@@ -673,7 +673,7 @@ public class EntityEvilScientist extends EntityCreepBase implements IMob, IEntit
         setNumExperiments(getNumExperiments() - 1);
 
         if (getNumExperiments() < 1) {
-            setNumExperiments(rand.nextInt(4) + 1);
+            setNumExperiments(HostilesConfig.evilScientistWaves > 0 ? HostilesConfig.evilScientistWaves : rand.nextInt(4) + 1);
 
             setStage(5);
         } else {

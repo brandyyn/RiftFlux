@@ -315,19 +315,36 @@ public class EntityCamel extends EntityCreepBaseOwnable implements IEntityCanCha
                     }
                     addHealth(10);
 
-                    setTamedCookies(tamedCookies - 1);
-
-                    if (tamedCookies > 0) {
-                        player.addChatMessage(new ChatComponentTranslation("entity.morecreeps.camel.cookie", tamedCookies));
+                    boolean tamedNow;
+                    if (PetsConfig.CHANCE_TAMING) {
+                        tamedNow = CreepsPetHelper.rollTaming(this);
+                        if (!tamedNow) {
+                            CreepsPetHelper.showTamingResult(this, false);
+                        }
                     } else {
+                        setTamedCookies(tamedCookies - 1);
+                        tamedNow = tamedCookies <= 0;
+                        if (!tamedNow) {
+                            player.addChatMessage(new ChatComponentTranslation("entity.morecreeps.camel.cookie", tamedCookies));
+                        }
+                    }
+
+                    if (tamedNow) {
                         tame(player);
                         MoreCreepsAchievements.grant(player, MoreCreepsAchievements.camel);
                     }
 
                     return true;
                 }
-            } else if (!worldObj.isRemote) {
-                player.addChatMessage(new ChatComponentTranslation("entity.morecreeps.camel.cookie", tamedCookies));
+            } else {
+                if (!worldObj.isRemote) {
+                    if (PetsConfig.CHANCE_TAMING) {
+                        CreepsPetHelper.sendLikesHint(player, this, Items.cookie);
+                    } else {
+                        player.addChatMessage(new ChatComponentTranslation("entity.morecreeps.camel.cookie", tamedCookies));
+                    }
+                }
+                return true;
             }
         }
 

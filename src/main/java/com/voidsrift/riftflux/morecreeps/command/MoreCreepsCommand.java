@@ -2,6 +2,9 @@ package com.voidsrift.riftflux.morecreeps.command;
 
 import com.voidsrift.riftflux.morecreeps.MoreCreepsContent;
 import com.voidsrift.riftflux.morecreeps.entity.EntityCreepBaseOwnable;
+import com.voidsrift.riftflux.morecreeps.world.SlicedStructure;
+import com.voidsrift.riftflux.morecreeps.world.WorldGenCastle;
+import com.voidsrift.riftflux.morecreeps.world.WorldGenPyramid;
 import net.minecraft.command.CommandBase;
 import net.minecraft.command.CommandException;
 import net.minecraft.command.ICommandSender;
@@ -10,6 +13,7 @@ import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.util.ChatComponentText;
+import net.minecraft.util.MathHelper;
 import net.minecraft.util.MovingObjectPosition;
 import net.minecraft.util.Vec3;
 import net.minecraft.world.World;
@@ -22,15 +26,17 @@ import java.util.List;
  * player looks at instead of trusting the client's crosshair target.
  */
 public final class MoreCreepsCommand {
-    public static final String USAGE = "/riftflux morecreeps levelup";
-    private static final String[] SUBCOMMANDS = new String[]{"levelup"};
+    public static final String USAGE = "/riftflux mocreeps <levelup|summonpyramid|summoncastle>";
+    private static final String[] SUBCOMMANDS = new String[]{"levelup", "summonpyramid", "summoncastle"};
+    /** How far in front of the player a summoned structure starts, in blocks. */
+    private static final int SUMMON_DISTANCE = 6;
     private static final double REACH = 6.0D;
 
     private MoreCreepsCommand() {
     }
 
     public static boolean isSubCommand(String value) {
-        return "morecreeps".equalsIgnoreCase(value) || "creeps".equalsIgnoreCase(value);
+        return "mocreeps".equalsIgnoreCase(value) || "morecreeps".equalsIgnoreCase(value) || "creeps".equalsIgnoreCase(value);
     }
 
     @SuppressWarnings("rawtypes")
@@ -46,10 +52,46 @@ public final class MoreCreepsCommand {
             sender.addChatMessage(new ChatComponentText("More Creeps is disabled in the RiftFlux config."));
             return;
         }
-        if (args == null || args.length != 1 || !"levelup".equalsIgnoreCase(args[0])) {
+        if (args == null || args.length != 1) {
             throw new WrongUsageException(USAGE);
         }
-        processLevelUp(sender);
+        if ("levelup".equalsIgnoreCase(args[0])) {
+            processLevelUp(sender);
+        } else if ("summonpyramid".equalsIgnoreCase(args[0])) {
+            processSummon(sender, WorldGenPyramid.get(), true, "pyramid");
+        } else if ("summoncastle".equalsIgnoreCase(args[0])) {
+            processSummon(sender, WorldGenCastle.get(), false, "castle");
+        } else {
+            throw new WrongUsageException(USAGE);
+        }
+    }
+
+    /**
+     * Builds a structure a few blocks in front of the player for testing, ignoring rarity and biome rules. The pyramid
+     * is forced even without sand under it; a castle still needs dry ground to measure its height from.
+     */
+    private static void processSummon(ICommandSender sender, SlicedStructure structure, boolean force, String name) {
+        if (!sender.canCommandSenderUseCommand(2, "riftflux")) {
+            throw new CommandException("commands.generic.permission");
+        }
+        if (!(sender instanceof EntityPlayer)) {
+            sender.addChatMessage(new ChatComponentText("Only players can summon a " + name + "."));
+            return;
+        }
+        EntityPlayer player = (EntityPlayer) sender;
+        if (player.worldObj.isRemote) {
+            return;
+        }
+
+        double yaw = Math.toRadians(player.rotationYaw);
+        int x = MathHelper.floor_double(player.posX - Math.sin(yaw) * SUMMON_DISTANCE);
+        int z = MathHelper.floor_double(player.posZ + Math.cos(yaw) * SUMMON_DISTANCE);
+        if (structure.generateNow(player.worldObj, x, z, player.worldObj.rand.nextLong(), force)) {
+            sender.addChatMessage(new ChatComponentText("Summoned a " + name + " at " + x + ", " + z + "."));
+        } else {
+            sender.addChatMessage(new ChatComponentText("No " + name + " here: the ground in front of you is unsuitable "
+                    + "(water or too low/high). Try another spot."));
+        }
     }
 
     private static void processLevelUp(ICommandSender sender) {

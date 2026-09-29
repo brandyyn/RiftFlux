@@ -39,7 +39,7 @@ public class HeartsConfig {
     private int heartsPerCrystal;
     private int miningLevel;
     private int genHeight;
-    private int genCount;
+    private int genChunkRarity;
     private float keptRate;
     private boolean oldModel;
     private boolean enchantmentGlint;
@@ -63,7 +63,7 @@ public class HeartsConfig {
             this.heartsPerCrystal = Math.max(1, ModConfig.heartCrystalHeartsPerCrystal);
             this.miningLevel = Math.max(0, ModConfig.heartCrystalMiningLevel);
             this.genHeight = ModConfig.heartCrystalGenHeight;
-            this.genCount = ModConfig.heartCrystalGenCount;
+            this.genChunkRarity = ModConfig.heartCrystalGenChunkRarity;
             this.oldModel = ModConfig.heartCrystalOldModel;
             this.enchantmentGlint = ModConfig.heartCrystalEnchantmentGlint;
             this.generationColors = ModConfig.heartCrystalGenerationColors != null
@@ -86,8 +86,8 @@ public class HeartsConfig {
         this.maxHearts = this.config.getInt("maxHearts", "general", 10, 0, Integer.MAX_VALUE, "Sets how many extra hearts a player can gain");
         this.heartsPerCrystal = this.config.getInt("heartsPerCrystal", "general", 2, 1, 20, "Sets how many hearts one consumed heart crystal grants");
         this.miningLevel = this.config.getInt("miningLevel", "general", 2, 0, 10, "Sets required pickaxe harvest level for heart crystal blocks. 2 = iron.");
-        this.genHeight = this.config.getInt("genHeight", "general", 20, 1, 256, "Sets the height of heart crystal generation, from 0 (inclusive) to X (exclusive)");
-        this.genCount = this.config.getInt("genCount", "general", 4, 0, 1000, "Sets the chances of heart crystals spawning. Set to 0 for no spawning");
+        this.genHeight = this.config.getInt("genHeight", "general", 45, 1, 256, "Sets the height of heart crystal generation, from 0 (inclusive) to X (exclusive)");
+        this.genChunkRarity = this.config.getInt("genChunkRarity", "general", 33, 0, 100000, "One heart crystal generation attempt per X chunks on average. Set to 0 for no spawning");
         this.keptRate = this.config.getFloat("keptRate", "general", 0.0f, 0.0f, 1.0f, "Sets the chance of retaining individual hearts upon death. 0.0F to always drop hearts, 1.0F to always keep them.");
         this.oldModel = this.config.getBoolean("oldModel", "general", false, "Enable this to use the old 3D model for heart crystals.");
         this.enchantmentGlint = this.config.getBoolean("enchantmentGlint", "general", true, "Show the enchantment glint on Heart Crystals and inside Heart Lanterns.");
@@ -123,8 +123,8 @@ public class HeartsConfig {
         return this.genHeight;
     }
 
-    public int getGenCount() {
-        return this.genCount;
+    public int getGenChunkRarity() {
+        return this.genChunkRarity;
     }
 
     public float getKeptRate() {

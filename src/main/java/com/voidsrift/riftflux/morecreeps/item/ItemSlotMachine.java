@@ -4,7 +4,6 @@ import com.voidsrift.riftflux.morecreeps.entity.EntitySlotMachine;
 import com.voidsrift.riftflux.morecreeps.sound.CreepsSounds;
 import net.minecraft.block.Block;
 import net.minecraft.entity.player.EntityPlayer;
-import net.minecraft.init.Blocks;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.MovingObjectPosition;
 import net.minecraft.world.World;
@@ -32,18 +31,25 @@ public class ItemSlotMachine extends CreepsItem {
         int y = hit.blockY;
         int z = hit.blockZ;
         Block target = world.getBlock(x, y, z);
-        boolean valid = target == Blocks.stone || target == Blocks.cobblestone || target == Blocks.mossy_cobblestone
-                || target == Blocks.gravel || target == Blocks.grass || target == Blocks.planks;
-
-        world.playSoundAtEntity(player, valid ? CreepsSounds.miningGemSound : CreepsSounds.miningGemBadSound, 1.0F, 1.0F);
-        if (world instanceof WorldServer) {
-            ((WorldServer) world).func_147487_a(valid ? "explode" : "smoke", x + 0.75D, y + 1.75D, z + 0.75D, 20,
-                    0.4D, 0.7D, 0.4D, 0.02D);
+        // Tall grass, flowers, snow layers and the like: the machine stands on the block under them (cleared below).
+        if (target.isReplaceable(world, x, y, z) && y > 0) {
+            y--;
+            target = world.getBlock(x, y, z);
         }
-        if (!valid) {
+        // 1.2.5 only stood on stone, cobblestone, gravel, grass and planks; any block with room above it works now.
+        if (!target.getMaterial().isSolid() || !world.getBlock(x, y + 1, z).isReplaceable(world, x, y + 1, z)) {
+            world.playSoundAtEntity(player, CreepsSounds.miningGemBadSound, 1.0F, 1.0F);
             return stack;
         }
 
+        world.playSoundAtEntity(player, CreepsSounds.miningGemSound, 1.0F, 1.0F);
+        if (world instanceof WorldServer) {
+            ((WorldServer) world).func_147487_a("explode", x + 0.75D, y + 1.75D, z + 0.75D, 20, 0.4D, 0.7D, 0.4D, 0.02D);
+        }
+
+        if (!world.isAirBlock(x, y + 1, z) && world.getBlock(x, y + 1, z).isReplaceable(world, x, y + 1, z)) {
+            world.setBlockToAir(x, y + 1, z);
+        }
         EntitySlotMachine machine = new EntitySlotMachine(world);
         // 1.2.5 placed it at the block corner and then turned it to yaw 0; it now stands centred, seat towards the player.
         float yaw = player.rotationYaw + 180.0F;

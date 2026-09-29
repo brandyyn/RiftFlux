@@ -1,5 +1,11 @@
 package com.voidsrift.riftflux.morecreeps.entity;
 
+import com.voidsrift.riftflux.morecreeps.network.CreepsNetwork;
+import com.voidsrift.riftflux.morecreeps.network.MessageFallingStarGrowth;
+import cpw.mods.fml.common.network.NetworkRegistry;
+import com.voidsrift.riftflux.vortex.entity.EntityStarSparkle;
+import net.nmccoy.legendgear.entity.EntityFallingStar;
+import com.voidsrift.riftflux.morecreeps.util.CreepsEntityScale;
 import com.voidsrift.riftflux.morecreeps.item.CreepsParticleParts;
 import com.voidsrift.riftflux.morecreeps.item.ItemsConfig;
 import com.voidsrift.riftflux.morecreeps.sound.CreepsSounds;
@@ -60,7 +66,7 @@ public class EntityGrow extends EntityRay {
 
     @Override
     protected void onHit(MovingObjectPosition hit) {
-        Entity entity = hit.entityHit;
+        Entity entity = CreepsEntityScale.resolveTarget(hit.entityHit);
         if (entity instanceof EntityPlayer) {
             if (!isPlayerFired()) {
                 entity.attackEntityFrom(DamageSource.causeThrownDamage(this, shootingEntity), ItemsConfig.GROW_RAY_PLAYER_DAMAGE);
@@ -69,6 +75,16 @@ public class EntityGrow extends EntityRay {
             }
         } else if (entity instanceof EntityCreepBase && entity instanceof IEntityCanChangeSize) {
             applyRay((EntityCreepBase) entity);
+        } else if (CreepsEntityScale.canScale(entity)) {
+            CreepsEntityScale.grow(entity);
+        } else if (entity instanceof EntityFallingStar && !(entity instanceof EntityStarSparkle)
+                && ItemsConfig.GROW_RAY_GROWS_FALLING_STARS) {
+            EntityFallingStar star = (EntityFallingStar) entity;
+            if ((!star.isRiftFluxStarmetal() || ItemsConfig.FALLING_STAR_GROWTH_STARMETAL)
+                    && star.riftFluxGrow(ItemsConfig.FALLING_STAR_GROW_STEP, ItemsConfig.FALLING_STAR_MAX_GROWTH)) {
+                CreepsNetwork.CHANNEL.sendToAllAround(new MessageFallingStarGrowth(star),
+                        new NetworkRegistry.TargetPoint(star.dimension, star.posX, star.posY, star.posZ, 160.0D));
+            }
         }
 
         playSound(CreepsSounds.raygunSound, 0.2F, 1.0F / (rand.nextFloat() * 0.1F + 0.95F));

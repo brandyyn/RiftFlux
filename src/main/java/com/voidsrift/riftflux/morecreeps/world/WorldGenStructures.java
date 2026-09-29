@@ -66,6 +66,9 @@ public class WorldGenStructures implements IWorldGenerator {
         static final StructurePlacementRules CASTLE = new StructurePlacementRules(
                 MoreCreepsConfig.castleBiomeWhitelist, MoreCreepsConfig.castleBiomeBlacklist,
                 MoreCreepsConfig.castleDimensionWhitelist, MoreCreepsConfig.castleDimensionBlacklist);
+        /** Only its biome whitelist is used: the preferred castle biomes (option CastlePreferredBiomes). */
+        static final StructurePlacementRules CASTLE_PREFERRED = new StructurePlacementRules(
+                MoreCreepsConfig.castlePreferredBiomes, new String[0], new int[0], new int[0]);
 
         private Rules() {
         }

@@ -131,6 +131,10 @@ public class ModConfig {
             "riftflux.morecreeps.sneakysal|6|1|||Plains,Sunflower Plains,Savanna,Savanna Plateau,Savanna M,Savanna Plateau M,Desert,Desert M,Mesa,Mesa Plateau,Mesa Plateau F,Mesa (Bryce),Mesa Plateau M,Mesa Plateau F M,Extreme Hills,Extreme Hills+,Extreme Hills M,Extreme Hills+ M,Forest,Flower Forest,Birch Forest,Birch Forest M,Roofed Forest,Roofed Forest M,Taiga,Taiga M,Mega Taiga,Mega Spruce Taiga,Swampland,Swampland M,MushroomIsland,MushroomIslandShore,Beach,Stone Beach,DesertHills,ForestHills,Birch Forest Hills,Birch Forest Hills M,TaigaHills,Mega Taiga Hills,Redwood Taiga Hills M,Extreme Hills Edge,Jungle,Jungle M,JungleEdge,JungleEdge M,JungleHills",
             "riftflux.morecreeps.snowdevil|7|1-3|||FrozenOcean,FrozenRiver,Ice Plains,Ice Plains Spikes,Cold Taiga,Cold Taiga M,Cold Beach,Ice Mountains,Cold Taiga Hills",
             "riftflux.morecreeps.thief|8|1|||Plains,Sunflower Plains,Savanna,Savanna Plateau,Savanna M,Savanna Plateau M,Desert,Desert M,Mesa,Mesa Plateau,Mesa Plateau F,Mesa (Bryce),Mesa Plateau M,Mesa Plateau F M,Extreme Hills,Extreme Hills+,Extreme Hills M,Extreme Hills+ M,Forest,Flower Forest,Birch Forest,Birch Forest M,Roofed Forest,Roofed Forest M,Taiga,Taiga M,Mega Taiga,Mega Spruce Taiga,Swampland,Swampland M,MushroomIsland,MushroomIslandShore,Beach,Stone Beach,DesertHills,ForestHills,Birch Forest Hills,Birch Forest Hills M,TaigaHills,Mega Taiga Hills,Redwood Taiga Hills M,Extreme Hills Edge,Jungle,Jungle M,JungleEdge,JungleEdge M,JungleHills",
+            "riftflux.aquaticabyss.serpent|1|1-2||ocean,river",
+            "riftflux.aquaticabyss.seahorse|4|1-3||ocean,river",
+            "riftflux.aquaticabyss.sailfish|1|1-5||ocean,river",
+            "riftflux.aquaticabyss.swordfish|1|1-4||ocean,river",
             "riftflux.morecreeps.zebra|7|2-4|||Plains,Sunflower Plains,Savanna,Savanna Plateau,Savanna M,Savanna Plateau M,Desert,Desert M,Mesa,Mesa Plateau,Mesa Plateau F,Mesa (Bryce),Mesa Plateau M,Mesa Plateau F M,Extreme Hills,Extreme Hills+,Extreme Hills M,Extreme Hills+ M,Forest,Flower Forest,Birch Forest,Birch Forest M,Roofed Forest,Roofed Forest M,Taiga,Taiga M,Mega Taiga,Mega Spruce Taiga,Swampland,Swampland M,MushroomIsland,MushroomIslandShore,Beach,Stone Beach,DesertHills,ForestHills,Birch Forest Hills,Birch Forest Hills M,TaigaHills,Mega Taiga Hills,Redwood Taiga Hills M,Extreme Hills Edge,Jungle,Jungle M,JungleEdge,JungleEdge M,JungleHills"
     };
     private static final String[] DEFAULT_MOB_SPAWN_BLACKLIST = new String[]{
@@ -317,6 +321,11 @@ public class ModConfig {
     public static boolean armourersWorkshopDisableWardrobeDisplaySettingsTab;
     public static boolean disableVanillaHorizon;
     public static boolean keepMountWhenTeleporting;
+    public static boolean mushroomsIgnoreLight;
+    public static boolean spidersNoFallDamage;
+    public static boolean slimesNoFallDamage;
+    public static boolean slimesSwim;
+    public static boolean slimesNoDrown;
     public static boolean alwaysEatWhenFull;
     public static boolean milkDoesNotClearPotionEffects;
     public static int potionMaxStackSize;
@@ -568,6 +577,8 @@ public class ModConfig {
     public static boolean enablePostProcessWorldBloomCache;
     public static boolean enablePostProcessCelestialBloomCache;
     public static boolean postProcessCelestialBloomAfterAtmosphere;
+    public static boolean enablePostProcessCelestialAtmosphereMask;
+    public static boolean postProcessCelestialAtmosphereMaskAllDay;
     public static boolean postProcessBloomCacheHighPrecision;
     public static boolean postProcessBloomCacheUsePackedFormat;
     public static boolean enablePostProcessPersistentRenderTarget;
@@ -577,6 +588,8 @@ public class ModConfig {
     public static float postProcessCelestialBloomRadiusPixels;
     public static int postProcessCelestialBloomStartTime;
     public static int postProcessCelestialBloomEndTime;
+    public static int postProcessCelestialAtmosphereMaskStartTime;
+    public static int postProcessCelestialAtmosphereMaskEndTime;
     public static int postProcessMultipliedExposureStartTime;
     public static int postProcessMultipliedExposureEndTime;
     public static boolean enableCelestialEventTextures;
@@ -1702,6 +1715,7 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
     public static boolean enableBookPiles;
     public static float bookPileEnchantingPowerPerBook;
     public static boolean bookPileInstantPickup;
+    public static boolean bookPileMagicFloatEnabled;
 
     // Toontown-style fishing module
     public static boolean enableFishingModule;
@@ -1740,6 +1754,9 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
     public static float axolotlMaxHealth;
     public static float axolotlPerryNaturalVariantChancePercent;
     public static String[] axolotlPerryNames;
+    public static String[] axolotlTameItems;
+    public static boolean axolotlSplayedLoafLegs;
+    public static boolean ferretSplayedLoafLegs;
 
     // Ferrets module
     public static boolean enableFerretsModule;
@@ -1958,7 +1975,8 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
     public static int heartCrystalMiningLevel;
     public static int heartCrystalMaxHearts;
     public static int heartCrystalGenHeight;
-    public static int heartCrystalGenCount;
+    public static int heartCrystalGenChunkRarity;
+    public static boolean waterlogHeartCrystals;
     public static boolean heartCrystalOldModel;
     public static boolean heartCrystalEnchantmentGlint;
     public static float heartCrystalHeartPetDropChance;
@@ -2231,6 +2249,8 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
     public static boolean enablePetRosterSystem;
     public static int petHomeConfirmationSeconds;
     public static int petDefaultWanderRadius;
+    public static double petHealthMultiplier;
+    public static String[] petMaxHealth;
     public static boolean petTeleportRequiresLinkedOcarina;
     public static int petTeleportCooldownSeconds;
     public static boolean petTeleportCooldownPerPet;
@@ -2485,6 +2505,8 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
     public static float terraArtsSandstormDoubleJumpVelocity;
     public static int terraArtsRocketFlightTicks;
     public static int terraArtsWingFlightTicks;
+    public static int terraArtsWaterWalkingDurationSeconds;
+    public static int terraArtsLavaWadersDurationSeconds;
     public static float terraArtsFlightAcceleration;
     public static float terraArtsFlightAirControl;
     public static int terraArtsDivingGearExtraAirTicks;
@@ -3024,6 +3046,10 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
         syncServersideOptimizationsConfig();
         DiversityConfig.sync(config);
         com.voidsrift.riftflux.morecreeps.MoreCreepsConfig.sync(config);
+        com.voidsrift.riftflux.aquaticabyss.AquaticAbyssConfig.sync(config);
+        com.voidsrift.riftflux.mobsizes.MobSizesConfig.sync(config);
+        com.voidsrift.riftflux.waterbreath.WaterBreathConfig.sync(config);
+        com.voidsrift.riftflux.pigs.PigsConfig.sync(config);
         syncDimensionTransitionConfig();
         DimensionTransitionConfig.rebuild();
         syncBetterStorageConfig();
@@ -3064,6 +3090,36 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 Configuration.CATEGORY_GENERAL,
                 true,
                 "If true, same-dimension teleports such as ender pearls and /tp move your mount with you and keep you mounted."
+        );
+        mushroomsIgnoreLight = config.getBoolean(
+                "MushroomsIgnoreLight",
+                Configuration.CATEGORY_GENERAL,
+                true,
+                "If true, small mushrooms can be placed and stay on any block that sustains them regardless of light level."
+        );
+        spidersNoFallDamage = config.getBoolean(
+                "SpidersNoFallDamage",
+                Configuration.CATEGORY_GENERAL,
+                true,
+                "If true, spiders and cave spiders take no fall damage."
+        );
+        slimesNoFallDamage = config.getBoolean(
+                "SlimesNoFallDamage",
+                Configuration.CATEGORY_GENERAL,
+                true,
+                "If true, slimes and magma cubes take no fall damage."
+        );
+        slimesSwim = config.getBoolean(
+                "SlimesSwim",
+                Configuration.CATEGORY_GENERAL,
+                true,
+                "If true, slimes and magma cubes swim upward in water instead of sinking."
+        );
+        slimesNoDrown = config.getBoolean(
+                "SlimesNoDrown",
+                Configuration.CATEGORY_GENERAL,
+                true,
+                "If true, slimes and magma cubes can breathe underwater and never drown."
         );
         alwaysEatWhenFull = config.getBoolean(
                 "AlwaysEatWhenFull",
@@ -3253,6 +3309,14 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
         terraArtsWingFlightTicks = config.getInt(
                 "AngelWingFlightTicks", TERRA_ARTS_ACCESSORIES_CATEGORY, 68, 1, 1200,
                 "Maximum Angel Wings flight duration. Default 68 ticks equals 3.4 seconds."
+        );
+        terraArtsWaterWalkingDurationSeconds = config.getInt(
+                "WaterWalkingDurationSeconds", TERRA_ARTS_ACCESSORIES_CATEGORY, 7, 0, 3600,
+                "Maximum time water-walking boots can support you per use. Recharges on dry ground; 0 disables water walking."
+        );
+        terraArtsLavaWadersDurationSeconds = config.getInt(
+                "LavaWadersDurationSeconds", TERRA_ARTS_ACCESSORIES_CATEGORY, 7, 0, 3600,
+                "Maximum time lava waders can support you per use. Recharges on dry ground; 0 disables lava walking."
         );
         terraArtsFlightAcceleration = config.getFloat(
                 "FlightAcceleration", TERRA_ARTS_ACCESSORIES_CATEGORY, 0.08F, 0.0F, 1.0F,
@@ -5004,6 +5068,18 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 true,
                 "If true, applies celestial bloom after sky, clouds, and fog render, but limits bloom sources and receivers to far-distance pixels so nearby terrain and lights keep their normal appearance."
         );
+        enablePostProcessCelestialAtmosphereMask = config.getBoolean(
+                "EnablePostProcessCelestialAtmosphereMask",
+                POST_PROCESSING_CATEGORY,
+                true,
+                "If true, uses the captured sky color and radial fog-aware mask for deferred celestial bloom. Sky-only visibility remains enforced when this mask is off."
+        );
+        postProcessCelestialAtmosphereMaskAllDay = config.getBoolean(
+                "PostProcessCelestialAtmosphereMaskAllDay",
+                POST_PROCESSING_CATEGORY,
+                true,
+                "If true, the deferred celestial atmosphere mask stays enabled whenever celestial bloom runs, without checking world time. If false, its start and end ticks control when it is active."
+        );
         postProcessBloomCacheHighPrecision = config.getBoolean(
                 "PostProcessBloomCacheHighPrecision",
                 POST_PROCESSING_CATEGORY,
@@ -5067,6 +5143,22 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 0,
                 23999,
                 "World time tick when sky-only bloom ends. No sky bloom is applied after this time unless the window wraps past midnight."
+        );
+        postProcessCelestialAtmosphereMaskStartTime = config.getInt(
+                "PostProcessCelestialAtmosphereMaskStartTime",
+                POST_PROCESSING_CATEGORY,
+                0,
+                0,
+                23999,
+                "World time tick when the deferred celestial atmosphere mask becomes active if PostProcessCelestialAtmosphereMaskAllDay is false. Equal start and end times keep it active all day."
+        );
+        postProcessCelestialAtmosphereMaskEndTime = config.getInt(
+                "PostProcessCelestialAtmosphereMaskEndTime",
+                POST_PROCESSING_CATEGORY,
+                0,
+                0,
+                23999,
+                "World time tick when the deferred celestial atmosphere mask stops if PostProcessCelestialAtmosphereMaskAllDay is false. A window can wrap past midnight."
         );
         postProcessMultipliedExposureStartTime = config.getInt(
                 "PostProcessMultipliedExposureStartTime",
@@ -5801,10 +5893,10 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
         String celestialNightSkyColorRaw = config.getString(
                 "CelestialNightSkyColor",
                 "celestial",
-                "0x020817",
+                "0x01030C",
                 "Sky color during nighttime after sunrise and sunset tint have finished. Accepts #RRGGBB, 0xRRGGBB, or RRGGBB."
         );
-        celestialNightSkyColor = parseRgbColor(celestialNightSkyColorRaw, 0x020817);
+        celestialNightSkyColor = parseRgbColor(celestialNightSkyColorRaw, 0x01030C);
         celestialWeatherSkyColorStrengthPercent = config.getFloat(
                 "CelestialWeatherSkyColorStrengthPercent",
                 "celestial",
@@ -9706,19 +9798,26 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
         heartCrystalGenHeight = config.getInt(
                 "GenHeight",
                 "heartcrystal",
-                20,
+                45,
                 1,
                 256,
                 "Generation height ceiling for heart crystals."
         );
 
-        heartCrystalGenCount = config.getInt(
-                "GenCount",
+        heartCrystalGenChunkRarity = config.getInt(
+                "GenChunkRarity",
                 "heartcrystal",
-                1,
+                33,
                 0,
-                1000,
-                "Generation attempts per chunk for heart crystals."
+                100000,
+                "One heart crystal generation attempt per X chunks on average. If the attempt finds no valid cave floor, nothing generates. Set to 0 to disable generation."
+        );
+
+        waterlogHeartCrystals = config.getBoolean(
+                "WaterlogHeartCrystals",
+                "heartcrystal",
+                true,
+                "Allow heart crystals to be liquid-logged with water, lava, Hotspring Water, and modded Forge fluids. Requires restart."
         );
 
         heartCrystalOldModel = config.getBoolean(
@@ -12125,6 +12224,13 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 "Immediately try to pick up books removed from a pile. When disabled, removed books appear as item drops."
         );
 
+        bookPileMagicFloatEnabled = config.getBoolean(
+                "BookPileMagicFloatEnabled",
+                "supplementaries",
+                true,
+                "Allow right-clicking a placed book pile with Magic Powder to enchant it, separating its books so they float, bob, and sway in place. Consumes one Magic Powder outside Creative mode."
+        );
+
         config.addCustomCategoryComment(
                 "fishing",
                 "RiftFlux Toontown-style fishing. The server owns shadows, casts, catches, durability, loot, event bonuses, and GUI retraction.\n" +
@@ -12385,11 +12491,32 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 "Custom names that make an axolotl render with the Perry skin. Matching ignores case and surrounding whitespace. Leave empty to disable name-based Perry skins."
         );
 
+        axolotlSplayedLoafLegs = config.getBoolean(
+                "SplayedLoafLegs",
+                "axolotl",
+                true,
+                "A sitting axolotl lays its legs flat, splayed out on the diagonals like a loafing pig (front legs forward and out, back legs backward and out). Off: legs stretched straight out to the sides."
+        );
+
+        axolotlTameItems = config.getStringList(
+                "TameItems",
+                "axolotl",
+                new String[]{"minecraft:fish@*|33", "ore:*fish*|33"},
+                "Items that can tame a wild axolotl; each one fed rolls its chance (hearts on success, smoke on a miss). Format: modid:item[@meta]|chance or ore:name|chance, chance in percent (33) or as a fraction 0-1. @* matches any metadata; an ore name may use * as a wildcard (ore:*fish* matches every ore dictionary name containing fish)."
+        );
+
         enableFerretsModule = config.getBoolean(
                 "EnableModule",
                 FERRETS_CATEGORY,
                 true,
                 "Enables RiftFlux's native Ferrets module. Requires restart."
+        );
+
+        ferretSplayedLoafLegs = config.getBoolean(
+                "SplayedLoafLegs",
+                FERRETS_CATEGORY,
+                true,
+                "A sitting ferret lays its legs flat, splayed out on the diagonals like a loafing pig (front legs forward and out, back legs backward and out). Off: legs tucked under the body."
         );
 
         enableDucklingModule = config.getBoolean(
@@ -13352,6 +13479,22 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 1,
                 64,
                 "Default home/following radius for newly registered pets. Each pet can override this in the Pet Roster."
+        );
+
+        petHealthMultiplier = config.getFloat(
+                "petHealthMultiplier",
+                "pets",
+                2.0F,
+                0.1F,
+                100.0F,
+                "Max health multiplier a mob gets when it becomes a player's pet, applied to the max health it has at that moment (a tamed wolf's 20, a pig's 10). 1 = unchanged. Mobs listed in petMaxHealth use that value instead."
+        );
+
+        petMaxHealth = config.getStringList(
+                "petMaxHealth",
+                "pets",
+                new String[0],
+                "Exact max health (half-hearts) per pet type, overriding petHealthMultiplier: mob|health, for example Wolf|40 or Pig|30. Entries are entity ids or class names."
         );
 
         petTeleportRequiresLinkedOcarina = config.getBoolean(

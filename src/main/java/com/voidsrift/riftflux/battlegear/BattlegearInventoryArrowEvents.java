@@ -194,6 +194,7 @@ public final class BattlegearInventoryArrowEvents {
                     1.0F / (player.getRNG().nextFloat() * 0.4F + 1.2F) + charge * 0.5F);
         }
         if (!world.isRemote) {
+            BowCenteringHelper.centerArrowIfConfigured(arrow, player, event.bow);
             consumeInventoryArrow(player, inventoryArrow);
             world.spawnEntityInWorld(arrow);
         }

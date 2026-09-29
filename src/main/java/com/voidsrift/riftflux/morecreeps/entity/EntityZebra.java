@@ -263,19 +263,36 @@ public class EntityZebra extends EntityCreepBaseOwnable implements IEntityCanCha
                     }
                     addHealth(10);
 
-                    tamedCookies--;
-
-                    if (tamedCookies > 0) {
-                        player.addChatMessage(new ChatComponentTranslation("entity.morecreeps.zebra.cookie", tamedCookies));
+                    boolean tamedNow;
+                    if (PetsConfig.CHANCE_TAMING) {
+                        tamedNow = CreepsPetHelper.rollTaming(this);
+                        if (!tamedNow) {
+                            CreepsPetHelper.showTamingResult(this, false);
+                        }
                     } else {
+                        tamedCookies--;
+                        tamedNow = tamedCookies <= 0;
+                        if (!tamedNow) {
+                            player.addChatMessage(new ChatComponentTranslation("entity.morecreeps.zebra.cookie", tamedCookies));
+                        }
+                    }
+
+                    if (tamedNow) {
                         tame(player);
                         MoreCreepsAchievements.grant(player, MoreCreepsAchievements.zebra);
                     }
 
                     return true;
                 }
-            } else if (!worldObj.isRemote) {
-                player.addChatMessage(new ChatComponentTranslation("entity.morecreeps.zebra.cookie", tamedCookies));
+            } else {
+                if (!worldObj.isRemote) {
+                    if (PetsConfig.CHANCE_TAMING) {
+                        CreepsPetHelper.sendLikesHint(player, this, Items.cookie);
+                    } else {
+                        player.addChatMessage(new ChatComponentTranslation("entity.morecreeps.zebra.cookie", tamedCookies));
+                    }
+                }
+                return true;
             }
         }
 

@@ -310,6 +310,7 @@ public final class PetRosterService {
             return null;
         }
         applyRareCandyHealthBonus(entity);
+        PetHealth.apply(entity);
         UUID ownerUuid = getOwnerUuid(entity);
         PetRosterData data = PetRosterData.get(entity.worldObj);
         if (data == null || ownerUuid == null) {
@@ -954,7 +955,8 @@ public final class PetRosterService {
         if (pet == null) {
             return TeleportResult.FAILED;
         }
-        entry.mode = PetBehaviorMode.WANDERING;
+        // A pet sent home waits there; one summoned to its owner follows (see summon).
+        entry.mode = PetBehaviorMode.SITTING;
         entry.roamDimension = entry.homeDimension;
         entry.roamX = entry.homeX;
         entry.roamY = entry.homeY + 1;
@@ -1103,6 +1105,12 @@ public final class PetRosterService {
             if (entity instanceof EntityLiving && !((EntityLiving) entity).getNavigator().noPath()) {
                 ((EntityLiving) entity).getNavigator().clearPathEntity();
             }
+            entry.lastPathRequestTick = Long.MIN_VALUE;
+            return;
+        }
+        // A pet being ridden is steered by its rider: roster modes (sitting still, pathing back to the roam area or
+        // to the owner) must not fight the rider. The mode itself is kept for when the rider gets off.
+        if (entity.riddenByEntity instanceof EntityPlayer) {
             entry.lastPathRequestTick = Long.MIN_VALUE;
             return;
         }

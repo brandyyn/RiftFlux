@@ -124,7 +124,7 @@ public class EntityPonyCloud extends EntityCreepBase {
     /** 1.2.5: the pony sits 1.5 above the cloud's base. */
     @Override
     public double getMountedYOffset() {
-        return 1.5D;
+        return 1.5D * com.voidsrift.riftflux.entity.EntityScale.get(this);
     }
 
     @Override

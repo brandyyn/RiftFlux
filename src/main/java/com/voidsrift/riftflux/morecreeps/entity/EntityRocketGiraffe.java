@@ -242,7 +242,13 @@ public class EntityRocketGiraffe extends EntityCreepBaseOwnable implements IEnti
             CreepsPetHelper.faceRider(this, rider);
 
             if (!worldObj.isRemote) {
-                CreepsPetHelper.driveMount(this, rider, gait, 0.16100040078163147D, 0.38999998569488525D, 5.95D, 1.0F);
+                if (PetsConfig.ROCKET_GIRAFFE_SPRINT_GALLOP) {
+                    CreepsPetHelper.driveSprintGallopMount(this, rider, gait, 0.16100040078163147D, 5.95D,
+                            PetsConfig.ROCKET_GIRAFFE_JUMP_HEIGHT, PetsConfig.ROCKET_GIRAFFE_GALLOP_JUMP_HEIGHT,
+                            PetsConfig.ROCKET_GIRAFFE_RIDE_SPEED, 1.0F);
+                } else {
+                    CreepsPetHelper.driveMount(this, rider, gait, 0.16100040078163147D, 0.38999998569488525D, 5.95D, 1.0F);
+                }
                 super.moveEntityWithHeading(CreepsPetHelper.riddenInput(rider.moveStrafing),
                         CreepsPetHelper.riddenInput(rider.moveForward));
             }
@@ -300,11 +306,21 @@ public class EntityRocketGiraffe extends EntityCreepBaseOwnable implements IEnti
                     }
                     addHealth(10);
 
-                    tamedCookies--;
-
-                    if (tamedCookies > 0) {
-                        player.addChatMessage(new ChatComponentTranslation("entity.morecreeps.rocket_giraffe.cookie", tamedCookies));
+                    boolean tamedNow;
+                    if (PetsConfig.CHANCE_TAMING) {
+                        tamedNow = CreepsPetHelper.rollTaming(this);
+                        if (!tamedNow) {
+                            CreepsPetHelper.showTamingResult(this, false);
+                        }
                     } else {
+                        tamedCookies--;
+                        tamedNow = tamedCookies <= 0;
+                        if (!tamedNow) {
+                            player.addChatMessage(new ChatComponentTranslation("entity.morecreeps.rocket_giraffe.cookie", tamedCookies));
+                        }
+                    }
+
+                    if (tamedNow) {
                         largeSmoke();
                         tame(player);
                         MoreCreepsAchievements.grant(player, MoreCreepsAchievements.rocketGiraffe);
@@ -312,8 +328,15 @@ public class EntityRocketGiraffe extends EntityCreepBaseOwnable implements IEnti
 
                     return true;
                 }
-            } else if (!worldObj.isRemote) {
-                player.addChatMessage(new ChatComponentTranslation("entity.morecreeps.rocket_giraffe.cookie", tamedCookies));
+            } else {
+                if (!worldObj.isRemote) {
+                    if (PetsConfig.CHANCE_TAMING) {
+                        CreepsPetHelper.sendLikesHint(player, this, Items.cookie);
+                    } else {
+                        player.addChatMessage(new ChatComponentTranslation("entity.morecreeps.rocket_giraffe.cookie", tamedCookies));
+                    }
+                }
+                return true;
             }
         }
 

@@ -3,6 +3,7 @@ package com.voidsrift.riftflux.furniture.client.render;
 import com.gtnewhorizons.angelica.api.ThreadSafeISBRH;
 import com.voidsrift.riftflux.furniture.block.BlockFurnitureFence;
 import com.voidsrift.riftflux.furniture.util.FurnitureRenderHelper;
+import com.voidsrift.riftflux.legendgear.client.StarryOverlayRenderer;
 import cpw.mods.fml.client.registry.ISimpleBlockRenderingHandler;
 import net.minecraft.block.Block;
 import net.minecraft.client.renderer.RenderBlocks;
@@ -35,42 +36,42 @@ public class RenderFurnitureFence implements ISimpleBlockRenderingHandler {
         );
 
         renderer.setRenderBounds(0.4375D, 0.0D, 0.4375D, 0.5625D, 1.1D, 0.5625D);
-        renderer.renderStandardBlock(block, x, y, z);
+        StarryOverlayRenderer.renderCustomStandardBlock(renderer, block, x, y, z);
 
         if (fence.connectsTo(world, x + 1, y, z)) {
             renderer.setRenderBounds(0.75D, 0.0D, 0.46875D, 0.875D, 1.0D, 0.53125D);
-            renderer.renderStandardBlock(block, x, y, z);
+            StarryOverlayRenderer.renderCustomStandardBlock(renderer, block, x, y, z);
             renderer.setRenderBounds(0.5D, 0.125D, 0.46875D, 1.0D, 0.25D, 0.53125D);
-            renderer.renderStandardBlock(block, x, y, z);
+            StarryOverlayRenderer.renderCustomStandardBlock(renderer, block, x, y, z);
             renderer.setRenderBounds(0.5D, 0.75D, 0.46875D, 1.0D, 0.875D, 0.53125D);
-            renderer.renderStandardBlock(block, x, y, z);
+            StarryOverlayRenderer.renderCustomStandardBlock(renderer, block, x, y, z);
         }
 
         if (fence.connectsTo(world, x - 1, y, z)) {
             renderer.setRenderBounds(0.125D, 0.0D, 0.46875D, 0.25D, 1.0D, 0.53125D);
-            renderer.renderStandardBlock(block, x, y, z);
+            StarryOverlayRenderer.renderCustomStandardBlock(renderer, block, x, y, z);
             renderer.setRenderBounds(0.0D, 0.125D, 0.46875D, 0.5D, 0.25D, 0.53125D);
-            renderer.renderStandardBlock(block, x, y, z);
+            StarryOverlayRenderer.renderCustomStandardBlock(renderer, block, x, y, z);
             renderer.setRenderBounds(0.0D, 0.75D, 0.46875D, 0.5D, 0.875D, 0.53125D);
-            renderer.renderStandardBlock(block, x, y, z);
+            StarryOverlayRenderer.renderCustomStandardBlock(renderer, block, x, y, z);
         }
 
         if (fence.connectsTo(world, x, y, z + 1)) {
             renderer.setRenderBounds(0.46875D, 0.0D, 0.75D, 0.53125D, 1.0D, 0.875D);
-            renderer.renderStandardBlock(block, x, y, z);
+            StarryOverlayRenderer.renderCustomStandardBlock(renderer, block, x, y, z);
             renderer.setRenderBounds(0.46875D, 0.125D, 0.5D, 0.53125D, 0.25D, 1.0D);
-            renderer.renderStandardBlock(block, x, y, z);
+            StarryOverlayRenderer.renderCustomStandardBlock(renderer, block, x, y, z);
             renderer.setRenderBounds(0.46875D, 0.75D, 0.5D, 0.53125D, 0.875D, 1.0D);
-            renderer.renderStandardBlock(block, x, y, z);
+            StarryOverlayRenderer.renderCustomStandardBlock(renderer, block, x, y, z);
         }
 
         if (fence.connectsTo(world, x, y, z - 1)) {
             renderer.setRenderBounds(0.46875D, 0.0D, 0.125D, 0.53125D, 1.0D, 0.25D);
-            renderer.renderStandardBlock(block, x, y, z);
+            StarryOverlayRenderer.renderCustomStandardBlock(renderer, block, x, y, z);
             renderer.setRenderBounds(0.46875D, 0.125D, 0.0D, 0.53125D, 0.25D, 0.5D);
-            renderer.renderStandardBlock(block, x, y, z);
+            StarryOverlayRenderer.renderCustomStandardBlock(renderer, block, x, y, z);
             renderer.setRenderBounds(0.46875D, 0.75D, 0.0D, 0.53125D, 0.875D, 0.5D);
-            renderer.renderStandardBlock(block, x, y, z);
+            StarryOverlayRenderer.renderCustomStandardBlock(renderer, block, x, y, z);
         }
 
         FurnitureRenderHelper.restoreOverrideBlockTexture(renderer, inheritedOverride);

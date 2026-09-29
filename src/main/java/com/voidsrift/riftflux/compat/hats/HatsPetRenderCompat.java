@@ -2,6 +2,7 @@ package com.voidsrift.riftflux.compat.hats;
 
 import com.voidsrift.riftflux.avatar.appa.EntityBison;
 import com.voidsrift.riftflux.avatar.appa.ModelSkyBison;
+import com.voidsrift.riftflux.axolotl.EntityAxolotl;
 import com.voidsrift.riftflux.ferrets.EntityFerret;
 import hats.api.RenderOnEntityHelper;
 import net.minecraft.entity.EntityLivingBase;
@@ -21,6 +22,7 @@ public final class HatsPetRenderCompat {
     private static final float MODEL_BASE_Y = 24.0F / 16.0F + 0.0078125F;
     private static final RenderOnEntityHelper APPA_HELPER = new AppaHelper();
     private static final RenderOnEntityHelper FERRET_HELPER = new FerretHelper();
+    private static final RenderOnEntityHelper AXOLOTL_HELPER = new AxolotlHelper();
 
     private HatsPetRenderCompat() {
     }
@@ -39,6 +41,9 @@ public final class HatsPetRenderCompat {
         }
         if (EntityFerret.class.isAssignableFrom(entityClass)) {
             return FERRET_HELPER;
+        }
+        if (EntityAxolotl.class.isAssignableFrom(entityClass)) {
+            return AXOLOTL_HELPER;
         }
         return null;
     }
@@ -139,6 +144,83 @@ public final class HatsPetRenderCompat {
     }
 
     /** Ferret's renderer uses a 0.7x model scale and nested look-animated parts. */
+    /**
+     * ModelAxolotl: the head is a child of the body at (0, 0, -9), the body pivot sits at (0, y, 5) with y depending on
+     * the pose, and the head turns with half the head yaw and a third of the pitch.
+     */
+    private static final class AxolotlHelper extends PetHelper {
+        private static final float BODY_Y_STANDING = 20.0F;
+        private static final float BODY_Y_SWIMMING = 20.35F;
+        private static final float BODY_Y_LOAFING = 21.8F;
+        /** Head joint: body pivot z 5 plus the head's -9. Hats' Hori axis points to the model front (-z). */
+        private static final float HEAD_JOINT_FORWARD = 4.0F / 16.0F;
+        /** The 8x5x5 head box: its top is 3 px above the joint and its centre 2.5 px in front. */
+        private static final float HAT_PIVOT_OFFSET_VERT = 3.0F / 16.0F;
+        private static final float HEAD_CENTER_FORWARD = 2.5F / 16.0F;
+        private static final float HEAD_YAW_FACTOR = 0.5F;
+        private static final float HEAD_PITCH_FACTOR = 0.35F;
+
+        private AxolotlHelper() {
+            super(EntityAxolotl.class);
+        }
+
+        @Override
+        public float getRotatePointVert(EntityLivingBase entity) {
+            EntityAxolotl axolotl = (EntityAxolotl) entity;
+            float bodyY = axolotl.isInWater() ? BODY_Y_SWIMMING
+                    : axolotl.isSitting() ? BODY_Y_LOAFING : BODY_Y_STANDING;
+            return MODEL_BASE_Y - bodyY / 16.0F;
+        }
+
+        @Override
+        public float getRotatePointHori(EntityLivingBase entity) {
+            return HEAD_JOINT_FORWARD;
+        }
+
+        @Override
+        public float getRotatePointSide(EntityLivingBase entity) {
+            return 0.0F;
+        }
+
+        @Override
+        public float getPrevRotationYaw(EntityLivingBase entity) {
+            return entity.prevRenderYawOffset + MathHelper.wrapAngleTo180_float(
+                    entity.prevRotationYawHead - entity.prevRenderYawOffset) * HEAD_YAW_FACTOR;
+        }
+
+        @Override
+        public float getRotationYaw(EntityLivingBase entity) {
+            return entity.renderYawOffset + MathHelper.wrapAngleTo180_float(
+                    entity.rotationYawHead - entity.renderYawOffset) * HEAD_YAW_FACTOR;
+        }
+
+        @Override
+        public float getPrevRotationPitch(EntityLivingBase entity) {
+            return entity.prevRotationPitch * HEAD_PITCH_FACTOR;
+        }
+
+        @Override
+        public float getRotationPitch(EntityLivingBase entity) {
+            return entity.rotationPitch * HEAD_PITCH_FACTOR;
+        }
+
+        @Override
+        public float getOffsetPointVert(EntityLivingBase entity) {
+            return HAT_PIVOT_OFFSET_VERT;
+        }
+
+        @Override
+        public float getOffsetPointHori(EntityLivingBase entity) {
+            return HEAD_CENTER_FORWARD;
+        }
+
+        @Override
+        public float getHatScale(EntityLivingBase entity) {
+            // Eight wide like a player head, but only five tall.
+            return 0.85F;
+        }
+    }
+
     private static final class FerretHelper extends PetHelper {
         private static final float ROOT_STANDING_Y = 18.5F;
         private static final float ROOT_SITTING_Y = 20.5F;

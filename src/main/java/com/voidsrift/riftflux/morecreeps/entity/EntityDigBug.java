@@ -2,6 +2,7 @@ package com.voidsrift.riftflux.morecreeps.entity;
 
 import com.voidsrift.riftflux.morecreeps.sound.CreepsSounds;
 import com.voidsrift.riftflux.morecreeps.util.CreepsEffects;
+import com.voidsrift.riftflux.morecreeps.util.CreepsItemList;
 import net.minecraft.block.Block;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.ai.EntityAIAttackOnCollide;
@@ -15,7 +16,6 @@ import net.minecraft.entity.ai.EntityAIWatchClosest;
 import net.minecraft.entity.item.EntityItem;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.init.Blocks;
-import net.minecraft.init.Items;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
@@ -62,6 +62,8 @@ public class EntityDigBug extends EntityCreepBase implements IEntityCanChangeSiz
     private int holeZ;
     private int hunger;
     private int angerLevel;
+    /** Server-only: given a DigBugStartItems item, so it may dig its next hole. */
+    private boolean paid;
 
     /** 1.2.5 CREEPSFx sprite ids for {@link CreepsEffects} (1.2.5 partBubble; the dirt effect uses the terrain sprite). */
     private static final int PART_BUBBLE = 0;
@@ -104,6 +106,24 @@ public class EntityDigBug extends EntityCreepBase implements IEntityCanChangeSiz
         targetTasks.addTask(1, new EntityAIHurtByTarget(this, false));
     }
 
+    /** Option DigBugStartItems: the listed item sends an idle Dig Bug digging (one is used). */
+    @Override
+    protected boolean interact(EntityPlayer player) {
+        ItemStack stack = player.inventory.getCurrentItem();
+        if (digStage == 0 && !paid && HostilesConfig.digBugStartItems.find(stack) != null) {
+            if (!worldObj.isRemote) {
+                paid = true;
+                digTimer = rand.nextInt(20) + 10;
+                playSound(CreepsSounds.digBugCallSound, 1.0F, getSoundPitch());
+                if (!player.capabilities.isCreativeMode) {
+                    stack.stackSize--;
+                }
+            }
+            return true;
+        }
+        return super.interact(player);
+    }
+
     @Override
     protected void updateTexture() {
         setTexture(SKIN_TEXTURES[skinFrame]);
@@ -118,15 +138,45 @@ public class EntityDigBug extends EntityCreepBase implements IEntityCanChangeSiz
      * Blocks the bug may remove: the soft ground the 1.2.5 original restricted it to. 1.12.2 dropped this check
      * and dug out anything, including stone, ores, chests and other tile-entity blocks.
      */
-    private static boolean isDiggable(Block block) {
+    private static boolean isSoftGround(Block block) {
         return block == Blocks.dirt || block == Blocks.grass || block == Blocks.sand || block == Blocks.gravel
                 || block == Blocks.leaves || block == Blocks.leaves2;
     }
 
+    /**
+     * Soft ground only for 1.2.5-depth holes. A deeper hole (option DigBugDepth) must get through stone, so there any
+     * breakable block without contents goes; liquids, tile entities and unbreakable blocks stay.
+     */
+    private boolean isDiggable(int x, int y, int z) {
+        Block block = worldObj.getBlock(x, y, z);
+        if (isSoftGround(block)) {
+            return true;
+        }
+        return holeDepth > 3 && !block.getMaterial().isLiquid() && !block.hasTileEntity(worldObj.getBlockMetadata(x, y, z))
+                && block.getBlockHardness(worldObj, x, y, z) >= 0.0F;
+    }
+
     private void digBlock(int x, int y, int z) {
-        if (isDiggable(worldObj.getBlock(x, y, z))) {
+        if (isDiggable(x, y, z)) {
             worldObj.setBlockToAir(x, y, z);
         }
+    }
+
+    /**
+     * Depth of the next hole: 1.2.5 dug 2 or 3 blocks; option DigBugDepth sets another depth, 0 meaning down to the
+     * layer above the first unbreakable block (bedrock).
+     */
+    private int chooseHoleDepth(int x, int y, int z) {
+        if (HostilesConfig.digBugDepth == 0 || HostilesConfig.digBugDepth > 3) {
+            int limit = HostilesConfig.digBugDepth == 0 ? y : HostilesConfig.digBugDepth;
+            int depth = 0;
+            while (depth < limit && y - depth - 1 > 0
+                    && worldObj.getBlock(x, y - depth - 1, z).getBlockHardness(worldObj, x, y - depth - 1, z) >= 0.0F) {
+                depth++;
+            }
+            return Math.max(1, depth);
+        }
+        return HostilesConfig.digBugDepth > 0 ? HostilesConfig.digBugDepth : rand.nextInt(2) + 2;
     }
 
     private void moveToDigPosition(double yOffset) {
@@ -137,7 +187,8 @@ public class EntityDigBug extends EntityCreepBase implements IEntityCanChangeSiz
     public void onUpdate() {
         super.onUpdate();
 
-        if (!worldObj.isRemote && lifespan >= 0 && holeDepth > 0) {
+        // Counts down only while calling and eating; a deep hole takes longer to dig than the whole lifespan.
+        if (!worldObj.isRemote && lifespan >= 0 && holeDepth > 0 && (digStage == 2 || digStage == 3)) {
             lifespan--;
 
             if (lifespan < 1) {
@@ -169,7 +220,7 @@ public class EntityDigBug extends EntityCreepBase implements IEntityCanChangeSiz
 
         updateAnger();
 
-        if (digStage == 0 && posY < 90.0D) {
+        if (digStage == 0 && posY < 90.0D && (paid || HostilesConfig.digBugStartItems.isEmpty())) {
             digTimer--;
 
             if (digTimer < 1) {
@@ -177,11 +228,12 @@ public class EntityDigBug extends EntityCreepBase implements IEntityCanChangeSiz
                 int y = MathHelper.floor_double(boundingBox.minY);
                 int z = MathHelper.floor_double(posZ);
 
-                // 1.2.5 depth: 2 or 3 blocks.
-                holeDepth = rand.nextInt(2) + 2;
+                holeDepth = chooseHoleDepth(x, y, z);
 
                 if (worldObj.getBlock(x, y - 1, z) == Blocks.grass) {
-                    if (checkHole(x, y, z, holeDepth)) {
+                    // Deep holes may run into caves further down; only the top of the hole must be solid.
+                    if (checkHole(x, y, z, Math.min(holeDepth, 3))) {
+                        paid = false;
                         setDigStage(1);
                         digX = 0;
                         digY = 1;
@@ -349,7 +401,8 @@ public class EntityDigBug extends EntityCreepBase implements IEntityCanChangeSiz
     }
 
     private void updateEating() {
-        int reward = rand.nextInt(25) + 15;
+        int min = HostilesConfig.digBugRewardMin;
+        int reward = min + rand.nextInt(Math.max(0, HostilesConfig.digBugRewardMax - min) + 1);
 
         playSound(CreepsSounds.digBugEatSound, 1.0F, getSoundPitch());
 
@@ -360,7 +413,11 @@ public class EntityDigBug extends EntityCreepBase implements IEntityCanChangeSiz
         }
 
         for (int i = 0; i < reward; i++) {
-            EntityItem item = entityDropItem(new ItemStack(Items.cookie, 1), 1.0F);
+            CreepsItemList.Entry entry = HostilesConfig.digBugRewards.pickWeighted(rand);
+            if (entry == null) {
+                break;
+            }
+            EntityItem item = entityDropItem(entry.createStack(1), 1.0F);
 
             if (item != null) {
                 item.motionY += rand.nextFloat() * 2.0F + 3.0F;
@@ -600,6 +657,7 @@ public class EntityDigBug extends EntityCreepBase implements IEntityCanChangeSiz
         props.setInteger("LifeSpan", lifespan);
         props.setInteger("HoleDepth", holeDepth);
         props.setInteger("Anger", angerLevel);
+        props.setBoolean("Paid", paid);
         props.setDouble("DigPositionX", digX);
         props.setDouble("DigPositionY", digY);
         props.setDouble("DigPositionZ", digZ);
@@ -625,6 +683,7 @@ public class EntityDigBug extends EntityCreepBase implements IEntityCanChangeSiz
             lifespan = props.getInteger("LifeSpan");
         }
         angerLevel = props.getInteger("Anger");
+        paid = props.getBoolean("Paid");
         if (props.hasKey("HoleDepth")) {
             holeDepth = props.getInteger("HoleDepth");
         }

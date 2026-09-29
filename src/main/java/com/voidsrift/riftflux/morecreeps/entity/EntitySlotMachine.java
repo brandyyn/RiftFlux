@@ -44,7 +44,9 @@ public class EntitySlotMachine extends EntityCreepBase {
     public EntitySlotMachine(World world) {
         super(world);
         baseTexture = "textures/entity/slotmachine";
-        baseHealth = 50.0F;
+        // 1.2.5 gave it 50 max health but placed it with 20; it now simply has 20.
+        baseHealth = 20.0F;
+        experienceValue = 0;
         baseSpeed = 0.0D;
         setSize(width * 1.8F, height * 1.8F);
         updateAttributes();
@@ -53,12 +55,6 @@ public class EntitySlotMachine extends EntityCreepBase {
     @Override
     protected void initEntityAI() {
         clearAITasks();
-    }
-
-    /** 1.2.5 machines started with 20 of their 50 health. */
-    @Override
-    public void setInitialHealth() {
-        setHealth(20.0F);
     }
 
     // ------------------------------------------------------------------------------------------------
@@ -350,7 +346,9 @@ public class EntitySlotMachine extends EntityCreepBase {
 
     @Override
     public void onDeath(DamageSource cause) {
-        super.onDeath(cause);
+        // A machine breaks, it does not die: the living death (death event, other mods' drops such as LegendGear
+        // emerald pieces or Actually Additions solidified experience, XP, kill credit) is skipped, so machines cannot
+        // be farmed. It only turns back into its item.
         if (!worldObj.isRemote && !isDead) {
             breakMachine();
         }
@@ -449,5 +447,16 @@ public class EntitySlotMachine extends EntityCreepBase {
     @Override
     public boolean canBleed() {
         return false;
+    }
+
+    /**
+     * Client: faces the placing direction at once. The body rotation starts at 0 on a new client entity and vanilla
+     * would swing it round to the spawn yaw over the next ticks, so the machine visibly turned after being placed.
+     */
+    @Override
+    public void readSpawnData(io.netty.buffer.ByteBuf buffer) {
+        super.readSpawnData(buffer);
+        renderYawOffset = prevRenderYawOffset = rotationYaw;
+        rotationYawHead = prevRotationYawHead = rotationYaw;
     }
 }

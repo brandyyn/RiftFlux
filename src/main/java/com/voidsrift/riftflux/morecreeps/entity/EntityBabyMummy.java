@@ -157,7 +157,7 @@ public class EntityBabyMummy extends EntityCreepBase implements IMob {
             return;
         }
 
-        if (rand.nextInt(5) == 0) {
+        if (HostilesConfig.babyMummySandTraps && rand.nextInt(5) == 0) {
             int r = rand.nextInt(4) + 1;
 
             for (int i = 0; i < r; i++) {
@@ -173,7 +173,7 @@ public class EntityBabyMummy extends EntityCreepBase implements IMob {
             }
         }
 
-        if (rand.nextInt(5) == 0) {
+        if (HostilesConfig.babyMummySandTraps && rand.nextInt(5) == 0) {
             if (rand.nextInt(2) == 0) {
                 int r = rand.nextInt(5);
 

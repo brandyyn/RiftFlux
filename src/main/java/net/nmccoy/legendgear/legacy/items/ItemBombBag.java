@@ -11,6 +11,7 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.util.IIcon;
 import net.minecraft.util.MovingObjectPosition;
+import net.minecraft.util.StatCollector;
 import net.minecraft.util.Vec3;
 import net.minecraft.world.World;
 import net.minecraftforge.event.entity.player.EntityInteractEvent;
@@ -48,6 +49,12 @@ public class ItemBombBag extends Item {
     @Override
     public CreativeTabs[] getCreativeTabs() {
         return new CreativeTabs[]{this.getCreativeTab(), LegendGear.creativeTab};
+    }
+
+    @Override
+    @SideOnly(Side.CLIENT)
+    public void addInformation(ItemStack stack, EntityPlayer player, List tooltip, boolean advanced) {
+        tooltip.add(StatCollector.translateToLocal("tooltip.legendgear.bomb_bag"));
     }
 
     @Override

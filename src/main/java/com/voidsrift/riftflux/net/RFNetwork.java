@@ -157,5 +157,12 @@ public final class RFNetwork {
 
         CH.registerMessage(MsgBattlegearOffhandAttack.Handler.class, MsgBattlegearOffhandAttack.class, 52, Side.SERVER);
 
+        // Exact per-arrow centering/render-distance state for the firing client (ID 53)
+        CH.registerMessage(MsgSyncArrowCentering.Handler.class, MsgSyncArrowCentering.class, 53, Side.CLIENT);
+
+        // Entity size scale (rays, mob sizes) and ridden-mount vertical input (IDs 54, 55)
+        CH.registerMessage(MsgEntityScale.Handler.class, MsgEntityScale.class, 54, Side.CLIENT);
+        CH.registerMessage(MsgMountVertical.Handler.class, MsgMountVertical.class, 55, Side.SERVER);
+
     }
 }

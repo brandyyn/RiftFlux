@@ -20,6 +20,10 @@ public class RFLateMixins implements ILateMixinLoader {
     @Override
     public List<String> getMixins(Set<String> loadedMods) {
         List<String> mixins = new ArrayList<>();
+        if (loadedMods.contains("Waila")
+                && cpw.mods.fml.relauncher.FMLLaunchHandler.side() == cpw.mods.fml.relauncher.Side.CLIENT) {
+            mixins.add("late.waila.MixinHUDHandlerVanilla_SpawnerName");
+        }
         if(loadedMods.contains("aether") && (ModConfig.DisableAether2Portal))
            mixins.add("late.MixinAetherPortal");
         if(loadedMods.contains("ChromatiCraft")) {
@@ -73,6 +77,7 @@ public class RFLateMixins implements ILateMixinLoader {
                 mixins.add("late.MixinHatsKeybind");
                 mixins.add("late.MixinHatsGuiHatSelection_PetTarget");
                 mixins.add("late.MixinHatsHatHandler_PetHelpers");
+                mixins.add("late.MixinHatsRenderHat_EntityScale");
             }
         }
         if (loadedMods.contains("armourersWorkshop")

@@ -383,9 +383,11 @@ public class EntityCreepBaseOwnable extends EntityCreepBase implements IEntityOw
                 if (player.isSneaking() && isTamed() && isPlayerOwner(player) && canUseTamableMenu()) {
                     openTamableMenu(player);
                     return true;
-                } else if (isRideable() && canPlayerRide(player) && getFirstPassenger() != player
-                        && riddenByEntity == null && player.ridingEntity == null) {
-                    if (!worldObj.isRemote) {
+                } else if (isRideable() && getFirstPassenger() != player && riddenByEntity == null
+                        && player.ridingEntity == null) {
+                    // A refusal is explained to the player by canPlayerRide, so the click is handled either way;
+                    // returning false would let Battlegear repeat the interaction with the offhand (second message).
+                    if (canPlayerRide(player) && !worldObj.isRemote) {
                         player.mountEntity(this);
                     }
                     return true;
@@ -401,6 +403,23 @@ public class EntityCreepBaseOwnable extends EntityCreepBase implements IEntityOw
         }
 
         return super.interact(player);
+    }
+
+    /** Taming feedback sent by CreepsPetHelper.showTamingResult: hearts (7) or smoke (6), as EntityTameable draws them. */
+    @Override
+    @cpw.mods.fml.relauncher.SideOnly(cpw.mods.fml.relauncher.Side.CLIENT)
+    public void handleHealthUpdate(byte id) {
+        if (id == 6 || id == 7) {
+            String particle = id == 7 ? "heart" : "smoke";
+            for (int i = 0; i < 7; i++) {
+                worldObj.spawnParticle(particle,
+                        posX + (rand.nextFloat() * width * 2.0F) - width, posY + 0.5D + rand.nextFloat() * height,
+                        posZ + (rand.nextFloat() * width * 2.0F) - width,
+                        rand.nextGaussian() * 0.02D, rand.nextGaussian() * 0.02D, rand.nextGaussian() * 0.02D);
+            }
+            return;
+        }
+        super.handleHealthUpdate(id);
     }
 
     protected void openTamableMenu(EntityPlayer player) {
@@ -423,7 +442,7 @@ public class EntityCreepBaseOwnable extends EntityCreepBase implements IEntityOw
                 worldObj.spawnEntityInWorld(tombstone);
             }
         } else {
-            dropItemsOnDeath();
+            dropDeathItems();
         }
     }
 

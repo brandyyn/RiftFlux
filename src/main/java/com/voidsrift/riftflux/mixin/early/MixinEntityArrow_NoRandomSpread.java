@@ -27,6 +27,9 @@ public class MixinEntityArrow_NoRandomSpread implements VolleyArrow, CenteredArr
     private boolean riftFlux$centeredAtSpawn;
 
     @Unique
+    private boolean riftFlux$hasCenteringConfig;
+
+    @Unique
     private boolean riftFlux$centeredByConfig;
 
     @Unique
@@ -74,11 +77,7 @@ public class MixinEntityArrow_NoRandomSpread implements VolleyArrow, CenteredArr
                         BowCenteringHelper.getEffectiveBow((EntityLivingBase) this.shootingEntity))) {
             EntityLivingBase shooter = (EntityLivingBase) this.shootingEntity;
             net.minecraft.item.ItemStack bow = BowCenteringHelper.getEffectiveBow(shooter);
-            ((EntityArrow)(Object)this).setPosition(
-                    shooter.posX,
-                    shooter.posY + (double)shooter.getEyeHeight(),
-                    shooter.posZ
-            );
+            BowCenteringHelper.setArrowPositionAtScreenCenter((EntityArrow) (Object) this, shooter);
             BowCenteringHelper.rememberCentering(
                     (EntityArrow) (Object) this,
                     shooter,
@@ -102,11 +101,7 @@ public class MixinEntityArrow_NoRandomSpread implements VolleyArrow, CenteredArr
                         BowCenteringHelper.getEffectiveBow((EntityLivingBase) this.shootingEntity))) {
             EntityLivingBase shooter = (EntityLivingBase) this.shootingEntity;
             net.minecraft.item.ItemStack bow = BowCenteringHelper.getEffectiveBow(shooter);
-            ((EntityArrow) (Object) this).setPosition(
-                    shooter.posX,
-                    shooter.posY + (double) shooter.getEyeHeight(),
-                    shooter.posZ
-            );
+            BowCenteringHelper.setArrowPositionAtScreenCenter((EntityArrow) (Object) this, shooter);
             BowCenteringHelper.rememberCentering((EntityArrow) (Object) this, shooter, bow);
             this.riftFlux$centeredAtSpawn = true;
         }
@@ -123,12 +118,18 @@ public class MixinEntityArrow_NoRandomSpread implements VolleyArrow, CenteredArr
     }
 
     @Override
+    public boolean riftFlux$hasCenteringConfig() {
+        return this.riftFlux$hasCenteringConfig;
+    }
+
+    @Override
     public boolean riftFlux$isCenteredByConfig() {
         return this.riftFlux$centeredByConfig;
     }
 
     @Override
     public void riftFlux$setCenteredByConfig(boolean centered, double renderDistance) {
+        this.riftFlux$hasCenteringConfig = true;
         this.riftFlux$centeredByConfig = centered;
         this.riftFlux$centeredRenderDistance = renderDistance;
     }
@@ -182,8 +183,8 @@ public class MixinEntityArrow_NoRandomSpread implements VolleyArrow, CenteredArr
     }
 
     private boolean riftflux$isCenteredArrow() {
-        if (this.riftFlux$centeredByConfig) {
-            return true;
+        if (this.riftFlux$hasCenteringConfig) {
+            return this.riftFlux$centeredByConfig;
         }
         if (!(this.shootingEntity instanceof EntityLivingBase)) {
             return ModConfig.bowArrowsFromScreenCenter;

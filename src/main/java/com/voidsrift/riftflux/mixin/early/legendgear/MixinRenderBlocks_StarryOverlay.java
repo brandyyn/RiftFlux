@@ -85,6 +85,14 @@ public abstract class MixinRenderBlocks_StarryOverlay {
             CallbackInfoReturnable<Boolean> cir
     ) {
         RenderBlocks renderer = (RenderBlocks) (Object) this;
+        if (StarryOverlayRenderer.isAutomaticOverlaySuppressed()) {
+            // A custom ISBRH submits the overlay immediately after its
+            // partial cuboid, while RenderBlocks still has those bounds.
+            // Mark this geometry handled so the outer fallback cannot submit
+            // a duplicate overlay with the final rail's bounds.
+            this.riftflux$starryGeometryRendered = true;
+            return;
+        }
         if (this.riftflux$forcedWorldOverlay) renderer.clearOverrideBlockTexture();
         this.riftflux$starryGeometryRendered |=
                 StarryOverlayRenderer.renderCuboid(renderer, block, x, y, z);

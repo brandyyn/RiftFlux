@@ -75,8 +75,8 @@ public class ItemGum extends CreepsItem {
         // 1.2.5 posY was the eye height; the bubble started 0.65 above it.
         CreepsEffects.spawn(world, CreepsEffects.Effect.BUBBLEGUM,
                 player.posX + xHeading * 0.95D, player.boundingBox.minY + 1.62D + 0.65D, player.posZ + zHeading * 0.95D,
-                world.rand.nextFloat() * 0.5F * (xHeading < 0.0D ? -1.0F : 1.0F), 0.0D,
-                world.rand.nextFloat() * 0.5F * (zHeading < 0.0D ? -1.0F : 1.0F),
+                xHeading * (0.1D + world.rand.nextFloat() * 0.3D), 0.0D,
+                zHeading * (0.1D + world.rand.nextFloat() * 0.3D),
                 PART_BUBBLE, world.rand.nextFloat() * 20.0F);
         return stack;
     }

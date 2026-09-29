@@ -1,5 +1,6 @@
 package zairus.worldexplorer.archery.items;
 
+import com.voidsrift.riftflux.combat.BowCenteringHelper;
 import com.voidsrift.riftflux.ModConfig;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
@@ -94,6 +95,9 @@ public class LongBow extends WEItemRanged {
             Quiver.consumeOneArrow(player, ammo);
         }
         if (!world.isRemote) {
+            if (projectile instanceof EntityArrow) {
+                BowCenteringHelper.centerArrowIfConfigured((EntityArrow) projectile, player, stack);
+            }
             world.spawnEntityInWorld(projectile);
         }
     }

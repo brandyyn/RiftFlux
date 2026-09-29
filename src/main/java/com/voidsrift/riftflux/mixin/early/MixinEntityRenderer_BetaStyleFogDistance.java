@@ -1,5 +1,6 @@
 package com.voidsrift.riftflux.mixin.early;
 
+import com.voidsrift.riftflux.client.PostProcessRenderer;
 import com.voidsrift.riftflux.client.sky.FogStateCompat;
 import com.voidsrift.riftflux.client.sky.FogDistanceGradientState;
 import com.voidsrift.riftflux.client.sky.SunriseSkyTintHelper;
@@ -130,6 +131,7 @@ public abstract class MixinEntityRenderer_BetaStyleFogDistance {
         FogStateCompat.fogi(GL11.GL_FOG_MODE, GL11.GL_LINEAR);
         FogStateCompat.fogf(GL11.GL_FOG_START, gradientStart);
         FogStateCompat.fogf(GL11.GL_FOG_END, gradientEnd);
+        PostProcessRenderer.captureWorldFogRange(gradientStart, gradientEnd);
 
         if (SunriseSkyTintHelper.shouldUseFogDistanceGradient(world)) {
             FogDistanceGradientState.setFogDistance(

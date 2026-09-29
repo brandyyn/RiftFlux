@@ -23,28 +23,39 @@ public final class FenceItemRenderHelper {
 
         float postHalf = 0.125F;
         float railHalf = 0.0625F;
+        IIcon overrideIcon = renderer.hasOverrideBlockTexture()
+                ? renderer.overrideBlockTexture : null;
 
-        GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
+        // The inventory/held Sparklestone pass supplies its animated icon via
+        // RenderBlocks' override texture. Keep its GL tint instead of
+        // resetting the overlay to the normal fence colour.
+        if (overrideIcon == null) {
+            GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
+        }
+        IIcon postRenderIcon = overrideIcon == null ? textures.postIcon : overrideIcon;
+        IIcon railRenderIcon = overrideIcon == null ? textures.railIcon : overrideIcon;
 
         block.setBlockBounds(0.5F - postHalf, 0.0F, 0.0F, 0.5F + postHalf, 1.0F, postHalf * 2.0F);
         renderer.setRenderBoundsFromBlock(block);
-        renderPart(renderer, block, textures.postIcon, x, y, z);
+        renderPart(renderer, block, postRenderIcon, x, y, z);
 
         block.setBlockBounds(0.5F - postHalf, 0.0F, 1.0F - postHalf * 2.0F, 0.5F + postHalf, 1.0F, 1.0F);
         renderer.setRenderBoundsFromBlock(block);
-        renderPart(renderer, block, textures.postIcon, x, y, z);
+        renderPart(renderer, block, postRenderIcon, x, y, z);
 
         block.setBlockBounds(0.5F - railHalf, 1.0F - railHalf * 3.0F, -railHalf * 2.0F, 0.5F + railHalf, 1.0F - railHalf, 1.0F + railHalf * 2.0F);
         renderer.setRenderBoundsFromBlock(block);
-        renderPart(renderer, block, textures.railIcon, x, y, z);
+        renderPart(renderer, block, railRenderIcon, x, y, z);
 
         block.setBlockBounds(0.5F - railHalf, 0.5F - railHalf * 3.0F, -railHalf * 2.0F, 0.5F + railHalf, 0.5F - railHalf, 1.0F + railHalf * 2.0F);
         renderer.setRenderBoundsFromBlock(block);
-        renderPart(renderer, block, textures.railIcon, x, y, z);
+        renderPart(renderer, block, railRenderIcon, x, y, z);
 
         block.setBlockBounds(0.0F, 0.0F, 0.0F, 1.0F, 1.0F, 1.0F);
         renderer.setRenderBoundsFromBlock(block);
-        GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
+        if (overrideIcon == null) {
+            GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
+        }
         return true;
     }
 

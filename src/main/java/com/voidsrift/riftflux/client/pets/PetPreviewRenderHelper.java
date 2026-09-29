@@ -1,20 +1,43 @@
 package com.voidsrift.riftflux.client.pets;
 
+import com.voidsrift.riftflux.entity.IPreviewBounds;
+import com.voidsrift.riftflux.morecreeps.util.ICreepsScalable;
 import net.minecraft.entity.EntityLivingBase;
 
 /** Shared model fitting used by pet roster and corpse item/altar previews. */
 public final class PetPreviewRenderHelper {
     private static final float PREVIEW_WIDTH = 34.0F;
     private static final float PREVIEW_HEIGHT = 38.0F;
-    private static final int MIN_GUI_SCALE = 8;
+    private static final int MIN_GUI_SCALE = 1;
     private static final int MAX_GUI_SCALE = 34;
+
+    private static int previewDepth;
 
     private PetPreviewRenderHelper() {
     }
 
+    /** True while a preview portrait is being drawn; renderers may centre long models then. */
+    public static boolean isRenderingPreview() {
+        return previewDepth > 0;
+    }
+
+    /**
+     * GUI scale that fits the whole mob in the preview box at its current size. Previews are built from saved data
+     * and never tick, so a ray or mob-size scale read from that data is applied to the hitbox here first.
+     */
     public static int getGuiScale(EntityLivingBase entity) {
-        float width = Math.max(0.5F, entity.width);
-        float height = Math.max(0.5F, entity.height);
+        if (entity instanceof ICreepsScalable) {
+            ICreepsScalable scalable = (ICreepsScalable) entity;
+            scalable.riftflux$setCreepsScale(scalable.riftflux$getCreepsScale());
+        }
+        float width = entity.width;
+        float height = entity.height;
+        if (entity instanceof IPreviewBounds) {
+            width = Math.max(width, ((IPreviewBounds) entity).getPreviewLength());
+            height = Math.max(height, ((IPreviewBounds) entity).getPreviewHeight());
+        }
+        width = Math.max(0.5F, width);
+        height = Math.max(0.5F, height);
         int scale = (int)Math.floor(Math.min(PREVIEW_WIDTH / width, PREVIEW_HEIGHT / height));
         return Math.max(MIN_GUI_SCALE, Math.min(MAX_GUI_SCALE, scale));
     }
@@ -51,10 +74,11 @@ public final class PetPreviewRenderHelper {
             entity.maxHurtTime = 0;
             entity.deathTime = 0;
             entity.hurtResistantTime = 0;
-
+            ++previewDepth;
         }
 
         public void restore() {
+            --previewDepth;
             this.entity.hurtTime = this.hurtTime;
             this.entity.maxHurtTime = this.maxHurtTime;
             this.entity.deathTime = this.deathTime;

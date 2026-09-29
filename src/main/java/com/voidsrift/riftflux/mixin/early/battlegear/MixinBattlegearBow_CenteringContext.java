@@ -1,6 +1,7 @@
 package com.voidsrift.riftflux.mixin.early.battlegear;
 
 import com.voidsrift.riftflux.combat.BowCenteringHelper;
+import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.projectile.EntityArrow;
@@ -20,6 +21,30 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 }, remap = false)
 @Pseudo
 public abstract class MixinBattlegearBow_CenteringContext {
+
+    @Redirect(
+            method = "func_77615_a(Lnet/minecraft/item/ItemStack;Lnet/minecraft/world/World;"
+                    + "Lnet/minecraft/entity/player/EntityPlayer;I)V",
+            at = @At(
+                    value = "INVOKE",
+                    target = "Lnet/minecraft/world/World;func_72838_d(Lnet/minecraft/entity/Entity;)Z",
+                    remap = false
+            ),
+            remap = false
+    )
+    private boolean riftflux$centerAtFinalSpawn(
+            World spawnWorld,
+            Entity entity,
+            ItemStack bow,
+            World releaseWorld,
+            EntityPlayer player,
+            int timeLeft
+    ) {
+        if (entity instanceof EntityArrow) {
+            BowCenteringHelper.centerArrowIfConfigured((EntityArrow) entity, player, bow);
+        }
+        return spawnWorld.spawnEntityInWorld(entity);
+    }
 
     @Redirect(
             method = "func_77615_a(Lnet/minecraft/item/ItemStack;Lnet/minecraft/world/World;"
