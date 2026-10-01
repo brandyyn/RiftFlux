@@ -946,11 +946,16 @@ public class EntityPony extends EntityCreepBaseOwnable {
     // Riding
     // ------------------------------------------------------------------------------------------------
 
-    /** 1.2.5 offsets: a baby sits 1.05 below the default head seat of a player (whose posY is at eye level). */
+    /**
+     * A baby carried by a player sits on top of the player's head. The player places its rider at
+     * {@code posY + getMountedYOffset() + rider.getYOffset()}; working back from the head top (the hitbox top) keeps
+     * this right on both sides, where a player's posY is at the feet on the server and at the eyes on the client. The
+     * fixed 1.2.5 offset (1.05 below the eye-level seat) put the pony inside the player's head, out of reach.
+     */
     @Override
     public double getYOffset() {
         if (ridingEntity instanceof EntityPlayer) {
-            return yOffset - 1.05F;
+            return ridingEntity.boundingBox.maxY - ridingEntity.posY - ridingEntity.getMountedYOffset();
         }
         return yOffset;
     }

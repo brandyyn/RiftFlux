@@ -123,6 +123,7 @@ implements IWorldGenerator {
             // rolls. This lets servers tune appearance frequency separately
             // from the keys and rewards required by each chest.
             chest.rarity = rarity;
+            com.voidsrift.riftflux.terraarts.TerraArtsChestNaturalTint.apply(random, chest);
             TerraArtsChestLoot.populate(random, chest, rarity);
             if (TerraArtsChestLoot.guaranteesTierItem()) {
                 ItemStack artStack = TerraArtsChestLoot.chooseTerraArtsItem(random, rarity);

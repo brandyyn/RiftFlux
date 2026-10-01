@@ -1,6 +1,7 @@
 package com.voidsrift.riftflux.wam.client.render;
 
 import com.voidsrift.riftflux.client.GlTextureStateCompat;
+import com.voidsrift.riftflux.mist.MistRenderer;
 import com.voidsrift.riftflux.wam.client.model.ModelJaxx;
 import net.minecraft.client.renderer.OpenGlHelper;
 import net.minecraft.client.renderer.entity.RenderLiving;
@@ -11,6 +12,7 @@ import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL13;
 
 public class RenderJaxx extends RenderLiving {
+    private boolean mistEyesFog;
     private final ModelJaxx model;
 
     public RenderJaxx() {
@@ -34,6 +36,10 @@ public class RenderJaxx extends RenderLiving {
         try {
             super.doRender(entity, x, y, z, yaw, partialTicks);
         } finally {
+            if (mistEyesFog) {
+                MistRenderer.endAdditiveObjectFog();
+                mistEyesFog = false;
+            }
             GL11.glPopAttrib();
             OpenGlHelper.setLightmapTextureCoords(
                     OpenGlHelper.lightmapTexUnit,
@@ -61,6 +67,10 @@ public class RenderJaxx extends RenderLiving {
 
     @Override
     protected int shouldRenderPass(EntityLivingBase entity, int pass, float partialTickTime) {
+        if (mistEyesFog) {
+            MistRenderer.endAdditiveObjectFog();
+            mistEyesFog = false;
+        }
         if (pass != 0) {
             return -1;
         }
@@ -71,6 +81,7 @@ public class RenderJaxx extends RenderLiving {
         GL11.glBlendFunc(GL11.GL_ONE, GL11.GL_ONE);
         OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, 240.0F, 240.0F);
         GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
+        mistEyesFog = MistRenderer.beginAdditiveObjectFog();
         return 1;
     }
 

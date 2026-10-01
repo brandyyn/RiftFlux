@@ -756,6 +756,7 @@ public class RFEarlyMixins implements IFMLLoadingPlugin, IEarlyMixinLoader {
             mixins.add("early.MixinEntityRenderer_BlackNightFog");
             mixins.add("early.MixinEntityRenderer_BetaStyleFogDistance");
             mixins.add("early.MixinRenderManager_MistObjectFog");
+            mixins.add("early.MixinRenderSpider_MistEyes");
             mixins.add("early.MixinTileEntityRendererDispatcher_MistObjectFog");
             if (hasClass("thaumcraft.common.lib.world.biomes.BiomeGenEerie")
                     && hasClass("thaumcraft.common.lib.world.biomes.BiomeGenTaint")) {
@@ -765,6 +766,9 @@ public class RFEarlyMixins implements IFMLLoadingPlugin, IEarlyMixinLoader {
             }
             mixins.add("early.MixinWorld_BetaStyleCloudColor");
             mixins.add("early.MixinRenderGlobal_CloudTimeFade");
+            if (!hasClass("com.gtnewhorizons.angelica.render.CloudRenderer")) {
+                mixins.add("early.MixinTessellator_CloudStarBrightness");
+            }
             mixins.add("early.MixinEntityRenderer_CloudRendering");
             if (hasClass("com.gtnewhorizons.angelica.render.CloudRenderer")) {
                 mixins.add("early.angelica.MixinAngelicaCloudRenderer_CloudTimeFade");
@@ -935,7 +939,7 @@ public class RFEarlyMixins implements IFMLLoadingPlugin, IEarlyMixinLoader {
                     mixins.add("early.notfine.MixinRenderStars_BetaStars");
                 }
             }
-            if (ModConfig.betaStarsEnabled || ModConfig.celestialStarColorEvents) {
+            if (ModConfig.betaStarsEnabled || ModConfig.celestialStarColorEvents || ModConfig.clipStarsBelowHorizon) {
                 mixins.add("early.mcpatcherforge.MixinRenderGlobal_BetaStarsSkyPass");
             }
             if (ModConfig.betaStarsEnabled) {
@@ -976,6 +980,16 @@ public class RFEarlyMixins implements IFMLLoadingPlugin, IEarlyMixinLoader {
                 mixins.add("early.legendgear.MixinRenderBlocks_StarryOverlay");
                 mixins.add("early.legendgear.MixinRenderItem_StarryOverlay");
                 mixins.add("early.legendgear.MixinItemRenderer_StarryOverlay");
+                // Applied Sparklestone needs the second chunk pass even when
+                // waterlogging and photo mode are disabled.
+                if (!ModConfig.allowSugarcaneInWater
+                        && !(ModConfig.enableGravestoneModule && ModConfig.waterlogGravestones)
+                        && !(ModConfig.enableHeartCrystalModule && ModConfig.waterlogHeartCrystals)) {
+                    mixins.add("early.MixinWorldRenderer_SugarcaneWaterRenderPass");
+                }
+                if (!ModConfig.enableIsometricPhotoMode && hasClass(ANGELICA_CHUNK_BUILDER_MESHING_TASK)) {
+                    mixins.add("early.angelica.MixinAngelicaChunkBuilderMeshingTask_PhotoModeEdges");
+                }
             }
             if (ModConfig.dualHotbarEnable && ModConfig.dualHotbarEnablePickBlockImplementation) {
                 mixins.add("early.dualhotbar.MixinMinecraft_PickBlock");

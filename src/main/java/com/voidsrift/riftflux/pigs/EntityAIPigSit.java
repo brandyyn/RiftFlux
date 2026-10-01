@@ -20,7 +20,9 @@ public class EntityAIPigSit extends EntityAIBase {
     @Override
     public boolean shouldExecute() {
         // A rider always gets the pig up, whatever its roster mode.
+        // Like vanilla EntityAISit, never sit in water: this task blocks the swimming task, so the pig would sink.
         return !(pig.riddenByEntity instanceof net.minecraft.entity.player.EntityPlayer)
+                && !pig.isInWater() && !pig.handleLavaMovement()
                 && PetRosterService.hasMode(pig, PetBehaviorMode.SITTING);
     }
 

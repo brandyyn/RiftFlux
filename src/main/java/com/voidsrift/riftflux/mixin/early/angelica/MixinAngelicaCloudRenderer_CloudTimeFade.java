@@ -1,6 +1,7 @@
 package com.voidsrift.riftflux.mixin.early.angelica;
 
 import com.voidsrift.riftflux.client.photomode.IsometricPhotoModeController;
+import com.voidsrift.riftflux.client.PostProcessRenderer;
 import com.voidsrift.riftflux.client.sky.CloudTimeFadeHelper;
 import net.minecraft.client.Minecraft;
 import org.embeddedt.embeddium.impl.gl.shader.GlProgram;
@@ -87,6 +88,13 @@ public abstract class MixinAngelicaCloudRenderer_CloudTimeFade {
         if (this.riftflux$cloudOpacityUniformLocation >= 0) {
             GL20.glUniform1f(this.riftflux$cloudOpacityUniformLocation, opacity);
         }
+        PostProcessRenderer.beginCloudStarBrightness(program.handle(), partialTicks);
+    }
+
+    @Inject(method = "render(IF)Z", at = @At("RETURN"))
+    private void riftflux$restoreStarBackgroundTextures(int cloudTicks, float partialTicks,
+            CallbackInfoReturnable<Boolean> cir) {
+        PostProcessRenderer.finishCloudStarBrightness();
     }
 
 }

@@ -2,6 +2,8 @@ package com.voidsrift.riftflux.client;
 
 import com.gtnewhorizons.angelica.glsm.DisplayListManager;
 import com.voidsrift.riftflux.ModConfig;
+import com.voidsrift.riftflux.client.sky.SunriseSkyTintHelper;
+import com.voidsrift.riftflux.mist.MistRenderer;
 import cpw.mods.fml.common.Loader;
 import cpw.mods.fml.common.FMLLog;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
@@ -41,11 +43,21 @@ public final class PostProcessRenderer {
     private static final int DEPTH_TEXTURE_UNIT = GL13.GL_TEXTURE0 + DEPTH_TEXTURE_UNIT_INDEX;
     private static final int CELESTIAL_SKY_TEXTURE_UNIT_INDEX = 3;
     private static final int CELESTIAL_SKY_TEXTURE_UNIT = GL13.GL_TEXTURE0 + CELESTIAL_SKY_TEXTURE_UNIT_INDEX;
+    private static final int CLOUD_SCENE_TEXTURE_UNIT = GL13.GL_TEXTURE0 + 4;
+    private static final int CLOUD_DEPTH_TEXTURE_UNIT = GL13.GL_TEXTURE0 + 5;
 
     private int sceneTexture = -1;
     private int celestialSkyTexture = -1;
     private int celestialSkyWidth = -1;
     private int celestialSkyHeight = -1;
+    private boolean cloudStarBackgroundBound;
+    private int previousCloudSceneTexture;
+    private int previousCloudDepthTexture;
+    private int cloudBeforeDepthTexture = -1;
+    private int cloudAfterDepthTexture = -1;
+    private int cloudDepthWidth = -1;
+    private int cloudDepthHeight = -1;
+    private boolean cloudStarDepthValid;
     private int bloomTexture = -1;
     private int bloomFramebuffer = -1;
     private int fullscreenQuadBuffer = -1;
@@ -78,6 +90,10 @@ public final class PostProcessRenderer {
     private int shaderProgram = -1;
     private int uniformScene = -1;
     private int uniformCelestialSky = -1;
+    private int uniformCelestialBackground = -1;
+    private int uniformCloudBeforeDepth = -1;
+    private int uniformCloudAfterDepth = -1;
+    private int uniformCloudStarsVisible = -1;
     private int uniformBloomTexture = -1;
     private int uniformDepth = -1;
     private int uniformNearPlane = -1;
@@ -200,6 +216,7 @@ public final class PostProcessRenderer {
     public static void beginWorldRender(float partialTicks) {
         INSTANCE.bloomAppliedBeforeExcludedOverlays = false;
         INSTANCE.deferredCelestialBloomPending = false;
+        INSTANCE.cloudStarDepthValid = false;
         INSTANCE.deferredSkyRendererDepth = 0;
         INSTANCE.completedDeferredSkyRenderer = false;
         INSTANCE.beginPersistentWorldRender(partialTicks);
@@ -292,7 +309,10 @@ public final class PostProcessRenderer {
                 && INSTANCE.computeStarOnlyGate(mc, partialTicks) <= 0.0F) {
             return;
         }
-        if (ModConfig.postProcessCelestialBloomAfterAtmosphere) {
+        // Mist owns the atmosphere, including its exponential fog and height layers.
+        // Bloom the sky first so those layers can occlude it instead of adding navy
+        // atmospheric bloom over the finished Mist pass using a stale linear fog range.
+        if (ModConfig.postProcessCelestialBloomAfterAtmosphere && !MistRenderer.isMistActive(mc.theWorld)) {
             // Capture the emission source before translucent clouds change its color.
             // Display-list compilation cannot capture the framebuffer for a rendered frame.
             if (isDisplayListRecording() || mc.displayWidth <= 0 || mc.displayHeight <= 0) {
@@ -624,6 +644,15 @@ public final class PostProcessRenderer {
     }
 
     private void releaseClientResources() {
+        if (vanillaCloudStarProgram > 0) GL20.glDeleteProgram(vanillaCloudStarProgram);
+        vanillaCloudStarProgram = 0;
+        if (cloudBeforeDepthTexture > 0) GL11.glDeleteTextures(cloudBeforeDepthTexture);
+        if (cloudAfterDepthTexture > 0) GL11.glDeleteTextures(cloudAfterDepthTexture);
+        cloudBeforeDepthTexture = -1;
+        cloudAfterDepthTexture = -1;
+        cloudDepthWidth = -1;
+        cloudDepthHeight = -1;
+        cloudStarDepthValid = false;
         if (persistentWorldRenderActive) {
             restoreOriginalFramebuffer();
         }
@@ -924,15 +953,170 @@ public final class PostProcessRenderer {
     }
 
     private void copyDepthTexture(int width, int height) {
+        copyDepthTexture(depthTexture, width, height);
+    }
+
+    private void copyDepthTexture(int texture, int width, int height) {
         int previousActiveTexture = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
         int previousTexture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
         try {
-            GlTextureStateCompat.bind(depthTexture);
+            GlTextureStateCompat.bind(texture);
             GL11.glCopyTexSubImage2D(GL11.GL_TEXTURE_2D, 0, 0, 0, 0, 0, width, height);
         } finally {
             GlTextureStateCompat.activate(previousActiveTexture);
             GlTextureStateCompat.restore(previousTexture);
         }
+    }
+
+    /** Vanilla clouds share the pre-cloud scene capture with the Angelica path. */
+    private int vanillaCloudStarProgram;
+    private int vanillaCloudNesting;
+    private int previousCloudProgram;
+    private boolean vanillaCloudStarsActive;
+    private final ByteBuffer cloudColorMask = BufferUtils.createByteBuffer(16);
+
+    public static void beginVanillaCloudStars(float partialTicks) {
+        if (ANGELICA_LOADED) return;
+        if (INSTANCE.vanillaCloudNesting++ != 0) return;
+        Minecraft mc = Minecraft.getMinecraft();
+        if (!ModConfig.starsKeepBrightnessThroughClouds || mc.theWorld == null
+                || resolveSkyStarBrightness(mc, partialTicks) <= 0.001F
+                || MistRenderer.isMistActive(mc.theWorld)) return;
+        INSTANCE.previousCloudProgram = GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM);
+        // Do not replace a shader pack's cloud program.
+        if (INSTANCE.previousCloudProgram != 0) return;
+        if (INSTANCE.vanillaCloudStarProgram == 0) {
+            // A fragment-only compatibility program retains vanilla's generated
+            // vertex pipeline, including both face colours and fog coordinates.
+            int fragment = INSTANCE.compileShader(GL20.GL_FRAGMENT_SHADER,
+                    "#version 120\nuniform sampler2D u_Tex,u_CloudScene,u_CloudDepth; uniform vec2 u_SceneSize; uniform bool u_KeepStarBrightness; uniform float u_AlphaRef;\n"
+                    // Use the rendered local sky, not a pre-bloom uniform colour. A
+                    // uniform mismatch would add the whole blue sky to every cloud.
+                    + "vec3 skyNeighbour(vec2 uv,vec3 center){return texture2D(u_CloudDepth,uv).r==1.0 ? texture2D(u_CloudScene,uv).rgb : center;}\n"
+                    + "void main(){float alpha=texture2D(u_Tex,gl_TexCoord[0].xy).a*gl_Color.a; if(alpha<=u_AlphaRef)discard; vec3 added=vec3(0.0);"
+                    + "vec2 uv=gl_FragCoord.xy/u_SceneSize; if(u_KeepStarBrightness && texture2D(u_CloudDepth,uv).r==1.0){vec3 scene=texture2D(u_CloudScene,uv).rgb; vec2 stepUV=vec2(3.0)/u_SceneSize; vec3 background=min(min(skyNeighbour(uv+vec2(stepUV.x,0.0),scene),skyNeighbour(uv-vec2(stepUV.x,0.0),scene)),min(skyNeighbour(uv+vec2(0.0,stepUV.y),scene),skyNeighbour(uv-vec2(0.0,stepUV.y),scene))); vec3 detail=max(scene-background,vec3(0.0)); added=alpha*detail*smoothstep(0.03,0.15,max(detail.r,max(detail.g,detail.b)));} gl_FragColor=vec4(added,1.0);}");
+            if (fragment < 0) {
+                throw new IllegalStateException("Vanilla cloud star shader compilation failed; see shader log");
+            }
+            int program = GL20.glCreateProgram();
+            GL20.glAttachShader(program, fragment);
+            GL20.glLinkProgram(program);
+            GL20.glDeleteShader(fragment);
+            if (GL20.glGetProgrami(program, GL20.GL_LINK_STATUS) == GL11.GL_FALSE) {
+                String log = GL20.glGetProgramInfoLog(program, 4096);
+                GL20.glDeleteProgram(program);
+                throw new IllegalStateException("Vanilla cloud star shader failed: " + log);
+            }
+            INSTANCE.vanillaCloudStarProgram = program;
+        }
+        GL20.glUseProgram(INSTANCE.vanillaCloudStarProgram);
+        GL20.glUniform1i(GL20.glGetUniformLocation(INSTANCE.vanillaCloudStarProgram, "u_Tex"), 0);
+        beginCloudStarBrightness(INSTANCE.vanillaCloudStarProgram, partialTicks);
+        GL20.glUseProgram(INSTANCE.previousCloudProgram);
+        INSTANCE.vanillaCloudStarsActive = true;
+    }
+
+    public static void drawVanillaCloudStarDetail(int mode, int first, int count) {
+        if (!INSTANCE.vanillaCloudStarsActive) return;
+        INSTANCE.cloudColorMask.clear();
+        GL11.glGetBoolean(GL11.GL_COLOR_WRITEMASK, INSTANCE.cloudColorMask);
+        // Fancy clouds first draw depth only. Never add star light in that prepass.
+        if (INSTANCE.cloudColorMask.get(0) == 0 && INSTANCE.cloudColorMask.get(1) == 0
+                && INSTANCE.cloudColorMask.get(2) == 0) return;
+        int program = INSTANCE.vanillaCloudStarProgram;
+        int previousProgram = GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM);
+        float alphaRef = GL11.glIsEnabled(GL11.GL_ALPHA_TEST) ? GL11.glGetFloat(GL11.GL_ALPHA_TEST_REF) : -1.0F;
+        GL11.glPushAttrib(GL11.GL_COLOR_BUFFER_BIT | GL11.GL_DEPTH_BUFFER_BIT);
+        try {
+            GL20.glUseProgram(program);
+            GL20.glUniform1f(GL20.glGetUniformLocation(program, "u_AlphaRef"), alphaRef);
+            GL11.glEnable(GL11.GL_BLEND);
+            OpenGlHelper.glBlendFunc(GL11.GL_ONE, GL11.GL_ONE, GL11.GL_ZERO, GL11.GL_ONE);
+            GL11.glDepthMask(false);
+            // The original cloud draw owns colour, fog, alpha cutouts and depth.
+            // This second draw adds only the star contribution lost to its alpha.
+            GL11.glDrawArrays(mode, first, count);
+        } finally {
+            GL20.glUseProgram(previousProgram);
+            GL11.glPopAttrib();
+        }
+    }
+
+    public static void endVanillaCloudStars() {
+        if (ANGELICA_LOADED || --INSTANCE.vanillaCloudNesting != 0) return;
+        if (!INSTANCE.vanillaCloudStarsActive) return;
+        finishCloudStarBrightness();
+        GL20.glUseProgram(INSTANCE.previousCloudProgram);
+        INSTANCE.vanillaCloudStarsActive = false;
+    }
+
+    public static void beginCloudStarBrightness(int program, float partialTicks) {
+        Minecraft mc = Minecraft.getMinecraft();
+        boolean enabled = ModConfig.starsKeepBrightnessThroughClouds && mc != null
+                && mc.theWorld != null && mc.renderViewEntity != null
+                && mc.displayWidth > 0 && mc.displayHeight > 0
+                && resolveSkyStarBrightness(mc, partialTicks) > 0.001F && !MistRenderer.isMistActive(mc.theWorld);
+        GL20.glUniform1i(GL20.glGetUniformLocation(program, "u_KeepStarBrightness"), enabled ? 1 : 0);
+        if (!enabled) {
+            return;
+        }
+        INSTANCE.ensureSceneTexture(mc.displayWidth, mc.displayHeight);
+        INSTANCE.ensureCloudStarDepthTextures(mc.displayWidth, mc.displayHeight);
+        INSTANCE.copySceneTexture(mc.displayWidth, mc.displayHeight);
+        INSTANCE.copyDepthTexture(INSTANCE.cloudBeforeDepthTexture, mc.displayWidth, mc.displayHeight);
+        float[] background = SunriseSkyTintHelper.resolveSkyTintedColor(mc.theWorld, mc, partialTicks);
+        GL20.glUniform3f(GL20.glGetUniformLocation(program, "u_SkyBackground"), background[0], background[1], background[2]);
+        GL20.glUniform2f(GL20.glGetUniformLocation(program, "u_SceneSize"), mc.displayWidth, mc.displayHeight);
+        GL20.glUniform1i(GL20.glGetUniformLocation(program, "u_CloudScene"), 4);
+        GL20.glUniform1i(GL20.glGetUniformLocation(program, "u_CloudDepth"), 5);
+        int activeTexture = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
+        INSTANCE.previousCloudSceneTexture = getTextureBinding(CLOUD_SCENE_TEXTURE_UNIT);
+        INSTANCE.previousCloudDepthTexture = getTextureBinding(CLOUD_DEPTH_TEXTURE_UNIT);
+        GlTextureStateCompat.activate(CLOUD_SCENE_TEXTURE_UNIT);
+        GlTextureStateCompat.bind(INSTANCE.sceneTexture);
+        GlTextureStateCompat.activate(CLOUD_DEPTH_TEXTURE_UNIT);
+        GlTextureStateCompat.bind(INSTANCE.cloudBeforeDepthTexture);
+        GlTextureStateCompat.activate(activeTexture);
+        INSTANCE.cloudStarBackgroundBound = true;
+    }
+
+    public static void finishCloudStarBrightness() {
+        if (!INSTANCE.cloudStarBackgroundBound) {
+            return;
+        }
+        INSTANCE.copyDepthTexture(INSTANCE.cloudAfterDepthTexture, INSTANCE.cloudDepthWidth, INSTANCE.cloudDepthHeight);
+        INSTANCE.cloudStarDepthValid = true;
+        int activeTexture = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
+        restoreTextureBinding(CLOUD_SCENE_TEXTURE_UNIT, INSTANCE.previousCloudSceneTexture);
+        restoreTextureBinding(CLOUD_DEPTH_TEXTURE_UNIT, INSTANCE.previousCloudDepthTexture);
+        GlTextureStateCompat.activate(activeTexture);
+        INSTANCE.cloudStarBackgroundBound = false;
+    }
+
+    private void ensureCloudStarDepthTextures(int width, int height) {
+        if (cloudDepthWidth == width && cloudDepthHeight == height) return;
+        int previousTexture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+        try {
+            if (cloudBeforeDepthTexture > 0) GL11.glDeleteTextures(cloudBeforeDepthTexture);
+            if (cloudAfterDepthTexture > 0) GL11.glDeleteTextures(cloudAfterDepthTexture);
+            cloudBeforeDepthTexture = createCloudDepthTexture(width, height);
+            cloudAfterDepthTexture = createCloudDepthTexture(width, height);
+            cloudDepthWidth = width;
+            cloudDepthHeight = height;
+        } finally {
+            GlTextureStateCompat.restore(previousTexture);
+        }
+    }
+
+    private int createCloudDepthTexture(int width, int height) {
+        int texture = GL11.glGenTextures();
+        GlTextureStateCompat.bind(texture);
+        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_NEAREST);
+        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_NEAREST);
+        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S, GL12.GL_CLAMP_TO_EDGE);
+        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, GL12.GL_CLAMP_TO_EDGE);
+        GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, 33190, width, height, 0, GL11.GL_DEPTH_COMPONENT, GL11.GL_UNSIGNED_INT, (ByteBuffer) null);
+        return texture;
     }
 
     private static boolean isDisplayListRecording() {
@@ -985,6 +1169,8 @@ public final class PostProcessRenderer {
         int previousBloomTexture = getTextureBinding(BLOOM_TEXTURE_UNIT);
         int previousDepthTexture = getTextureBinding(DEPTH_TEXTURE_UNIT);
         int previousCelestialSkyTexture = getTextureBinding(CELESTIAL_SKY_TEXTURE_UNIT);
+        int previousCloudBeforeDepth = getTextureBinding(CLOUD_SCENE_TEXTURE_UNIT);
+        int previousCloudAfterDepth = getTextureBinding(CLOUD_DEPTH_TEXTURE_UNIT);
         int previousMatrixMode = GL11.glGetInteger(GL11.GL_MATRIX_MODE);
 
         GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_COLOR_BUFFER_BIT | GL11.GL_DEPTH_BUFFER_BIT | GL11.GL_TEXTURE_BIT | GL11.GL_CURRENT_BIT | GL11.GL_VIEWPORT_BIT);
@@ -1023,6 +1209,12 @@ public final class PostProcessRenderer {
                 GlTextureStateCompat.activate(CELESTIAL_SKY_TEXTURE_UNIT);
                 GL11.glEnable(GL11.GL_TEXTURE_2D);
                 GlTextureStateCompat.bind(celestialSkyTexture);
+                if (cloudStarDepthValid && ModConfig.starsKeepBrightnessThroughClouds) {
+                    GlTextureStateCompat.activate(CLOUD_SCENE_TEXTURE_UNIT);
+                    GlTextureStateCompat.bind(cloudBeforeDepthTexture);
+                    GlTextureStateCompat.activate(CLOUD_DEPTH_TEXTURE_UNIT);
+                    GlTextureStateCompat.bind(cloudAfterDepthTexture);
+                }
             }
             if (useBloomTexture || depthTextureBound) {
                 GlTextureStateCompat.activate(OpenGlHelper.defaultTexUnit);
@@ -1032,6 +1224,8 @@ public final class PostProcessRenderer {
             if (!samplerUniformsUploaded) {
                 GL20.glUniform1i(uniformScene, 0);
                 GL20.glUniform1i(uniformCelestialSky, CELESTIAL_SKY_TEXTURE_UNIT_INDEX);
+                GL20.glUniform1i(uniformCloudBeforeDepth, 4);
+                GL20.glUniform1i(uniformCloudAfterDepth, 5);
                 GL20.glUniform1i(uniformBloomTexture, BLOOM_TEXTURE_UNIT_INDEX);
                 GL20.glUniform1i(uniformDepth, DEPTH_TEXTURE_UNIT_INDEX);
                 samplerUniformsUploaded = true;
@@ -1063,9 +1257,15 @@ public final class PostProcessRenderer {
             cachedCelestialBloomRadius = uploadUniformIfChanged(uniformCelestialBloomRadius, Math.max(0.25F, settings.celestialBloomRadiusPixels), cachedCelestialBloomRadius);
             Minecraft mc = Minecraft.getMinecraft();
             float starBrightness = resolveSkyStarBrightness(mc, partialTicks);
+            if (deferredCelestialBloomPassActive) {
+                float[] skyBackground = SunriseSkyTintHelper.resolveSkyTintedColor(mc.theWorld, mc, partialTicks);
+                GL20.glUniform3f(uniformCelestialBackground, skyBackground[0], skyBackground[1], skyBackground[2]);
+            }
             cachedSkyStarBrightness = uploadUniformIfChanged(uniformSkyStarBrightness, clamp01(starBrightness), cachedSkyStarBrightness);
             cachedSkyStarOnlyGate = uploadUniformIfChanged(uniformSkyStarOnlyGate, mc != null && mc.theWorld != null ? computeStarOnlyGate(mc, partialTicks) : 0.0F, cachedSkyStarOnlyGate);
             GL20.glUniform1f(uniformCelestialAtmosphereOnly, deferredCelestialBloomPassActive ? 1.0F : 0.0F);
+            GL20.glUniform1f(uniformCloudStarsVisible,
+                    deferredCelestialBloomPassActive && cloudStarDepthValid && ModConfig.starsKeepBrightnessThroughClouds ? 1.0F : 0.0F);
             GL20.glUniform1f(uniformCelestialFogMask,
                     deferredCelestialBloomPassActive && isCelestialAtmosphereMaskActive(mc, partialTicks) ? 1.0F : 0.0F);
             GL20.glUniform1f(uniformNearPlane, projectionNear);
@@ -1100,6 +1300,8 @@ public final class PostProcessRenderer {
             restoreTextureBinding(BLOOM_TEXTURE_UNIT, previousBloomTexture);
             restoreTextureBinding(DEPTH_TEXTURE_UNIT, previousDepthTexture);
             restoreTextureBinding(CELESTIAL_SKY_TEXTURE_UNIT, previousCelestialSkyTexture);
+            restoreTextureBinding(CLOUD_SCENE_TEXTURE_UNIT, previousCloudBeforeDepth);
+            restoreTextureBinding(CLOUD_DEPTH_TEXTURE_UNIT, previousCloudAfterDepth);
             GlTextureStateCompat.activate(previousActiveTexture);
         }
     }
@@ -1314,6 +1516,10 @@ public final class PostProcessRenderer {
         String fragmentSource = "#version 120\n" +
                         "uniform sampler2D uScene;\n" +
                         "uniform sampler2D uCelestialSky;\n" +
+                        "uniform vec3 uCelestialBackground;\n" +
+                        "uniform sampler2D uCloudBeforeDepth;\n" +
+                        "uniform sampler2D uCloudAfterDepth;\n" +
+                        "uniform float uCloudStarsVisible;\n" +
                         "uniform sampler2D uBloomTexture;\n" +
                         "uniform sampler2D uDepth;\n" +
                         "uniform float uNearPlane;\n" +
@@ -1414,8 +1620,19 @@ public final class PostProcessRenderer {
                         "    if (uCelestialAtmosphereOnly > 0.5) uv = clamp(uv, uSceneTexelSize * 0.5, vec2(1.0) - uSceneTexelSize * 0.5);\n" +
                         "    vec4 sceneSample = texture2D(uScene, clamp(uv, vec2(0.0), vec2(1.0)));\n" +
                         "    vec3 raw = sceneSample.rgb;\n" +
-                        // Bound atmospheric emission by both the current scene and the captured sky.
-                        "    if (uCelestialAtmosphereOnly > 0.5 && uCelestialFogMask > 0.5) raw = min(raw, texture2D(uCelestialSky, clamp(uv, vec2(0.0), vec2(1.0))).rgb);\n" +
+                        // Keep the atmosphere mask's fog coverage, but exclude celestial point detail
+                        // at geometry depth. A fogged solid surface must receive sky background colour,
+                        // rather than using the bright star behind that surface as its emission limit.
+                        "    if (uCelestialAtmosphereOnly > 0.5) {\n" +
+                        "        float depth = texture2D(uDepth, clamp(uv, vec2(0.0), vec2(1.0))).r;\n" +
+                        "        bool cloudSky = uCloudStarsVisible > 0.5 && texture2D(uCloudBeforeDepth, uv).r == 1.0 && texture2D(uCloudAfterDepth, uv).r == depth;\n" +
+                        "        if (depth < 1.0 && !cloudSky) raw = min(raw, uCelestialBackground);\n" +
+                        "        else if (uCelestialFogMask > 0.5) raw = min(raw, texture2D(uCelestialSky, clamp(uv, vec2(0.0), vec2(1.0))).rgb);\n" +
+                        // Keep the ordinary star-free atmospheric source intact.
+                        // Only the additional point light restored through clouds
+                        // is gated; suppressing the whole source removes cloud fog.
+                        "        if (cloudSky && depth < 1.0) { vec3 sky = texture2D(uCelestialSky, uv).rgb; vec3 atmosphere = min(raw, uCelestialBackground); raw = atmosphere + max(raw - atmosphere, vec3(0.0)) * smoothstep(0.15, 0.5, max(sky.r, max(sky.g, sky.b))); }\n" +
+                        "    }\n" +
                         "    float bright = max(max(raw.r, raw.g), raw.b);\n" +
                         "    if (uCelestialOnly > 0.5) {\n" +
                         "        float blueLead = raw.b - max(raw.r, raw.g);\n" +
@@ -1452,9 +1669,9 @@ public final class PostProcessRenderer {
                         "    return clamp(normalLinear * sourceBloomScale, vec3(0.0), vec3(1.0));\n" +
                         "}\n" +
                         // Interpolate bloom after extracting it at matching color/depth pixel centers.
-                        // Sampling filtered color against nearest depth mixes clouds and sky before masking.
+                        // Sampling filtered color against nearest depth mixes fog/sky colour
+                        // with foreground depth and amplifies it into bright geometry rims.
                         "vec3 bloomSample(vec2 uv) {\n" +
-                        "    if (uCelestialAtmosphereOnly < 0.5) return bloomSampleAt(uv);\n" +
                         "    vec2 pixel = clamp(uv, vec2(0.0), vec2(1.0)) / uSceneTexelSize - vec2(0.5);\n" +
                         "    vec2 fraction = fract(pixel);\n" +
                         "    vec2 origin = (floor(pixel) + vec2(0.5)) * uSceneTexelSize;\n" +
@@ -1547,6 +1764,10 @@ public final class PostProcessRenderer {
     private void cacheUniforms(int program) {
         uniformScene = GL20.glGetUniformLocation(program, "uScene");
         uniformCelestialSky = GL20.glGetUniformLocation(program, "uCelestialSky");
+        uniformCelestialBackground = GL20.glGetUniformLocation(program, "uCelestialBackground");
+        uniformCloudBeforeDepth = GL20.glGetUniformLocation(program, "uCloudBeforeDepth");
+        uniformCloudAfterDepth = GL20.glGetUniformLocation(program, "uCloudAfterDepth");
+        uniformCloudStarsVisible = GL20.glGetUniformLocation(program, "uCloudStarsVisible");
         uniformBloomTexture = GL20.glGetUniformLocation(program, "uBloomTexture");
         uniformDepth = GL20.glGetUniformLocation(program, "uDepth");
         uniformNearPlane = GL20.glGetUniformLocation(program, "uNearPlane");

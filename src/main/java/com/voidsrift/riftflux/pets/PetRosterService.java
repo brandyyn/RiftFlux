@@ -1080,6 +1080,7 @@ public final class PetRosterService {
                 ((EntityCreature) entity).getNavigator().clearPathEntity();
             }
         }
+        keepAfloat(entity);
         // Knockdown protection only applies at one health. Avoid the configured
         // entity-filter scan for the normal full-health case on every pet tick.
         float health = entity.getHealth();
@@ -1161,6 +1162,39 @@ public final class PetRosterService {
                     && shouldRequestPath(entry, (EntityLiving) entity, roamX, roamY, roamZ, true)) {
                 ((EntityLiving) entity).getNavigator().tryMoveToXYZ(roamX, roamY, roamZ, 1.0D);
             }
+        }
+    }
+
+    /**
+     * Every pet swims: in water or lava it holds jump like vanilla EntityAISwimming, so pets whose own swim task is
+     * missing or blocked (a sitting task, other priorities) float instead of sinking and drowning; small pets are
+     * also lifted until their eyes are out of the water. Pets that breathe
+     * underwater, knocked-down pets and pets with a rider are left alone.
+     */
+    private static void keepAfloat(EntityLivingBase entity) {
+        if (!(entity instanceof EntityLiving)
+                || entity.canBreatheUnderwater()
+                || entity.riddenByEntity != null
+                || entity.riddenByEntity != null) {
+            return;
+        }
+        boolean inLiquid = entity.isInWater() || entity.handleLavaMovement();
+        boolean eyesUnderwater = entity.isInsideOfMaterial(net.minecraft.block.material.Material.water);
+        if (!inLiquid && !eyesUnderwater) {
+            return;
+        }
+        float health = entity.getHealth();
+        if (health > 0.0F && health <= PetKnockdown.KNOCKDOWN_HEALTH && PetKnockdown.isKnockedDown(entity)) {
+            return;
+        }
+        if (inLiquid && entity.getRNG().nextFloat() < 0.8F) {
+            ((EntityLiving) entity).getJumpHelper().setJumping();
+        }
+        // Vanilla stops counting a mob as in water (and so stops its swimming) once the surface is less than 0.4
+        // blocks above its feet. Small pets (a ferret's eyes are 0.36 up) then hover with their eyes still
+        // underwater and drown while swimming; lift them until their eyes clear the surface.
+        if (eyesUnderwater && !entity.isInWater() && entity.motionY < 0.1D) {
+            entity.motionY = 0.1D;
         }
     }
 

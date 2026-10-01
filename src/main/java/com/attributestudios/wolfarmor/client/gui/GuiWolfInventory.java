@@ -321,9 +321,12 @@ public class GuiWolfInventory extends GuiContainer {
             if (WolfArmorMod.getConfiguration().getIsWolfHealthDisplayEnabled()) {
                 //TODO: Wolf potion effects should alter hearts like they do for the player GUI
 
-                int health = (int) Math.ceil(this.theWolf.getHealth());
-                float maxHealth = this.theWolf.getMaxHealth();
-                int rowOffset = (int) Math.min((maxHealth + 0.5F) / 2, 30);
+                float maxHealth = Math.max(1.0F, this.theWolf.getMaxHealth());
+                // One row of at most ten hearts. Extra rows used to be drawn on top of each other, so a wolf with
+                // more than 20 max health (pet health bonus) showed only its last row. Above 20 max health the
+                // row stands for the full max health and fills by the health fraction.
+                int hearts = Math.max(1, Math.min(10, (int) Math.ceil(maxHealth / 2.0F)));
+                int halfHearts = (int) Math.ceil(this.theWolf.getHealth() / maxHealth * hearts * 2.0F);
 
                 int yPosition = 56;
 
@@ -332,22 +335,17 @@ public class GuiWolfInventory extends GuiContainer {
                     yPosition += 5;
                 }
 
-                for (int columnOffset = 0; rowOffset > 0; columnOffset += 20) {
-                    int rowIterate = Math.min(rowOffset, 10);
-                    rowOffset -= rowIterate;
+                for (int heart = hearts - 1; heart >= 0; heart--) {
+                    int xPosition = (this.xSize / 2) + heart * 8 - 4;
 
-                    for (int row = rowIterate - 1; row >= 0; row--) {
-                        int xPosition = (this.xSize / 2) + row * 8 - 4;
+                    this.drawTexturedModalRect(xPosition, yPosition, 16, 0, 9, 9);
 
-                        this.drawTexturedModalRect(xPosition, yPosition, 16, 0, 9, 9);
+                    if (heart * 2 + 1 < halfHearts) {
+                        this.drawTexturedModalRect(xPosition, yPosition, 52, 0, 9, 9);
+                    }
 
-                        if (row * 2 + 1 + columnOffset < health) {
-                            this.drawTexturedModalRect(xPosition, yPosition, 52, 0, 9, 9);
-                        }
-
-                        if (row * 2 + 1 + columnOffset == health) {
-                            this.drawTexturedModalRect(xPosition, yPosition, 61, 0, 9, 9);
-                        }
+                    if (heart * 2 + 1 == halfHearts) {
+                        this.drawTexturedModalRect(xPosition, yPosition, 61, 0, 9, 9);
                     }
                 }
             }

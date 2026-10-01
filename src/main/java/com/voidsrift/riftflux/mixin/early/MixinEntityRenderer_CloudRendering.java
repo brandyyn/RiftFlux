@@ -19,6 +19,7 @@ import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Redirect;
+import org.spongepowered.asm.mixin.injection.Slice;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(EntityRenderer.class)
@@ -32,6 +33,12 @@ public abstract class MixinEntityRenderer_CloudRendering {
 
     @Shadow
     protected abstract void renderRainSnow(float partialTicks);
+
+    @Shadow
+    protected abstract void setupFog(int mode, float partialTicks);
+
+    @Unique
+    private boolean riftflux$mistAtmosphereRendered;
 
     @Unique
     private boolean riftflux$terrainRenderingStarted;
@@ -51,6 +58,7 @@ public abstract class MixinEntityRenderer_CloudRendering {
         this.riftflux$deferredCloudRender = false;
         this.riftflux$deferredRainRender = false;
         this.riftflux$deferredParticleRender = false;
+        this.riftflux$mistAtmosphereRendered = false;
     }
 
     @Redirect(
@@ -117,26 +125,24 @@ public abstract class MixinEntityRenderer_CloudRendering {
             RenderGlobal renderGlobal,
             float partialTicks
     ) {
-        if (IsometricPhotoModeController.instance().isActive()) {
+        if (IsometricPhotoModeController.instance().isActive()
+                || this.riftflux$mistAtmosphereRendered) {
             return;
         }
 
         if (MistRenderer.shouldDeferCloudsUntilAfterMist()
                 || FogDistanceGradientRenderer.mayRunForWorld(this.mc == null ? null : this.mc.theWorld)) {
-            // Keep the call deferred, but invoke the original EntityRenderer cloud
-            // boundary after RenderWorldLast so distance fog does not mistake the
-            // transparent cloud pixel's background depth for the cloud's distance.
+            // Mist completes its atmosphere before water below. The separate depth
+            // gradient path completes after RenderWorldLast, before drawing clouds.
             this.riftflux$deferredCloudRender = true;
             return;
         }
 
         if (!this.riftflux$terrainRenderingStarted) {
-            // Preserve vanilla ordering outside mist: the normal low-altitude
-            // cloud pass is before terrain/entities/particles, so particles
-            // remain in front of the clouds instead of being overdrawn by the
-            // deferred replay. Mist has already returned above and keeps its
-            // deliberate fog-volume ordering.
-            this.riftflux$renderCloudsWithoutMistDepth(renderGlobal, partialTicks);
+            // Fancy clouds have a depth-only first pass. Draw the world behind
+            // them first, otherwise that depth discards blocks before the
+            // translucent cloud color can blend with their rendered pixels.
+            this.riftflux$deferredCloudRender = true;
             return;
         }
 
@@ -162,6 +168,52 @@ public abstract class MixinEntityRenderer_CloudRendering {
 
     @Inject(
             method = "renderWorld(FJ)V",
+            slice = @Slice(from = @At(value = "CONSTANT", args = "stringValue=weather"),
+                    to = @At(value = "CONSTANT", args = "stringValue=FRenderLast")),
+            at = @At(value = "INVOKE",
+                    target = "Lnet/minecraft/client/renderer/texture/TextureManager;bindTexture(Lnet/minecraft/util/ResourceLocation;)V"),
+            require = 1
+    )
+    private void riftflux$renderMistBeforeTranslucentTerrain(
+            float partialTicks, long finishTimeNano, CallbackInfo ci) {
+        if (!MistRenderer.shouldDeferCloudsUntilAfterMist()) {
+            return;
+        }
+        // Water retains opaque seabed depth. Completing a solid sky mask after
+        // water therefore cuts it along the seabed silhouette, regardless of fog.
+        // Finish the atmosphere first, retaining the existing volume/cloud order.
+        this.riftflux$mistAtmosphereRendered = true;
+        this.riftflux$deferredCloudRender = false;
+        int previousActiveTexture = GL11.glGetInteger(34016);
+        int previousClientActiveTexture = GL11.glGetInteger(34017);
+        float previousBrightnessX = OpenGlHelper.lastBrightnessX;
+        float previousBrightnessY = OpenGlHelper.lastBrightnessY;
+        GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
+        GL11.glPushClientAttrib(-1);
+        try {
+            MistRenderer.renderVolume(partialTicks);
+            // This boundary inherits water's depthMask(false). Fancy clouds use
+            // a depth-only prepass to reject their hidden and overlapping faces.
+            // Restore their normal depth writes; the outer state restore returns
+            // to depthMask(false) before translucent terrain is drawn.
+            GL11.glDepthMask(true);
+            this.renderCloudsCheck(this.mc.renderGlobal, partialTicks);
+            MistRenderer.renderSkyFogWall(partialTicks);
+        } finally {
+            GL11.glPopClientAttrib();
+            GL11.glPopAttrib();
+            OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit,
+                    previousBrightnessX, previousBrightnessY);
+            com.voidsrift.riftflux.client.GlTextureStateCompat.activate(previousActiveTexture);
+            com.voidsrift.riftflux.client.GlTextureStateCompat.activateClient(previousClientActiveTexture);
+            MistRenderer.synchronizeAtmosphereRenderState();
+            // setupFog synchronizes both the vanilla and optional renderer fog state.
+            this.setupFog(0, partialTicks);
+        }
+    }
+
+    @Inject(
+            method = "renderWorld(FJ)V",
             at = @At(
                     value = "INVOKE",
                     target = "Lnet/minecraftforge/client/ForgeHooksClient;dispatchRenderLast(Lnet/minecraft/client/renderer/RenderGlobal;F)V",
@@ -181,9 +233,7 @@ public abstract class MixinEntityRenderer_CloudRendering {
         }
 
         if (MistRenderer.shouldDeferCloudsUntilAfterMist()) {
-            // RenderWorldLast still owns the mist volume. Leave the cloud call queued
-            // for the post-dispatch hook below, where the original cloud entry point
-            // can run without being split around the mist pass.
+            // The mist atmosphere boundary owns this call; do not draw it twice.
             return;
         }
 
@@ -225,11 +275,11 @@ public abstract class MixinEntityRenderer_CloudRendering {
             // clouds past the depth overlay because they have no reliable depth of
             // their own in the world depth buffer.
             this.renderCloudsCheck(this.mc.renderGlobal, partialTicks);
-            if (MistRenderer.shouldDeferCloudsUntilAfterMist()) {
-                MistRenderer.renderSkyFogWallAndTransition(partialTicks);
-            }
         }
 
+        if (this.riftflux$mistAtmosphereRendered) {
+            MistRenderer.renderTopTransition();
+        }
         this.riftflux$renderDeferredRainAfterMist(partialTicks);
         this.riftflux$renderDeferredParticlesAfterMist(partialTicks);
     }

@@ -54,23 +54,39 @@ public final class TerraMineChestColor {
     }
 
     /**
-     * Hue-shifts a Sparklestone glow pixel while retaining its brightness
-     * steps. Glow sprites use pale pixels for their sharp highlights; those
-     * highlights still need a small amount of rune colour instead of staying
-     * completely white like the chest palette's specular pixels.
+     * Recolours a Sparklestone glow pixel without changing its brightness or
+     * opacity. Source saturation retains the palette's highlight/detail
+     * separation, with a small tint even on white highlights.
      */
     public static int tintSparklePixel(int argb, int runeTint) {
         if (runeTint < 0 || (argb >>> 24) == 0) {
             return argb;
         }
-        return (argb & 0xFF000000) | mixRgb(argb & 0xFFFFFF, runeTint, true);
+        float red = ((argb >> 16) & 255) / 255.0F;
+        float green = ((argb >> 8) & 255) / 255.0F;
+        float blue = (argb & 255) / 255.0F;
+        float value = Math.max(red, Math.max(green, blue));
+        float delta = value - Math.min(red, Math.min(green, blue));
+        float sourceSaturation = value <= 0.0F ? 0.0F : delta / value;
+
+        float runeRed = ((runeTint >> 16) & 255) / 255.0F;
+        float runeGreen = ((runeTint >> 8) & 255) / 255.0F;
+        float runeBlue = (runeTint & 255) / 255.0F;
+        float runeMax = Math.max(runeRed, Math.max(runeGreen, runeBlue));
+        float runeDelta = runeMax - Math.min(runeRed, Math.min(runeGreen, runeBlue));
+        float runeSaturation = runeMax <= 0.0F ? 0.0F : runeDelta / runeMax;
+
+        // Alpha already controls translucent shading during rendering. Using
+        // it again to weaken the tint leaves the glow edges under-coloured.
+        // Keep the source value exactly, and recolour all visible pixels with
+        // a continuous saturation curve rather than a highlight cutoff.
+        float saturation = runeSaturation * (0.20F + 0.80F * sourceSaturation);
+        return (argb & 0xFF000000) | hsvRgb(
+                rgbHue(runeRed, runeGreen, runeBlue, runeMax, runeDelta),
+                saturation, value);
     }
 
     private static int mixRgb(int base, int rune) {
-        return mixRgb(base, rune, false);
-    }
-
-    private static int mixRgb(int base, int rune, boolean tintHighlights) {
         if (rune < 0) {
             return base & 0xFFFFFF;
         }
@@ -98,20 +114,7 @@ public final class TerraMineChestColor {
         // solid rune-coloured pixel instead of preserving the source detail.
         if (baseMax >= HIGHLIGHT_MIN_VALUE
                 && baseSaturation <= HIGHLIGHT_MAX_SATURATION) {
-            if (!tintHighlights) {
-                return base & 0xFFFFFF;
-            }
-            // Keep these pixels nearly white and at their original value,
-            // but give them enough of the rune hue to read as part of the
-            // same glint. This preserves the highlight/detail separation
-            // without leaving the brightest sparkle pixels uncoloured.
-            float highlightSaturation = baseSaturation * 0.60F
-                    + runeSaturation * 0.40F;
-            return hsvRgb(
-                    runeSaturation <= 0.0001F ? baseHue : runeHue,
-                    clamp01(highlightSaturation),
-                    clamp01(baseMax * (1.0F - RUNE_VALUE_BLEND) + runeMax * RUNE_VALUE_BLEND)
-            );
+            return base & 0xFFFFFF;
         }
 
         // White/gray runes are intentionally desaturating, not an undefined

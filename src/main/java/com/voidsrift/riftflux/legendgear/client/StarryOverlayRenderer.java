@@ -139,8 +139,17 @@ public final class StarryOverlayRenderer {
         return ClientStarryBlockState.containsSparkle(world.provider.dimensionId, x, y, z);
     }
 
-    public static void setForcedWorldOverlayPass(boolean forced) {
+    public static void setForcedWorldOverlayPass(boolean forced, int pass) {
         FORCED_WORLD_OVERLAY_PASS.set(forced);
+        SPARKLE_RENDER_SCRATCH.get().worldRenderPass = pass;
+    }
+
+    /** Re-establishes block-local state when Angelica renders a deferred block. */
+    public static void prepareWorldBlockOverlay(RenderBlocks renderer, Block block, int x, int y, int z) {
+        int pass = SPARKLE_RENDER_SCRATCH.get().worldRenderPass;
+        FORCED_WORLD_OVERLAY_PASS.set(pass == 1
+                && hasAppliedSparkleOverlay(renderer.blockAccess, x, y, z)
+                && !block.canRenderInPass(pass));
     }
 
     public static boolean beginForcedWorldOverlay(RenderBlocks renderer) {
@@ -151,6 +160,7 @@ public final class StarryOverlayRenderer {
 
     public static void endForcedWorldOverlay() {
         FORCED_WORLD_OVERLAY_PASS.set(false);
+        SPARKLE_RENDER_SCRATCH.get().worldRenderPass = -1;
     }
 
     /**
@@ -273,16 +283,8 @@ public final class StarryOverlayRenderer {
     ) {
         BlockSparklestone source = (BlockSparklestone) SparklestoneContent.sparklestone;
         Tessellator tessellator = Tessellator.instance;
-        // Sparklestone sprites contain translucent pixels. A custom fence is
-        // submitted by its solid-pass ISBRH, where the normal world pass may
-        // have blending disabled; use the same alpha state as the dedicated
-        // Sparklestone renderer and restore it before the next block.
-        GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_COLOR_BUFFER_BIT | GL11.GL_DEPTH_BUFFER_BIT);
-        GL11.glEnable(GL11.GL_BLEND);
-        GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
-        GL11.glEnable(GL11.GL_ALPHA_TEST);
-        GL11.glAlphaFunc(GL11.GL_GREATER, 0.1F);
-        GL11.glDepthMask(false);
+        // The chunk builder submits these vertices to the translucent pass.
+        // GL state changes here cannot control a batch drawn after this returns.
         IIcon previousOverride = renderer.overrideBlockTexture;
         if (previousOverride != null) {
             // See the equivalent guard in the regular overlay path: the
@@ -356,7 +358,6 @@ public final class StarryOverlayRenderer {
             if (previousOverride != null) {
                 renderer.setOverrideBlockTexture(previousOverride);
             }
-            GL11.glPopAttrib();
         }
         return true;
     }
@@ -379,6 +380,7 @@ public final class StarryOverlayRenderer {
     private static final class SparkleRenderScratch {
         final Random random = new Random();
         final int[] patterns = new int[8];
+        int worldRenderPass = -1;
     }
 
     public static boolean renderCrossed(RenderBlocks renderer, Block block, int x, int y, int z) {
@@ -715,13 +717,12 @@ public final class StarryOverlayRenderer {
         int dimension = world.provider.dimensionId;
         boolean appliedStardust = ClientStarryBlockState.contains(dimension, x, y, z);
         boolean appliedSparkle = ClientStarryBlockState.containsSparkle(dimension, x, y, z);
-        int renderPass = ForgeHooksClient.getWorldRenderPass();
-        // An applied Sparklestone is an overlay on the original block, so it
-        // must follow that block's render pass just like the Stardust overlay.
-        // Restricting it to pass 1 means opaque blocks are never visited by
-        // RenderBlocks during the pass where the overlay is submitted.
+        int renderPass = SPARKLE_RENDER_SCRATCH.get().worldRenderPass;
+        if (renderPass < 0) renderPass = ForgeHooksClient.getWorldRenderPass();
+        // Both chunk builders visit infused blocks again in pass 1. Use their
+        // explicit pass because Angelica workers cannot rely on Forge's global.
+        if (appliedSparkle) return renderPass == 1;
         boolean passMatches = customRenderPass || renderPass < 0 || block.getRenderBlockPass() == renderPass;
-        if (appliedSparkle) return passMatches;
         if (appliedStardust) return passMatches;
         return passMatches
                 && StarryBlockHelper.isLegacyStarryBlock(block)

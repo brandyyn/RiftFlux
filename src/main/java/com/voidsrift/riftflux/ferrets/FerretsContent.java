@@ -19,6 +19,7 @@ public final class FerretsContent {
     public static final String MODID = "ferretmod";
 
     public static Item ferretItem;
+    public static Item ferretItemButtercup;
     public static Item ferretSpawnEgg;
     public static Item buttercupMusicDisc;
 
@@ -43,10 +44,12 @@ public final class FerretsContent {
             return;
         }
 
-        ferretItem = new ItemFerret();
+        ferretItem = new ItemFerret("ferretitem", "ferret_item");
+        ferretItemButtercup = new ItemFerret("ferretitem_buttercup", "ferret_item_buttercup");
         ferretSpawnEgg = new ItemFerretSpawnEgg();
         buttercupMusicDisc = new ItemButtercupMusicDisc();
         GameRegistry.registerItem(ferretItem, "ferretitem", MODID);
+        GameRegistry.registerItem(ferretItemButtercup, "ferretitem_buttercup", MODID);
         GameRegistry.registerItem(ferretSpawnEgg, "ferret_spawn_egg", MODID);
         GameRegistry.registerItem(buttercupMusicDisc, "buttercupmusicdisc", MODID);
 

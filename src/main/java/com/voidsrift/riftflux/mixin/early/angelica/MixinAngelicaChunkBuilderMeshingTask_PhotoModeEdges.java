@@ -18,6 +18,7 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
@@ -53,6 +54,14 @@ public abstract class MixinAngelicaChunkBuilderMeshingTask_PhotoModeEdges {
     @Unique
     private boolean riftflux$appliedWorldOverlay;
 
+    @ModifyVariable(method = "renderBlock", at = @At("HEAD"), argsOnly = true, ordinal = 4, require = 1)
+    private int riftflux$captureActualRenderPass(int pass) {
+        // Deferred blocks are rendered after execute's eligibility loop, so
+        // its last captured block/pass cannot be used as rendering context.
+        StarryOverlayRenderer.setForcedWorldOverlayPass(false, pass);
+        return pass;
+    }
+
     @Redirect(
             method = "execute(Lorg/embeddedt/embeddium/impl/render/chunk/compile/ChunkBuildContext;"
                     + "Lorg/embeddedt/embeddium/impl/util/task/CancellationToken;)"
@@ -82,7 +91,7 @@ public abstract class MixinAngelicaChunkBuilderMeshingTask_PhotoModeEdges {
     private boolean riftflux$renderAppliedOverlayPass(Block block, int pass) {
         boolean nativePass = block.canRenderInPass(pass);
         boolean forcedOverlayPass = this.riftflux$appliedWorldOverlay && pass == 1 && !nativePass;
-        StarryOverlayRenderer.setForcedWorldOverlayPass(forcedOverlayPass);
+        StarryOverlayRenderer.setForcedWorldOverlayPass(forcedOverlayPass, pass);
         return nativePass || this.riftflux$appliedWorldOverlay && pass == 1;
     }
 
@@ -120,6 +129,7 @@ public abstract class MixinAngelicaChunkBuilderMeshingTask_PhotoModeEdges {
             int y,
             int z
     ) {
+        StarryOverlayRenderer.prepareWorldBlockOverlay(renderer, block, x, y, z);
         IsometricPhotoModeController controller = IsometricPhotoModeController.instance();
         if (!controller.isActive()
                 || this.riftflux$isNetherWorld()

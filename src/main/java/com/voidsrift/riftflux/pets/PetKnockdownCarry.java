@@ -15,13 +15,20 @@ public final class PetKnockdownCarry {
     private static final String CARRIED_TAG = "RiftFluxPetCarried";
     private static final String THROWN_TAG = "RiftFluxPetThrown";
     private static final double CARRY_FORWARD_OFFSET = 0.15D;
-    private static final double CARRY_VERTICAL_OFFSET = 0.55D;
+    /** Height of a carried pet above the top of the carrier's head (the former eye height + 0.55 on the server). */
+    private static final double CARRY_ABOVE_HEAD = 0.37D;
 
     private PetKnockdownCarry() {
     }
 
     public static boolean isCarried(EntityLivingBase entity) {
         if (entity == null || !(entity.ridingEntity instanceof EntityPlayer)) {
+            return false;
+        }
+        // Only a knocked-down pet can be carried. Without this, the client-side fallback below also claimed every other
+        // living mob riding a player (More Creeps ponies, kids and guinea pigs stacked on heads and shoulders) and moved
+        // it to the carry position. Knockdown is health based, so both sides agree on it.
+        if (!PetKnockdown.isKnockedDown(entity)) {
             return false;
         }
 
@@ -101,7 +108,9 @@ public final class PetKnockdownCarry {
         markCarried(entity);
         float yawRadians = player.rotationYaw / 180.0F * (float) Math.PI;
         double x = player.posX - MathHelper.sin(yawRadians) * CARRY_FORWARD_OFFSET;
-        double y = player.posY + (double) player.getEyeHeight() + CARRY_VERTICAL_OFFSET;
+        // From the hitbox top: posY and getEyeHeight() differ between sides (feet + 1.62 on the server, eye level +
+        // 0.12 on the client), which placed the pet at different heights on each side.
+        double y = player.boundingBox.maxY + CARRY_ABOVE_HEAD;
         double z = player.posZ + MathHelper.cos(yawRadians) * CARRY_FORWARD_OFFSET;
         entity.setPosition(x, y, z);
         entity.motionX = 0.0D;

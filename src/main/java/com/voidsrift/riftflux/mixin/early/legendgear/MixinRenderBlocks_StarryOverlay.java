@@ -131,8 +131,10 @@ public abstract class MixinRenderBlocks_StarryOverlay {
             else renderer.setOverrideBlockTexture(this.riftflux$previousWorldOverlayTexture);
             this.riftflux$forcedWorldOverlay = false;
         }
-        StarryOverlayRenderer.endForcedWorldOverlay();
-        if (this.riftflux$starryGeometryRendered) return;
+        if (this.riftflux$starryGeometryRendered) {
+            StarryOverlayRenderer.endForcedWorldOverlay();
+            return;
+        }
         renderer.setRenderBounds(
                 this.riftflux$starryMinX,
                 this.riftflux$starryMinY,
@@ -142,5 +144,6 @@ public abstract class MixinRenderBlocks_StarryOverlay {
                 this.riftflux$starryMaxZ
         );
         StarryOverlayRenderer.renderCuboid(renderer, block, x, y, z);
+        StarryOverlayRenderer.endForcedWorldOverlay();
     }
 }

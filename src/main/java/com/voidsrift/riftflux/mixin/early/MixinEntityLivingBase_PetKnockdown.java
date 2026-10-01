@@ -118,6 +118,9 @@ public abstract class MixinEntityLivingBase_PetKnockdown
                 || (health > 0.0F && health <= PetKnockdown.KNOCKDOWN_HEALTH)) {
             PetKnockdownTimeout.tick(self);
         }
+        if (health > 0.0F && health <= PetKnockdown.KNOCKDOWN_HEALTH && PetKnockdown.isKnockedDown(self)) {
+            PetKnockdown.refillAir(self);
+        }
         riftflux$holdKnockedDownPet(health);
     }
 
@@ -137,6 +140,24 @@ public abstract class MixinEntityLivingBase_PetKnockdown
     private void riftflux$holdKnockedDownPet() {
         EntityLivingBase self = (EntityLivingBase) (Object) this;
         this.riftflux$holdKnockedDownPet(self.getHealth());
+    }
+
+    /**
+     * A pet knocked down underwater would stay pinned on the bottom, out of reach and without air. Pets that cannot
+     * breathe underwater drift up to the surface instead: the knockdown anchor rises until the pet's eyes clear the
+     * water, stopping at anything solid above it.
+     */
+    @Unique
+    private void riftflux$floatKnockedDownPet(EntityLivingBase self) {
+        if (self.canBreatheUnderwater() || !self.isInsideOfMaterial(net.minecraft.block.material.Material.water)) {
+            return;
+        }
+        double step = 0.05D;
+        net.minecraft.util.AxisAlignedBB raised = self.boundingBox.getOffsetBoundingBox(
+                0.0D, this.riftflux$knockdownY - self.posY + step, 0.0D);
+        if (self.worldObj.getCollidingBoundingBoxes(self, raised).isEmpty()) {
+            this.riftflux$knockdownY += step;
+        }
     }
 
     @Unique
@@ -193,6 +214,7 @@ public abstract class MixinEntityLivingBase_PetKnockdown
             self.motionX = 0.0D;
             self.motionY = 0.0D;
             self.motionZ = 0.0D;
+            this.riftflux$floatKnockedDownPet(self);
             self.setPosition(
                     this.riftflux$knockdownX,
                     this.riftflux$knockdownY,

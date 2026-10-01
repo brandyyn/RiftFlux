@@ -358,6 +358,7 @@ public final class LushTreeCaveWorldGenerator implements IWorldGenerator {
             }
 
             chest.rarity = 0;
+            com.voidsrift.riftflux.terraarts.TerraArtsChestNaturalTint.apply(random, chest);
             TerraArtsChestLoot.populate(random, chest, 0);
             if (TerraArtsChestLoot.guaranteesTierItem()) {
                 ItemStack artifact = TerraArtsChestLoot.chooseTerraArtsItem(random, 0);

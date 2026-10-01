@@ -60,8 +60,34 @@ public abstract class MixinWorldRenderer_SugarcaneWaterRenderPass {
                 ? pass == 0 || pass == 1
                 : block.canRenderInPass(pass);
         boolean forcedOverlayPass = this.riftflux$appliedWorldOverlay && pass == 1 && !nativePass;
-        StarryOverlayRenderer.setForcedWorldOverlayPass(forcedOverlayPass);
+        StarryOverlayRenderer.setForcedWorldOverlayPass(forcedOverlayPass, pass);
         return nativePass || this.riftflux$appliedWorldOverlay && pass == 1;
+    }
+
+    // DragonAPI replaces both vanilla pass calls before mixins apply. Preserve
+    // its event results, then add the infused block's translucent overlay pass.
+    @Redirect(
+            method = "updateRenderer",
+            at = @At(value = "INVOKE", target = "LReika/DragonAPI/Instantiable/Event/Client/RenderBlockAtPosEvent;getMaxRenderPass(Lnet/minecraft/block/Block;III)I", remap = false),
+            require = 0
+    )
+    private int riftflux$getDragonApiOverlayMaxPass(Block block, int x, int y, int z) {
+        int maxPass = Reika.DragonAPI.Instantiable.Event.Client.RenderBlockAtPosEvent.getMaxRenderPass(block, x, y, z);
+        return this.riftflux$appliedWorldOverlay || riftflux$usesWaterRenderPass(block)
+                ? Math.max(1, maxPass) : maxPass;
+    }
+
+    @Redirect(
+            method = "updateRenderer",
+            at = @At(value = "INVOKE", target = "LReika/DragonAPI/Instantiable/Event/Client/RenderBlockAtPosEvent;checkCanRenderPass(Lnet/minecraft/block/Block;IIII)Z", remap = false),
+            require = 0
+    )
+    private boolean riftflux$checkDragonApiOverlayPass(Block block, int pass, int x, int y, int z) {
+        boolean nativePass = Reika.DragonAPI.Instantiable.Event.Client.RenderBlockAtPosEvent.checkCanRenderPass(block, pass, x, y, z);
+        boolean waterPass = riftflux$usesWaterRenderPass(block) && (pass == 0 || pass == 1);
+        boolean overlayPass = this.riftflux$appliedWorldOverlay && pass == 1;
+        StarryOverlayRenderer.setForcedWorldOverlayPass(overlayPass && !nativePass && !waterPass, pass);
+        return nativePass || waterPass || overlayPass;
     }
 
     private static boolean riftflux$usesWaterRenderPass(Block block) {

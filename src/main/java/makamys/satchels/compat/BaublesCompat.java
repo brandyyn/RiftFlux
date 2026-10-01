@@ -56,18 +56,11 @@ public final class BaublesCompat {
                 if ("accessories".equals(definition.type) && !ModConfig.enableTerraArtsModule) {
                     continue;
                 }
-                // These canonical names are the RPGInventory slot definitions in
-                // Rift Flux's default list. Keep them out when that module is
-                // disabled; ordinary Baubles' built-in ring/amulet slots remain
-                // untouched.
+                // RPGInventory only adds its own gem_* slot family. Native
+                // Baubles types belong to Baubles and its addons; never filter
+                // or remove them here.
                 if (isRpgInventorySlotType(definition.type)
                         && !ModConfig.enableRpgInventoryModule) {
-                    continue;
-                }
-                // RPGInventory uses the dedicated gem_* family for shield, cape,
-                // and gauntlet. Keep the ordinary charm slot available for
-                // integrations such as Twilight Forest.
-                if (isRemovedRpgNativeSlotType(definition.type)) {
                     continue;
                 }
                 tryRegister(definition.type, definition.count);
@@ -277,17 +270,7 @@ public final class BaublesCompat {
     }
 
     private static boolean isRpgInventorySlotType(String type) {
-        return "amulet".equals(type)
-                || "ring".equals(type)
-                || "shield".equals(type)
-                || "cape".equals(type)
-                || "gauntlet".equals(type);
-    }
-
-    private static boolean isRemovedRpgNativeSlotType(String type) {
-        return "shield".equals(type)
-                || "cape".equals(type)
-                || "gauntlet".equals(type);
+        return type.startsWith("gem_");
     }
 
     private static boolean contains(String[] values, String expected) {

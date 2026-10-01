@@ -5,6 +5,9 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.Tessellator;
 import net.minecraft.util.ResourceLocation;
 import org.lwjgl.opengl.GL11;
+import org.lwjgl.BufferUtils;
+
+import java.nio.DoubleBuffer;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
@@ -26,6 +29,7 @@ public final class BetaStarsRenderHelper {
     private static Method propertiesGetResourceMethod;
     private static Method propertiesEntrySetMethod;
     private static StarGeometryCache starGeometryCache;
+    private static final DoubleBuffer STAR_HORIZON_PLANE = BufferUtils.createDoubleBuffer(4);
 
     private BetaStarsRenderHelper() {
     }
@@ -138,6 +142,38 @@ public final class BetaStarsRenderHelper {
 
     public static void beginSkyRenderPass() {
         renderedThisSkyPass = false;
+        if (!ModConfig.clipStarsBelowHorizon) {
+            return;
+        }
+        // Capture world up before the sky's celestial rotations. Discard translation so
+        // the plane passes through the eye and represents the angular world horizon.
+        GL11.glPushAttrib(GL11.GL_TRANSFORM_BIT);
+        try {
+            STAR_HORIZON_PLANE.put(0, 0.0D).put(1, 1.0D).put(2, 0.0D).put(3, 0.0D);
+            GL11.glClipPlane(GL11.GL_CLIP_PLANE0, STAR_HORIZON_PLANE);
+            GL11.glGetClipPlane(GL11.GL_CLIP_PLANE0, STAR_HORIZON_PLANE);
+            STAR_HORIZON_PLANE.put(3, 0.0D);
+        } finally {
+            GL11.glPopAttrib();
+        }
+    }
+
+    /** The caller preserves enable and transform attributes around the star draw. */
+    public static void applyStarHorizonClip() {
+        if (!ModConfig.clipStarsBelowHorizon) {
+            return;
+        }
+        int matrixMode = GL11.glGetInteger(GL11.GL_MATRIX_MODE);
+        GL11.glMatrixMode(GL11.GL_MODELVIEW);
+        GL11.glPushMatrix();
+        try {
+            GL11.glLoadIdentity();
+            GL11.glClipPlane(GL11.GL_CLIP_PLANE0, STAR_HORIZON_PLANE);
+        } finally {
+            GL11.glPopMatrix();
+            GL11.glMatrixMode(matrixMode);
+        }
+        GL11.glEnable(GL11.GL_CLIP_PLANE0);
     }
 
     public static boolean hasRenderedThisSkyPass() {

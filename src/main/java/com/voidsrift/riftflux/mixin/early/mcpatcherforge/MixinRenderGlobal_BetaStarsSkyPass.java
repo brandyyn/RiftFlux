@@ -23,9 +23,6 @@ public abstract class MixinRenderGlobal_BetaStarsSkyPass {
     @Inject(method = "renderSky(F)V", at = @At("HEAD"))
     private void riftflux$beginBetaStarsSkyPass(float partialTicks, CallbackInfo ci) {
         riftflux$currentSkyPartialTicks = partialTicks;
-        if (!ModConfig.betaStarsEnabled) {
-            return;
-        }
         BetaStarsRenderHelper.beginSkyRenderPass();
     }
 
@@ -40,7 +37,13 @@ public abstract class MixinRenderGlobal_BetaStarsSkyPass {
         }
         if (!ModConfig.betaStarsEnabled) {
             riftflux$applyVanillaStarColor();
-            GL11.glCallList(listId);
+            GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_TRANSFORM_BIT);
+            try {
+                BetaStarsRenderHelper.applyStarHorizonClip();
+                GL11.glCallList(listId);
+            } finally {
+                GL11.glPopAttrib();
+            }
             return;
         }
         if (BetaStarsRenderHelper.hasRenderedThisSkyPass()) {
@@ -82,7 +85,7 @@ public abstract class MixinRenderGlobal_BetaStarsSkyPass {
         }
 
         GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_COLOR_BUFFER_BIT
-                | GL11.GL_CURRENT_BIT | GL11.GL_DEPTH_BUFFER_BIT);
+                | GL11.GL_CURRENT_BIT | GL11.GL_DEPTH_BUFFER_BIT | GL11.GL_TRANSFORM_BIT);
         GL11.glPushMatrix();
         try {
             GL11.glDisable(GL11.GL_TEXTURE_2D);
@@ -93,6 +96,7 @@ public abstract class MixinRenderGlobal_BetaStarsSkyPass {
             if (!ModConfig.betaStarsSpinWithSunMoon) {
                 BetaStarsRenderHelper.undoSunMoonRotation(partialTicks);
             }
+            BetaStarsRenderHelper.applyStarHorizonClip();
             BetaStarsRenderHelper.renderBetaStars(starCount, starBrightness, partialTicks);
             BetaStarsRenderHelper.markRenderedThisSkyPass();
         } finally {
@@ -129,7 +133,7 @@ public abstract class MixinRenderGlobal_BetaStarsSkyPass {
         }
 
         GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_COLOR_BUFFER_BIT
-                | GL11.GL_CURRENT_BIT | GL11.GL_DEPTH_BUFFER_BIT);
+                | GL11.GL_CURRENT_BIT | GL11.GL_DEPTH_BUFFER_BIT | GL11.GL_TRANSFORM_BIT);
         GL11.glPushMatrix();
         try {
             GL11.glDisable(GL11.GL_TEXTURE_2D);
@@ -140,6 +144,7 @@ public abstract class MixinRenderGlobal_BetaStarsSkyPass {
             if (ModConfig.betaStarsSpinWithSunMoon) {
                 BetaStarsRenderHelper.applySunMoonRotation(partialTicks);
             }
+            BetaStarsRenderHelper.applyStarHorizonClip();
             BetaStarsRenderHelper.renderBetaStars(starCount, starBrightness, partialTicks);
             BetaStarsRenderHelper.markRenderedThisSkyPass();
         } finally {

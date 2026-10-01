@@ -192,12 +192,13 @@ public class EntityFerret extends EntityTameable implements IEntityAdditionalSpa
                 return true;
             }
 
-            if (func_152114_e(player) && !worldObj.isRemote && !isBreedingItem(held)) {
-                aiSit.setSitting(!isSitting());
-                isJumping = false;
-                setPathToEntity((PathEntity) null);
-                setTarget((Entity) null);
-                setAttackTarget((EntityLivingBase) null);
+            // No wolf-style sit toggle with a held item: sitting is one of the pet roster's three modes, cycled by
+            // sneak-right-clicking with an empty hand (a plain empty-hand click picks the ferret up).
+            if (held != null && func_152114_e(player)) {
+                // Accept the owner's click even when the held item does nothing here (leads still work through super).
+                // Otherwise Battlegear/Backhand retry the click with the offhand, which is often empty and would pick
+                // the ferret up although the player was holding an item.
+                super.interact(player);
                 return true;
             }
         } else if (held != null && held.getItem() == Items.bone) {

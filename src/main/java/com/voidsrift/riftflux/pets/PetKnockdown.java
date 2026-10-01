@@ -79,6 +79,18 @@ public final class PetKnockdown {
                 && isProtectedPet(entity);
     }
 
+    /**
+     * Keeps a knocked-down pet's air full. It cannot take damage while down, but drowning (in water, or a water mob
+     * on land) kept emptying its air, so a revived pet drowned again at once and went straight back down. Water mobs
+     * refill to their configured breath (water mob breath), everything else to vanilla's 300 ticks.
+     */
+    public static void refillAir(EntityLivingBase entity) {
+        boolean waterMob = entity instanceof net.minecraft.entity.passive.EntityWaterMob
+                || entity instanceof com.voidsrift.riftflux.aquaticabyss.entity.EntityAquaticCreature;
+        int breath = waterMob ? com.voidsrift.riftflux.waterbreath.WaterBreath.getBreathTicks(entity) : 300;
+        entity.setAir(breath == com.voidsrift.riftflux.waterbreath.WaterBreath.INFINITE ? 300 : breath);
+    }
+
     public static boolean isForcingDeath(EntityLivingBase entity) {
         return entity != null && FORCED_DEATH.get() == entity;
     }

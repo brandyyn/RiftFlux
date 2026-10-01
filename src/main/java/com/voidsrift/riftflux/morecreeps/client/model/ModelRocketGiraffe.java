@@ -27,6 +27,12 @@ public class ModelRocketGiraffe extends ModelBase {
     public ModelRenderer tail2;
 
     public ModelRocketGiraffe() {
+        // 64x64 texture: the 1.2.5 64x32 layout plus rows 32..63, so the mane and the legs have texture space of their
+        // own. In 1.2.5 the head underside shared pixels with the mane sides (mane colour under the chin) and the hoof
+        // undersides with the neck (hide pattern under the hooves); rows 32..41 repeat rows 0..9 where the head's side
+        // faces used to wrap.
+        textureWidth = 64;
+        textureHeight = 64;
         body = new ModelRenderer(this, 0, 0);
         body.addBox(-2.5F, 0.0F, -7F, 5, 5, 14, 3.5F);
         body.setRotationPoint(0.0F, -10F, 0.0F);
@@ -40,9 +46,11 @@ public class ModelRocketGiraffe extends ModelBase {
         earL.rotateAngleX = 0.3490658F;
         earL.rotateAngleY = 0.4490658F;
         earL.rotateAngleZ = 0.4490658F;
+        // Mirror image of earL; 1.2.5 placed it 0.5 lower, 1.4 further back and poking out behind the head.
         earR = new ModelRenderer(this, 0, 23);
-        earR.addBox(3F, -35F, 8F, 1, 2, 4, 0.0F);
-        earR.setRotationPoint(8F, -5.5F, -13.8F);
+        earR.mirror = true;
+        earR.addBox(-4F, -35F, 10F, 1, 2, 4, 0.0F);
+        earR.setRotationPoint(14.5F, -8.5F, -13.8F);
         earR.rotateAngleX = 0.3490658F;
         earR.rotateAngleY = -0.4490658F;
         earR.rotateAngleZ = -0.4490658F;
@@ -50,7 +58,7 @@ public class ModelRocketGiraffe extends ModelBase {
         neck.addBox(-1F, -20F, 0.0F, 2, 25, 4, 1.5F);
         neck.setRotationPoint(0.0F, -15F, -11F);
         neck.rotateAngleX = 0.3490658F;
-        mane = new ModelRenderer(this, 54, 12);
+        mane = new ModelRenderer(this, 0, 44);
         mane.addBox(-1F, -22F, 4F, 1, 17, 3, 0.5F);
         mane.setRotationPoint(0.0F, -15F, -11F);
         mane.rotateAngleX = 0.3490658F;
@@ -80,16 +88,16 @@ public class ModelRocketGiraffe extends ModelBase {
         tail.addBox(-2F, -10F, 6F, 3, 15, 3, -0.25F);
         tail.setRotationPoint(0.0F, 2.0F, 8F);
         tail.rotateAngleX = 0.5235988F;
-        leg1 = new ModelRenderer(this, 0, 9);
+        leg1 = new ModelRenderer(this, 12, 32);
         leg1.addBox(-0.5F, 0.0F, -0.5F, 1, 22, 1, 1.5F);
         leg1.setRotationPoint(3F, 0.0F, 8F);
-        leg2 = new ModelRenderer(this, 0, 9);
+        leg2 = new ModelRenderer(this, 12, 32);
         leg2.addBox(-0.5F, 0.0F, -0.5F, 1, 22, 1, 1.5F);
         leg2.setRotationPoint(-3F, 0.0F, 8F);
-        leg3 = new ModelRenderer(this, 0, 9);
+        leg3 = new ModelRenderer(this, 12, 32);
         leg3.addBox(-0.5F, 0.0F, -0.5F, 1, 22, 1, 1.5F);
         leg3.setRotationPoint(3F, 0.0F, -8F);
-        leg4 = new ModelRenderer(this, 0, 9);
+        leg4 = new ModelRenderer(this, 12, 32);
         leg4.addBox(-0.5F, 0.0F, -0.5F, 1, 22, 1, 1.5F);
         leg4.setRotationPoint(-3F, 0.0F, -8F);
     }

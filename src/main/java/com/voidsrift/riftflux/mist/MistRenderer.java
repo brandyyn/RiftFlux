@@ -21,7 +21,6 @@ import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.potion.Potion;
 import net.minecraft.util.MathHelper;
-import net.minecraftforge.client.event.RenderWorldLastEvent;
 import net.minecraftforge.event.world.WorldEvent;
 import net.minecraft.world.World;
 import net.geckominecraft.client.renderer.GlStateManager;
@@ -73,6 +72,7 @@ public final class MistRenderer implements IResourceManagerReloadListener {
             GL11.GL_ALPHA_SCALE
     };
     private static final FloatBuffer FOG_COLOR_BUFFER = BufferUtils.createFloatBuffer(4);
+    private static final java.nio.IntBuffer WATER_VIEWPORT_BUFFER = BufferUtils.createIntBuffer(16);
     // LWJGL's glGetBoolean(pname, ByteBuffer) validates the buffer against the
     // maximum 16-element return size even for GL_COLOR_WRITEMASK's four values.
     // A four-byte buffer therefore crashes at the world/HUD boundary.
@@ -91,8 +91,33 @@ public final class MistRenderer implements IResourceManagerReloadListener {
     private static boolean eventFadeTarget;
     /** Height captured for the current event, retained while its fade-out completes. */
     private static int eventFadeHeight;
-    private final MistShader shader = new MistShader();
-    private final MistLightTexture lightTexture = new MistLightTexture();
+    private static final MistShader shader = new MistShader();
+    private static final MistShader translucentShader = new MistShader("water_fog");
+
+    /** Fixed-function fog preserves surface alpha, exposing the unfogged background
+     * through distant water. Fog the vanilla translucent surface toward opaque mist.
+     * Optimized terrain renderers and existing shader owners retain their own pipelines. */
+    public static boolean beginTranslucentFog(float partialTicks) {
+        if (com.voidsrift.riftflux.util.ModPresence.isLoaded("angelica")
+                || com.voidsrift.riftflux.util.ModPresence.isLoaded("beddium")
+                || GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM) != 0) return false;
+        Minecraft mc = Minecraft.getMinecraft();
+        if (mc == null || density(mc.theWorld, mc.renderViewEntity, partialTicks) <= 0.0F) return false;
+        translucentShader.bind();
+        translucentShader.value("fog_density", appearance.density * eventFadeStrength(mc.theWorld));
+        translucentShader.integer("fog_mode", appearance.exponentialSquared ? 1 : 0);
+        translucentShader.color("fog_color", appearance.fog);
+        WATER_VIEWPORT_BUFFER.clear();
+        GL11.glGetInteger(GL11.GL_VIEWPORT, WATER_VIEWPORT_BUFFER);
+        translucentShader.pair("viewport_origin", WATER_VIEWPORT_BUFFER.get(0), WATER_VIEWPORT_BUFFER.get(1));
+        translucentShader.pair("viewport_size", WATER_VIEWPORT_BUFFER.get(2), WATER_VIEWPORT_BUFFER.get(3));
+        return true;
+    }
+
+    public static void endTranslucentFog() {
+        GL20.glUseProgram(0);
+    }
+    private static final MistLightTexture lightTexture = new MistLightTexture();
 
     private static boolean active(WorldClient world, EntityLivingBase view) {
         if (world == null || view == null) {
@@ -165,7 +190,9 @@ public final class MistRenderer implements IResourceManagerReloadListener {
     }
 
     public static float density(WorldClient world, EntityLivingBase view, float partialTicks) {
-        if (!active(world, view)) return 0;
+        // Only the ceiling volume fades out. Normal terrain/sky fog resumes as
+        // soon as the server ends the event, together with the sky wall below.
+        if (!active(world, view) || !eventFadeTarget) return 0;
         appearance.update(world, view, renderPartialTicks(partialTicks));
         float fade = eventFadeStrength(world);
         // Keep vanilla sky rendering above the visible ceiling; the top-entry cover below
@@ -250,7 +277,7 @@ public final class MistRenderer implements IResourceManagerReloadListener {
             return false;
         }
         EntityLivingBase view = (EntityLivingBase) mc.renderViewEntity;
-        return active(mc.theWorld, view);
+        return active(mc.theWorld, view) && eventFadeTarget;
     }
 
     /** Returns Angelica's fog distance mode, including RiftFlux's per-object mode 3. */
@@ -292,7 +319,7 @@ public final class MistRenderer implements IResourceManagerReloadListener {
         }
         WorldClient world = mc.theWorld;
         EntityLivingBase view = (EntityLivingBase) mc.renderViewEntity;
-        if (!active(world, view)) {
+        if (!active(world, view) || !eventFadeTarget) {
             return false;
         }
         partialTicks = renderPartialTicks(partialTicks);
@@ -353,6 +380,22 @@ public final class MistRenderer implements IResourceManagerReloadListener {
     /** End one entity/TESR object draw. */
     public static void clearObjectFog() {
         objectFogUniform = false;
+    }
+
+    /** Additive eye textures must fade toward black, not add the mist color to the body. */
+    public static boolean beginAdditiveObjectFog() {
+        if (!objectFogUniform) {
+            return false;
+        }
+        FOG_COLOR_BUFFER.clear();
+        FOG_COLOR_BUFFER.put(0.0F).put(0.0F).put(0.0F).put(1.0F).flip();
+        FogStateCompat.fog(GL11.GL_FOG_COLOR, FOG_COLOR_BUFFER);
+        return true;
+    }
+
+    /** Restore ordinary surface fog after the additive eye pass. */
+    public static void endAdditiveObjectFog() {
+        setFixedFogColor();
     }
 
     /** Clear fixed-function fog and cached fog state at the world-to-hand boundary. */
@@ -482,6 +525,12 @@ public final class MistRenderer implements IResourceManagerReloadListener {
         GlStateManager.resetColor();
         GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
         GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
+    }
+
+    /** Import the restored atmosphere caller state before terrain resumes. */
+    public static void synchronizeAtmosphereRenderState() {
+        synchronizeCachedRenderState(GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE),
+                GL11.glGetInteger(GL13.GL_CLIENT_ACTIVE_TEXTURE));
     }
 
     private static void syncTextureUnit(int textureUnit) {
@@ -658,9 +707,8 @@ public final class MistRenderer implements IResourceManagerReloadListener {
         renderFogWall(suppliedPartialTicks);
     }
 
-    /** Render the pinned sky mask after the real cloud renderer has completed. */
-    public static void renderSkyFogWallAndTransition(float suppliedPartialTicks) {
-        renderFogWall(suppliedPartialTicks);
+    /** The screen-space transition stays after terrain so entering mist remains opaque. */
+    public static void renderTopTransition() {
         renderTopTransitionCover();
     }
 
@@ -704,6 +752,7 @@ public final class MistRenderer implements IResourceManagerReloadListener {
 
         int previousMatrixMode = GL11.glGetInteger(GL11.GL_MATRIX_MODE);
         int previousProgram = GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM);
+        int previousTextureUnit = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
         int previousClientTexture = GL11.glGetInteger(GL13.GL_CLIENT_ACTIVE_TEXTURE);
         boolean previousFog = GL11.glIsEnabled(GL11.GL_FOG);
         GL20.glUseProgram(0);
@@ -717,6 +766,11 @@ public final class MistRenderer implements IResourceManagerReloadListener {
             // Vanilla RenderGlobal has fog enabled at this call site, so turn it off for
             // the wall; otherwise every panel is fogged a second time and becomes dark.
             FogStateCompat.disableFog();
+            // This is an untextured colour pass. Client texture selection only controls
+            // vertex arrays; both server texture units must be disabled explicitly.
+            GlTextureStateCompat.activate(OpenGlHelper.lightmapTexUnit);
+            GL11.glDisable(GL11.GL_TEXTURE_2D);
+            GlTextureStateCompat.activate(OpenGlHelper.defaultTexUnit);
             GL11.glDisable(GL11.GL_TEXTURE_2D);
             // SkyRendererMist disables blending before drawing its wall. Keep its fixed
             // function state instead of compositing a custom overlay over the sky.
@@ -725,9 +779,10 @@ public final class MistRenderer implements IResourceManagerReloadListener {
             // culling for the wall so every inward-facing panel is rendered; leaving the
             // vanilla state here drops alternating panels and creates radial seams.
             GL11.glDisable(GL11.GL_CULL_FACE);
-            // This wall is also repainted after vanilla clouds. Depth testing keeps that
-            // late repaint behind nearer terrain/entities instead of making a camera-sized
-            // shell, while still allowing it to cover the sky/cloud layer.
+            // Draw the wall at its geometric depth before translucent terrain. It
+            // must cover clouds beyond the mist volume, while closer world geometry
+            // remains visible. Forcing far-plane depth lets those distant clouds
+            // reject the wall. Water draws afterward, so seabed depth cannot cut it.
             GL11.glEnable(GL11.GL_DEPTH_TEST);
             GL11.glDepthFunc(GL11.GL_LEQUAL);
             GL11.glDepthMask(false);
@@ -741,7 +796,7 @@ public final class MistRenderer implements IResourceManagerReloadListener {
             // tangential edge by half a block so the wall remains a continuous cover.
             double width = Math.sin(Math.toRadians(180.0D / sides)) * distance + 0.5D;
             double offset = Math.cos(Math.toRadians(180.0D / sides)) * distance;
-            for (int side = 0; side < 360; side += 360 / sides) {
+            for (int side = 0; side < sides; side++) {
                 GL11.glRotatef(360.0F / sides, 0.0F, 1.0F, 0.0F);
                 tessellator.startDrawingQuads();
                 // Match SkyRendererMist: the wall itself is not animated. Event timing is
@@ -763,6 +818,7 @@ public final class MistRenderer implements IResourceManagerReloadListener {
             // GL_TRANSFORM_BIT restores matrix mode saved at push time. Restore caller mode
             // after popping attributes, otherwise a projection-mode caller is left in modelview.
             GL11.glMatrixMode(previousMatrixMode);
+            GlTextureStateCompat.activate(previousTextureUnit);
             GlTextureStateCompat.activateClient(previousClientTexture);
             // Restore the caller's fog state, including Beddium's mirrored fog flag.
             if (previousFog) FogStateCompat.enableFog();
@@ -779,7 +835,8 @@ public final class MistRenderer implements IResourceManagerReloadListener {
         // so descending through it fades back out at the lower edge instead of staying opaque
         // until the cover disappears. The upper half keeps separate speed ramps: descending
         // uses the established fast entry, while ascending reverses it.
-        if (!topTransitionDirectionKnown || appearance.depth <= 0.0F || appearance.depth >= 8.0F) return;
+        if (!eventFadeTarget || !topTransitionDirectionKnown
+                || appearance.depth <= 0.0F || appearance.depth >= 8.0F) return;
         float transition;
         if (appearance.depth >= TOP_TRANSITION_HANDOFF_DEPTH) {
             float lowerBand = 8.0F - TOP_TRANSITION_HANDOFF_DEPTH;
@@ -860,8 +917,8 @@ public final class MistRenderer implements IResourceManagerReloadListener {
         }
     }
 
-    @SubscribeEvent
-    public void render(RenderWorldLastEvent event) {
+    /** Draw the mist volume after opaque terrain and before translucent terrain. */
+    public static void renderVolume(float suppliedPartialTicks) {
         Minecraft mc = Minecraft.getMinecraft();
         WorldClient world = mc.theWorld;
         EntityLivingBase view = mc.renderViewEntity;
@@ -869,7 +926,7 @@ public final class MistRenderer implements IResourceManagerReloadListener {
             resetTopTransitionDirection();
             return;
         }
-        float partialTicks = renderPartialTicks(event.partialTicks);
+        float partialTicks = renderPartialTicks(suppliedPartialTicks);
         appearance.update(world, view, partialTicks);
         float fade = eventFadeStrength(world);
         updateTopTransitionDirection(world, view, partialTicks);
@@ -890,8 +947,8 @@ public final class MistRenderer implements IResourceManagerReloadListener {
         GL11.glPushClientAttrib(CLIENT_ALL_ATTRIB_BITS);
         GlTextureStateCompat.activateClient(OpenGlHelper.defaultTexUnit);
         try {
-            // RenderWorldLast is entered after vanilla disables fixed-function fog. Keep
-            // that original FogRenderer contract even when another renderer leaves it set.
+            // The volume shader supplies its own fog; fixed-function fog must not
+            // also shade the layers at this earlier terrain boundary.
             FogStateCompat.disableFog();
             lightTexture.bind(world,cx,cz,offset,sample,appearance.depth<4 ? -1 : 1);
             shader.bind();
@@ -899,7 +956,9 @@ public final class MistRenderer implements IResourceManagerReloadListener {
             // Fade the volume through its layer alpha. Keeping the shader's distance
             // curve intact avoids multiplying the fade twice (which made the mist look
             // absent until the event transition was almost complete).
-            shader.value("fog_density",appearance.density);
+            // Normal world fog resumes when the event ends. The ceiling can still
+            // fade, but must stop adding its own full-strength distance fog then.
+            shader.value("fog_density",eventFadeTarget ? appearance.density : 0.0F);
             shader.color("fog_color",appearance.fog);
             shader.color("main_color",appearance.layer);
             shader.pair("tex_size",lightTexture.size,lightTexture.size);
@@ -909,10 +968,10 @@ public final class MistRenderer implements IResourceManagerReloadListener {
             GL11.glEnable(GL11.GL_DEPTH_TEST);
             GL11.glEnable(GL11.GL_ALPHA_TEST);
             GL11.glAlphaFunc(GL11.GL_GREATER,0);
-            // Match Misty World's volume pass: planes write their depth before the native
-            // cloud renderer runs. This gives clouds the same world ordering as the source
-            // renderer while the weather replay restores its own depth state afterward.
-            GL11.glDepthMask(true);
+            // Active mist owns cloud occlusion. Once it ends, keep only the fading
+            // color contribution: its planes must not replace terrain depth used
+            // by the restored normal fog and cloud passes.
+            GL11.glDepthMask(eventFadeTarget);
             GL14.glBlendFuncSeparate(GL11.GL_SRC_ALPHA,GL11.GL_ONE_MINUS_SRC_ALPHA,GL11.GL_ONE,GL11.GL_ZERO);
             for (int n=0;n<=PLANE_COUNT;n++) {
                 float layerOffset=-0.0035F+n*LAYER_RANGE;
@@ -935,9 +994,8 @@ public final class MistRenderer implements IResourceManagerReloadListener {
                     plane(radius,x,y,z,true);
                 }
             }
-            // Clouds and the pinned sky mask are completed by EntityRenderer after this
-            // event. That preserves the normal/custom cloud renderer instead of reducing
-            // it to a direct flat RenderGlobal pass.
+            // EntityRenderer completes clouds and the sky mask next, then draws water
+            // over the finished atmosphere using the same mist colour and density.
         } finally {
             // Match the original renderer's explicit cleanup. Attribute stacks alone do not
             // reliably restore GLSM-tracked color/alpha/fog state for later HUD rendering.
@@ -945,9 +1003,7 @@ public final class MistRenderer implements IResourceManagerReloadListener {
             GL11.glPopAttrib();
             GlTextureStateCompat.activate(previousTextureUnit);
             GlTextureStateCompat.activateClient(previousClientTexture);
-            // RenderWorldLast is the world-to-hand/HUD boundary. Terrain setupFog can still
-            // be enabled here; carrying it into the overlay pass tints GUI/model rendering.
-            // End the world pass with fog disabled and synchronize both raw and cached state.
+            // The caller restores terrain fog after the complete atmosphere pass.
             FogStateCompat.disableFog();
             GL20.glUseProgram(previousProgram);
             synchronizeCachedRenderState(GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE),
@@ -980,7 +1036,9 @@ public final class MistRenderer implements IResourceManagerReloadListener {
     }
 
     @Override
-    public void onResourceManagerReload(IResourceManager resources) { shader.release(); lightTexture.release(); }
+    public void onResourceManagerReload(IResourceManager resources) {
+        shader.release(); translucentShader.release(); lightTexture.release();
+    }
 
     @SubscribeEvent
     public void unload(WorldEvent.Unload event) {
