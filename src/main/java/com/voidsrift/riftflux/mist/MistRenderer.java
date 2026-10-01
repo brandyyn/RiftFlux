@@ -204,6 +204,15 @@ public final class MistRenderer implements IResourceManagerReloadListener {
                 ? appearance.density * fade : 0.0F;
     }
 
+    /** Palette from the most recent density sample, shared with bloom extraction. */
+    public static net.minecraft.util.Vec3 currentFogColor() {
+        return appearance.fog;
+    }
+
+    public static boolean currentFogIsExponentialSquared() {
+        return appearance.exponentialSquared;
+    }
+
     /** True while this client world is inside an active mist event. */
     public static boolean isMistActive(World world) {
         Minecraft mc = Minecraft.getMinecraft();
@@ -653,6 +662,20 @@ public final class MistRenderer implements IResourceManagerReloadListener {
         // the ceiling transition or the mist body that can overwrite the rain pass.
         appearance.update(mc.theWorld, view, renderPartialTicks(0.0F));
         return appearance.depth > 0.0F;
+    }
+
+    /** Normal distance masking is suppressed only inside the active mist ceiling. */
+    public static boolean shouldSuppressDistanceGradient(float partialTicks) {
+        Minecraft mc = Minecraft.getMinecraft();
+        if (mc == null || mc.theWorld == null || mc.renderViewEntity == null
+                || !active(mc.theWorld, mc.renderViewEntity) || !eventFadeTarget) {
+            return false;
+        }
+        partialTicks = renderPartialTicks(partialTicks);
+        appearance.update(mc.theWorld, mc.renderViewEntity, partialTicks);
+        // The entry cover and wall own the first four blocks too, even before
+        // density() enables terrain fog. Above the ceiling, retain normal masking.
+        return appearance.depth > 0.0F || isWaterView(mc.theWorld, mc.renderViewEntity, partialTicks);
     }
 
     /**

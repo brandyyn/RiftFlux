@@ -106,6 +106,8 @@ public final class PostProcessRenderer {
     private int uniformFogStart = -1;
     private int uniformFogEnd = -1;
     private int uniformFogValid = -1;
+    private int uniformMistFog = -1;
+    private int uniformMistFogSquared = -1;
     private int uniformTexelSize = -1;
     private int uniformSceneTexelSize = -1;
     private int uniformGamma = -1;
@@ -309,10 +311,11 @@ public final class PostProcessRenderer {
                 && INSTANCE.computeStarOnlyGate(mc, partialTicks) <= 0.0F) {
             return;
         }
-        // Mist owns the atmosphere, including its exponential fog and height layers.
-        // Bloom the sky first so those layers can occlude it instead of adding navy
-        // atmospheric bloom over the finished Mist pass using a stale linear fog range.
-        if (ModConfig.postProcessCelestialBloomAfterAtmosphere && !MistRenderer.isMistActive(mc.theWorld)) {
+        // Inside the ceiling, bloom the sky before mist can occlude it. Above
+        // the ceiling, retain the normal deferred atmosphere mask: global event
+        // suppression removes its night sky coverage over distant clouds.
+        if (ModConfig.postProcessCelestialBloomAfterAtmosphere
+                && !MistRenderer.shouldSuppressDistanceGradient(partialTicks)) {
             // Capture the emission source before translucent clouds change its color.
             // Display-list compilation cannot capture the framebuffer for a rendered frame.
             if (isDisplayListRecording() || mc.displayWidth <= 0 || mc.displayHeight <= 0) {
@@ -981,7 +984,7 @@ public final class PostProcessRenderer {
         Minecraft mc = Minecraft.getMinecraft();
         if (!ModConfig.starsKeepBrightnessThroughClouds || mc.theWorld == null
                 || resolveSkyStarBrightness(mc, partialTicks) <= 0.001F
-                || MistRenderer.isMistActive(mc.theWorld)) return;
+                || MistRenderer.shouldSuppressDistanceGradient(partialTicks)) return;
         INSTANCE.previousCloudProgram = GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM);
         // Do not replace a shader pack's cloud program.
         if (INSTANCE.previousCloudProgram != 0) return;
@@ -1055,7 +1058,8 @@ public final class PostProcessRenderer {
         boolean enabled = ModConfig.starsKeepBrightnessThroughClouds && mc != null
                 && mc.theWorld != null && mc.renderViewEntity != null
                 && mc.displayWidth > 0 && mc.displayHeight > 0
-                && resolveSkyStarBrightness(mc, partialTicks) > 0.001F && !MistRenderer.isMistActive(mc.theWorld);
+                && resolveSkyStarBrightness(mc, partialTicks) > 0.001F
+                && !MistRenderer.shouldSuppressDistanceGradient(partialTicks);
         GL20.glUniform1i(GL20.glGetUniformLocation(program, "u_KeepStarBrightness"), enabled ? 1 : 0);
         if (!enabled) {
             return;
@@ -1278,6 +1282,18 @@ public final class PostProcessRenderer {
             GL20.glUniform1f(uniformFogStart, fogStart);
             GL20.glUniform1f(uniformFogEnd, fogEnd);
             GL20.glUniform1f(uniformFogValid, fogValid ? 1.0F : 0.0F);
+            float mistDensity = applyBloom && !celestialOnly && mc.theWorld != null
+                    && mc.renderViewEntity != null
+                    ? MistRenderer.density(mc.theWorld, mc.renderViewEntity, partialTicks) : 0.0F;
+            if (mistDensity > 0.0F) {
+                net.minecraft.util.Vec3 mistColor = MistRenderer.currentFogColor();
+                GL20.glUniform4f(uniformMistFog, (float) mistColor.xCoord,
+                        (float) mistColor.yCoord, (float) mistColor.zCoord, mistDensity);
+            } else {
+                GL20.glUniform4f(uniformMistFog, 0.0F, 0.0F, 0.0F, 0.0F);
+            }
+            GL20.glUniform1f(uniformMistFogSquared,
+                    mistDensity > 0.0F && MistRenderer.currentFogIsExponentialSquared() ? 1.0F : 0.0F);
             cachedApplyColorGrade = uploadUniformIfChanged(uniformApplyColorGrade, applyColorGrade ? 1.0F : 0.0F, cachedApplyColorGrade);
             cachedApplyBloom = uploadUniformIfChanged(uniformApplyBloom, applyBloom ? 1.0F : 0.0F, cachedApplyBloom);
             cachedCelestialOnly = uploadUniformIfChanged(uniformCelestialOnly, celestialOnly ? 1.0F : 0.0F, cachedCelestialOnly);
@@ -1532,6 +1548,8 @@ public final class PostProcessRenderer {
                         "uniform float uFogStart;\n" +
                         "uniform float uFogEnd;\n" +
                         "uniform float uFogValid;\n" +
+                        "uniform vec4 uMistFog;\n" +
+                        "uniform float uMistFogSquared;\n" +
                         "uniform vec2 uTexelSize;\n" +
                         "uniform vec2 uSceneTexelSize;\n" +
                         "uniform float uGamma;\n" +
@@ -1657,11 +1675,19 @@ public final class PostProcessRenderer {
                         "    float closeAmount = 1.0 - smoothstep(0.985, 0.9998, depth);\n" +
                         "    closeAmount = closeAmount * closeAmount * (3.0 - 2.0 * closeAmount);\n" +
                         "    float depthBoost = mix(1.0, 7.0, closeAmount);\n" +
-                        "    float gate = smoothstep(uBloomThreshold, 1.0, bright);\n" +
-                        "    gate *= gate;\n" +
-                        "    vec3 excess = max(raw - vec3(uBloomThreshold), vec3(0.0)) / max(1.0 - uBloomThreshold, 0.001);\n" +
-                        "    excess *= excess;\n" +
-                        "    vec3 normalBloom = excess * gate * depthBoost;\n" +
+                        "    vec3 surfaceLight = raw;\n" +
+                        "    if (uMistFog.a > 0.0 && uProjectionValid > 0.5) {\n" +
+                        // Scattered mist is already present in scene RGB. Blooming it
+                        // again makes fogged silhouettes emit a white halo. Extract
+                        // only attenuated surface light before thresholding or boosting.
+                        "        float opticalDepth = radialDistance(depth, uv) * uMistFog.a;\n" +
+                        "        float visibility = exp(-mix(opticalDepth, opticalDepth * opticalDepth, uMistFogSquared));\n" +
+                        "        surfaceLight = max(raw - uMistFog.rgb * (1.0 - visibility), vec3(0.0));\n" +
+                        "    }\n" +
+                        "    float surfaceBright = max(max(surfaceLight.r, surfaceLight.g), surfaceLight.b);\n" +
+                        "    float surfaceGate = smoothstep(uBloomThreshold, 1.0, surfaceBright);\n" +
+                        "    vec3 surfaceExcess = max(surfaceLight - vec3(uBloomThreshold), vec3(0.0)) / max(1.0 - uBloomThreshold, 0.001);\n" +
+                        "    vec3 normalBloom = surfaceExcess * surfaceExcess * surfaceGate * surfaceGate * depthBoost;\n" +
                         "    vec3 normalLinear = pow(clamp(normalBloom, vec3(0.0), vec3(1.0)), vec3(2.2));\n" +
                         "    float highlightMarker = step(0.015, sceneSample.a) * (1.0 - step(0.125, sceneSample.a));\n" +
                         "    float highlightBloomScale = clamp((sceneSample.a - 0.02) / 0.10, 0.0, 1.0);\n" +
@@ -1780,6 +1806,8 @@ public final class PostProcessRenderer {
         uniformFogStart = GL20.glGetUniformLocation(program, "uFogStart");
         uniformFogEnd = GL20.glGetUniformLocation(program, "uFogEnd");
         uniformFogValid = GL20.glGetUniformLocation(program, "uFogValid");
+        uniformMistFog = GL20.glGetUniformLocation(program, "uMistFog");
+        uniformMistFogSquared = GL20.glGetUniformLocation(program, "uMistFogSquared");
         uniformTexelSize = GL20.glGetUniformLocation(program, "uTexelSize");
         uniformSceneTexelSize = GL20.glGetUniformLocation(program, "uSceneTexelSize");
         uniformGamma = GL20.glGetUniformLocation(program, "uGamma");

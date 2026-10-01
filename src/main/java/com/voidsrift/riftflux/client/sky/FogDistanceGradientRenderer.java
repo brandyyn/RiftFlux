@@ -73,10 +73,11 @@ public class FogDistanceGradientRenderer {
 
         Minecraft mc = Minecraft.getMinecraft();
         WorldClient world = mc == null ? null : mc.theWorld;
-        // Mist owns its own world-space transition.  The optional screen-space gradient
-        // has no ceiling and would tint the vanilla sky after the Mist pass, recreating
-        // the white horizon above the event height.
-        if (CelestialFogEventClientState.isMistActive(world)) {
+        // Mist owns distance masking inside its ceiling, not the whole world.
+        // Above it, clouds have already written their depth in the pre-water
+        // atmosphere pass, so the normal gradient must mask their distant edges.
+        // The gradient discards untouched sky pixels and preserves the skybox.
+        if (com.voidsrift.riftflux.mist.MistRenderer.shouldSuppressDistanceGradient(event.partialTicks)) {
             FogDistanceGradientState.invalidate(world);
             return;
         }
