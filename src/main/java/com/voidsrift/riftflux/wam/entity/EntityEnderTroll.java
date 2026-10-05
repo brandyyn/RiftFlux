@@ -84,6 +84,9 @@ public class EntityEnderTroll extends EntityMob {
     @Override
     public void onLivingUpdate() {
         super.onLivingUpdate();
+        if (!worldObj.isRemote) {
+            com.voidsrift.riftflux.wam.WAMEventHandler.tickTroll(this);
+        }
         if (attackTimer > 0) {
             attackTimer--;
         }

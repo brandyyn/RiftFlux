@@ -3,7 +3,6 @@ package net.nmccoy.legendgear.legacy.events;
 import com.voidsrift.riftflux.mixinhooks.EntityLivingBaseJumpAccessor;
 import com.voidsrift.riftflux.net.MsgStarbeamRailJump;
 import com.voidsrift.riftflux.net.RFNetwork;
-import cpw.mods.fml.common.ObfuscationReflectionHelper;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.player.EntityPlayer;
@@ -13,15 +12,13 @@ import net.minecraftforge.event.entity.living.LivingEvent.LivingJumpEvent;
 import net.minecraftforge.event.entity.living.LivingEvent.LivingUpdateEvent;
 import net.minecraftforge.event.entity.living.LivingFallEvent;
 
-public class JumpNoticeHandler {
+public class JumpNoticeHandler implements com.voidsrift.riftflux.util.PlayerTicks.Ticker {
     private static final int STARBEAM_LAUNCH_PARTICLE_MAX_TICKS = 12;
     private static final int STARBEAM_JUMP_DISMOUNT_GRACE_TICKS = 5;
     private static final String CLIENT_JUST_JUMPED = "clientJustJumped";
     private static final String JUST_JUMPED = "justJumped";
     private static final String LAST_JUMP_TICK = "legendgearJumpTick";
     private static final String WAS_JUMPING = "wasJumping";
-    private static final String[] PLAYER_JUMPING_FIELDS = new String[]{"isJumping", "field_70703_bu"};
-    private static boolean jumpReflectionFailed;
 
     @SubscribeEvent
     public void handleJump(LivingJumpEvent event) {
@@ -30,13 +27,7 @@ public class JumpNoticeHandler {
         }
     }
 
-    @SubscribeEvent
-    public void HandleJumpEdge(LivingUpdateEvent event) {
-        if (!(event.entityLiving instanceof EntityPlayer)) {
-            return;
-        }
-
-        EntityPlayer player = (EntityPlayer) event.entityLiving;
+    public void HandleJumpEdge(EntityPlayer player) {
         boolean jumping = isPlayerJumping(player);
         boolean justJumped = consumeClientJump(player);
 
@@ -135,24 +126,14 @@ public class JumpNoticeHandler {
         player.getEntityData().setInteger(EntityGrindStar.STARBEAM_NO_FALL_DAMAGE_START_TICK, -1);
     }
 
+    /** The accessor mixin is applied whenever legacy Legend Gear is enabled, which is the only time this runs. */
     private static boolean isPlayerJumping(EntityPlayer player) {
-        if (player instanceof EntityLivingBaseJumpAccessor) {
-            return ((EntityLivingBaseJumpAccessor) player).riftflux$isJumping();
-        }
-        if (jumpReflectionFailed) {
-            return false;
-        }
+        return ((EntityLivingBaseJumpAccessor) player).riftflux$isJumping();
+    }
 
-        try {
-            Boolean jumping = ObfuscationReflectionHelper.getPrivateValue(
-                    EntityLivingBase.class,
-                    player,
-                    PLAYER_JUMPING_FIELDS
-            );
-            return jumping != null && jumping.booleanValue();
-        } catch (RuntimeException ignored) {
-            jumpReflectionFailed = true;
-            return false;
-        }
+    /** Every player on both sides (see {@link com.voidsrift.riftflux.util.PlayerTicks}); replaces LivingUpdateEvent, which fired for every living entity. */
+    @Override
+    public void tickPlayer(EntityPlayer player) {
+        this.HandleJumpEdge(player);
     }
 }

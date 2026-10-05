@@ -90,12 +90,16 @@ public class RenderEyeOfCthulhu extends RenderLiving {
             return;
         }
 
-        List<?> loadedEntities = mc.theWorld.loadedEntityList;
-        for (int i = 0; i < loadedEntities.size(); i++) {
-            Object entity = loadedEntities.get(i);
-            if (entity instanceof EntityEyeOfCthulhu) {
-                updateYawForTick((EntityLivingBase) entity);
+        // Only the eyes being smoothed; this used to scan every loaded entity on the client each tick.
+        it.unimi.dsi.fastutil.objects.ObjectIterator<it.unimi.dsi.fastutil.objects.Reference2ObjectMap.Entry<EntityLivingBase, YawSmoothingState>>
+                iterator = SMOOTH_YAWS.reference2ObjectEntrySet().fastIterator();
+        while (iterator.hasNext()) {
+            EntityLivingBase living = iterator.next().getKey();
+            if (living.isDead || living.worldObj != mc.theWorld) {
+                iterator.remove();
+                continue;
             }
+            updateYawForTick(living);
         }
     }
 

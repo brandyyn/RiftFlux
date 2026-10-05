@@ -366,6 +366,14 @@ public class EntityEvilScientist extends EntityCreepBase implements IMob, IEntit
             return;
         }
 
+        // The tower comes down once every player has left its range, like it does when he dies, despawns or ends his
+        // waves; he starts over later.
+        if (getTowerBuilt() && GriefingConfig.evilScientistTowerRange > 0
+                && worldObj.getClosestPlayer(towerX, towerY, towerZ, GriefingConfig.evilScientistTowerRange) == null) {
+            tearDownTower();
+            setStage(6);
+        }
+
         if (getStage() == 3 && (posY + 3.0D) < (double) (towerY + getTowerHeight())) {
             setStage(2);
         }
@@ -473,7 +481,7 @@ public class EntityEvilScientist extends EntityCreepBase implements IMob, IEntit
 
         Block checkBlock = worldObj.getBlock(tX + 2, tY - 1, tZ + 2);
 
-        if (!housesNear && clear && checkBlock != Blocks.air && checkBlock != Blocks.water && checkBlock != Blocks.flowing_water
+        if (GriefingConfig.evilScientistBuildsTower && worldObj.getGameRules().getGameRuleBooleanValue("mobGriefing") && !housesNear && clear && checkBlock != Blocks.air && checkBlock != Blocks.water && checkBlock != Blocks.flowing_water
                 && (!HostilesConfig.evilScientistNeedsNearbyPlayer || worldObj.getClosestPlayerToEntity(this, 20.0D) != null)) {
             setTowerBuilt(true);
 

@@ -36,10 +36,6 @@ extends GuiScreen {
         this.mc = mc;
     }
 
-    @SubscribeEvent(priority=EventPriority.HIGH)
-    public void onRenderExperienceBar(RenderGameOverlayEvent.Pre event) {
-    }
-
     @SubscribeEvent(priority=EventPriority.HIGHEST)
     public void onRenderExperienceBar(RenderGameOverlayEvent.Chat event) {
         if (this.mc == null || this.mc.thePlayer == null || this.mc.thePlayer.capabilities.isCreativeMode) {

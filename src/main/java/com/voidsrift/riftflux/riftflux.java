@@ -189,6 +189,7 @@ public class riftflux {
 
     @EventHandler
     public void init(FMLInitializationEvent event) {
+        com.voidsrift.riftflux.tweaks.SurvivalTweaks.init();
         if (ModConfig.lowTpsTimerCompensationEnabled
                 || ModConfig.multithreadedMobPathfindingEnabled
                 || ModConfig.multithreadedMobDecisionPlanningEnabled
@@ -280,6 +281,7 @@ public class riftflux {
                     new com.voidsrift.riftflux.avatar.glider.GliderEvents();
             MinecraftForge.EVENT_BUS.register(gliderEvents);
             FMLCommonHandler.instance().bus().register(gliderEvents);
+            com.voidsrift.riftflux.util.PlayerTicks.register(gliderEvents);
         }
 
         vortexContent.init(event);
@@ -300,6 +302,7 @@ public class riftflux {
         com.voidsrift.riftflux.morecreeps.MoreCreepsContent.init(event);
         com.voidsrift.riftflux.aquaticabyss.AquaticAbyssContent.init();
         net.minecraftforge.common.MinecraftForge.EVENT_BUS.register(new com.voidsrift.riftflux.entity.EntityScale.Events());
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.register(new com.voidsrift.riftflux.enemies.EnemyScaling());
         TerraArtsGoblinTinkererContent.init();
         LushTreeCavesContent.init();
         HotSpringsContent.init(event);
@@ -383,9 +386,8 @@ public class riftflux {
         RiftFluxLootPools.register();
         // Resolve spawn rules after every mod has finished registering entities.
         ConfiguredMobSpawns.init();
-        if (ModConfig.useSpawnTypeForMobCap) {
-            SpawnTypeMobCapHandler.prewarm();
-        }
+        SpawnTypeMobCapHandler.prewarm();
+        com.voidsrift.riftflux.tweaks.SurvivalTweaks.loadComplete();
     }
 
     @EventHandler

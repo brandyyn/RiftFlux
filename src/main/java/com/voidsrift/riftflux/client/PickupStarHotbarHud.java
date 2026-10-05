@@ -10,7 +10,6 @@ import net.minecraft.client.gui.ScaledResolution;
 import net.minecraft.client.renderer.OpenGlHelper;
 import net.minecraft.client.renderer.Tessellator;
 import net.minecraft.item.ItemStack;
-import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.util.ResourceLocation;
 import net.minecraftforge.client.event.RenderGameOverlayEvent;
 import net.minecraftforge.common.MinecraftForge;
@@ -20,7 +19,6 @@ import org.lwjgl.opengl.GL13;
 public final class PickupStarHotbarHud {
 
     private static final PickupStarHotbarHud INSTANCE = new PickupStarHotbarHud();
-    private static final String TAG_NEW = "riftflux_new";
     private static final ResourceLocation TEX =
             new ResourceLocation(Constants.MODID, "textures/gui/pickup_star.png"); // 16x16
     private static boolean bootstrapped;
@@ -78,10 +76,7 @@ public final class PickupStarHotbarHud {
             final Tessellator t = Tessellator.instance;
             boolean drawing = false;
             for (int i = 0; i < totalSlots; i++) {
-                ItemStack st = mc.thePlayer.inventory.mainInventory[i];
-                if (st == null) continue;
-                NBTTagCompound tag = st.getTagCompound();
-                if (tag == null || !tag.getBoolean(TAG_NEW)) continue;
+                if (!PickupStarClientTracker.hasMainStar(mc.thePlayer, i)) continue;
 
                 int x = baseX + (i % columns) * 20;
                 int y = baseY - (i / columns) * offset;
@@ -113,18 +108,11 @@ public final class PickupStarHotbarHud {
         if (mc == null || mc.thePlayer == null || mc.thePlayer.inventory == null) {
             return false;
         }
-        ItemStack[] inventory = mc.thePlayer.inventory.mainInventory;
-        if (inventory == null) {
+        if (!PickupStarClientTracker.hasAnyMainStar()) {
             return false;
         }
-        int count = Math.min(totalSlots, inventory.length);
-        for (int i = 0; i < count; i++) {
-            ItemStack stack = inventory[i];
-            if (stack == null) {
-                continue;
-            }
-            NBTTagCompound tag = stack.getTagCompound();
-            if (tag != null && tag.getBoolean(TAG_NEW)) {
+        for (int i = 0; i < totalSlots; i++) {
+            if (PickupStarClientTracker.hasMainStar(mc.thePlayer, i)) {
                 return true;
             }
         }

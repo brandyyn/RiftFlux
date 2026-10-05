@@ -25,6 +25,8 @@ public final class StarSparkleOverlayRenderer {
     private static final String OVERLAY_NAME = "riftflux:star_sparkle_overlay";
     private static boolean bootstrapped;
     private static volatile IIcon overlayIcon;
+    // Client render thread only.
+    private static final java.nio.ByteBuffer COLOR_MASK = org.lwjgl.BufferUtils.createByteBuffer(16);
 
     private StarSparkleOverlayRenderer() {
     }
@@ -71,6 +73,7 @@ public final class StarSparkleOverlayRenderer {
         GlTextureStateCompat.activate(OpenGlHelper.defaultTexUnit);
         GlTextureStateCompat.activateClient(OpenGlHelper.defaultTexUnit);
         int previousDefaultTexture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+        boolean[] mask = captureWriteMask();
         GL11.glPushAttrib(GL11.GL_ENABLE_BIT
                 | GL11.GL_COLOR_BUFFER_BIT
                 | GL11.GL_DEPTH_BUFFER_BIT
@@ -91,6 +94,7 @@ public final class StarSparkleOverlayRenderer {
             renderer.renderIcon(x, y, overlayIcon, 16, 16);
         } finally {
             GL11.glPopAttrib();
+            restoreWriteMask(mask);
             GlTextureStateCompat.activate(OpenGlHelper.defaultTexUnit);
             GlTextureStateCompat.restore(previousDefaultTexture);
             GlTextureStateCompat.activate(previousActiveTexture);
@@ -124,6 +128,7 @@ public final class StarSparkleOverlayRenderer {
         GL11.glPushMatrix();
         GL11.glLoadIdentity();
         GL11.glMatrixMode(previousMatrixMode);
+        boolean[] mask = captureWriteMask();
         GL11.glPushAttrib(GL11.GL_ENABLE_BIT
                 | GL11.GL_COLOR_BUFFER_BIT
                 | GL11.GL_DEPTH_BUFFER_BIT
@@ -163,6 +168,7 @@ public final class StarSparkleOverlayRenderer {
             );
         } finally {
             GL11.glPopAttrib();
+            restoreWriteMask(mask);
             GL11.glMatrixMode(GL11.GL_TEXTURE);
             GL11.glPopMatrix();
             GL11.glMatrixMode(previousMatrixMode);
@@ -172,5 +178,24 @@ public final class StarSparkleOverlayRenderer {
             GlTextureStateCompat.restore(previousTexture);
             GlTextureStateCompat.activateClient(previousClientActiveTexture);
         }
+    }
+
+    /**
+     * Angelica emulates the attribute stack and caches colour/depth write masks, so a
+     * pop can leave RGB writes disabled and make later items and skins invisible or black.
+     * Restore the masks explicitly instead of trusting the attribute stack.
+     */
+    private static boolean[] captureWriteMask() {
+        COLOR_MASK.clear();
+        GL11.glGetBoolean(GL11.GL_COLOR_WRITEMASK, COLOR_MASK);
+        return new boolean[] {
+                COLOR_MASK.get(0) != 0, COLOR_MASK.get(1) != 0, COLOR_MASK.get(2) != 0, COLOR_MASK.get(3) != 0,
+                GL11.glGetBoolean(GL11.GL_DEPTH_WRITEMASK)
+        };
+    }
+
+    private static void restoreWriteMask(boolean[] mask) {
+        GL11.glColorMask(mask[0], mask[1], mask[2], mask[3]);
+        GL11.glDepthMask(mask[4]);
     }
 }

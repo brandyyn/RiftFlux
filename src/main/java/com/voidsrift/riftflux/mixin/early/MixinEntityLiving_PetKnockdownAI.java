@@ -12,14 +12,20 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(EntityLiving.class)
 public abstract class MixinEntityLiving_PetKnockdownAI {
 
-    @Inject(method = "updateAITasks()V", at = @At("HEAD"))
-    private void riftflux$clearKnockedDownTargetBeforeModernAI(CallbackInfo ci) {
-        riftflux$clearKnockedDownTarget((EntityLiving) (Object) this);
-    }
-
-    @Inject(method = "updateAITasks()V", at = @At("RETURN"))
-    private void riftflux$clearKnockedDownTargetAfterModernAI(CallbackInfo ci) {
-        riftflux$clearKnockedDownTarget((EntityLiving) (Object) this);
+    // One check per tick, before the AI runs: the target setters below already reject knocked-down pets, so this
+    // only catches a target that was knocked down after it was chosen.
+    /**
+     * Modern AI is frozen while knocked down, like legacy AI below. Its look and body tasks kept turning the pet's head
+     * and body on the server; those rotations reached the client and fought the knockdown pose, which showed as the
+     * head and body jittering.
+     */
+    @Inject(method = "updateAITasks()V", at = @At("HEAD"), cancellable = true)
+    private void riftflux$freezeKnockedDownModernAI(CallbackInfo ci) {
+        EntityLiving self = (EntityLiving) (Object) this;
+        riftflux$clearKnockedDownTarget(self);
+        if (PetKnockdown.isKnockedDown(self)) {
+            ci.cancel();
+        }
     }
 
     @Inject(method = "updateEntityActionState()V", at = @At("HEAD"), cancellable = true)
@@ -29,11 +35,6 @@ public abstract class MixinEntityLiving_PetKnockdownAI {
         if (PetKnockdown.isKnockedDown(self)) {
             ci.cancel();
         }
-    }
-
-    @Inject(method = "updateEntityActionState()V", at = @At("RETURN"))
-    private void riftflux$clearTargetAfterAI(CallbackInfo ci) {
-        riftflux$clearKnockedDownTarget((EntityLiving) (Object) this);
     }
 
     @ModifyVariable(

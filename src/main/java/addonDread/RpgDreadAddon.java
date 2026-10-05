@@ -118,7 +118,9 @@ public class RpgDreadAddon {
         registerRecipes();
         registerPotions();
         FMLCommonHandler.instance().bus().register(new CommonTickHandlerRpgPlus());
-        MinecraftForge.EVENT_BUS.register(new DreadEventHooks());
+        DreadEventHooks dreadEvents = new DreadEventHooks();
+        MinecraftForge.EVENT_BUS.register(dreadEvents);
+        com.voidsrift.riftflux.util.PlayerTicks.register(dreadEvents);
         RiftFluxEntityRegistry.registerModEntity(
                 EntityMinionS.class, "rpgInventorySkeletonMinion", riftflux.instance, 80, 1, true);
         RiftFluxEntityRegistry.registerModEntity(

@@ -65,9 +65,11 @@ public final class BeastMasterPetService {
     }
 
     public static boolean isBeastmasterTamed(EntityLivingBase entity) {
-        return entity != null && entity.getEntityData().getBoolean(TAME_TAG)
-                && entity.getEntityData().hasKey(OWNER_MOST_TAG)
-                && entity.getEntityData().hasKey(OWNER_LEAST_TAG);
+        // Runs for every mob that targets a player: read Forge data without creating it.
+        net.minecraft.nbt.NBTTagCompound data = entity == null ? null : PetRosterService.peekForgeData(entity);
+        return data != null && data.getBoolean(TAME_TAG)
+                && data.hasKey(OWNER_MOST_TAG)
+                && data.hasKey(OWNER_LEAST_TAG);
     }
 
     public static UUID getOwnerUuid(EntityLivingBase entity) {

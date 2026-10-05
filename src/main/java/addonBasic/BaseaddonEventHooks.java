@@ -40,7 +40,7 @@ import net.minecraftforge.event.entity.living.LivingHurtEvent;
 import rpgInventory.RpgInventoryMod;
 import rpgInventory.gui.rpginv.PlayerRpgInventory;
 
-public class BaseaddonEventHooks {
+public class BaseaddonEventHooks implements com.voidsrift.riftflux.util.PlayerTicks.Ticker {
     public void damageItem(ItemStack item, PlayerRpgInventory inv, EntityPlayer p, int slot, int amount) {
         if (item.getMaxDamage() <= 0 || RpgInventoryMod.isDeveloper(p.getDisplayName())) {
             return;
@@ -153,11 +153,10 @@ public class BaseaddonEventHooks {
         return 0.0F;
     }
 
-    @SubscribeEvent
-    public void PlayerUpdate(LivingEvent.LivingUpdateEvent evt) {
+    public void PlayerUpdate(EntityPlayer evtPlayer) {
         ItemStack weapon;
         EntityPlayer p;
-        if (evt.entityLiving instanceof EntityPlayer && (p = (EntityPlayer)evt.entityLiving) != null && (weapon = p.getCurrentEquippedItem()) != null && weapon.getItem() == RpgBaseAddon.hammer) {
+        if (evtPlayer instanceof EntityPlayer && (p = (EntityPlayer)evtPlayer) != null && (weapon = p.getCurrentEquippedItem()) != null && weapon.getItem() == RpgBaseAddon.hammer) {
             if (RpgInventoryMod.playerHasClass(p, RpgBaseAddon.CLASSBERSERKERSHIELD)) {
                 if (p.getFoodStats().getFoodLevel() < 4 || p.getHealth() < 4.0f) {
                     Map tmp = EnchantmentHelper.getEnchantments((ItemStack)weapon);
@@ -178,7 +177,7 @@ public class BaseaddonEventHooks {
                 EnchantmentHelper.setEnchantments((Map)tmp, (ItemStack)weapon);
             }
         }
-        if (evt.entityLiving instanceof EntityPlayer && (p = (EntityPlayer)evt.entityLiving) != null) {
+        if (evtPlayer instanceof EntityPlayer && (p = (EntityPlayer)evtPlayer) != null) {
             PlayerRpgInventory.get(p);
             if (RpgInventoryMod.playerHasClass(p, RpgBaseAddon.CLASSALCHEMISTSHIELD)) {
                 p.fallDistance = 0.0f;
@@ -199,5 +198,11 @@ public class BaseaddonEventHooks {
             jumpboost = 0.02f;
         }
         evt.player.jumpMovementFactor = jumpboost;
+    }
+
+    /** Every player on both sides (see {@link com.voidsrift.riftflux.util.PlayerTicks}); replaces LivingUpdateEvent, which fired for every living entity. */
+    @Override
+    public void tickPlayer(EntityPlayer player) {
+        this.PlayerUpdate(player);
     }
 }

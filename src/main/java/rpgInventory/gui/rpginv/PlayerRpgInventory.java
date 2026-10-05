@@ -34,6 +34,7 @@ import net.minecraft.world.World;
 import net.minecraft.world.WorldServer;
 import net.minecraftforge.common.IExtendedEntityProperties;
 import rpgInventory.RpgInventoryMod;
+import baubles.common.container.InventoryBaubles;
 import com.voidsrift.riftflux.rpginventory.RpgInventoryBaubleBridge;
 import rpgInventory.handlers.packets.PacketHelper;
 import rpgInventory.handlers.packets.PacketSyncOtherInventory;
@@ -194,6 +195,19 @@ IExtendedEntityProperties {
         return RpgInventoryBaubleBridge.SLOT_COUNT;
     }
 
+    /** {@link #getStackInSlot(int)} with the player's Baubles inventory already looked up. */
+    private ItemStack getStackInSlot(int slot, InventoryBaubles baubles) {
+        if (slot < 0 || slot >= this.getSizeInventory()) {
+            return null;
+        }
+        if (RpgInventoryBaubleBridge.isCanonicalSlot(baubles, slot)) {
+            ItemStack stack = RpgInventoryBaubleBridge.getStack(baubles, slot);
+            this.armorSlots[slot] = stack;
+            return stack;
+        }
+        return this.armorSlots[slot];
+    }
+
     public ItemStack getStackInSlot(int par1) {
         if (par1 >= 0 && par1 < this.getSizeInventory()) {
             ItemStack stack = RpgInventoryBaubleBridge.getStack(this.player, par1);
@@ -220,11 +234,13 @@ IExtendedEntityProperties {
             return false;
         }
 
-        ItemStack necklace = this.getNecklace();
-        ItemStack ring1 = this.getRing1();
-        ItemStack ring2 = this.getRing2();
-        ItemStack gloves = this.getGloves();
-        ItemStack crystal = this.getCrystal();
+        // One Baubles lookup for all five slots (each lookup is a map lookup by name that allocates).
+        InventoryBaubles baubles = RpgInventoryBaubleBridge.getInventory(this.player);
+        ItemStack necklace = this.getStackInSlot(0, baubles);
+        ItemStack ring1 = this.getStackInSlot(4, baubles);
+        ItemStack ring2 = this.getStackInSlot(5, baubles);
+        ItemStack gloves = this.getStackInSlot(3, baubles);
+        ItemStack crystal = this.getStackInSlot(6, baubles);
         boolean effectsChanged = !this.accessoryCacheValid
                 || necklace != this.cachedEffectNecklace
                 || ring1 != this.cachedEffectRing1

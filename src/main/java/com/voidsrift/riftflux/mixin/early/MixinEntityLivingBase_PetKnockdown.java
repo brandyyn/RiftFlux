@@ -4,6 +4,7 @@ import com.voidsrift.riftflux.ModConfig;
 import com.voidsrift.riftflux.pets.PetKnockdown;
 import com.voidsrift.riftflux.pets.PetKnockdownCarry;
 import com.voidsrift.riftflux.pets.PetKnockdownCarryAccess;
+import com.voidsrift.riftflux.pets.PetKnockdownHealthAccess;
 import com.voidsrift.riftflux.pets.PetKnockdownRotationAccess;
 import com.voidsrift.riftflux.pets.PetKnockdownTimeout;
 import com.voidsrift.riftflux.pets.PetKnockdownTimeoutAccess;
@@ -26,7 +27,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(EntityLivingBase.class)
 public abstract class MixinEntityLivingBase_PetKnockdown
-        implements PetKnockdownRotationAccess, PetKnockdownTimeoutAccess, PetKnockdownCarryAccess {
+        implements PetKnockdownRotationAccess, PetKnockdownTimeoutAccess, PetKnockdownCarryAccess,
+        PetKnockdownHealthAccess {
 
     @Shadow
     protected boolean isJumping;
@@ -57,11 +59,17 @@ public abstract class MixinEntityLivingBase_PetKnockdown
     private byte riftflux$carryState;
     @Unique
     private boolean riftflux$carryStateInitialized;
+    /** Knocked-down protected pet; see {@link PetKnockdownHealthAccess}. Always false for non-pets. */
+    @Unique
+    private boolean riftflux$knockedDown;
 
     @Inject(method = "canBeCollidedWith()Z", at = @At("HEAD"), cancellable = true)
     private void riftflux$ignoreCarriedPetHitbox(CallbackInfoReturnable<Boolean> cir) {
         EntityLivingBase self = (EntityLivingBase) (Object) this;
-        if (PetKnockdownCarry.isCarried(self)) {
+        // Server only. On the client the carried pet must stay hittable: its box surrounds the carrier's head, so an
+        // empty-hand right-click hits it and sends the entity interaction that throws it (an empty-hand click at the
+        // air sends nothing).
+        if (this.riftflux$knockedDown && !self.worldObj.isRemote && PetKnockdownCarry.isCarried(self)) {
             cir.setReturnValue(Boolean.FALSE);
         }
     }
@@ -80,6 +88,38 @@ public abstract class MixinEntityLivingBase_PetKnockdown
             return PetKnockdown.KNOCKDOWN_HEALTH;
         }
         return health;
+    }
+
+    @Inject(method = "setHealth(F)V", at = @At("TAIL"))
+    private void riftflux$refreshKnockdownHealthOnSet(float health, CallbackInfo ci) {
+        this.riftflux$refreshKnockdownHealth();
+    }
+
+    @Override
+    public boolean riftflux$isKnockedDownPet() {
+        return this.riftflux$knockedDown;
+    }
+
+    @Override
+    public void riftflux$refreshKnockdownHealth() {
+        EntityLivingBase self = (EntityLivingBase) (Object) this;
+        float health = self.getHealth();
+        // Ownership and config are only checked when a health change leaves the mob at knockdown health; every other
+        // update is a range check.
+        boolean knockedDown = health > 0.0F && health <= PetKnockdown.KNOCKDOWN_HEALTH
+                && PetKnockdown.isProtectedPet(self);
+        if (this.riftflux$knockedDown && !knockedDown) {
+            // Leaving knockdown: drop the carry state and pose once here instead of checking every tick.
+            if (PetKnockdownCarry.hasRuntimeState(self)) {
+                PetKnockdownCarry.clearState(self);
+            }
+            this.riftflux$knockdownRotationLocked = false;
+        }
+        if (this.riftflux$knockedDown != knockedDown) {
+            this.riftflux$knockedDown = knockedDown;
+            // The roster entry follows knockdown transitions here instead of polling every loaded pet.
+            com.voidsrift.riftflux.pets.PetRosterService.onKnockdownChanged(self);
+        }
     }
 
     @ModifyVariable(
@@ -112,47 +152,43 @@ public abstract class MixinEntityLivingBase_PetKnockdown
 
     @Inject(method = "onLivingUpdate()V", at = @At("HEAD"))
     private void riftflux$beginKnockdownTick(CallbackInfo ci) {
-        EntityLivingBase self = (EntityLivingBase) (Object) this;
-        float health = self.getHealth();
-        if (this.riftflux$knockdownTimeoutActive
-                || (health > 0.0F && health <= PetKnockdown.KNOCKDOWN_HEALTH)) {
-            PetKnockdownTimeout.tick(self);
+        // Runs for every living entity: anything that is not a knocked-down pet (and has no timer left to clear)
+        // stops at these two field reads.
+        if (this.riftflux$knockdownTimeoutActive || this.riftflux$knockedDown) {
+            PetKnockdownTimeout.tick((EntityLivingBase) (Object) this);
         }
-        if (health > 0.0F && health <= PetKnockdown.KNOCKDOWN_HEALTH && PetKnockdown.isKnockedDown(self)) {
-            PetKnockdown.refillAir(self);
+        if (this.riftflux$knockedDown) {
+            PetKnockdown.refillAir((EntityLivingBase) (Object) this);
+            this.riftflux$holdKnockedDownPet();
         }
-        riftflux$holdKnockedDownPet(health);
     }
 
     @Inject(method = "onLivingUpdate()V", at = @At("RETURN"))
     private void riftflux$endKnockdownTick(CallbackInfo ci) {
-        riftflux$holdKnockedDownPet();
+        if (this.riftflux$knockedDown) {
+            this.riftflux$holdKnockedDownPet();
+        }
     }
 
     @Inject(method = "updateRidden()V", at = @At("RETURN"))
     private void riftflux$lockCarriedKnockdownRotation(CallbackInfo ci) {
         EntityLivingBase self = (EntityLivingBase) (Object) this;
-        if (PetKnockdown.isKnockedDown(self) && PetKnockdownCarry.isCarried(self)) {
+        if (this.riftflux$knockedDown && PetKnockdownCarry.isCarried(self)) {
             this.riftflux$lockKnockdownRotation(self);
         }
     }
 
-    private void riftflux$holdKnockedDownPet() {
-        EntityLivingBase self = (EntityLivingBase) (Object) this;
-        this.riftflux$holdKnockedDownPet(self.getHealth());
-    }
-
     /**
-     * A pet knocked down underwater would stay pinned on the bottom, out of reach and without air. Pets that cannot
-     * breathe underwater drift up to the surface instead: the knockdown anchor rises until the pet's eyes clear the
+     * A pet knocked down underwater would stay pinned on the bottom, out of reach and without air. Every knocked-down pet
+     * drifts up to the surface instead: the knockdown anchor rises until the pet's eyes clear the
      * water, stopping at anything solid above it.
      */
     @Unique
     private void riftflux$floatKnockedDownPet(EntityLivingBase self) {
-        if (self.canBreatheUnderwater() || !self.isInsideOfMaterial(net.minecraft.block.material.Material.water)) {
+        if (!self.isInsideOfMaterial(net.minecraft.block.material.Material.water)) {
             return;
         }
-        double step = 0.05D;
+        double step = 0.1D;
         net.minecraft.util.AxisAlignedBB raised = self.boundingBox.getOffsetBoundingBox(
                 0.0D, this.riftflux$knockdownY - self.posY + step, 0.0D);
         if (self.worldObj.getCollidingBoundingBoxes(self, raised).isEmpty()) {
@@ -160,8 +196,9 @@ public abstract class MixinEntityLivingBase_PetKnockdown
         }
     }
 
+    /** Only called while {@link #riftflux$knockedDown} is set. */
     @Unique
-    private void riftflux$holdKnockedDownPet(float health) {
+    private void riftflux$holdKnockedDownPet() {
         EntityLivingBase self = (EntityLivingBase) (Object) this;
         // Titan Band owns the position of its passenger, including a protected
         // pet that happens to be in knockdown state. Do not let the pet's
@@ -171,21 +208,6 @@ public abstract class MixinEntityLivingBase_PetKnockdown
             this.riftflux$knockdownRotationLocked = false;
             return;
         }
-        if (health <= 0.0F || health > PetKnockdown.KNOCKDOWN_HEALTH) {
-            if (PetKnockdownCarry.hasState(self)) {
-                PetKnockdownCarry.clearState(self);
-            }
-            this.riftflux$knockdownRotationLocked = false;
-            return;
-        }
-        if (!PetKnockdown.isKnockedDown(self)) {
-            if (PetKnockdownCarry.hasState(self)) {
-                PetKnockdownCarry.clearState(self);
-            }
-            this.riftflux$knockdownRotationLocked = false;
-            return;
-        }
-
         if (!ModConfig.enablePetKnockdownPickupAndThrow
                 && PetKnockdownCarry.hasState(self)) {
             PetKnockdownCarry.clearState(self);
@@ -210,22 +232,41 @@ public abstract class MixinEntityLivingBase_PetKnockdown
             self.motionX = 0.0D;
             self.motionY = 0.0D;
             self.motionZ = 0.0D;
-        } else if (!thrown) {
+        } else if (!thrown && !self.worldObj.isRemote) {
+            // Server only: the client does not simulate remote entities and takes their position from the server.
+            // Pinning the client copy to its own anchor fought those updates (a thrown pet could be pinned in mid-air
+            // or on its carrier's head until a relog).
             self.motionX = 0.0D;
-            self.motionY = 0.0D;
             self.motionZ = 0.0D;
-            this.riftflux$floatKnockedDownPet(self);
+            // Held in place horizontally, but not in the air: a pet knocked down mid-air (or dropped) falls with
+            // vanilla gravity and the anchor follows it down. In water it floats up instead.
+            boolean falling = false;
+            if (self.isInWater()) {
+                self.motionY = 0.0D;
+                this.riftflux$floatKnockedDownPet(self);
+            } else if (!self.onGround) {
+                if (self.motionY > 0.0D) {
+                    self.motionY = 0.0D;
+                }
+                this.riftflux$knockdownY = self.posY;
+                falling = true;
+            } else {
+                self.motionY = 0.0D;
+            }
             self.setPosition(
                     this.riftflux$knockdownX,
                     this.riftflux$knockdownY,
                     this.riftflux$knockdownZ
             );
             self.prevPosX = this.riftflux$knockdownX;
-            self.prevPosY = this.riftflux$knockdownY;
             self.prevPosZ = this.riftflux$knockdownZ;
             self.lastTickPosX = this.riftflux$knockdownX;
-            self.lastTickPosY = this.riftflux$knockdownY;
             self.lastTickPosZ = this.riftflux$knockdownZ;
+            if (!falling) {
+                // Keep the previous height while falling so the fall renders smoothly.
+                self.prevPosY = this.riftflux$knockdownY;
+                self.lastTickPosY = this.riftflux$knockdownY;
+            }
         }
 
         if (self instanceof EntityLiving) {
@@ -356,7 +397,7 @@ public abstract class MixinEntityLivingBase_PetKnockdown
     @Inject(method = "readEntityFromNBT(Lnet/minecraft/nbt/NBTTagCompound;)V", at = @At("RETURN"))
     private void riftflux$readKnockdownAnchor(NBTTagCompound tag, CallbackInfo ci) {
         EntityLivingBase self = (EntityLivingBase) (Object) this;
-        this.riftflux$knockdownTimeoutActive = self.getEntityData()
+        this.riftflux$knockdownTimeoutActive = tag.getCompoundTag("ForgeData")
                 .getBoolean("RiftFluxPetTimeoutActive");
         if (self.getHealth() <= 0.0F
                 || self.getHealth() > PetKnockdown.KNOCKDOWN_HEALTH

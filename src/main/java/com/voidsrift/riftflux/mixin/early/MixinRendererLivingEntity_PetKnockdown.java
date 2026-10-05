@@ -161,7 +161,12 @@ public abstract class MixinRendererLivingEntity_PetKnockdown implements PetKnock
         double hitboxCenterOffsetZ =
                 (entity.boundingBox.minZ + entity.boundingBox.maxZ) * 0.5D - entity.posZ;
         GL11.glTranslated(hitboxCenterOffsetX, 0.0D, hitboxCenterOffsetZ);
+        // The real mount: doRender clears ridingEntity while it draws a knocked-down pet (to avoid the riding pose), so
+        // reading it here saw every carried pet as unmounted, spun it, and marked it thrown on the client.
+        Object renderMount = this.riftflux$petRenderMounts.isEmpty() ? null : this.riftflux$petRenderMounts.peek();
+        boolean mounted = renderMount != null ? renderMount != riftflux$NO_MOUNT : entity.ridingEntity != null;
         float thrownSpin = ModConfig.spinThrownKnockedDownPets
+                && !mounted
                 && PetKnockdownCarry.isThrown(entity)
                 && !entity.onGround
                 && !entity.isCollidedVertically

@@ -404,7 +404,7 @@ public class EntityRay extends Entity implements IProjectile, IEntityAdditionalS
 
     /** True when a creature-fired shot may change blocks (the mobGriefing rule; players always may). */
     protected boolean mayGrief() {
-        return shootingEntity instanceof EntityPlayer || worldObj.getGameRules().getGameRuleBooleanValue("mobGriefing");
+        return shootingEntity instanceof EntityPlayer || GriefingConfig.creatureShots && worldObj.getGameRules().getGameRuleBooleanValue("mobGriefing");
     }
 
     /**

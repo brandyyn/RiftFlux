@@ -4,6 +4,7 @@ import com.voidsrift.riftflux.util.CaseInsensitiveString;
 
 import com.voidsrift.riftflux.ModConfig;
 import com.voidsrift.riftflux.net.MsgPickup;
+import com.voidsrift.riftflux.net.MsgPickupStar;
 import com.voidsrift.riftflux.net.RFNetwork;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.common.gameevent.PlayerEvent;
@@ -23,9 +24,7 @@ import java.util.*;
 
 public final class PickupStarServerEvents {
 
-    private static final String TAG_NEW  = "riftflux_new";
     private static final String TAG_SYNTHETIC_PICKUP = "riftflux_synthetic_pickup";
-    private static final int WINDOW_TICKS = 40; // ~2s
     private static final int MAX_PER_TICK_KEYS = 8;
     private static final int MAX_IDLE_TICKS = 8; // how long we wait for merges
 
@@ -58,47 +57,7 @@ public final class PickupStarServerEvents {
         int idleTicks;
     }
 
-    private static final class StarKey {
-        final Item item;
-        final int meta;
-        final boolean wildcardMeta;
-        int ttl;
-        StarKey(Item i, int m, boolean wildcardMeta, int ttl) {
-            item = i;
-            meta = m;
-            this.wildcardMeta = wildcardMeta;
-            this.ttl = ttl;
-        }
-        boolean matches(ItemStack s) {
-            if (s == null || s.getItem() == null) return false;
-            if (s.getItem() != item) return false;
-            if (wildcardMeta || s.isItemStackDamageable()) return true;
-            return s.getItemDamage() == meta;
-        }
-    }
-
     private final Map<UUID, State> states = new HashMap<UUID, State>();
-    private final Map<UUID, Deque<StarKey>> starQueues = new HashMap<UUID, Deque<StarKey>>();
-    private final Map<UUID, SlotSnapshot[]> starBaselineMain = new HashMap<UUID, SlotSnapshot[]>();
-    private final Map<UUID, SlotSnapshot[]> starBaselineCont = new HashMap<UUID, SlotSnapshot[]>();
-    private final Map<UUID, Container> starBaselineContRef = new HashMap<UUID, Container>();
-
-    private static final class SlotSnapshot {
-        final Item item;
-        final int meta;
-        final int size;
-
-        SlotSnapshot(ItemStack stack) {
-            this.item = stack.getItem();
-            this.meta = stack.getItemDamage();
-            this.size = stack.stackSize;
-        }
-
-        boolean sameItem(ItemStack stack) {
-            return stack != null && stack.getItem() == item && stack.getItemDamage() == meta;
-        }
-    }
-
     @SubscribeEvent
     public void onPickup(EntityItemPickupEvent e) {
         if (e.entityPlayer == null || e.entityPlayer.worldObj.isRemote) return;
@@ -138,16 +97,11 @@ public final class PickupStarServerEvents {
             st.idleTicks = MAX_IDLE_TICKS;
         }
 
-        if (ModConfig.enableItemPickupStar && pickedStack != null) {
-            ItemStack stack = pickedStack;
-            if (stack.getItem() != null) {
-                Deque<StarKey> q = starQueues.computeIfAbsent(player.getUniqueID(), k -> new ArrayDeque<StarKey>());
-                if (q.isEmpty() && !syntheticPickup) {
-                    captureStarBaseline(player);
-                }
-                boolean wildcard = stack.isItemStackDamageable();
-                q.addLast(new StarKey(stack.getItem(), stack.getItemDamage(), wildcard, WINDOW_TICKS));
-            }
+        if (ModConfig.enableItemPickupStar && pickedStack != null && pickedStack.getItem() != null
+                && player instanceof EntityPlayerMP && RFNetwork.CH != null) {
+            // The client stars a new stack of this item that lands in the player's storage in the next two seconds
+            // (Satchels pickups); main inventory slots are starred from the inventory insert itself.
+            RFNetwork.CH.sendTo(MsgPickupStar.pickedUp(pickedStack), (EntityPlayerMP) player);
         }
     }
 
@@ -186,7 +140,8 @@ public final class PickupStarServerEvents {
         final EntityPlayer player = e.player;
         final UUID id = player.getUniqueID();
 
-        if (!ModConfig.enablePickupNotifier && !ModConfig.enableItemPickupStar) {
+        // Only the pickup notifier works per tick; pickup stars are event driven (MixinInventoryPlayer_PickupStar).
+        if (!ModConfig.enablePickupNotifier) {
             clearPlayer(id);
             return;
         }
@@ -240,22 +195,6 @@ public final class PickupStarServerEvents {
         } else {
             states.remove(id);
         }
-
-        if (ModConfig.enableItemPickupStar) {
-            tickStarTracking(player);
-        } else {
-            clearStarTracking(id);
-        }
-
-        if (ModConfig.itemPickupStarClearHeldItem) {
-            clearStarTag(player.getCurrentEquippedItem());
-        }
-
-        if (ModConfig.itemPickupStarClearOnLeaveInventory
-                && player.openContainer != null
-                && player.openContainer != player.inventoryContainer) {
-            clearStarsInNonPlayerSlots(player.openContainer, player);
-        }
     }
 
     @SubscribeEvent
@@ -271,17 +210,6 @@ public final class PickupStarServerEvents {
             return;
         }
         states.remove(id);
-        clearStarTracking(id);
-    }
-
-    private void clearStarTracking(UUID id) {
-        if (id == null) {
-            return;
-        }
-        starQueues.remove(id);
-        starBaselineMain.remove(id);
-        starBaselineCont.remove(id);
-        starBaselineContRef.remove(id);
     }
 
     // ---- inventory aggregation ----
@@ -336,179 +264,5 @@ public final class PickupStarServerEvents {
         m.addTo(k, st.stackSize);
     }
 
-    private static void clearStarsInNonPlayerSlots(Container cont, EntityPlayer p) {
-        if (cont == null || cont.inventorySlots == null) return;
-        @SuppressWarnings("rawtypes")
-        final List slots = cont.inventorySlots;
-        for (int i = 0; i < slots.size(); i++) {
-            final Slot s = (Slot) slots.get(i);
-            if (isPlayerOwnedSlot(s, p)) continue;
-            clearStarTag(s.getStack());
-        }
-    }
 
-    private static void clearStarTag(ItemStack st) {
-        if (st == null) return;
-        NBTTagCompound tag = st.getTagCompound();
-        if (tag == null || !tag.getBoolean(TAG_NEW)) return;
-        NBTTagCompound copy = (NBTTagCompound) tag.copy();
-        copy.removeTag(TAG_NEW);
-        if (copy.hasNoTags()) {
-            st.setTagCompound(null);
-        } else {
-            st.setTagCompound(copy);
-        }
-    }
-
-    private void tickStarTracking(EntityPlayer player) {
-        UUID id = player.getUniqueID();
-        Deque<StarKey> q = starQueues.get(id);
-        boolean hadQueuedKeys = q != null && !q.isEmpty();
-        if (hadQueuedKeys) {
-            for (StarKey pk : q) pk.ttl--;
-            while (!q.isEmpty() && q.peekFirst().ttl <= 0) q.removeFirst();
-        }
-        if (!hadQueuedKeys && !ModConfig.itemPickupStarOnStackIncrease) {
-            return;
-        }
-
-        ItemStack[] cur = player.inventory.mainInventory;
-        if (cur != null) {
-            SlotSnapshot[] base = starBaselineMain.get(id);
-            if (base == null || base.length != cur.length) {
-                base = new SlotSnapshot[cur.length];
-                for (int i = 0; i < cur.length; i++) base[i] = snapshot(cur[i]);
-                starBaselineMain.put(id, base);
-            } else {
-                for (int i = 0; i < cur.length; i++) {
-                    ItemStack now = cur[i];
-                    SlotSnapshot was = base[i];
-                    if (now == null) {
-                        base[i] = null;
-                        continue;
-                    }
-                    boolean sameItem = (was != null && was.sameItem(now));
-                    boolean grew = sameItem && now.stackSize > was.size;
-                    boolean inserted = (was == null) || (was != null && !sameItem);
-                    if (ModConfig.itemPickupStarOnStackIncrease && grew) {
-                        markStarTag(now);
-                    } else if (inserted && matchesAny(q, now)) {
-                        markStarTag(now);
-                    }
-                    base[i] = snapshot(now);
-                }
-            }
-        } else {
-            starBaselineMain.remove(id);
-        }
-
-        Container cont = player.openContainer;
-        if (cont != null && cont.inventorySlots != null) {
-            @SuppressWarnings("rawtypes")
-            final List slots = cont.inventorySlots;
-            Container last = starBaselineContRef.get(id);
-            SlotSnapshot[] base = starBaselineCont.get(id);
-            if (cont != last || base == null || base.length != slots.size()) {
-                base = new SlotSnapshot[slots.size()];
-                for (int i = 0; i < slots.size(); i++) {
-                    Slot s = (Slot) slots.get(i);
-                    base[i] = snapshot(s.getStack());
-                }
-                starBaselineCont.put(id, base);
-                starBaselineContRef.put(id, cont);
-            } else {
-                for (int i = 0; i < slots.size(); i++) {
-                    Slot s = (Slot) slots.get(i);
-                    ItemStack now = s.getStack();
-                    SlotSnapshot was = base[i];
-                    if (!isPlayerOwnedSlot(s, player)) {
-                        base[i] = snapshot(now);
-                        continue;
-                    }
-                    if (now == null) {
-                        base[i] = null;
-                        continue;
-                    }
-                    boolean sameItem = (was != null && was.sameItem(now));
-                    boolean grew = sameItem && now.stackSize > was.size;
-                    boolean inserted = (was == null) || (was != null && !sameItem);
-                    if (ModConfig.itemPickupStarOnStackIncrease && grew) {
-                        markStarTag(now);
-                    } else if (inserted && matchesAny(q, now)) {
-                        markStarTag(now);
-                    }
-                    base[i] = snapshot(now);
-                }
-            }
-        } else {
-            starBaselineCont.remove(id);
-            starBaselineContRef.remove(id);
-        }
-    }
-
-    private void captureStarBaseline(EntityPlayer player) {
-        UUID id = player.getUniqueID();
-        ItemStack[] cur = player.inventory.mainInventory;
-        if (cur != null) {
-            SlotSnapshot[] base = new SlotSnapshot[cur.length];
-            for (int i = 0; i < cur.length; i++) {
-                base[i] = snapshot(cur[i]);
-            }
-            starBaselineMain.put(id, base);
-        } else {
-            starBaselineMain.remove(id);
-        }
-
-        Container cont = player.openContainer;
-        if (cont != null && cont.inventorySlots != null) {
-            @SuppressWarnings("rawtypes")
-            final List slots = cont.inventorySlots;
-            SlotSnapshot[] base = new SlotSnapshot[slots.size()];
-            for (int i = 0; i < slots.size(); i++) {
-                base[i] = snapshot(((Slot) slots.get(i)).getStack());
-            }
-            starBaselineCont.put(id, base);
-            starBaselineContRef.put(id, cont);
-        } else {
-            starBaselineCont.remove(id);
-            starBaselineContRef.remove(id);
-        }
-    }
-
-    private static boolean matchesAny(Deque<StarKey> q, ItemStack s) {
-        if (q == null || q.isEmpty()) return false;
-        for (StarKey pk : q) if (pk.matches(s)) return true;
-        return false;
-    }
-
-    private static void markStarTag(ItemStack st) {
-        if (st == null) return;
-        NBTTagCompound tag = st.getTagCompound();
-        if (tag == null) {
-            tag = new NBTTagCompound();
-        } else if (tag.getBoolean(TAG_NEW)) {
-            return;
-        } else {
-            tag = (NBTTagCompound) tag.copy();
-        }
-        tag.setBoolean(TAG_NEW, true);
-        st.setTagCompound(tag);
-    }
-
-    private static SlotSnapshot snapshot(ItemStack stack) {
-        return stack != null ? new SlotSnapshot(stack) : null;
-    }
-
-    private static boolean isPlayerOwnedSlot(Slot s, EntityPlayer p) {
-        if (s == null || s.inventory == null) return false;
-        if (s.inventory == p.inventory) return true;
-        String name = null;
-        try {
-            name = s.inventory.getInventoryName();
-        } catch (Throwable ignored) {
-        }
-        if (name == null) return false;
-        return CaseInsensitiveString.contains(name, "satchel")
-                || CaseInsensitiveString.contains(name, "rucksack");
-    }
 }

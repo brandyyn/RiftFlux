@@ -45,16 +45,9 @@ final class DimensionTransitionRoute {
         this.requiredItemRule = requiredItemRule;
     }
 
-    boolean isTriggered(double y, double motionY, double previousY, boolean hasPreviousY) {
-        boolean movingTowardTrigger = direction == Direction.DOWN
-                ? motionY < 0.0D && y <= triggerY
-                : motionY > 0.0D && y >= triggerY;
-        if (movingTowardTrigger || !hasPreviousY) {
-            return movingTowardTrigger;
-        }
-
+    boolean isTriggered(double y, double heightChange) {
         return direction == Direction.DOWN
-                ? previousY > triggerY && y <= triggerY
-                : previousY < triggerY && y >= triggerY;
+                ? heightChange < 0.0D && y <= triggerY
+                : heightChange > 0.0D && y >= triggerY;
     }
 }

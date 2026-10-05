@@ -47,6 +47,8 @@ public final class MsgPetRosterSync implements IMessage {
         }
         Collections.sort(entries, PetRosterOrdering.INSTANCE);
         for (PetRosterEntry entry : entries) {
+            // Positions of loaded pets are read when the roster is sent, not polled.
+            PetRosterService.refreshLoadedLocation(entry);
             NBTTagCompound entryTag = entry.writeToNBT(false);
             entryTag.setLong(
                     "TeleportCooldownUntil",

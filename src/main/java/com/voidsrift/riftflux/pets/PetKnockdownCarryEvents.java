@@ -19,7 +19,10 @@ import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 
 @EventBusSubscriber
 public final class PetKnockdownCarryEvents {
-    private static final int THROW_GRACE_TICKS = 2;
+    /** Ticks after pickup before a throw: a held right-click repeats every 4 ticks and would throw the pet straight away. */
+    public static final int THROW_GRACE_TICKS = 10;
+    /** Grace for the throw request the client sends once per fresh right-click (no repeats to guard against). */
+    public static final int PRESS_THROW_GRACE_TICKS = 2;
 
     private PetKnockdownCarryEvents() {
     }
@@ -39,7 +42,9 @@ public final class PetKnockdownCarryEvents {
         }
         EntityLivingBase carried = getCarriedKnockedDownMob(player);
         if (carried != null) {
-            if (getCarryTicks(player) > THROW_GRACE_TICKS) {
+            // Throwing, like picking up, needs an empty hand unless petKnockdownCarryRequiresEmptyHand is off.
+            // The grace stops the repeating clicks of a held right-click from throwing a pet just picked up.
+            if (getCarryTicks(player) > THROW_GRACE_TICKS && PetKnockdownCarry.handAllowsCarry(player)) {
                 throwCarriedMob(player, carried);
                 event.setCanceled(true);
             }
@@ -48,13 +53,16 @@ public final class PetKnockdownCarryEvents {
 
         if (!ModConfig.enablePetKnockdownPickupAndThrow
                 || player.riddenByEntity != null
-                || player.getCurrentEquippedItem() != null
+                || !PetKnockdownCarry.handAllowsCarry(player)
                 || !(event.target instanceof EntityLivingBase)) {
             return;
         }
 
         EntityLivingBase target = (EntityLivingBase) event.target;
-        if (!PetKnockdown.isKnockedDown(target) || target.ridingEntity != null || target.isDead) {
+        // A pet still in flight cannot be caught again: thrown straight up it falls back through the crosshair, and
+        // the repeating clicks of a held right-click picked it straight back up.
+        if (!PetKnockdown.isKnockedDown(target) || target.ridingEntity != null || target.isDead
+                || PetKnockdownCarry.isThrown(target)) {
             return;
         }
 
@@ -80,7 +88,9 @@ public final class PetKnockdownCarryEvents {
 
         EntityPlayer player = event.entityPlayer;
         EntityLivingBase carried = getCarriedKnockedDownMob(player);
-        if (carried == null || getCarryTicks(player) <= THROW_GRACE_TICKS) {
+        // Throwing needs an empty hand unless petKnockdownCarryRequiresEmptyHand is off. With an item, right-clicking the air reached this throw through the item-use
+        // packet, and pets thrown that way froze in mid-air on the client until a relog.
+        if (carried == null || getCarryTicks(player) <= THROW_GRACE_TICKS || !PetKnockdownCarry.handAllowsCarry(player)) {
             return;
         }
 
@@ -128,7 +138,9 @@ public final class PetKnockdownCarryEvents {
             return null;
         }
         EntityLivingBase entity = (EntityLivingBase) player.riddenByEntity;
-        return PetKnockdownCarry.isCarried(entity) && PetKnockdown.isKnockedDown(entity) ? entity : null;
+        // Same gate as MsgBombCarryUse: the mount relation and knockdown, not the carry-state tag.
+        return PetKnockdown.isKnockedDown(entity)
+                && !net.nmccoy.legendgear.legacy.items.ItemTitanBand.isTitanBandPassenger(player, entity) ? entity : null;
     }
 
     private static int getCarryTicks(EntityPlayer player) {

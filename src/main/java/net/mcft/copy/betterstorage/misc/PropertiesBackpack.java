@@ -40,8 +40,13 @@ public class PropertiesBackpack implements IExtendedEntityProperties {
 	private ItemStack prevBackpack = null;
 	private int prevPlayersUsing = 0;
 	
+	/** The owning entity, so loading saved backpack contents can start its backpack updates. */
+	private Entity entity;
+	
 	@Override
-	public void init(Entity entity, World world) {  }
+	public void init(Entity entity, World world) {
+		this.entity = entity;
+	}
 	
 	@Override
 	public void saveNBTData(NBTTagCompound compound) {
@@ -63,7 +68,19 @@ public class PropertiesBackpack implements IExtendedEntityProperties {
 			backpack = ItemStack.loadItemStackFromNBT(backpackCompound.getCompoundTag("Stack"));
 			contents = new ItemStack[backpackCompound.getInteger("count")];
 			NbtUtils.readItems(contents, backpackCompound.getTagList("Items", NBT.TAG_COMPOUND));
+			// Saved contents (to drop, or a backpack stored off the chest slot) need the backpack update.
+			BackpackTracking.track(entity);
 		}
+	}
+	
+	/**
+	 * True when this entity has no backpack, nothing to drop, nothing pending, and nothing left to animate or sync,
+	 * so the per-tick update would do nothing. Most living entities stay idle for their whole life.
+	 */
+	public boolean isIdle() {
+		return backpack == null && contents == null && !spawnsWithBackpack
+				&& playersUsing == 0 && prevPlayersUsing == 0 && prevBackpack == null
+				&& lidAngle == 0.0F && prevLidAngle == 0.0F;
 	}
 	
 	public void update(EntityLivingBase entity) {
@@ -77,12 +94,13 @@ public class PropertiesBackpack implements IExtendedEntityProperties {
 		
 		if (!entity.worldObj.isRemote) {
 			
-			// Play sound when equipped backpack opens / closes.
-			String sound = Block.soundTypeSnow.getStepResourcePath();
+			// Play sound when equipped backpack opens / closes. The sound name is only built when a sound plays.
 			if ((lidAngle > 0.0F) && (prevLidAngle <= 0.0F))
-				entity.worldObj.playSoundEffect(entity.posX, entity.posY, entity.posZ, sound, 1.0F, 0.6F);
+				entity.worldObj.playSoundEffect(entity.posX, entity.posY, entity.posZ,
+						Block.soundTypeSnow.getStepResourcePath(), 1.0F, 0.6F);
 			if ((lidAngle < 0.2F) && (prevLidAngle >= 0.2F))
-				entity.worldObj.playSoundEffect(entity.posX, entity.posY, entity.posZ, sound, 0.8F, 0.4F);
+				entity.worldObj.playSoundEffect(entity.posX, entity.posY, entity.posZ,
+						Block.soundTypeSnow.getStepResourcePath(), 0.8F, 0.4F);
 			
 			boolean isOpen = (playersUsing > 0);
 			if (isOpen != (prevPlayersUsing > 0)) {

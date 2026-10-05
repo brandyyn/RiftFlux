@@ -157,7 +157,8 @@ public final class InventoryShortcutHandler {
 
     @SubscribeEvent
     public void onSkillPointsTextMouseInput(GuiMouseInputEvent.Pre event) {
-        if (!ModConfig.levelUpShowSkillPointsTextInInventory
+        if (!LevelUpContent.isEnabled()
+                || !ModConfig.levelUpShowSkillPointsTextInInventory
                 || !ModConfig.levelUpSkillPointsTextClickOpensGui
                 || !(event.gui instanceof GuiInventory)
                 || Mouse.getEventButton() != 0
@@ -267,6 +268,9 @@ public final class InventoryShortcutHandler {
     }
 
     private static GuiScreen createLevelUpScreen(GuiScreen parentScreen) {
+        if (!LevelUpContent.isEnabled()) {
+            return null;
+        }
         GuiScreen screen = null;
         if (LevelUpHUD.canShowSkills()) {
             screen = new GuiSkills(parentScreen);
@@ -278,7 +282,7 @@ public final class InventoryShortcutHandler {
     }
 
     private static void drawInventorySkillPointsText(GuiScreenEvent.DrawScreenEvent.Post event) {
-        if (!ModConfig.levelUpShowSkillPointsTextInInventory) {
+        if (!LevelUpContent.isEnabled() || !ModConfig.levelUpShowSkillPointsTextInInventory) {
             return;
         }
         Minecraft mc = Minecraft.getMinecraft();

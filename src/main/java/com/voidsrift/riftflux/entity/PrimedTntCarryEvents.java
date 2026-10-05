@@ -11,7 +11,7 @@ import net.minecraft.network.play.server.S12PacketEntityVelocity;
 import net.minecraft.network.play.server.S18PacketEntityTeleport;
 import net.minecraft.network.play.server.S1BPacketEntityAttach;
 import net.minecraft.util.MathHelper;
-import net.minecraftforge.event.entity.living.LivingEvent.LivingUpdateEvent;
+import cpw.mods.fml.common.gameevent.TickEvent;
 import net.minecraftforge.event.entity.player.EntityInteractEvent;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 
@@ -89,13 +89,18 @@ public final class PrimedTntCarryEvents {
         event.setCanceled(true);
     }
 
+    /**
+     * Player tick rather than LivingUpdateEvent, which fired this for every living entity. The carry state is
+     * server-authoritative (other players' carried TNT follows the attach packets), so the client only needs its own
+     * player here.
+     */
     @SubscribeEvent
-    public static void onLivingUpdate(LivingUpdateEvent event) {
-        if (event == null || !(event.entityLiving instanceof EntityPlayer)) {
+    public static void onPlayerTick(TickEvent.PlayerTickEvent event) {
+        if (event.phase != TickEvent.Phase.START) {
             return;
         }
 
-        EntityPlayer player = (EntityPlayer) event.entityLiving;
+        EntityPlayer player = event.player;
         if (!(player.riddenByEntity instanceof EntityTNTPrimed)
                 || !PrimedTntCarry.isCarried((EntityTNTPrimed) player.riddenByEntity)) {
             if (!player.worldObj.isRemote && getCarryTicks(player) != 0) {

@@ -13,6 +13,8 @@ package net.nmccoy.legendgear.render;
 
 import com.voidsrift.riftflux.ModConfig;
 import com.voidsrift.riftflux.inventorypets.ModelBananaBoomerang;
+import com.voidsrift.riftflux.mist.MistRenderer;
+import com.voidsrift.riftflux.client.sky.FogStateCompat;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.Tessellator;
 import net.minecraft.client.renderer.entity.Render;
@@ -39,10 +41,24 @@ extends Render {
     }
 
     public void doRender(Entity par1Entity, double par2, double par4, double par6, float par8, float par9) {
-        if (useAprilFoolsBanana()) {
-            renderBanana(par1Entity, par2, par4, par6);
-            return;
+        // Stars are deliberately visible at full strength through atmospheric fog.
+        // Keep depth testing so terrain still occludes them normally.
+        boolean fogEnabled = GL11.glIsEnabled(GL11.GL_FOG);
+        FogStateCompat.disableFog();
+        try {
+            if (useAprilFoolsBanana()) {
+                renderBanana(par1Entity, par2, par4, par6);
+            } else {
+                renderStar(par1Entity, par2, par4, par6);
+            }
+        } finally {
+            if (fogEnabled) {
+                FogStateCompat.enableFog();
+            }
         }
+    }
+
+    private void renderStar(Entity par1Entity, double par2, double par4, double par6) {
         GL11.glPushMatrix();
         GL11.glTranslatef((float)((float)par2), (float)((float)par4), (float)((float)par6));
         GL11.glEnable((int)32826);
@@ -78,6 +94,12 @@ extends Render {
             var10.addVertexWithUV(w, 0.0, 0.0, 0.0, 1.0);
             var10.draw();
             GL11.glPopMatrix();
+        }
+        if (MistRenderer.usesUniformObjectFog()) {
+            // The core has a visible surface: additive RGB saturates against bright
+            // mist. Composite its texture normally without attenuating its colour.
+            // The preceding beam remains additive.
+            GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
         }
         this.bindTexture(starTexture);
         var10.startDrawingQuads();

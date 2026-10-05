@@ -42,7 +42,7 @@ public final class ToroHealthContent {
             return;
         }
 
-        MinecraftForge.EVENT_BUS.register(new ToroHealthEventHandler());
+        // Healing numbers are driven by health changes (MixinDataWatcher_EntitySync and setHealth); nothing to register.
     }
 
     public static boolean isEnabled() {

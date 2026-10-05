@@ -503,33 +503,18 @@ public class BlockPlacedItem extends Block {
 
     @SideOnly(Side.CLIENT)
     public boolean addRunningEffects(World world, int x, int y, int z, Entity entity) {
+        // Placed items make no running particles; only a placed heart crystal shows its coloured one. Returning
+        // true tells Forge the block handled it, so vanilla's block particle is skipped.
         ItemStack stack = getPlacedStack(world, x, y, z);
-        if (stack == null) {
-            return false;
+        if (stack != null) {
+            spawnHeartCrystalParticle(world, stack,
+                    entity.posX + (world.rand.nextDouble() - 0.5D) * entity.width,
+                    entity.boundingBox.minY + 0.1D,
+                    entity.posZ + (world.rand.nextDouble() - 0.5D) * entity.width,
+                    (world.rand.nextDouble() - 0.5D) * 0.02D,
+                    0.0D,
+                    (world.rand.nextDouble() - 0.5D) * 0.02D);
         }
-        if (spawnHeartCrystalParticle(world, stack,
-                entity.posX + (world.rand.nextDouble() - 0.5D) * entity.width,
-                entity.boundingBox.minY + 0.1D,
-                entity.posZ + (world.rand.nextDouble() - 0.5D) * entity.width,
-                (world.rand.nextDouble() - 0.5D) * 0.02D,
-                0.0D,
-                (world.rand.nextDouble() - 0.5D) * 0.02D)) {
-            return true;
-        }
-        if (!(stack.getItem() instanceof ItemBlock)) {
-            return true;
-        }
-        String particle = getParticleName(stack, true);
-        if (particle == null) {
-            return false;
-        }
-        double px = entity.posX + (world.rand.nextDouble() - 0.5D) * entity.width;
-        double py = entity.boundingBox.minY + 0.1D;
-        double pz = entity.posZ + (world.rand.nextDouble() - 0.5D) * entity.width;
-        double mx = (world.rand.nextDouble() - 0.5D) * 0.02D;
-        double my = 0.0D;
-        double mz = (world.rand.nextDouble() - 0.5D) * 0.02D;
-        world.spawnParticle(particle, px, py, pz, mx, my, mz);
         return true;
     }
 

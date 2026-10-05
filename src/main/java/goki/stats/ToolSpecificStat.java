@@ -71,7 +71,7 @@ extends Stat {
     @Override
     public void loadFromConfigurationFile(Configuration config) {
         this.supportedItems.clear();
-        String[] configStrings = Reference.configuration.get("Support", this.getConfigurationKey(), this.getDefaultSupportedItems()).getStringList();
+        String[] configStrings = Reference.configuration.get("gokistats.Support", this.getConfigurationKey(), this.getDefaultSupportedItems()).getStringList();
         for (int i = 0; i < configStrings.length; ++i) {
             this.supportedItems.add(new ItemIdMetadataTuple(configStrings[i]));
         }
@@ -92,7 +92,7 @@ extends Stat {
         for (int i = 0; i < toolIDs.length; ++i) {
             toolIDs[i] = this.supportedItems.get(i).toConfigString();
         }
-        Reference.configuration.get("Support", this.getConfigurationKey(), this.getDefaultSupportedItems()).set(toolIDs);
+        Reference.configuration.get("gokistats.Support", this.getConfigurationKey(), this.getDefaultSupportedItems()).set(toolIDs);
     }
 
     @Override

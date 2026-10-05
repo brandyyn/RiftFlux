@@ -19,7 +19,7 @@ import net.minecraftforge.event.entity.living.LivingHurtEvent;
 
 import java.util.List;
 
-public class AsgardShieldEventHandler {
+public class AsgardShieldEventHandler implements com.voidsrift.riftflux.util.PlayerTicks.Ticker {
 
     @SubscribeEvent
     public void onEntityConstructing(EntityEvent.EntityConstructing event) {
@@ -45,7 +45,7 @@ public class AsgardShieldEventHandler {
         if (AsgardShieldLogic.isBlockingWithAsgardItem(player)) {
             return;
         }
-        ItemStack held = player.getHeldItem();
+        ItemStack held = AsgardShieldLogic.getEquippedAsgardItem(player);
         float mult = AsgardShieldLogic.getPassiveDamageMultiplier(held);
         if (mult != 1.0F) {
             event.ammount = event.ammount * mult;
@@ -89,12 +89,9 @@ public class AsgardShieldEventHandler {
         }
     }
 
-    @SubscribeEvent
-    public void onLivingUpdate(LivingEvent.LivingUpdateEvent event) {
-        if (!(event.entityLiving instanceof EntityPlayer)) {
-            return;
-        }
-        EntityPlayer player = (EntityPlayer) event.entityLiving;
+    /** Every player on both sides (see {@link com.voidsrift.riftflux.util.PlayerTicks}). */
+    @Override
+    public void tickPlayer(EntityPlayer player) {
         tickGuardGauge(player);
         tickVanguard(player);
     }

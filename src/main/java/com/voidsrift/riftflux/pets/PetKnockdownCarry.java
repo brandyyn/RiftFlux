@@ -44,21 +44,51 @@ public final class PetKnockdownCarry {
         return entity.worldObj.isRemote || getState(entity) == STATE_CARRIED;
     }
 
+    /**
+     * Whether the player's hand allows picking up or throwing a knocked-down pet (petKnockdownCarryRequiresEmptyHand).
+     * Backhand runs a right-click as an offhand action by swapping the offhand stack into the selected slot, so with
+     * an empty offhand the selected slot reads empty even though the main hand holds an item; Backhand's own record of
+     * the main hand item is checked as well.
+     */
+    public static boolean handAllowsCarry(EntityPlayer player) {
+        return !ModConfig.petKnockdownCarryRequiresEmptyHand
+                || player.getCurrentEquippedItem() == null
+                && com.voidsrift.riftflux.compat.BackhandCompat.getMainhandItem(player) == null;
+    }
+
     public static boolean isThrown(EntityLivingBase entity) {
-        if (entity == null) {
+        if (entity == null || entity.ridingEntity != null) {
+            // A mounted pet is carried, never thrown. A thrown state left over from a throw whose landing the client
+            // missed made a picked-up pet spin on its carrier.
             return false;
         }
         if (getState(entity) == STATE_THROWN) {
             return true;
         }
+        // On the client a carried pet that is no longer mounted has been thrown. This used to also wait for a non-zero
+        // velocity; when the velocity packet had not arrived (or was zero) the pet stayed in carry state and was
+        // pinned in place until a relog.
         if (entity.worldObj.isRemote
                 && entity.ridingEntity == null
-                && getState(entity) == STATE_CARRIED
-                && (entity.motionX != 0.0D || entity.motionY != 0.0D || entity.motionZ != 0.0D)) {
+                && getState(entity) == STATE_CARRIED) {
             markThrown(entity);
+            // A stale on-ground flag from riding settled the throw at once, anchoring the pet at head height.
+            entity.onGround = false;
             return true;
         }
         return false;
+    }
+
+    /**
+     * Carry state already known in memory, without reading saved data. For per-tick checks on healthy mobs: reading
+     * it would create a Forge data compound on every mob just to find nothing there.
+     */
+    public static boolean hasRuntimeState(EntityLivingBase entity) {
+        if (!(entity instanceof PetKnockdownCarryAccess)) {
+            return false;
+        }
+        PetKnockdownCarryAccess access = (PetKnockdownCarryAccess) entity;
+        return access.riftflux$isCarryStateInitialized() && access.riftflux$getCarryState() != STATE_NONE;
     }
 
     public static boolean hasState(EntityLivingBase entity) {

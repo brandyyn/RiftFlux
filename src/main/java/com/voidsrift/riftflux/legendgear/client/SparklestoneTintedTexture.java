@@ -7,6 +7,7 @@ import cpw.mods.fml.relauncher.SideOnly;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.Arrays;
 import javax.imageio.ImageIO;
 import net.minecraft.client.renderer.texture.IIconRegister;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
@@ -70,6 +71,24 @@ public final class SparklestoneTintedTexture {
         @Override
         public boolean hasCustomLoader(IResourceManager manager, ResourceLocation location) {
             return true;
+        }
+
+        @Override
+        public void generateMipmaps(int mipmapLevels) {
+            if (com.voidsrift.riftflux.ModConfig.disableMipmapping) {
+                return;
+            }
+            // The custom loader supplies level zero. Vanilla's mipmap generator
+            // expects a slot for every requested level, even when its pixels
+            // have not been generated yet. Use the atlas's actual level count
+            // here rather than a possibly different video-settings value.
+            for (int frame = 0; frame < framesTextureData.size(); ++frame) {
+                int[][] levels = (int[][]) framesTextureData.get(frame);
+                if (levels != null) {
+                    framesTextureData.set(frame, Arrays.copyOf(levels, mipmapLevels + 1));
+                }
+            }
+            super.generateMipmaps(mipmapLevels);
         }
 
         @Override

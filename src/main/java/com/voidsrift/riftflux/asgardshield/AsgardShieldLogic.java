@@ -2,6 +2,7 @@ package com.voidsrift.riftflux.asgardshield;
 
 import com.voidsrift.riftflux.ModConfig;
 import com.voidsrift.riftflux.compat.BackhandCompat;
+import com.voidsrift.riftflux.compat.BattlegearCompat;
 import com.voidsrift.riftflux.inventorypets.ItemInventoryShieldPet;
 import com.voidsrift.riftflux.pumpkinpastures.ItemEnderflameSword;
 import cpw.mods.fml.common.registry.GameRegistry;
@@ -69,6 +70,13 @@ public final class AsgardShieldLogic {
             return null;
         }
 
+        if (BattlegearCompat.isAvailable()) {
+            ItemStack shield = AsgardBattlegearGuard.getActive(player);
+            if (shield != null) {
+                return shield;
+            }
+        }
+
         ItemStack inUse = player.getItemInUse();
         if (isAsgardItem(inUse)) {
             return inUse;
@@ -100,6 +108,13 @@ public final class AsgardShieldLogic {
             return held;
         }
 
+        if (BattlegearCompat.isAvailable()) {
+            ItemStack shield = AsgardBattlegearGuard.getEquipped(player);
+            if (shield != null) {
+                return shield;
+            }
+        }
+
         ItemStack offhand = BackhandCompat.getOffhandItem(player);
         return isAsgardItem(offhand) ? offhand : null;
     }
@@ -110,6 +125,10 @@ public final class AsgardShieldLogic {
         }
 
         player.stopUsingItem();
+
+        if (BattlegearCompat.isAvailable()) {
+            AsgardBattlegearGuard.stop(player);
+        }
 
         if (!BackhandCompat.isAvailable()) {
             return;
@@ -187,6 +206,9 @@ public final class AsgardShieldLogic {
 
         if (result.itemDamage > 0 && held.stackSize > 0) {
             held.damageItem(result.itemDamage, player);
+            if (BattlegearCompat.isAvailable()) {
+                AsgardBattlegearGuard.changed(player, held);
+            }
             if (held.stackSize <= 0) {
                 destroyGuardItem(player, held);
             }
@@ -244,6 +266,10 @@ public final class AsgardShieldLogic {
 
     private static void destroyGuardItem(EntityPlayer player, ItemStack guardStack) {
         if (player == null || guardStack == null) {
+            return;
+        }
+
+        if (BattlegearCompat.isAvailable() && AsgardBattlegearGuard.destroy(player, guardStack)) {
             return;
         }
 

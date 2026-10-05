@@ -398,7 +398,9 @@ public class RpgInventoryMod {
         developers.add("artix_all_mighty");
         developers.add("rich1051414");
         proxy.registerRenderInformation();
-        MinecraftForge.EVENT_BUS.register((Object)new RPGEventHooks());
+        RPGEventHooks rpgEventHooks = new RPGEventHooks();
+        MinecraftForge.EVENT_BUS.register((Object)rpgEventHooks);
+        com.voidsrift.riftflux.util.PlayerTicks.register(rpgEventHooks);
         FMLCommonHandler.instance().bus().register((Object)new PlayerTracker());
         FMLCommonHandler.instance().bus().register((Object)new ServerTickHandler());
         ClientProxy.renderHandler();

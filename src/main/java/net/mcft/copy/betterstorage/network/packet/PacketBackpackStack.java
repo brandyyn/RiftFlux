@@ -38,8 +38,10 @@ public class PacketBackpackStack extends AbstractPacket<PacketBackpackStack> {
 	@Override
 	public void handle(EntityPlayer player) {
 		Entity entity = player.worldObj.getEntityByID(entityID);
-		if ((entity != null) && (entity instanceof EntityLivingBase))
+		if ((entity != null) && (entity instanceof EntityLivingBase)) {
 			ItemBackpack.getBackpackData((EntityLivingBase)entity).backpack = stack;
+			net.mcft.copy.betterstorage.misc.BackpackTracking.track(entity);
+		}
 	}
 	
 }

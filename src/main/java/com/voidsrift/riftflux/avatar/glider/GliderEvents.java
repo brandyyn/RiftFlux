@@ -33,7 +33,7 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.util.UUID;
 
-public class GliderEvents {
+public class GliderEvents implements com.voidsrift.riftflux.util.PlayerTicks.Ticker {
     private static final String PERSISTED_GLIDER_TAG = "RiftFluxGliderActiveOnLogout";
     private static final String GLIDER_SAVE_SUFFIX = "riftflux-glider";
     // EntityPlayer already owns the UUID.  Keeping that object directly avoids
@@ -50,12 +50,9 @@ public class GliderEvents {
             new Object2BooleanOpenHashMap<UUID>()
     );
 
-    @SubscribeEvent
-    public void onLivingUpdate(LivingEvent.LivingUpdateEvent evt) {
-        if (!(evt.entityLiving instanceof EntityPlayer)) {
-            return;
-        }
-        EntityPlayer player = (EntityPlayer) evt.entityLiving;
+    /** Every player on both sides (see {@link com.voidsrift.riftflux.util.PlayerTicks}). */
+    @Override
+    public void tickPlayer(EntityPlayer player) {
         UUID playerId = this.playerId(player);
         ItemStack gliderStack = GliderItemHelper.getGliderStack(player);
         boolean holdingGlider = gliderStack != null;

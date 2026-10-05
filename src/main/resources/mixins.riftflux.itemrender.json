@@ -1,0 +1,11 @@
+{
+    "required": true,
+    "minVersion": "0.7.11",
+    "package": "com.voidsrift.riftflux.mixin",
+    "refmap": "mixins.riftflux.refmap.json",
+    "plugin": "com.voidsrift.riftflux.mixin.ItemRenderMixinPlugin",
+    "compatibilityLevel": "JAVA_8",
+    "client": [
+        "early.MixinRenderGlobal_ItemRenderDist"
+    ]
+}

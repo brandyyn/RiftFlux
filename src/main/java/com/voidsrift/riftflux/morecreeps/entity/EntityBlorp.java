@@ -108,7 +108,7 @@ public class EntityBlorp extends EntityCreepBaseOwnable implements IEntityCanCha
         }
 
         if (hungry) {
-            int[] tree = findTree(2.0D);
+            int[] tree = GriefingConfig.blorpEatsTrees && worldObj.getGameRules().getGameRuleBooleanValue("mobGriefing") ? findTree(2.0D) : null;
 
             if (tree != null) {
                 playSound(CreepsSounds.blorpEatSound, getSoundVolume(), getSoundPitch());

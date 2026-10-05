@@ -87,10 +87,10 @@ public class RenderHelper {
                if (stack != null && doRarity) {
                   var14 = stack.getRarity().rarityColor + var14;
                } else {
-                  var14 = "§" + Integer.toHexString(subTipColor) + var14;
+                  var14 = "00a7" + Integer.toHexString(subTipColor) + var14;
                }
             } else {
-               var14 = "§7" + var14;
+               var14 = "00a77" + var14;
             }
 
             fr.drawStringWithShadow(var14, var15, var16, -1);

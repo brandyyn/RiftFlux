@@ -429,6 +429,10 @@ public class EntityBum extends EntityCreepBase implements IMob, IEntityCanChange
 
         bumRotation = 999.0F;
 
+        if (!GriefingConfig.bumPlantsFlowers || !worldObj.getGameRules().getGameRuleBooleanValue("mobGriefing")) {
+            return;
+        }
+
         int j = MathHelper.floor_double(posX);
 
         int k = MathHelper.floor_double(boundingBox.minY);

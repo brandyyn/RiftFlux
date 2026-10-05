@@ -114,7 +114,7 @@ public class GSEventsHandler {
 
    @SubscribeEvent
    public void entityJoinWorldEvent(EntityJoinWorldEvent event) {
-      if (FMLCommonHandler.instance().getEffectiveSide().isServer()) {
+      if (!event.world.isRemote) {
          Entity entity = event.entity;
          if (entity instanceof EntityVillager
                || entity instanceof EntityLivingBase && PetRosterService.isOwnedPet((EntityLivingBase)entity)) {

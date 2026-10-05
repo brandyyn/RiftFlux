@@ -64,6 +64,8 @@ public final class MobSeatDismount {
                 || passenger.worldObj.isRemote
                 || passenger instanceof EntityPlayer
                 || passenger.ridingEntity == null
+                // Something the attacker carries (a knocked-down pet on its head) stays carried.
+                || passenger.ridingEntity == attacker
                 || ConfigResolver.matchesConfiguredEntity(
                         passenger,
                         ModConfig.playerAttackDismountMobBlacklist

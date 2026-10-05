@@ -93,17 +93,17 @@ implements IStat {
     }
 
     public static void loadOptions(Configuration config) {
-        globalCostMultiplier = (float)config.get("Global Modifiers", "Cost Muliplier", 1.0, "A flat multiplier on the cost to upgrade all stats.").getDouble(1.0);
-        globalLimitMultiplier = (float)config.get("Global Modifiers", "Limit Muliplier", 2.5, "A flat multiplier on the level limit of all stats.").getDouble(1.0);
-        globalBonusMultiplier = (float)config.get("Global Modifiers", "Bonus Muliplier", 1.0, "A flat multiplier on the bonus all stats gives.").getDouble(1.0);
-        loseStatsOnDeath = config.get("Options", "Death Loss", true, "Lose stats on death?").getBoolean(true);
+        globalCostMultiplier = (float)config.get("gokistats.Global Modifiers", "Cost Muliplier", 1.0, "A flat multiplier on the cost to upgrade all stats.").getDouble(1.0);
+        globalLimitMultiplier = (float)config.get("gokistats.Global Modifiers", "Limit Muliplier", 2.5, "A flat multiplier on the level limit of all stats.").getDouble(1.0);
+        globalBonusMultiplier = (float)config.get("gokistats.Global Modifiers", "Bonus Muliplier", 1.0, "A flat multiplier on the bonus all stats gives.").getDouble(1.0);
+        loseStatsOnDeath = config.get("gokistats.Options", "Death Loss", true, "Lose stats on death?").getBoolean(true);
     }
 
     public static void saveGlobalMultipliers(Configuration config) {
-        config.get("Global Modifiers", "Cost Muliplier", 1.0, "A flat multiplier on the cost to upgrade all stats.").set((double)globalCostMultiplier);
-        config.get("Global Modifiers", "Limit Muliplier", 2.5, "A flat multiplier on the level limit of all stats.").set((double)globalLimitMultiplier);
-        config.get("Global Modifiers", "Bonus Muliplier", 1.0, "A flat multiplier on the bonus all stats gives.").set((double)globalBonusMultiplier);
-        config.get("Options", "Death Loss", true, "Lose stats on death?").set(loseStatsOnDeath);
+        config.get("gokistats.Global Modifiers", "Cost Muliplier", 1.0, "A flat multiplier on the cost to upgrade all stats.").set((double)globalCostMultiplier);
+        config.get("gokistats.Global Modifiers", "Limit Muliplier", 2.5, "A flat multiplier on the level limit of all stats.").set((double)globalLimitMultiplier);
+        config.get("gokistats.Global Modifiers", "Bonus Muliplier", 1.0, "A flat multiplier on the bonus all stats gives.").set((double)globalBonusMultiplier);
+        config.get("gokistats.Options", "Death Loss", true, "Lose stats on death?").set(loseStatsOnDeath);
     }
 
     @Override

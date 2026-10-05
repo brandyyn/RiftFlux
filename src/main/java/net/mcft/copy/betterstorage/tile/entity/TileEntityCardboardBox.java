@@ -53,10 +53,9 @@ public class TileEntityCardboardBox extends TileEntityContainer {
 	public void updateEntity() {
 		super.updateEntity();
 
-		float pitch = worldObj.rand.nextFloat() * 0.1F + 0.9F;
 		if ((lidAngle > 0.0F) && (prevLidAngle == 0.0F))
 			worldObj.playSoundEffect(xCoord + 0.5D, yCoord + 0.5D, zCoord + 0.5D,
-					"riftflux:cardboard_open", 0.5F, pitch);
+					"riftflux:cardboard_open", 0.5F, worldObj.rand.nextFloat() * 0.1F + 0.9F);
 	}
 	
 	@Override

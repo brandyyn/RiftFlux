@@ -2,7 +2,6 @@ package net.nmccoy.legendgear.legacy.entities;
 
 import com.voidsrift.riftflux.mixinhooks.EntityLivingBaseJumpAccessor;
 import cpw.mods.fml.common.registry.IEntityAdditionalSpawnData;
-import cpw.mods.fml.common.ObfuscationReflectionHelper;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLivingBase;
@@ -38,8 +37,6 @@ public class EntityGrindStar extends Entity implements IEntityAdditionalSpawnDat
     public static final String STARBEAM_LAUNCH_PARTICLE_START = "legendgearStarbeamLaunchParticleStart";
     public static final String STARBEAM_NO_FALL_DAMAGE = "legendgearStarbeamNoFallDamage";
     public static final String STARBEAM_NO_FALL_DAMAGE_START_TICK = "legendgearStarbeamNoFallDamageStartTick";
-    private static final String[] RIDER_JUMPING_FIELDS = new String[]{"isJumping", "field_70703_bu"};
-    private static boolean jumpReflectionFailed;
 
     public double fromX;
     public double fromY;
@@ -528,27 +525,9 @@ public class EntityGrindStar extends Entity implements IEntityAdditionalSpawnDat
         return this.ticksExisted > JUMP_DISMOUNT_GRACE_TICKS && jumping && !wasJumping;
     }
 
+    /** The accessor mixin is applied whenever legacy Legend Gear is enabled, which is the only time this runs. */
     private static boolean isRiderJumping(Entity rider) {
-        if (!(rider instanceof EntityLivingBase) || jumpReflectionFailed) {
-            return rider instanceof EntityLivingBaseJumpAccessor
-                    && ((EntityLivingBaseJumpAccessor) rider).riftflux$isJumping();
-        }
-
-        if (rider instanceof EntityLivingBaseJumpAccessor) {
-            return ((EntityLivingBaseJumpAccessor) rider).riftflux$isJumping();
-        }
-
-        try {
-            Boolean jumping = ObfuscationReflectionHelper.getPrivateValue(
-                    EntityLivingBase.class,
-                    (EntityLivingBase) rider,
-                    RIDER_JUMPING_FIELDS
-            );
-            return jumping != null && jumping.booleanValue();
-        } catch (RuntimeException ignored) {
-            jumpReflectionFailed = true;
-            return false;
-        }
+        return rider instanceof EntityLivingBaseJumpAccessor && ((EntityLivingBaseJumpAccessor) rider).riftflux$isJumping();
     }
 
     @Override

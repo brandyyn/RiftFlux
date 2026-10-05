@@ -222,7 +222,9 @@ public final class GuiPetRoster extends GuiScreen {
 
     @Override
     protected void keyTyped(char character, int keyCode) {
-        if (keyCode == this.mc.gameSettings.keyBindInventory.getKeyCode()) {
+        // The inventory key closes the roster only when no text box is being typed in; otherwise E is a letter.
+        if (keyCode == this.mc.gameSettings.keyBindInventory.getKeyCode()
+                && !this.nameField.isFocused() && !this.radiusField.isFocused()) {
             submitRename();
             this.mc.displayGuiScreen(this.parent);
             return;

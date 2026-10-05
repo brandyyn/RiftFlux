@@ -43,7 +43,8 @@ public final class PetRosterEvents {
         if (!potentialPet) {
             return;
         }
-        if (living.getEntityData().getBoolean(PetRosterService.ENTITY_PROVISIONAL_TELEPORT_TAG)) {
+        net.minecraft.nbt.NBTTagCompound forgeData = PetRosterService.peekForgeData(living);
+        if (forgeData != null && forgeData.getBoolean(PetRosterService.ENTITY_PROVISIONAL_TELEPORT_TAG)) {
             return;
         }
         PetRosterEntry tracked = PetRosterService.track(living, true);
@@ -67,6 +68,13 @@ public final class PetRosterEvents {
         }
         PetRosterService.discoverUntrackedPets(event.world);
         PetRosterService.tickLoadedPets(event.world);
+    }
+
+    @SubscribeEvent
+    public void onWorldSave(WorldEvent.Save event) {
+        if (ModConfig.enablePetRosterSystem && event != null) {
+            PetRosterService.onWorldSave(event.world);
+        }
     }
 
     @SubscribeEvent

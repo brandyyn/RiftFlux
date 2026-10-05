@@ -1,63 +1,32 @@
 package com.voidsrift.riftflux.wam;
 
-import com.voidsrift.riftflux.ModConfig;
-import com.gtnewhorizon.gtnhlib.eventbus.EventBusSubscriber;
 import com.voidsrift.riftflux.wam.entity.EntityEnderTroll;
-import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import net.minecraft.entity.EntityLiving;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.monster.EntityEnderman;
 import net.minecraft.util.AxisAlignedBB;
-import net.minecraftforge.event.entity.living.LivingEvent;
 
 import java.util.List;
 
-@EventBusSubscriber
+/**
+ * Ender Troll and Enderman rivalry. Run from the troll's own update: it used to be a LivingUpdateEvent handler, i.e.
+ * every living entity in the world checked every 20 ticks whether it was a troll or an enderman. Aggro is mutual and
+ * the search range is the same both ways, so the troll's search alone finds every pair.
+ */
 public final class WAMEventHandler {
     private static final double TROLL_TARGET_RANGE = 24.0D;
 
     private WAMEventHandler() {
     }
 
-    @SubscribeEvent
-    public static void onLivingUpdate(LivingEvent.LivingUpdateEvent event) {
-        if (event == null || event.entityLiving == null || event.entityLiving.worldObj == null || event.entityLiving.worldObj.isRemote) {
+    /** Called from {@link EntityEnderTroll#onLivingUpdate()} on the server. */
+    public static void tickTroll(EntityEnderTroll troll) {
+        if ((troll.ticksExisted + troll.getEntityId()) % 20 != 0 || hasLiveMutualTarget(troll)) {
             return;
         }
-        if (!ModConfig.enableWitchesAndMoreModule || !ModConfig.enableEnderTrollMob) {
-            return;
-        }
-
-        EntityLivingBase livingBase = event.entityLiving;
-        if (!(livingBase instanceof EntityLiving)) {
-            return;
-        }
-        EntityLiving living = (EntityLiving) livingBase;
-        if (living.ticksExisted % 20 != 0) {
-            return;
-        }
-
-        if (living instanceof EntityEnderTroll) {
-            EntityEnderTroll troll = (EntityEnderTroll) living;
-            if (hasLiveMutualTarget(troll)) {
-                return;
-            }
-            EntityEnderman enderman = findNearest(EntityEnderman.class, troll, TROLL_TARGET_RANGE);
-            if (enderman != null) {
-                setMutualAggro(troll, enderman);
-            }
-            return;
-        }
-
-        if (living instanceof EntityEnderman) {
-            EntityEnderman enderman = (EntityEnderman) living;
-            if (hasLiveMutualTarget(enderman)) {
-                return;
-            }
-            EntityEnderTroll troll = findNearest(EntityEnderTroll.class, enderman, TROLL_TARGET_RANGE);
-            if (troll != null) {
-                setMutualAggro(troll, enderman);
-            }
+        EntityEnderman enderman = findNearest(EntityEnderman.class, troll, TROLL_TARGET_RANGE);
+        if (enderman != null) {
+            setMutualAggro(troll, enderman);
         }
     }
 
@@ -77,11 +46,6 @@ public final class WAMEventHandler {
                     && targetLiving.getAttackTarget() == living;
         }
         return false;
-    }
-
-    @EventBusSubscriber.Condition
-    public static boolean shouldRegister() {
-        return WAMContent.isEnabled() && ModConfig.enableEnderTrollMob;
     }
 
     private static void setMutualAggro(EntityEnderTroll troll, EntityEnderman enderman) {

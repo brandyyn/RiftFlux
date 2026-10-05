@@ -7,7 +7,6 @@ import com.voidsrift.riftflux.world.MoonPhaseHelper;
 import com.voidsrift.riftflux.chronos.ChronosDimensionSettings;
 import cpw.mods.fml.common.FMLLog;
 import net.minecraftforge.common.config.Configuration;
-import net.minecraftforge.common.config.ConfigCategory;
 import net.minecraftforge.common.config.Property;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -84,7 +83,7 @@ public class ModConfig {
             "riftflux.Nimatin|88|1|0||Extreme Hills,Extreme Hills Edge,Jungle,JungleHills",
             "riftflux.EnderRaptorChicken|150|1|1,0||Sky",
             "riftflux.MagmaRaptorChicken|150|1|-1",
-            "riftflux.Axolotl|330|1-3|0|swamp,river",
+            "riftflux.Axolotl|330|1-3|0|swamp,river,jungle",
             "riftflux.duck|660|3-4|0|river",
             "riftflux.quackling|440|1-2|0|swamp,river",
             "riftflux.soot_sprite|800|2-8|0|magical,spooky",
@@ -135,7 +134,8 @@ public class ModConfig {
             "riftflux.aquaticabyss.seahorse|4|1-3|||Deep Ocean",
             "riftflux.aquaticabyss.sailfish|1|1-5|||Deep Ocean",
             "riftflux.aquaticabyss.swordfish|1|1-4|||Deep Ocean",
-            "riftflux.morecreeps.zebra|7|2-4||SAVANNA,PLAINS|"
+            "riftflux.morecreeps.zebra|7|2-4||SAVANNA,PLAINS|",
+            "invasion:night_mobs|240|1-3"
     };
     private static final String[] DEFAULT_MOB_SPAWN_BLACKLIST = new String[]{
             "riftflux.Axolotl|||0|snowy",
@@ -318,6 +318,8 @@ public class ModConfig {
     public static boolean enableConfigHotReload;
     public static boolean replaceWindowIcon;
     public static String windowIconPath;
+    public static boolean disableEntityShadows;
+    public static boolean disableItemShadows;
     public static boolean armourersWorkshopDisableWardrobeDisplaySettingsTab;
     public static boolean disableVanillaHorizon;
     public static boolean keepMountWhenTeleporting;
@@ -375,6 +377,7 @@ public class ModConfig {
     public static boolean disableGeoStrataArcticSpiresFreezing;
     public static boolean disableDragonAPILogging;
     public static boolean disableDragonAPIUpdateChecks;
+    public static boolean fixBuildCraftNEIEmptyOreInputs;
     public static boolean playDragonAPIStartupJingle;
     public static boolean optimizeDragonAPIParticleRenderLoop;
     public static boolean restoreEntityPushingPlayer;
@@ -433,6 +436,8 @@ public class ModConfig {
     public static boolean changeArmorBarAmount;
 
     public static float protectionMultiplier;
+    public static float playerArmorCap;
+    public static float mobArmorCap;
 
     public static boolean enableChestLaunch;
     public static float chestLaunchHorizontal;
@@ -572,6 +577,8 @@ public class ModConfig {
     public static float postProcessColorGradeShadowProtection;
     public static float postProcessBloomStrengthPercent;
     public static float postProcessBloomThreshold;
+    public static boolean postProcessMistBloomHaloFix;
+    public static boolean disableEntityBloom;
     public static float postProcessBloomRadiusPixels;
     public static float postProcessBloomResolutionPercent;
     public static boolean enablePostProcessWorldBloomCache;
@@ -844,6 +851,8 @@ public class ModConfig {
     public static int initialMoonPhaseIndex;
     public static String[] hostileMobSpawnDisabledMoonPhases;
     public static boolean[] hostileMobSpawnDisabledMoonPhaseFlags;
+    /** True when any moon phase disables hostile spawning; lets spawn checks skip the moon phase rule entirely. */
+    public static boolean hasHostileMobSpawnDisabledMoonPhases;
     public static int hostileMobSpawnGracePeriodDays;
     public static int[] hostileMobSpawnGracePeriodDimensionWhitelist;
     public static int[] hostileMobSpawnGracePeriodDimensionBlacklist;
@@ -853,7 +862,22 @@ public class ModConfig {
     public static String[] mobSpawnWhitelist;
     public static String[] mobSpawnBlacklist;
     public static String[] mobSpawnWhitelistOnlyBiomes;
-    public static boolean useSpawnTypeForMobCap;
+    public static int mobCapMonster;
+    public static int mobCapCreature;
+    public static int mobCapAmbient;
+    public static int mobCapWaterCreature;
+    public static int mobSpawnIntervalMonster;
+    public static boolean mobSpawnHardCap;
+    public static boolean mobSpawnPerPlayerCap;
+    public static int mobSpawnMinPlayerDistance;
+    public static boolean mobSpawnPlayerDistanceInChunks;
+    public static int mobSpawnMinPlayerChunkDistance;
+    public static int mobSpawnPlayerGroupRange;
+    public static int mobSpawnerActivationCheckInterval;
+    public static int mobSpawnerMaxNearbyMobs;
+    public static int mobSpawnIntervalCreature;
+    public static int mobSpawnIntervalAmbient;
+    public static int mobSpawnIntervalWaterCreature;
     public static int mobSpawnerGlobalSpawnCap;
     public static String[] mobSpawnerSpawnCapWhitelist;
     public static boolean showMobSpawnerCapTextBackground;
@@ -1682,6 +1706,8 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
     public static float battlegearExplosiveArrowTntStrength;
     public static boolean battlegearNumberKeysSelectInventory;
     public static boolean battlegearShieldBashOnAttack;
+    public static float battlegearShieldFirstPersonLowering;
+    public static float battlegearAsgardShieldFirstPersonLowering;
     public static boolean battlegearRightClickOffhandAttack;
     public static int battlegearDualWieldAttackIFrames;
     public static boolean battlegearDisableQuiver;
@@ -1759,6 +1785,7 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
     public static String[] axolotlTameItems;
     public static boolean axolotlSplayedLoafLegs;
     public static boolean ferretSplayedLoafLegs;
+    public static boolean ferretNoFallDamage;
 
     // Ferrets module
     public static boolean enableFerretsModule;
@@ -2004,7 +2031,8 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
     public static boolean divineRpgDisableHaliteExtraArmorPieceRender;
     // TerraArts Goblin Tinkerer
     public static boolean terraArtsGoblinTinkererUndergroundSpawning;
-    public static int terraArtsGoblinTinkererCaveSpawnWeight;
+    public static int terraArtsGoblinTinkererDailySpawnChance;
+    public static boolean terraArtsGoblinTinkererStaysAfterTrade;
     public static int terraArtsGoblinTinkererCaveSpawnMinY;
     public static int terraArtsGoblinTinkererCaveSpawnMaxY;
 
@@ -2153,6 +2181,7 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
     public static int inventoryPetRosterTextX;
     public static int inventoryPetRosterTextY;
     public static boolean enableIsometricPhotoMode;
+    public static boolean disableMipmapping;
     public static boolean isometricPhotoModeEscapeExits;
     public static boolean isometricPhotoModeAllowZoomThroughBlocks;
     public static double isometricPhotoModeMaxZoomOut;
@@ -2226,6 +2255,7 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
     public static float petKnockdownParticleHeightOffset;
     public static boolean silenceKnockedDownPets;
     public static boolean enablePetKnockdownPickupAndThrow;
+    public static boolean petKnockdownCarryRequiresEmptyHand;
     public static boolean spinThrownKnockedDownPets;
     public static float thrownKnockedDownPetSpinSpeed;
     public static boolean enablePrimedTntPickupAndThrow;
@@ -2302,6 +2332,24 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
     public static boolean legacyBoatBuoyancy;
     public static float legacyBoatBuoyancyStrength;
     public static float boatsFallBreakDistance;
+    public static int experiencePercentage;
+    public static boolean experienceScalingEnabled;
+    public static String[] experienceSourcePercentages;
+    public static boolean restrictedMobDropsEnabled;
+    public static int itemLifespanExplosion;
+    public static int itemLifespanTnt;
+    public static int itemLifespanCreeper;
+    public static String armorWeightAppliesTo;
+    public static int droppedItemDetailDistance;
+    public static double blockHardnessMultiplier;
+    public static String[] restrictedMobDrops;
+    public static int itemLifespanGround;
+    public static int itemLifespanMobDeath;
+    public static int itemLifespanPlayerDeath;
+    public static int itemLifespanTossed;
+    public static int xpOrbLifespan;
+    public static double armorSpeedPenaltyPerPoint;
+    public static boolean lessObviousSilverfish;
 
     // Hanging ladders (place ladders downward by right-clicking an existing ladder with a ladder item)
     public static boolean enableHangingLadders;
@@ -2677,6 +2725,10 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
     public static boolean lowTpsBlockBreaking;
     public static boolean lowTpsMobAgeTimers;
     public static boolean lowTpsItemPickupTimers;
+    public static boolean optimizeMobEquipmentChecks;
+    public static boolean optimizeMobDespawning;
+    public static int mobDespawnCheckInterval = 1;
+    public static int mobEquipmentCheckInterval;
     public static boolean lowTpsItemUseTimers;
     public static boolean lowTpsSleepTimers;
     public static boolean lowTpsPortalTimers;
@@ -2731,53 +2783,7 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
             return;
         }
         config = new RiftFluxConfiguration(file);
-        migrateIntegratedModuleConfigCategories();
         syncConfig();
-    }
-
-    private static void migrateIntegratedModuleConfigCategories() {
-        migrateIntegratedModuleConfigCategories("gokistats.");
-        migrateIntegratedModuleConfigCategories("morebows.");
-    }
-
-    private static void migrateIntegratedModuleConfigCategories(String oldPrefix) {
-        if (config == null) {
-            return;
-        }
-
-        List<String> categories = new ArrayList<String>(config.getCategoryNames());
-        for (String oldName : categories) {
-            if (!oldName.startsWith(oldPrefix)) {
-                continue;
-            }
-
-            String newName = oldName.substring(oldPrefix.length());
-            if (newName.isEmpty()) {
-                continue;
-            }
-
-            ConfigCategory oldCategory = config.getCategory(oldName);
-            ConfigCategory newCategory = config.getCategory(newName);
-            if ((newCategory.getComment() == null || newCategory.getComment().isEmpty())
-                    && oldCategory.getComment() != null) {
-                newCategory.setComment(oldCategory.getComment());
-            }
-
-            List<Property> properties = new ArrayList<Property>(oldCategory.getValues().values());
-            for (Property property : properties) {
-                if (newCategory.containsKey(property.getName())) {
-                    FMLLog.warning("[RiftFlux] Kept %s.%s because %s already defines that config key.",
-                            oldName, property.getName(), newName);
-                    continue;
-                }
-                newCategory.put(property.getName(), property);
-                oldCategory.remove(property.getName());
-            }
-
-            if (oldCategory.isEmpty()) {
-                config.removeCategory(oldCategory);
-            }
-        }
     }
 
     public static boolean reload() {
@@ -2969,7 +2975,7 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 3,
                 1,
                 1200,
-                "Server ticks between route checks and held-item acquisition checks. 1 checks every tick; 3 checks every 0.15 seconds. Higher values reduce overhead but increase response delay; crossings are detected when consecutive sampled positions straddle the trigger height."
+                "Server ticks between route checks and held-item acquisition checks. 1 checks every tick; 3 checks every 0.15 seconds. Vertical travel direction uses the player's change in height between checks. UP remains eligible at any height at or above its trigger while rising; DOWN remains eligible at any height at or below its trigger while falling. Higher values reduce overhead but increase response delay and can miss movement that reverses between checks."
         );
         dimensionTransitionSafeSearchRadius = config.getInt(
                 "SafeSearchRadius",
@@ -3053,6 +3059,8 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
         com.voidsrift.riftflux.aquaticabyss.AquaticAbyssConfig.sync(config);
         com.voidsrift.riftflux.mobsizes.MobSizesConfig.sync(config);
         com.voidsrift.riftflux.waterbreath.WaterBreathConfig.sync(config);
+        com.voidsrift.riftflux.waterbreath.SuffocationConfig.sync(config);
+        com.voidsrift.riftflux.enemies.EnemyScalingConfig.sync(config);
         com.voidsrift.riftflux.pigs.PigsConfig.sync(config);
         syncDimensionTransitionConfig();
         DimensionTransitionConfig.rebuild();
@@ -3063,11 +3071,29 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 false,
                 "If true, RiftFlux watches riftflux.cfg and reloads changed values during play. Off by default to avoid filesystem polling and config parsing overhead. Feature-specific hot-swap settings can still enable their own watcher."
         );
+        disableMipmapping = config.getBoolean(
+                "DisableMipmapping",
+                DISPLAY_CATEGORY,
+                true,
+                "Disable texture mipmap generation, extra-level allocation/uploads and atlas mipmap processing. Hides the mipmap control in vanilla and Angelica video settings. Base textures and animations remain enabled; distant textures may shimmer. Requires restart."
+        );
         replaceWindowIcon = config.getBoolean(
                 "ReplaceWindowIcon",
                 DISPLAY_CATEGORY,
                 true,
                 "Replace Minecraft's window icon before the native window is created. RiftFlux also takes priority over ITLT icon changes when enabled. Requires restart."
+        );
+        disableEntityShadows = config.getBoolean(
+                "DisableEntityShadows",
+                DISPLAY_CATEGORY,
+                true,
+                "If true, disables ground shadows for players, mobs, and other non-item entities. Dropped items use DisableItemShadows."
+        );
+        disableItemShadows = config.getBoolean(
+                "DisableItemShadows",
+                DISPLAY_CATEGORY,
+                true,
+                "If true, disables ground shadows for dropped item entities, independently of DisableEntityShadows."
         );
         windowIconPath = config.getString(
                 "WindowIconPath",
@@ -4102,6 +4128,13 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 "If true, suppresses DragonAPI's logging sinks and logger entry points with the ASM core transformer. This also silences Reika mod logging routed through DragonAPI's shared logger classes. Requires restart."
         );
 
+        fixBuildCraftNEIEmptyOreInputs = config.getBoolean(
+                "FixBuildCraftNEIEmptyOreInputs",
+                "general",
+                true,
+                "If true, BuildCraft Compat's NEI recipe handlers skip recipes with an ore dictionary input that has no items, instead of crashing NEI usage lookups. Requires restart."
+        );
+
         disableDragonAPIUpdateChecks = config.getBoolean(
                 "DisableDragonAPIUpdateChecks",
                 "dragonapi",
@@ -4434,6 +4467,12 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 "Enable mixin that changes armor bar displayed amount, may affect other things");
 
         protectionMultiplier = config.getFloat("protectionMultiplier","combat",0.5F,0.0F,1F,"Scales armor's protection(1.0 is unchanged armor)");
+
+        playerArmorCap = config.getFloat("PlayerArmorCap", "combat", 0.8F, 0.0F, 1.0F,
+                "Most damage a player's armor can block, as a fraction (0.8 = 80%), applied after protectionMultiplier when EnableArmorMixin is on. With ChangeArmorBarAmount on, the armor bar never shows more than this.");
+
+        mobArmorCap = config.getFloat("MobArmorCap", "combat", 0.8F, 0.0F, 1.0F,
+                "Most damage a mob's armor can block, as a fraction (0.8 = 80%, vanilla's 20 armor points), applied after the enemy DefenseMultiplier. Covers worn and innate armor of every mob.");
 
         enableChestLaunch = config.getBoolean("EnableChestLaunch","chest launching", true,
                 "Launch entities standing on top when a chest opens.");
@@ -5047,6 +5086,18 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 0.0F,
                 1.0F,
                 "Brightness threshold where bloom starts. Lower values bloom more of the scene; higher values restrict bloom to brighter pixels."
+        );
+        postProcessMistBloomHaloFix = config.getBoolean(
+                "PostProcessMistBloomHaloFix",
+                POST_PROCESSING_CATEGORY,
+                false,
+                "If true, bloom during active mist uses brightness above the mist colour to prevent white halos around ordinary lit surfaces and mobs. Bloom remains enabled for lights brighter than the mist. If false, restores the previous mist bloom calculation, which can produce daytime halos. Does not change bloom outside mist or other post-processing effects."
+        );
+        disableEntityBloom = config.getBoolean(
+                "DisableEntityBloom",
+                POST_PROCESSING_CATEGORY,
+                true,
+                "If true, excludes visible depth-writing entity surfaces (including mobs, players, and dropped items) from normal world bloom in all weather. Terrain, sky bloom, colour grading, and dedicated depthless glow sprites such as LegendGear stars remain unchanged. If false, entity surfaces can produce bloom normally."
         );
         postProcessBloomRadiusPixels = config.getFloat(
                 "PostProcessBloomRadiusPixels",
@@ -7425,6 +7476,10 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
         ));
         hostileMobSpawnDisabledMoonPhaseFlags =
                 MoonPhaseHelper.parsePhaseFlags(hostileMobSpawnDisabledMoonPhases);
+        hasHostileMobSpawnDisabledMoonPhases = false;
+        for (boolean disabled : hostileMobSpawnDisabledMoonPhaseFlags) {
+            hasHostileMobSpawnDisabledMoonPhases |= disabled;
+        }
         config.getCategory(MOB_SPAWNING_CATEGORY)
                 .get("HostileMobSpawnDisabledMoonPhases")
                 .set(hostileMobSpawnDisabledMoonPhases);
@@ -7485,17 +7540,24 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 MOB_SPAWNING_CATEGORY,
                 DEFAULT_MOB_SPAWN_WHITELIST,
                 "Natural mob spawn whitelist. RiftFlux mobs only spawn naturally when listed here; vanilla/other mod mobs listed here have their natural biome spawn entries overwritten per mob.\n"
-                        + "Format: mobname|spawnweight|min-max group size|dimension ids|biome types|biome names or ids|events|spawn ticks|min Y|max Y|despawn after event\n"
+                        + "Format: mobname|spawnweight|min-max group size|dimension ids|biome types|biome names or ids|events|spawn ticks|min Y|max Y|despawn after event|weather|star colours|moon phases\n"
+                        + "Rows add mobs to the natural spawn pool alongside each biome's own mobs; they do not remove other mobs (only WhitelistOnlyBiomes does that).\n"
+                        + "The special mob name invasion:night_mobs adds Invasion's natural night mobs (requires Invasion night-spawns-enabled).\n"
                         + "Spawn weight is relative to other entries in the same biome and creature type: higher = more common, lower = rarer. A whitelist entry with weight 0 is ignored.\n"
                         + "A biome name/id may override the entry weight with biome(weight), for example Jungle(60), Desert(40), Taiga(500). Higher per-biome weight = more common in that biome.\n"
                         + "Leave dimension ids empty for every dimension. Leave biome types and biome names/ids empty for every biome in the matched dimensions.\n"
                         + "Separate dimensions, biome types, or biome names/ids with commas. Biome types are Forge BiomeDictionary tags such as forest, magic, dry, river, swamp. The aliases ice and icy map to the snowy tag.\n"
                         + "Biome names/ids accept exact biome display names, numeric ids, id:123, name:Biome Name, or the special token wheatfield. Names are resolved to numeric biome ids once at startup; spawn checks do not perform string matching.\n"
                         + "Use the Forge 1.7.10 entity id for RiftFlux mobs, for example riftflux.BlackWidow or riftflux.quackling, to avoid matching another mod's entity with the same simple name. riftflux: still resolves as an alias.\n"
-                        + "Optional events (OR, comma separated): mist, day_mist, night_mist, fog, day_fog, night_fog, weather_fog, sun, moon, clear. Empty = any event.\n"
+                        + "Optional events: mist, day_mist, night_mist, fog, day_fog, night_fog, weather_fog, star_shower, sun (any sun event), moon (any moon event), clear (no event active), "
+                        + "or any name from CelestialSunEventNames / CelestialMoonEventNames such as sunspiked or moonphases. "
+                        + "Commas separate alternatives (any one may match); + requires several at once, for example mist+sunspiked. Empty = any event.\n"
+                        + "Optional weather (comma separated, any may match): clear, rain, thunder. rain means rain without thunder; thunder means a thunderstorm. Empty = any weather.\n"
+                        + "Optional star colours (comma separated): colours from CelestialStarColorWeights as names, RRGGBB, or 0xRRGGBB; matches at night while the stars show that colour. Empty = any.\n"
+                        + "Optional moon phases (comma separated): full_moon, waning_gibbous, last_quarter, waning_crescent, new_moon, waxing_crescent, first_quarter, waxing_gibbous, or 0-7. Empty = any.\n"
                         + "Optional spawn ticks: start:end (start inclusive, end exclusive), night (13000:23000), or all (whole day). Wraps at midnight; equal ticks means no spawning. Empty = no per-mob time limit. Explicit time windows replace the global surface hostile time/daylight restriction; grace period, moon restrictions and block light rules still apply.\n"
                         + "Optional min/max Y are inclusive, 0..255. Empty defaults to 0/255. All fields in one row must match; separate rows are alternatives.\n"
-                        + "Optional despawn after event is true/false. Event rules default to true, so naturally spawned mobs are removed when the matching event ends; tamed mobs are kept. Use false to keep an event-spawned mob permanently.\n"
+                        + "Optional despawn after event is true/false. Rows with events, weather, star colours, or moon phases default to true, so naturally spawned mobs are removed once those conditions end (checked once per second); tamed mobs are kept. Use false to keep an event-spawned mob permanently.\n"
                         + "Structure and manual mob spawning are not configured here."
         );
         mobSpawnWhitelist = sanitizeMobSpawnRules(mobSpawnWhitelist);
@@ -7522,16 +7584,69 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
         mobSpawnWhitelistOnlyBiomes = sanitizeBiomeNameIdList(mobSpawnWhitelistOnlyBiomes);
         config.getCategory(MOB_SPAWNING_CATEGORY).get("WhitelistOnlyBiomes").set(mobSpawnWhitelistOnlyBiomes);
 
-        useSpawnTypeForMobCap = config.getBoolean(
-                "UseSpawnTypeForMobCap",
-                MOB_SPAWNING_CATEGORY,
-                true,
-                "If true, RiftFlux determines each modded mob's creature type from the biome spawn registry instead of class inheritance when mob caps are checked. "
-                        + "This fixes mobs such as aquatic creatures counting toward the wrong cap. "
-                        + "RiftFlux prewarms the lookup once at load-complete from the final spawn registry, then uses a cached class lookup during play. "
-                        + "Requires restart."
-        );
+        mobCapMonster = config.getInt("MobCapMonster", MOB_SPAWNING_CATEGORY, 70, 0, 10000,
+                "Natural spawn cap for the monster creature type (vanilla default 70). Requires restart.");
+        mobCapCreature = config.getInt("MobCapCreature", MOB_SPAWNING_CATEGORY, 10, 0, 10000,
+                "Natural spawn cap for the creature (passive animal) type (vanilla default 10). Requires restart.");
+        mobCapAmbient = config.getInt("MobCapAmbient", MOB_SPAWNING_CATEGORY, 15, 0, 10000,
+                "Natural spawn cap for the ambient type, such as bats (vanilla default 15). Requires restart.");
+        mobCapWaterCreature = config.getInt("MobCapWaterCreature", MOB_SPAWNING_CATEGORY, 5, 0, 10000,
+                "Natural spawn cap for the water creature type, such as squid (vanilla default 5). Requires restart.");
+        mobSpawnIntervalMonster = config.getInt("MobSpawnIntervalMonster", MOB_SPAWNING_CATEGORY, 200, 1, 72000,
+                "Length in ticks of one monster spawn cycle (20 ticks = 1 second; vanilla runs a full pass every tick). "
+                        + "Each cycle counts mobs once and then visits every chunk near players once, a few chunks per tick spread evenly over the cycle, "
+                        + "so spawning is a steady trickle with no lag spikes. Longer cycles do less work but refill emptied areas (mainly caves) more slowly. "
+                        + "Cycles of different types and dimensions start on different ticks. The same applies to the other MobSpawnInterval options. Requires restart.");
+        mobSpawnMinPlayerDistance = config.getInt("MobSpawnMinPlayerDistance", MOB_SPAWNING_CATEGORY, 24, 0, 128,
+                "Used when MobSpawnPlayerDistanceInChunks is false. Chunks within this many blocks of a player (horizontally) are skipped for natural spawning, so mobs appear away from players and walk in. "
+                        + "Checked once per chunk instead of on every spawn attempt (vanilla checks each attempt against 24 blocks); a mob can still land up to "
+                        + "about 20 blocks closer than this, because spawn attempts wander from their chunk, but never right on top of a player. "
+                        + "Raise it to keep spawns farther away; 0 disables the rule. Requires restart.");
+        mobSpawnPlayerDistanceInChunks = config.getBoolean("MobSpawnPlayerDistanceInChunks", MOB_SPAWNING_CATEGORY, true,
+                "If true, natural spawning skips chunks within MobSpawnMinPlayerChunkDistance chunks of a player's chunk instead of using "
+                        + "MobSpawnMinPlayerDistance in blocks. Cheapest option: blocked chunks are marked only when a player changes chunk, and each "
+                        + "spawn chunk is then one lookup. The gap from the player depends on where they stand in their chunk. Requires restart.");
+        mobSpawnMinPlayerChunkDistance = config.getInt("MobSpawnMinPlayerChunkDistance", MOB_SPAWNING_CATEGORY, 1, -1, 8,
+                "Used when MobSpawnPlayerDistanceInChunks is true. Chunks within this many chunks of a player's chunk get no natural spawns: "
+                        + "1 = the player's chunk and the 8 around it (mobs start roughly 16-32 blocks away, similar to vanilla's 24), "
+                        + "0 = only the player's own chunk, -1 = no gap. Requires restart.");
+        mobSpawnPlayerGroupRange = config.getInt("MobSpawnPlayerGroupRange", MOB_SPAWNING_CATEGORY, 3, 0, 8,
+                "With MobSpawnPerPlayerCap, players within this many chunks of each other share one mob cap, since their 17x17-chunk spawn areas "
+                        + "mostly overlap. Grouped players cost the same as one player during spawning. 0 = only players in the same chunk share. Requires restart.");
+        mobSpawnHardCap = config.getBoolean("MobSpawnHardCap", MOB_SPAWNING_CATEGORY, true,
+                "If true, a natural spawn pass stops once it has spawned enough mobs to reach that type's mob cap. "
+                        + "Vanilla checks the cap only before the pass, so one pass can overshoot it many times over, especially water mobs in oceans. Requires restart.");
+        mobSpawnPerPlayerCap = config.getBoolean("MobSpawnPerPlayerCap", MOB_SPAWNING_CATEGORY, true,
+                "If true, each player gets their own mob cap, counting only mobs within 8 chunks of them, and a chunk can only spawn mobs "
+                        + "while a player in range of it is under their cap. The per-player cap matches a lone vanilla player (MobCap x 289 / 256). "
+                        + "If false, vanilla's shared world cap is used, scaled by all chunks near any player, so mobs gathered around one player block spawning for others. Requires restart.");
+        mobSpawnIntervalCreature = config.getInt("MobSpawnIntervalCreature", MOB_SPAWNING_CATEGORY, 400, 1, 72000,
+                "Length in ticks of one creature (passive animal) spawn cycle (20 ticks = 1 second; vanilla runs a pass every 400 ticks). Requires restart.");
+        mobSpawnIntervalAmbient = config.getInt("MobSpawnIntervalAmbient", MOB_SPAWNING_CATEGORY, 200, 1, 72000,
+                "Length in ticks of one ambient (bats and similar) spawn cycle (20 ticks = 1 second; vanilla runs a pass every tick). Requires restart.");
+        mobSpawnIntervalWaterCreature = config.getInt("MobSpawnIntervalWaterCreature", MOB_SPAWNING_CATEGORY, 60, 1, 72000,
+                "Length in ticks of one water creature (squid, fish) spawn cycle (20 ticks = 1 second; vanilla runs a pass every tick). "
+                        + "Kept shorter so water near a moving boat still fills in. Requires restart.");
 
+        mobSpawnerActivationCheckInterval = config.getInt(
+                "ActivationCheckInterval",
+                MOB_SPAWNER_CATEGORY,
+                20,
+                1,
+                200,
+                "Ticks between each mob spawner's check for a player within its activation range (vanilla checks every tick on client and server, "
+                        + "looping over every player). Spawners wake up or go idle up to this many ticks later. Checks are staggered between spawners. "
+                        + "1 = vanilla. Requires restart."
+        );
+        mobSpawnerMaxNearbyMobs = config.getInt(
+                "MaxNearbyMobs",
+                MOB_SPAWNER_CATEGORY,
+                -1,
+                -1,
+                1000,
+                "Overrides how many of a spawner's mob may be near it before it stops spawning (vanilla 6, stored per spawner). "
+                        + "-1 = use each spawner's own value; 0 = no limit, which also skips the nearby mob search entirely. Requires restart."
+        );
         mobSpawnerGlobalSpawnCap = config.getInt(
                 "GlobalSpawnCap",
                 MOB_SPAWNER_CATEGORY,
@@ -8749,7 +8864,7 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 "legacyEmeraldShardsAllowed",
                 "legendgear",
                 true,
-                "If true, legacy emerald shard drops and Mystic Shrub shard rewards remain active."
+                "If true, legacy emerald shards stay obtainable (Mystic Shrub rewards; mob drops also need allowEmeraldDrops)."
         );
 
         legendGearLegacyHeartsAllowed = config.getBoolean(
@@ -9099,7 +9214,7 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 "allowEmeraldDrops",
                 "legendgear",
                 false,
-                "Allow emerald shard drops from mobs and grass."
+                "Allow emerald shard drops from mobs and grass, for both the newer and the legacy Legend Gear content."
         );
 
         legendGearAllowHeartDrops = config.getBoolean(
@@ -11857,7 +11972,6 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                         "gem_shield=1",
                         "gem_cape=1",
                         "gem_gauntlet=1",
-                        "charm=1",
                         "gem_charm=1"
                 },
                         "Custom Baubles Expanded slot types Rift Flux should register. Format: slot_type=count.\n" +
@@ -11998,6 +12112,14 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 "While Battlegear mode is active, number keys 1-9 select the matching normal hotbar slot instead of a Battlegear weapon slot. "
                         + "In inventory screens, hovered Battlegear slots also swap with the matching normal hotbar slot. "
                         + "Set false to restore Battlegear's native number-key weapon-slot selection."
+        );
+        battlegearShieldFirstPersonLowering = config.getFloat(
+                "ShieldFirstPersonLowering", "battlegear", 0.45F, -1.0F, 1.0F,
+                "Client-side first-person shield vertical offset. Positive values lower the shield; negative values raise it. 0 restores Battlegear's original height."
+        );
+        battlegearAsgardShieldFirstPersonLowering = config.getFloat(
+                "AsgardShieldFirstPersonLowering", "battlegear", 0.45F, -1.0F, 1.0F,
+                "Client-side first-person Asgard shield vertical offset in Battlegear mode. Positive values lower the shield; negative values raise it. 0 restores the original height. Independent of ShieldFirstPersonLowering."
         );
         battlegearShieldBashOnAttack = config.getBoolean(
                 "ShieldBashOnAttack",
@@ -12482,7 +12604,7 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 "EventRules",
                 "fishing",
                 DEFAULT_FISHING_EVENT_RULES,
-                "Event rules use event|loot multiplier|maximum shadows. Use -1 for the base SpotCount. A multiplier of 2.0 gives two reward rolls per catch; 3.0 gives three. A positive maximum replaces SpotCount for that event. Supported conditions: normal, day, night, rain, thunder, weather, fog, mist, day_fog, night_fog, day_mist, night_mist, sun_event, and moon_event. Conditions can stack: matching multipliers multiply together, while the highest matching shadow maximum wins. Target a specific sun/moon texture with sun_event|namespace:path|multiplier|max shadows or moon_event|namespace:path|multiplier|max shadows. The path must exactly match the corresponding celestial texture list. Example: sun_event|riftflux:textures/environment/sun_event.png|2.0|16."
+                "Event rules use event|loot multiplier|maximum shadows. Use -1 for the base SpotCount. A multiplier of 2.0 gives two reward rolls per catch; 3.0 gives three. A positive maximum replaces SpotCount for that event. Supported conditions: normal, day, night, rain (rain without thunder), thunder (thunderstorms), weather (rain or thunder), fog, mist, day_fog, night_fog, day_mist, night_mist, sun_event, and moon_event. Conditions can stack: matching multipliers multiply together, while the highest matching shadow maximum wins. Target a specific sun/moon event with sun_event|namespace:path|multiplier|max shadows or moon_event|namespace:path|multiplier|max shadows; the path must exactly match the corresponding celestial texture list. An event name from CelestialSunEventNames/CelestialMoonEventNames also works in place of the path, for example sun_event:sunspiked|2.0|16. Example: sun_event|riftflux:textures/environment/sun_event.png|2.0|16."
         );
 
         enableAxolotlModule = config.getBoolean(
@@ -12543,6 +12665,13 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 FERRETS_CATEGORY,
                 true,
                 "A sitting ferret lays its legs flat, splayed out on the diagonals like a loafing pig (front legs forward and out, back legs backward and out). Off: legs tucked under the body."
+        );
+
+        ferretNoFallDamage = config.getBoolean(
+                "NoFallDamage",
+                FERRETS_CATEGORY,
+                true,
+                "If true, ferrets never take fall damage."
         );
 
         enableDucklingModule = config.getBoolean(
@@ -12795,18 +12924,28 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 "terraarts",
                 "GoblinTinkererUndergroundSpawning",
                 true,
-                "If true, TerraArts' Goblin Tinkerer is removed from normal village spawning and can spawn rarely in underground Overworld caves instead. Requires restart."
+                "If true, once per Minecraft day per player, during daytime, TerraArts' Goblin Tinkerer may visit: he is placed in a cave in a random "
+                        + "loaded chunk within that player's view distance (see GoblinTinkererDailySpawnChance) and leaves at sunset unless traded with (GoblinTinkererStaysAfterTrade). "
+                        + "He is not added to any natural spawn list. Tinkerers from village generation are turned back into regular villagers either way. Requires restart."
         );
         goblinTinkererUndergroundSpawning.setRequiresMcRestart(true);
         terraArtsGoblinTinkererUndergroundSpawning = goblinTinkererUndergroundSpawning.getBoolean(true);
 
-        terraArtsGoblinTinkererCaveSpawnWeight = config.getInt(
-                "GoblinTinkererCaveSpawnWeight",
+        terraArtsGoblinTinkererDailySpawnChance = config.getInt(
+                "GoblinTinkererDailySpawnChance",
                 "terraarts",
-                1,
-                1,
+                66,
+                0,
                 100,
-                "Natural cave-spawn weight for the Workshop Tinkerer when underground spawning is enabled."
+                "Percent chance each Minecraft day, per player, that a Goblin Tinkerer visits a cave in a loaded chunk around them (within the server view distance). "
+                        + "Checked every two minutes during daytime only; if no cave spot is found it tries again on the next check, and once that player's visit is settled for the day they are not checked again until the next day."
+        );
+
+        terraArtsGoblinTinkererStaysAfterTrade = config.getBoolean(
+                "GoblinTinkererStaysAfterTrade",
+                "terraarts",
+                true,
+                "If true, a visiting Goblin Tinkerer that has been traded with at least once stays permanently instead of leaving at sunset."
         );
 
         terraArtsGoblinTinkererCaveSpawnMinY = config.getInt(
@@ -12815,7 +12954,7 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 5,
                 1,
                 255,
-                "Lowest Y level at which the Workshop Tinkerer may spawn underground."
+                "Lowest Y level at which the daily Goblin Tinkerer is placed underground."
         );
 
         terraArtsGoblinTinkererCaveSpawnMaxY = config.getInt(
@@ -12824,7 +12963,7 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 48,
                 1,
                 255,
-                "Highest Y level at which the Workshop Tinkerer may spawn underground."
+                "Highest Y level at which the daily Goblin Tinkerer is placed underground."
         );
 
         zyinQuickDepositEnabled = config.getBoolean(
@@ -13180,16 +13319,23 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
         );
 
         enableDroppedItemRenderTweaks = config.get("client", "EnableDroppedItemRenderTweaks", true,
-                        "If true, applies RiftFlux dropped-item render tweaks, including the nearest-item limiter and extra render-distance override.")
+                        "Client only. If true, enables the dropped item render limiter (droppedItemLimit and droppedItemMaxRenderDistance). "
+                                + "Replaces Angelica's dropped item limiter: while this is true, Angelica's limiter code is removed at startup, and Angelica's "
+                                + "Dynamic Item Render Distance video option becomes the in-game on/off switch for this one (off disables the feature entirely). "
+                                + "Angelica's config file is not changed. Same per-item cost as Angelica's, but its distance bands cover the whole render distance "
+                                + "instead of stopping at 32 blocks, and droppedItemMaxRenderDistance can also extend item render distance. "
+                                + "Set false to use Angelica's own limiter instead. Requires restart.")
                 .getBoolean(true);
 
         droppedItemLimit = config.get("client", "droppedItemLimit", 512,
-                        "Maximum number of dropped items to render per frame. Use 2048 for 'unlimited'.")
+                        "Client only. Maximum number of dropped items rendered per frame; the nearest ones are kept and farther ones are hidden. "
+                                + "Only items on screen count. 2048 = unlimited.")
                 .getInt(512);
 
         droppedItemMaxRenderDistance = config.get("client", "droppedItemMaxRenderDistance", 64,
-                        "Maximum render distance for dropped items (in blocks). " +
-                                "Set to 0 or negative to disable this extra cutoff.")
+                        "Client only. Render distance for dropped items, in blocks. Items farther away are never rendered, and items vanilla would skip "
+                                + "as too far (for example after another mod lowers entity render distance) are still rendered within this distance when on screen. "
+                                + "0 or negative = vanilla's distance.")
                 .getInt(64);
 
         woolRequireShears = config.get("general", "woolRequireShears", true,
@@ -13419,10 +13565,12 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
         strictMobSpawnsZeroBlockLight = config.getBoolean(
                 "StrictMobSpawnsZeroBlockLight",
                 "general",
-                false,
-                "If true, natural hostile mobs (EntityMob and IMob) may only spawn when raw BLOCK light level is 0.\n"
-                        + "Sky light is not part of this extra darkness threshold; normal mob-specific sky/day checks still run, so unlit surface spawning remains possible at night.\n"
-                        + "Torches and other block light fully prevent natural spawns. Spawn eggs, mob spawners, structures, commands, and scripted boss/minion spawns are not affected."
+                true,
+                "If true, natural hostile mobs (EntityMob and IMob, including modded ones) may only spawn where BLOCK light is 0, like modern Minecraft (1.18+), "
+                        + "so a single torch keeps an area safe instead of only reducing spawns.\n"
+                        + "Sky light is not part of this rule; the normal darkness check still runs on top, so unlit surface spawning at night is unaffected.\n"
+                        + "Checked before a mob is built, so lit areas also cost less during spawning. Spawn eggs, mob spawners, structures, commands, "
+                        + "and scripted boss/minion spawns are not affected."
         );
 
         wrongUseSingleDurability = config.getBoolean(
@@ -13501,7 +13649,7 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
         petDefaultWanderRadius = config.getInt(
                 "petDefaultWanderRadius",
                 "pets",
-                16,
+                24,
                 1,
                 64,
                 "Default home/following radius for newly registered pets. Each pet can override this in the Pet Roster."
@@ -13633,7 +13781,13 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 "enablePetKnockdownPickupAndThrow",
                 "pets",
                 true,
-                "If true, empty-hand right-click picks up a knocked-down mob and another right-click throws it."
+                "If true, right-click picks up a knocked-down mob and another right-click throws it."
+        );
+        petKnockdownCarryRequiresEmptyHand = config.getBoolean(
+                "petKnockdownCarryRequiresEmptyHand",
+                "pets",
+                true,
+                "If true, picking up and throwing knocked-down mobs needs an empty hand. If false, any held item works."
         );
 
         spinThrownKnockedDownPets = config.getBoolean(
@@ -14183,6 +14337,164 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 0.0F,
                 Float.MAX_VALUE,
                 "Fall distance (in blocks, roughly) at which boats break when landing on a solid block. Set to 0 to disable fall-breaking."
+        );
+
+        // --- Survival progression tweaks ---
+        experienceScalingEnabled = config.getBoolean(
+                "experienceScalingEnabled",
+                "tweaks",
+                true,
+                "Master toggle for experience scaling. If false, experiencePercentage and experienceSourcePercentages are ignored and all experience is vanilla. Requires restart."
+        );
+        experiencePercentage = config.getInt(
+                "experiencePercentage",
+                "tweaks",
+                15,
+                0,
+                10000,
+                "Global percentage of experience points players gain from every source, applied when the points are added to the player. "
+                        + "Fractions carry over between pickups, so small orbs still add up exactly instead of rounding to nothing. "
+                        + "Stacks with the per-source percentages in experienceSourcePercentages. Levels spent on enchanting or anvils are unaffected. 100 = vanilla. Requires restart."
+        );
+        experienceSourcePercentages = config.getStringList(
+                "experienceSourcePercentages",
+                "tweaks",
+                new String[]{
+                        "mobs|100",
+                        "players|100",
+                        "blocks|100",
+                        "smelting|100",
+                        "fishing|100",
+                        "breeding|100",
+                        "trading|100",
+                        "bottles|100",
+                        "other|100"
+                },
+                "Extra percentage per experience source, applied on top of experiencePercentage. Format: source|percent. 100 = no extra change, 0 = that source gives no experience.\n"
+                        + "Sources: mobs (mob kills), players (player deaths), blocks (ores, spawners, and modded blocks that drop experience), smelting (furnace output), "
+                        + "fishing, breeding, trading (villagers), bottles (bottles o' enchanting), other (orbs from any other source, and mods or commands that grant points directly). "
+                        + "Unlisted sources use 100. Requires restart."
+        );
+        blockHardnessMultiplier = config.getFloat(
+                "blockHardnessMultiplier",
+                "tweaks",
+                1.0F,
+                0.01F,
+                100.0F,
+                "Multiplier on how long every block takes to mine by hand or tool. 2 = twice as long. Applied after other mining speed changes, so it stacks with them. "
+                        + "Blocks that break instantly stay instant. 1 = vanilla."
+        );
+        restrictedMobDropsEnabled = config.getBoolean(
+                "restrictedMobDropsEnabled",
+                "tweaks",
+                true,
+                "Toggle for restrictedMobDrops. If false, mob drops are never filtered. Requires restart."
+        );
+        restrictedMobDrops = config.getStringList(
+                "restrictedMobDrops",
+                "tweaks",
+                new String[0],
+                "Items removed from mob death drops when restrictedMobDropsEnabled is true; players' drops are never touched. Format: modid:item, modid:item@meta, or ore:name. "
+                        + "Covers drops from vanilla and modded mobs, including mobs that spawn their drops directly into the world during death. Requires restart."
+        );
+        itemLifespanGround = config.getInt(
+                "itemLifespanGround",
+                "tweaks",
+                6000,
+                1,
+                Integer.MAX_VALUE,
+                "Lifespan in ticks of dropped items (20 ticks = 1 second), such as mined blocks and container contents. "
+                        + "Items whose mod sets its own lifespan keep theirs. Set once when the item is created, so it costs nothing per tick. 6000 = vanilla (5 minutes). Requires restart."
+        );
+        itemLifespanMobDeath = config.getInt(
+                "itemLifespanMobDeath",
+                "tweaks",
+                6000,
+                1,
+                Integer.MAX_VALUE,
+                "Lifespan in ticks of items dropped when a mob dies. 6000 = vanilla."
+        );
+        itemLifespanPlayerDeath = config.getInt(
+                "itemLifespanPlayerDeath",
+                "tweaks",
+                6000,
+                1,
+                Integer.MAX_VALUE,
+                "Lifespan in ticks of items dropped when a player dies. 6000 = vanilla."
+        );
+        itemLifespanTossed = config.getInt(
+                "itemLifespanTossed",
+                "tweaks",
+                6000,
+                1,
+                Integer.MAX_VALUE,
+                "Lifespan in ticks of items a player throws out. 6000 = vanilla."
+        );
+        itemLifespanExplosion = config.getInt(
+                "itemLifespanExplosion",
+                "tweaks",
+                6000,
+                1,
+                Integer.MAX_VALUE,
+                "Lifespan in ticks of block drops created by explosions other than TNT and creepers (beds in the Nether, ghast fireballs, withers, modded explosions). "
+                        + "A short value clears blast debris sooner, reducing item entities. Set once per drop, no per-tick cost. 6000 = vanilla. Requires restart."
+        );
+        itemLifespanTnt = config.getInt(
+                "itemLifespanTnt",
+                "tweaks",
+                6000,
+                1,
+                Integer.MAX_VALUE,
+                "Lifespan in ticks of block drops created by TNT, including modded TNT that extends vanilla primed TNT. 6000 = vanilla. Requires restart."
+        );
+        itemLifespanCreeper = config.getInt(
+                "itemLifespanCreeper",
+                "tweaks",
+                6000,
+                1,
+                Integer.MAX_VALUE,
+                "Lifespan in ticks of block drops created by creeper explosions, including modded creepers that extend the vanilla creeper. 6000 = vanilla. Requires restart."
+        );
+        xpOrbLifespan = config.getInt(
+                "xpOrbLifespan",
+                "tweaks",
+                3000,
+                1,
+                38000,
+                "Lifespan in ticks of experience orbs. Set once when the orb is created, so it costs nothing per tick. "
+                        + "6000 = vanilla. The maximum is 38000 because orb age is saved as a short. Requires restart."
+        );
+        armorSpeedPenaltyPerPoint = config.getFloat(
+                "armorSpeedPenaltyPerPoint",
+                "tweaks",
+                0.9F,
+                0.0F,
+                5.0F,
+                "Percentage of movement speed lost per armor point (half-shield) worn, capped at 100%. Full diamond is 20 points, so 0.9 = 18% slower. "
+                        + "Applied as a movement speed modifier, so it stacks with speed potions and accessories, and only recalculated when equipment changes. "
+                        + "Creative players are exempt. 0 = disabled. Requires restart."
+        );
+        armorWeightAppliesTo = config.getString(
+                "armorWeightAppliesTo",
+                "tweaks",
+                "both",
+                "Who armorSpeedPenaltyPerPoint slows down: players, mobs, or both. Requires restart.",
+                new String[]{"both", "players", "mobs"}
+        );
+        lessObviousSilverfish = config.getBoolean(
+                "lessObviousSilverfish",
+                "tweaks",
+                false,
+                "If true, silverfish blocks mine like stone (same hardness, sound, and pickaxe requirement), so they cannot be spotted by mining speed. Requires restart."
+        );
+        droppedItemDetailDistance = config.getInt(
+                "droppedItemDetailDistance",
+                "tweaks",
+                0,
+                0,
+                256,
+                "Client only. Dropped item stacks farther than this many blocks render as a single copy instead of up to five stacked copies, "
+                        + "cutting item render cost in farms and mob grinders. Works alongside Angelica's dropped item limit. 0 = vanilla (always full detail). Requires restart."
         );
 
         // --- Hanging ladders & ladder movement tweaks ---
@@ -14820,6 +15132,44 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                         + "Chunk/dimension caches and constructor/math redirects also require a restart."
         );
 
+        optimizeMobDespawning = config.getBoolean(
+                "OptimizeMobDespawning",
+                SERVERSIDE_OPTIMIZATIONS_CATEGORY,
+                true,
+                "Vanilla runs every mob's despawn check every tick and loops over every player to find the closest one. If true, the closest-player "
+                        + "distance is replaced by a per-chunk map of how near players are (rebuilt only when a player changes chunk), so each check is one "
+                        + "lookup however many players are online, and checks run every MobDespawnCheckInterval ticks. Distances are measured by chunk and "
+                        + "ignore height, so the 32 and 128 block despawn bands become roughly 2 and 8 chunks. False = vanilla. Requires restart."
+        );
+        int despawnInterval = config.getInt(
+                "MobDespawnCheckInterval",
+                SERVERSIDE_OPTIMIZATIONS_CATEGORY,
+                16,
+                1,
+                32,
+                "Only used with OptimizeMobDespawning. Ticks between each mob's despawn check (vanilla checks every tick). "
+                        + "Rounded down to a power of two (1, 2, 4, 8, 16, 32) so Forge's despawn event keeps its vanilla timing. The random despawn chance "
+                        + "is scaled up to match, so mobs despawn at the same average rate; far mobs just go up to this many ticks later. Requires restart."
+        );
+        mobDespawnCheckInterval = Integer.highestOneBit(Math.max(1, despawnInterval));
+        optimizeMobEquipmentChecks = config.getBoolean(
+                "OptimizeMobEquipmentChecks",
+                SERVERSIDE_OPTIMIZATIONS_CATEGORY,
+                true,
+                "Vanilla compares every living entity's held item and 4 armor slots against last tick's copies every tick (a full NBT comparison for "
+                        + "enchanted or modded items) so nearby players see gear changes and item stat bonuses apply. If true, mobs only compare their slots "
+                        + "on the tick after their equipment could have changed (picking up items, spawning with gear, loading, or a mod equipping them); "
+                        + "a mob that never changes gear never compares again. Players are always checked every tick. False = vanilla. Requires restart."
+        );
+        mobEquipmentCheckInterval = config.getInt(
+                "MobEquipmentSafetyCheckInterval",
+                SERVERSIDE_OPTIMIZATIONS_CATEGORY,
+                0,
+                0,
+                1200,
+                "Only used with OptimizeMobEquipmentChecks. Adds a staggered check every this many ticks for mods that edit a mob's held stack in place "
+                        + "without replacing it, which is otherwise not noticed (for mobs this is usually invisible). 0 = no safety check. Requires restart."
+        );
         lowTpsTimerCompensationEnabled = config.getBoolean(
                 "EnableLowTpsTimerCompensation",
                 SERVERSIDE_OPTIMIZATIONS_CATEGORY,
@@ -15402,16 +15752,9 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
         config.get(category, "guiID-Nexus", 76, "GUI ID used by the Nexus container.");
         config.get(category, "min-days-to-attack", 2, "Minimum delay in days between continuous-mode attacks.");
         config.get(category, "max-days-to-attack", 3, "Maximum delay in days between continuous-mode attacks.");
-        config.get(category, "night-spawns-enabled", true, "Allow Invasion mobs to spawn naturally at night.");
-        config.get(category, "night-mob-moon-phases", new String[]{"all"},
-                "Moon phases on which natural Invasion mobs may spawn. Use all, phase numbers 0-7, or names: "
-                        + "full_moon, waning_gibbous, third_quarter, waning_crescent, new_moon, "
-                        + "waxing_crescent, first_quarter, waxing_gibbous.");
+        config.get(category, "night-spawns-enabled", true, "Allow Invasion mobs to spawn naturally. Their weight, group size, biomes, events, and moon phases are set by the invasion:night_mobs row in the RiftFlux natural mob spawn whitelist.");
         config.get(category, "night-mob-sight-range", 20, "Natural Invasion mob sight range.");
         config.get(category, "night-mob-sense-range", 12, "Natural Invasion mob through-wall sense range.");
-        config.get(category, "night-mob-spawn-chance", 240, "Natural Invasion mob spawn weight.");
-        config.get(category, "night-mob-max-group-size", 3, "Maximum natural Invasion mob group size.");
-        config.get(category, "mob-limit-override", 70, "Maximum number of natural night Invasion mobs. Does not change the global monster cap.");
         invasionNightMobsBurnInDay = config.getBoolean(
                 "night-mobs-burn-in-day", category, true,
                 "Make the separate natural night-spawn Invasion mobs burn in direct daylight.");

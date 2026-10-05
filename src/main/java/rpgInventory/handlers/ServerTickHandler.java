@@ -29,52 +29,36 @@ import rpgInventory.handlers.RPGEventHooks;
 import rpgInventory.accessory.AccessoryRegistry.EffectType;
 
 public class ServerTickHandler {
-    private static int countdown = 20;
-    public static final Object2IntOpenHashMap<UUID> globalCooldownMap = new Object2IntOpenHashMap<UUID>();
-
-    static {
-        globalCooldownMap.defaultReturnValue(0);
-    }
+    /**
+     * Class ability energy cooldown: the server tick at which each player's cooldown ends. A deadline rather than a
+     * remaining count, so nothing has to count every entry down each tick; expired entries are dropped when read.
+     */
+    private static final Object2IntOpenHashMap<UUID> globalCooldownMap = new Object2IntOpenHashMap<UUID>();
 
     @SubscribeEvent
     public void onServerTick(TickEvent.ServerTickEvent ev) {
         if (ev.phase != TickEvent.Phase.END) return;
-        this.updateGlobalCooldownMap();
-        this.sendInventoryToAllAround();
         this.updateDiamondJewelryEffect();
         if (!RPGEventHooks.ToolRepairTick.isEmpty()) {
             this.updateConfiguredToolRepairEffect();
         }
     }
 
-    private void sendInventoryToAllAround() {
-    }
-
-    private void updateGlobalCooldownMap() {
-        synchronized (globalCooldownMap) {
-            ObjectIterator<Object2IntMap.Entry<UUID>> iterator =
-                    globalCooldownMap.object2IntEntrySet().fastIterator();
-            while (iterator.hasNext()) {
-                Object2IntMap.Entry<UUID> entry = iterator.next();
-                int remaining = entry.getIntValue() - 1;
-                if (remaining <= 0) {
-                    iterator.remove();
-                } else {
-                    entry.setValue(remaining);
-                }
-            }
-        }
-    }
-
+    /**
+     * Healing jewellery. Each entry holds the server tick of the wearer's next heal (0: as soon as possible), so
+     * waiting entries are only compared; they used to be decremented every tick.
+     */
     private void updateDiamondJewelryEffect() {
+        if (RPGEventHooks.DiamondTick.isEmpty()) {
+            return;
+        }
+        int now = net.minecraft.server.MinecraftServer.getServer().getTickCounter();
         synchronized (RPGEventHooks.DiamondTick) {
             ObjectIterator<Object2IntMap.Entry<UUID>> iterator =
                     RPGEventHooks.DiamondTick.object2IntEntrySet().fastIterator();
             while (iterator.hasNext()) {
                 Object2IntMap.Entry<UUID> entry = iterator.next();
-                int remaining = entry.getIntValue();
-                if (remaining > 0) {
-                    entry.setValue(remaining - 1);
+                if (now < entry.getIntValue()) {
                     continue;
                 }
                 EntityPlayerMP player = findOnlinePlayer(entry.getKey());
@@ -93,7 +77,7 @@ public class ServerTickHandler {
                     continue;
                 }
                 int delay = Math.max(1, (int)Math.round(75.0D / (1.0D + healingPercent / 100.0D)));
-                entry.setValue(delay);
+                entry.setValue(now + delay);
                 if (player.getHealth() < player.getMaxHealth()) {
                     player.heal(1.0f);
                 }
@@ -179,12 +163,11 @@ public class ServerTickHandler {
                 globalCooldownMap.removeInt(uuid);
                 return true;
             }
-            int remaining = globalCooldownMap.getInt(uuid);
-            if (remaining > 0) {
+            if (remainingTicks(uuid) > 0) {
                 return false;
             }
             if (ticks > 0) {
-                globalCooldownMap.put(uuid, ticks);
+                globalCooldownMap.put(uuid, now() + ticks);
             } else {
                 globalCooldownMap.removeInt(uuid);
             }
@@ -201,8 +184,27 @@ public class ServerTickHandler {
             return 0;
         }
         synchronized (globalCooldownMap) {
-            return globalCooldownMap.getInt(uuid);
+            return remainingTicks(uuid);
         }
+    }
+
+    /** Caller holds the lock. Drops the entry once it has expired. */
+    private static int remainingTicks(UUID uuid) {
+        if (!globalCooldownMap.containsKey(uuid)) {
+            return 0;
+        }
+        int remaining = globalCooldownMap.getInt(uuid) - now();
+        if (remaining <= 0) {
+            globalCooldownMap.removeInt(uuid);
+            return 0;
+        }
+        return remaining;
+    }
+
+    /** Server tick counter; the cooldown only exists on the logical server (0 on a client without one). */
+    private static int now() {
+        net.minecraft.server.MinecraftServer server = net.minecraft.server.MinecraftServer.getServer();
+        return server == null ? 0 : server.getTickCounter();
     }
 
     private static EntityPlayerMP findOnlinePlayer(UUID uuid) {

@@ -445,9 +445,22 @@ public class EntityCreepBase extends EntityCreature implements IEntitySyncData, 
     public ResourceLocation getTextureLocation() {
         if (textureLocation == null || texture != textureLocationKey) {
             textureLocationKey = texture;
-            textureLocation = new ResourceLocation(MoreCreeps.MODID, texture);
+            textureLocation = new ResourceLocation(MoreCreeps.MODID, texture.isEmpty() ? previewTexture() : texture);
         }
         return textureLocation;
+    }
+
+    /**
+     * Texture of a creep that was built but never spawned. Creeps with several skins pick theirs on spawn
+     * ({@link #determineBaseTexture()}); the mob spawner's spinning preview creates the creep without spawning it, so
+     * it had no texture and loading the empty path crashed the renderer. The preview shows the first skin.
+     */
+    private String previewTexture() {
+        String[] textures = getAvailableTextures();
+        if (textures.length > 0) {
+            return textures[0] + ".png";
+        }
+        return baseTexture.isEmpty() ? "" : baseTexture + ".png";
     }
 
     public String getBaseTexture() {

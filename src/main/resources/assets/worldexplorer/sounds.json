@@ -79,24 +79,4 @@
 			}
 		]
 	}
-	,"spyglass_look":
-	{
-		"category": "master"
-		,"sounds": [
-			{
-				"name": "spyglass_look"
-				,"stream": false
-			}
-		]
-	}
-	,"spyglass_close":
-	{
-		"category": "master"
-		,"sounds": [
-			{
-				"name": "spyglass_close"
-				,"stream": false
-			}
-		]
-	}
 }

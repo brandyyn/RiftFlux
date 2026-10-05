@@ -11,7 +11,7 @@ import net.minecraft.item.ItemStack;
 import net.minecraftforge.event.entity.living.LivingEvent.LivingUpdateEvent;
 import net.nmccoy.legendgear.legacy.LegendGear;
 
-public class ItemIcarusWings extends ItemArmor {
+public class ItemIcarusWings extends ItemArmor implements com.voidsrift.riftflux.util.PlayerTicks.Ticker {
     private static final String JUST_JUMPED = "justJumped";
 
     public ItemIcarusWings() {
@@ -31,13 +31,7 @@ public class ItemIcarusWings extends ItemArmor {
         return new CreativeTabs[]{this.getCreativeTab(), LegendGear.creativeTab};
     }
 
-    @SubscribeEvent
-    public void HandleAirUpdate(LivingUpdateEvent event) {
-        if (!(event.entityLiving instanceof EntityPlayer)) {
-            return;
-        }
-
-        EntityPlayer player = (EntityPlayer) event.entityLiving;
+    public void HandleAirUpdate(EntityPlayer player) {
         ItemStack chest = player.getCurrentArmor(2);
         if (chest == null || chest.getItem() != this) {
             return;
@@ -53,5 +47,11 @@ public class ItemIcarusWings extends ItemArmor {
             player.motionY += 0.6D;
             player.fallDistance = 0.0F;
         }
+    }
+
+    /** Every player on both sides (see {@link com.voidsrift.riftflux.util.PlayerTicks}); replaces LivingUpdateEvent, which fired for every living entity. */
+    @Override
+    public void tickPlayer(EntityPlayer player) {
+        this.HandleAirUpdate(player);
     }
 }

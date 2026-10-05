@@ -27,8 +27,7 @@ import net.minecraftforge.event.entity.living.LivingAttackEvent;
 import net.nmccoy.legendgear.LegendGearBaublesHelper;
 import net.nmccoy.legendgear.legacy.LegendGear;
 
-import java.lang.reflect.Field;
-import java.lang.reflect.Method;
+import com.voidsrift.riftflux.mixinhooks.EntityArrowFlightAccessor;
 import java.util.Locale;
 import java.util.List;
 
@@ -402,18 +401,15 @@ public class AeroAmulet extends Item implements IBauble {
             return;
         }
 
-        try {
-            Method method = projectile.getClass().getMethod(
-                    "setThrowableHeading",
-                    Double.TYPE,
-                    Double.TYPE,
-                    Double.TYPE,
-                    Float.TYPE,
-                    Float.TYPE
-            );
-            method.invoke(projectile, direction.xCoord, direction.yCoord, direction.zCoord, (float) speed, 0.0F);
+        if (projectile instanceof IProjectile) {
+            ((IProjectile) projectile).setThrowableHeading(direction.xCoord, direction.yCoord, direction.zCoord, (float) speed, 0.0F);
             return;
-        } catch (Exception ignored) {
+        }
+        ModdedProjectileMembers members = ModdedProjectileMembers.of(projectile);
+        if (members.setThrowableHeading != null) {
+            members.invoke(members.setThrowableHeading, projectile,
+                    direction.xCoord, direction.yCoord, direction.zCoord, (float) speed, 0.0F);
+            return;
         }
 
         projectile.motionX = direction.xCoord * speed;
@@ -454,7 +450,8 @@ public class AeroAmulet extends Item implements IBauble {
             return;
         }
 
-        setEntityField(projectile, "shootingEntity", player);
+        ModdedProjectileMembers members = ModdedProjectileMembers.of(projectile);
+        members.set(members.shootingEntity, projectile, player);
     }
 
     private static Entity getProjectileShooter(Entity projectile) {
@@ -465,12 +462,9 @@ public class AeroAmulet extends Item implements IBauble {
             return ((IThrowableEntity) projectile).getThrower();
         }
 
-        Entity shooter = getEntityField(projectile, "shootingEntity");
-        if (shooter != null) {
-            return shooter;
-        }
-
-        return getEntityField(projectile, "thrower");
+        ModdedProjectileMembers members = ModdedProjectileMembers.of(projectile);
+        Entity shooter = members.getEntity(members.shootingEntity, projectile);
+        return shooter != null ? shooter : members.getEntity(members.thrower, projectile);
     }
 
     private static double getProjectileDamage(Entity projectile) {
@@ -478,7 +472,8 @@ public class AeroAmulet extends Item implements IBauble {
             return ((EntityArrow) projectile).getDamage();
         }
 
-        Object value = invokeNoArg(projectile, "getDamage");
+        ModdedProjectileMembers members = ModdedProjectileMembers.of(projectile);
+        Object value = members.invoke(members.getDamage, projectile);
         return value instanceof Number ? ((Number) value).doubleValue() : 1.0D;
     }
 
@@ -488,7 +483,8 @@ public class AeroAmulet extends Item implements IBauble {
             return;
         }
 
-        invokeDoubleArg(projectile, "setDamage", damage);
+        ModdedProjectileMembers members = ModdedProjectileMembers.of(projectile);
+        members.invoke(members.setDamage, projectile, damage);
     }
 
     private static void setProjectileCritical(Entity projectile, boolean critical) {
@@ -497,94 +493,8 @@ public class AeroAmulet extends Item implements IBauble {
             return;
         }
 
-        try {
-            Method method = projectile.getClass().getMethod("setIsCritical", Boolean.TYPE);
-            method.invoke(projectile, critical);
-        } catch (Exception ignored) {
-        }
-    }
-
-    private static Entity getEntityField(Entity projectile, String fieldName) {
-        try {
-            Field field = findField(projectile.getClass(), fieldName);
-            if (field == null) {
-                return null;
-            }
-            Object value = field.get(projectile);
-            return value instanceof Entity ? (Entity) value : null;
-        } catch (Exception ignored) {
-            return null;
-        }
-    }
-
-    private static void setEntityField(Entity projectile, String fieldName, Entity value) {
-        try {
-            Field field = findField(projectile.getClass(), fieldName);
-            if (field == null) {
-                return;
-            }
-            field.set(projectile, value);
-        } catch (Exception ignored) {
-        }
-    }
-
-    private static void setBooleanField(Entity projectile, String fieldName, boolean value) {
-        try {
-            Field field = findField(projectile.getClass(), fieldName);
-            if (field != null) {
-                field.setBoolean(projectile, value);
-            }
-        } catch (Exception ignored) {
-        }
-    }
-
-    private static void setIntField(Entity projectile, String fieldName, int value) {
-        try {
-            Field field = findField(projectile.getClass(), fieldName);
-            if (field != null) {
-                field.setInt(projectile, value);
-            }
-        } catch (Exception ignored) {
-        }
-    }
-
-    private static Field findField(Class<?> type, String fieldName) {
-        Class<?> current = type;
-        while (current != null) {
-            try {
-                Field field = current.getDeclaredField(fieldName);
-                field.setAccessible(true);
-                return field;
-            } catch (NoSuchFieldException ignored) {
-            }
-
-            try {
-                Field field = current.getField(fieldName);
-                field.setAccessible(true);
-                return field;
-            } catch (NoSuchFieldException ignored) {
-            }
-
-            current = current.getSuperclass();
-        }
-        return null;
-    }
-
-    private static Object invokeNoArg(Entity projectile, String methodName) {
-        try {
-            Method method = projectile.getClass().getMethod(methodName);
-            return method.invoke(projectile);
-        } catch (Exception ignored) {
-            return null;
-        }
-    }
-
-    private static void invokeDoubleArg(Entity projectile, String methodName, double value) {
-        try {
-            Method method = projectile.getClass().getMethod(methodName, Double.TYPE);
-            method.invoke(projectile, value);
-        } catch (Exception ignored) {
-        }
+        ModdedProjectileMembers members = ModdedProjectileMembers.of(projectile);
+        members.invoke(members.setIsCritical, projectile, critical);
     }
 
     private static boolean isActivelyUsingThisAmulet(ItemStack stack, EntityPlayer player) {
@@ -636,10 +546,20 @@ public class AeroAmulet extends Item implements IBauble {
             return;
         }
 
-        setBooleanField(projectile, "inGround", false);
-        setIntField(projectile, "ticksInGround", 0);
-        setIntField(projectile, "ticksInAir", 0);
-        setIntField(projectile, "arrowShake", 0);
+        if (projectile instanceof EntityArrow) {
+            // Accessor: these private fields are obfuscated in the real game, so looking them up by name failed there.
+            EntityArrowFlightAccessor arrow = (EntityArrowFlightAccessor) projectile;
+            arrow.riftflux$setInGround(false);
+            arrow.riftflux$setTicksInGround(0);
+            arrow.riftflux$setTicksInAir(0);
+            ((EntityArrow) projectile).arrowShake = 0;
+            return;
+        }
+        ModdedProjectileMembers members = ModdedProjectileMembers.of(projectile);
+        members.set(members.inGround, projectile, Boolean.FALSE);
+        members.set(members.ticksInGround, projectile, 0);
+        members.set(members.ticksInAir, projectile, 0);
+        members.set(members.arrowShake, projectile, 0);
     }
 
     private static void cleanupBrokenLocatedAmulet(EntityPlayer player, LocatedAmulet located) {

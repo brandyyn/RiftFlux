@@ -37,7 +37,7 @@ public final class PetKnockdown {
             return false;
         }
 
-        if (hasEntries(ModConfig.petKnockdownMobWhitelist)) {
+        if (hasWhitelist()) {
             return matchesConfiguredEntity(entity, ModConfig.petKnockdownMobWhitelist, false);
         }
 
@@ -60,23 +60,14 @@ public final class PetKnockdown {
         return tame && hasOwner(owned);
     }
 
+    /**
+     * Called from movement, sound, fire, AI and render hooks for every living entity, so it is one field read: the
+     * knockdown state is worked out when health changes or the entity is loaded (see {@link PetKnockdownHealthAccess}).
+     */
     public static boolean isKnockedDown(EntityLivingBase entity) {
-        if (entity == null || !ModConfig.enablePetKnockdownSystem) {
-            return false;
-        }
-        // With no arbitrary-mob whitelist, only ownable entities can ever be
-        // protected. Reject ordinary mobs before touching synchronized health;
-        // this method is queried from several EntityLiving AI hooks.
-        if (!hasEntries(ModConfig.petKnockdownMobWhitelist)
-                && !(entity instanceof IEntityOwnable)) {
-            return false;
-        }
-        // Most living entities are healthy. Reject them before configured
-        // blacklist/whitelist and ownership resolution work.
-        float health = entity.getHealth();
-        return health > 0.0F
-                && health <= KNOCKDOWN_HEALTH
-                && isProtectedPet(entity);
+        // The knockdown mixin is applied whenever this system is enabled, so every living entity has the flag.
+        return entity != null && ModConfig.enablePetKnockdownSystem
+                && ((PetKnockdownHealthAccess) entity).riftflux$isKnockedDownPet();
     }
 
     /**
@@ -128,6 +119,19 @@ public final class PetKnockdown {
         }
         String ownerId = owned.func_152113_b();
         return ownerId != null && !ownerId.isEmpty();
+    }
+
+    private static String[] cachedWhitelistArray;
+    private static boolean cachedHasWhitelist;
+
+    /** Whether the knockdown whitelist has any entry, recomputed only when the config array changes. */
+    private static boolean hasWhitelist() {
+        String[] entries = ModConfig.petKnockdownMobWhitelist;
+        if (entries != cachedWhitelistArray) {
+            cachedHasWhitelist = hasEntries(entries);
+            cachedWhitelistArray = entries;
+        }
+        return cachedHasWhitelist;
     }
 
     private static boolean hasEntries(String[] entries) {

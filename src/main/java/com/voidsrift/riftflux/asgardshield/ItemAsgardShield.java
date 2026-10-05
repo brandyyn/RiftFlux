@@ -20,7 +20,8 @@ import net.minecraft.world.World;
 import java.util.List;
 import java.util.Locale;
 
-public class ItemAsgardShield extends Item {
+@cpw.mods.fml.common.Optional.Interface(iface = "mods.battlegear2.api.shield.IShield", modid = "battlegear2")
+public class ItemAsgardShield extends Item implements mods.battlegear2.api.shield.IShield {
     private final ToolMaterial material;
     private final boolean gilded;
     private final int perkId;
@@ -31,6 +32,25 @@ public class ItemAsgardShield extends Item {
     private final float knockback;
     private final int weaponDamage;
     private final String textureName;
+
+    // Battlegear owns the offhand controls and pose; Asgard owns guard stamina,
+    // hit resolution, durability, and perks. Do not apply a second shield system.
+    @cpw.mods.fml.common.Optional.Method(modid = "battlegear2")
+    public float getDecayRate(ItemStack stack) { return 0.0F; }
+    @cpw.mods.fml.common.Optional.Method(modid = "battlegear2")
+    public float getRecoveryRate(ItemStack stack) { return 0.01F; }
+    @cpw.mods.fml.common.Optional.Method(modid = "battlegear2")
+    public boolean canBlock(ItemStack stack, net.minecraft.util.DamageSource source) { return false; }
+    @cpw.mods.fml.common.Optional.Method(modid = "battlegear2")
+    public float getDamageDecayRate(ItemStack stack, float damage) { return 0.0F; }
+    @cpw.mods.fml.common.Optional.Method(modid = "battlegear2")
+    public float getBlockAngle(ItemStack stack) { return 180.0F; }
+    @cpw.mods.fml.common.Optional.Method(modid = "battlegear2")
+    public int getBashTimer(ItemStack stack) { return 10; }
+    @cpw.mods.fml.common.Optional.Method(modid = "battlegear2")
+    public void blockAnimation(EntityPlayer player, float damage) { /* Asgard plays its own guard sound. */ }
+    @cpw.mods.fml.common.Optional.Method(modid = "battlegear2")
+    public float getDamageReduction(ItemStack stack, net.minecraft.util.DamageSource source) { return 0.0F; }
 
     @SideOnly(Side.CLIENT)
     private IIcon overlayIcon;

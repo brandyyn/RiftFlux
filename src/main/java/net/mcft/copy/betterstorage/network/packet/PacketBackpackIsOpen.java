@@ -36,8 +36,11 @@ public class PacketBackpackIsOpen extends AbstractPacket<PacketBackpackIsOpen> {
 	@Override
 	public void handle(EntityPlayer player) {
 		Entity entity = player.worldObj.getEntityByID(entityID);
-		if ((entity != null) && (entity instanceof EntityLivingBase))
+		if ((entity != null) && (entity instanceof EntityLivingBase)) {
 			ItemBackpack.getBackpackData((EntityLivingBase)entity).playersUsing = ((isOpen) ? 1 : 0);
+			// The lid animates on the client from this.
+			net.mcft.copy.betterstorage.misc.BackpackTracking.track(entity);
+		}
 	}
 	
 }

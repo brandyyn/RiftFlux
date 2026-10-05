@@ -1,27 +1,19 @@
 package com.voidsrift.riftflux.combat.torohealth.client.event;
 
-import com.voidsrift.riftflux.ModConfig;
 import com.voidsrift.riftflux.combat.torohealth.client.particle.DamageParticles;
 import com.voidsrift.riftflux.combat.torohealth.mixins.EntityLivingBaseExt;
-import cpw.mods.fml.common.eventhandler.EventPriority;
-import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.util.MathHelper;
-import net.minecraftforge.event.entity.living.LivingEvent;
 
 public class ToroHealthEventHandler {
 
-    @SubscribeEvent(priority = EventPriority.LOW)
-    public void onLivingUpdate(LivingEvent.LivingUpdateEvent event) {
-        if (!ModConfig.enableToroHealthModule || !ModConfig.toroHealthShowDamageParticles) {
-            return;
-        }
-
-        final EntityLivingBase entity = event.entityLiving;
-        if (!entity.worldObj.isRemote) {
-            return;
-        }
-        if (!(entity instanceof EntityLivingBaseExt)) {
+    /**
+     * A living entity's health changed on the client: a metadata update from the server (MixinDataWatcher_EntitySync)
+     * or setHealth (the local player). Replaces a LivingUpdateEvent handler that compared every entity's health every
+     * tick. Only reached for entities with the ToroHealth mixin, which is applied on the client when particles are on.
+     */
+    public static void onClientHealthChanged(EntityLivingBase entity) {
+        if (entity.worldObj == null || !entity.worldObj.isRemote) {
             return;
         }
 

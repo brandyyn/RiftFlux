@@ -78,6 +78,7 @@ extends BlockContainer {
         return false;
     }
 
+@Override    public boolean canProvidePower() {        return true;    }    /** Outputs the starwell's beam strength (0-15). */    @Override    public int isProvidingWeakPower(IBlockAccess world, int x, int y, int z, int side) {        TileEntity tile = world.getTileEntity(x, y, z);        return tile instanceof TileEntityStarwell ? ((TileEntityStarwell) tile).redstoneSignal : 0;    }
     public int getLightValue(IBlockAccess world, int x, int y, int z) {
         if (world.getBlockMetadata(x, y, z) == 0) {
             return 0;

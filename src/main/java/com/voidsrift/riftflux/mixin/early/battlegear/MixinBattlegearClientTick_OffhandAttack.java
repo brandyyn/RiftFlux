@@ -17,7 +17,7 @@ public abstract class MixinBattlegearClientTick_OffhandAttack {
     // Backhand owns offhand attacks there, so this hook is intentionally optional.
     @Inject(method = "tryCheckUseItem", at = @At("HEAD"), cancellable = true, require = 0)
     private void riftflux$attackInsteadOfUsing(ItemStack offhand, EntityPlayer player, CallbackInfo ci) {
-        if (!BattlegearDualWieldAttack.hasDualMeleeWeapons(player)) return;
+        if (!BattlegearDualWieldAttack.hasRightClickAttackWeapons(player)) return;
         // rightClickMouse owns both the attack and its immediate local swing.
         // Native tick use would otherwise start blocking or swing a second time.
         ci.cancel();

@@ -15,6 +15,7 @@ import java.lang.ref.WeakReference;
 import java.util.List;
 import java.util.UUID;
 import java.util.WeakHashMap;
+import com.voidsrift.riftflux.mixin.accessor.EntityCustomDataAccessor;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityCreature;
 import net.minecraft.entity.EntityList;
@@ -61,11 +62,7 @@ public final class PetRosterService {
             new Reference2ObjectOpenHashMap<World, ObjectOpenHashSet<UUID>>();
     private static final WeakHashMap<World, ObjectOpenHashSet<EntityLivingBase>> PENDING_PET_DISCOVERY =
             new WeakHashMap<World, ObjectOpenHashSet<EntityLivingBase>>();
-    private static final WeakHashMap<World, DiscoveryState> PET_DISCOVERY_STATES =
-            new WeakHashMap<World, DiscoveryState>();
     private static final int PENDING_DISCOVERY_BUDGET = 32;
-    private static final int FALLBACK_DISCOVERY_BUDGET = 128;
-    private static final long FALLBACK_DISCOVERY_INTERVAL_TICKS = 100L;
 
     private PetRosterService() {
     }
@@ -74,7 +71,7 @@ public final class PetRosterService {
         if (entity instanceof EntityFamiliar) {
             return ((EntityFamiliar) entity).getOwnerUuid();
         }
-        if (entity != null && entity.getEntityData().getBoolean(BEASTMASTER_TAME_TAG)
+        if (entity != null && hasBeastmasterTameTag(entity)
                 && entity.getEntityData().hasKey(BEASTMASTER_OWNER_MOST_TAG)
                 && entity.getEntityData().hasKey(BEASTMASTER_OWNER_LEAST_TAG)) {
             return new UUID(
@@ -118,6 +115,20 @@ public final class PetRosterService {
         }
     }
 
+    /**
+     * Reads the Beastmaster tag without creating Forge data: ownership checks run for every mob joining the world,
+     * and getEntityData() would add an empty compound to each of them (and to their saves).
+     */
+    private static boolean hasBeastmasterTameTag(EntityLivingBase entity) {
+        NBTTagCompound data = peekForgeData(entity);
+        return data != null && data.getBoolean(BEASTMASTER_TAME_TAG);
+    }
+
+    /** Forge's per-entity data, or null when the entity has none (without creating it). */
+    public static NBTTagCompound peekForgeData(Entity entity) {
+        return ((EntityCustomDataAccessor) entity).riftflux$getCustomEntityDataOrNull();
+    }
+
     public static boolean isOwnedPet(EntityLivingBase entity) {
         return entity != null && !entity.isDead && isOwnedPetAtDeath(entity);
     }
@@ -137,7 +148,7 @@ public final class PetRosterService {
         // Known types cover normal pets without touching EntityData. The tag
         // fallback is only for Beastmaster's arbitrary modded creatures.
         return isKnownOwnedPetType(entity)
-                || (entity != null && entity.getEntityData().getBoolean(BEASTMASTER_TAME_TAG));
+                || (entity != null && hasBeastmasterTameTag(entity));
     }
 
     /** Queues a join/load candidate when ownership data was not ready yet. */
@@ -172,16 +183,16 @@ public final class PetRosterService {
         }
         if (entity instanceof EntityTameable) {
             return ((EntityTameable) entity).isTamed()
-                    || entity.getEntityData().getBoolean(BEASTMASTER_TAME_TAG);
+                    || hasBeastmasterTameTag(entity);
         }
         if (entity instanceof EntityHorse) {
             return ((EntityHorse) entity).isTame()
-                    || entity.getEntityData().getBoolean(BEASTMASTER_TAME_TAG);
+                    || hasBeastmasterTameTag(entity);
         }
         if (entity instanceof IEntityOwnable || entity instanceof EntityFamiliar) {
             return true;
         }
-        return entity.getEntityData().getBoolean(BEASTMASTER_TAME_TAG);
+        return hasBeastmasterTameTag(entity);
     }
 
     public static boolean isOwnedBy(EntityLivingBase entity, EntityPlayer player) {
@@ -225,6 +236,13 @@ public final class PetRosterService {
 
     public static boolean isVisibleInRoster(PetRosterEntry entry) {
         if (entry == null || matchesRosterFilter(entry, ModConfig.petRosterBlacklist)) {
+            return false;
+        }
+        // A disabled More Creeps creature stays saved in the world but is refused whenever it loads, so its entry is
+        // hidden until the creature is enabled again.
+        if (entry.entitySnapshot != null
+                && !com.voidsrift.riftflux.morecreeps.MoreCreepsContent.isEntityEnabled(
+                        (Class<?>) EntityList.stringToClassMapping.get(entry.entitySnapshot.getString("id")))) {
             return false;
         }
         return !hasRosterFilterEntries(ModConfig.petRosterWhitelist)
@@ -309,8 +327,15 @@ public final class PetRosterService {
                 || !hasOwnershipState(entity)) {
             return null;
         }
-        applyRareCandyHealthBonus(entity);
-        PetHealth.apply(entity);
+        if (getRuntimeEntry(entity) == null) {
+            // First bind of this entity (join, load, taming): the health bonuses stay on the entity after that, so the
+            // periodic re-validation does not apply them again.
+            applyRareCandyHealthBonus(entity);
+            PetHealth.apply(entity);
+            if (entity instanceof net.minecraft.entity.EntityLiving) {
+                EntityAIRosterSit.install((net.minecraft.entity.EntityLiving) entity);
+            }
+        }
         UUID ownerUuid = getOwnerUuid(entity);
         PetRosterData data = PetRosterData.get(entity.worldObj);
         if (data == null || ownerUuid == null) {
@@ -361,6 +386,18 @@ public final class PetRosterService {
             notifyOwnerOfPetAddition(entry);
         }
         return entry;
+    }
+
+    /**
+     * A pet's name, tame state or owner changed (name tag, taming, owner setter). Replaces the periodic re-check of
+     * every loaded pet. These setters also run while an entity is read from save, before it is in the world; that
+     * case is left to the join handler, which tracks the fully loaded pet.
+     */
+    public static void onPetIdentityChanged(EntityLivingBase entity) {
+        if (entity.worldObj == null || entity.worldObj.isRemote || !entity.addedToChunk) {
+            return;
+        }
+        track(entity);
     }
 
     public static boolean updateEntryFromEntity(PetRosterEntry entry, EntityLivingBase entity) {
@@ -452,36 +489,67 @@ public final class PetRosterService {
         return entry;
     }
 
-    public static void refreshTrackedPet(EntityLivingBase entity, PetRosterEntry entry) {
-        if (entity == null || entry == null || entity.worldObj == null || entity.worldObj.isRemote) {
+    /**
+     * A roster pet was knocked down or revived, or its knockdown timer started or stopped. Called from those
+     * transitions instead of polling every loaded pet; persists and syncs the entry to the owner at once.
+     */
+    public static void onKnockdownChanged(EntityLivingBase entity) {
+        if (entity == null || entity.worldObj == null || entity.worldObj.isRemote) {
             return;
         }
-        bindRuntime(entity, entry);
-        boolean locationChanged = updateEntryLocationFromEntity(entry, entity);
+        PetRosterEntry entry = getRuntimeEntry(entity);
+        if (entry == null) {
+            return;
+        }
         boolean knockedDown = PetKnockdown.isKnockedDown(entity);
-        boolean knockdownChanged = entry.knockedDown != knockedDown;
         long knockdownTimeoutUntil = PetKnockdownTimeout.getDeadline(entity);
-        boolean timeoutChanged = entry.knockdownTimeoutUntil != knockdownTimeoutUntil;
+        boolean knockdownChanged = entry.knockedDown != knockedDown;
+        if (!knockdownChanged && entry.knockdownTimeoutUntil == knockdownTimeoutUntil) {
+            return;
+        }
+        entry.knockedDown = knockedDown;
+        entry.knockdownTimeoutUntil = knockdownTimeoutUntil;
+        updateEntryLocationFromEntity(entry, entity);
         if (knockdownChanged) {
-            entry.knockedDown = knockedDown;
             captureEntitySnapshot(entry, entity);
         }
-        if (timeoutChanged) {
-            entry.knockdownTimeoutUntil = knockdownTimeoutUntil;
-        }
         PetRosterData data = PetRosterData.get(entity.worldObj);
-        long now = entity.worldObj.getTotalWorldTime();
-        if (data != null && (knockdownChanged || timeoutChanged || locationChanged
-                && (entry.lastLocationPersistTick == Long.MIN_VALUE
-                || now < entry.lastLocationPersistTick
-                || now - entry.lastLocationPersistTick >= 100L))) {
-            // Entry already lives in map. Mark dirty only at a slower
-            // cadence; knockdown transitions persist and sync immediately.
+        if (data != null) {
             data.markDirty();
-            entry.lastLocationPersistTick = now;
         }
-        if (knockdownChanged || timeoutChanged) {
-            notifyOwnerOfPetUpdate(entry);
+        notifyOwnerOfPetUpdate(entry);
+    }
+
+    /**
+     * Copies a loaded pet's current position into its entry. The position is only read when something needs it
+     * (the roster sent to a player, a world save) rather than polled for every loaded pet; unloading pets record
+     * theirs in {@link #captureForChunkUnload}.
+     */
+    public static boolean refreshLoadedLocation(PetRosterEntry entry) {
+        if (entry == null || entry.petUuid == null) {
+            return false;
+        }
+        WeakReference<EntityLivingBase> reference = LOADED_PETS.get(entry.petUuid);
+        EntityLivingBase entity = reference == null ? null : reference.get();
+        return entity != null && !entity.isDead && updateEntryLocationFromEntity(entry, entity);
+    }
+
+    /** World save: record where every loaded pet of that world is, so the saved roster is current. */
+    public static void onWorldSave(World world) {
+        if (world == null || world.isRemote) {
+            return;
+        }
+        ObjectOpenHashSet<UUID> worldPets = LOADED_PETS_BY_WORLD.get(world);
+        PetRosterData data = PetRosterData.get(world);
+        if (worldPets == null || data == null) {
+            return;
+        }
+        boolean changed = false;
+        for (UUID petUuid : worldPets) {
+            changed |= refreshLoadedLocation(data.get(petUuid));
+        }
+        if (changed) {
+            data.markDirty();
         }
     }
 
@@ -544,7 +612,6 @@ public final class PetRosterService {
         }
 
         PENDING_PET_DISCOVERY.remove(world);
-        PET_DISCOVERY_STATES.remove(world);
     }
 
     /**
@@ -555,7 +622,6 @@ public final class PetRosterService {
         LOADED_PETS.clear();
         LOADED_PETS_BY_WORLD.clear();
         PENDING_PET_DISCOVERY.clear();
-        PET_DISCOVERY_STATES.clear();
     }
 
     /**
@@ -593,40 +659,6 @@ public final class PetRosterService {
                 PENDING_PET_DISCOVERY.remove(world);
             }
         }
-
-        if (world.getTotalWorldTime() % FALLBACK_DISCOVERY_INTERVAL_TICKS != 0L) {
-            return;
-        }
-        List loaded = world.loadedEntityList;
-        if (loaded == null || loaded.isEmpty()) {
-            PET_DISCOVERY_STATES.remove(world);
-            return;
-        }
-        DiscoveryState state = PET_DISCOVERY_STATES.get(world);
-        if (state == null) {
-            state = new DiscoveryState();
-            PET_DISCOVERY_STATES.put(world, state);
-        }
-        if (state.cursor >= loaded.size()) {
-            state.cursor = 0;
-        }
-        int inspected = Math.min(FALLBACK_DISCOVERY_BUDGET, loaded.size());
-        for (int i = 0; i < inspected; ++i) {
-            Object object = loaded.get(state.cursor);
-            EntityLivingBase entity = object instanceof EntityLivingBase
-                    ? (EntityLivingBase) object
-                    : null;
-            state.cursor = (state.cursor + 1) % loaded.size();
-            if (entity == null
-                    || entity.isDead
-                    || getRuntimeEntry(entity) != null
-                    || !isPotentiallyOwnedPet(entity)
-                    || !hasOwnershipState(entity)
-                    || getOwnerUuid(entity) == null) {
-                continue;
-            }
-            track(entity);
-        }
     }
 
     private static void removePendingPet(EntityLivingBase entity) {
@@ -642,9 +674,6 @@ public final class PetRosterService {
         }
     }
 
-    private static final class DiscoveryState {
-        private int cursor;
-    }
 
     /**
      * Ticks only entities already known to the roster. The old event handler
@@ -687,15 +716,6 @@ public final class PetRosterService {
                 continue;
             }
 
-            int staggeredTick = entity.ticksExisted + entity.getEntityId();
-            if (staggeredTick % 100 == 0) {
-                PetRosterEntry validated = track(entity);
-                if (validated != null) {
-                    rosterEntry = validated;
-                }
-            } else if (staggeredTick % 20 == 0) {
-                refreshTrackedPet(entity, rosterEntry);
-            }
             tickBehavior(entity, rosterEntry);
         }
         if (worldPets.isEmpty()) {
@@ -1063,7 +1083,11 @@ public final class PetRosterService {
         if (entity == null || entry == null || entity.worldObj.isRemote) {
             return;
         }
-        if (entity instanceof EntityCreature) {
+        // setTarget already rejects the owner and out-of-area targets (MixinEntityCreature_PetRosterTarget). Legacy AI
+        // also assigns the target field directly, and a target can leave a wandering pet's area mid-fight, so this
+        // check still runs, once a second rather than every tick.
+        boolean secondTick = (entity.ticksExisted + entity.getEntityId()) % 20 == 0;
+        if (secondTick && entity instanceof EntityCreature) {
             Entity target = ((EntityCreature) entity).getEntityToAttack();
             if (target instanceof EntityLivingBase
                     && !canEngageTarget(entity, target)) {
@@ -1081,12 +1105,7 @@ public final class PetRosterService {
             }
         }
         keepAfloat(entity);
-        // Knockdown protection only applies at one health. Avoid the configured
-        // entity-filter scan for the normal full-health case on every pet tick.
-        float health = entity.getHealth();
-        if (health > 0.0F
-                && health <= PetKnockdown.KNOCKDOWN_HEALTH
-                && PetKnockdown.isKnockedDown(entity)) {
+        if (PetKnockdown.isKnockedDown(entity)) {
             return;
         }
 
@@ -1116,11 +1135,7 @@ public final class PetRosterService {
             return;
         }
         if (entry.mode == PetBehaviorMode.SITTING) {
-            if (entity instanceof EntityLiving && !((EntityLiving) entity).getNavigator().noPath()) {
-                ((EntityLiving) entity).getNavigator().clearPathEntity();
-            }
-            entity.motionX = 0.0D;
-            entity.motionZ = 0.0D;
+            // Held by a sit AI task (vanilla EntityAISit, EntityAIPigSit or EntityAIRosterSit), not stopped here.
             entry.lastPathRequestTick = Long.MIN_VALUE;
             return;
         }
@@ -1153,8 +1168,7 @@ public final class PetRosterService {
         double roamX = (double) entry.roamX + 0.5D;
         double roamY = (double) entry.roamY;
         double roamZ = (double) entry.roamZ + 0.5D;
-        if (entity instanceof EntityLiving
-                && (entity.ticksExisted + entity.getEntityId()) % 10 == 0) {
+        if (entity instanceof EntityLiving && secondTick) {
             double dx = entity.posX - roamX;
             double dz = entity.posZ - roamZ;
             double radius = Math.max(1.0D, entry.wanderRadius);
@@ -1167,34 +1181,51 @@ public final class PetRosterService {
 
     /**
      * Every pet swims: in water or lava it holds jump like vanilla EntityAISwimming, so pets whose own swim task is
-     * missing or blocked (a sitting task, other priorities) float instead of sinking and drowning; small pets are
-     * also lifted until their eyes are out of the water. Pets that breathe
+     * missing or blocked (a sitting task, other priorities) float instead of sinking and drowning, and any pet with its
+     * eyes underwater is lifted toward the air, giving up its target when it is nearly out of breath. Pets that breathe
      * underwater, knocked-down pets and pets with a rider are left alone.
      */
+    /** Air (ticks) below which a pet abandons its target and path to surface. */
+    private static final int LOW_AIR_TICKS = 100;
+
     private static void keepAfloat(EntityLivingBase entity) {
         if (!(entity instanceof EntityLiving)
                 || entity.canBreatheUnderwater()
-                || entity.riddenByEntity != null
                 || entity.riddenByEntity != null) {
             return;
         }
-        boolean inLiquid = entity.isInWater() || entity.handleLavaMovement();
-        boolean eyesUnderwater = entity.isInsideOfMaterial(net.minecraft.block.material.Material.water);
-        if (!inLiquid && !eyesUnderwater) {
+        // isInWater is the flag vanilla already worked out this tick. The lava check scans blocks, so it only runs
+        // for a burning pet (lava sets non-immune mobs on fire; fire-immune pets cannot drown in it anyway).
+        boolean inWater = entity.isInWater();
+        boolean inLiquid = inWater || entity.isBurning() && entity.handleLavaMovement();
+        boolean eyesUnderwater = inWater && entity.isInsideOfMaterial(net.minecraft.block.material.Material.water);
+        if (!inLiquid) {
             return;
         }
-        float health = entity.getHealth();
-        if (health > 0.0F && health <= PetKnockdown.KNOCKDOWN_HEALTH && PetKnockdown.isKnockedDown(entity)) {
+        if (PetKnockdown.isKnockedDown(entity)) {
             return;
         }
         if (inLiquid && entity.getRNG().nextFloat() < 0.8F) {
             ((EntityLiving) entity).getJumpHelper().setJumping();
         }
-        // Vanilla stops counting a mob as in water (and so stops its swimming) once the surface is less than 0.4
-        // blocks above its feet. Small pets (a ferret's eyes are 0.36 up) then hover with their eyes still
-        // underwater and drown while swimming; lift them until their eyes clear the surface.
-        if (eyesUnderwater && !entity.isInWater() && entity.motionY < 0.1D) {
-            entity.motionY = 0.1D;
+        // A pet that cannot breathe underwater always heads for air while its eyes are under the surface. Vanilla
+        // swimming alone is too weak: a pet chasing a target or following a path gets pulled under and drowns, and
+        // small pets (a ferret's eyes are 0.36 up, vanilla stops swimming at 0.4) hover with their eyes underwater.
+        if (eyesUnderwater) {
+            // Kicks like vanilla swimming rather than a fixed speed, so the pet still bobs at the surface. Ferrets
+            // kick on their own (EntityFerret).
+            if (!(entity instanceof com.voidsrift.riftflux.ferrets.EntityFerret) && entity.getRNG().nextFloat() < 0.8F) {
+                entity.motionY += 0.05D;
+            }
+            if (entity.getAir() < LOW_AIR_TICKS) {
+                // Nearly out of air: give up the chase and go straight up.
+                EntityLiving living = (EntityLiving) entity;
+                living.setAttackTarget(null);
+                if (living instanceof EntityCreature) {
+                    ((EntityCreature) living).setTarget(null);
+                }
+                living.getNavigator().clearPathEntity();
+            }
         }
     }
 
@@ -1727,7 +1758,8 @@ public final class PetRosterService {
         if (pet == null || pet.boundingBox == null || y <= 0 || y >= world.getActualHeight()) {
             return false;
         }
-        return World.doesBlockHaveSolidTopSurface(world, x, y - 1, z)
+        // Leaves are ground to stand on; landing inside them fails the collision check.
+        return PetTeleportSpots.canStandOn(world, x, y - 1, z)
                 && isCollisionFree(world, pet, x, y, z);
     }
 

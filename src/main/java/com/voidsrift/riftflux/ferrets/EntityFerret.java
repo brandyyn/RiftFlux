@@ -14,6 +14,8 @@ import net.minecraft.entity.ai.EntityAIMate;
 import net.minecraft.entity.ai.EntityAIOwnerHurtByTarget;
 import net.minecraft.entity.ai.EntityAIOwnerHurtTarget;
 import net.minecraft.entity.ai.EntityAISwimming;
+import net.minecraft.block.material.Material;
+import com.voidsrift.riftflux.pets.PetKnockdown;
 import net.minecraft.entity.ai.EntityAITargetNonTamed;
 import net.minecraft.entity.ai.EntityAIWander;
 import net.minecraft.entity.ai.EntityAIWatchClosest;
@@ -86,6 +88,14 @@ public class EntityFerret extends EntityTameable implements IEntityAdditionalSpa
 
     }
 
+    /** Fall damage is skipped entirely when NoFallDamage is on, so ferrets can follow their owner down drops. */
+    @Override
+    protected void fall(float distance) {
+        if (!com.voidsrift.riftflux.ModConfig.ferretNoFallDamage) {
+            super.fall(distance);
+        }
+    }
+
     @Override
     public boolean isAIEnabled() {
         return true;
@@ -100,6 +110,15 @@ public class EntityFerret extends EntityTameable implements IEntityAdditionalSpa
      */
     @Override
     public void onLivingUpdate() {
+        // Ferrets are too small for vanilla swimming: it stops pushing up once the surface is less than 0.4 blocks
+        // above the feet, but a ferret's eyes are only 0.36 up, so it sank or hovered with its eyes underwater and
+        // drowned. Kick up while the eyes are under the surface, like vanilla swimming kicks (most ticks, not every
+        // one): it settles at a rising speed of about 0.1 under water, then drops back once the eyes clear, so the
+        // ferret bobs at the surface like a swimming wolf. Knocked-down pets float on their own.
+        if (!worldObj.isRemote && isInsideOfMaterial(Material.water) && !PetKnockdown.isKnockedDown(this)
+                && rand.nextFloat() < 0.8F) {
+            motionY += 0.05D;
+        }
         super.onLivingUpdate();
         if (worldObj != null && worldObj.isRemote) {
             updateRenderLook(rotationYawHead, rotationPitch, ticksExisted);

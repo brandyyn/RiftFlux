@@ -84,13 +84,16 @@ implements IInventory {
             this.p_damageArea = AxisAlignedBB.getBoundingBox((double)this.xCoord + 0.1, (double)this.yCoord + 0.1, (double)this.zCoord + 0.1, (double)this.xCoord + 0.9, (double)this.yCoord + 0.9, (double)this.zCoord + 0.9);
         }
         super.updateEntity();
-        boolean bl = isRsPowered = this.worldObj.isBlockIndirectlyGettingPowered(this.xCoord, this.yCoord, this.zCoord) || this.worldObj.getIndirectPowerLevelTo(this.xCoord - 1, this.yCoord, this.zCoord, 1) > 0 || this.worldObj.getIndirectPowerLevelTo(this.xCoord, this.yCoord, this.zCoord + 1, 1) > 0 || this.worldObj.getIndirectPowerLevelTo(this.xCoord, this.yCoord, this.zCoord - 1, 1) > 0 || this.worldObj.getIndirectPowerLevelTo(this.xCoord + 1, this.yCoord, this.zCoord, 1) > 0;
-        if (!this.worldObj.isRemote && !this.p_prevRsPowerState && isRsPowered) {
-            this.isActive = !this.isActive;
-            this.markDirty();
-            this.worldObj.markBlockForUpdate(this.xCoord, this.yCoord, this.zCoord);
+        // Only the server toggles the nexus, so the client skips the five redstone queries.
+        if (!this.worldObj.isRemote) {
+            isRsPowered = this.worldObj.isBlockIndirectlyGettingPowered(this.xCoord, this.yCoord, this.zCoord) || this.worldObj.getIndirectPowerLevelTo(this.xCoord - 1, this.yCoord, this.zCoord, 1) > 0 || this.worldObj.getIndirectPowerLevelTo(this.xCoord, this.yCoord, this.zCoord + 1, 1) > 0 || this.worldObj.getIndirectPowerLevelTo(this.xCoord, this.yCoord, this.zCoord - 1, 1) > 0 || this.worldObj.getIndirectPowerLevelTo(this.xCoord + 1, this.yCoord, this.zCoord, 1) > 0;
+            if (!this.p_prevRsPowerState && isRsPowered) {
+                this.isActive = !this.isActive;
+                this.markDirty();
+                this.worldObj.markBlockForUpdate(this.xCoord, this.yCoord, this.zCoord);
+            }
+            this.p_prevRsPowerState = isRsPowered;
         }
-        this.p_prevRsPowerState = isRsPowered;
         if (this.isActive) {
             if (this.p_health <= 0.0f) {
                 this.isActive = false;

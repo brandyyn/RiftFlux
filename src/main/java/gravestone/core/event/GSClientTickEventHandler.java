@@ -11,7 +11,7 @@ public class GSClientTickEventHandler {
    @SubscribeEvent
    @SideOnly(Side.CLIENT)
    public void playerTick(PlayerTickEvent event) {
-      if (event.phase == Phase.END && event.player.getCommandSenderName().equals(Minecraft.getMinecraft().thePlayer.getCommandSenderName())) {
+      if (event.phase == Phase.END && event.player == Minecraft.getMinecraft().thePlayer) {
          GSRenderEventHandler.fogDensityPerTick = 0.0F;
       }
 

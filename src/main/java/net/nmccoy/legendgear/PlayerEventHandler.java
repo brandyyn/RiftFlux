@@ -98,7 +98,7 @@ import net.nmccoy.legendgear.item.StarDust;
 import net.nmccoy.legendgear.item.StarglassOrb;
 import net.nmccoy.legendgear.item.spell.SpellItem;
 
-public class PlayerEventHandler {
+public class PlayerEventHandler implements com.voidsrift.riftflux.util.PlayerTicks.Ticker {
     static final String PNT = "PlayerPersisted";
     static final String LG2PD = "LegendGear2PersistedData";
     static final int invThunderChancePerFrame = 1500;
@@ -684,113 +684,94 @@ public class PlayerEventHandler {
         Entity source;
         if (lde.recentlyHit && LegendGear2.CONFIG_ALLOW_EMERALD_DROPS && (source = lde.source.getEntity()) != null && source instanceof EntityPlayer) {
             EntityPlayer player = (EntityPlayer)source;
-            try {
-                Method method = ReflectionHelper.findMethod(
-                        EntityLivingBase.class,
-                        lde.entityLiving,
-                        new String[]{"getExperiencePoints", "func_70693_a"},
-                        EntityPlayer.class
-                );
-                if (!method.isAccessible()) {
-                    method.setAccessible(true);
-                }
-                Object result = method.invoke((Object)lde.entityLiving, source);
-                int loot = 0;
-                if (result instanceof Integer) {
-                    loot = (Integer)result;
-                }
-                if (!(lde.entityLiving instanceof EntityPlayer)) {
-                    int emeralds = PlayerEventHandler.computeEmeralds(loot, lde.entityLiving.worldObj, lde.lootingLevel);
-                    if (MagicRing.PlayerWears(player, MagicRing.RingType.FORTUNE_RING)) {
-                        int roll = player.worldObj.rand.nextInt(6);
-                        int target = 1;
-                        if (MagicRing.PlayerWears(player, MagicRing.RingType.RESONANCE_RING)) {
-                            target = 2;
-                        }
-                        if (roll <= target) {
-                            emeralds *= 2;
-                        }
+            int loot = ((com.voidsrift.riftflux.mixinhooks.EntityExperienceInvoker) lde.entityLiving).riftflux$getExperiencePoints(player);
+            if (!(lde.entityLiving instanceof EntityPlayer)) {
+                int emeralds = PlayerEventHandler.computeEmeralds(loot, lde.entityLiving.worldObj, lde.lootingLevel);
+                if (MagicRing.PlayerWears(player, MagicRing.RingType.FORTUNE_RING)) {
+                    int roll = player.worldObj.rand.nextInt(6);
+                    int target = 1;
+                    if (MagicRing.PlayerWears(player, MagicRing.RingType.RESONANCE_RING)) {
+                        target = 2;
                     }
-                    int hearts = 0;
-                    if (player.getHealth() < player.getMaxHealth() && LegendGear2.CONFIG_ALLOW_HEART_DROPS) {
-                        int missingHearts = (int)(player.getMaxHealth() / 2.0f - (float)((int)(player.getHealth() / 2.0f)));
-                        int rolledHearts = player.worldObj.rand.nextInt(missingHearts + 1);
-                        if (rolledHearts > emeralds / 2 && emeralds > 1) {
-                            rolledHearts = emeralds / 2;
-                        }
-                        if (rolledHearts > emeralds) {
-                            rolledHearts = emeralds;
-                        }
-                        hearts = rolledHearts;
+                    if (roll <= target) {
+                        emeralds *= 2;
                     }
-                    if (emeralds > 0 && player instanceof EntityPlayerMP) {
-                        int cz;
-                        int dz;
-                        PlayerStarstatsExtension pse = PlayerStarstatsExtension.get(player);
-                        int cx = (int)Math.floor(player.posX);
-                        int dx = pse.lastKillX - cx;
-                        double distance = Math.sqrt(dx * dx + (dz = pse.lastKillZ - (cz = (int)Math.floor(player.posZ))) * dz);
-                        int bonus = (int)Math.floor(distance / (double)LegendGear2.emeraldAccumulationDistance);
-                        if (bonus > 0) {
-                            pse.lastKillX = cx;
-                            pse.lastKillZ = cz;
-                            pse.emeraldDropsRemaining += bonus;
-                            PlayerEventHandler.addPlayerStarCharge(player, LegendGear2.huntingKarmaBonus, true);
-                            if (StarSpirit.isCarryingEmblem(0, player)) {
-                                if (lde.entityLiving.isEntityUndead()) {
-                                    StarSpirit.observeActivity(0, player, 10);
-                                }
-                                if (player.getTotalArmorValue() == 0 && loot > 3) {
-                                    StarSpirit.observeActivity(0, player, 10);
-                                }
+                }
+                int hearts = 0;
+                if (player.getHealth() < player.getMaxHealth() && LegendGear2.CONFIG_ALLOW_HEART_DROPS) {
+                    int missingHearts = (int)(player.getMaxHealth() / 2.0f - (float)((int)(player.getHealth() / 2.0f)));
+                    int rolledHearts = player.worldObj.rand.nextInt(missingHearts + 1);
+                    if (rolledHearts > emeralds / 2 && emeralds > 1) {
+                        rolledHearts = emeralds / 2;
+                    }
+                    if (rolledHearts > emeralds) {
+                        rolledHearts = emeralds;
+                    }
+                    hearts = rolledHearts;
+                }
+                if (emeralds > 0 && player instanceof EntityPlayerMP) {
+                    int cz;
+                    int dz;
+                    PlayerStarstatsExtension pse = PlayerStarstatsExtension.get(player);
+                    int cx = (int)Math.floor(player.posX);
+                    int dx = pse.lastKillX - cx;
+                    double distance = Math.sqrt(dx * dx + (dz = pse.lastKillZ - (cz = (int)Math.floor(player.posZ))) * dz);
+                    int bonus = (int)Math.floor(distance / (double)LegendGear2.emeraldAccumulationDistance);
+                    if (bonus > 0) {
+                        pse.lastKillX = cx;
+                        pse.lastKillZ = cz;
+                        pse.emeraldDropsRemaining += bonus;
+                        PlayerEventHandler.addPlayerStarCharge(player, LegendGear2.huntingKarmaBonus, true);
+                        if (StarSpirit.isCarryingEmblem(0, player)) {
+                            if (lde.entityLiving.isEntityUndead()) {
+                                StarSpirit.observeActivity(0, player, 10);
                             }
-                            pse.grassEmeraldSupply += bonus;
-                            if (pse.grassEmeraldSupply > LegendGear2.maxEmeraldGrassDropsBanked) {
-                                pse.grassEmeraldSupply = LegendGear2.maxEmeraldGrassDropsBanked;
+                            if (player.getTotalArmorValue() == 0 && loot > 3) {
+                                StarSpirit.observeActivity(0, player, 10);
                             }
                         }
-                        if (pse.emeraldDropsRemaining > 0) {
-                            emeralds -= hearts;
-                            if ((emeralds = this.substituteItems(lde, player, emeralds)) > 0 && LegendGear2.CONFIG_ALLOW_EMERALD_DROPS) {
-                                ItemStack stack;
-                                if (emeralds > LegendGear2.emeraldExchangeRate * LegendGear2.emeraldExchangeRate) {
-                                    if ((emeralds /= LegendGear2.emeraldExchangeRate * LegendGear2.emeraldExchangeRate) > 64) {
-                                        emeralds = 64;
-                                    }
-                                    stack = new ItemStack(Items.emerald, emeralds);
-                                } else {
-                                    stack = emeralds > LegendGear2.emeraldExchangeRate ? new ItemStack((Item)LegendGear2.emeraldShard, emeralds /= LegendGear2.emeraldExchangeRate, 1) : new ItemStack((Item)LegendGear2.emeraldShard, emeralds, 0);
+                        pse.grassEmeraldSupply += bonus;
+                        if (pse.grassEmeraldSupply > LegendGear2.maxEmeraldGrassDropsBanked) {
+                            pse.grassEmeraldSupply = LegendGear2.maxEmeraldGrassDropsBanked;
+                        }
+                    }
+                    if (pse.emeraldDropsRemaining > 0) {
+                        emeralds -= hearts;
+                        if ((emeralds = this.substituteItems(lde, player, emeralds)) > 0 && LegendGear2.CONFIG_ALLOW_EMERALD_DROPS) {
+                            ItemStack stack;
+                            if (emeralds > LegendGear2.emeraldExchangeRate * LegendGear2.emeraldExchangeRate) {
+                                if ((emeralds /= LegendGear2.emeraldExchangeRate * LegendGear2.emeraldExchangeRate) > 64) {
+                                    emeralds = 64;
                                 }
+                                stack = new ItemStack(Items.emerald, emeralds);
+                            } else {
+                                stack = emeralds > LegendGear2.emeraldExchangeRate ? new ItemStack((Item)LegendGear2.emeraldShard, emeralds /= LegendGear2.emeraldExchangeRate, 1) : new ItemStack((Item)LegendGear2.emeraldShard, emeralds, 0);
+                            }
+                            lde.drops.add(new EntityItem(lde.entity.worldObj, lde.entity.posX, lde.entity.posY, lde.entity.posZ, stack));
+                        }
+                        if (pse.emeraldDropsRemaining > LegendGear2.maxEmeraldDropsBanked) {
+                            pse.emeraldDropsRemaining = LegendGear2.maxEmeraldDropsBanked;
+                        }
+                        --pse.emeraldDropsRemaining;
+                        if (!player.worldObj.isRemote) {
+                            for (int i = 0; i < hearts; ++i) {
+                                player.worldObj.spawnEntityInWorld((Entity)new EntityHeart(player.worldObj, lde.entityLiving.posX, lde.entityLiving.posY + 0.5, lde.entityLiving.posZ));
+                            }
+                        }
+                        if (lde.entityLiving instanceof EntityEnderman) {
+                            boolean pearl = false;
+                            for (EntityItem item : lde.drops) {
+                                if (item.getEntityItem().getItem() != Items.ender_pearl) continue;
+                                pearl = true;
+                                break;
+                            }
+                            if (!pearl) {
+                                ItemStack stack = new ItemStack(Items.ender_pearl);
                                 lde.drops.add(new EntityItem(lde.entity.worldObj, lde.entity.posX, lde.entity.posY, lde.entity.posZ, stack));
                             }
-                            if (pse.emeraldDropsRemaining > LegendGear2.maxEmeraldDropsBanked) {
-                                pse.emeraldDropsRemaining = LegendGear2.maxEmeraldDropsBanked;
-                            }
-                            --pse.emeraldDropsRemaining;
-                            if (!player.worldObj.isRemote) {
-                                for (int i = 0; i < hearts; ++i) {
-                                    player.worldObj.spawnEntityInWorld((Entity)new EntityHeart(player.worldObj, lde.entityLiving.posX, lde.entityLiving.posY + 0.5, lde.entityLiving.posZ));
-                                }
-                            }
-                            if (lde.entityLiving instanceof EntityEnderman) {
-                                boolean pearl = false;
-                                for (EntityItem item : lde.drops) {
-                                    if (item.getEntityItem().getItem() != Items.ender_pearl) continue;
-                                    pearl = true;
-                                    break;
-                                }
-                                if (!pearl) {
-                                    ItemStack stack = new ItemStack(Items.ender_pearl);
-                                    lde.drops.add(new EntityItem(lde.entity.worldObj, lde.entity.posX, lde.entity.posY, lde.entity.posZ, stack));
-                                }
-                            }
                         }
                     }
                 }
-            }
-            catch (Exception nsmx) {
-                System.err.println(nsmx.getMessage());
-                throw new RuntimeException("Reflection Failure: " + nsmx.getMessage());
             }
         }
     }
@@ -877,12 +858,10 @@ public class PlayerEventHandler {
         }
     }
 
-    @SubscribeEvent
-    public void handleGlide(LivingEvent.LivingUpdateEvent lue) {
-        if (lue.entityLiving instanceof EntityPlayer) {
+    public void handleGlide(EntityPlayer player) {
+        {
             Vec3 realVelocity;
             double energy;
-            EntityPlayer player = (EntityPlayer)lue.entityLiving;
             PlayerStarstatsExtension pse = PlayerStarstatsExtension.get(player);
             if (pse.skylensTagCharge > 0) {
                 --pse.skylensTagCharge;
@@ -971,10 +950,9 @@ public class PlayerEventHandler {
         }
     }
 
-    @SubscribeEvent
-    public void handleTimeTick(LivingEvent.LivingUpdateEvent lue) {
-        if (lue.entityLiving instanceof EntityPlayerMP) {
-            EntityPlayerMP player = (EntityPlayerMP)lue.entityLiving;
+    public void handleTimeTick(EntityPlayer anyPlayer) {
+        if (anyPlayer instanceof EntityPlayerMP) {
+            EntityPlayerMP player = (EntityPlayerMP) anyPlayer;
             PlayerStarstatsExtension pse = PlayerStarstatsExtension.get((EntityPlayer)player);
             pse.rechargeDelay -= 0.05f;
             if (pse.rechargeDelay <= 0.0f) {
@@ -1035,5 +1013,12 @@ public class PlayerEventHandler {
                 }
             }
         }
+    }
+
+    /** Every player on both sides (see {@link com.voidsrift.riftflux.util.PlayerTicks}); replaces LivingUpdateEvent, which fired for every living entity. */
+    @Override
+    public void tickPlayer(EntityPlayer player) {
+        this.handleGlide(player);
+        this.handleTimeTick(player);
     }
 }

@@ -93,6 +93,17 @@ extends RpgItemRenderer {
         }
     }
 
+    /** Normalize the model to Battlegear's unit-sized sheathed-item space, not its hand pose. */
+    public void renderSheathed(Entity entity) {
+        GL11.glPushMatrix();
+        mc.renderEngine.bindTexture(entity == null || entity.worldObj.isDaytime() ? TEXTURE_DAY : TEXTURE_NIGHT);
+        GL11.glRotatef(135.0F, 0.0F, 0.0F, 1.0F);
+        GL11.glScalef(0.30F, 0.30F, 0.30F);
+        daggerModel.renderDaggerR(0.0625F);
+        GL11.glPopMatrix();
+    }
+
+
     /** Locate the living entity supplied by Forge's item-render dispatch. */
     private static Entity findEntity(Object[] data) {
         if (data == null) {

@@ -36,7 +36,7 @@ import net.minecraftforge.event.world.WorldEvent;
 import rpgInventory.RpgInventoryMod;
 import rpgInventory.gui.rpginv.PlayerRpgInventory;
 
-public class DreadEventHooks {
+public class DreadEventHooks implements com.voidsrift.riftflux.util.PlayerTicks.Ticker {
     public static Map<String, Integer> CustomPotionList = new ConcurrentHashMap<String, Integer>();
 
     @SubscribeEvent
@@ -54,10 +54,9 @@ public class DreadEventHooks {
         }
     }
 
-    @SubscribeEvent
-    public void onLivingUpdate(LivingEvent.LivingUpdateEvent evt) {
+    public void onLivingUpdate(EntityPlayer evtPlayer) {
         EntityPlayer p;
-        if (evt.entityLiving instanceof EntityPlayer && (p = (EntityPlayer)evt.entityLiving) != null) {
+        if (evtPlayer instanceof EntityPlayer && (p = (EntityPlayer)evtPlayer) != null) {
             this.paladinSmiteBonus(p);
             this.updatePotions(p);
             this.updateNecroPotionEffects(p);
@@ -169,5 +168,11 @@ public class DreadEventHooks {
         }
         p.motionX = mX;
         p.motionZ = mZ;
+    }
+
+    /** Every player on both sides (see {@link com.voidsrift.riftflux.util.PlayerTicks}); replaces LivingUpdateEvent, which fired for every living entity. */
+    @Override
+    public void tickPlayer(EntityPlayer player) {
+        this.onLivingUpdate(player);
     }
 }

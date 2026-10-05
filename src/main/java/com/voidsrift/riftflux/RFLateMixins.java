@@ -71,6 +71,9 @@ public class RFLateMixins implements ILateMixinLoader {
                 mixins.add("late.dragonapi.MixinMultiSheetItemRenderer_PlacedItem");
             }
         }
+        if (loadedMods.contains("BuildCraft|Compat") && ModConfig.fixBuildCraftNEIEmptyOreInputs) {
+            mixins.add("late.buildcraft.MixinNEIIntegrationBC_EmptyOreInputs");
+        }
         if(loadedMods.contains("Hats")) {
             mixins.add("late.MixinHatsEventHandler");
             if (FMLLaunchHandler.side() == Side.CLIENT) {

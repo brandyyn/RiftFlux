@@ -62,7 +62,9 @@ public class EntityDesertLizardFireball extends EntityFireball implements IEntit
             }
 
             boolean mobGriefing = worldObj.getGameRules().getGameRuleBooleanValue("mobGriefing");
-            worldObj.newExplosion(null, posX, posY, posZ, revival ? 0.0F : 1.0F, true, mobGriefing);
+            worldObj.newExplosion(null, posX, posY, posZ, revival ? 0.0F : 1.0F,
+                    GriefingConfig.desertLizardFireballFire && mobGriefing,
+                    GriefingConfig.desertLizardFireballBreaksBlocks && mobGriefing);
             setDead();
         }
     }

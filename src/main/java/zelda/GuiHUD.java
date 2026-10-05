@@ -72,7 +72,7 @@ extends Gui {
         if (event.type.equals((Object)RenderGameOverlayEvent.ElementType.ARMOR)) {
             event.setCanceled(true);
             this.mc.mcProfiler.startSection("armor");
-            ScaledResolution res = new ScaledResolution(this.mc, this.mc.displayWidth, this.mc.displayHeight);
+            ScaledResolution res = event.resolution;
             int width = res.getScaledWidth();
             int height = res.getScaledHeight();
             GuiIngameForge cfr_ignored_0 = (GuiIngameForge)this.mc.ingameGUI;
@@ -133,7 +133,7 @@ extends Gui {
                     : MathHelper.ceiling_float_int((float)((float)totalHearts / 10.0f));
             int rowHeight = 10;
             this.rand.setSeed(this.mc.ingameGUI.getUpdateCounter() * 312871);
-            ScaledResolution res = new ScaledResolution(this.mc, this.mc.displayWidth, this.mc.displayHeight);
+            ScaledResolution res = event.resolution;
             int width = res.getScaledWidth();
             int height = res.getScaledHeight();
             GuiIngameForge cfr_ignored_0 = (GuiIngameForge)this.mc.ingameGUI;

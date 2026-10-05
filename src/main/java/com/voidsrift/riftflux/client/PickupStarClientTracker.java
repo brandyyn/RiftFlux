@@ -1,303 +1,243 @@
 package com.voidsrift.riftflux.client;
 
-import com.voidsrift.riftflux.util.CaseInsensitiveString;
-
 import com.voidsrift.riftflux.ModConfig;
-import cpw.mods.fml.common.eventhandler.SubscribeEvent;
-import cpw.mods.fml.common.gameevent.TickEvent;
+import com.voidsrift.riftflux.util.CaseInsensitiveString;
+import it.unimi.dsi.fastutil.objects.Reference2BooleanOpenHashMap;
+import it.unimi.dsi.fastutil.objects.Reference2ObjectOpenHashMap;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.inventory.GuiContainer;
 import net.minecraft.entity.player.EntityPlayer;
-import net.minecraft.inventory.Container;
+import net.minecraft.inventory.IInventory;
 import net.minecraft.inventory.Slot;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
-import net.minecraft.nbt.NBTTagCompound;
 
-import java.util.ArrayDeque;
-import java.util.Deque;
-import java.util.List;
-
+/**
+ * Client-side pickup star state. A star is a per-slot flag of the player's own inventories (main inventory, plus
+ * Satchels and rucksack storage), never data on the item: the star used to be an NBT tag written on the item by the
+ * server, which stopped tagged items stacking, leaked into saves and other mods' NBT comparisons, and was kept in sync
+ * by comparing every slot against a snapshot every tick on both sides.
+ * <p>
+ * A slot gains a star when:
+ * <ul>
+ *     <li>the server adds items to it (pickups, /give, mod insertions; {@code MsgPickupStar} lists the slots);</li>
+ *     <li>its stack grows, if ItemPickupStarOnStackIncrease is on (server slot updates and the player's own clicks);</li>
+ *     <li>a new stack lands in it that matches an item picked up in the last two seconds.</li>
+ * </ul>
+ * A star is shown only while the slot still holds the starred item; it clears on hover, when the slot changes to a
+ * different item, on inventory close (config) and while the item is held (config). Nothing here ticks.
+ */
 public final class PickupStarClientTracker {
+    private static final int MAIN_SLOTS = 36;
+    private static final long PICKUP_KEY_WINDOW_MS = 2000L;
+    private static final int MAX_PICKUP_KEYS = 32;
 
-    private static final String TAG_NEW  = "riftflux_new";
-    private static final int WINDOW_TICKS = 40; // ~2s
+    /** Starred item per main inventory slot, null when unstarred. */
+    private static final Item[] MAIN_STARS = new Item[MAIN_SLOTS];
+    /** Starred items of the player's other storage (Satchels, rucksack), per inventory instance. */
+    private static final Reference2ObjectOpenHashMap<IInventory, Item[]> EXTRA_STARS =
+            new Reference2ObjectOpenHashMap<IInventory, Item[]>();
+    /** Whether a non-main inventory counts as the player's own storage; the name check is done once per inventory. */
+    private static final Reference2BooleanOpenHashMap<IInventory> OWNED_INVENTORIES =
+            new Reference2BooleanOpenHashMap<IInventory>();
 
-    // 36-slot main inv baseline
-    private static SlotSnapshot[] baselineMain = null;
-    private static int[] recentMainTtl = null;
+    /** Recently picked up items (ring buffer), for stacks that land in a new slot of the player's storage. */
+    private static final Item[] KEY_ITEMS = new Item[MAX_PICKUP_KEYS];
+    private static final int[] KEY_METAS = new int[MAX_PICKUP_KEYS];
+    private static final boolean[] KEY_WILDCARD = new boolean[MAX_PICKUP_KEYS];
+    private static final long[] KEY_EXPIRES = new long[MAX_PICKUP_KEYS];
+    private static int nextKey;
 
-    // Any open container baseline (for modded inventories)
-    private static SlotSnapshot[] baselineCont = null;
-    private static Container   lastCont     = null;
-
-    // recent pickups queue (item+meta, wildcard for damageables)
-    private static final Deque<PickupKey> queue = new ArrayDeque<PickupKey>();
-    private static boolean bootstrapped;
-
-    private static final class PickupKey {
-        final Item item; final int meta; final boolean wildcardMeta; int ttl;
-        PickupKey(Item i, int m, boolean wildcardMeta, int ttl){
-            item=i; meta=m; this.wildcardMeta = wildcardMeta; this.ttl=ttl;
-        }
-        boolean matches(ItemStack s){
-            if (s == null) return false;
-            if (s.getItem() != item) return false;
-            if (wildcardMeta || s.isItemStackDamageable()) return true; // tools/armor: any damage value
-            return s.getItemDamage() == meta;
-        }
+    private PickupStarClientTracker() {
     }
 
-    private static final class SlotSnapshot {
-        final Item item;
-        final int meta;
-        final int size;
-
-        SlotSnapshot(ItemStack stack) {
-            this.item = stack.getItem();
-            this.meta = stack.getItemDamage();
-            this.size = stack.stackSize;
-        }
-
-        boolean sameItem(ItemStack stack) {
-            return stack != null && stack.getItem() == item && stack.getItemDamage() == meta;
-        }
+    /** No per-tick work any more; kept so the client proxy's bootstrap call stays valid. */
+    public static void bootstrap() {
     }
 
-    /** Preferred enqueue (from packet): full stack */
-    public static void enqueue(ItemStack st){
-        if (st == null || st.getItem() == null) return;
-        final boolean wildcard = st.isItemStackDamageable();
-        queue.addLast(new PickupKey(st.getItem(), st.getItemDamage(), wildcard, WINDOW_TICKS));
-    }
+    // ---- inputs ----
 
-    /** Legacy helpers kept for old call sites */
-    public static void enqueue(String registryName, int meta){
-        Item it = (Item) Item.itemRegistry.getObject(registryName);
-        if (it != null) {
-            final boolean wildcard = it.isDamageable(); // 1.7.10: maxDamage > 0
-            queue.addLast(new PickupKey(it, meta, wildcard, WINDOW_TICKS));
-        }
-    }
-    public static void enqueue(String registryName, int meta, int ignoredLegacyId){
-        enqueue(registryName, meta);
-    }
-
-    public static void bootstrap(){
-        if (bootstrapped) {
+    /** An item the player just picked up (server pickup event, or the pickup notifier packet). */
+    public static void enqueue(ItemStack stack) {
+        if (stack == null || stack.getItem() == null) {
             return;
         }
-        bootstrapped = true;
-        cpw.mods.fml.common.FMLCommonHandler.instance().bus().register(new PickupStarClientTracker());
+        int i = nextKey;
+        nextKey = (nextKey + 1) % MAX_PICKUP_KEYS;
+        KEY_ITEMS[i] = stack.getItem();
+        KEY_METAS[i] = stack.getItemDamage();
+        KEY_WILDCARD[i] = stack.isItemStackDamageable();
+        KEY_EXPIRES[i] = Minecraft.getSystemTime() + PICKUP_KEY_WINDOW_MS;
     }
 
-    @SubscribeEvent
-    public void onClientTick(TickEvent.ClientTickEvent evt){
+    /** Main inventory slots the server added items to; the slot updates themselves may arrive just after this. */
+    public static void starMainSlots(int[] slots, Item[] items) {
         if (!ModConfig.enableItemPickupStar) {
-            reset();
             return;
         }
-        if (evt.phase != TickEvent.Phase.END) return;
-
-        Minecraft mc = Minecraft.getMinecraft();
-        EntityPlayer p = (mc != null) ? mc.thePlayer : null;
-        if (p == null) {
-            reset();
-            return;
-        }
-
-        // decay queue
-        if (!queue.isEmpty()){
-            for (PickupKey pk : queue) pk.ttl--;
-            while (!queue.isEmpty() && queue.peekFirst().ttl <= 0) queue.removeFirst();
-        }
-
-        // --- MAIN INVENTORY (36) ---
-        ItemStack[] cur = p.inventory.mainInventory;
-        if (cur != null) {
-            if (baselineMain == null || baselineMain.length != cur.length || recentMainTtl == null || recentMainTtl.length != cur.length){
-                baselineMain = new SlotSnapshot[cur.length];
-                recentMainTtl = new int[cur.length];
-                for (int i=0;i<cur.length;i++) baselineMain[i] = snapshot(cur[i]);
-            } else {
-                for (int i=0;i<recentMainTtl.length;i++){
-                    if (recentMainTtl[i] > 0) recentMainTtl[i]--;
-                }
-                for (int i=0;i<cur.length;i++){
-                    ItemStack now = cur[i];
-                    SlotSnapshot was = baselineMain[i];
-
-                    if (now == null) {
-                        recentMainTtl[i] = 0;
-                        baselineMain[i] = null;
-                        continue;
-                    }
-
-                    boolean sameItem = (was != null && was.sameItem(now));
-                    boolean grew     = sameItem && now.stackSize > was.size;
-                    boolean inserted = (now != null && was == null) || (now != null && was != null && !sameItem);
-
-                    if (!sameItem) {
-                        recentMainTtl[i] = 0;
-                    }
-
-                    // IMPORTANT: do NOT tag on "inserted" for damageables here — that causes
-                    // stars to reappear on shift-click moves. We only tag on actual growth
-                    // (merge) or when correlating with the pickup queue.
-                    if (ModConfig.itemPickupStarOnStackIncrease && grew) {
-                        NBTTagCompound tag = getOrCreate(now);
-                        
-                        tag.setBoolean(TAG_NEW, true);
-                        now.setTagCompound(tag);
-                        recentMainTtl[i] = WINDOW_TICKS;
-                    } else if (inserted && matchesAnyPickup(now)) {
-                        NBTTagCompound tag = getOrCreate(now);
-                        if (!tag.getBoolean(TAG_NEW)) {
-                            tag.setBoolean(TAG_NEW, true);
-                            now.setTagCompound(tag);
-                        }
-                        recentMainTtl[i] = WINDOW_TICKS;
-                    }
-
-                    if (recentMainTtl[i] > 0) {
-                        NBTTagCompound tag = now.getTagCompound();
-                        if (tag == null || !tag.getBoolean(TAG_NEW)) {
-                            tag = getOrCreate(now);
-                            tag.setBoolean(TAG_NEW, true);
-                            now.setTagCompound(tag);
-                        }
-                    }
-
-                    baselineMain[i] = snapshot(now);
-                }
-            }
-        }
-
-        // --- ANY OPEN CONTAINER (vanilla + modded) ---
-        if (mc.currentScreen instanceof GuiContainer) {
-            Container cont = p.openContainer;
-            if (cont != null && cont.inventorySlots != null) {
-                @SuppressWarnings("rawtypes")
-                List slots = cont.inventorySlots;
-
-                if (cont != lastCont || baselineCont == null || baselineCont.length != slots.size()) {
-                    baselineCont = new SlotSnapshot[slots.size()];
-                    for (int i=0;i<slots.size();i++) {
-                        Slot s = (Slot) slots.get(i);
-                        baselineCont[i] = snapshot(s.getStack());
-                    }
-                    lastCont = cont;
-                } else {
-                    for (int i=0;i<slots.size();i++) {
-                        Slot s = (Slot) slots.get(i);
-                        ItemStack now = s.getStack();
-                        SlotSnapshot was = baselineCont[i];
-                        boolean isPlayerSlot = isPlayerOwnedSlot(s, p);
-
-                        if (!isPlayerSlot && ModConfig.itemPickupStarClearOnLeaveInventory) {
-                            clearStarTagLocal(now);
-                            baselineCont[i] = snapshot(now);
-                            continue;
-                        }
-
-                        boolean sameItem = (was != null && was.sameItem(now));
-                        boolean grew     = sameItem && now.stackSize > was.size;
-                        boolean inserted = (now != null && was == null) || (now != null && was != null && !sameItem);
-
-                        // Same rule as main inv: no unconditional damageable tagging on insert.
-                        if (now != null) {
-                            if (ModConfig.itemPickupStarOnStackIncrease && grew) {
-                                NBTTagCompound tag = getOrCreate(now);
-                                
-                                tag.setBoolean(TAG_NEW, true);
-                                now.setTagCompound(tag);
-                            } else if (inserted && matchesAnyPickup(now)) {
-                                NBTTagCompound tag = getOrCreate(now);
-                                if (!tag.getBoolean(TAG_NEW)) {
-                                    tag.setBoolean(TAG_NEW, true);
-                                    now.setTagCompound(tag);
-                                }
-                            }
-                        }
-
-                        baselineCont[i] = snapshot(now);
-                    }
-                }
-            } else {
-                baselineCont = null;
-                lastCont = null;
-            }
-        } else {
-            baselineCont = null;
-            lastCont = null;
-        }
-
-        if (ModConfig.itemPickupStarClearHeldItem) {
-            int heldIndex = p.inventory.currentItem;
-            if (heldIndex >= 0 && heldIndex < p.inventory.mainInventory.length) {
-                clearStarTagLocal(p.inventory.mainInventory[heldIndex], heldIndex);
+        for (int i = 0; i < slots.length; i++) {
+            if (slots[i] >= 0 && slots[i] < MAIN_SLOTS) {
+                MAIN_STARS[slots[i]] = items[i];
             }
         }
     }
 
-    private static boolean matchesAnyPickup(ItemStack s){
-        if (queue.isEmpty()) return false;
-        for (PickupKey pk : queue) if (pk.matches(s)) return true;
+    /**
+     * A slot of the player's storage changed, from a server slot update or the player's own click. {@code before*}
+     * describe the stack before the change (null item: empty).
+     */
+    public static void onSlotChanged(Slot slot, Item beforeItem, int beforeMeta, int beforeSize) {
+        if (!ModConfig.enableItemPickupStar) {
+            return;
+        }
+        EntityPlayer player = Minecraft.getMinecraft().thePlayer;
+        if (player == null || !isPlayerOwned(slot, player)) {
+            return;
+        }
+        ItemStack now = slot.getStack();
+        if (now == null || now.getItem() == null) {
+            setStar(slot, player, null);
+            return;
+        }
+        boolean sameItem = beforeItem == now.getItem() && beforeMeta == now.getItemDamage();
+        if (sameItem) {
+            if (ModConfig.itemPickupStarOnStackIncrease && now.stackSize > beforeSize) {
+                setStar(slot, player, now.getItem());
+            }
+            return;
+        }
+        // A different stack: starred when it is something just picked up, or when the server already reported adding
+        // this item to the slot (its MsgPickupStar can arrive before the slot update that delivers the stack).
+        Item[] stars = starsFor(slot, player, false);
+        int index = slot.getSlotIndex();
+        boolean alreadyStarred = stars != null && index >= 0 && index < stars.length && stars[index] == now.getItem();
+        if (!alreadyStarred) {
+            setStar(slot, player, matchesRecentPickup(now) ? now.getItem() : null);
+        }
+    }
+
+    // ---- queries and clearing ----
+
+    /** Whether the slot shows a star now. */
+    public static boolean hasStar(Slot slot, EntityPlayer player) {
+        if (slot == null || player == null || !ModConfig.enableItemPickupStar) {
+            return false;
+        }
+        Item[] stars = starsFor(slot, player, false);
+        int index = slot.getSlotIndex();
+        if (stars == null || index < 0 || index >= stars.length || stars[index] == null) {
+            return false;
+        }
+        return isStarShown(stars, index, slot.getStack(), slot.inventory == player.inventory, player);
+    }
+
+    /** Whether a main inventory slot shows a star now (hotbar HUD). */
+    public static boolean hasMainStar(EntityPlayer player, int index) {
+        if (player == null || index < 0 || index >= MAIN_SLOTS || MAIN_STARS[index] == null
+                || !ModConfig.enableItemPickupStar) {
+            return false;
+        }
+        return isStarShown(MAIN_STARS, index, player.inventory.mainInventory[index], true, player);
+    }
+
+    /** Whether any main inventory slot has a star (lets the HUD skip its slot loop). */
+    public static boolean hasAnyMainStar() {
+        for (int i = 0; i < MAIN_SLOTS; i++) {
+            if (MAIN_STARS[i] != null) {
+                return true;
+            }
+        }
         return false;
     }
 
-    private static NBTTagCompound getOrCreate(ItemStack st){
-        NBTTagCompound tag = st.getTagCompound();
-        if (tag == null) return new NBTTagCompound();
-        return (NBTTagCompound) tag.copy();
+    public static void clear(Slot slot, EntityPlayer player) {
+        setStar(slot, player, null);
     }
 
-    private static void clearStarTagLocal(ItemStack st) {
-        if (st == null) return;
-        NBTTagCompound tag = st.getTagCompound();
-        if (tag == null || !tag.getBoolean(TAG_NEW)) return;
-        NBTTagCompound copy = (NBTTagCompound) tag.copy();
-        copy.removeTag(TAG_NEW);
-        if (copy.hasNoTags()) {
-            st.setTagCompound(null);
-        } else {
-            st.setTagCompound(copy);
+    /**
+     * Inventory closed: forget the ownership cache and drop star arrays with no stars left (a rucksack inventory is
+     * recreated each time it opens, so its old array would otherwise never be released).
+     */
+    public static void onContainerClosed() {
+        OWNED_INVENTORIES.clear();
+        it.unimi.dsi.fastutil.objects.ObjectIterator<Item[]> iterator = EXTRA_STARS.values().iterator();
+        while (iterator.hasNext()) {
+            if (isEmpty(iterator.next())) {
+                iterator.remove();
+            }
         }
     }
 
-    private static void clearStarTagLocal(ItemStack st, int mainIndex) {
-        clearStarTagLocal(st);
-        clearRecentMain(mainIndex);
-    }
-
-    public static void clearRecentMain(int mainIndex) {
-        if (recentMainTtl == null) return;
-        if (mainIndex < 0 || mainIndex >= recentMainTtl.length) return;
-        recentMainTtl[mainIndex] = 0;
-    }
-
-    private static void reset() {
-        baselineMain = null;
-        recentMainTtl = null;
-        baselineCont = null;
-        lastCont = null;
-        queue.clear();
-    }
-
-    private static SlotSnapshot snapshot(ItemStack stack) {
-        return stack != null ? new SlotSnapshot(stack) : null;
-    }
-
-    private static boolean isPlayerOwnedSlot(Slot s, EntityPlayer p) {
-        if (s == null || s.inventory == null) return false;
-        if (s.inventory == p.inventory) return true;
-        String name = null;
-        try {
-            name = s.inventory.getInventoryName();
-        } catch (Throwable ignored) {
+    private static boolean isEmpty(Item[] stars) {
+        for (int i = 0; i < stars.length; i++) {
+            if (stars[i] != null) {
+                return false;
+            }
         }
-        if (name == null) return false;
-        return CaseInsensitiveString.contains(name, "satchel")
-                || CaseInsensitiveString.contains(name, "rucksack");
+        return true;
+    }
+
+    private static boolean isStarShown(Item[] stars, int index, ItemStack stack, boolean main, EntityPlayer player) {
+        if (stack == null || stack.getItem() != stars[index]) {
+            // The starred item left the slot: the star does not follow it, and a later stack must not inherit it.
+            stars[index] = null;
+            return false;
+        }
+        if (main && ModConfig.itemPickupStarClearHeldItem && index == player.inventory.currentItem) {
+            stars[index] = null;
+            return false;
+        }
+        return true;
+    }
+
+    private static void setStar(Slot slot, EntityPlayer player, Item item) {
+        Item[] stars = starsFor(slot, player, item != null);
+        int index = slot.getSlotIndex();
+        if (stars != null && index >= 0 && index < stars.length) {
+            stars[index] = item;
+        }
+    }
+
+    private static Item[] starsFor(Slot slot, EntityPlayer player, boolean create) {
+        if (slot.inventory == player.inventory) {
+            return MAIN_STARS;
+        }
+        if (!isPlayerOwned(slot, player)) {
+            return null;
+        }
+        Item[] stars = EXTRA_STARS.get(slot.inventory);
+        if (stars == null && create) {
+            stars = new Item[slot.inventory.getSizeInventory()];
+            EXTRA_STARS.put(slot.inventory, stars);
+        }
+        return stars;
+    }
+
+    private static boolean isPlayerOwned(Slot slot, EntityPlayer player) {
+        IInventory inventory = slot == null ? null : slot.inventory;
+        if (inventory == null) {
+            return false;
+        }
+        if (inventory == player.inventory) {
+            return true;
+        }
+        if (OWNED_INVENTORIES.containsKey(inventory)) {
+            return OWNED_INVENTORIES.getBoolean(inventory);
+        }
+        String name = inventory.getInventoryName();
+        boolean owned = name != null
+                && (CaseInsensitiveString.contains(name, "satchel") || CaseInsensitiveString.contains(name, "rucksack"));
+        OWNED_INVENTORIES.put(inventory, owned);
+        return owned;
+    }
+
+    private static boolean matchesRecentPickup(ItemStack stack) {
+        long now = Minecraft.getSystemTime();
+        for (int i = 0; i < MAX_PICKUP_KEYS; i++) {
+            if (KEY_ITEMS[i] == stack.getItem() && KEY_EXPIRES[i] > now
+                    && (KEY_WILDCARD[i] || stack.isItemStackDamageable() || KEY_METAS[i] == stack.getItemDamage())) {
+                return true;
+            }
+        }
+        return false;
     }
 }

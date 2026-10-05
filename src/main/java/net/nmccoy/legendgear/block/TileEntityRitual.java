@@ -149,7 +149,17 @@ extends TileEntity {
         if (this.grid == null) {
             this.grid = new RitualGrid(this.xCoord, this.yCoord + 1, this.zCoord);
         }
-        if (this.awakeTicks == 0 && !this.worldObj.isRemote) {
+        boolean wasActive = this.active;
+        this.active = this.worldObj.getBlock(this.xCoord, this.yCoord - 1, this.zCoord) == LegendGear2.starwellBlock
+                && this.worldObj.getBlockMetadata(this.xCoord, this.yCoord - 1, this.zCoord) == 1;
+        if (!this.active) {
+            this.awakeTicks = 0;
+            // Sync once when the ritual goes to sleep instead of every idle tick.
+            if (wasActive && !this.worldObj.isRemote) {
+                this.worldObj.markBlockForUpdate(this.xCoord, this.yCoord, this.zCoord);
+            }
+        } else if (this.awakeTicks == 0 && !this.worldObj.isRemote) {
+            // Wake-up work runs once, on the first active tick, not on every tick while idle.
             if (this.grid.inhabitedPoints(this.worldObj).size() != 0) {
                 this.dirty = true;
             }
@@ -161,12 +171,6 @@ extends TileEntity {
                 this.successGoing = false;
                 this.successEffectTimer = 0;
             }
-        }
-        if (this.worldObj.getBlock(this.xCoord, this.yCoord - 1, this.zCoord) == LegendGear2.starwellBlock && this.worldObj.getBlockMetadata(this.xCoord, this.yCoord - 1, this.zCoord) == 1) {
-            this.active = true;
-        } else {
-            this.active = false;
-            this.awakeTicks = 0;
         }
         if (this.active) {
             for (int i = 0; i < 8; ++i) {

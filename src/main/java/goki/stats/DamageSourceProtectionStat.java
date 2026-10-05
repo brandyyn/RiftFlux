@@ -37,7 +37,7 @@ extends Stat {
     @Override
     public void loadFromConfigurationFile(Configuration config) {
         this.damageSources.clear();
-        String[] sources = Reference.configuration.get("Support", this.name + " Sources", this.getDefaultDamageSources()).getStringList();
+        String[] sources = Reference.configuration.get("gokistats.Support", this.name + " Sources", this.getDefaultDamageSources()).getStringList();
         for (int i = 0; i < sources.length; ++i) {
             this.damageSources.add(sources[i]);
         }
@@ -58,7 +58,7 @@ extends Stat {
         for (int i = 0; i < sources.length; ++i) {
             sources[i] = this.damageSources.get(i);
         }
-        Reference.configuration.get("Support", this.name + " Sources", this.getDefaultDamageSources()).set(sources);
+        Reference.configuration.get("gokistats.Support", this.name + " Sources", this.getDefaultDamageSources()).set(sources);
     }
 
     @Override

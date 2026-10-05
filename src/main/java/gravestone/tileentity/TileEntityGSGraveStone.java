@@ -51,7 +51,7 @@ public class TileEntityGSGraveStone extends TileEntityGSGrave {
       this.gsSpawn.updateEntity();
       if (this.worldObj.isRemote && GraveStoneConfig.isFogEnabled && GSTickEventHandler.getFogTicCount() == 0) {
          EntityPlayer player = this.worldObj.getClosestPlayer((double)this.xCoord + 0.5D, (double)this.yCoord + 0.5D, (double)this.zCoord + 0.5D, 30.0D);
-         if (player != null && player.getCommandSenderName().equals(Minecraft.getMinecraft().thePlayer.getCommandSenderName()) && TimeHelper.isFogTime(this.worldObj)) {
+         if (player != null && player == Minecraft.getMinecraft().thePlayer && TimeHelper.isFogTime(this.worldObj)) {
             GSRenderEventHandler.addFog();
          }
       }

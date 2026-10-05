@@ -25,7 +25,7 @@ public class RenderCreepOwnable extends RenderCreep {
     protected void func_96449_a(EntityLivingBase entity, double x, double y, double z, String name, float scale, double distanceSq) {
         EntityCreepBaseOwnable ownable = (EntityCreepBaseOwnable) entity;
         String label = ownable.isTamed() && ownable.canLevelUp()
-                ? name + " §7(" + ownable.getLevel() + ")"
+                ? name + " 00a77(" + ownable.getLevel() + ")"
                 : name;
         super.func_96449_a(entity, x, y, z, label, scale, distanceSq);
     }

@@ -534,6 +534,7 @@ public class ClientProxy extends CommonProxy {
         ((net.minecraft.client.resources.IReloadableResourceManager) net.minecraft.client.Minecraft.getMinecraft().getResourceManager()).registerReloadListener(mistRenderer);
         PostProcessRenderer.bootstrap();
         BombCarryClientHandler.bootstrap();
+        PlayerTicksClient.bootstrap();
         StarbeamRailHud.bootstrap();
         TorchBillboardRenderer.bootstrap();
         MobSpawnerCapLabelRenderer.bootstrap();

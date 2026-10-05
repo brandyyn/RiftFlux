@@ -94,13 +94,4 @@ public class WEEventHandler {
         }
     }
 
-    @SubscribeEvent
-    @SideOnly(value=Side.CLIENT)
-    public void onRenderGameOverlay(RenderGameOverlayEvent.Pre event) {
-        WEItem item;
-        ItemStack usingStack = Minecraft.getMinecraft().thePlayer.getItemInUse();
-        if (usingStack != null && usingStack.getItem() instanceof WEItem && (item = (WEItem)usingStack.getItem()).getUseOverlay() != null && event.type == RenderGameOverlayEvent.ElementType.ALL) {
-            item.getUseOverlay().draw();
-        }
-    }
 }

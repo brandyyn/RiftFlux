@@ -530,13 +530,11 @@ public class EntityBison extends EntityFamiliar {
     }
 
     private EntityBisonSeat findExistingSeat(int seatIndex) {
-        if (this.worldObj == null || this.worldObj.loadedEntityList == null) {
+        if (this.worldObj == null) {
             return null;
         }
-        for (Object obj : this.worldObj.loadedEntityList) {
-            if (!(obj instanceof EntityBisonSeat)) {
-                continue;
-            }
+        // Seats ride this entity, so they are found nearby; this used to scan every loaded entity in the world.
+        for (Object obj : this.worldObj.getEntitiesWithinAABB(EntityBisonSeat.class, this.boundingBox.expand(16.0D, 16.0D, 16.0D))) {
             EntityBisonSeat seat = (EntityBisonSeat) obj;
             if (!seat.isDead && seat.worldObj == this.worldObj && seat.getSeatIndex() == seatIndex && seat.getParent() == this) {
                 return seat;

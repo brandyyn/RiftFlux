@@ -14,20 +14,14 @@ import net.nmccoy.legendgear.legacy.entities.EntityWhirlwind;
 
 import java.util.Random;
 
-public class AugmentedSwordHandler {
+public class AugmentedSwordHandler implements com.voidsrift.riftflux.util.PlayerTicks.Ticker {
     private static final int SWORD_CHARGE_TIME = 30;
     private static final int SWORD_DISCHARGE_TIME = 15;
     private static final float SPARK_DISTANCE = 0.75F;
 
     private final Random rand = new Random();
 
-    @SubscribeEvent
-    public void swordTick(LivingEvent.LivingUpdateEvent event) {
-        if (!(event.entityLiving instanceof EntityPlayer)) {
-            return;
-        }
-
-        EntityPlayer player = (EntityPlayer) event.entityLiving;
+    public void swordTick(EntityPlayer player) {
         ItemStack stack = player.inventory.getCurrentItem();
 
         if (player.isBlocking() && this.isAugmentedSword(stack)) {
@@ -192,5 +186,11 @@ public class AugmentedSwordHandler {
         }
 
         return null;
+    }
+
+    /** Every player on both sides (see {@link com.voidsrift.riftflux.util.PlayerTicks}); replaces LivingUpdateEvent, which fired for every living entity. */
+    @Override
+    public void tickPlayer(EntityPlayer player) {
+        this.swordTick(player);
     }
 }

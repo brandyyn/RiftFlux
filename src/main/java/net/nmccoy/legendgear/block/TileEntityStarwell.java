@@ -35,6 +35,7 @@ import net.minecraft.network.Packet;
 import net.minecraft.network.play.server.S35PacketUpdateTileEntity;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.AxisAlignedBB;
+import net.minecraft.util.MathHelper;
 import net.minecraft.util.Vec3;
 import net.nmccoy.legendgear.LegendGearBaublesHelper;
 import net.nmccoy.legendgear.LegendGear2;
@@ -122,6 +123,7 @@ extends TileEntity {
     public void updateEntity() {
         boolean ok;
         if (this.getBlockMetadata() == 0) {
+            this.updateRedstoneSignal();
             return;
         }
         if (!this.worldObj.isRemote && this.worldObj.rand.nextInt(20) == 0 && !(ok = this.checkFrame())) {
@@ -227,6 +229,22 @@ extends TileEntity {
             }
         } else {
             this.flightCharge = 0;
+        }
+        this.updateRedstoneSignal();
+    }
+
+    /** Redstone output (0-15) for the current beam: a 128-block beam is full strength. */
+    public int redstoneSignal;
+
+    private void updateRedstoneSignal() {
+        if (this.worldObj.isRemote) {
+            return;
+        }
+        int signal = this.getBlockMetadata() == 0 || this.beamHeight <= 0.0f ? 0
+                : Math.min(15, MathHelper.ceiling_float_int(this.beamHeight * 15.0f / 128.0f));
+        if (signal != this.redstoneSignal) {
+            this.redstoneSignal = signal;
+            this.worldObj.notifyBlocksOfNeighborChange(this.xCoord, this.yCoord, this.zCoord, this.getBlockType());
         }
     }
 }

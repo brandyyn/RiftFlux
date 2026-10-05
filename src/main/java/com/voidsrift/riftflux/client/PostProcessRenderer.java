@@ -58,6 +58,11 @@ public final class PostProcessRenderer {
     private int cloudDepthWidth = -1;
     private int cloudDepthHeight = -1;
     private boolean cloudStarDepthValid;
+    private final int[] entityDepthTextures = new int[]{-1, -1, -1, -1};
+    private final boolean[] entityDepthValid = new boolean[2];
+    private int entityDepthWidth;
+    private int entityDepthHeight;
+    private int entityCapturePass = -1;
     private int bloomTexture = -1;
     private int bloomFramebuffer = -1;
     private int fullscreenQuadBuffer = -1;
@@ -108,6 +113,12 @@ public final class PostProcessRenderer {
     private int uniformFogValid = -1;
     private int uniformMistFog = -1;
     private int uniformMistFogSquared = -1;
+    private int uniformMistBloomHaloFix = -1;
+    private int uniformEntityBefore0 = -1;
+    private int uniformEntityAfter0 = -1;
+    private int uniformEntityBefore1 = -1;
+    private int uniformEntityAfter1 = -1;
+    private int uniformEntityMaskValid = -1;
     private int uniformTexelSize = -1;
     private int uniformSceneTexelSize = -1;
     private int uniformGamma = -1;
@@ -216,12 +227,76 @@ public final class PostProcessRenderer {
     }
 
     public static void beginWorldRender(float partialTicks) {
+        INSTANCE.entityDepthValid[0] = false;
+        INSTANCE.entityDepthValid[1] = false;
+        INSTANCE.entityCapturePass = -1;
+        if (!ModConfig.disableEntityBloom && INSTANCE.entityDepthTextures[0] > 0) {
+            INSTANCE.releaseEntityDepthTextures();
+        }
         INSTANCE.bloomAppliedBeforeExcludedOverlays = false;
         INSTANCE.deferredCelestialBloomPending = false;
         INSTANCE.cloudStarDepthValid = false;
         INSTANCE.deferredSkyRendererDepth = 0;
         INSTANCE.completedDeferredSkyRenderer = false;
         INSTANCE.beginPersistentWorldRender(partialTicks);
+    }
+
+    public static void beginEntityBloomCapture() {
+        INSTANCE.entityCapturePass = -1;
+        Minecraft mc = Minecraft.getMinecraft();
+        int pass = MinecraftForgeClient.getRenderPass();
+        // Entity passes outside renderWorld, display-list compilation, and disabled
+        // post-processing have no bloom source to exclude.
+        if (!ModConfig.disableEntityBloom || !ModConfig.enablePostProcessing || pass < 0 || pass > 1
+                || isDisplayListRecording() || mc.theWorld == null
+                || !ModConfig.isPostProcessingDimensionAllowed(mc.theWorld.provider.dimensionId)
+                || !INSTANCE.currentSettings().enabled || INSTANCE.shaderFailed
+                || !GLContext.getCapabilities().OpenGL20 || !INSTANCE.isBloomActive(true, false)) return;
+        INSTANCE.ensureEntityDepthTextures(mc.displayWidth, mc.displayHeight);
+        INSTANCE.copyDepthTexture(INSTANCE.entityDepthTextures[pass * 2], mc.displayWidth, mc.displayHeight);
+        INSTANCE.entityCapturePass = pass;
+    }
+
+    public static void endEntityBloomCapture() {
+        int pass = INSTANCE.entityCapturePass;
+        if (pass < 0) return;
+        INSTANCE.copyDepthTexture(INSTANCE.entityDepthTextures[pass * 2 + 1],
+                INSTANCE.entityDepthWidth, INSTANCE.entityDepthHeight);
+        INSTANCE.entityDepthValid[pass] = true;
+        INSTANCE.entityCapturePass = -1;
+    }
+
+    private void ensureEntityDepthTextures(int width, int height) {
+        if (entityDepthWidth == width && entityDepthHeight == height) return;
+        releaseEntityDepthTextures();
+        int activeTexture = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
+        int texture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+        try {
+            for (int i = 0; i < entityDepthTextures.length; i++) {
+                entityDepthTextures[i] = GL11.glGenTextures();
+                GlTextureStateCompat.bind(entityDepthTextures[i]);
+                GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_NEAREST);
+                GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_NEAREST);
+                GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S, GL12.GL_CLAMP_TO_EDGE);
+                GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, GL12.GL_CLAMP_TO_EDGE);
+                GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, 33190, width, height, 0,
+                        GL11.GL_DEPTH_COMPONENT, GL11.GL_UNSIGNED_INT, (ByteBuffer) null);
+            }
+            entityDepthWidth = width;
+            entityDepthHeight = height;
+        } finally {
+            GlTextureStateCompat.activate(activeTexture);
+            GlTextureStateCompat.restore(texture);
+        }
+    }
+
+    private void releaseEntityDepthTextures() {
+        for (int i = 0; i < entityDepthTextures.length; i++) {
+            if (entityDepthTextures[i] > 0) GL11.glDeleteTextures(entityDepthTextures[i]);
+            entityDepthTextures[i] = -1;
+        }
+        entityDepthWidth = entityDepthHeight = 0;
+        entityDepthValid[0] = entityDepthValid[1] = false;
     }
 
     public static void finishWorldRender(float partialTicks) {
@@ -307,8 +382,13 @@ public final class PostProcessRenderer {
                 || settings.celestialBloomStrengthPercent <= 0.0F) {
             return;
         }
+        // The atmosphere mask has its own schedule (including AllDay). The
+        // star-emission schedule must not prevent its deferred pass from running.
+        boolean atmosphereMaskActive = ModConfig.postProcessCelestialBloomAfterAtmosphere
+                && isCelestialAtmosphereMaskActive(mc, partialTicks);
         if (settings.celestialBloomThreshold <= 0.0F
-                && INSTANCE.computeStarOnlyGate(mc, partialTicks) <= 0.0F) {
+                && INSTANCE.computeStarOnlyGate(mc, partialTicks) <= 0.0F
+                && !atmosphereMaskActive) {
             return;
         }
         // Inside the ceiling, bloom the sky before mist can occlude it. Above
@@ -647,6 +727,7 @@ public final class PostProcessRenderer {
     }
 
     private void releaseClientResources() {
+        releaseEntityDepthTextures();
         if (vanillaCloudStarProgram > 0) GL20.glDeleteProgram(vanillaCloudStarProgram);
         vanillaCloudStarProgram = 0;
         if (cloudBeforeDepthTexture > 0) GL11.glDeleteTextures(cloudBeforeDepthTexture);
@@ -1175,6 +1256,8 @@ public final class PostProcessRenderer {
         int previousCelestialSkyTexture = getTextureBinding(CELESTIAL_SKY_TEXTURE_UNIT);
         int previousCloudBeforeDepth = getTextureBinding(CLOUD_SCENE_TEXTURE_UNIT);
         int previousCloudAfterDepth = getTextureBinding(CLOUD_DEPTH_TEXTURE_UNIT);
+        int previousEntityBefore1 = getTextureBinding(GL13.GL_TEXTURE0 + 6);
+        int previousEntityAfter1 = getTextureBinding(GL13.GL_TEXTURE0 + 7);
         int previousMatrixMode = GL11.glGetInteger(GL11.GL_MATRIX_MODE);
 
         GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_COLOR_BUFFER_BIT | GL11.GL_DEPTH_BUFFER_BIT | GL11.GL_TEXTURE_BIT | GL11.GL_CURRENT_BIT | GL11.GL_VIEWPORT_BIT);
@@ -1195,6 +1278,8 @@ public final class PostProcessRenderer {
         GL11.glLoadIdentity();
 
         boolean depthTextureBound = applyBloom && (!celestialOnly || deferredCelestialBloomPassActive);
+        boolean entityMaskActive = applyBloom && !celestialOnly && ModConfig.disableEntityBloom
+                && (entityDepthValid[0] || entityDepthValid[1]);
         try {
             GlTextureStateCompat.activate(OpenGlHelper.defaultTexUnit);
             GL11.glEnable(GL11.GL_TEXTURE_2D);
@@ -1220,6 +1305,12 @@ public final class PostProcessRenderer {
                     GlTextureStateCompat.bind(cloudAfterDepthTexture);
                 }
             }
+            if (entityMaskActive) {
+                for (int i = 0; i < entityDepthTextures.length; i++) {
+                    GlTextureStateCompat.activate(GL13.GL_TEXTURE0 + 4 + i);
+                    GlTextureStateCompat.bind(entityDepthTextures[i]);
+                }
+            }
             if (useBloomTexture || depthTextureBound) {
                 GlTextureStateCompat.activate(OpenGlHelper.defaultTexUnit);
             }
@@ -1232,6 +1323,10 @@ public final class PostProcessRenderer {
                 GL20.glUniform1i(uniformCloudAfterDepth, 5);
                 GL20.glUniform1i(uniformBloomTexture, BLOOM_TEXTURE_UNIT_INDEX);
                 GL20.glUniform1i(uniformDepth, DEPTH_TEXTURE_UNIT_INDEX);
+                GL20.glUniform1i(uniformEntityBefore0, 4);
+                GL20.glUniform1i(uniformEntityAfter0, 5);
+                GL20.glUniform1i(uniformEntityBefore1, 6);
+                GL20.glUniform1i(uniformEntityAfter1, 7);
                 samplerUniformsUploaded = true;
             }
             if (cachedUniformWidth != width || cachedUniformHeight != height) {
@@ -1294,6 +1389,10 @@ public final class PostProcessRenderer {
             }
             GL20.glUniform1f(uniformMistFogSquared,
                     mistDensity > 0.0F && MistRenderer.currentFogIsExponentialSquared() ? 1.0F : 0.0F);
+            GL20.glUniform1f(uniformMistBloomHaloFix, ModConfig.postProcessMistBloomHaloFix ? 1.0F : 0.0F);
+            GL20.glUniform2f(uniformEntityMaskValid,
+                    entityMaskActive && entityDepthValid[0] ? 1.0F : 0.0F,
+                    entityMaskActive && entityDepthValid[1] ? 1.0F : 0.0F);
             cachedApplyColorGrade = uploadUniformIfChanged(uniformApplyColorGrade, applyColorGrade ? 1.0F : 0.0F, cachedApplyColorGrade);
             cachedApplyBloom = uploadUniformIfChanged(uniformApplyBloom, applyBloom ? 1.0F : 0.0F, cachedApplyBloom);
             cachedCelestialOnly = uploadUniformIfChanged(uniformCelestialOnly, celestialOnly ? 1.0F : 0.0F, cachedCelestialOnly);
@@ -1318,6 +1417,8 @@ public final class PostProcessRenderer {
             restoreTextureBinding(CELESTIAL_SKY_TEXTURE_UNIT, previousCelestialSkyTexture);
             restoreTextureBinding(CLOUD_SCENE_TEXTURE_UNIT, previousCloudBeforeDepth);
             restoreTextureBinding(CLOUD_DEPTH_TEXTURE_UNIT, previousCloudAfterDepth);
+            restoreTextureBinding(GL13.GL_TEXTURE0 + 6, previousEntityBefore1);
+            restoreTextureBinding(GL13.GL_TEXTURE0 + 7, previousEntityAfter1);
             GlTextureStateCompat.activate(previousActiveTexture);
         }
     }
@@ -1550,6 +1651,12 @@ public final class PostProcessRenderer {
                         "uniform float uFogValid;\n" +
                         "uniform vec4 uMistFog;\n" +
                         "uniform float uMistFogSquared;\n" +
+                        "uniform float uMistBloomHaloFix;\n" +
+                        "uniform sampler2D uEntityBefore0;\n" +
+                        "uniform sampler2D uEntityAfter0;\n" +
+                        "uniform sampler2D uEntityBefore1;\n" +
+                        "uniform sampler2D uEntityAfter1;\n" +
+                        "uniform vec2 uEntityMaskValid;\n" +
                         "uniform vec2 uTexelSize;\n" +
                         "uniform vec2 uSceneTexelSize;\n" +
                         "uniform float uGamma;\n" +
@@ -1673,16 +1780,35 @@ public final class PostProcessRenderer {
                         "    }\n" +
                         "    float depth = texture2D(uDepth, clamp(uv, vec2(0.0), vec2(1.0))).r;\n" +
                         "    float closeAmount = 1.0 - smoothstep(0.985, 0.9998, depth);\n" +
+                        // Only pixels still occupied by an entity are excluded. A later
+                        // tile entity or opaque cloud with different depth keeps its bloom.
+                        "    if (uEntityMaskValid.x > 0.5) {\n" +
+                        "        float before = texture2D(uEntityBefore0, uv).r;\n" +
+                        "        float after = texture2D(uEntityAfter0, uv).r;\n" +
+                        "        if (after < before && abs(depth - after) < 0.00000012) return vec3(0.0);\n" +
+                        "    }\n" +
+                        "    if (uEntityMaskValid.y > 0.5) {\n" +
+                        "        float before = texture2D(uEntityBefore1, uv).r;\n" +
+                        "        float after = texture2D(uEntityAfter1, uv).r;\n" +
+                        "        if (after < before && abs(depth - after) < 0.00000012) return vec3(0.0);\n" +
+                        "    }\n" +
                         "    closeAmount = closeAmount * closeAmount * (3.0 - 2.0 * closeAmount);\n" +
                         "    float depthBoost = mix(1.0, 7.0, closeAmount);\n" +
                         "    vec3 surfaceLight = raw;\n" +
                         "    if (uMistFog.a > 0.0 && uProjectionValid > 0.5) {\n" +
-                        // Scattered mist is already present in scene RGB. Blooming it
-                        // again makes fogged silhouettes emit a white halo. Extract
-                        // only attenuated surface light before thresholding or boosting.
-                        "        float opticalDepth = radialDistance(depth, uv) * uMistFog.a;\n" +
-                        "        float visibility = exp(-mix(opticalDepth, opticalDepth * opticalDepth, uMistFogSquared));\n" +
-                        "        surfaceLight = max(raw - uMistFog.rgb * (1.0 - visibility), vec3(0.0));\n" +
+                        // Bloom through mist is excess radiance over the atmosphere.
+                        // Subtracting only scattered fog leaves ordinary lit surfaces
+                        // as bright-pass sources, even when they are darker than the
+                        // surrounding daytime mist. The proximity boost then gives
+                        // those silhouettes a white halo. Positive contrast retains
+                        // lights brighter than the mist without blooming its albedo.
+                        "        if (uMistBloomHaloFix > 0.5) {\n" +
+                        "            surfaceLight = max(raw - uMistFog.rgb, vec3(0.0));\n" +
+                        "        } else {\n" +
+                        "            float opticalDepth = radialDistance(depth, uv) * uMistFog.a;\n" +
+                        "            float visibility = exp(-mix(opticalDepth, opticalDepth * opticalDepth, uMistFogSquared));\n" +
+                        "            surfaceLight = max(raw - uMistFog.rgb * (1.0 - visibility), vec3(0.0));\n" +
+                        "        }\n" +
                         "    }\n" +
                         "    float surfaceBright = max(max(surfaceLight.r, surfaceLight.g), surfaceLight.b);\n" +
                         "    float surfaceGate = smoothstep(uBloomThreshold, 1.0, surfaceBright);\n" +
@@ -1808,6 +1934,12 @@ public final class PostProcessRenderer {
         uniformFogValid = GL20.glGetUniformLocation(program, "uFogValid");
         uniformMistFog = GL20.glGetUniformLocation(program, "uMistFog");
         uniformMistFogSquared = GL20.glGetUniformLocation(program, "uMistFogSquared");
+        uniformMistBloomHaloFix = GL20.glGetUniformLocation(program, "uMistBloomHaloFix");
+        uniformEntityBefore0 = GL20.glGetUniformLocation(program, "uEntityBefore0");
+        uniformEntityAfter0 = GL20.glGetUniformLocation(program, "uEntityAfter0");
+        uniformEntityBefore1 = GL20.glGetUniformLocation(program, "uEntityBefore1");
+        uniformEntityAfter1 = GL20.glGetUniformLocation(program, "uEntityAfter1");
+        uniformEntityMaskValid = GL20.glGetUniformLocation(program, "uEntityMaskValid");
         uniformTexelSize = GL20.glGetUniformLocation(program, "uTexelSize");
         uniformSceneTexelSize = GL20.glGetUniformLocation(program, "uSceneTexelSize");
         uniformGamma = GL20.glGetUniformLocation(program, "uGamma");

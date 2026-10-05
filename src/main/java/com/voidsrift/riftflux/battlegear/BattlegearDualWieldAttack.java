@@ -34,7 +34,7 @@ public final class BattlegearDualWieldAttack {
                 || player.dimension != dimension || player.inventory.currentItem != slot
                 || slot < IInventoryPlayerBattle.OFFSET
                 || slot >= IInventoryPlayerBattle.OFFSET + IInventoryPlayerBattle.WEAPON_SETS
-                || !hasDualMeleeWeapons(player)
+                || !hasRightClickAttackWeapons(player)
                 || ((IBattlePlayer) player).battlegear2$getSpecialActionTimer() != 0) return;
         Entity target = player.worldObj.getEntityByID(targetId);
         // Match vanilla's use-entity safety and reach checks; never trust a client-supplied entity ID.
@@ -93,6 +93,16 @@ public final class BattlegearDualWieldAttack {
         int main = IInventoryPlayerBattle.OFFSET + selected % IInventoryPlayerBattle.WEAPON_SETS;
         return isWeapon(player.inventory.getStackInSlot(main))
                 && isWeapon(player.inventory.getStackInSlot(main + IInventoryPlayerBattle.WEAPON_SETS));
+    }
+
+    /** Input priority is separate from melee damage/combo eligibility. */
+    public static boolean hasRightClickAttackWeapons(EntityPlayer player) {
+        if (!hasDualMeleeWeapons(player)) return false;
+        int selected = player.inventory.currentItem - IInventoryPlayerBattle.OFFSET;
+        int main = IInventoryPlayerBattle.OFFSET + selected % IInventoryPlayerBattle.WEAPON_SETS;
+        return !BattlegearUtils.usagePriorAttack(player.inventory.getStackInSlot(main), player, false)
+                && !BattlegearUtils.usagePriorAttack(
+                        player.inventory.getStackInSlot(main + IInventoryPlayerBattle.WEAPON_SETS), player, true);
     }
 
     /** Caps an already-active hurt-resistance window without changing vanilla's first hit. */

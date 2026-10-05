@@ -79,9 +79,9 @@ public class MoreBows {
     protected static final Item h;
 
     private static final void b() {
-        var_boolean_a = var_net_minecraftforge_common_config_Configuration_a.get("general", "frostArrowsShouldBeCold", true).getBoolean();
-        var_boolean_c = var_net_minecraftforge_common_config_Configuration_a.get("general", "oldFrostArrowMobSlowdown", false).getBoolean();
-        var_boolean_b = var_net_minecraftforge_common_config_Configuration_a.get("general", "oldFrostArrowRendering", false).getBoolean();
+        var_boolean_a = var_net_minecraftforge_common_config_Configuration_a.get("morebows.general", "frostArrowsShouldBeCold", true).getBoolean();
+        var_boolean_c = var_net_minecraftforge_common_config_Configuration_a.get("morebows.general", "oldFrostArrowMobSlowdown", false).getBoolean();
+        var_boolean_b = var_net_minecraftforge_common_config_Configuration_a.get("morebows.general", "oldFrostArrowRendering", false).getBoolean();
         var_net_minecraftforge_common_config_Configuration_a.save();
     }
 

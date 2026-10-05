@@ -56,6 +56,11 @@ public class MagicMirror extends Item implements IMana {
      */
     private final Map<EntityPlayer, List<ItemStack>> trackedInventoryMirrors =
             new WeakHashMap<EntityPlayer, List<ItemStack>>();
+    /** Players to scan at the next interval (see {@link #markForScan}); weak so a disconnected player is released. */
+    private final java.util.Set<EntityPlayer> pendingScans =
+            java.util.Collections.newSetFromMap(new WeakHashMap<EntityPlayer, Boolean>());
+    /** Reused list of the players scanned this interval (scanning updates the tracked map). */
+    private final List<EntityPlayer> scanScratch = new ArrayList<EntityPlayer>();
     /**
      * Mana charge is transient use state, not item state. Writing it to the
      * held stack every tick causes 1.7.10 inventory sync to replace the stack
@@ -240,10 +245,6 @@ public class MagicMirror extends Item implements IMana {
             return;
         }
 
-        if (ModConfig.legendGearLegacyMagicMirrorInventoryOnly) {
-            this.trackInventoryMirror(player, stack);
-        }
-
         if (!LegendGear.magicMirrorAllowed) {
             clearPositionData(stack);
             clearManaUse(player, stack);
@@ -272,10 +273,55 @@ public class MagicMirror extends Item implements IMana {
                 || server.getTickCounter() % scanIntervalTicks != 0) {
             return;
         }
-        for (Object entry : server.getConfigurationManager().playerEntityList) {
-            if (entry instanceof EntityPlayer) {
-                this.scanSupportedInventories((EntityPlayer) entry);
+        // Only players with a mirror in extended storage, or one that may have just arrived there (see
+        // markForScan). This used to scan every online player, mirror or not.
+        if (this.pendingScans.isEmpty() && this.trackedInventoryMirrors.isEmpty()) {
+            return;
+        }
+        this.scanScratch.clear();
+        this.scanScratch.addAll(this.pendingScans);
+        for (EntityPlayer tracked : this.trackedInventoryMirrors.keySet()) {
+            if (!this.pendingScans.contains(tracked)) {
+                this.scanScratch.add(tracked);
             }
+        }
+        this.pendingScans.clear();
+        for (int i = 0; i < this.scanScratch.size(); i++) {
+            EntityPlayer player = this.scanScratch.get(i);
+            if (!player.isDead) {
+                this.scanSupportedInventories(player);
+            }
+        }
+        this.scanScratch.clear();
+    }
+
+    /**
+     * A mirror may have entered extended storage (Satchels, pouches, rucksack, Backhand offhand): those slots do not
+     * tick their items, so the next interval scans this player. Items only get there through an inventory GUI or a
+     * pickup, so this is called when the player closes a container, picks up a mirror, logs in or respawns.
+     */
+    public static void markForScan(EntityPlayer player) {
+        if (player != null && !player.worldObj.isRemote && LegendGear.magicMirror instanceof MagicMirror
+                && ModConfig.legendGearLegacyMagicMirrorInventoryOnly) {
+            ((MagicMirror) LegendGear.magicMirror).pendingScans.add(player);
+        }
+    }
+
+    @SubscribeEvent
+    public void onPlayerLoggedIn(cpw.mods.fml.common.gameevent.PlayerEvent.PlayerLoggedInEvent event) {
+        markForScan(event.player);
+    }
+
+    @SubscribeEvent
+    public void onPlayerRespawn(cpw.mods.fml.common.gameevent.PlayerEvent.PlayerRespawnEvent event) {
+        markForScan(event.player);
+    }
+
+    @SubscribeEvent
+    public void onItemPickup(cpw.mods.fml.common.gameevent.PlayerEvent.ItemPickupEvent event) {
+        ItemStack picked = event.pickedUp == null ? null : event.pickedUp.getEntityItem();
+        if (picked != null && picked.getItem() == this) {
+            markForScan(event.player);
         }
     }
 
@@ -284,12 +330,8 @@ public class MagicMirror extends Item implements IMana {
         List<ItemStack> previous = this.trackedInventoryMirrors.get(player);
         List<ItemStack> found = new ArrayList<ItemStack>();
 
-        if (player.inventory != null && player.inventory.mainInventory != null) {
-            for (ItemStack stack : player.inventory.mainInventory) {
-                this.recordSupportedMirror(stack, found);
-            }
-        }
-        this.recordSupportedMirror(BackhandCompat.getMainhandItem(player), found);
+        // Main inventory and held mirrors tick through onUpdate and are recognised by slot (isUsableInventoryStack),
+        // so only storage whose items do not tick is scanned.
         this.recordSupportedMirror(BackhandCompat.getOffhandItem(player), found);
 
         EntityPropertiesSatchels satchels = EntityPropertiesSatchels.fromPlayer(player);
@@ -324,7 +366,8 @@ public class MagicMirror extends Item implements IMana {
 
         if (previous != null) {
             for (ItemStack stack : previous) {
-                if (!containsIdentity(found, stack)) {
+                // Moved back into the main inventory or a hand: still a usable mirror, keep its position.
+                if (!containsIdentity(found, stack) && !isInMainInventoryOrHands(player, stack)) {
                     clearPositionData(stack);
                     clearManaUse(player, stack);
                 }
@@ -337,6 +380,7 @@ public class MagicMirror extends Item implements IMana {
         }
     }
 
+    /** Records a mirror found in extended storage (right-click discovery), until the next scan replaces the list. */
     private void trackInventoryMirror(EntityPlayer player, ItemStack stack) {
         List<ItemStack> tracked = this.trackedInventoryMirrors.get(player);
         if (tracked == null) {
@@ -346,6 +390,16 @@ public class MagicMirror extends Item implements IMana {
         if (!containsIdentity(tracked, stack)) {
             tracked.add(stack);
         }
+    }
+
+    private static boolean isInMainInventoryOrHands(EntityPlayer player, ItemStack stack) {
+        ItemStack[] main = player.inventory.mainInventory;
+        for (int i = 0; i < main.length; i++) {
+            if (main[i] == stack) {
+                return true;
+            }
+        }
+        return BackhandCompat.getMainhandItem(player) == stack;
     }
 
     private void scanInventory(IInventory inventory, List<ItemStack> found) {

@@ -12,7 +12,7 @@ import java.lang.reflect.Method;
 
 /**
  * Network bootstrap.
- * Keeps existing MsgPickup (via reflection) and registers MsgClearPickupTag.
+ * Registers every RiftFlux message.
  */
 public final class RFNetwork {
     public static SimpleNetworkWrapper CH;
@@ -21,24 +21,9 @@ public final class RFNetwork {
         if (CH != null) return;
         CH = NetworkRegistry.INSTANCE.newSimpleChannel(Constants.MODID);
 
-        // Try to register existing MsgPickup (ID 0) on CLIENT
-        try {
-            ClassLoader cl = RFNetwork.class.getClassLoader();
-            Class<?> msgPickup = Class.forName("com.voidsrift.riftflux.net.MsgPickup", false, cl);
-            Class<?> handler = null;
-            try { handler = Class.forName("com.voidsrift.riftflux.net.MsgPickup$ClientHandler", false, cl); }
-            catch (Throwable t) {
-                try { handler = Class.forName("com.voidsrift.riftflux.net.MsgPickup$Handler", false, cl); }
-                catch (Throwable t2) { handler = null; }
-            }
-            if (handler != null) {
-                Method reg = SimpleNetworkWrapper.class.getMethod("registerMessage", Class.class, Class.class, int.class, Side.class);
-                reg.invoke(CH, handler, msgPickup, 0, Side.CLIENT);
-            }
-        } catch (Throwable ignored) { }
-
-        // Register clear-tag packet (ID 1) on SERVER
-        CH.registerMessage(MsgClearPickupTag.Handler.class, MsgClearPickupTag.class, 1, Side.SERVER);
+        // Pickup notifier and pickup star input (IDs 0-1)
+        CH.registerMessage(MsgPickup.ClientHandler.class, MsgPickup.class, 0, Side.CLIENT);
+        CH.registerMessage(MsgPickupStar.Handler.class, MsgPickupStar.class, 1, Side.CLIENT);
 
         // Glider sync (IDs 2-3)
         CH.registerMessage(MsgGliderToggle.Handler.class, MsgGliderToggle.class, 2, Side.SERVER);
@@ -163,6 +148,7 @@ public final class RFNetwork {
         // Entity size scale (rays, mob sizes) and ridden-mount vertical input (IDs 54, 55)
         CH.registerMessage(MsgEntityScale.Handler.class, MsgEntityScale.class, 54, Side.CLIENT);
         CH.registerMessage(MsgMountVertical.Handler.class, MsgMountVertical.class, 55, Side.SERVER);
+        CH.registerMessage(MsgCreativeAccessoryClick.Handler.class, MsgCreativeAccessoryClick.class, 56, Side.SERVER);
 
     }
 }

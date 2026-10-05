@@ -76,7 +76,7 @@ public class RenderLawyerFromHell extends RenderCreep {
         if (fine != cachedFine) {
             cachedFine = fine;
             // 1.2.5 replaced the fine with "JAIL TIME!" once it reached $2500.
-            cachedLabel = fine >= 2500 ? "§cJAIL TIME!" : "§cFINE: §2$§f" + fine;
+            cachedLabel = fine >= 2500 ? "00a7cJAIL TIME!" : "00a7cFINE: 00a72$00a7f" + fine;
         }
 
         return cachedLabel;

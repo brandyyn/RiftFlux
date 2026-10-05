@@ -32,7 +32,6 @@ import net.minecraft.world.World;
 import net.minecraft.util.StatCollector;
 import net.minecraftforge.event.entity.living.LivingDeathEvent;
 import net.minecraftforge.event.entity.living.LivingDropsEvent;
-import net.minecraftforge.event.entity.living.LivingEvent.LivingUpdateEvent;
 import net.minecraftforge.event.entity.living.LivingHurtEvent;
 import net.minecraftforge.event.entity.player.ArrowLooseEvent;
 import net.minecraftforge.event.entity.player.ArrowNockEvent;
@@ -52,7 +51,7 @@ import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.List;
 
-public class ForgeEventHooksHandler {
+public class ForgeEventHooksHandler implements com.voidsrift.riftflux.util.PlayerTicks.Ticker {
     private static final int BOMB_THROW_GRACE_TICKS = 2;
     private static final String QUIVER_PROXY_ARROW_TAG = "RiftFluxQuiverProxyArrow";
     private static final Item[] RECORD_ITEMS = new Item[]{
@@ -69,7 +68,6 @@ public class ForgeEventHooksHandler {
             Items.record_11,
             Items.record_wait
     };
-    private static Method getExperiencePointsMethod;
 
     private static final class LocatedStack {
         private final ItemStack stack;
@@ -273,12 +271,10 @@ public class ForgeEventHooksHandler {
         }
     }
 
-    @SubscribeEvent
-    public void passiveAeroAmulet(LivingUpdateEvent event) {
-        if (!(event.entityLiving instanceof EntityPlayer) || !LegendGear.allowMedallions) {
+    public void passiveAeroAmulet(EntityPlayer player) {
+        if (!LegendGear.allowMedallions) {
             return;
         }
-        EntityPlayer player = (EntityPlayer) event.entityLiving;
         if (player.worldObj.isRemote
                 && player.isUsingItem()
                 && player.getItemInUse() != null
@@ -295,13 +291,7 @@ public class ForgeEventHooksHandler {
         }
     }
 
-    @SubscribeEvent
-    public void handleBombCarryTick(LivingUpdateEvent event) {
-        if (event == null || !(event.entityLiving instanceof EntityPlayer)) {
-            return;
-        }
-
-        EntityPlayer player = (EntityPlayer) event.entityLiving;
+    public void handleBombCarryTick(EntityPlayer player) {
         if (player.riddenByEntity instanceof EntityBomb) {
             if (player.worldObj.isRemote) {
                 EntityBomb bomb = (EntityBomb) player.riddenByEntity;
@@ -517,12 +507,7 @@ public class ForgeEventHooksHandler {
         return null;
     }
 
-    @SubscribeEvent
-    public void cleanupQuiverProxyArrow(LivingUpdateEvent event) {
-        if (!(event.entityLiving instanceof EntityPlayer)) {
-            return;
-        }
-        EntityPlayer player = (EntityPlayer) event.entityLiving;
+    public void cleanupQuiverProxyArrow(EntityPlayer player) {
         if (player.getEntityData().getBoolean(QUIVER_PROXY_ARROW_TAG) && !player.isUsingItem()) {
             removeQuiverProxyArrow(player);
         }
@@ -834,17 +819,17 @@ public class ForgeEventHooksHandler {
                 case 5:
                 case 6:
                 case 7:
-                    if (LegendGear.emeraldShardsAllowed) {
+                    if (emeraldDropsAllowed()) {
                         items.add(new ItemStack(LegendGear.emeraldShard, bonusLoot, 0));
                     }
                     break;
                 case 8:
-                    if (LegendGear.emeraldShardsAllowed) {
+                    if (emeraldDropsAllowed()) {
                         items.add(new ItemStack(LegendGear.emeraldShard, 3 * bonusLoot, 0));
                     }
                     break;
                 case 9:
-                    if (LegendGear.emeraldShardsAllowed) {
+                    if (emeraldDropsAllowed()) {
                         items.add(new ItemStack(LegendGear.emeraldShard, bonusLoot, 1));
                     }
                     break;
@@ -862,7 +847,7 @@ public class ForgeEventHooksHandler {
                     break;
                 case 2:
                 case 3:
-                    if (LegendGear.emeraldShardsAllowed) {
+                    if (emeraldDropsAllowed()) {
                         items.add(new ItemStack(LegendGear.emeraldShard, bonusLoot, 0));
                     }
                     break;
@@ -900,22 +885,22 @@ public class ForgeEventHooksHandler {
     }
 
     private static int getExperienceValue(EntityLivingBase entityLiving) {
-        try {
-            if (getExperiencePointsMethod == null) {
-                getExperiencePointsMethod = ReflectionHelper.findMethod(
-                        EntityLivingBase.class,
-                        entityLiving,
-                        new String[]{"getExperiencePoints", "func_70693_a"},
-                        EntityPlayer.class
-                );
-                if (!getExperiencePointsMethod.isAccessible()) {
-                    getExperiencePointsMethod.setAccessible(true);
-                }
-            }
-            Object value = getExperiencePointsMethod.invoke(entityLiving, new Object[]{null});
-            return value instanceof Integer ? (Integer) value : 0;
-        } catch (Exception ignored) {
-            return 0;
-        }
+        return ((com.voidsrift.riftflux.mixinhooks.EntityExperienceInvoker) entityLiving).riftflux$getExperiencePoints(null);
+    }
+
+    /**
+     * Legacy emerald shard mob drops follow the module's "drops from grass and mobs" switch (allowEmeraldDrops), like
+     * the newer Legend Gear drops; legacyEmeraldShardsAllowed still turns legacy shards off entirely.
+     */
+    private static boolean emeraldDropsAllowed() {
+        return LegendGear.emeraldShardsAllowed && com.voidsrift.riftflux.ModConfig.legendGearAllowEmeraldDrops;
+    }
+
+    /** Every player on both sides (see {@link com.voidsrift.riftflux.util.PlayerTicks}); replaces LivingUpdateEvent, which fired for every living entity. */
+    @Override
+    public void tickPlayer(EntityPlayer player) {
+        this.passiveAeroAmulet(player);
+        this.handleBombCarryTick(player);
+        this.cleanupQuiverProxyArrow(player);
     }
 }

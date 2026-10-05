@@ -6,9 +6,6 @@ import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL14;
 import org.spongepowered.asm.mixin.injection.invoke.arg.Args;
 
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.List;
 
 public final class ArmoredArmsGlintHelper {
     private static boolean subtractiveBlend;
@@ -48,24 +45,10 @@ public final class ArmoredArmsGlintHelper {
         return itemStack != null && !isNullGlint(itemStack) && itemStack.hasEffect(pass);
     }
 
-    public static List newArmorTextureListOrNull(Object armModelManagerArmor) {
-        ItemStack armorStack = getRenderedArmorStack(armModelManagerArmor);
-        currentArmorStack = armorStack;
-        if (isNullGlint(armorStack)) {
-            return new ArrayList();
-        }
-        if (!hasVisibleCustomGlint(armorStack)) {
-            return null;
-        }
-
-        try {
-            Class<?> textureEnchant = Class.forName("com.artur114.armoredarms.client.util.TextureEnchant");
-            Object first = textureEnchant.getField("FIRST").get(null);
-            Object second = textureEnchant.getField("SECOND").get(null);
-            return new ArrayList(Arrays.asList(first, second));
-        } catch (Throwable ignored) {
-            return null;
-        }
+    /** Called by the Armored Arms model-manager mixin with the armor stack it is about to render (null falls back to the live chestplate). */
+    public static ItemStack setCurrentArmorStack(ItemStack armorStack) {
+        currentArmorStack = armorStack != null ? armorStack : getChestArmor();
+        return currentArmorStack;
     }
 
     public static void resetBlendEquation() {
@@ -106,27 +89,6 @@ public final class ArmoredArmsGlintHelper {
             return liveChest;
         }
         return currentArmorStack != null ? currentArmorStack : liveChest;
-    }
-
-    private static ItemStack getRenderedArmorStack(Object armModelManagerArmor) {
-        ItemStack reflectedStack = reflectRenderedArmorStack(armModelManagerArmor);
-        return reflectedStack != null ? reflectedStack : getChestArmor();
-    }
-
-    private static ItemStack reflectRenderedArmorStack(Object armModelManagerArmor) {
-        if (armModelManagerArmor == null) {
-            return null;
-        }
-        try {
-            Object itemStackAA = armModelManagerArmor.getClass().getField("stack").get(armModelManagerArmor);
-            if (itemStackAA == null) {
-                return null;
-            }
-            Object stack = itemStackAA.getClass().getMethod("stack").invoke(itemStackAA);
-            return stack instanceof ItemStack ? (ItemStack) stack : null;
-        } catch (Throwable ignored) {
-            return null;
-        }
     }
 
     private static void applyGlintArgs(ItemStack itemStack, Args args) {

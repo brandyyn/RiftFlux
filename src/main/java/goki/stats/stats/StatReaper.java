@@ -44,12 +44,12 @@ extends Stat {
 
     @Override
     public void loadFromConfigurationFile(Configuration config) {
-        healthLimit = (float)Reference.configuration.get("Support", "Reaper Limit", (double)healthLimit).getDouble(20.0);
+        healthLimit = (float)Reference.configuration.get("gokistats.Support", "Reaper Limit", (double)healthLimit).getDouble(20.0);
     }
 
     @Override
     public void saveToConfigurationFile(Configuration config) {
-        Reference.configuration.get("Support", "Reaper Limit", (double)healthLimit).set((double)healthLimit);
+        Reference.configuration.get("gokistats.Support", "Reaper Limit", (double)healthLimit).set((double)healthLimit);
     }
 
     @Override

@@ -201,7 +201,7 @@ public class LongBow extends WEItemRanged {
         return stack;
     }
 
-    private ItemStack findPreferredAmmo(EntityPlayer player) {
+    public ItemStack findPreferredAmmo(EntityPlayer player) {
         if (player == null || player.inventory == null) {
             return null;
         }

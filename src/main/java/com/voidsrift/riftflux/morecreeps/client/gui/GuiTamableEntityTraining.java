@@ -31,10 +31,10 @@ public class GuiTamableEntityTraining extends GuiScreen {
         Keyboard.enableRepeatEvents(true);
         buttonList.clear();
         int byte0 = -16;
-        buttonList.add(new GuiButton(2, width / 2 - 110, height / 4 + 8 + byte0, 98, 20, "§6<-§f ATTACK §6->"));
-        buttonList.add(new GuiButton(3, width / 2 + 12, height / 4 + 8 + byte0, 98, 20, "§6>> §f DEFENSE §6<<"));
-        buttonList.add(new GuiButton(4, width / 2 - 110, height / 4 + 65 + byte0, 98, 20, "§6++§f HEALING §6++"));
-        buttonList.add(new GuiButton(5, width / 2 + 12, height / 4 + 65 + byte0, 98, 20, "§6((§f SPEED §6))"));
+        buttonList.add(new GuiButton(2, width / 2 - 110, height / 4 + 8 + byte0, 98, 20, "00a76<-00a7f ATTACK 00a76->"));
+        buttonList.add(new GuiButton(3, width / 2 + 12, height / 4 + 8 + byte0, 98, 20, "00a76>> 00a7f DEFENSE 00a76<<"));
+        buttonList.add(new GuiButton(4, width / 2 - 110, height / 4 + 65 + byte0, 98, 20, "00a76++00a7f HEALING 00a76++"));
+        buttonList.add(new GuiButton(5, width / 2 + 12, height / 4 + 65 + byte0, 98, 20, "00a76((00a7f SPEED 00a76))"));
         buttonList.add(new GuiButton(0, width / 2 - 100, height / 4 + 158 + byte0, 98, 20, "BACK"));
         buttonList.add(new GuiButton(1, width / 2 + 2, height / 4 + 158 + byte0, 98, 20, "DONE"));
     }
@@ -104,8 +104,8 @@ public class GuiTamableEntityTraining extends GuiScreen {
         int byte0 = -16;
         int k = 0;
         drawWorldBackground(1);
-        drawCenteredString(fontRendererObj, "§6" + entity.getCommandSenderName() + "'s TRAINING", width / 2, height / 4 - 40, 0xffffff);
-        drawCenteredString(fontRendererObj, "§f" + GuiTamableEntityName.getTypeName(entity) + " LEVEL: §3" + entity.getLevel(), width / 2, height / 4 - 25, 0xffffff);
+        drawCenteredString(fontRendererObj, "00a76" + entity.getCommandSenderName() + "'s TRAINING", width / 2, height / 4 - 40, 0xffffff);
+        drawCenteredString(fontRendererObj, "00a7f" + GuiTamableEntityName.getTypeName(entity) + " LEVEL: 00a73" + entity.getLevel(), width / 2, height / 4 - 25, 0xffffff);
         drawString(fontRendererObj, buildStat(entity.getSkillAttack()), width / 2 - 107 + k, height / 4 + 38 + byte0, 0xff8d13);
         drawString(fontRendererObj, buildStat(entity.getSkillDefend()), width / 2 + 16 + k, height / 4 + 38 + byte0, 0xff8d13);
         drawString(fontRendererObj, buildStat(entity.getSkillHealing()), width / 2 - 107 + k, height / 4 + 95 + byte0, 0xff8d13);
@@ -114,11 +114,11 @@ public class GuiTamableEntityTraining extends GuiScreen {
         // 1.12.2 switched on entity.getName(), which is the pet's custom name once tamed, so these lines never
         // showed; the creature type decides them instead.
         if (entity instanceof EntityGuineaPig) {
-            drawCenteredString(fontRendererObj, "§fWHEAT REMAINING: §3" + InventoryHelper.getItemCount(mc.thePlayer.inventory, Items.wheat), width / 2 + 2 + k, height / 4 + 120 + byte0, 0xff8d13);
-            drawCenteredString(fontRendererObj, "§6Each level costs five wheat", width / 2 + 2 + k, height / 4 + 140 + byte0, 0xff8d13);
+            drawCenteredString(fontRendererObj, "00a7fWHEAT REMAINING: 00a73" + InventoryHelper.getItemCount(mc.thePlayer.inventory, Items.wheat), width / 2 + 2 + k, height / 4 + 120 + byte0, 0xff8d13);
+            drawCenteredString(fontRendererObj, "00a76Each level costs five wheat", width / 2 + 2 + k, height / 4 + 140 + byte0, 0xff8d13);
         } else if (entity instanceof EntityHotdog) {
-            drawCenteredString(fontRendererObj, "§fBONES REMAINING: §3" + InventoryHelper.getItemCount(mc.thePlayer.inventory, Items.bone), width / 2 + 2 + k, height / 4 + 120 + byte0, 0xff8d13);
-            drawCenteredString(fontRendererObj, "§6Each level costs five bones", width / 2 + 2 + k, height / 4 + 140 + byte0, 0xff8d13);
+            drawCenteredString(fontRendererObj, "00a7fBONES REMAINING: 00a73" + InventoryHelper.getItemCount(mc.thePlayer.inventory, Items.bone), width / 2 + 2 + k, height / 4 + 120 + byte0, 0xff8d13);
+            drawCenteredString(fontRendererObj, "00a76Each level costs five bones", width / 2 + 2 + k, height / 4 + 140 + byte0, 0xff8d13);
         }
 
         super.drawScreen(mouseX, mouseY, partialTicks);
@@ -127,10 +127,10 @@ public class GuiTamableEntityTraining extends GuiScreen {
     private static String buildStat(int level) {
         StringBuilder builder = new StringBuilder();
         for (int j = 0; j < level; j++) {
-            builder.append("§3(*) ");
+            builder.append("00a73(*) ");
         }
         for (int j = level; j < 5; j++) {
-            builder.append("§8(*) ");
+            builder.append("00a78(*) ");
         }
         return builder.toString().trim();
     }

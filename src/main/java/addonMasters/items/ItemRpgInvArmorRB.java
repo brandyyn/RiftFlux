@@ -28,8 +28,14 @@ import rpgInventory.gui.rpginv.PlayerRpgInventory;
 import rpgInventory.item.armor.ItemRpgInvArmor;
 import rpgInventory.models.MainShield;
 
+@cpw.mods.fml.common.Optional.Interface(iface = "mods.battlegear2.api.IUsableItem", modid = "battlegear2")
 public class ItemRpgInvArmorRB
-extends ItemRpgInvArmor {
+extends ItemRpgInvArmor implements mods.battlegear2.api.IUsableItem {
+    /** Rogue Dagger right-click belongs to its dash/combo ability, not an offhand swing. */
+    @cpw.mods.fml.common.Optional.Method(modid = "battlegear2")
+    public boolean isUsedOverAttack(ItemStack stack) {
+        return this == RpgMastersAddon.daggers;
+    }
     private LionHead lion = new LionHead();
     private DaggerShield rogueBashModel = new DaggerShield();
     private ModelDaggerR normalDaggerModel = new ModelDaggerR();

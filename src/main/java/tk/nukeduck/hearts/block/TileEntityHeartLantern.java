@@ -145,11 +145,6 @@ extends TileEntity {
             return;
         }
 
-        List<HeartsConfig.LanternAuraEffect> effects = this.getAuraEffects();
-        if (effects == null || effects.isEmpty()) {
-            return;
-        }
-
         float radius = this.getAuraRadius();
         if (radius <= 0.0f) {
             return;
@@ -159,11 +154,11 @@ extends TileEntity {
         double centerY = (double)this.yCoord + 0.5;
         double centerZ = (double)this.zCoord + 0.5;
         double radiusSq = (double)radius * (double)radius;
-        // Include entities whose hitbox reaches the aura boundary. The exact check below
-        // uses the nearest point on the hitbox, so this margin only broadens the candidate query.
-        double queryRadius = (double)radius + 1.0D;
-        AxisAlignedBB bounds = AxisAlignedBB.getBoundingBox(centerX - queryRadius, centerY - queryRadius, centerZ - queryRadius, centerX + queryRadius, centerY + queryRadius, centerZ + queryRadius);
-        List<EntityPlayer> players = this.worldObj.getEntitiesWithinAABB(EntityPlayer.class, bounds);
+        // Scan the world's short player list instead of an AABB entity query over every chunk in range;
+        // the exact nearest-point check below decides membership. Merged effects are built only once a
+        // player is actually inside the aura.
+        List<HeartsConfig.LanternAuraEffect> effects = null;
+        List<EntityPlayer> players = this.worldObj.playerEntities;
 
         for (EntityPlayer player : players) {
             if (player == null || !player.isEntityAlive()) {
@@ -178,6 +173,12 @@ extends TileEntity {
             double dz = nearestZ - centerZ;
             if (dx * dx + dy * dy + dz * dz > radiusSq) {
                 continue;
+            }
+            if (effects == null) {
+                effects = this.getAuraEffects();
+                if (effects.isEmpty()) {
+                    return;
+                }
             }
             this.applyLanternEffects(player, effects);
         }

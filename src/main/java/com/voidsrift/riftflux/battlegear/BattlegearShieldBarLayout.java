@@ -1,6 +1,11 @@
 package com.voidsrift.riftflux.battlegear;
 
 import com.voidsrift.riftflux.dualhotbar.RenderHandler;
+import com.voidsrift.riftflux.asgardshield.ItemAsgardShield;
+import com.voidsrift.riftflux.asgardshield.AsgardShieldHud;
+import com.voidsrift.riftflux.client.hud.HudHealthRowHelper;
+import mods.battlegear2.api.core.IInventoryPlayerBattle;
+import net.minecraft.item.ItemStack;
 import mods.battlegear2.api.RenderItemBarEvent;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.entity.EntityClientPlayerMP;
@@ -30,7 +35,12 @@ public final class BattlegearShieldBarLayout {
 
         Minecraft minecraft = Minecraft.getMinecraft();
         EntityClientPlayerMP player = minecraft == null ? null : minecraft.thePlayer;
-        if (player == null || !RenderHandler.isHeldItemTooltipVisible(minecraft, player)) {
+        if (player == null) {
+            return;
+        }
+        ItemStack offhand = ((IInventoryPlayerBattle) player.inventory).battlegear2$getCurrentOffhandWeapon();
+        if (offhand != null && offhand.getItem() instanceof ItemAsgardShield) {
+            event.setCanceled(true);
             return;
         }
 
@@ -41,7 +51,13 @@ public final class BattlegearShieldBarLayout {
 
         int screenHeight = event.resolution.getScaledHeight();
         int defaultBarY = getDefaultBarY(player, screenHeight);
-        int targetBarY = tooltipTopY - BAR_HEIGHT - TOOLTIP_GAP;
+        int heartsTopY = screenHeight - 39
+                - (HudHealthRowHelper.getHealthRows(player) - 1) * 10
+                - AsgardShieldHud.getDualHotbarShiftY();
+        int targetBarY = heartsTopY - BAR_HEIGHT - TOOLTIP_GAP;
+        if (RenderHandler.isHeldItemTooltipVisible(minecraft, player)) {
+            targetBarY = Math.min(targetBarY, tooltipTopY - BAR_HEIGHT - TOOLTIP_GAP);
+        }
         event.yOffset = targetBarY - defaultBarY;
     }
 

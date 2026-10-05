@@ -42,12 +42,14 @@ public final class FloatingLadderEvents {
     // Vanilla ladder climbing relies on the entity being "in" the ladder block space.
     // For a hanging ladder with a centered collision plane, players may be adjacent to it
     // rather than inside it. This handler adds ladder-like movement when touching it.
+    // Client player tick: the climb follows the local player's jump key, so only the local player is handled (it
+    // used LivingUpdateEvent, which fired for every living entity).
     @SubscribeEvent
-    public static void onLivingUpdate(LivingEvent.LivingUpdateEvent event) {
+    public static void onPlayerTick(cpw.mods.fml.common.gameevent.TickEvent.PlayerTickEvent event) {
         if (!ModConfig.enableHangingLadders) return;
-        if (event == null || event.entityLiving == null) return;
+        if (event.phase != cpw.mods.fml.common.gameevent.TickEvent.Phase.START) return;
 
-        final EntityLivingBase ent = event.entityLiving;
+        final EntityLivingBase ent = event.player;
         final World world = ent.worldObj;
         if (world == null) return;
 

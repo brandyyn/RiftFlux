@@ -26,7 +26,6 @@ item.longbow_string.name=Long Bow String
 item.raregem.raregem_1.name=Rare Gem
 item.quiver.name=Quiver
 item.bag.name=Bag
-item.spyglass.name=Spy Glass
 itemGroup.tabWorldExplorer=Rift Explorer
 death.attack.pebble=%1$s took a pebble from %2$s
 death.attack.pebble.player=%1$s took a pebble from %2$s

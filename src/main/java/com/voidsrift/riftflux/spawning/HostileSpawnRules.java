@@ -14,20 +14,21 @@ public final class HostileSpawnRules {
     }
 
     public static boolean allowsNaturalHostileSpawning(World world) {
-        if (world == null) {
-            return true;
-        }
-
-        long worldDay = Math.floorDiv(world.getWorldTime(), TICKS_PER_DAY);
-        if (worldDay < ModConfig.hostileMobSpawnGracePeriodDays) {
-            return false;
-        }
-
-        if (world.provider == null) {
+        boolean gracePeriod = ModConfig.hostileMobSpawnGracePeriodDays > 0;
+        // With no grace period and no disabled moon phases there is nothing to check.
+        if (world == null || world.provider == null
+                || !gracePeriod && !ModConfig.hasHostileMobSpawnDisabledMoonPhases) {
             return true;
         }
 
         if (!ModConfig.isHostileMobSpawnGracePeriodDimensionAllowed(world.provider.dimensionId)) {
+            return true;
+        }
+
+        if (gracePeriod && Math.floorDiv(world.getWorldTime(), TICKS_PER_DAY) < ModConfig.hostileMobSpawnGracePeriodDays) {
+            return false;
+        }
+        if (!ModConfig.hasHostileMobSpawnDisabledMoonPhases) {
             return true;
         }
 

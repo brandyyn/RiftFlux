@@ -18,6 +18,12 @@ public abstract class MixinEntityFallingBlock_StarryOverlay {
     private void riftflux$restoreStarryOverlayAfterLanding(CallbackInfo ci) {
         EntityFallingBlock falling = (EntityFallingBlock) (Object) this;
         World world = falling.worldObj;
+        // Only a landed block on the server matters. Checked first, and Forge data is read without creating it: this
+        // runs for every falling block every tick on both sides.
+        if (world == null || world.isRemote || !falling.isDead
+                || ((com.voidsrift.riftflux.mixin.accessor.EntityCustomDataAccessor) falling).riftflux$getCustomEntityDataOrNull() == null) {
+            return;
+        }
         boolean hasAppliedOverlay = falling.getEntityData()
                 .getBoolean(StarryBlockHelper.NBT_STARRY_FALLING);
         boolean hasTint = falling.getEntityData()
@@ -27,8 +33,7 @@ public abstract class MixinEntityFallingBlock_StarryOverlay {
         boolean sparkle = falling.getEntityData().getBoolean(SparkleBlockHelper.NBT_FALLING);
         boolean sparkleTinted = falling.getEntityData().hasKey(SparkleBlockHelper.NBT_FALLING_TINT, 3);
         boolean sparkleSeeded = falling.getEntityData().hasKey(SparkleBlockHelper.NBT_FALLING_VISUAL_SEED);
-        if (world == null || world.isRemote || !falling.isDead
-                || !hasAppliedOverlay && !hasTint && !hasExpiration
+        if (!hasAppliedOverlay && !hasTint && !hasExpiration
                 && !sparkle && !sparkleTinted && !sparkleSeeded) {
             return;
         }

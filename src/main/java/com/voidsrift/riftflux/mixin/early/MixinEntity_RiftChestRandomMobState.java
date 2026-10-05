@@ -87,8 +87,16 @@ public abstract class MixinEntity_RiftChestRandomMobState implements IRiftChestR
             this.rf$randomMobStateApplied = true;
             return;
         }
-        NBTTagCompound tag = ((Entity) (Object) this).getEntityData();
+        if (!RiftChestRandomMobStateHelper.appliesTo((Entity) (Object) this)) {
+            // Items, arrows and the like never get random skins: stop checking every tick.
+            this.rf$randomMobStateApplied = true;
+            return;
+        }
+        // Read without creating Forge data on mobs that have none.
+        NBTTagCompound tag = ((com.voidsrift.riftflux.mixin.accessor.EntityCustomDataAccessor) this).riftflux$getCustomEntityDataOrNull();
         if (!RiftChestRandomMobStateHelper.hasStoredState(tag)) {
+            // Nothing stored: stop polling. A later NBT read or client sync packet resets the flag and applies it.
+            this.rf$randomMobStateApplied = true;
             return;
         }
 

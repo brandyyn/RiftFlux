@@ -4,6 +4,7 @@ import com.voidsrift.riftflux.morecreeps.sound.CreepsSounds;
 import com.voidsrift.riftflux.morecreeps.util.CreepsEffects;
 import com.voidsrift.riftflux.morecreeps.util.CreepsItemList;
 import net.minecraft.block.Block;
+import net.minecraft.block.material.Material;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.ai.EntityAIAttackOnCollide;
 import net.minecraft.entity.ai.EntityAIBreakDoor;
@@ -220,7 +221,10 @@ public class EntityDigBug extends EntityCreepBase implements IEntityCanChangeSiz
 
         updateAnger();
 
-        if (digStage == 0 && posY < 90.0D && (paid || HostilesConfig.digBugStartItems.isEmpty())) {
+        // A bug that was given its start item digs wherever it stands on grass or dirt; an unpaid one keeps the 1.2.5 rule
+        // (vanilla grass, below y 90).
+        if (digStage == 0 && (paid || posY < 90.0D && HostilesConfig.digBugStartItems.isEmpty())
+                && GriefingConfig.digBugDigs && worldObj.getGameRules().getGameRuleBooleanValue("mobGriefing")) {
             digTimer--;
 
             if (digTimer < 1) {
@@ -230,7 +234,8 @@ public class EntityDigBug extends EntityCreepBase implements IEntityCanChangeSiz
 
                 holeDepth = chooseHoleDepth(x, y, z);
 
-                if (worldObj.getBlock(x, y - 1, z) == Blocks.grass) {
+                Block ground = worldObj.getBlock(x, y - 1, z);
+                if (ground == Blocks.grass || paid && (ground.getMaterial() == Material.grass || ground.getMaterial() == Material.ground)) {
                     // Deep holes may run into caves further down; only the top of the hole must be solid.
                     if (checkHole(x, y, z, Math.min(holeDepth, 3))) {
                         paid = false;

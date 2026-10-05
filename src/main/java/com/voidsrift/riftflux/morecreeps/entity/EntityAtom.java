@@ -208,7 +208,7 @@ public class EntityAtom extends EntityCreepBase {
         if (lifespan-- == 0) {
             if (NewMobsConfig.ATOM_EXPLOSION_POWER > 0.0F) {
                 worldObj.createExplosion(this, posX, posY + atomSize, posZ, NewMobsConfig.ATOM_EXPLOSION_POWER,
-                        worldObj.getGameRules().getGameRuleBooleanValue("mobGriefing"));
+                        GriefingConfig.atomExplosion && worldObj.getGameRules().getGameRuleBooleanValue("mobGriefing"));
             }
             setDead();
             return;

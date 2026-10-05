@@ -6,7 +6,6 @@ import com.voidsrift.riftflux.morecreeps.util.ICreepsScalable;
 import com.voidsrift.riftflux.util.ConfigResolver;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import net.minecraft.entity.Entity;
-import net.minecraft.entity.EntityList;
 import net.minecraft.entity.EntityLiving;
 import net.minecraft.entity.boss.IBossDisplayData;
 import net.minecraftforge.common.MinecraftForge;
@@ -19,7 +18,6 @@ import java.util.ArrayList;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.TreeSet;
 
 /**
  * "mobsizes": every newly created mob gets a random size between a minimum and a maximum multiple of its normal size.
@@ -54,8 +52,8 @@ public final class MobSizes {
     }
 
     /**
-     * Compiles the filters from {@link MobSizesConfig} and reads the per-mob size list. Its default lists every RiftFlux mob, which are only known once all entities are
-     * registered, so it is read here rather than with the rest of riftflux.cfg.
+     * Compiles the filters from {@link MobSizesConfig} and reads the per-mob size list (entity names resolve once all
+     * entities are registered, so it is read here rather than with the rest of riftflux.cfg).
      */
     public static void postInit() {
         enabled = MobSizesConfig.enabled;
@@ -86,28 +84,17 @@ public final class MobSizes {
         }
     }
 
-    /** Every registered RiftFlux living mob at the default range, sorted by id. */
+    /**
+     * Only mobs whose range differs from DefaultMinSize/DefaultMaxSize; every other mob uses the defaults (and can be
+     * excluded through the whitelist/blacklist), so listing them all added nothing.
+     */
     private static String[] defaultSizeEntries() {
-        TreeSet<String> ids = new TreeSet<String>();
-        for (Object key : EntityList.stringToClassMapping.keySet()) {
-            Object value = EntityList.stringToClassMapping.get(key);
-            if (key instanceof String && ((String) key).startsWith("riftflux.") && value instanceof Class
-                    && EntityLiving.class.isAssignableFrom((Class<?>) value)) {
-                ids.add((String) key);
-            }
-        }
-        String range = "|" + format(defaultMin) + "|" + format(defaultMax);
-        String[] out = new String[ids.size()];
+        String[] out = new String[DEFAULT_RANGE_OVERRIDES.size()];
         int i = 0;
-        for (String id : ids) {
-            String override = DEFAULT_RANGE_OVERRIDES.get(id);
-            out[i++] = id + (override != null ? override : range);
+        for (Map.Entry<String, String> entry : DEFAULT_RANGE_OVERRIDES.entrySet()) {
+            out[i++] = entry.getKey() + entry.getValue();
         }
         return out;
-    }
-
-    private static String format(float value) {
-        return value == (int)value ? Integer.toString((int)value) : Float.toString(value);
     }
 
     private static Rule resolve(EntityLiving entity) {

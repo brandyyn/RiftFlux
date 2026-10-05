@@ -44,7 +44,7 @@ extends Stat {
     @Override
     public void loadFromConfigurationFile(Configuration config) {
         entries.clear();
-        String[] entryStrings = config.get("Treasure Finder", "Entries", defaultEntries).getStringList();
+        String[] entryStrings = config.get("gokistats.Treasure Finder", "Entries", defaultEntries).getStringList();
         for (int i = 0; i < entryStrings.length; ++i) {
             entries.add(new TreasureFinderEntry(entryStrings[i]));
         }
@@ -56,7 +56,7 @@ extends Stat {
         for (int i = 0; i < entryStrings.length; ++i) {
             entryStrings[i] = entries.get(i).toConfigurationString();
         }
-        config.get("Treasure Finder", "Entries", defaultEntries).set(entryStrings);
+        config.get("gokistats.Treasure Finder", "Entries", defaultEntries).set(entryStrings);
     }
 
     public List<ItemStack> getApplicableItemStackList(Block block, int blockMD, int level) {

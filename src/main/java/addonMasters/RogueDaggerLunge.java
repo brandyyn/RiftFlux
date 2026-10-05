@@ -39,6 +39,7 @@ import rpgInventory.item.armor.ItemRpgInvArmor;
 public final class RogueDaggerLunge {
     // Rogue Bash is deliberately separate from the two-dagger Star-Rail dash:
     // it is a short, grounded burst followed by an area-impact slam.
+    private static final String DASH_USED = "RiftFluxRogueDashUsed";
     private static final double ROGUE_BASH_SPEED = 0.9D;
     private static final int ROGUE_BASH_TICKS = 4;
     private static final double ROGUE_BASH_IMPACT_RADIUS = 1.35D;
@@ -119,6 +120,9 @@ public final class RogueDaggerLunge {
             return true;
         }
 
+        if (dualDaggers && player.getEntityData().getBoolean(DASH_USED)) {
+            return true;
+        }
         boolean dashReady = !dualDaggers || hasDashResources(player);
         if (dualDaggers && !dashReady && !rogueBash) {
             return true;
@@ -129,6 +133,7 @@ public final class RogueDaggerLunge {
         }
 
         if (dualDaggers && dashReady) {
+            player.getEntityData().setBoolean(DASH_USED, true);
             consumeDashResources(player);
         }
         if (rogueBash) {
@@ -571,6 +576,7 @@ public final class RogueDaggerLunge {
      */
     private static void applyStarbeamLaunch(EntityPlayer player,
             double fallbackX, double fallbackZ) {
+        player.getEntityData().setBoolean(DASH_USED, true);
         Vec3 look = player.getLookVec();
         if (look == null || look.lengthVector() < 1.0E-4D) {
             look = Vec3.createVectorHelper(fallbackX, 0.0D, fallbackZ);
@@ -604,8 +610,18 @@ public final class RogueDaggerLunge {
 
     @SubscribeEvent
     public void onPlayerTick(TickEvent.PlayerTickEvent event) {
-        if (event.phase != TickEvent.Phase.START || event.player == null
+        if (event.player == null
                 || event.player.worldObj.isRemote) {
+            return;
+        }
+        if (event.phase == TickEvent.Phase.END) {
+            // Upward launch velocity can precede the first movement update;
+            // stale onGround must not recharge a dash that is taking off.
+            BashState pendingBash = ACTIVE.get(event.player);
+            if (event.player.onGround && event.player.motionY <= 0.0D
+                    && (pendingBash == null || !pendingBash.chainStarbeam)) {
+                event.player.getEntityData().removeTag(DASH_USED);
+            }
             return;
         }
         BashState bash = ACTIVE.get(event.player);

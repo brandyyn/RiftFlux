@@ -31,6 +31,8 @@ import invmod.common.entity.night.EntityNightIMSkeleton;
 import invmod.common.entity.night.EntityNightIMSpider;
 import invmod.common.entity.night.EntityNightIMThrower;
 import invmod.common.entity.night.EntityNightIMZombie;
+import com.voidsrift.riftflux.spawning.FactorySpawnListEntry;
+import net.minecraft.entity.EntityLiving;
 import invmod.common.entity.night.EntityNightIMZombiePigman;
 import invmod.common.entity.night.INightInvasionMob;
 import invmod.common.item.ItemCatalystMixture;
@@ -187,7 +189,6 @@ public class mod_Invasion
 	private static final int DEFAULT_MAX_CONT_MODE_DAYS = 3;
 	private static final int DEFAULT_NIGHT_MOB_SIGHT_RANGE = 20;
 	private static final int DEFAULT_NIGHT_MOB_SENSE_RANGE = 8;
-	private static final int DEFAULT_NIGHT_MOB_SPAWN_CHANCE = 240;
 	private static final int DEFAULT_NIGHT_MOB_MAX_GROUP_SIZE = 3;
 	private static final int DEFAULT_NIGHT_MOB_LIMIT_OVERRIDE = 70;
 	private static final float DEFAULT_NIGHT_MOB_STATS_SCALING = 1.0F;
@@ -208,16 +209,10 @@ public class mod_Invasion
 	private static int minContinuousModeDays;
 	private static int maxContinuousModeDays;
 	private static boolean nightSpawnsEnabled;
-	private static final boolean[] nightSpawnMoonPhases = new boolean[8];
 	private static int nightMobSightRange;
 	private static int nightMobSenseRange;
-	private static int nightMobSpawnChance;
-	private static int nightMobMaxGroupSize;
-	private static int maxNightMobs;
 	private static float nightMobStatsScaling;
 	private static boolean nightMobsBurnInDay;
-	private static final Reference2ObjectOpenHashMap<World, NaturalNightMobState> NATURAL_NIGHT_MOBS =
-			new Reference2ObjectOpenHashMap<World, NaturalNightMobState>();
 	
 	//mobhealth
 	public static Object2IntOpenHashMap<String> mobHealthNightspawn = new Object2IntOpenHashMap<String>();
@@ -353,6 +348,10 @@ public class mod_Invasion
 			EntityRegistry.addSpawn(EntityZombie.class, 1, 1, 1, EnumCreatureType.monster, biomes);
 			EntityRegistry.addSpawn(EntitySpider.class, 1, 1, 1, EnumCreatureType.monster, biomes);
 			EntityRegistry.addSpawn(EntitySkeleton.class, 1, 1, 1, EnumCreatureType.monster, biomes);
+			// Natural night mobs are an ordinary row in the RiftFlux natural mob spawn whitelist (invasion:night_mobs),
+			// so they share its weight, biomes, events, moon phases, mob caps, and grace period with every other mob.
+			com.voidsrift.riftflux.spawning.ConfiguredMobSpawns.registerSpawnFactory(
+					"invasion:night_mobs", EntityNightIMZombie.class, mod_Invasion::createNaturalNightMob);
 		}
 
 	}
@@ -707,15 +706,8 @@ public class mod_Invasion
 	protected void nightSpawnConfig() 
 	{
 		nightSpawnsEnabled = configInvasion.getPropertyValueBoolean("night-spawns-enabled", DEFAULT_NIGHT_SPAWNS_ENABLED);
-		loadNightSpawnMoonPhases(configInvasion.getPropertyValueStringList(
-				"night-mob-moon-phases",
-				new String[]{"all"}
-		));
 		nightMobSightRange = configInvasion.getPropertyValueInt("night-mob-sight-range", 20);
 		nightMobSenseRange = configInvasion.getPropertyValueInt("night-mob-sense-range", 12);
-		nightMobSpawnChance = configInvasion.getPropertyValueInt("night-mob-spawn-chance", DEFAULT_NIGHT_MOB_SPAWN_CHANCE);
-		nightMobMaxGroupSize = Math.max(1, configInvasion.getPropertyValueInt("night-mob-max-group-size", 3));
-		maxNightMobs = configInvasion.getPropertyValueInt("mob-limit-override", 70);
 		nightMobsBurnInDay = configInvasion.getPropertyValueBoolean("night-mobs-burn-in-day", true);
 		
 		String[] pool1Patterns = new String[DEFAULT_NIGHT_MOB_PATTERN_1_SLOTS.length];
@@ -901,64 +893,6 @@ public class mod_Invasion
 		}
 	}
 
-	private static void loadNightSpawnMoonPhases(String[] configuredPhases)
-	{
-		java.util.Arrays.fill(nightSpawnMoonPhases, false);
-		if (configuredPhases == null) {
-			return;
-		}
-
-		for (String configuredPhase : configuredPhases) {
-			if (configuredPhase == null) {
-				continue;
-			}
-			String phase = configuredPhase.trim().toLowerCase(java.util.Locale.ROOT)
-					.replace('-', '_')
-					.replace(' ', '_');
-			if (phase.length() == 0) {
-				continue;
-			}
-			if ("all".equals(phase)) {
-				java.util.Arrays.fill(nightSpawnMoonPhases, true);
-				return;
-			}
-
-			int phaseIndex = parseMoonPhase(phase);
-			if (phaseIndex >= 0) {
-				nightSpawnMoonPhases[phaseIndex] = true;
-			} else {
-				log("Ignored unknown night-mob-moon-phases entry: " + configuredPhase);
-			}
-		}
-	}
-
-	private static int parseMoonPhase(String phase)
-	{
-		if ("full".equals(phase) || "full_moon".equals(phase)) return 0;
-		if ("waning_gibbous".equals(phase)) return 1;
-		if ("third_quarter".equals(phase) || "last_quarter".equals(phase)) return 2;
-		if ("waning_crescent".equals(phase)) return 3;
-		if ("new".equals(phase) || "new_moon".equals(phase)) return 4;
-		if ("waxing_crescent".equals(phase)) return 5;
-		if ("first_quarter".equals(phase)) return 6;
-		if ("waxing_gibbous".equals(phase)) return 7;
-		try {
-			int index = Integer.parseInt(phase);
-			return index >= 0 && index < nightSpawnMoonPhases.length ? index : -1;
-		} catch (NumberFormatException ignored) {
-			return -1;
-		}
-	}
-
-	public static boolean isNightSpawnMoonPhaseAllowed(World world)
-	{
-		if (world == null || world.provider == null) {
-			return true;
-		}
-		int phase = world.provider.getMoonPhase(world.getWorldTime());
-		return phase >= 0 && phase < nightSpawnMoonPhases.length && nightSpawnMoonPhases[phase];
-	}
-
 	public static void setNexusClicked(TileEntityNexus nexus) 
 	{
 		focusNexus = nexus;
@@ -974,181 +908,19 @@ public class mod_Invasion
 		return focusNexus;
 	}
 
-	public static int spawnNightMobsAt(World world, double x, double y, double z, float yaw, float pitch) {
-		ISelect mobPool = getMobSpawnPool();
-		int numberOfMobs = world.rand.nextInt(nightMobMaxGroupSize) + 1;
-		for (int i = 0; i < numberOfMobs; i++) {
-			EntityIMLiving mob = getMobBuilder().createNightMobFromConstruct(
-					((IEntityIMPattern) mobPool.selectNext()).generateEntityConstruct(), world);
-			mob.setEntityIndependent();
-			// Also set in entity living constructor; needed for AI behavior.
-			mob.setAggroRange(getNightMobSightRange());
-			mob.setSenseRange(getNightMobSenseRange());
-			mob.setBurnsInDay(getNightMobsBurnInDay());
-			mob.setLocationAndAngles(x, y, z, yaw, pitch);
-			world.spawnEntityInWorld(mob);
-		}
-		return numberOfMobs;
+	/** Builds one natural night mob from the weighted pattern pool, configured as an independent night spawn. */
+	public static EntityIMLiving createNaturalNightMob(World world) {
+		EntityIMLiving mob = getMobBuilder().createNightMobFromConstruct(
+				((IEntityIMPattern) getMobSpawnPool().selectNext()).generateEntityConstruct(), world);
+		mob.setEntityIndependent();
+		// Also set in entity living constructor; needed for AI behavior.
+		mob.setAggroRange(getNightMobSightRange());
+		mob.setSenseRange(getNightMobSenseRange());
+		mob.setBurnsInDay(getNightMobsBurnInDay());
+		return mob;
 	}
 
-	public static void spawnNaturalNightMobs(WorldServer world, Map eligibleChunks) {
-		if (!nightSpawnsEnabled || world == null || eligibleChunks == null || eligibleChunks.isEmpty()
-				|| maxNightMobs <= 0) {
-			return;
-		}
-
-		int naturalNightMobCap = maxNightMobs * eligibleChunks.size() / 256;
-		if (naturalNightMobCap <= 0) {
-			return;
-		}
-		int naturalNightMobCount = countNaturalNightMobs(world);
-		if (naturalNightMobCount >= naturalNightMobCap) {
-			return;
-		}
-
-		ChunkCoordinates spawnPoint = world.getSpawnPoint();
-		for (Object object : eligibleChunks.entrySet()) {
-			Map.Entry entry = (Map.Entry) object;
-			if (Boolean.TRUE.equals(entry.getValue()) || !(entry.getKey() instanceof ChunkCoordIntPair)) {
-				continue;
-			}
-
-			ChunkCoordIntPair chunkPosition = (ChunkCoordIntPair) entry.getKey();
-			Chunk chunk = world.getChunkFromChunkCoords(chunkPosition.chunkXPos, chunkPosition.chunkZPos);
-			int maxY = chunk == null
-					? world.getActualHeight()
-					: chunk.getTopFilledSegment() + 16 - 1;
-			if (maxY <= 0) {
-				continue;
-			}
-
-			int x = chunkPosition.chunkXPos * 16 + world.rand.nextInt(16);
-			int y = world.rand.nextInt(maxY);
-			int z = chunkPosition.chunkZPos * 16 + world.rand.nextInt(16);
-			for (int attempt = 0; attempt < 3 && naturalNightMobCount < naturalNightMobCap; ++attempt) {
-				int candidateX = x;
-				int candidateY = y;
-				int candidateZ = z;
-				for (int offset = 0; offset < 4; ++offset) {
-					candidateX += world.rand.nextInt(6) - world.rand.nextInt(6);
-					candidateY += world.rand.nextInt(1) - world.rand.nextInt(1);
-					candidateZ += world.rand.nextInt(6) - world.rand.nextInt(6);
-					if (!canSpawnNaturalNightMobAt(world, candidateX, candidateY, candidateZ, spawnPoint)) {
-						continue;
-					}
-					if (!naturalNightMobSpawnRoll(world, candidateX, candidateZ)) {
-						continue;
-					}
-
-					naturalNightMobCount += spawnNightMobsAt(
-							world,
-							candidateX + 0.5D,
-							candidateY,
-							candidateZ + 0.5D,
-							world.rand.nextFloat() * 360.0F,
-							0.0F);
-					break;
-				}
-			}
-		}
-	}
-
-	private static boolean canSpawnNaturalNightMobAt(WorldServer world, int x, int y, int z, ChunkCoordinates spawnPoint) {
-		if (!isNightSpawnMoonPhaseAllowed(world)
-				|| !SpawnerAnimals.canCreatureTypeSpawnAtLocation(EnumCreatureType.monster, world, x, y, z)
-				|| world.getClosestPlayer(x + 0.5D, y, z + 0.5D, 24.0D) != null) {
-			return false;
-		}
-
-		float dx = x + 0.5F - spawnPoint.posX;
-		float dy = y - spawnPoint.posY;
-		float dz = z + 0.5F - spawnPoint.posZ;
-		if (dx * dx + dy * dy + dz * dz < 576.0F) {
-			return false;
-		}
-		if (world.getSavedLightValue(EnumSkyBlock.Sky, x, y, z) > world.rand.nextInt(32)) {
-			return false;
-		}
-		return world.getBlockLightValue(x, y, z) <= world.rand.nextInt(8)
-				&& 0.5F - world.getLightBrightness(x, y, z) >= 0.0F;
-	}
-
-	private static boolean naturalNightMobSpawnRoll(WorldServer world, int x, int z) {
-		if (nightMobSpawnChance <= 0) {
-			return false;
-		}
-
-		List spawnList = world.getBiomeGenForCoords(x, z).getSpawnableList(EnumCreatureType.monster);
-		int vanillaWeight = 0;
-		for (Object object : spawnList) {
-			if (object instanceof BiomeGenBase.SpawnListEntry) {
-				vanillaWeight += Math.max(0, ((BiomeGenBase.SpawnListEntry) object).itemWeight);
-			}
-		}
-		int totalWeight = vanillaWeight + nightMobSpawnChance;
-		return totalWeight > 0 && world.rand.nextInt(totalWeight) < nightMobSpawnChance;
-	}
-
-	private static int countNaturalNightMobs(World world) {
-		NaturalNightMobState state = NATURAL_NIGHT_MOBS.get(world);
-		if (state == null) {
-			state = new NaturalNightMobState();
-			NATURAL_NIGHT_MOBS.put(world, state);
-		}
-		if (!state.initialized) {
-			for (Object object : world.loadedEntityList) {
-				if (object instanceof INightInvasionMob && object instanceof Entity
-						&& !((Entity) object).isDead) {
-					state.entities.add((Entity) object);
-				}
-			}
-			state.initialized = true;
-		}
-
-		ObjectIterator<Entity> iterator = state.entities.iterator();
-		while (iterator.hasNext()) {
-			Entity entity = iterator.next();
-			if (entity.isDead || entity.worldObj != world || !entity.addedToChunk) {
-				iterator.remove();
-			}
-		}
-		return state.entities.size();
-	}
-
-	@SubscribeEvent
-	public void onNaturalNightMobJoin(EntityJoinWorldEvent event) {
-		if (event.world == null || event.world.isRemote || !(event.entity instanceof INightInvasionMob)) {
-			return;
-		}
-		NaturalNightMobState state = NATURAL_NIGHT_MOBS.get(event.world);
-		if (state == null) {
-			state = new NaturalNightMobState();
-			NATURAL_NIGHT_MOBS.put(event.world, state);
-		}
-		state.entities.add(event.entity);
-	}
-
-	@SubscribeEvent
-	public void onNaturalNightMobDeath(LivingDeathEvent event) {
-		if (event.entityLiving instanceof INightInvasionMob) {
-			NaturalNightMobState state = NATURAL_NIGHT_MOBS.get(event.entityLiving.worldObj);
-			if (state != null) {
-				state.entities.remove(event.entityLiving);
-			}
-		}
-	}
-
-	@SubscribeEvent
-	public void onNaturalNightMobWorldUnload(WorldEvent.Unload event) {
-		NATURAL_NIGHT_MOBS.remove(event.world);
-	}
-
-	private static final class NaturalNightMobState {
-		private final ObjectOpenHashSet<Entity> entities = new ObjectOpenHashSet<Entity>();
-		private boolean initialized;
-	}
-
-	public static MobBuilder getMobBuilder() 
+	public static MobBuilder getMobBuilder()
 	{
 		return defaultMobBuilder;
 	}

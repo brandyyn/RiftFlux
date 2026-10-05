@@ -154,6 +154,21 @@ implements ITileEntityProvider {
         return true;
     }
 
+    /** Sprinting over a heart crystal kicks up particles in its colour (called by MixinEntityLivingBase_NoPlacedItemRunParticles). */
+    @SideOnly(Side.CLIENT)
+    public boolean addRunningEffects(World world, int x, int y, int z, net.minecraft.entity.Entity entity) {
+        ItemStack stack = this.getColoredStack(world, x, y, z);
+        if (stack == null) {
+            return false;
+        }
+        riftflux.proxy.spawnColoredHeartBlockParticle(world,
+                entity.posX + (world.rand.nextFloat() - 0.5D) * entity.width,
+                entity.boundingBox.minY + 0.1D,
+                entity.posZ + (world.rand.nextFloat() - 0.5D) * entity.width,
+                -entity.motionX * 4.0D, 1.5D, -entity.motionZ * 4.0D, stack);
+        return true;
+    }
+
     @SideOnly(Side.CLIENT)
     @Override
     public boolean addDestroyEffects(World world, int x, int y, int z, int metadata, EffectRenderer effectRenderer) {

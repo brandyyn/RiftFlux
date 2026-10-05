@@ -132,6 +132,25 @@ public final class RpgInventoryBaubleBridge {
                 && getBaubleIndex(rpgSlot) >= 0;
     }
 
+    /**
+     * The player's Baubles inventory, for callers reading several slots at once: each lookup is a map lookup by
+     * player name that also allocates, so look it up once and pass it to {@link #getStack(InventoryBaubles, int)}.
+     */
+    public static InventoryBaubles getInventory(EntityPlayer player) {
+        return ModConfig.enableRpgInventoryModule ? getBaubles(player) : null;
+    }
+
+    /** The stack in an RPG slot of an already looked-up Baubles inventory; null when the slot is not a Baubles slot. */
+    public static ItemStack getStack(InventoryBaubles baubles, int rpgSlot) {
+        int baubleIndex = getBaubleIndex(rpgSlot);
+        return baubles == null || baubleIndex < 0 ? null : baubles.getStackInSlot(baubleIndex);
+    }
+
+    /** Whether an RPG slot is backed by the given Baubles inventory (see {@link #isCanonicalSlot}). */
+    public static boolean isCanonicalSlot(InventoryBaubles baubles, int rpgSlot) {
+        return baubles != null && getBaubleIndex(rpgSlot) >= 0;
+    }
+
     public static ItemStack getStack(EntityPlayer player, int rpgSlot) {
         int baubleIndex = getBaubleIndex(rpgSlot);
         InventoryBaubles baubles = getBaubles(player);

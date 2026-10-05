@@ -68,7 +68,7 @@ import rpgInventory.handlers.packets.PacketSyncOtherInventory;
 import rpgInventory.item.armor.ItemRpgInvArmor;
 import rpgVanillaShields.ItemRpgInvShields;
 
-public class RPGEventHooks {
+public class RPGEventHooks implements com.voidsrift.riftflux.util.PlayerTicks.Ticker {
     public static final int BOOTS = 36;
     public static final int LEGS = 37;
     public static final int CHEST = 38;
@@ -326,10 +326,9 @@ public class RPGEventHooks {
         }
     }
 
-    @SubscribeEvent
-    public void PlayerUpdate(LivingEvent.LivingUpdateEvent evt) {
+    public void PlayerUpdate(EntityPlayer evtPlayer) {
         EntityPlayer p;
-        if (evt.entityLiving instanceof EntityPlayer && (p = (EntityPlayer)evt.entityLiving) != null) {
+        if (evtPlayer instanceof EntityPlayer && (p = (EntityPlayer)evtPlayer) != null) {
             PlayerRpgInventory inv = PlayerRpgInventory.get(p);
             boolean accessoryChanged = inv.refreshAccessoryState();
             if (!p.worldObj.isRemote) {
@@ -398,7 +397,8 @@ public class RPGEventHooks {
     }
 
     private void updateNegateNegativeEffects(PlayerRpgInventory inv, EntityPlayer p) {
-        if (sum(inv, EffectType.CLEANSE) > 0.0D) {
+        // Nothing to cleanse without active effects: skip the per-effect removals (most ticks).
+        if (!p.getActivePotionEffects().isEmpty() && sum(inv, EffectType.CLEANSE) > 0.0D) {
             for (int i = 0; i < negativeEffects.size(); ++i) {
                 p.removePotionEffect(negativeEffects.getInt(i));
             }
@@ -436,4 +436,10 @@ public class RPGEventHooks {
         }
     }
 
+
+    /** Every player on both sides (see {@link com.voidsrift.riftflux.util.PlayerTicks}); replaces LivingUpdateEvent, which fired for every living entity. */
+    @Override
+    public void tickPlayer(EntityPlayer player) {
+        this.PlayerUpdate(player);
+    }
 }

@@ -39,15 +39,8 @@ public final class HexxitGearEvents {
             THIEF_SPEED_ID, "Hexxit thief set speed", 0.5D, 2).setSaved(false);
     private static final int THIEF_MASK = 1 << HexxitGearSet.THIEF.ordinal();
 
-    @SubscribeEvent
-    public void onLivingUpdate(LivingEvent.LivingUpdateEvent event) {
-        if (!(event.entityLiving instanceof EntityPlayer)) {
-            return;
-        }
-        EntityPlayer player = (EntityPlayer) event.entityLiving;
-        if (player.worldObj.isRemote) {
-            return;
-        }
+    /** Server player tick start (set bonuses are server-side), rather than LivingUpdateEvent for every living entity. */
+    private void tickSetBonuses(EntityPlayer player) {
         int equippedMask = getEquippedMask(player);
         for (HexxitGearSet set : SETS) {
             if ((equippedMask & (1 << set.ordinal())) != 0) {
@@ -65,10 +58,16 @@ public final class HexxitGearEvents {
      */
     @SubscribeEvent
     public void onPlayerTick(TickEvent.PlayerTickEvent event) {
-        if (event.phase != TickEvent.Phase.END || event.player == null) {
+        if (event.player == null) {
             return;
         }
         EntityPlayer player = event.player;
+        if (event.phase == TickEvent.Phase.START) {
+            if (!player.worldObj.isRemote) {
+                tickSetBonuses(player);
+            }
+            return;
+        }
         updateThiefMovement(player, (getEquippedMask(player) & THIEF_MASK) != 0);
     }
 

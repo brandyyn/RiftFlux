@@ -4,8 +4,6 @@ import com.voidsrift.riftflux.ModConfig;
 import com.voidsrift.riftflux.entity.PrimedTntCarry;
 import com.voidsrift.riftflux.net.MsgBombCarryUse;
 import com.voidsrift.riftflux.net.RFNetwork;
-import com.voidsrift.riftflux.pets.PetKnockdown;
-import com.voidsrift.riftflux.pets.PetKnockdownCarry;
 import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.common.gameevent.TickEvent;
@@ -59,9 +57,11 @@ public class BombCarryClientHandler {
             return ModConfig.enablePrimedTntPickupAndThrow
                     && PrimedTntCarry.isCarried((EntityTNTPrimed) entity);
         }
+        // An empty-hand right-click at the air sends no packet in 1.7.10, so this request is the only way a carried
+        // pet gets thrown. Ownership and knockdown data are not reliably complete on the client, so only the local
+        // preconditions are checked here; the server validates the carry before throwing.
         return entity instanceof EntityLivingBase
                 && ModConfig.enablePetKnockdownPickupAndThrow
-                && PetKnockdownCarry.isCarried((EntityLivingBase) entity)
-                && PetKnockdown.isKnockedDown((EntityLivingBase) entity);
+                && com.voidsrift.riftflux.pets.PetKnockdownCarry.handAllowsCarry(Minecraft.getMinecraft().thePlayer);
     }
 }

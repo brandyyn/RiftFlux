@@ -47,10 +47,12 @@ import net.minecraftforge.common.ChestGenHooks;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.common.util.Constants.NBT;
 import net.minecraftforge.common.util.ForgeDirection;
+import net.minecraftforge.common.IExtendedEntityProperties;
 import net.minecraftforge.event.entity.EntityEvent.EntityConstructing;
 import net.minecraftforge.event.entity.EntityJoinWorldEvent;
 import net.minecraftforge.event.entity.living.LivingDeathEvent;
-import net.minecraftforge.event.entity.living.LivingEvent.LivingUpdateEvent;
+import net.mcft.copy.betterstorage.misc.BackpackTracking;
+import net.mcft.copy.betterstorage.misc.BackpackWearer;
 import net.minecraftforge.event.entity.living.LivingSpawnEvent.SpecialSpawn;
 import net.minecraftforge.event.entity.player.EntityInteractEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
@@ -64,7 +66,7 @@ import com.voidsrift.riftflux.ModConfig;
 import cpw.mods.fml.common.gameevent.PlayerEvent.PlayerLoggedInEvent;
 import cpw.mods.fml.common.gameevent.PlayerEvent.PlayerRespawnEvent;
 
-public class BackpackHandler {
+public class BackpackHandler implements com.voidsrift.riftflux.util.PlayerTicks.Ticker {
 
 	private static final String HEE_ENDERMAN = "chylex.hee.entity.mob.EntityMobEnderman";
 	private static final String HEE_ANGRY_ENDERMAN = "chylex.hee.entity.mob.EntityMobAngryEnderman";
@@ -136,6 +138,7 @@ public class BackpackHandler {
 	public BackpackHandler() {
 		MinecraftForge.EVENT_BUS.register(this);
 		FMLCommonHandler.instance().bus().register(this);
+		com.voidsrift.riftflux.util.PlayerTicks.register(this);
 		
 		BetterStorageBackpack.spawnWithBackpack(EntityZombie.class, 1.0 / 800);
 		BetterStorageBackpack.spawnWithBackpack(EntitySkeleton.class, 1.0 / 1200);
@@ -216,11 +219,14 @@ public class BackpackHandler {
 				frienderman.setPositionAndRotation(entity.posX, entity.posY, entity.posZ, entity.rotationYaw, 0);
 				world.spawnEntityInWorld(frienderman);
 				ItemBackpack.getBackpackData(frienderman).spawnsWithBackpack = true;
+				BackpackTracking.track(frienderman);
 				entity.setDead();
 		}
 		// Otherwise, just mark it to spawn with a backpack.
-		} else if (BetterStorageTiles.backpack != null)
+		} else if (BetterStorageTiles.backpack != null) {
 			ItemBackpack.getBackpackData(entity).spawnsWithBackpack = true;
+			BackpackTracking.track(entity);
+		}
 		
 	}
 
@@ -252,10 +258,23 @@ public class BackpackHandler {
 		ItemBackpack.getBackpackData(event.player).sendDataToPlayer(event.player, event.player);
 	}
 	
-	@SubscribeEvent
-	public void onLivingUpdate(LivingUpdateEvent event) {
-		
-		EntityLivingBase entity = event.entityLiving;
+	/** Players: every player on both sides, so backpack lids animate on other players too (see PlayerTicks). */
+	@Override
+	public void tickPlayer(EntityPlayer player) {
+		tickBackpack(player);
+	}
+	
+	/**
+	 * One backpack update for a player or a tracked mob (see {@link BackpackWearer}). It used to run from a
+	 * LivingUpdateEvent handler for every living entity every tick. Returns whether the entity still has anything
+	 * backpack-related to update; a mob whose result is false stops being updated until it gets a backpack again.
+	 */
+	public static boolean tickBackpack(EntityLivingBase entity) {
+		ItemStack chest = entity.getEquipmentInSlot(EquipmentSlot.CHEST);
+		if (!((chest != null) && (chest.getItem() instanceof ItemBackpack))) {
+			IExtendedEntityProperties data = entity.getExtendedProperties(PropertiesBackpack.identifier);
+			if (!(data instanceof PropertiesBackpack) || ((PropertiesBackpack)data).isIdle()) return false;
+		}
 		EntityPlayer player = ((entity instanceof EntityPlayer) ? (EntityPlayer)entity : null);
 		ItemStack backpack = ItemBackpack.getBackpack(entity);
 		
@@ -263,7 +282,7 @@ public class BackpackHandler {
 		if (backpack == null) {
 			
 			backpackData = EntityUtils.getProperties(entity, PropertiesBackpack.class);
-			if (backpackData == null) return;
+			if (backpackData == null) return false;
 			
 			// If the entity is supposed to spawn
 			// with a backpack, equip it with one.
@@ -334,6 +353,7 @@ public class BackpackHandler {
 		
 		ItemBackpack.getBackpackData(entity).update(entity);
 		if (backpack != null) ((ItemBackpack)backpack.getItem()).onEquippedUpdate(entity, backpack);
+		return true;
 		
 	}
 	

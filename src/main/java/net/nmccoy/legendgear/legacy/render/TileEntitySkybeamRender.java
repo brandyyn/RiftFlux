@@ -40,8 +40,8 @@ public class TileEntitySkybeamRender extends TileEntitySpecialRenderer {
         float phase = (float)(Minecraft.getSystemTime() % 2000L) / 2000.0F;
 	    TileEntitySkybeam beam = (TileEntitySkybeam) var1;
 	    
-	    float power = beam.powerlevel * 1.0f / TileEntitySkybeam.MAX_POWER;
-	    if(beam.powerlevel > 0)
+	    float power = beam.getLevel();
+	    if(power > 0)
 	    	
 	    for(int i = 0; i < 8; i++)
 	    {

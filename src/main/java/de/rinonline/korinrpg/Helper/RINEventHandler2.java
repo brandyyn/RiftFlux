@@ -27,7 +27,7 @@ import net.minecraftforge.event.entity.EntityJoinWorldEvent;
 import net.minecraftforge.event.entity.living.LivingEvent;
 import net.minecraftforge.event.entity.living.LivingHurtEvent;
 
-public class RINEventHandler2 {
+public class RINEventHandler2 implements com.voidsrift.riftflux.util.PlayerTicks.Ticker {
     @SubscribeEvent
     public void onEntityConstructing(EntityEvent.EntityConstructing event) {
         if (event.entity instanceof EntityPlayer) {
@@ -70,10 +70,9 @@ public class RINEventHandler2 {
         SuperPacketDispatcher.sendTo(new SyncNewPlayerPropsMessage(event.entityPlayer), (EntityPlayerMP)event.entityPlayer);
     }
 
-    @SubscribeEvent
-    public void onLivingUpdate(LivingEvent.LivingUpdateEvent event) {
-        if (event.entity instanceof EntityPlayer) {
-            EntityPlayer player = (EntityPlayer)event.entity;
+    public void onLivingUpdate(EntityPlayer eventPlayer) {
+        if (eventPlayer instanceof EntityPlayer) {
+            EntityPlayer player = (EntityPlayer)eventPlayer;
             RINPlayer2 props = RINPlayer2.get(player);
             props.onUpdate();
         }
@@ -86,5 +85,11 @@ public class RINEventHandler2 {
             RINPlayer2 props = RINPlayer2.get(player);
             props.onAttack();
         }
+    }
+
+    /** Every player on both sides (see {@link com.voidsrift.riftflux.util.PlayerTicks}); replaces LivingUpdateEvent, which fired for every living entity. */
+    @Override
+    public void tickPlayer(EntityPlayer player) {
+        this.onLivingUpdate(player);
     }
 }

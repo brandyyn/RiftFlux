@@ -43,11 +43,6 @@ implements IWEAddonMod {
 
     public void init(FMLInitializationEvent event) {
         WEEquipmentItems.register();
-        this.addRecipes();
-    }
-
-    private void addRecipes() {
-        GameRegistry.addShapedRecipe((ItemStack)new ItemStack((Item)WEEquipmentItems.spyglass), (Object[])new Object[]{"gig", "prp", "gig", Character.valueOf('g'), Blocks.light_weighted_pressure_plate, Character.valueOf('p'), Blocks.glass_pane, Character.valueOf('i'), Blocks.heavy_weighted_pressure_plate, Character.valueOf('r'), Items.redstone});
     }
 
     @Override

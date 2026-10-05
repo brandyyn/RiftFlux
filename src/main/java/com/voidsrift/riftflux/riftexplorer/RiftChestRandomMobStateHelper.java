@@ -32,8 +32,51 @@ public final class RiftChestRandomMobStateHelper {
                 && tag.hasKey(TAG_SEED, 3);
     }
 
+    /**
+     * Whether MCPatcher's random mob skins are in use, decided once: MCPatcher must be loaded and neither its random-mob
+     * mixins (randomMobsMixins) nor random mobs themselves (randomMobs) may be switched off in config/mcpatcher.cfg.
+     * Without them this saved spawn state has no use. Changing MCPatcher's setting takes effect after a restart.
+     */
+    private static final boolean RANDOM_MOBS_ACTIVE = readRandomMobsActive();
+
+    private static boolean readRandomMobsActive() {
+        if (!com.voidsrift.riftflux.util.ModPresence.isLoaded("mcpatcher")) {
+            return false;
+        }
+        java.io.File file = new java.io.File(cpw.mods.fml.common.Loader.instance().getConfigDir(), "mcpatcher.cfg");
+        if (!file.isFile()) {
+            return true;
+        }
+        java.io.BufferedReader reader = null;
+        try {
+            reader = new java.io.BufferedReader(new java.io.FileReader(file));
+            String line;
+            while ((line = reader.readLine()) != null) {
+                String setting = line.trim();
+                if ("B:randomMobs=false".equals(setting) || "B:randomMobsMixins=false".equals(setting)) {
+                    return false;
+                }
+            }
+        } catch (java.io.IOException e) {
+            // Unreadable config: MCPatcher falls back to its defaults, which enable random mobs.
+        } finally {
+            if (reader != null) {
+                try {
+                    reader.close();
+                } catch (java.io.IOException ignored) {
+                }
+            }
+        }
+        return true;
+    }
+
+    /** Whether {@code entity} can use a stored random-mob skin state: living mobs, with MCPatcher random mobs on. */
+    public static boolean appliesTo(Entity entity) {
+        return RANDOM_MOBS_ACTIVE && entity instanceof net.minecraft.entity.EntityLiving;
+    }
+
     public static void ensureStoredState(Entity entity) {
-        if (entity == null || hasStoredState(entity)) {
+        if (!appliesTo(entity) || hasStoredState(entity)) {
             return;
         }
 

@@ -137,6 +137,7 @@ public class RpgBaseAddon {
         FMLCommonHandler.instance().bus().register((Object)new TickHandlerServer());
         BaseaddonEventHooks eventHooks = new BaseaddonEventHooks();
         MinecraftForge.EVENT_BUS.register((Object)eventHooks);
+        com.voidsrift.riftflux.util.PlayerTicks.register(eventHooks);
         // PlayerTickEvent is dispatched on the FML bus; this keeps movement
         // bonuses applied after vanilla's per-tick reset without duplicating
         // the living-event handlers on the Forge bus.

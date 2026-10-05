@@ -31,11 +31,6 @@ public abstract class MixinEntityCreature_PetKnockdownTarget {
         riftflux$clearLegacyKnockdownTarget();
     }
 
-    @Inject(method = "updateEntityActionState()V", at = @At("RETURN"))
-    private void riftflux$clearLegacyTargetAfterAI(CallbackInfo ci) {
-        riftflux$clearLegacyKnockdownTarget();
-    }
-
     private void riftflux$clearLegacyKnockdownTarget() {
         EntityCreature self = (EntityCreature) (Object) this;
         Entity target = self.getEntityToAttack();

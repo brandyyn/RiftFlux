@@ -25,7 +25,10 @@ import net.minecraft.network.play.server.S1BPacketEntityAttach;
 import net.minecraft.util.MathHelper;
 import net.minecraft.world.World;
 import net.minecraft.world.WorldServer;
-import net.minecraftforge.event.entity.living.LivingEvent.LivingUpdateEvent;
+import com.voidsrift.riftflux.util.PlayerTicks;
+import cpw.mods.fml.common.gameevent.TickEvent;
+import net.minecraft.nbt.NBTTagCompound;
+import java.util.Iterator;
 import net.minecraftforge.event.entity.living.LivingHurtEvent;
 import net.minecraftforge.event.entity.player.EntityInteractEvent;
 import net.nmccoy.legendgear.legacy.LegendGear;
@@ -37,7 +40,7 @@ import java.util.Locale;
 import java.util.List;
 import java.util.WeakHashMap;
 
-public class ItemTitanBand extends Item implements IMana {
+public class ItemTitanBand extends Item implements IMana, PlayerTicks.Ticker {
     private static final String TITAN_LIFT_TAG = "TitanLift";
     private static final String CARRYING_TIME_TAG = "carryingTime";
     private static final String TITAN_LIFT_START_TICK_TAG = "TitanLiftStartTick";
@@ -94,6 +97,9 @@ public class ItemTitanBand extends Item implements IMana {
         if (event.entity instanceof EntityPlayer
                 && !event.entity.worldObj.isRemote
                 && event.entity.riddenByEntity != null
+                // Only a Titan Band lift is dropped. Other passengers (a carried knocked-down pet, a bomb) are not
+                // this item's to release.
+                && event.entity.getEntityData().getBoolean(TITAN_LIFT_TAG)
                 && !LegendGear.titanBandKeepPassengerOnCarrierHurt) {
             EntityPlayer player = (EntityPlayer) event.entity;
             Entity rider = player.riddenByEntity;
@@ -114,18 +120,30 @@ public class ItemTitanBand extends Item implements IMana {
         return new CreativeTabs[]{this.getCreativeTab(), LegendGear.creativeTab};
     }
 
+    /**
+     * Runs the throw impulses from the world tick over the thrown entities only. They were looked up from a
+     * LivingUpdateEvent handler, i.e. a map lookup for every living entity in the world every tick.
+     */
     @SubscribeEvent
-    public void HandleDrop(LivingUpdateEvent event) {
-        if (!event.entity.worldObj.isRemote) {
-            this.updateThrowImpulse(event.entity);
-        }
-
-        if (!(event.entity instanceof EntityPlayer)) {
+    public void tickThrowImpulses(TickEvent.WorldTickEvent event) {
+        if (event.phase != TickEvent.Phase.END || event.world.isRemote || this.activeThrowImpulses.isEmpty()) {
             return;
         }
-        EntityPlayer player = (EntityPlayer)event.entity;
+        Iterator<Map.Entry<Entity, ThrowImpulse>> iterator = this.activeThrowImpulses.entrySet().iterator();
+        while (iterator.hasNext()) {
+            Map.Entry<Entity, ThrowImpulse> entry = iterator.next();
+            Entity entity = entry.getKey();
+            if (entity != null && entity.worldObj == event.world && !this.updateThrowImpulse(entity, entry.getValue())) {
+                iterator.remove();
+            }
+        }
+    }
+
+    /** Player part of the Titan Band tick, for every player on both sides (see {@link PlayerTicks}). */
+    @Override
+    public void tickPlayer(EntityPlayer player) {
         ItemStack heldBand = this.getHeldTitanBand(player);
-        if (!event.entity.worldObj.isRemote && player.riddenByEntity != null) {
+        if (!player.worldObj.isRemote && player.riddenByEntity != null) {
             if (player.getEntityData().getBoolean(TITAN_LIFT_TAG)) {
                 if (heldBand == null) {
                     Entity rider = player.riddenByEntity;
@@ -136,8 +154,12 @@ public class ItemTitanBand extends Item implements IMana {
         }
 
         if (player.riddenByEntity == null) {
-            event.entity.getEntityData().setBoolean(TITAN_LIFT_TAG, false);
-            event.entity.getEntityData().setInteger(CARRYING_TIME_TAG, 0);
+            // Cleared once when the carry ends, not rewritten on every player every tick.
+            NBTTagCompound data = player.getEntityData();
+            if (data.getBoolean(TITAN_LIFT_TAG) || data.getInteger(CARRYING_TIME_TAG) != 0) {
+                data.setBoolean(TITAN_LIFT_TAG, false);
+                data.setInteger(CARRYING_TIME_TAG, 0);
+            }
             return;
         }
         if (heldBand != null) {
@@ -240,8 +262,13 @@ public class ItemTitanBand extends Item implements IMana {
                 && passenger.ridingEntity == player
                 && (player.getEntityData().getBoolean(TITAN_LIFT_TAG)
                         // Client receives the attach packet before it receives the held-item
-                        // slot update. Use mount relation as authority, same as TNT carry.
-                        || player.worldObj.isRemote);
+                        // slot update. Use mount relation as authority, same as TNT carry, except for a
+                        // knocked-down pet: that is the pet carry. Claiming it here made the client never see a
+                        // carried pet, so it could not be thrown into the air and froze in place once thrown.
+                        || player.worldObj.isRemote
+                                && !(passenger instanceof net.minecraft.entity.EntityLivingBase
+                                        && com.voidsrift.riftflux.pets.PetKnockdown.isKnockedDown(
+                                                (net.minecraft.entity.EntityLivingBase) passenger)));
     }
 
     /** Keep the passenger at the same forward/head offset on both logical sides. */
@@ -292,21 +319,10 @@ public class ItemTitanBand extends Item implements IMana {
         return stack;
     }
 
-    private void updateThrowImpulse(Entity entity) {
-        if (entity == null || this.activeThrowImpulses.isEmpty()) {
-            return;
-        }
-        if (entity.isDead) {
-            this.activeThrowImpulses.remove(entity);
-            return;
-        }
-        ThrowImpulse impulse = this.activeThrowImpulses.get(entity);
-        if (impulse == null) {
-            return;
-        }
-        if (impulse.ticks <= 0 || entity.ridingEntity != null) {
-            this.activeThrowImpulses.remove(entity);
-            return;
+    /** Applies one tick of a throw impulse; false when the impulse is finished and should be dropped. */
+    private boolean updateThrowImpulse(Entity entity, ThrowImpulse impulse) {
+        if (entity.isDead || impulse.ticks <= 0 || entity.ridingEntity != null) {
+            return false;
         }
 
         entity.motionX = impulse.motionX;
@@ -317,13 +333,13 @@ public class ItemTitanBand extends Item implements IMana {
         this.sendToTrackingPlayers(entity, new S12PacketEntityVelocity(entity));
 
         if (impulse.ticks <= 1) {
-            this.activeThrowImpulses.remove(entity);
-        } else {
-            impulse.ticks--;
-            impulse.motionX *= 0.88D;
-            impulse.motionY -= 0.08D;
-            impulse.motionZ *= 0.88D;
+            return false;
         }
+        impulse.ticks--;
+        impulse.motionX *= 0.88D;
+        impulse.motionY -= 0.08D;
+        impulse.motionZ *= 0.88D;
+        return true;
     }
 
     private boolean canThrowCarriedPassenger(EntityPlayer player) {
@@ -486,6 +502,12 @@ public class ItemTitanBand extends Item implements IMana {
             return true;
         }
         if (LegendGear.titanBandBlockBossPickup && target instanceof IBossDisplayData) {
+            return true;
+        }
+        // Knocked-down pets belong to the pet carry, with its own rules (empty hand, throwing); lifting them here
+        // bypassed those rules whenever a Titan Band was in either hand.
+        if (com.voidsrift.riftflux.ModConfig.enablePetKnockdownPickupAndThrow
+                && com.voidsrift.riftflux.pets.PetKnockdown.isKnockedDown(target)) {
             return true;
         }
         return this.isPickupBlacklisted(target);

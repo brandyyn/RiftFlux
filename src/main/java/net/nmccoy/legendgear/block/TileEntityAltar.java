@@ -12,12 +12,10 @@ import net.minecraft.tileentity.TileEntity;
 
 public class TileEntityAltar
 extends TileEntity {
-    public void updateEntity() {
-        super.updateEntity();
-        EntityPlayer entityplayer = this.worldObj.getClosestPlayer((double)((float)this.xCoord + 0.5f), (double)((float)this.yCoord + 0.5f), (double)((float)this.zCoord + 0.5f), 3.0);
-        if (entityplayer != null) {
-            // empty if block
-        }
+    /** The altar has no per-tick behaviour (its old tick searched for a nearby player and did nothing), so it never ticks. */
+    @Override
+    public boolean canUpdate() {
+        return false;
     }
 
     public int checkDedication() {

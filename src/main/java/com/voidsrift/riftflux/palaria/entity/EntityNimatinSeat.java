@@ -68,10 +68,10 @@ public class EntityNimatinSeat extends Entity implements IEntitySyncData, IEntit
             }
         }
         if (parentUniqueId != null
-                && worldObj.loadedEntityList != null
                 && ticksExisted >= nextParentUuidLookupTick) {
             nextParentUuidLookupTick = ticksExisted + 10;
-            for (Object obj : worldObj.loadedEntityList) {
+            // The parent carries this seat, so it is nearby; this used to scan every loaded entity in the world.
+            for (Object obj : worldObj.getEntitiesWithinAABB(EntityNimatin.class, boundingBox.expand(16.0D, 16.0D, 16.0D))) {
                 if (obj instanceof EntityNimatin) {
                     EntityNimatin nimatin = (EntityNimatin) obj;
                     if (!nimatin.isDead && parentUniqueId.equals(nimatin.getUniqueID())) {

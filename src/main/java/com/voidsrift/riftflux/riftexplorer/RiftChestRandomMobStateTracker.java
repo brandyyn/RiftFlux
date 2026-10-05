@@ -26,7 +26,8 @@ public class RiftChestRandomMobStateTracker {
     }
 
     private static void syncState(EntityPlayerMP player, Entity entity) {
-        if (player == null || entity == null || RFNetwork.CH == null || !RiftChestRandomMobStateHelper.hasStoredState(entity)) {
+        if (player == null || RFNetwork.CH == null || !RiftChestRandomMobStateHelper.appliesTo(entity)
+                || !RiftChestRandomMobStateHelper.hasStoredState(entity)) {
             return;
         }
         RFNetwork.CH.sendTo(new MsgSyncRiftChestRandomMobState(

@@ -78,6 +78,12 @@ implements IEntityAdditionalSpawnData {
         this.hitEntityIds = new IntOpenHashSet();
     }
 
+    /** Additive star sprites must follow the atmosphere and translucent terrain. */
+    @Override
+    public boolean shouldRenderInPass(int pass) {
+        return pass == 1;
+    }
+
     /** Only landed stars should be selectable for right-click interactions. */
     @Override
     public boolean canBeCollidedWith() {

@@ -135,7 +135,7 @@ public abstract class MixinChunk_TeleportOwnedPetsOnUnload {
                 y - pet.posY,
                 targetZ - pet.posZ
         );
-        return World.doesBlockHaveSolidTopSurface(world, x, y - 1, z)
+        return com.voidsrift.riftflux.pets.PetTeleportSpots.canStandOn(world, x, y - 1, z)
                 && world.getCollidingBoundingBoxes(pet, targetBox).isEmpty()
                 && world.checkNoEntityCollision(targetBox, pet);
     }

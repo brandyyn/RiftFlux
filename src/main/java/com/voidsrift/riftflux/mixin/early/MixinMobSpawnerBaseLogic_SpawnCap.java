@@ -39,6 +39,9 @@ public abstract class MixinMobSpawnerBaseLogic_SpawnCap implements MobSpawnerCap
     private boolean riftflux$depleted;
 
     @Shadow
+    public int spawnDelay;
+
+    @Shadow
     public abstract World getSpawnerWorld();
 
     @Shadow
@@ -56,6 +59,11 @@ public abstract class MixinMobSpawnerBaseLogic_SpawnCap implements MobSpawnerCap
     @Inject(method = "updateSpawner", at = @At("HEAD"), cancellable = true)
     private void riftflux$removeAlreadyDepletedSpawner(CallbackInfo callbackInfo) {
         World world = this.getSpawnerWorld();
+        // The count only matters when the spawner is about to spawn; skip the tile entity and config lookups on
+        // every other tick.
+        if (world == null || world.isRemote || this.spawnDelay > 0) {
+            return;
+        }
         TileEntityMobSpawner owner = this.riftflux$getOwningBlockSpawner(world);
         if (owner == null || world.isRemote) {
             return;
@@ -70,6 +78,10 @@ public abstract class MixinMobSpawnerBaseLogic_SpawnCap implements MobSpawnerCap
 
     @Inject(method = "updateSpawner", at = @At("RETURN"))
     private void riftflux$finishSpawnerUpdate(CallbackInfo callbackInfo) {
+        // Nothing to save or remove unless this tick spawned something.
+        if (!this.riftflux$stateChanged && !this.riftflux$depleted) {
+            return;
+        }
         World world = this.getSpawnerWorld();
         TileEntityMobSpawner owner = this.riftflux$getOwningBlockSpawner(world);
         if (owner == null || world.isRemote) {

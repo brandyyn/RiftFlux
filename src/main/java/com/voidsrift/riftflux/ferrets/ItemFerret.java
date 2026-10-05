@@ -96,6 +96,8 @@ public class ItemFerret extends Item {
                 && player != null
                 && !ferret.isDead
                 && ferret.isTamed()
+                // A knocked-down ferret is carried like any knocked-down pet, not stored as an item.
+                && !com.voidsrift.riftflux.pets.PetKnockdown.isKnockedDown(ferret)
                 && !player.isSneaking()
                 && player.getCurrentEquippedItem() == null;
     }

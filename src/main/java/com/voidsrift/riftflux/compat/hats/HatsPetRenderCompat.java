@@ -4,6 +4,7 @@ import com.voidsrift.riftflux.avatar.appa.EntityBison;
 import com.voidsrift.riftflux.avatar.appa.ModelSkyBison;
 import com.voidsrift.riftflux.axolotl.EntityAxolotl;
 import com.voidsrift.riftflux.ferrets.EntityFerret;
+import com.voidsrift.riftflux.wam.entity.EntityBlackWidow;
 import hats.api.RenderOnEntityHelper;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.util.MathHelper;
@@ -23,6 +24,7 @@ public final class HatsPetRenderCompat {
     private static final RenderOnEntityHelper APPA_HELPER = new AppaHelper();
     private static final RenderOnEntityHelper FERRET_HELPER = new FerretHelper();
     private static final RenderOnEntityHelper AXOLOTL_HELPER = new AxolotlHelper();
+    private static final RenderOnEntityHelper BLACK_WIDOW_HELPER = new BlackWidowHelper();
 
     private HatsPetRenderCompat() {
     }
@@ -44,6 +46,10 @@ public final class HatsPetRenderCompat {
         }
         if (EntityAxolotl.class.isAssignableFrom(entityClass)) {
             return AXOLOTL_HELPER;
+        }
+        if (EntityBlackWidow.class.isAssignableFrom(entityClass)) {
+            // Hats would use its vanilla spider placement, which is 5 px higher than this model's head.
+            return BLACK_WIDOW_HELPER;
         }
         return null;
     }
@@ -218,6 +224,51 @@ public final class HatsPetRenderCompat {
         public float getHatScale(EntityLivingBase entity) {
             // Eight wide like a player head, but only five tall.
             return 0.85F;
+        }
+    }
+
+    /** ModelBlackWidow: head pivot (0, 20, -3), a 6x7x5 box, turning with the full head yaw and pitch. */
+    private static final class BlackWidowHelper extends PetHelper {
+        private static final float HEAD_PIVOT_Y = 20.0F;
+        /** Hats' Hori axis points to the model front (-z); the head joint is at z -3. */
+        private static final float HEAD_JOINT_FORWARD = 3.0F / 16.0F;
+        /** The head box's top is 3.5 px above the joint and its centre 2.5 px in front of it. */
+        private static final float HAT_PIVOT_OFFSET_VERT = 3.5F / 16.0F;
+        private static final float HEAD_CENTER_FORWARD = 2.5F / 16.0F;
+
+        private BlackWidowHelper() {
+            super(EntityBlackWidow.class);
+        }
+
+        @Override
+        public float getRotatePointVert(EntityLivingBase entity) {
+            return MODEL_BASE_Y - HEAD_PIVOT_Y / 16.0F;
+        }
+
+        @Override
+        public float getRotatePointHori(EntityLivingBase entity) {
+            return HEAD_JOINT_FORWARD;
+        }
+
+        @Override
+        public float getRotatePointSide(EntityLivingBase entity) {
+            return 0.0F;
+        }
+
+        @Override
+        public float getOffsetPointVert(EntityLivingBase entity) {
+            return HAT_PIVOT_OFFSET_VERT;
+        }
+
+        @Override
+        public float getOffsetPointHori(EntityLivingBase entity) {
+            return HEAD_CENTER_FORWARD;
+        }
+
+        @Override
+        public float getHatScale(EntityLivingBase entity) {
+            // Six-wide head against a player's eight.
+            return 0.75F;
         }
     }
 

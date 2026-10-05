@@ -4,6 +4,9 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.PlayerControllerMP;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.inventory.Container;
+import com.voidsrift.riftflux.net.RFNetwork;
+import com.voidsrift.riftflux.net.MsgCreativeAccessoryClick;
+import net.minecraft.item.ItemStack;
 
 /** Sends a Creative click through the player's real container. */
 public final class CreativeInventoryClickBridge {
@@ -12,10 +15,9 @@ public final class CreativeInventoryClickBridge {
 
     /**
      * GuiContainerCreative replaces the client's openContainer with its fake
-     * item-list container. PlayerControllerMP.windowClick uses that field,
-     * even when the caller supplies a different window id. Temporarily bind
-     * the canonical player container so the local click and packet target the
-     * same real Baubles/Battlegear slots.
+     * item-list container and creates catalogue cursors locally. Send the
+     * cursor with the click, and predict against the canonical container so
+     * both sides operate on the same real Baubles/Battlegear slots.
      */
     public static boolean click(EntityPlayer player, Container source,
                                 int slotNumber, int mouseButton, int mode) {
@@ -31,7 +33,11 @@ public final class CreativeInventoryClickBridge {
         Container previous = player.openContainer;
         try {
             player.openContainer = source;
-            controller.windowClick(source.windowId, slotNumber, mouseButton, mode, player);
+            // Creative's catalogue cursor exists only on the client. Include
+            // it with this click before local prediction consumes the stack.
+            RFNetwork.CH.sendToServer(new MsgCreativeAccessoryClick(slotNumber, mouseButton, mode,
+                    ItemStack.copyItemStack(player.inventory.getItemStack())));
+            source.slotClick(slotNumber, mouseButton, mode, player);
         } finally {
             player.openContainer = previous;
         }

@@ -139,8 +139,8 @@ public class EntityPreacher extends EntityCreepBase implements IMob {
             int y = MathHelper.floor_double(boundingBox.minY) + 2;
             int z = MathHelper.floor_double(posZ);
 
-            if (!worldObj.isAirBlock(x, y, z)) {
-                worldObj.setBlockToAir(x, y, z);
+            if (GriefingConfig.preacherBreaksBlocks && worldObj.getGameRules().getGameRuleBooleanValue("mobGriefing") && !worldObj.isAirBlock(x, y, z)) {
+                worldObj.func_147480_a(x, y, z, true);
 
                 motionY += 0.5D;
             }
@@ -174,8 +174,8 @@ public class EntityPreacher extends EntityCreepBase implements IMob {
                     int y = MathHelper.floor_double(victim.boundingBox.minY + 2.0D);
                     int z = MathHelper.floor_double(victim.posZ);
 
-                    if (!worldObj.isAirBlock(x, y, z)) {
-                        worldObj.setBlockToAir(x, y, z);
+                    if (GriefingConfig.preacherBreaksBlocks && worldObj.getGameRules().getGameRuleBooleanValue("mobGriefing") && !worldObj.isAirBlock(x, y, z)) {
+                        worldObj.func_147480_a(x, y, z, true);
                     }
                 }
 

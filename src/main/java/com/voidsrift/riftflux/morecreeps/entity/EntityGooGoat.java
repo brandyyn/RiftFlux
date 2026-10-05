@@ -402,7 +402,7 @@ public class EntityGooGoat extends EntityCreepBaseOwnable implements IEntityCanC
     /** Explodes with the goat's level as power and showers money; the goat vanishes without dying (1.2.5). */
     private void blowUp() {
         worldObj.createExplosion(this, posX, posY - 1.0D, posZ, (float) getLevel(),
-                worldObj.getGameRules().getGameRuleBooleanValue("mobGriefing"));
+                GriefingConfig.gooGoatExplosion && worldObj.getGameRules().getGameRuleBooleanValue("mobGriefing"));
 
         int level = getLevel();
         for (int i = 0; i < rand.nextInt(level * 15) + 10; i++) {

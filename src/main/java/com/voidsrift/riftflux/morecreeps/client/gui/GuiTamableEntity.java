@@ -36,10 +36,10 @@ public class GuiTamableEntity extends GuiScreen {
         Keyboard.enableRepeatEvents(true);
         buttonList.clear();
         int byte0 = -16;
-        buttonList.add(new GuiButton(2, width / 2 - 100, height / 4 + 108 + byte0, 98, 20, "§6XX§f FIGHT §6XX"));
-        buttonList.add(new GuiButton(3, width / 2 + 2, height / 4 + 108 + byte0, 98, 20, "§6|| §f STAY §6||"));
-        buttonList.add(new GuiButton(4, width / 2 - 100, height / 4 + 128 + byte0, 98, 20, "§6<<§f WANDER §6>>"));
-        buttonList.add(new GuiButton(5, width / 2 + 2, height / 4 + 128 + byte0, 98, 20, "§6-[§f TRAIN §6]-"));
+        buttonList.add(new GuiButton(2, width / 2 - 100, height / 4 + 108 + byte0, 98, 20, "00a76XX00a7f FIGHT 00a76XX"));
+        buttonList.add(new GuiButton(3, width / 2 + 2, height / 4 + 108 + byte0, 98, 20, "00a76|| 00a7f STAY 00a76||"));
+        buttonList.add(new GuiButton(4, width / 2 - 100, height / 4 + 128 + byte0, 98, 20, "00a76<<00a7f WANDER 00a76>>"));
+        buttonList.add(new GuiButton(5, width / 2 + 2, height / 4 + 128 + byte0, 98, 20, "00a76-[00a7f TRAIN 00a76]-"));
         saveButton = new GuiButton(0, width / 2 - 100, height / 4 + 158 + byte0, 98, 20, "Save");
         buttonList.add(saveButton);
         buttonList.add(new GuiButton(1, width / 2 + 2, height / 4 + 158 + byte0, 98, 20, I18n.format("gui.cancel")));
@@ -110,16 +110,16 @@ public class GuiTamableEntity extends GuiScreen {
         drawWorldBackground(1);
         drawCenteredString(fontRendererObj, entity.getCommandSenderName().toUpperCase() + " COMMAND CENTER", width / 2, height / 4 - 40, 0xffffff);
         nameScreen.drawTextBox();
-        drawString(fontRendererObj, "§6LEVEL  §f" + entity.getLevel(), (width / 2 - 100) + k, height / 4 + 28 + byte0, 0xff8d13);
-        drawString(fontRendererObj, "§6NEXT LVL  §f" + entity.getTotalDamage() + "§3/§f" + entity.getLevelDamage(), width / 2 + 2 + k, height / 4 + 28 + byte0, 0xff8d13);
+        drawString(fontRendererObj, "00a76LEVEL  00a7f" + entity.getLevel(), (width / 2 - 100) + k, height / 4 + 28 + byte0, 0xff8d13);
+        drawString(fontRendererObj, "00a76NEXT LVL  00a7f" + entity.getTotalDamage() + "00a73/00a7f" + entity.getLevelDamage(), width / 2 + 2 + k, height / 4 + 28 + byte0, 0xff8d13);
         // 1.2.5 showed whole numbers: health, attack strength and "speed" as moveSpeed * 100 - 50.
-        drawString(fontRendererObj, "§6HEALTH  §f" + MathHelper.ceiling_float_int(entity.getHealth()) + "§3/§f" + MathHelper.ceiling_float_int(entity.getMaxHealth()), (width / 2 - 100) + k, height / 4 + 43 + byte0, 0xff8d13);
-        drawString(fontRendererObj, "§6EXPERIENCE  §f" + entity.getExperience(), width / 2 + 2 + k, height / 4 + 43 + byte0, 0xff8d13);
-        drawString(fontRendererObj, "§6ATTACK  §f" + (int) entity.getEntityAttribute(SharedMonsterAttributes.attackDamage).getAttributeValue(), (width / 2 - 100) + k, height / 4 + 58 + byte0, 0xff8d13);
-        drawString(fontRendererObj, "§6SPEED  §f" + getLegacySpeedRating(), width / 2 + 2 + k, height / 4 + 58 + byte0, 0xff8d13);
-        drawCenteredString(fontRendererObj, "§3" + entity.getLevelName(), width / 2 + 2 + k, height / 4 + 73 + byte0, 0xff8d13);
-        drawCenteredString(fontRendererObj, "§7ATTACK §6[§f" + entity.getSkillAttack() + "§6]  §7DEFENSE §6[§f" + entity.getSkillDefend()
-                        + "§6]  §7HEALING §6[§f" + entity.getSkillHealing() + "§6]  §7SPEED §6[§f" + entity.getSkillSpeed() + "§6]",
+        drawString(fontRendererObj, "00a76HEALTH  00a7f" + MathHelper.ceiling_float_int(entity.getHealth()) + "00a73/00a7f" + MathHelper.ceiling_float_int(entity.getMaxHealth()), (width / 2 - 100) + k, height / 4 + 43 + byte0, 0xff8d13);
+        drawString(fontRendererObj, "00a76EXPERIENCE  00a7f" + entity.getExperience(), width / 2 + 2 + k, height / 4 + 43 + byte0, 0xff8d13);
+        drawString(fontRendererObj, "00a76ATTACK  00a7f" + (int) entity.getEntityAttribute(SharedMonsterAttributes.attackDamage).getAttributeValue(), (width / 2 - 100) + k, height / 4 + 58 + byte0, 0xff8d13);
+        drawString(fontRendererObj, "00a76SPEED  00a7f" + getLegacySpeedRating(), width / 2 + 2 + k, height / 4 + 58 + byte0, 0xff8d13);
+        drawCenteredString(fontRendererObj, "00a73" + entity.getLevelName(), width / 2 + 2 + k, height / 4 + 73 + byte0, 0xff8d13);
+        drawCenteredString(fontRendererObj, "00a77ATTACK 00a76[00a7f" + entity.getSkillAttack() + "00a76]  00a77DEFENSE 00a76[00a7f" + entity.getSkillDefend()
+                        + "00a76]  00a77HEALING 00a76[00a7f" + entity.getSkillHealing() + "00a76]  00a77SPEED 00a76[00a7f" + entity.getSkillSpeed() + "00a76]",
                 width / 2 + 2 + k, height / 4 + 90 + byte0, 0xff8d13);
         super.drawScreen(mouseX, mouseY, partialTicks);
     }

@@ -4,8 +4,6 @@ import com.voidsrift.riftflux.Constants;
 import com.voidsrift.riftflux.ModConfig;
 import com.voidsrift.riftflux.client.GlTextureStateCompat;
 import com.voidsrift.riftflux.client.PickupStarClientTracker;
-import com.voidsrift.riftflux.net.MsgClearPickupTag;
-import com.voidsrift.riftflux.net.RFNetwork;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.inventory.GuiContainer;
 import net.minecraft.client.renderer.OpenGlHelper;
@@ -13,7 +11,6 @@ import net.minecraft.client.renderer.Tessellator;
 import net.minecraft.inventory.Container;
 import net.minecraft.inventory.Slot;
 import net.minecraft.item.ItemStack;
-import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.util.ResourceLocation;
 import org.lwjgl.input.Keyboard;
 import org.lwjgl.input.Mouse;
@@ -32,8 +29,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  *  • Absolute coords (guiLeft/guiTop + slot pos)
  *  • Tooltip renders after this, so tooltip is always on top
  *
- * Also: at HEAD, if mouse hovers a slot that has the star tag, send a server packet to clear it,
- * and clear locally for instant visual feedback – but only after a short, deliberate hover with
+ * Also: at HEAD, if the mouse hovers a starred slot, clear its star (client state, see PickupStarClientTracker),
+ * but only after a short, deliberate hover with
  * no mouse buttons or modifiers held.
  */
 @Mixin(GuiContainer.class)
@@ -43,7 +40,6 @@ public abstract class MixinItemPickupStar {
     @Shadow protected int guiTop;
     @Shadow public Container inventorySlots;
 
-    @Unique private static final String TAG_NEW  = "riftflux_new";
     @Unique private static final ResourceLocation TEX =
             new ResourceLocation(Constants.MODID, "textures/gui/pickup_star.png"); // 16x16
 
@@ -53,8 +49,7 @@ public abstract class MixinItemPickupStar {
     @Unique private long rf$hoverStartMs  = 0L;
 
     /**
-     * If hovering a starred slot, clear it: send MsgClearPickupTag(windowId, slotIndex) and
-     * remove the tag locally to avoid any one-frame flicker.
+     * If hovering a starred slot, clear its star (client state only).
      *
      * Requires:
      *  - same slot hovered for HOVER_CLEAR_DELAY_MS
@@ -112,33 +107,14 @@ public abstract class MixinItemPickupStar {
             return;
         }
 
-        final ItemStack st = hoveredSlot.getStack();
-        if (st == null || !st.hasTagCompound()) {
+        final Minecraft mc = Minecraft.getMinecraft();
+        if (!PickupStarClientTracker.hasStar(hoveredSlot, mc.thePlayer)) {
             return;
         }
+        // The star is client state only, so clearing it needs no server round trip.
+        PickupStarClientTracker.clear(hoveredSlot, mc.thePlayer);
 
-        final NBTTagCompound nbt = st.getTagCompound();
-        if (!nbt.getBoolean(TAG_NEW)) {
-            return;
-        }
-
-        // 1) Server-authoritative clear
-        RFNetwork.CH.sendToServer(new MsgClearPickupTag(inventorySlots.windowId, hoveredIndex));
-
-        // 2) Local UX: clear immediately so the star vanishes this frame
-        NBTTagCompound copy = (NBTTagCompound) nbt.copy();
-        copy.removeTag(TAG_NEW);
-        if (copy.hasNoTags()) {
-            st.setTagCompound(null);
-        } else {
-            st.setTagCompound(copy);
-        }
-        Minecraft mc = Minecraft.getMinecraft();
-        if (mc != null && mc.thePlayer != null && hoveredSlot.inventory == mc.thePlayer.inventory) {
-            PickupStarClientTracker.clearRecentMain(hoveredSlot.getSlotIndex());
-        }
-
-        // After clearing, reset hover tracking so we don't spam packets
+        // After clearing, reset hover tracking
         rf$lastHoverIndex = -1;
         rf$hoverStartMs = 0L;
     }
@@ -146,36 +122,25 @@ public abstract class MixinItemPickupStar {
     @Inject(method = "onGuiClosed()V", at = @At("HEAD"))
     private void rf$clearStarsOnClose(CallbackInfo ci) {
         if (!ModConfig.enableItemPickupStar) return;
-        if (!ModConfig.itemPickupStarClearOnInventoryClose) return;
+        if (ModConfig.itemPickupStarClearOnInventoryClose) {
+            rf$clearContainerStars();
+        }
+        PickupStarClientTracker.onContainerClosed();
+    }
+
+    @Unique
+    private void rf$clearContainerStars() {
         if (inventorySlots == null || inventorySlots.inventorySlots == null) return;
 
         Minecraft mc = Minecraft.getMinecraft();
-        if (mc == null || mc.thePlayer == null || RFNetwork.CH == null) return;
+        if (mc == null || mc.thePlayer == null) return;
 
         @SuppressWarnings("rawtypes")
         final java.util.List slots = inventorySlots.inventorySlots;
         if (slots.isEmpty()) return;
 
         for (int i = 0; i < slots.size(); i++) {
-            final Slot s = (Slot) slots.get(i);
-            final ItemStack st = s.getStack();
-            if (st == null || !st.hasTagCompound()) continue;
-
-            final NBTTagCompound nbt = st.getTagCompound();
-            if (!nbt.getBoolean(TAG_NEW)) continue;
-
-            RFNetwork.CH.sendToServer(new MsgClearPickupTag(inventorySlots.windowId, i));
-
-            NBTTagCompound copy = (NBTTagCompound) nbt.copy();
-            copy.removeTag(TAG_NEW);
-            if (copy.hasNoTags()) {
-                st.setTagCompound(null);
-            } else {
-                st.setTagCompound(copy);
-            }
-            if (s.inventory == mc.thePlayer.inventory) {
-                PickupStarClientTracker.clearRecentMain(s.getSlotIndex());
-            }
+            PickupStarClientTracker.clear((Slot) slots.get(i), mc.thePlayer);
         }
     }
 
@@ -199,7 +164,8 @@ public abstract class MixinItemPickupStar {
         @SuppressWarnings("rawtypes")
         final java.util.List slots = inventorySlots.inventorySlots;
         if (slots.isEmpty()) return;
-        if (!rf$hasStarredSlot(slots)) return;
+        final Minecraft starMc = Minecraft.getMinecraft();
+        if (!rf$hasStarredSlot(slots, starMc.thePlayer)) return;
 
         int previousActiveTexture = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
         int previousClientActiveTexture = GL11.glGetInteger(GL13.GL_CLIENT_ACTIVE_TEXTURE);
@@ -222,10 +188,7 @@ public abstract class MixinItemPickupStar {
             boolean drawing = false;
             for (Object o : slots) {
                 final Slot s = (Slot) o;
-                final ItemStack st = s.getStack();
-                if (st == null) continue;
-                final NBTTagCompound tag = st.getTagCompound();
-                if (tag == null || !tag.getBoolean(TAG_NEW)) continue;
+                if (!PickupStarClientTracker.hasStar(s, starMc.thePlayer)) continue;
 
                 final int x = guiLeft + s.xDisplayPosition; // absolute coords here
                 final int y = guiTop  + s.yDisplayPosition;
@@ -255,13 +218,9 @@ public abstract class MixinItemPickupStar {
     }
 
     @Unique
-    private static boolean rf$hasStarredSlot(java.util.List slots) {
+    private static boolean rf$hasStarredSlot(java.util.List slots, net.minecraft.entity.player.EntityPlayer player) {
         for (Object o : slots) {
-            final Slot s = (Slot) o;
-            final ItemStack st = s.getStack();
-            if (st == null) continue;
-            final NBTTagCompound tag = st.getTagCompound();
-            if (tag != null && tag.getBoolean(TAG_NEW)) {
+            if (PickupStarClientTracker.hasStar((Slot) o, player)) {
                 return true;
             }
         }

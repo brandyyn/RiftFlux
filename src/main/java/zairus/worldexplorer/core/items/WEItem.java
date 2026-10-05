@@ -15,7 +15,6 @@ import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.creativetab.CreativeTabs;
 import net.minecraft.item.Item;
-import zairus.worldexplorer.core.gui.IGuiOverlay;
 
 public class WEItem
 extends Item {
@@ -63,11 +62,6 @@ extends Item {
 
     public float getFOVSpeedFactor() {
         return 0.0f;
-    }
-
-    @SideOnly(value=Side.CLIENT)
-    public IGuiOverlay getUseOverlay() {
-        return null;
     }
 
     protected void addImprovements() {

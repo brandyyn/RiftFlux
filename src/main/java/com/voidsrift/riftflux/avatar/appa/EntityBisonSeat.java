@@ -68,13 +68,10 @@ public class EntityBisonSeat extends Entity implements IEntitySyncData, IEntityA
             }
         }
         if (this.parentUniqueId != null
-                && this.worldObj.loadedEntityList != null
                 && this.ticksExisted >= this.nextParentUuidLookupTick) {
             this.nextParentUuidLookupTick = this.ticksExisted + 10;
-            for (Object obj : this.worldObj.loadedEntityList) {
-                if (!(obj instanceof EntityBison)) {
-                    continue;
-                }
+            // The parent carries this seat, so it is nearby; this used to scan every loaded entity in the world.
+            for (Object obj : this.worldObj.getEntitiesWithinAABB(EntityBison.class, this.boundingBox.expand(16.0D, 16.0D, 16.0D))) {
                 EntityBison bison = (EntityBison) obj;
                 if (!bison.isDead && this.parentUniqueId.equals(bison.getUniqueID())) {
                     this.cachedParent = bison;

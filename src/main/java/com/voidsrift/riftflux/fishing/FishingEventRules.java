@@ -54,11 +54,11 @@ public final class FishingEventRules {
         }
 
         int mask = Math.floorMod(world.getWorldTime(), 24000L) < 12000L ? DAY : NIGHT;
-        if (world.isRaining()) {
-            mask |= RAIN | WEATHER;
-        }
+        // Rain and thunder are separate conditions: a thunderstorm matches thunder, not rain. weather matches either.
         if (world.isThundering()) {
             mask |= THUNDER | WEATHER;
+        } else if (world.isRaining()) {
+            mask |= RAIN | WEATHER;
         }
 
         int celestialFlags = CelestialFogEventServerEvents.getActiveEventFlags(world);
@@ -194,6 +194,17 @@ public final class FishingEventRules {
                 }
                 multiplierIndex = 2;
                 shadowCountIndex = 3;
+            }
+
+            // A sun/moon target may be an event name from CelestialSunEventNames/CelestialMoonEventNames
+            // (for example sunspiked) instead of the texture path; names are resolved once here.
+            if (texture != null && texture.indexOf(':') < 0) {
+                String named = event == SUN_EVENT
+                        ? com.voidsrift.riftflux.mist.CelestialSpawnEvents.getSunEventTextureForName(texture)
+                        : com.voidsrift.riftflux.mist.CelestialSpawnEvents.getMoonEventTextureForName(texture);
+                if (named != null) {
+                    texture = named;
+                }
             }
 
             float multiplier;

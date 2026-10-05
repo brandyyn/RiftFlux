@@ -326,7 +326,9 @@ public class ItemBackpack extends ItemArmorBetterStorage implements ISpecialArmo
 	}
 	
 	public static void initBackpackData(EntityLivingBase entity) {
-		EntityUtils.createProperties(entity, PropertiesBackpack.class);
+		// Constructed directly: this runs for every living entity created, and createProperties instantiates through
+		// reflection.
+		entity.registerExtendedProperties(PropertiesBackpack.identifier, new PropertiesBackpack());
 	}
 	public static PropertiesBackpack getBackpackData(EntityLivingBase entity) {
 		PropertiesBackpack backpackData = EntityUtils.getOrCreateProperties(entity, PropertiesBackpack.class);

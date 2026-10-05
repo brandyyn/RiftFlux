@@ -34,7 +34,7 @@ public final class BattlegearOffhandAttack {
     public static boolean tryRightClickAttack(Minecraft minecraft, boolean repeatedUseClick) {
         EntityClientPlayerMP player = minecraft.thePlayer;
         if (minecraft.currentScreen != null || player == null
-                || !BattlegearDualWieldAttack.hasDualMeleeWeapons(player)) return false;
+                || !BattlegearDualWieldAttack.hasRightClickAttackWeapons(player)) return false;
 
         // Match Backhand's held-use handling: consume repeated right-click
         // callbacks while the button stays down, but only attack on its press edge.

@@ -744,11 +744,17 @@ public final class LegendGearLegacyContent {
 
     private static void registerEventHandlers() {
         registerMagicMirrorEventHandler();
-        MinecraftForge.EVENT_BUS.register(new ForgeEventHooksHandler());
+        ForgeEventHooksHandler forgeEventHooks = new ForgeEventHooksHandler();
+        MinecraftForge.EVENT_BUS.register(forgeEventHooks);
+        com.voidsrift.riftflux.util.PlayerTicks.register(forgeEventHooks);
         FMLCommonHandler.instance().bus().register(new QuiverCraftingHandler());
         MinecraftForge.EVENT_BUS.register(new WhirlwindBootsTooltipHandler());
-        MinecraftForge.EVENT_BUS.register(new AugmentedSwordHandler());
-        MinecraftForge.EVENT_BUS.register(new JumpNoticeHandler());
+        AugmentedSwordHandler augmentedSword = new AugmentedSwordHandler();
+        MinecraftForge.EVENT_BUS.register(augmentedSword);
+        com.voidsrift.riftflux.util.PlayerTicks.register(augmentedSword);
+        JumpNoticeHandler jumpNotice = new JumpNoticeHandler();
+        MinecraftForge.EVENT_BUS.register(jumpNotice);
+        com.voidsrift.riftflux.util.PlayerTicks.register(jumpNotice);
         if (LegendGear.enchantmentSoulTether != null) {
             MinecraftForge.EVENT_BUS.register(LegendGear.enchantmentSoulTether);
             FMLCommonHandler.instance().bus().register(LegendGear.enchantmentSoulTether);
@@ -757,6 +763,7 @@ public final class LegendGearLegacyContent {
         MinecraftForge.EVENT_BUS.register(LegendGear.enderMedallion);
         MinecraftForge.EVENT_BUS.register(LegendGear.titanBand);
         FMLCommonHandler.instance().bus().register(LegendGear.titanBand);
+        com.voidsrift.riftflux.util.PlayerTicks.register((ItemTitanBand) LegendGear.titanBand);
         BackhandCompat.addOffhandPriorityItems(ItemTitanBand.class);
         MinecraftForge.EVENT_BUS.register(LegendGear.bombBag);
         MinecraftForge.EVENT_BUS.register(LegendGear.aeroAmulet);

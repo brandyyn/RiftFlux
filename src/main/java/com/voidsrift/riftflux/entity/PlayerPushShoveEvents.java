@@ -58,7 +58,8 @@ public final class PlayerPushShoveEvents {
 
         boolean hitLivingEntity = false;
         for (EntityLivingBase other : nearby) {
-            if (other != faller && !other.isDead) {
+            // Not what the faller is carrying (a pet on its head, a Titan Band lift): it lands with the faller.
+            if (other != faller && other != faller.riddenByEntity && !other.isDead) {
                 hitLivingEntity = true;
                 other.attackEntityFrom(
                         stompDamageSource,

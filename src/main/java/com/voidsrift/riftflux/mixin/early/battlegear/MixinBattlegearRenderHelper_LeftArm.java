@@ -2,6 +2,7 @@ package com.voidsrift.riftflux.mixin.early.battlegear;
 
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.voidsrift.riftflux.client.skinport.SkinPortBackfaceRenderState;
+import com.voidsrift.riftflux.client.skinport.SkinPortFirstPersonLeftArm;
 import com.voidsrift.riftflux.client.skinport.SkinPortLeftArmwearAccess;
 import com.voidsrift.riftflux.client.skinport.SkinPortRenderFlagsAccess;
 import mods.battlegear2.api.core.IBattlePlayer;
@@ -27,7 +28,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
  * Keep Battlegear's native item and shield paths. Correct only its empty
- * first-person offhand arm: draw SkinPort's actual left arm without the
+ * first-person offhand arm: draw the actual left arm without the
  * legacy right-arm mirror transform.
  */
 @Mixin(targets = "mods.battlegear2.client.utils.BattlegearRenderHelper", remap = false)
@@ -197,27 +198,30 @@ public abstract class MixinBattlegearRenderHelper_LeftArm {
                 && model instanceof SkinPortLeftArmwearAccess;
         leftArm.showModel = true;
         leftArm.isHidden = false;
-        if (!skinPortRenderer) {
-            model.bipedRightArm = leftArm;
-        }
         SkinPortBackfaceRenderState.begin();
-        ModelRenderer previousLeftArmTarget = skinPortRenderer
-                ? SkinPortBackfaceRenderState.beginFirstPersonLeftArm(leftArm)
-                : null;
+        ModelRenderer previousLeftArmTarget = SkinPortBackfaceRenderState.beginFirstPersonLeftArm(leftArm);
         try {
             // SkinPort's first-person wrapper applies the left-sleeve flag and
-            // draws the left arm with its own pose. Non-SkinPort renderers need
-            // Battlegear's right-arm draw redirected to the actual left mesh.
-            renderer.renderFirstPersonArm(player);
+            // draws the corrected left mesh. Vanilla needs the same mesh and
+            // pose without aliasing both ModelBiped arm fields to one object.
+            if (skinPortRenderer) {
+                renderer.renderFirstPersonArm(player);
+            } else {
+                model.onGround = 0.0F;
+                model.setRotationAngles(0.0F, 0.0F, 0.0F, 0.0F, 0.0F, 0.0625F, player);
+                GL11.glColor3f(1.0F, 1.0F, 1.0F);
+                // The empty-fist transform retains Battlegear's Z reflection.
+                // Removing its X reflection leaves a negative determinant, so
+                // reverse winding for this draw instead of disabling culling.
+                GL11.glFrontFace(previousFrontFace == GL11.GL_CCW ? GL11.GL_CW : GL11.GL_CCW);
+                SkinPortFirstPersonLeftArm.get(model, leftArm).render(0.0625F);
+            }
         } finally {
             try {
-                if (skinPortRenderer) {
-                    SkinPortBackfaceRenderState.endFirstPersonLeftArm(previousLeftArmTarget);
-                }
+                SkinPortBackfaceRenderState.endFirstPersonLeftArm(previousLeftArmTarget);
                 SkinPortBackfaceRenderState.end();
             } finally {
                 GL11.glFrontFace(previousFrontFace);
-                model.bipedRightArm = rightArm;
                 leftArm.rotateAngleX = leftRotateAngleX;
                 leftArm.rotateAngleY = leftRotateAngleY;
                 leftArm.rotateAngleZ = leftRotateAngleZ;

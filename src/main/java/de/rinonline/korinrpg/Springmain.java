@@ -62,6 +62,7 @@ public class Springmain {
         ensureInitialized();
         RINEventHandler2 events = new RINEventHandler2();
         MinecraftForge.EVENT_BUS.register((Object)events);
+        com.voidsrift.riftflux.util.PlayerTicks.register(events);
         SuperPacketDispatcher.registerPackets();
     }
 

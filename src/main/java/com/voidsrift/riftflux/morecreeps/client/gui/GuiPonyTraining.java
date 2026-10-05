@@ -89,7 +89,7 @@ public class GuiPonyTraining extends GuiScreen {
     private static String buildStat(int skill) {
         StringBuilder builder = new StringBuilder();
         for (int i = 0; i < 5; i++) {
-            builder.append(i < skill ? "§3(*) " : "§8(*) ");
+            builder.append(i < skill ? "00a73(*) " : "00a78(*) ");
         }
         return builder.toString();
     }

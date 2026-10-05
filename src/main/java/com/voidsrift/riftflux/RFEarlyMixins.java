@@ -62,7 +62,16 @@ public class RFEarlyMixins implements IFMLLoadingPlugin, IEarlyMixinLoader {
             "cc.unilock.chromatifixes.mixin.late.chromaticraft.client.FabricatorHandlerMixin";
     public RFEarlyMixins() {
         ModConfig.init(new File("config/riftflux.cfg"));
+        if (ModConfig.disableMipmapping
+                && cpw.mods.fml.relauncher.FMLLaunchHandler.side() == cpw.mods.fml.relauncher.Side.CLIENT) {
+            org.spongepowered.asm.mixin.Mixins.addConfiguration("mixins.riftflux.mipmap.json");
+        }
         removeAngelicaIncompatibleTweakerIfNeeded();
+        if (ModConfig.enableDroppedItemRenderTweaks
+                && cpw.mods.fml.relauncher.FMLLaunchHandler.side() == cpw.mods.fml.relauncher.Side.CLIENT) {
+            // Own config so its plugin can remove Angelica's limiter after both are applied.
+            org.spongepowered.asm.mixin.Mixins.addConfiguration("mixins.riftflux.itemrender.json");
+        }
     }
 
     @Override
@@ -73,6 +82,16 @@ public class RFEarlyMixins implements IFMLLoadingPlugin, IEarlyMixinLoader {
     @Override
     public List<String> getMixins(Set<String> loadedCoreMods) {
         List<String> mixins = new ArrayList<String>();
+        if (ModConfig.disableMipmapping
+                && cpw.mods.fml.relauncher.FMLLaunchHandler.side() == cpw.mods.fml.relauncher.Side.CLIENT) {
+            mixins.add("early.MixinGameSettings_DisableMipmapping");
+            mixins.add("early.MixinTextureAtlasSprite_DisableMipmapping");
+            mixins.add("early.MixinTextureUtil_DisableMipmapping");
+            mixins.add("early.MixinGuiVideoSettings_DisableMipmapping");
+            if (hasClass("me.jellysquid.mods.sodium.client.gui.SodiumGameOptionPages")) {
+                mixins.add("early.angelica.MixinSodiumGameOptionPages_DisableMipmapping");
+            }
+        }
         // Detect the normal Battlegear inventory API even when the early
         // launch classloader has not exposed the mod JAR as a resource yet.
         boolean battlegearLoaded = isBattlegearLoaded();
@@ -216,6 +235,9 @@ public class RFEarlyMixins implements IFMLLoadingPlugin, IEarlyMixinLoader {
         }
         mixins.add("early.MixinEntityLivingBase_CreepsScale");
         mixins.add("early.MixinEntityWaterMob_Breath");
+        mixins.add("early.MixinEntityLivingBase_SuffocationBreath");
+        mixins.add("early.MixinEntityLivingBase_EnemyArmor");
+        mixins.add("early.MixinArmorProperties_ArmorCap");
         if (com.voidsrift.riftflux.pigs.PigsConfig.enableModule) {
             mixins.add("early.MixinEntityPig_Pet");
             if (cpw.mods.fml.relauncher.FMLLaunchHandler.side() == cpw.mods.fml.relauncher.Side.CLIENT) {
@@ -307,6 +329,9 @@ public class RFEarlyMixins implements IFMLLoadingPlugin, IEarlyMixinLoader {
             }
         }
         mixins.add("early.MixinMobSpawnerBaseLogic_SpawnCap");
+        if (ModConfig.mobSpawnerActivationCheckInterval > 1 || ModConfig.mobSpawnerMaxNearbyMobs >= 0) {
+            mixins.add("early.MixinMobSpawnerBaseLogic_Performance");
+        }
         if (ModConfig.jukeboxAutoLoopEnabled || ModConfig.jukeboxRedstoneRestartEnabled) {
             mixins.add("early.MixinTileEntityJukebox_LoopState");
         }
@@ -322,9 +347,6 @@ public class RFEarlyMixins implements IFMLLoadingPlugin, IEarlyMixinLoader {
         }
         if (ModConfig.enableFullExplosionDrops) {
             mixins.add("early.MixinTNT");
-        }
-        if (ModConfig.enableFullExplosionDrops) {
-            mixins.add("early.MixinRenderGlobal_ItemRenderDist");
         }
         if (ModConfig.protectItemsFromExplosions) {
             mixins.add("early.MixinExplosionKeepItems");
@@ -361,12 +383,9 @@ public class RFEarlyMixins implements IFMLLoadingPlugin, IEarlyMixinLoader {
         }
         mixins.add("early.MixinWorldProvider_InitialMoonPhase");
         mixins.add("early.MixinWorldServer_ConfiguredMobDimensions");
-        if (hasClass("invmod.common.mod_Invasion")) {
-            mixins.add("early.MixinSpawnerAnimals_NaturalInvasionSpawn");
-        }
-        if (ModConfig.useSpawnTypeForMobCap) {
-            mixins.add("early.MixinEntity_SpawnTypeMobCap");
-        }
+        mixins.add("accessor.EntityCustomDataAccessor");
+        mixins.add("early.MixinEnumCreatureType_MobCap");
+        mixins.add("early.MixinSpawnerAnimals_PassControl");
         if (ModConfig.wrongUseSingleDurability) {
             mixins.add("early.MixinItemStack_WrongUseDurability");
         }
@@ -379,6 +398,14 @@ public class RFEarlyMixins implements IFMLLoadingPlugin, IEarlyMixinLoader {
         mixins.add("early.MixinEntityLivingBase_TitanBandCarry");
         mixins.add("early.MixinEntityTNTPrimed_TntCarryInteraction");
         mixins.add("early.MixinEntityAnimal_PetSeatDismount");
+        if (ModConfig.enableBetterStorageModule) {
+            mixins.add("early.betterstorage.MixinEntityLiving_BackpackWearer");
+        }
+        // Shared client metadata hook: pet knockdown and ToroHealth healing numbers.
+        if (ModConfig.enablePetKnockdownSystem
+                || ModConfig.enableToroHealthModule && ModConfig.toroHealthShowDamageParticles) {
+            mixins.add("early.MixinDataWatcher_EntitySync");
+        }
         if (ModConfig.enablePetKnockdownSystem) {
             mixins.add("early.MixinEntity_PetKnockdownMovement");
             mixins.add("early.MixinEntityLivingBase_PetKnockdown");
@@ -390,7 +417,11 @@ public class RFEarlyMixins implements IFMLLoadingPlugin, IEarlyMixinLoader {
         }
         if (ModConfig.enablePetRosterSystem) {
             mixins.add("early.MixinEntityLivingBase_PetRosterRuntime");
+            mixins.add("early.MixinEntityLiving_PetRosterIdentity");
+            mixins.add("early.MixinEntityTameable_PetRosterIdentity");
+            mixins.add("early.MixinEntityHorse_PetRosterIdentity");
             mixins.add("early.MixinEntityAIFollowOwner_PetBehavior");
+            mixins.add("early.MixinEntityAIFollowOwner_LeafTeleport");
             mixins.add("early.MixinEntityAIWander_PetBoundary");
             mixins.add("early.MixinEntityCreature_PetRosterTarget");
         }
@@ -568,12 +599,13 @@ public class RFEarlyMixins implements IFMLLoadingPlugin, IEarlyMixinLoader {
             }
         }
         if (ModConfig.enableItemPickupStar) {
-            mixins.add("early.MixinItemPickupStar");           // client draw/hover-clear
-            mixins.add("early.MixinInventoryPlayerPickupTag"); // server tag-on-pickup
+            mixins.add("early.MixinItemPickupStar");             // client draw/hover-clear
+            mixins.add("early.MixinInventoryPlayer_PickupStar");  // server: tell the client which slots grew
+            mixins.add("early.MixinContainer_PickupStar");        // client: server slot updates
+            mixins.add("early.MixinPlayerControllerMP_PickupStar"); // client: the player's own clicks
+            // Legacy: items starred by older versions still carry the riftflux_new tag; keep them stacking.
             mixins.add("early.MixinItemStackTagEqual");
             mixins.add("early.MixinInventoryPlayerMergeIgnoreStarTags");
-            mixins.add("early.MixinInventoryPlayerPickupTagStorePartial");
-            mixins.add("early.MixinEntityPlayer_ClearPickupStarOnDrop");
         }
         // Satchels
         mixins.add("early.satchels.MixinEntityPlayer");
@@ -651,6 +683,50 @@ public class RFEarlyMixins implements IFMLLoadingPlugin, IEarlyMixinLoader {
         if (ModConfig.legacyBoatBuoyancy || ModConfig.boatsFallBreakDistance > 0.0F) {
             mixins.add("early.MixinEntityBoat_WaterClimb");
         }
+        if (ModConfig.enableTerraArtsModule && ModConfig.terraArtsGoblinTinkererUndergroundSpawning) {
+            mixins.add("early.MixinEntityVillager_TinkererTrade");
+        }
+        if (ModConfig.optimizeMobDespawning) {
+            mixins.add("early.MixinEntityLiving_DespawnInterval");
+        }
+        if (ModConfig.optimizeMobEquipmentChecks) {
+            mixins.add("early.MixinEntityLivingBase_EquipmentCheckInterval");
+            mixins.add("early.MixinEntityLiving_EquipmentChanged");
+        }
+        // Survival tweaks: each hook is only applied when its feature is configured away from vanilla.
+        boolean riftfluxXpScaling = ModConfig.experienceScalingEnabled;
+        boolean riftfluxRestrictedDrops = ModConfig.restrictedMobDropsEnabled && ModConfig.restrictedMobDrops.length > 0;
+        if (riftfluxXpScaling) {
+            mixins.add("early.MixinEntityPlayer_ExperienceScale");
+            mixins.add("early.MixinBlock_ExperienceSource");
+            mixins.add("early.MixinSlotFurnace_ExperienceSource");
+            mixins.add("early.MixinEntityFishHook_ExperienceSource");
+            mixins.add("early.MixinEntityAIMate_ExperienceSource");
+            mixins.add("early.MixinEntityVillager_ExperienceSource");
+            mixins.add("early.MixinEntityExpBottle_ExperienceSource");
+        }
+        if (riftfluxXpScaling || ModConfig.xpOrbLifespan != 6000) {
+            mixins.add("early.MixinEntityXPOrb_Tweaks");
+        }
+        if (riftfluxXpScaling || riftfluxRestrictedDrops) {
+            mixins.add("early.MixinEntityLivingBase_DeathContext");
+        }
+        boolean riftfluxExplosionLifespan = ModConfig.itemLifespanExplosion != 6000
+                || ModConfig.itemLifespanTnt != 6000 || ModConfig.itemLifespanCreeper != 6000;
+        if (ModConfig.itemLifespanGround != 6000 || riftfluxExplosionLifespan) {
+            mixins.add("early.MixinEntityItem_Lifespan");
+        }
+        if (riftfluxExplosionLifespan) {
+            mixins.add("early.MixinExplosion_DropLifespan");
+        }
+        if (ModConfig.armorSpeedPenaltyPerPoint > 0.0D) {
+            mixins.add("early.MixinEntityLivingBase_ArmorWeight");
+            mixins.add("early.MixinEntityPlayerMP_ArmorWeightGameMode");
+        }
+        if (ModConfig.droppedItemDetailDistance > 0
+                && cpw.mods.fml.relauncher.FMLLaunchHandler.side() == cpw.mods.fml.relauncher.Side.CLIENT) {
+            mixins.add("early.MixinRenderItem_DroppedItemDetail");
+        }
         mixins.add("early.MixinEntity_NoUnderwaterLivingDismount");
         mixins.add("early.MixinEntityEnderPearl_KeepMount");
         mixins.add("early.MixinCommandTeleport_KeepMount");
@@ -685,8 +761,12 @@ public class RFEarlyMixins implements IFMLLoadingPlugin, IEarlyMixinLoader {
             mixins.add("early.MixinEntityLiving_NoRiftChestPickup");
             mixins.add("early.MixinEntity_RiftChestRandomMobState");
         }
+        // Invoker only (no injection): used by both Legend Gear loot handlers.
+        mixins.add("early.MixinEntityLivingBase_ExperienceInvoker");
+        mixins.add("early.MixinEntityArrow_FlightAccessor");
         if (ModConfig.legendGearEnableLegacyLegendGear) {
             mixins.add("early.legendgear.MixinEntityLivingBase_StarbeamJumpAccessor");
+            mixins.add("early.legendgear.MixinContainer_MagicMirrorScan");
             mixins.add("early.legendgear.MixinBlockRedstoneComparator_LegacyPedestal");
             if (cpw.mods.fml.relauncher.FMLLaunchHandler.side() == cpw.mods.fml.relauncher.Side.CLIENT) {
                 mixins.add("early.legendgear.MixinGuiIngame_StarbeamMountPrompt");
@@ -752,11 +832,13 @@ public class RFEarlyMixins implements IFMLLoadingPlugin, IEarlyMixinLoader {
                 mixins.add("early.MixinGuiIngame_JackOLanternBlur");
             }
             mixins.add("early.MixinRenderGlobal_SunriseTint");
+            mixins.add("early.MixinRenderGlobal_EntityBloom");
             mixins.add("early.MixinRenderGlobal_MistSkyFog");
             mixins.add("early.MixinEntityRenderer_BlackNightFog");
             mixins.add("early.MixinEntityRenderer_BetaStyleFogDistance");
             mixins.add("early.MixinRenderManager_MistObjectFog");
             mixins.add("early.MixinRenderSpider_MistEyes");
+            mixins.add("early.MixinRender_MistShadow");
             mixins.add("early.MixinTileEntityRendererDispatcher_MistObjectFog");
             if (hasClass("thaumcraft.common.lib.world.biomes.BiomeGenEerie")
                     && hasClass("thaumcraft.common.lib.world.biomes.BiomeGenTaint")) {
@@ -954,8 +1036,8 @@ public class RFEarlyMixins implements IFMLLoadingPlugin, IEarlyMixinLoader {
             if (ModConfig.enablePlacedItem) {
                 mixins.add("early.MixinWorld_NoPlacedItemParticles");
                 mixins.add("early.MixinWorldClient_NoPlacedItemParticles");
-                mixins.add("early.MixinEntityLivingBase_NoPlacedItemRunParticles");
                 mixins.add("early.MixinEffectRenderer_PlacedItemDestroyParticles");
+                mixins.add("early.MixinEntityLivingBase_NoPlacedItemRunParticles");
             }
             mixins.add("early.MixinNetHandlerPlayClient_WindowItemsClamp");
             mixins.add("early.MixinEffectRenderer_GeoStrataDecoGenParticles");
@@ -1015,6 +1097,10 @@ public class RFEarlyMixins implements IFMLLoadingPlugin, IEarlyMixinLoader {
             // Backhand's Battlegear path leaves empty fists to Battlegear, so
             // keep the real-left-arm correction active in the combined setup.
             mixins.add("early.battlegear.MixinBattlegearRenderHelper_LeftArm");
+            mixins.add("early.battlegear.MixinBattlegearRenderHelper_ThirdPersonOffhand");
+            mixins.add("early.battlegear.MixinBattlegearRenderHelper_ShieldPosition");
+            mixins.add("early.battlegear.MixinBowRenderer_InventoryArrows");
+            mixins.add("early.battlegear.MixinBattlegearRenderHelper_SheathedDagger");
         }
 
         // Keep these hooks installed whenever Battlegear is present.  The
@@ -1240,6 +1326,7 @@ public class RFEarlyMixins implements IFMLLoadingPlugin, IEarlyMixinLoader {
             return false;
         }
     }
+
 
     private static boolean hasClass(String className) {
         if (className == null || className.isEmpty()) {

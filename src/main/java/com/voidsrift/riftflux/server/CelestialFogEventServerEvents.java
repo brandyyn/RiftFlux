@@ -190,6 +190,8 @@ public final class CelestialFogEventServerEvents {
         int dimensionId = getDimensionId(event.world);
         states.remove(dimensionId);
         com.voidsrift.riftflux.mist.CelestialSpawnEvents.clearEventOverrides(dimensionId);
+        com.voidsrift.riftflux.spawning.WorldEventSnapshot.forget(event.world);
+        com.voidsrift.riftflux.spawning.PlayerProximityZones.forget(event.world);
     }
 
     private void syncPlayer(EntityPlayer player) {
@@ -541,8 +543,14 @@ public final class CelestialFogEventServerEvents {
         }
         int[] heights = com.voidsrift.riftflux.mist.MistConfig.heights;
         long period = Math.floorDiv(world.getWorldTime(), 12000L);
-        java.util.Random heightRoll = new java.util.Random(world.getSeed() ^ period * 341873128712L ^ 0x4D159L);
-        int height = heights[heightRoll.nextInt(heights.length)];
+        // The height only changes every 12000 ticks; roll it once per period instead of building a Random each update.
+        if (state.mistHeightPeriod != period || state.mistHeightOptions != heights) {
+            state.mistHeightPeriod = period;
+            state.mistHeightOptions = heights;
+            state.rolledMistHeight = heights[new java.util.Random(world.getSeed() ^ period * 341873128712L ^ 0x4D159L)
+                    .nextInt(heights.length)];
+        }
+        int height = state.rolledMistHeight;
         boolean changed = state.dayFog != dayFog || state.nightFog != nightFog || state.weatherFog != weatherFog
                 || state.dayMist != dayMist || state.nightMist != nightMist || state.mistHeight != height
                 || state.starShower != starShower;
@@ -653,6 +661,9 @@ public final class CelestialFogEventServerEvents {
     }
 
     private static final class DimensionState {
+        private long mistHeightPeriod = Long.MIN_VALUE;
+        private int[] mistHeightOptions;
+        private int rolledMistHeight;
         private boolean dayMist;
         private boolean nightMist;
         private int mistHeight;

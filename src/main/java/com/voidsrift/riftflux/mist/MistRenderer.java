@@ -310,6 +310,7 @@ public final class MistRenderer implements IResourceManagerReloadListener {
         return objectFogUniform;
     }
 
+
     /**
      * Reapply mist fog immediately before a custom entity/TESR/world-last object draw.
      *

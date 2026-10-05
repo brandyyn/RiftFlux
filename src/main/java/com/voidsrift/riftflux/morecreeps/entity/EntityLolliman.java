@@ -270,7 +270,7 @@ public class EntityLolliman extends EntityCreepBase implements IEntityCanChangeS
                         setDead();
 
                         if (treats > 50) {
-                            worldObj.createExplosion(this, posX, posY + 2.0D, posZ, 2.5F, true);
+                            worldObj.createExplosion(this, posX, posY + 2.0D, posZ, 2.5F, GriefingConfig.lollimanExplosion && worldObj.getGameRules().getGameRuleBooleanValue("mobGriefing"));
                         }
                     }
                 }

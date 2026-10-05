@@ -1,13 +1,8 @@
 package zairus.worldexplorer.equipment.items;
 
-import zairus.worldexplorer.core.WorldExplorer;
-import zairus.worldexplorer.core.items.WEItem;
-
 public class WEEquipmentItems {
-    public static WEItem spyglass = null;
-
     public static void init() {
-        spyglass = new SpyGlass();
+        // The Spy Glass is intentionally removed in RiftFlux.
     }
 
     public static void register() {

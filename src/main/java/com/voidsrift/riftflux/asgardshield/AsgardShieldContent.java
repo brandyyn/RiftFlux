@@ -102,7 +102,9 @@ public final class AsgardShieldContent {
         }
         initialized = true;
         registerBackhandCompat();
-        MinecraftForge.EVENT_BUS.register(new AsgardShieldEventHandler());
+        AsgardShieldEventHandler asgardShieldEvents = new AsgardShieldEventHandler();
+        MinecraftForge.EVENT_BUS.register(asgardShieldEvents);
+        com.voidsrift.riftflux.util.PlayerTicks.register(asgardShieldEvents);
     }
 
     public static void initClient() {

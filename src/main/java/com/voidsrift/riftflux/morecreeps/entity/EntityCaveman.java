@@ -169,7 +169,8 @@ public class EntityCaveman extends EntityCreepBase implements IEntityCanChangeSi
             return;
         }
 
-        if (getWanderState() == 0 && getFrozenLevel() < 1 && !getEvil() && !isBuildLockTaken() && rand.nextInt(100) == 0) {
+        if (getWanderState() == 0 && getFrozenLevel() < 1 && !getEvil() && !isBuildLockTaken() && rand.nextInt(100) == 0
+                && GriefingConfig.cavemanBuildsHuts && worldObj.getGameRules().getGameRuleBooleanValue("mobGriefing")) {
             setWanderState(1);
         }
 

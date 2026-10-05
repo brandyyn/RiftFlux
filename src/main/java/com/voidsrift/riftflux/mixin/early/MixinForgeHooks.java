@@ -13,6 +13,8 @@ public class MixinForgeHooks {
 
     @Inject(method = "getTotalArmorValue",at = @At("RETURN"),cancellable = true, remap = false)
     private static void inject(EntityPlayer player, CallbackInfoReturnable<Integer> cir) {
-        cir.setReturnValue((int)(cir.getReturnValue() * ModConfig.protectionMultiplier));
+        // Scaled like the protection itself, and never past PlayerArmorCap (25 points = 100% in the vanilla formula).
+        int shown = (int)(cir.getReturnValue() * ModConfig.protectionMultiplier);
+        cir.setReturnValue(Math.min(shown, (int)(ModConfig.playerArmorCap * 25.0F)));
     }
 }

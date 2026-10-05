@@ -561,13 +561,11 @@ public class EntityNimatin extends EntityTameable implements IEntitySyncData {
     }
 
     private EntityNimatinSeat findExistingSeat(int seatIndex) {
-        if (worldObj == null || worldObj.loadedEntityList == null) {
+        if (worldObj == null) {
             return null;
         }
-        for (Object obj : worldObj.loadedEntityList) {
-            if (!(obj instanceof EntityNimatinSeat)) {
-                continue;
-            }
+        // Seats ride this entity, so they are found nearby; this used to scan every loaded entity in the world.
+        for (Object obj : worldObj.getEntitiesWithinAABB(EntityNimatinSeat.class, boundingBox.expand(16.0D, 16.0D, 16.0D))) {
             EntityNimatinSeat seat = (EntityNimatinSeat) obj;
             if (!seat.isDead && seat.worldObj == worldObj && seat.getSeatIndex() == seatIndex && seat.getParent() == this) {
                 return seat;

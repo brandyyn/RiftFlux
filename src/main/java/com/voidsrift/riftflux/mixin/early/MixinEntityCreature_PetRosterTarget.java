@@ -26,7 +26,14 @@ public abstract class MixinEntityCreature_PetRosterTarget {
             return target;
         }
         PetRosterEntry entry = PetRosterService.getRuntimeEntry(self);
-        if (entry == null || entry.mode == PetBehaviorMode.FOLLOWING) {
+        if (entry == null) {
+            return target;
+        }
+        // A roster pet never targets its owner; checked when the target is set rather than every pet tick.
+        if (entry.ownerUuid != null && entry.ownerUuid.equals(target.getUniqueID())) {
+            return null;
+        }
+        if (entry.mode == PetBehaviorMode.FOLLOWING) {
             return target;
         }
         return PetRosterService.canEngageTarget(self, target, entry) ? target : null;

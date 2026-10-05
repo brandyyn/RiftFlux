@@ -72,37 +72,19 @@ public final class DimensionTransitionEvents {
     ) {
         UUID playerId = player.getUniqueID();
         double previousY = LAST_CHECKED_Y.getDouble(playerId);
-        boolean hasPreviousY = !Double.isNaN(previousY);
         double currentY = player.posY;
         LAST_CHECKED_Y.put(playerId, currentY);
-
-        DimensionTransitionRoute[] candidates = player.motionY < 0.0D
-                ? routes.down
-                : player.motionY > 0.0D ? routes.up
-                : currentY < previousY ? routes.down : routes.up;
-        DimensionTransitionRoute matchedRoute = findTriggeredRoute(
-                candidates,
-                currentY,
-                player.motionY,
-                previousY,
-                hasPreviousY
-        );
-        if (matchedRoute == null && hasPreviousY) {
-            DimensionTransitionRoute[] crossedDirection = currentY < previousY ? routes.down : routes.up;
-            if (crossedDirection != candidates) {
-                matchedRoute = findTriggeredRoute(
-                        crossedDirection,
-                        currentY,
-                        player.motionY,
-                        previousY,
-                        true
-                );
-            }
-        }
-        if (matchedRoute == null) {
+        // Player movement packets update position; server motionY does not
+        // reliably represent the player's vertical travel direction.
+        double heightChange = currentY - (Double.isNaN(previousY) ? player.prevPosY : previousY);
+        if (heightChange == 0.0D) {
             return;
         }
 
+        DimensionTransitionRoute[] candidates = heightChange < 0.0D ? routes.down : routes.up;
+        if (candidates.length == 0) {
+            return;
+        }
         int cooldown = COOLDOWN_UNTIL_TICK.getInt(playerId);
         if (cooldown != NO_COOLDOWN) {
             if (tick - cooldown < 0) {
@@ -111,18 +93,20 @@ public final class DimensionTransitionEvents {
             COOLDOWN_UNTIL_TICK.removeInt(playerId);
         }
 
+        DimensionTransitionRoute matchedRoute = findTriggeredRoute(candidates, currentY, heightChange);
+        if (matchedRoute == null) {
+            return;
+        }
         attemptTransition(player, matchedRoute, tick, playerId);
     }
 
     private static DimensionTransitionRoute findTriggeredRoute(
             DimensionTransitionRoute[] candidates,
             double currentY,
-            double motionY,
-            double previousY,
-            boolean hasPreviousY
+            double heightChange
     ) {
         for (DimensionTransitionRoute route : candidates) {
-            if (route.isTriggered(currentY, motionY, previousY, hasPreviousY)) {
+            if (route.isTriggered(currentY, heightChange)) {
                 return route;
             }
         }

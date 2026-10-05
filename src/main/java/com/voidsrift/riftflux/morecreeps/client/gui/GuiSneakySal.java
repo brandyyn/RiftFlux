@@ -1,5 +1,6 @@
 package com.voidsrift.riftflux.morecreeps.client.gui;
 
+import net.minecraft.util.EnumChatFormatting;
 import com.voidsrift.riftflux.morecreeps.MoreCreeps;
 import com.voidsrift.riftflux.morecreeps.entity.EntitySneakySal;
 import com.voidsrift.riftflux.morecreeps.item.CreepsItems;
@@ -80,7 +81,7 @@ public class GuiSneakySal extends GuiScreen {
     }
 
     private static String shopLabel(EntitySneakySal sal, int slot, int item) {
-        return "§2    $§6" + sal.getPrice(slot) + " §f"
+        return EnumChatFormatting.DARK_GREEN + "    $" + EnumChatFormatting.GOLD + sal.getPrice(slot) + " " + EnumChatFormatting.WHITE
                 + I18n.format(EntitySneakySal.itemDefinitions[item].getUnlocalizedName() + ".name");
     }
 

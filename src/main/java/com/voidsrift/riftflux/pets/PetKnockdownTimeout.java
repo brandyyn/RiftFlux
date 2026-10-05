@@ -34,10 +34,9 @@ public final class PetKnockdownTimeout {
                 ? (PetKnockdownTimeoutAccess) entity
                 : null;
         boolean runtimeActive = runtime != null && runtime.riftflux$isKnockdownTimeoutActive();
-        float health = entity.getHealth();
         // Healthy entities cannot have a newly-created timeout. Only keep
         // visiting them when a persisted/runtime timer is already active.
-        if (!runtimeActive && (health <= 0.0F || health > PetKnockdown.KNOCKDOWN_HEALTH)) {
+        if (!runtimeActive && !PetKnockdown.isKnockedDown(entity)) {
             return;
         }
 
@@ -63,6 +62,10 @@ public final class PetKnockdownTimeout {
         }
         if (runtime != null) {
             runtime.riftflux$setKnockdownTimeoutActive(true);
+        }
+        if (!persistedActive) {
+            // Timer just started: the roster shows the countdown.
+            PetRosterService.onKnockdownChanged(entity);
         }
 
         long deadline = data.getLong(NBT_DEADLINE);
@@ -134,6 +137,11 @@ public final class PetKnockdownTimeout {
         if (entity == null || entity.worldObj == null || entity.worldObj.isRemote) {
             return Long.MIN_VALUE;
         }
+        // The runtime mirror says whether a timer exists, so pets without one never touch their Forge data here.
+        if (entity instanceof PetKnockdownTimeoutAccess
+                && !((PetKnockdownTimeoutAccess) entity).riftflux$isKnockdownTimeoutActive()) {
+            return Long.MIN_VALUE;
+        }
         NBTTagCompound data = entity.getEntityData();
         return data.getBoolean(NBT_ACTIVE) ? data.getLong(NBT_DEADLINE) : Long.MIN_VALUE;
     }
@@ -153,6 +161,7 @@ public final class PetKnockdownTimeout {
         if (entity instanceof PetKnockdownTimeoutAccess) {
             ((PetKnockdownTimeoutAccess) entity).riftflux$setKnockdownTimeoutActive(true);
         }
+        PetRosterService.onKnockdownChanged(entity);
         syncAround(entity, durationSeconds * 20);
     }
 
@@ -214,6 +223,7 @@ public final class PetKnockdownTimeout {
         if (active) {
             syncAround(entity, -1);
         }
+        PetRosterService.onKnockdownChanged(entity);
     }
 
     private static void syncAround(EntityLivingBase entity, int remainingTicks) {

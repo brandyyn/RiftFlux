@@ -29,7 +29,7 @@ public abstract class MixinHatsEventHandler {
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public void onEntitySpawn(EntityJoinWorldEvent event) {
         // Same early returns as original
-        if (FMLCommonHandler.instance().getEffectiveSide().isClient()
+        if (event.world.isRemote
                 || !(event.entity instanceof EntityLivingBase)
                 || !HatHandler.canMobHat((EntityLivingBase) event.entity)) {
             return;

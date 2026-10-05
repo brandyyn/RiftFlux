@@ -141,7 +141,14 @@ public class ItemBowRenderer implements IItemRenderer {
                     EntityPlayer player = (EntityPlayer) entity;
                     if (player.getItemInUse() != null) {
                         icon = stack.getItem().getIcon(stack, pass, player, player.getItemInUse(), player.getItemInUseCount());
-                        ItemStack arrowStack = WEItemRanged.getAmmo(stack, player);
+                        ItemStack arrowStack = null;
+                        // Use the same special-arrow priority as the longbow's release method.
+                        if (stack.getItem() instanceof zairus.worldexplorer.archery.items.LongBow) {
+                            arrowStack = ((zairus.worldexplorer.archery.items.LongBow) stack.getItem()).findPreferredAmmo(player);
+                        }
+                        if (arrowStack == null) {
+                            arrowStack = WEItemRanged.getAmmo(stack, player);
+                        }
                         if (arrowStack == null) {
                             arrowStack = Quiver.findAmmoInEquippedQuiver(player);
                         }

@@ -440,6 +440,15 @@ public class EntityAxolotl extends EntityTameable implements IEntitySyncData, IE
         return AxolotlFishUtil.isFish(stack);
     }
 
+    /**
+     * Axolotls extend EntityTameable for taming, which would make vanilla count them as land animals.
+     * They spawn and live in water, so they count toward the water creature cap; tamed axolotls do not use it up.
+     */
+    @Override
+    public boolean isCreatureType(net.minecraft.entity.EnumCreatureType type, boolean forSpawnCount) {
+        return type == net.minecraft.entity.EnumCreatureType.waterCreature && !(forSpawnCount && isTamed());
+    }
+
     @Override
     public boolean getCanSpawnHere() {
         int x = MathHelper.floor_double(this.posX);
