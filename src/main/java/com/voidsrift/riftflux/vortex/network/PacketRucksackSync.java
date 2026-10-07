@@ -10,7 +10,6 @@ import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.world.World;
-import net.minecraftforge.common.DimensionManager;
 import com.voidsrift.riftflux.vortex.item.ItemRucksack;
 import com.voidsrift.riftflux.vortex.item.ModItems;
 
@@ -51,11 +50,10 @@ public class PacketRucksackSync implements IMessage, IMessageHandler<PacketRucks
         Minecraft.getMinecraft().func_152344_a(new Runnable() {
             @Override
             public void run() {
-                World w = DimensionManager.getWorld(message.dim);
-                if (w == null) {
-                    w = Minecraft.getMinecraft().theWorld;
-                }
-                if (w == null) return;
+                // A client packet must update the client world. DimensionManager
+                // can return the integrated server's world on this same process.
+                World w = Minecraft.getMinecraft().theWorld;
+                if (w == null || w.provider.dimensionId != message.dim) return;
 
                 Entity e = w.getEntityByID(message.playerId);
                 if (!(e instanceof EntityPlayer)) return;
@@ -70,6 +68,7 @@ public class PacketRucksackSync implements IMessage, IMessageHandler<PacketRucks
                     armor.setTagCompound(tag);
                 }
                 tag.setInteger("rucksackGuiId", message.rucksackGuiId);
+                makamys.satchels.Satchels.onEquipmentChanged(p);
             }
         });
 

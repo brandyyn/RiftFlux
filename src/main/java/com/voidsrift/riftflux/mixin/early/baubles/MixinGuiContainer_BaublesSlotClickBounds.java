@@ -115,7 +115,7 @@ public abstract class MixinGuiContainer_BaublesSlotClickBounds {
             return;
         }
         rf$slotActiveTexture = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
-        rf$slotClientActiveTexture = GL11.glGetInteger(GL13.GL_CLIENT_ACTIVE_TEXTURE);
+        rf$slotClientActiveTexture = GlTextureStateCompat.clientActiveTexture();
         rf$slotTextureBinding = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
         GL11.glPushAttrib(GL11.GL_ENABLE_BIT
                 | GL11.GL_COLOR_BUFFER_BIT

@@ -76,6 +76,7 @@ public class PacketRucksackGuiHandle implements IMessage, IMessageHandler<Packet
                      if (!tag.hasKey("rucksackGuiId", 3)) {
                         int id = new java.util.Random().nextInt();
                         tag.setInteger("rucksackGuiId", id);
+                        makamys.satchels.Satchels.onEquipmentChanged(player);
                         if (player instanceof net.minecraft.entity.player.EntityPlayerMP) {
                            net.minecraft.entity.player.EntityPlayerMP mp = (net.minecraft.entity.player.EntityPlayerMP) player;
                            ModPackets.instance.sendTo(new PacketRucksackSync(player, id), mp);

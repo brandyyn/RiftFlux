@@ -167,7 +167,7 @@ public class FogDistanceGradientRenderer {
         float strength = clamp01(ModConfig.celestialFogDistanceGradientStrengthPercent / 100.0F);
 
         int previousActiveTexture = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
-        int previousClientActiveTexture = GL11.glGetInteger(GL13.GL_CLIENT_ACTIVE_TEXTURE);
+        int previousClientActiveTexture = GlTextureStateCompat.clientActiveTexture();
         int previousTexture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
         GlTextureStateCompat.activate(OpenGlHelper.defaultTexUnit);
         int previousDefaultTexture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);

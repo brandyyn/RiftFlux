@@ -20,9 +20,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * <ul>
  * <li>each mob checks every MobDespawnCheckInterval ticks (a power of two, keyed off its own age, so mobs are spread
  * across ticks and Forge's AllowDespawn event keeps its every-32-ticks timing);</li>
- * <li>the closest-player distance is replaced by one lookup in {@link PlayerProximityZones}: near (within ~2 chunks,
- * covers vanilla's 32 blocks) keeps the mob, mid (within ~8 chunks, covers 128 blocks) allows the random despawn,
- * far despawns it. Distances are by chunk and horizontal only, so the bands are slightly wider than vanilla's;</li>
+ * <li>the closest-player distance is replaced by one lookup in {@link PlayerProximityZones}: near (within MobDespawnProtectMaxChunks,
+ * capped by view distance) keeps the mob, mid (6 chunks beyond that) allows the random despawn, far despawns it. Distances are by chunk and horizontal only, so the bands are slightly wider than vanilla's;</li>
  * <li>the random despawn chance is scaled by the interval, so mobs despawn at vanilla's average rate.</li>
  * </ul>
  * Same order and outcomes as vanilla's despawnEntity otherwise: persistent mobs never despawn, the Forge event can

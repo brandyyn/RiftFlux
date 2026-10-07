@@ -9,6 +9,7 @@ import org.spongepowered.asm.mixin.injection.invoke.arg.Args;
 
 public final class ArmoredArmsGlintHelper {
     private static boolean subtractiveBlend;
+    private static boolean translucentItemPass;
     private static boolean armorGlintPass;
     private static ItemStack currentArmorStack;
 
@@ -17,10 +18,25 @@ public final class ArmoredArmsGlintHelper {
     public static void applyHeldItemGlintArgs(Args args) {
         Minecraft mc = Minecraft.getMinecraft();
         ItemStack held = mc.thePlayer == null ? null : mc.thePlayer.getHeldItem();
-        applyGlintArgs(held, args);
+        applyItemGlintArgs(held, args);
     }
 
     public static void applyItemGlintArgs(ItemStack itemStack, Args args) {
+        if (com.voidsrift.riftflux.ModConfig.translucentItemRuneGlint
+                && EnchantHelper.hasCustomGlint(itemStack) && !isNullGlint(itemStack)) {
+            int rune = itemStack.getTagCompound().getInteger(EnchantHelper.CUSTOM_GLINT_TAG);
+            if (!translucentItemPass) {
+                GL11.glPushAttrib(GL11.GL_COLOR_BUFFER_BIT | GL11.GL_CURRENT_BIT
+                        | GL11.GL_ENABLE_BIT | GL11.GL_DEPTH_BUFFER_BIT);
+                translucentItemPass = true;
+            }
+            com.voidsrift.riftflux.vortex.client.TranslucentItemGlint.begin(rune);
+            args.set(0, com.voidsrift.riftflux.vortex.client.TranslucentItemGlint.colorComponent(rune, 0));
+            args.set(1, com.voidsrift.riftflux.vortex.client.TranslucentItemGlint.colorComponent(rune, 1));
+            args.set(2, com.voidsrift.riftflux.vortex.client.TranslucentItemGlint.colorComponent(rune, 2));
+            args.set(3, 1.0F);
+            return;
+        }
         applyGlintArgs(itemStack, args);
     }
 
@@ -52,6 +68,11 @@ public final class ArmoredArmsGlintHelper {
     }
 
     public static void resetBlendEquation() {
+        if (translucentItemPass) {
+            com.voidsrift.riftflux.vortex.client.TranslucentItemGlint.end();
+            GL11.glPopAttrib();
+            translucentItemPass = false;
+        }
         if (subtractiveBlend) {
             GL14.glBlendEquation(GL14.GL_FUNC_ADD);
             subtractiveBlend = false;

@@ -1,13 +1,17 @@
 package com.voidsrift.riftflux.duckling;
 
-import java.util.Optional;
+import com.geckolib.animation.state.ModelPose;
+import com.geckolib.cache.model.GeoBone;
+import com.geckolib.renderer.GeoEntityRenderer;
+import com.geckolib.renderer.base.RenderPassInfo;
+import com.geckolib.renderer.layer.GeoRenderLayer;
+import java.util.function.Predicate;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockGrass;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.ItemRenderer;
 import net.minecraft.client.renderer.OpenGlHelper;
 import net.minecraft.client.renderer.RenderBlocks;
-import net.minecraft.client.renderer.RenderHelper;
 import net.minecraft.client.renderer.Tessellator;
 import net.minecraft.client.renderer.entity.RenderManager;
 import net.minecraft.client.renderer.texture.TextureManager;
@@ -15,6 +19,7 @@ import net.minecraft.client.renderer.texture.TextureMap;
 import net.minecraft.client.renderer.texture.TextureUtil;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLiving;
+import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.init.Blocks;
 import net.minecraft.item.ItemBlock;
 import net.minecraft.item.ItemStack;
@@ -25,11 +30,6 @@ import net.minecraftforge.client.IItemRenderer;
 import net.minecraftforge.client.MinecraftForgeClient;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL12;
-import software.bernie.geckolib3.core.util.Color;
-import software.bernie.geckolib3.geo.render.built.GeoBone;
-import software.bernie.geckolib3.geo.render.built.GeoCube;
-import software.bernie.geckolib3.geo.render.built.GeoModel;
-import software.bernie.geckolib3.renderers.geo.GeoEntityRenderer;
 
 public class RenderSootSprite extends GeoEntityRenderer<EntitySootSprite> {
     private static final float FLAT_ITEM_CLOCKWISE_ROLL = -25.0F;
@@ -38,44 +38,19 @@ public class RenderSootSprite extends GeoEntityRenderer<EntitySootSprite> {
     private static final RenderBlocks HELD_BLOCK_RENDERER = new RenderBlocks();
     private static final ResourceLocation ENCHANTED_ITEM_GLINT =
             new ResourceLocation("textures/misc/enchanted_item_glint.png");
-    private static final boolean RIFTFLUX_HAS_BEDDIUM =
-            hasClass("com.ventooth.beddium.modules.TerrainRendering.CeleritasWorldRenderer");
 
-    private final ModelSootSprite sootModel;
     private int riftflux$currentBeddiumBrightness = -1;
 
     public RenderSootSprite() {
-        this(new ModelSootSprite());
-    }
-
-    private RenderSootSprite(ModelSootSprite model) {
-        super(model);
-        this.sootModel = model;
-        this.shadowSize = 0.18F;
-    }
-
-    @Override
-    public ResourceLocation getTextureLocation(EntitySootSprite sprite) {
-        return this.sootModel.getTextureLocation(sprite);
-    }
-
-    @Override
-    public Color getRenderColor(EntitySootSprite sprite, float partialTicks) {
-        if (sprite != null && (sprite.hurtTime > 0 || sprite.deathTime > 0)) {
-            return Color.ofRGBA(255, 150, 150, 255);
-        }
-        return Color.WHITE;
+        super(new ModelSootSprite(), 0.18F);
+        this.addRenderLayer(new HeldItemLayer(this));
     }
 
     @Override
     public void doRender(Entity entity, double x, double y, double z, float yaw, float partialTicks) {
         DucklingRenderState.pushEntityRenderContext();
-        DucklingRenderState.Snapshot snapshot = DucklingRenderState.capture();
-        DucklingRenderState.pushRenderAttribs();
-        DucklingRenderState.pushRenderClientAttribs();
-        DucklingRenderState.pushRenderMatrices();
-        DucklingRenderState.prepareForEntityRender(entity, partialTicks);
-        this.riftflux$currentBeddiumBrightness = RIFTFLUX_HAS_BEDDIUM && entity != null
+        DucklingRenderState.Lightmap previewLightmap = DucklingRenderState.applyPreviewLightmap();
+        this.riftflux$currentBeddiumBrightness = DucklingGeoRendering.needsVertexBrightness() && entity != null
                 ? DucklingRenderState.resolveEntityBrightness(entity, partialTicks)
                 : -1;
         try {
@@ -85,26 +60,29 @@ public class RenderSootSprite extends GeoEntityRenderer<EntitySootSprite> {
             }
             this.renderCustomName(entity, x, y, z);
         } finally {
-            DucklingRenderState.popRenderMatrices();
-            DucklingRenderState.popRenderClientAttribs();
-            DucklingRenderState.popRenderAttribs();
-            DucklingRenderState.restoreAfterRender(snapshot);
+            if (previewLightmap != null) {
+                DucklingRenderState.restoreLightmap(previewLightmap);
+            }
             this.riftflux$currentBeddiumBrightness = -1;
             DucklingRenderState.popEntityRenderContext();
         }
     }
 
     @Override
-    public void renderCube(Tessellator tessellator, GeoCube cube, float red, float green, float blue, float alpha) {
+    public void renderModelGeometry(ModelPose pose, Predicate<GeoBone> boneFilter, float red, float green,
+            float blue, float alpha) {
         if (this.riftflux$currentBeddiumBrightness >= 0) {
-            tessellator.setBrightness(this.riftflux$currentBeddiumBrightness);
+            DucklingGeoRendering.renderGeometryWithBrightness(pose, boneFilter, red, green, blue, alpha,
+                    this.riftflux$currentBeddiumBrightness);
+        } else {
+            super.renderModelGeometry(pose, boneFilter, red, green, blue, alpha);
         }
-        super.renderCube(tessellator, cube, red, green, blue, alpha);
     }
 
+    /** Custom names are drawn manually after the model, so the vanilla hover label is disabled. */
     @Override
-    protected void renderLeash(EntityLiving entity, double x, double y, double z, float entityYaw, float partialTicks) {
-        // Rendered manually after GeoEntityRenderer finishes so it uses vanilla world-space transforms.
+    protected boolean func_110813_b(EntityLivingBase entity) {
+        return false;
     }
 
     private void renderCustomName(Entity entity, double x, double y, double z) {
@@ -113,57 +91,46 @@ public class RenderSootSprite extends GeoEntityRenderer<EntitySootSprite> {
         }
     }
 
-    @Override
-    public void renderEarly(GeoModel model, EntitySootSprite sprite, float partialTicks, float red, float green, float blue, float alpha) {
-        super.renderEarly(model, sprite, partialTicks, red, green, blue, alpha);
-    }
+    private static final class HeldItemLayer extends GeoRenderLayer<EntitySootSprite> {
+        private HeldItemLayer(RenderSootSprite renderer) {
+            super(renderer);
+        }
 
-    @Override
-    public void renderAfter(GeoModel model, EntitySootSprite sprite, float partialTicks, float red, float green, float blue, float alpha) {
-        super.renderAfter(model, sprite, partialTicks, red, green, blue, alpha);
-        if (this.shouldRenderHeldItem(sprite)) {
-            this.renderHeldItem(model, sprite, partialTicks);
+        @Override
+        public void render(RenderPassInfo<EntitySootSprite> info) {
+            if (info.animatable().getHeldItem() != null) {
+                ((RenderSootSprite) this.renderer).renderHeldItem(info);
+            }
         }
     }
 
-    private void renderHeldItem(GeoModel model, EntitySootSprite sprite, float partialTicks) {
+    private void renderHeldItem(RenderPassInfo<EntitySootSprite> info) {
+        EntitySootSprite sprite = info.animatable();
         ItemStack held = sprite.getHeldItem();
         if (held == null) {
             return;
         }
 
-        Optional<GeoBone> body = model.getBone("body");
-        if (!body.isPresent()) {
-            return;
-        }
-
-        DucklingRenderState.Snapshot snapshot = DucklingRenderState.capture();
+        float partialTicks = info.partialTick();
         int brightness = this.resolveHeldItemBrightness(sprite, partialTicks);
-        float itemBrightnessX = (float)(brightness & 65535);
-        float itemBrightnessY = (float)(brightness >> 16);
-        DucklingRenderState.pushRenderAttribs();
-        DucklingRenderState.pushRenderClientAttribs();
-        DucklingRenderState.pushRenderMatrices();
-        DucklingRenderState.prepareForRender();
+        DucklingRenderState.Lightmap previousLightmap = DucklingRenderState.captureLightmap();
         try {
-            applyBoneTransforms(body.get());
-
-            boolean blockModel = this.shouldRenderHeldBlockModel(held);
-            GL11.glTranslatef(0.0F, 0.48F, 0.0F);
-            if (!blockModel) {
-                GL11.glRotatef(FLAT_ITEM_CLOCKWISE_ROLL, 0.0F, 0.0F, 1.0F);
-                GL11.glRotatef(-90.0F, 0.0F, 1.0F, 0.0F);
-                GL11.glRotatef(25.5F, 1.0F, 0.0F, 0.0F);
-                GL11.glTranslatef(0.0F, -0.025F, 0.0F);
-            }
-            GL11.glScalef(0.36F, 0.36F, 0.36F);
-            if (blockModel) {
-                GL11.glScalef(0.75F, 0.75F, 0.75F);
-            }
-            DucklingRenderState.prepareTexturedLightmap(itemBrightnessX, itemBrightnessY);
-            DucklingRenderState.prepareForRender();
-            RenderHelper.enableStandardItemLighting();
-            try {
+            DucklingGeoRendering.runAtBoneGeometry(info, "body", () -> {
+                boolean blockModel = this.shouldRenderHeldBlockModel(held);
+                GL11.glTranslatef(0.0F, 0.48F, 0.0F);
+                if (!blockModel) {
+                    GL11.glRotatef(FLAT_ITEM_CLOCKWISE_ROLL, 0.0F, 0.0F, 1.0F);
+                    GL11.glRotatef(-90.0F, 0.0F, 1.0F, 0.0F);
+                    GL11.glRotatef(25.5F, 1.0F, 0.0F, 0.0F);
+                    GL11.glTranslatef(0.0F, -0.025F, 0.0F);
+                }
+                GL11.glScalef(0.36F, 0.36F, 0.36F);
+                if (blockModel) {
+                    GL11.glScalef(0.75F, 0.75F, 0.75F);
+                }
+                DucklingRenderState.applyLightmap(brightness);
+                // The entity pass already enabled the standard item lights; re-issuing them here would
+                // position them with this bone's modelview and leak that direction to later entities.
                 if (blockModel) {
                     this.renderHeldBlockItem(sprite, held, brightness, partialTicks);
                 } else if (this.hasCustomEntityItemRenderer(held)) {
@@ -171,29 +138,10 @@ public class RenderSootSprite extends GeoEntityRenderer<EntitySootSprite> {
                 } else {
                     this.renderFlatHeldItem(sprite, held, brightness, partialTicks);
                 }
-            } finally {
-                RenderHelper.disableStandardItemLighting();
-            }
+            });
         } finally {
-            DucklingRenderState.popRenderMatrices();
-            DucklingRenderState.popRenderClientAttribs();
-            DucklingRenderState.popRenderAttribs();
-            DucklingRenderState.restoreAfterRender(snapshot);
+            DucklingRenderState.restoreLightmap(previousLightmap);
         }
-    }
-
-    private static void applyBoneTransforms(GeoBone bone) {
-        if (bone.parent != null) {
-            applyBoneTransforms(bone.parent);
-        }
-        float unit = 16.0F;
-        GL11.glTranslatef(-bone.getPositionX() / unit, bone.getPositionY() / unit, bone.getPositionZ() / unit);
-        GL11.glTranslatef(bone.getPivotX() / unit, bone.getPivotY() / unit, bone.getPivotZ() / unit);
-        GL11.glRotatef((float) Math.toDegrees(bone.getRotationZ()), 0.0F, 0.0F, 1.0F);
-        GL11.glRotatef((float) Math.toDegrees(bone.getRotationY()), 0.0F, 1.0F, 0.0F);
-        GL11.glRotatef((float) Math.toDegrees(bone.getRotationX()), 1.0F, 0.0F, 0.0F);
-        GL11.glScalef(bone.getScaleX(), bone.getScaleY(), bone.getScaleZ());
-        GL11.glTranslatef(-bone.getPivotX() / unit, -bone.getPivotY() / unit, -bone.getPivotZ() / unit);
     }
 
     private boolean shouldRenderHeldBlockModel(ItemStack held) {
@@ -260,7 +208,6 @@ public class RenderSootSprite extends GeoEntityRenderer<EntitySootSprite> {
 
         GL11.glPushMatrix();
         GL11.glEnable(GL12.GL_RESCALE_NORMAL);
-        RenderHelper.disableStandardItemLighting();
         GL11.glDisable(GL11.GL_LIGHTING);
         try {
             block.setBlockBoundsForItemRender();
@@ -585,28 +532,4 @@ public class RenderSootSprite extends GeoEntityRenderer<EntitySootSprite> {
         GL11.glDepthFunc(GL11.GL_LEQUAL);
     }
 
-    private boolean shouldRenderHeldItem(EntitySootSprite sprite) {
-        return sprite != null && sprite.getHeldItem() != null;
-    }
-
-    public GeoBone[] getPathFromRoot(GeoBone bone) {
-        int count = 0;
-        for (GeoBone current = bone; current != null; current = current.parent) {
-            count++;
-        }
-        GeoBone[] path = new GeoBone[count];
-        for (GeoBone current = bone; current != null; current = current.parent) {
-            path[--count] = current;
-        }
-        return path;
-    }
-
-    private static boolean hasClass(String className) {
-        try {
-            ClassLoader loader = RenderSootSprite.class.getClassLoader();
-            return loader.getResource(className.replace('.', '/') + ".class") != null;
-        } catch (Throwable ignored) {
-            return false;
-        }
-    }
 }

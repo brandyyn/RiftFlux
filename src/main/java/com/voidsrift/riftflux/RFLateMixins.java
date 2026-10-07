@@ -20,6 +20,9 @@ public class RFLateMixins implements ILateMixinLoader {
     @Override
     public List<String> getMixins(Set<String> loadedMods) {
         List<String> mixins = new ArrayList<>();
+        if (loadedMods.contains("inventorytweaks") && FMLLaunchHandler.side() == Side.CLIENT) {
+            mixins.add("late.inventorytweaks.MixinInvTweaks_SatchelsButtons");
+        }
         if (loadedMods.contains("Waila")
                 && cpw.mods.fml.relauncher.FMLLaunchHandler.side() == cpw.mods.fml.relauncher.Side.CLIENT) {
             mixins.add("late.waila.MixinHUDHandlerVanilla_SpawnerName");

@@ -3,7 +3,6 @@ package com.voidsrift.riftflux.mixin.early;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Map;
-import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.client.renderer.texture.TextureMap;
 import net.minecraft.client.resources.IResource;
 import net.minecraft.client.resources.IResourceManager;
@@ -41,17 +40,13 @@ public abstract class MixinTextureMap_DisableMipmapping {
 
     @ModifyArg(method = "loadTextureAtlas", at = @At(value = "INVOKE",
             target = "Lcpw/mods/fml/common/ProgressManager;push(Ljava/lang/String;I)Lcpw/mods/fml/common/ProgressManager$ProgressBar;",
-            ordinal = 1, remap = false), index = 1)
+            ordinal = 1, remap = false), index = 1, require = 0)
     private int riftflux$noMipmapProgressTasks(int tasks) {
         // Forge requires all declared tasks to finish before pop(). This
         // phase has no tasks because its sprite iteration is bypassed.
+        // FalseTweaks can replace this push entirely; its separate worker
+        // progress lifecycle is disabled by MipmapMixinPlugin instead.
         return 0;
-    }
-
-    @Redirect(method = "loadTextureAtlas", at = @At(value = "INVOKE",
-            target = "Lnet/minecraft/client/renderer/texture/TextureAtlasSprite;generateMipmaps(I)V"))
-    private void riftflux$skipMissingSpriteMipmaps(TextureAtlasSprite sprite, int levels) {
-        // Includes the missing sprite; level zero is already loaded.
     }
 
     @Redirect(method = "loadTextureAtlas", at = @At(value = "INVOKE",

@@ -119,6 +119,9 @@ public class ContainerChestGeneric extends Container
     {
         super.onContainerClosed(p_75134_1_);
         this.chestInventory.closeInventory();
+        if (chestInventory instanceof makamys.satchels.item.ItemPouch.InventoryPouch) {
+            makamys.satchels.Satchels.onEquipmentChanged(p_75134_1_);
+        }
     }
 
     /**

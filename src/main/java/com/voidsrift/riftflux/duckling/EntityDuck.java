@@ -24,17 +24,18 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.util.MathHelper;
 import net.minecraft.world.World;
-import software.bernie.geckolib3.core.IAnimatable;
-import software.bernie.geckolib3.core.PlayState;
-import software.bernie.geckolib3.core.builder.AnimationBuilder;
-import software.bernie.geckolib3.core.controller.AnimationController;
-import software.bernie.geckolib3.core.event.predicate.AnimationEvent;
-import software.bernie.geckolib3.core.manager.AnimationData;
-import software.bernie.geckolib3.core.manager.AnimationFactory;
+import com.geckolib.animatable.GeoEntity;
+import com.geckolib.animatable.instance.AnimatableInstanceCache;
+import com.geckolib.animatable.manager.AnimatableManager;
+import com.geckolib.animation.AnimationController;
+import com.geckolib.animation.RawAnimation;
+import com.geckolib.animation.object.PlayState;
+import com.geckolib.animation.state.AnimationTest;
+import com.geckolib.util.GeckoLibUtil;
 
-public class EntityDuck extends EntityAnimal implements IAnimatable, IEntitySyncData, IEntityAdditionalSpawnData {
+public class EntityDuck extends EntityAnimal implements GeoEntity, IEntitySyncData, IEntityAdditionalSpawnData {
     private static final ConfiguredNameMatcher AGENT_D_NAME_MATCHER = new ConfiguredNameMatcher();
-    private final AnimationFactory animationFactory = new AnimationFactory(this);
+    private final AnimatableInstanceCache animationCache = GeckoLibUtil.createInstanceCache(this);
     private int variantId = DuckVariant.PEKIN.getId();
 
     public int eggLayTime;
@@ -244,33 +245,27 @@ public class EntityDuck extends EntityAnimal implements IAnimatable, IEntitySync
         return MathHelper.sin((float)this.ticksExisted * 0.18F + partialTicks) * 0.08F;
     }
 
-    private <E extends IAnimatable> PlayState predicate(AnimationEvent<E> event) {
-        AnimationBuilder builder = new AnimationBuilder();
+    private PlayState predicate(AnimationTest<EntityDuck> test) {
+        String animation;
         if (this.isInWater()) {
-            builder.addAnimation("walking", Boolean.TRUE);
+            animation = "walking";
         } else if (!this.onGround) {
-            builder.addAnimation("falling", Boolean.TRUE);
-        } else if (event.isMoving()) {
-            builder.addAnimation("walking", Boolean.TRUE);
+            animation = "falling";
+        } else if (test.isMoving()) {
+            animation = "walking";
         } else {
-            builder.addAnimation("idle", Boolean.TRUE);
+            animation = "idle";
         }
-        event.getController().setAnimation(builder);
-        return PlayState.CONTINUE;
+        return test.setAndContinue(RawAnimation.begin().thenLoop(animation));
     }
 
     @Override
-    public void registerControllers(AnimationData data) {
-        data.addAnimationController(new AnimationController<EntityDuck>(this, "controller", 10.0F, new AnimationController.IAnimationPredicate<EntityDuck>() {
-            @Override
-            public PlayState test(AnimationEvent<EntityDuck> event) {
-                return EntityDuck.this.predicate(event);
-            }
-        }));
+    public void registerControllers(AnimatableManager.ControllerRegistrar controllers) {
+        controllers.add(new AnimationController<EntityDuck>("controller", 10, this::predicate));
     }
 
     @Override
-    public AnimationFactory getFactory() {
-        return this.animationFactory;
+    public AnimatableInstanceCache getAnimatableInstanceCache() {
+        return this.animationCache;
     }
 }

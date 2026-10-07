@@ -95,7 +95,7 @@ public final class PetKnockdownDizzyStarRenderer {
         float starSize = Math.max(0.24F, Math.min(0.45F, entity.width * 0.28F));
 
         int previousActiveTexture = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
-        int previousClientActiveTexture = GL11.glGetInteger(GL13.GL_CLIENT_ACTIVE_TEXTURE);
+        int previousClientActiveTexture = GlTextureStateCompat.clientActiveTexture();
         int previousMatrixMode = GL11.glGetInteger(GL11.GL_MATRIX_MODE);
         float previousBrightnessX = OpenGlHelper.lastBrightnessX;
         float previousBrightnessY = OpenGlHelper.lastBrightnessY;

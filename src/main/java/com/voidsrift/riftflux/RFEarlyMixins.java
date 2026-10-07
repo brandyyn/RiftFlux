@@ -61,6 +61,8 @@ public class RFEarlyMixins implements IFMLLoadingPlugin, IEarlyMixinLoader {
     private static final String CHROMATIFIXES_FABRICATOR_HANDLER_MIXIN =
             "cc.unilock.chromatifixes.mixin.late.chromaticraft.client.FabricatorHandlerMixin";
     public RFEarlyMixins() {
+        // Salamander is merged into this jar; its coremod must be registered before FML finishes loading plugins.
+        com.voidsrift.riftflux.core.EmbeddedSalamander.register();
         ModConfig.init(new File("config/riftflux.cfg"));
         if (ModConfig.disableMipmapping
                 && cpw.mods.fml.relauncher.FMLLaunchHandler.side() == cpw.mods.fml.relauncher.Side.CLIENT) {
@@ -88,6 +90,8 @@ public class RFEarlyMixins implements IFMLLoadingPlugin, IEarlyMixinLoader {
             mixins.add("early.MixinTextureAtlasSprite_DisableMipmapping");
             mixins.add("early.MixinTextureUtil_DisableMipmapping");
             mixins.add("early.MixinGuiVideoSettings_DisableMipmapping");
+            mixins.add("early.MixinGuiOptionsRowList_DisableMipmapping");
+            mixins.add("early.GuiOptionsRowAccessor");
             if (hasClass("me.jellysquid.mods.sodium.client.gui.SodiumGameOptionPages")) {
                 mixins.add("early.angelica.MixinSodiumGameOptionPages_DisableMipmapping");
             }
@@ -95,6 +99,9 @@ public class RFEarlyMixins implements IFMLLoadingPlugin, IEarlyMixinLoader {
         // Detect the normal Battlegear inventory API even when the early
         // launch classloader has not exposed the mod JAR as a resource yet.
         boolean battlegearLoaded = isBattlegearLoaded();
+        if (battlegearLoaded) {
+            mixins.add("early.battlegear.MixinContainer_BattlegearShiftClick");
+        }
         if (ModConfig.disableGeoStrataArcticSpiresFreezing
                 && hasClass("Reika.GeoStrata.GeoEvents")) {
             mixins.add("early.geostrata.MixinEventBus_DisableArcticSpiresTick");
@@ -610,9 +617,20 @@ public class RFEarlyMixins implements IFMLLoadingPlugin, IEarlyMixinLoader {
         // Satchels
         mixins.add("early.satchels.MixinEntityPlayer");
         mixins.add("early.satchels.MixinInventoryPlayer");
+        mixins.add("early.satchels.MixinInventoryBaubles_CarrierChanges");
+        mixins.add("early.baubles.MixinEventHandlerEntity_BaublesInventoryRebind");
+        mixins.add("early.baubles.MixinPlayerHandler_BaublesInventoryRebind");
         mixins.add("early.satchels.MixinItemInWorldManager");
         if (cpw.mods.fml.relauncher.FMLLaunchHandler.side() == cpw.mods.fml.relauncher.Side.CLIENT) {
             mixins.add("early.satchels.MixinPlayerControllerMP");
+            // Carrier setter callbacks also rebuild Satchels when inventory
+            // mirrors are hidden, so packet mutations must always be queued.
+            mixins.add("accessor.baubles.PacketSyncBaubleAccessor");
+            if (hasField("baubles.common.network.PacketSyncBauble", "initial", "Z")) {
+                mixins.add("early.baubles.MixinPacketSyncBauble_BaublesInventoryRebindLegacy");
+            } else {
+                mixins.add("early.baubles.MixinPacketSyncBauble_BaublesInventoryRebind");
+            }
             if (hasClass("makamys.satchels.gui.GuiSatchelsInventory")) {
                 mixins.add("early.satchels.MixinGuiSatchelsInventory_HideCraftingText");
             }
@@ -833,13 +851,19 @@ public class RFEarlyMixins implements IFMLLoadingPlugin, IEarlyMixinLoader {
             }
             mixins.add("early.MixinRenderGlobal_SunriseTint");
             mixins.add("early.MixinRenderGlobal_EntityBloom");
-            mixins.add("early.MixinRenderGlobal_MistSkyFog");
+            if (com.voidsrift.riftflux.mist.MistConfig.enabled) {
+                mixins.add("early.MixinRenderGlobal_MistSkyFog");
+            }
             mixins.add("early.MixinEntityRenderer_BlackNightFog");
             mixins.add("early.MixinEntityRenderer_BetaStyleFogDistance");
-            mixins.add("early.MixinRenderManager_MistObjectFog");
-            mixins.add("early.MixinRenderSpider_MistEyes");
-            mixins.add("early.MixinRender_MistShadow");
-            mixins.add("early.MixinTileEntityRendererDispatcher_MistObjectFog");
+            if (com.voidsrift.riftflux.mist.MistConfig.enabled) {
+                // Mist.Enabled is the real switch for Mist rendering: with it off none of these hooks (including the
+                // ones that rewrite Angelica's fixed-function shaders) are applied.
+                mixins.add("early.MixinRenderManager_MistObjectFog");
+                mixins.add("early.MixinRenderSpider_MistEyes");
+                mixins.add("early.MixinRender_MistShadow");
+                mixins.add("early.MixinTileEntityRendererDispatcher_MistObjectFog");
+            }
             if (hasClass("thaumcraft.common.lib.world.biomes.BiomeGenEerie")
                     && hasClass("thaumcraft.common.lib.world.biomes.BiomeGenTaint")) {
                 mixins.add("early.thaumcraft.MixinBiomeGenEerie_Atmosphere");
@@ -861,17 +885,17 @@ public class RFEarlyMixins implements IFMLLoadingPlugin, IEarlyMixinLoader {
             if (hasClass(ANGELICA_FOG_SERVICE)) {
                 mixins.add("early.angelica.MixinAngelicaFogService_BetaStyleFog");
             }
-            if (hasClass(ANGELICA_FOG_STATE)) {
+            if (com.voidsrift.riftflux.mist.MistConfig.enabled && hasClass(ANGELICA_FOG_STATE)) {
                 mixins.add("early.angelica.MixinAngelicaFogState_RadialDistance");
             }
-            if (hasClass(ANGELICA_VERTEX_SHADER_GENERATOR)) {
+            if (com.voidsrift.riftflux.mist.MistConfig.enabled && hasClass(ANGELICA_VERTEX_SHADER_GENERATOR)) {
                 mixins.add("early.angelica.MixinAngelicaVertexKey_ObjectFogMode");
                 mixins.add("early.angelica.MixinAngelicaVertexShaderGenerator_FogInterpolation");
             }
-            if (hasClass(ANGELICA_FRAGMENT_SHADER_GENERATOR)) {
+            if (com.voidsrift.riftflux.mist.MistConfig.enabled && hasClass(ANGELICA_FRAGMENT_SHADER_GENERATOR)) {
                 mixins.add("early.angelica.MixinAngelicaFragmentShaderGenerator_FogInterpolation");
             }
-            if (hasClass(ANGELICA_GEOMETRY_SHADER_GENERATOR)) {
+            if (com.voidsrift.riftflux.mist.MistConfig.enabled && hasClass(ANGELICA_GEOMETRY_SHADER_GENERATOR)) {
                 mixins.add("early.angelica.MixinAngelicaGeometryShaderGenerator_FogInterpolation");
             }
             if (hasClass(BEDDIUM_FOG_STATE_SERVICE)) {
@@ -1196,19 +1220,7 @@ public class RFEarlyMixins implements IFMLLoadingPlugin, IEarlyMixinLoader {
             if (hasClass("makamys.satchels.inventory.ContainerSatchels")) {
                 mixins.add("early.baubles.MixinContainerSatchels_BaublesSlots");
             }
-            mixins.add("early.baubles.MixinEventHandlerEntity_BaublesInventoryRebind");
-            mixins.add("early.baubles.MixinPlayerHandler_BaublesInventoryRebind");
-            mixins.add("accessor.baubles.PacketSyncBaubleAccessor");
             if (cpw.mods.fml.relauncher.FMLLaunchHandler.side() == cpw.mods.fml.relauncher.Side.CLIENT) {
-                // Baubles Expanded 2.2.6 carried an initial-sync flag; newer
-                // releases removed it and use the ordinary slot packet for
-                // every update. Register only the accessor/mixin pair that
-                // matches the raw packet class on this installation.
-                if (hasField("baubles.common.network.PacketSyncBauble", "initial", "Z")) {
-                    mixins.add("early.baubles.MixinPacketSyncBauble_BaublesInventoryRebindLegacy");
-                } else {
-                    mixins.add("early.baubles.MixinPacketSyncBauble_BaublesInventoryRebind");
-                }
                 mixins.add("early.baubles.MixinGuiInventory_BaublesSlots");
                 mixins.add("early.baubles.MixinGuiContainerCreative_BaublesSlots");
                 mixins.add("early.baubles.MixinContainerCreative_BaublesSlots");
@@ -1290,7 +1302,6 @@ public class RFEarlyMixins implements IFMLLoadingPlugin, IEarlyMixinLoader {
         mixins.add("early.vortex.MixinRenderItem");
         if (cpw.mods.fml.relauncher.FMLLaunchHandler.side() == cpw.mods.fml.relauncher.Side.CLIENT) {
             mixins.add("early.MixinEntityPlayerSP_DssSprintLock");
-            mixins.add("early.MixinTextureManager_TextureState");
             mixins.add("early.vortex.MixinGuiContainer");
             mixins.add("early.vortex.MixinGuiInventory");
             mixins.add("early.vortex.MixinGuiScreen");

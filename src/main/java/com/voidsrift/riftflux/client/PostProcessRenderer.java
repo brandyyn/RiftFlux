@@ -1492,7 +1492,7 @@ public final class PostProcessRenderer {
         }
 
         int previousArrayBuffer = AngelicaFullscreenQuad.getBoundVbo();
-        int previousClientTexture = GL11.glGetInteger(GL13.GL_CLIENT_ACTIVE_TEXTURE);
+        int previousClientTexture = GlTextureStateCompat.clientActiveTexture();
         boolean clientAttribPushed = false;
         try {
             AngelicaFullscreenQuad.pushClientAttrib();

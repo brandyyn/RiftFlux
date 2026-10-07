@@ -84,14 +84,15 @@ public class ItemPouch extends ItemEquippable implements IBaubleExpanded, IBaubl
        if(!ConfigSatchels.enablePouchUpgrades) {
            return EntityPropertiesSatchels.POUCH_INITIAL_SLOTS;
        }
-       IInventory inventory = getInventory(stack, null);
        int slots = EntityPropertiesSatchels.POUCH_INITIAL_SLOTS;
-       if(inventory != null) {
-           for(int i = 0; i < inventory.getSizeInventory(); i++) {
-               ItemStack invStack = inventory.getStackInSlot(i);
-               if(invStack != null && invStack.getItem() instanceof ItemPouchUpgrade) {
-                   slots++;
-               }
+       if (stack.getTagCompound() != null) {
+           // Use the established decoder without constructing a named inventory.
+           // Equipped counts are refreshed on changes rather than in render/tick paths.
+           ItemStack[] upgrades = new ItemStack[EntityPropertiesSatchels.POUCH_MAX_SLOTS
+                   - EntityPropertiesSatchels.POUCH_INITIAL_SLOTS];
+           InventoryUtils.readItemStacksFromTag(upgrades, stack.getTagCompound().getTagList("Inventory", 10));
+           for (ItemStack upgrade : upgrades) {
+               if (upgrade != null && upgrade.getItem() instanceof ItemPouchUpgrade) slots++;
            }
        }
        return slots;
@@ -192,14 +193,16 @@ public class ItemPouch extends ItemEquippable implements IBaubleExpanded, IBaubl
    @Override
    public void onEquipped(ItemStack stack, EntityLivingBase player) {
        if(player instanceof EntityPlayer) {
-           EntityPropertiesSatchels.fromPlayer((EntityPlayer)player).updateInventories(stack);
+           player.worldObj.playSoundEffect(player.posX, player.posY, player.posZ,
+                   "satchels:item.armor.equip_leather", 1f, 1f);
        }
    }
 
    @Override
    public void onUnequipped(ItemStack stack, EntityLivingBase player) {
-       if(player instanceof EntityPlayer) {
-           EntityPropertiesSatchels.fromPlayer((EntityPlayer)player).updateInventories(stack);
+       if (player instanceof EntityPlayer) {
+           player.worldObj.playSoundEffect(player.posX, player.posY, player.posZ,
+                   "satchels:item.armor.equip_leather", 1f, 1f);
        }
    }
 

@@ -168,7 +168,7 @@ public abstract class MixinItemPickupStar {
         if (!rf$hasStarredSlot(slots, starMc.thePlayer)) return;
 
         int previousActiveTexture = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
-        int previousClientActiveTexture = GL11.glGetInteger(GL13.GL_CLIENT_ACTIVE_TEXTURE);
+        int previousClientActiveTexture = GlTextureStateCompat.clientActiveTexture();
         int previousMatrixMode = GL11.glGetInteger(GL11.GL_MATRIX_MODE);
         GlTextureStateCompat.activate(OpenGlHelper.defaultTexUnit);
         int previousTexture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);

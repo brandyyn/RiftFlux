@@ -14,8 +14,10 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class MixinEventHandlerEntity_BaublesInventoryRebind {
     @Inject(method = "playerLoad", at = @At("RETURN"))
     private void rf$rebindAfterPlayerLoad(PlayerEvent.LoadFromFile event, CallbackInfo ci) {
-        if (ModConfig.baublesSlotsInInventoryEnabled && event != null) {
+        if (event == null) return;
+        if (ModConfig.baublesSlotsInInventoryEnabled) {
             BaublesInventoryBridge.rebindPlayer(event.entityPlayer);
         }
+        makamys.satchels.Satchels.onEquipmentChanged(event.entityPlayer);
     }
 }

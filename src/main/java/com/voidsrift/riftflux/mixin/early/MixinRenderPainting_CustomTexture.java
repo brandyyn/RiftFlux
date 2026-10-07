@@ -60,7 +60,7 @@ public abstract class MixinRenderPainting_CustomTexture {
         }
 
         int previousActiveTexture = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
-        int previousClientActiveTexture = GL11.glGetInteger(GL13.GL_CLIENT_ACTIVE_TEXTURE);
+        int previousClientActiveTexture = GlTextureStateCompat.clientActiveTexture();
         int previousActiveTextureBinding = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
         GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_COLOR_BUFFER_BIT | GL11.GL_CURRENT_BIT | GL11.GL_TEXTURE_BIT);
         GlTextureStateCompat.activate(OpenGlHelper.defaultTexUnit);

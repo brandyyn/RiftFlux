@@ -7,8 +7,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.stream.Collectors;
-import java.util.stream.StreamSupport;
 
 import org.apache.commons.lang3.tuple.Pair;
 
@@ -48,6 +46,7 @@ public class ContainerSatchels extends ContainerPlayerExtended {
     private boolean lastRucksackPresent;
     private int lastRucksackId = Integer.MIN_VALUE;
     private ItemStack lastRucksackStack;
+    private int slotLayoutVersion;
     
     public ContainerSatchels(EntityPlayer player) {
         super(player.inventory, !player.worldObj.isRemote, player);
@@ -148,6 +147,11 @@ public class ContainerSatchels extends ContainerPlayerExtended {
             }
         }
         fixSlotNumbers();
+        slotLayoutVersion++;
+    }
+
+    public int getSlotLayoutVersion() {
+        return slotLayoutVersion;
     }
     
     public void redoSlots(boolean enableExtra) {
@@ -216,9 +220,20 @@ public class ContainerSatchels extends ContainerPlayerExtended {
     }
     
     public List<Slot> getExtraSlots(){
-        return StreamSupport.stream(Iterables.concat(satchelSlots, leftPouchSlots, rightPouchSlots, rucksackSlots).spliterator(), false)
-                .filter(s -> !(s instanceof SlotDisabled))
-                .collect(Collectors.toList());
+        List<Slot> slots = new ArrayList<>(satchelSlots.size() + leftPouchSlots.size()
+                + rightPouchSlots.size() + rucksackSlots.size());
+        appendEnabledSlots(slots, satchelSlots);
+        appendEnabledSlots(slots, leftPouchSlots);
+        appendEnabledSlots(slots, rightPouchSlots);
+        appendEnabledSlots(slots, rucksackSlots);
+        return slots;
+    }
+
+    private static void appendEnabledSlots(List<Slot> destination, List<Slot> source) {
+        for (int i = 0; i < source.size(); i++) {
+            Slot slot = source.get(i);
+            if (!(slot instanceof SlotDisabled)) destination.add(slot);
+        }
     }
 
     public List<Slot> getRucksackSlots() {
@@ -229,11 +244,9 @@ public class ContainerSatchels extends ContainerPlayerExtended {
         return inventoryRucksack != null && !rucksackSlots.isEmpty();
     }
 
-    @Override
-    public void detectAndSendChanges() {
-        super.detectAndSendChanges();
+    public boolean refreshRucksack() {
         if (player == null || player.worldObj == null) {
-            return;
+            return false;
         }
         ItemStack rucksackStack = getEquippedRucksack();
         boolean hasRucksack = rucksackStack != null;
@@ -242,8 +255,9 @@ public class ContainerSatchels extends ContainerPlayerExtended {
             lastRucksackPresent = hasRucksack;
             lastRucksackId = id;
             lastRucksackStack = rucksackStack;
-            redoSlots();
+            return true;
         }
+        return false;
     }
 
     private ItemStack getEquippedRucksack() {

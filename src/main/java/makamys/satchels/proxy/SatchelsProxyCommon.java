@@ -1,7 +1,6 @@
 package makamys.satchels.proxy;
 
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
-import cpw.mods.fml.common.gameevent.TickEvent;
 import makamys.satchels.EntityPropertiesSatchels;
 import makamys.satchels.Packets.MessageSyncEquipment;
 import makamys.satchels.Satchels;
@@ -23,6 +22,12 @@ public class SatchelsProxyCommon {
     public void postInit() {
         
     }
+
+    public void onConfigChanged() {
+    }
+
+    public void shutdown() {
+    }
     
     @SubscribeEvent
     public void onEntityConstructing(EntityConstructing event) {
@@ -39,6 +44,7 @@ public class SatchelsProxyCommon {
             EntityPlayerMP player = (EntityPlayerMP)event.entity;
             
             EntityPropertiesSatchels satchelsProps = EntityPropertiesSatchels.fromPlayer(player);
+            Satchels.onEquipmentChanged(player);
             NBTTagCompound tag = new NBTTagCompound();
             satchelsProps.saveNBTData(tag);
             ((ContainerSatchels)player.inventoryContainer).redoSlots(!player.capabilities.isCreativeMode);
@@ -58,6 +64,7 @@ public class SatchelsProxyCommon {
         
         event.entityPlayer.captureDrops = true;
         props.dropItems();
+        Satchels.onEquipmentChanged(event.entityPlayer);
         event.entityPlayer.captureDrops = false;
         
         if (event.entityPlayer.capturedDrops != event.drops) {
@@ -65,24 +72,4 @@ public class SatchelsProxyCommon {
         }
     }
     
-    @SubscribeEvent
-    public void onPlayerTick(TickEvent.PlayerTickEvent event) {
-        if (event.phase != TickEvent.Phase.END) {
-            return;
-        }
-        if (event.player == null || event.player.worldObj == null || event.player.worldObj.isRemote) {
-            return;
-        }
-        EntityPropertiesSatchels props = EntityPropertiesSatchels.fromPlayer(event.player);
-        if (props == null) {
-            return;
-        }
-        if (!props.refreshEquipmentCache()) {
-            return;
-        }
-        if (event.player.inventoryContainer instanceof ContainerSatchels) {
-            props.updateInventories(null);
-        }
-    }
-
 }

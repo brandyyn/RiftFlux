@@ -125,7 +125,7 @@ public class PetKnockdownTimeoutRenderer {
         FontRenderer font = mc.fontRenderer;
         RenderManager renderManager = RenderManager.instance;
         int previousActiveTexture = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
-        int previousClientActiveTexture = GL11.glGetInteger(GL13.GL_CLIENT_ACTIVE_TEXTURE);
+        int previousClientActiveTexture = GlTextureStateCompat.clientActiveTexture();
         int previousMatrixMode = GL11.glGetInteger(GL11.GL_MATRIX_MODE);
         float previousBrightnessX = OpenGlHelper.lastBrightnessX;
         float previousBrightnessY = OpenGlHelper.lastBrightnessY;

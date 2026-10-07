@@ -81,6 +81,7 @@ public class ContainerRucksack extends ContainerPlayer {
       if (!nbttagcompound.hasKey("rucksackGuiId", 3)) {
          int id = GUI_ID_RANDOM.nextInt();
          nbttagcompound.setInteger("rucksackGuiId", id);
+         makamys.satchels.Satchels.onEquipmentChanged(this.player);
          if (this.player instanceof EntityPlayerMP) {
             try {
                EntityPlayerMP mp = (EntityPlayerMP)this.player;

@@ -15,5 +15,10 @@ public class MixinEntityPlayer {
     public void postPlayerConstructor(CallbackInfo ci) {
         Satchels.postPlayerConstructor((EntityPlayer)(Object)this);
     }
+
+    @Inject(method = "setCurrentItemOrArmor", at = @At("RETURN"))
+    private void rf$refreshArmorEquipment(int slot, net.minecraft.item.ItemStack stack, CallbackInfo ci) {
+        if (slot == 3) Satchels.onEquipmentChanged((EntityPlayer) (Object) this);
+    }
     
 }

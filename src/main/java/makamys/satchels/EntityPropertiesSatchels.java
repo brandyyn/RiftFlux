@@ -5,8 +5,6 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.function.Predicate;
 
-import com.google.common.primitives.Ints;
-
 import codechicken.lib.inventory.InventorySimple;
 import codechicken.lib.inventory.InventoryUtils;
 import makamys.satchels.inventory.ContainerSatchels;
@@ -62,6 +60,9 @@ public class EntityPropertiesSatchels implements IExtendedEntityProperties {
     private boolean leftPouchContentsBound;
     private boolean rightPouchContentsBound;
     private boolean synchronizingCarrierContents;
+    private int leftPouchSlotCount;
+    private int rightPouchSlotCount;
+    private int[] enabledSlots = new int[0];
     
     @Override
     public void saveNBTData(NBTTagCompound compound) {
@@ -155,11 +156,11 @@ public class EntityPropertiesSatchels implements IExtendedEntityProperties {
     }
     
     public int getLeftPouchSlotCount() {
-        return ItemPouch.getSlotCount(getLeftPouchStack());
+        return leftPouchSlotCount;
     }
     
     public int getRightPouchSlotCount() {
-        return ItemPouch.getSlotCount(getRightPouchStack());
+        return rightPouchSlotCount;
     }
     
     public boolean hasSatchel() {
@@ -216,7 +217,10 @@ public class EntityPropertiesSatchels implements IExtendedEntityProperties {
         boolean satchelChanged = satchelStack != lastSatchelStack;
         boolean leftPouchChanged = leftPouchStack != lastLeftPouchStack;
         boolean rightPouchChanged = rightPouchStack != lastRightPouchStack;
-        if (!satchelChanged && !leftPouchChanged && !rightPouchChanged) {
+        int leftCount = ItemPouch.getSlotCount(leftPouchStack);
+        int rightCount = ItemPouch.getSlotCount(rightPouchStack);
+        boolean slotCountsChanged = leftCount != leftPouchSlotCount || rightCount != rightPouchSlotCount;
+        if (!satchelChanged && !leftPouchChanged && !rightPouchChanged && !slotCountsChanged) {
             return false;
         }
 
@@ -239,6 +243,9 @@ public class EntityPropertiesSatchels implements IExtendedEntityProperties {
             lastSatchelStack = satchelStack;
             lastLeftPouchStack = leftPouchStack;
             lastRightPouchStack = rightPouchStack;
+            leftPouchSlotCount = leftCount;
+            rightPouchSlotCount = rightCount;
+            rebuildEnabledSlots(satchelStack != null ? SATCHEL_MAX_SLOTS : 0, leftCount, rightCount);
         } finally {
             synchronizingCarrierContents = false;
         }
@@ -373,24 +380,18 @@ public class EntityPropertiesSatchels implements IExtendedEntityProperties {
         return stack.stackSize != originalSize;
     }
     
+    /** Read-only indices refreshed by equipment and pouch-upgrade changes. */
     public int[] getEnabledSlots() {
-        List<Integer> slots = new ArrayList<>();
-        if(hasSatchel()) {
-            for(int i = 0; i < satchel.getSizeInventory(); i++) {
-                slots.add(aggregate.toGlobalIdx(satchel, i));
-            }
-        }
-        if(hasLeftPouch()) {
-            for(int i = 0; i < getLeftPouchSlotCount(); i++) {
-                slots.add(aggregate.toGlobalIdx(leftPouch, i));
-            }
-        }
-        if(hasRightPouch()) {
-            for(int i = 0; i < getRightPouchSlotCount(); i++) {
-                slots.add(aggregate.toGlobalIdx(rightPouch, i));
-            }
-        }
-        return Ints.toArray(slots);
+        return enabledSlots;
+    }
+
+    private void rebuildEnabledSlots(int satchelCount, int leftCount, int rightCount) {
+        int[] slots = new int[satchelCount + leftCount + rightCount];
+        int out = 0;
+        for (int i = 0; i < satchelCount; i++) slots[out++] = aggregate.toGlobalIdx(satchel, i);
+        for (int i = 0; i < leftCount; i++) slots[out++] = aggregate.toGlobalIdx(leftPouch, i);
+        for (int i = 0; i < rightCount; i++) slots[out++] = aggregate.toGlobalIdx(rightPouch, i);
+        enabledSlots = slots;
     }
 
     public void markChesterContentsDirty() {

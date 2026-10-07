@@ -34,7 +34,7 @@ public final class AsgardBattlegearShieldRenderer implements IItemRenderer {
     @Override
     public void renderItem(ItemRenderType type, ItemStack stack, Object... data) {
         int active = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
-        int clientActive = GL11.glGetInteger(GL13.GL_CLIENT_ACTIVE_TEXTURE);
+        int clientActive = GlTextureStateCompat.clientActiveTexture();
         GlTextureStateCompat.activate(OpenGlHelper.defaultTexUnit);
         GlTextureStateCompat.activateClient(OpenGlHelper.defaultTexUnit);
         int texture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);

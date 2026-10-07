@@ -65,7 +65,7 @@ public class ItemGSCorpseRenderer implements IItemRenderer {
 
       float scale = PetPreviewRenderHelper.getNormalizedWorldScale(entity);
       int previousActiveTexture = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
-      int previousClientActiveTexture = GL11.glGetInteger(GL13.GL_CLIENT_ACTIVE_TEXTURE);
+      int previousClientActiveTexture = GlTextureStateCompat.clientActiveTexture();
       int previousTexture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
       int previousMatrixMode = GL11.glGetInteger(GL11.GL_MATRIX_MODE);
       float previousBrightnessX = OpenGlHelper.lastBrightnessX;

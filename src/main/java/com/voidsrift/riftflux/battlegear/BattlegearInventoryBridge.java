@@ -63,8 +63,8 @@ public final class BattlegearInventoryBridge {
             slots[row].setPartner(slots[row + 3]);
             slots[row + 3].setPartner(slots[row]);
         }
-        renumberSlots(container);
         if (changed) {
+            renumberSlots(container);
             BattlegearInventoryLayout.markLayoutDirty();
         }
     }

@@ -9,9 +9,6 @@ import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.inventory.Container;
 import net.minecraft.inventory.Slot;
 
-import java.util.ArrayList;
-import java.util.List;
-
 /** Keeps normal-inventory slots attached to Baubles' current canonical inventory. */
 public final class BaublesInventoryBridge {
     private BaublesInventoryBridge() {
@@ -52,7 +49,7 @@ public final class BaublesInventoryBridge {
         }
         BaubleSlotRegistry.ensureInventoryCapacity(baubles);
 
-        List<RiftFluxBaubleSlot> existing = new ArrayList<RiftFluxBaubleSlot>();
+        int existingCount = 0;
         boolean alreadyBound = true;
         int firstBaublePosition = -1;
         int expected = BaublesInventoryLayout.getSlotCount();
@@ -65,13 +62,13 @@ public final class BaublesInventoryBridge {
                 firstBaublePosition = position;
             }
             RiftFluxBaubleSlot slot = (RiftFluxBaubleSlot) value;
-            existing.add(slot);
+            existingCount++;
             if (slot.inventory != baubles || slot.slotNumber != position
                     || container.inventoryItemStacks.size() != container.inventorySlots.size()) {
                 alreadyBound = false;
             }
         }
-        if (alreadyBound && existing.size() == expected) {
+        if (alreadyBound && existingCount == expected) {
             baubles.blockEvents = false;
             baubles.setEventHandler(container);
             return;
@@ -95,8 +92,6 @@ public final class BaublesInventoryBridge {
                 }
             }
         }
-        renumberSlots(container);
-
         baubles.setEventHandler(container);
         // Rebinds happen when Baubles replaces the canonical InventoryBaubles
         // object during login.  Appending the replacement slots used to move

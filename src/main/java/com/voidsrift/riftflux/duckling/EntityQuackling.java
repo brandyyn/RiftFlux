@@ -27,15 +27,16 @@ import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.village.MerchantRecipe;
 import net.minecraft.village.MerchantRecipeList;
 import net.minecraft.world.World;
-import software.bernie.geckolib3.core.IAnimatable;
-import software.bernie.geckolib3.core.PlayState;
-import software.bernie.geckolib3.core.builder.AnimationBuilder;
-import software.bernie.geckolib3.core.controller.AnimationController;
-import software.bernie.geckolib3.core.event.predicate.AnimationEvent;
-import software.bernie.geckolib3.core.manager.AnimationData;
-import software.bernie.geckolib3.core.manager.AnimationFactory;
+import com.geckolib.animatable.GeoEntity;
+import com.geckolib.animatable.instance.AnimatableInstanceCache;
+import com.geckolib.animatable.manager.AnimatableManager;
+import com.geckolib.animation.AnimationController;
+import com.geckolib.animation.RawAnimation;
+import com.geckolib.animation.object.PlayState;
+import com.geckolib.animation.state.AnimationTest;
+import com.geckolib.util.GeckoLibUtil;
 
-public class EntityQuackling extends EntityAnimal implements IMerchant, IAnimatable, IEntitySyncData, IEntityAdditionalSpawnData {
+public class EntityQuackling extends EntityAnimal implements IMerchant, GeoEntity, IEntitySyncData, IEntityAdditionalSpawnData {
     private static final float ADULT_WIDTH = 0.7F;
     private static final float ADULT_HEIGHT = 1.45F;
     private static final int DRIPPED_FLAG = 1;
@@ -44,7 +45,7 @@ public class EntityQuackling extends EntityAnimal implements IMerchant, IAnimata
     private static final int FISHING_START_CHECK_RANDOM_TICKS = 3000;
     private static final int FISHING_START_CHANCE_DENOMINATOR = 4;
 
-    private final AnimationFactory animationFactory = new AnimationFactory(this);
+    private final AnimatableInstanceCache animationCache = GeckoLibUtil.createInstanceCache(this);
     private EntityPlayer customer;
     private MerchantRecipeList recipes;
     private long tradeRecipeDay = Long.MIN_VALUE;
@@ -565,8 +566,8 @@ public class EntityQuackling extends EntityAnimal implements IMerchant, IAnimata
         return this.worldObj == null ? Long.MIN_VALUE : this.worldObj.getWorldTime() / 24000L;
     }
 
-    private boolean isAnimationMoving(AnimationEvent<?> event) {
-        boolean moving = (event != null && event.isMoving())
+    private boolean isAnimationMoving(AnimationTest<?> test) {
+        boolean moving = (test != null && test.isMoving())
                 || this.limbSwingAmount > 0.015F
                 || this.motionX * this.motionX + this.motionZ * this.motionZ > 1.0E-4D
                 || this.getHorizontalTravelSq() > 1.0E-4D;
@@ -587,34 +588,26 @@ public class EntityQuackling extends EntityAnimal implements IMerchant, IAnimata
         return dx * dx + dz * dz;
     }
 
-    private <E extends IAnimatable> PlayState predicate(AnimationEvent<E> event) {
+    private PlayState predicate(AnimationTest<EntityQuackling> test) {
         String animationName;
         if (this.isFishing()) {
             animationName = "fishing";
-        } else if (this.isAnimationMoving(event)) {
+        } else if (this.isAnimationMoving(test)) {
             animationName = "walking";
         } else {
             animationName = "idle";
         }
         this.activeAnimationName = animationName;
-        AnimationBuilder builder = new AnimationBuilder();
-        builder.addAnimation(animationName, Boolean.TRUE);
-        event.getController().setAnimation(builder);
-        return PlayState.CONTINUE;
+        return test.setAndContinue(RawAnimation.begin().thenLoop(animationName));
     }
 
     @Override
-    public void registerControllers(AnimationData data) {
-        data.addAnimationController(new AnimationController<EntityQuackling>(this, "controller", 10.0F, new AnimationController.IAnimationPredicate<EntityQuackling>() {
-            @Override
-            public PlayState test(AnimationEvent<EntityQuackling> event) {
-                return EntityQuackling.this.predicate(event);
-            }
-        }));
+    public void registerControllers(AnimatableManager.ControllerRegistrar controllers) {
+        controllers.add(new AnimationController<EntityQuackling>("controller", 10, this::predicate));
     }
 
     @Override
-    public AnimationFactory getFactory() {
-        return this.animationFactory;
+    public AnimatableInstanceCache getAnimatableInstanceCache() {
+        return this.animationCache;
     }
 }

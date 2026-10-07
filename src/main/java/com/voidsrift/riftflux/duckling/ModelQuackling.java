@@ -1,10 +1,10 @@
 package com.voidsrift.riftflux.duckling;
 
+import com.geckolib.model.GeoModel;
 import java.util.Calendar;
 import net.minecraft.util.ResourceLocation;
-import software.bernie.geckolib3.model.AnimatedGeoModel;
 
-public class ModelQuackling extends AnimatedGeoModel<EntityQuackling> {
+public class ModelQuackling extends GeoModel<EntityQuackling> {
     private static final ResourceLocation MODEL = new ResourceLocation(DucklingContent.MODID, "geo/quackling.geo.json");
     private static final ResourceLocation CHRISTMAS_MODEL = new ResourceLocation(DucklingContent.MODID, "geo/quackling_christmas.geo.json");
     private static final ResourceLocation ANIMATION = new ResourceLocation(DucklingContent.MODID, "animations/quackling.animation.json");
@@ -14,17 +14,17 @@ public class ModelQuackling extends AnimatedGeoModel<EntityQuackling> {
     private static final ResourceLocation MAID = new ResourceLocation(DucklingContent.MODID, "textures/entity/maid_quackling.png");
 
     @Override
-    public ResourceLocation getAnimationFileLocation(EntityQuackling quackling) {
+    public ResourceLocation getAnimationResource(EntityQuackling quackling) {
         return ANIMATION;
     }
 
     @Override
-    public ResourceLocation getModelLocation(EntityQuackling quackling) {
+    public ResourceLocation getModelResource(EntityQuackling quackling) {
         return this.isChristmasQuackling(quackling) ? CHRISTMAS_MODEL : MODEL;
     }
 
     @Override
-    public ResourceLocation getTextureLocation(EntityQuackling quackling) {
+    public ResourceLocation getTextureResource(EntityQuackling quackling) {
         if (this.isMaid(quackling)) {
             return MAID;
         }

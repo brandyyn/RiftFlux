@@ -108,7 +108,7 @@ public abstract class MixinContainerPlayerExpanded_DynamicSlots extends Containe
             while (sourceStack.stackSize > 0
                     && ((!reverse && index < endIndex) || (reverse && index >= startIndex))) {
                 targetSlot = (Slot) container.inventorySlots.get(index);
-                if (targetSlot.isItemValid(sourceStack)) {
+                if (rf$isTransferDestination(targetSlot, sourceStack)) {
                     targetStack = targetSlot.getStack();
                     if (targetStack != null
                             && targetStack.getItem() == sourceStack.getItem()
@@ -137,7 +137,7 @@ public abstract class MixinContainerPlayerExpanded_DynamicSlots extends Containe
         index = reverse ? endIndex - 1 : startIndex;
         while ((!reverse && index < endIndex) || (reverse && index >= startIndex)) {
             targetSlot = (Slot) container.inventorySlots.get(index);
-            if (targetSlot.isItemValid(sourceStack) && targetSlot.getStack() == null) {
+            if (rf$isTransferDestination(targetSlot, sourceStack) && targetSlot.getStack() == null) {
                 targetSlot.putStack(sourceStack.copy());
                 targetSlot.onSlotChanged();
                 sourceStack.stackSize = 0;
@@ -166,7 +166,7 @@ public abstract class MixinContainerPlayerExpanded_DynamicSlots extends Containe
             while (sourceStack.stackSize > 0
                     && ((!reverse && index < endIndex) || (reverse && index >= startIndex))) {
                 targetSlot = (Slot) inventorySlots.get(index);
-                if (targetSlot.isItemValid(sourceStack)) {
+                if (rf$isTransferDestination(targetSlot, sourceStack)) {
                     targetStack = targetSlot.getStack();
                     if (targetStack != null
                             && targetStack.getItem() == sourceStack.getItem()
@@ -198,7 +198,7 @@ public abstract class MixinContainerPlayerExpanded_DynamicSlots extends Containe
         index = reverse ? endIndex - 1 : startIndex;
         while ((!reverse && index < endIndex) || (reverse && index >= startIndex)) {
             targetSlot = (Slot) inventorySlots.get(index);
-            if (targetSlot.isItemValid(sourceStack) && targetSlot.getStack() == null) {
+            if (rf$isTransferDestination(targetSlot, sourceStack) && targetSlot.getStack() == null) {
                 if (sourceSlot instanceof SlotBauble) {
                     unequipBauble(sourceStack);
                 }
@@ -210,5 +210,19 @@ public abstract class MixinContainerPlayerExpanded_DynamicSlots extends Containe
             index = reverse ? index - 1 : index + 1;
         }
         return merged;
+    }
+
+    @Unique
+    private static boolean rf$isTransferDestination(Slot slot, ItemStack stack) {
+        // Battlegear's canonical player weapon indices are 150 through 155.
+        // Use the inventory/index contract here because Baubles also runs
+        // without Battlegear installed; do not link an optional slot class.
+        if (slot.inventory instanceof InventoryPlayer) {
+            int index = slot.getSlotIndex();
+            if (index >= 150 && index < 156) {
+                return false;
+            }
+        }
+        return slot.isItemValid(stack);
     }
 }

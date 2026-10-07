@@ -18,5 +18,6 @@ public abstract class MixinPlayerHandler_BaublesInventoryRebind {
         if (ModConfig.baublesSlotsInInventoryEnabled) {
             BaublesInventoryBridge.rebindPlayer(player);
         }
+        makamys.satchels.Satchels.onEquipmentChanged(player);
     }
 }

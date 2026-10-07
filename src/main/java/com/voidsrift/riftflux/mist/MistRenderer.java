@@ -23,7 +23,6 @@ import net.minecraft.potion.Potion;
 import net.minecraft.util.MathHelper;
 import net.minecraftforge.event.world.WorldEvent;
 import net.minecraft.world.World;
-import net.geckominecraft.client.renderer.GlStateManager;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL12;
 import org.lwjgl.opengl.GL13;
@@ -414,20 +413,17 @@ public final class MistRenderer implements IResourceManagerReloadListener {
         worldRenderPass = false;
         objectFogUniform = false;
         FogStateCompat.disableFog();
-        GlStateManager.disableFog();
         GL11.glDisable(GL11.GL_FOG);
-        GlStateManager.resetColor();
-        GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
         GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
         synchronizeCachedRenderState(GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE),
-                GL11.glGetInteger(GL13.GL_CLIENT_ACTIVE_TEXTURE));
+                GlTextureStateCompat.clientActiveTexture());
     }
 
     /** Restore GLSM's cached state after a weather pass replayed after the mist volume. */
     public static void finishDeferredWeatherRender() {
         FogStateCompat.disableFog();
         synchronizeCachedRenderState(GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE),
-                GL11.glGetInteger(GL13.GL_CLIENT_ACTIVE_TEXTURE));
+                GlTextureStateCompat.clientActiveTexture());
     }
 
     private static void setFixedFogColor() {
@@ -481,19 +477,18 @@ public final class MistRenderer implements IResourceManagerReloadListener {
     }
 
     /**
-     * Raw Tessellator calls bypass Angelica's cached GlStateManager values. Synchronize those
-     * caches with the restored driver state before the hand/HUD renderer runs.
+     * Raw Tessellator calls bypass Angelica's cached state. Re-issue the restored driver state
+     * through raw GL so Angelica's caches match it before the hand/HUD renderer runs.
      */
     private static void synchronizeCachedRenderState(int activeTextureUnit, int clientActiveTexture) {
         syncBooleanState(GL11.GL_ALPHA_TEST, GL11.glIsEnabled(GL11.GL_ALPHA_TEST));
-        GlStateManager.alphaFunc(GL11.glGetInteger(GL11.GL_ALPHA_TEST_FUNC),
-                GL11.glGetFloat(GL11.GL_ALPHA_TEST_REF));
+        GL11.glAlphaFunc(GL11.glGetInteger(GL11.GL_ALPHA_TEST_FUNC), GL11.glGetFloat(GL11.GL_ALPHA_TEST_REF));
         syncBooleanState(GL11.GL_DEPTH_TEST, GL11.glIsEnabled(GL11.GL_DEPTH_TEST));
-        GlStateManager.depthFunc(GL11.glGetInteger(GL11.GL_DEPTH_FUNC));
-        GlStateManager.depthMask(GL11.glGetBoolean(GL11.GL_DEPTH_WRITEMASK));
+        GL11.glDepthFunc(GL11.glGetInteger(GL11.GL_DEPTH_FUNC));
+        GL11.glDepthMask(GL11.glGetBoolean(GL11.GL_DEPTH_WRITEMASK));
         syncBooleanState(GL11.GL_BLEND, GL11.glIsEnabled(GL11.GL_BLEND));
-        GlStateManager.glBlendEquation(GL11.glGetInteger(GL14.GL_BLEND_EQUATION));
-        GlStateManager.tryBlendFuncSeparate(
+        GL14.glBlendEquation(GL11.glGetInteger(GL14.GL_BLEND_EQUATION));
+        GL14.glBlendFuncSeparate(
                 GL11.glGetInteger(GL14.GL_BLEND_SRC_RGB),
                 GL11.glGetInteger(GL14.GL_BLEND_DST_RGB),
                 GL11.glGetInteger(GL14.GL_BLEND_SRC_ALPHA),
@@ -504,22 +499,14 @@ public final class MistRenderer implements IResourceManagerReloadListener {
         syncBooleanState(GL12.GL_RESCALE_NORMAL, GL11.glIsEnabled(GL12.GL_RESCALE_NORMAL));
         syncBooleanState(GL11.GL_NORMALIZE, GL11.glIsEnabled(GL11.GL_NORMALIZE));
         syncBooleanState(GL11.GL_POLYGON_OFFSET_FILL, GL11.glIsEnabled(GL11.GL_POLYGON_OFFSET_FILL));
-        float polygonOffsetFactor = GL11.glGetFloat(GL11.GL_POLYGON_OFFSET_FACTOR);
-        float polygonOffsetUnits = GL11.glGetFloat(GL11.GL_POLYGON_OFFSET_UNITS);
-        GL11.glPolygonOffset(polygonOffsetFactor, polygonOffsetUnits);
-        GlStateManager.doPolygonOffset(polygonOffsetFactor, polygonOffsetUnits);
+        GL11.glPolygonOffset(GL11.glGetFloat(GL11.GL_POLYGON_OFFSET_FACTOR),
+                GL11.glGetFloat(GL11.GL_POLYGON_OFFSET_UNITS));
         syncBooleanState(GL11.GL_COLOR_LOGIC_OP, GL11.glIsEnabled(GL11.GL_COLOR_LOGIC_OP));
-        int shadeModel = GL11.glGetInteger(GL11.GL_SHADE_MODEL);
-        GL11.glShadeModel(shadeModel);
-        GlStateManager.shadeModel(shadeModel);
+        GL11.glShadeModel(GL11.glGetInteger(GL11.GL_SHADE_MODEL));
         COLOR_MASK_BUFFER.clear();
         GL11.glGetBoolean(GL11.GL_COLOR_WRITEMASK, COLOR_MASK_BUFFER);
-        boolean colorMaskRed = COLOR_MASK_BUFFER.get(0) != 0;
-        boolean colorMaskGreen = COLOR_MASK_BUFFER.get(1) != 0;
-        boolean colorMaskBlue = COLOR_MASK_BUFFER.get(2) != 0;
-        boolean colorMaskAlpha = COLOR_MASK_BUFFER.get(3) != 0;
-        GL11.glColorMask(colorMaskRed, colorMaskGreen, colorMaskBlue, colorMaskAlpha);
-        GlStateManager.colorMask(colorMaskRed, colorMaskGreen, colorMaskBlue, colorMaskAlpha);
+        GL11.glColorMask(COLOR_MASK_BUFFER.get(0) != 0, COLOR_MASK_BUFFER.get(1) != 0,
+                COLOR_MASK_BUFFER.get(2) != 0, COLOR_MASK_BUFFER.get(3) != 0);
         syncBooleanState(GL11.GL_FOG, GL11.glIsEnabled(GL11.GL_FOG));
 
         syncTextureUnit(OpenGlHelper.defaultTexUnit);
@@ -532,15 +519,13 @@ public final class MistRenderer implements IResourceManagerReloadListener {
 
         // HUD and GUI draws use the fixed-function current color; never leave the mist alpha
         // in the cached value even if a driver ignores the attribute stack's current-color bit.
-        GlStateManager.resetColor();
-        GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
         GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
     }
 
     /** Import the restored atmosphere caller state before terrain resumes. */
     public static void synchronizeAtmosphereRenderState() {
         synchronizeCachedRenderState(GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE),
-                GL11.glGetInteger(GL13.GL_CLIENT_ACTIVE_TEXTURE));
+                GlTextureStateCompat.clientActiveTexture());
     }
 
     private static void syncTextureUnit(int textureUnit) {
@@ -549,9 +534,7 @@ public final class MistRenderer implements IResourceManagerReloadListener {
         GlTextureStateCompat.restore(GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D));
         for (int i = 0; i < TEXTURE_ENV_PARAMS.length; i++) {
             int parameter = TEXTURE_ENV_PARAMS[i];
-            int value = GL11.glGetTexEnvi(GL11.GL_TEXTURE_ENV, parameter);
-            GL11.glTexEnvi(GL11.GL_TEXTURE_ENV, parameter, value);
-            GlStateManager.glTexEnvi(GL11.GL_TEXTURE_ENV, parameter, value);
+            GL11.glTexEnvi(GL11.GL_TEXTURE_ENV, parameter, GL11.glGetTexEnvi(GL11.GL_TEXTURE_ENV, parameter));
         }
     }
 
@@ -567,49 +550,17 @@ public final class MistRenderer implements IResourceManagerReloadListener {
 
     private static void syncClientArray(int array) {
         if (GL11.glIsEnabled(array)) {
-            GlStateManager.glEnableClientState(array);
+            GL11.glEnableClientState(array);
         } else {
-            GlStateManager.glDisableClientState(array);
+            GL11.glDisableClientState(array);
         }
     }
 
     private static void syncBooleanState(int capability, boolean enabled) {
-        if (capability == GL11.GL_ALPHA_TEST) {
-            if (enabled) GlStateManager.enableAlpha();
-            else GlStateManager.disableAlpha();
-        } else if (capability == GL11.GL_DEPTH_TEST) {
-            if (enabled) GlStateManager.enableDepth();
-            else GlStateManager.disableDepth();
-        } else if (capability == GL11.GL_BLEND) {
-            if (enabled) GlStateManager.enableBlend();
-            else GlStateManager.disableBlend();
-        } else if (capability == GL11.GL_CULL_FACE) {
-            if (enabled) GlStateManager.enableCull();
-            else GlStateManager.disableCull();
-        } else if (capability == GL11.GL_LIGHTING) {
-            if (enabled) GlStateManager.enableLighting();
-            else GlStateManager.disableLighting();
-        } else if (capability == GL11.GL_COLOR_MATERIAL) {
-            if (enabled) GlStateManager.enableColorMaterial();
-            else GlStateManager.disableColorMaterial();
-        } else if (capability == GL12.GL_RESCALE_NORMAL) {
-            if (enabled) GlStateManager.enableRescaleNormal();
-            else GlStateManager.disableRescaleNormal();
-        } else if (capability == GL11.GL_NORMALIZE) {
-            if (enabled) GlStateManager.enableNormalize();
-            else GlStateManager.disableNormalize();
-        } else if (capability == GL11.GL_POLYGON_OFFSET_FILL) {
-            if (enabled) GlStateManager.enablePolygonOffset();
-            else GlStateManager.disablePolygonOffset();
-        } else if (capability == GL11.GL_COLOR_LOGIC_OP) {
-            if (enabled) GlStateManager.enableColorLogic();
-            else GlStateManager.disableColorLogic();
-        } else if (capability == GL11.GL_FOG) {
-            if (enabled) GlStateManager.enableFog();
-            else GlStateManager.disableFog();
-        } else if (capability == GL11.GL_TEXTURE_2D) {
-            if (enabled) GlStateManager.enableTexture2D();
-            else GlStateManager.disableTexture2D();
+        if (enabled) {
+            GL11.glEnable(capability);
+        } else {
+            GL11.glDisable(capability);
         }
     }
 
@@ -777,7 +728,7 @@ public final class MistRenderer implements IResourceManagerReloadListener {
         int previousMatrixMode = GL11.glGetInteger(GL11.GL_MATRIX_MODE);
         int previousProgram = GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM);
         int previousTextureUnit = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
-        int previousClientTexture = GL11.glGetInteger(GL13.GL_CLIENT_ACTIVE_TEXTURE);
+        int previousClientTexture = GlTextureStateCompat.clientActiveTexture();
         boolean previousFog = GL11.glIsEnabled(GL11.GL_FOG);
         GL20.glUseProgram(0);
         GL11.glMatrixMode(GL11.GL_MODELVIEW);
@@ -849,7 +800,7 @@ public final class MistRenderer implements IResourceManagerReloadListener {
             else FogStateCompat.disableFog();
             GL20.glUseProgram(previousProgram);
             synchronizeCachedRenderState(GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE),
-                    GL11.glGetInteger(GL13.GL_CLIENT_ACTIVE_TEXTURE));
+                    GlTextureStateCompat.clientActiveTexture());
         }
     }
 
@@ -882,7 +833,7 @@ public final class MistRenderer implements IResourceManagerReloadListener {
         int previousMatrixMode = GL11.glGetInteger(GL11.GL_MATRIX_MODE);
         int previousProgram = GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM);
         int previousTextureUnit = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
-        int previousClientTexture = GL11.glGetInteger(GL13.GL_CLIENT_ACTIVE_TEXTURE);
+        int previousClientTexture = GlTextureStateCompat.clientActiveTexture();
         boolean fogEnabled = GL11.glIsEnabled(GL11.GL_FOG);
         GL20.glUseProgram(0);
         GlTextureStateCompat.activate(OpenGlHelper.defaultTexUnit);
@@ -937,7 +888,7 @@ public final class MistRenderer implements IResourceManagerReloadListener {
             else FogStateCompat.disableFog();
             GL20.glUseProgram(previousProgram);
             synchronizeCachedRenderState(GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE),
-                    GL11.glGetInteger(GL13.GL_CLIENT_ACTIVE_TEXTURE));
+                    GlTextureStateCompat.clientActiveTexture());
         }
     }
 
@@ -965,7 +916,7 @@ public final class MistRenderer implements IResourceManagerReloadListener {
         double x = px-cx*16-8, z = pz-cz*16-8;
         int previousProgram = GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM);
         int previousTextureUnit = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
-        int previousClientTexture = GL11.glGetInteger(GL13.GL_CLIENT_ACTIVE_TEXTURE);
+        int previousClientTexture = GlTextureStateCompat.clientActiveTexture();
         GlTextureStateCompat.activate(OpenGlHelper.defaultTexUnit);
         GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
         GL11.glPushClientAttrib(CLIENT_ALL_ATTRIB_BITS);
@@ -1031,7 +982,7 @@ public final class MistRenderer implements IResourceManagerReloadListener {
             FogStateCompat.disableFog();
             GL20.glUseProgram(previousProgram);
             synchronizeCachedRenderState(GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE),
-                    GL11.glGetInteger(GL13.GL_CLIENT_ACTIVE_TEXTURE));
+                    GlTextureStateCompat.clientActiveTexture());
         }
     }
 

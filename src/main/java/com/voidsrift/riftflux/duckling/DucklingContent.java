@@ -8,15 +8,12 @@ import cpw.mods.fml.client.registry.RenderingRegistry;
 import cpw.mods.fml.common.event.FMLInitializationEvent;
 import cpw.mods.fml.common.event.FMLPreInitializationEvent;
 import cpw.mods.fml.common.registry.GameRegistry;
-import java.io.File;
 import net.minecraft.creativetab.CreativeTabs;
 import net.minecraft.init.Blocks;
 import net.minecraft.init.Items;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemFood;
 import net.minecraft.item.ItemStack;
-import software.bernie.geckolib3.GeckoLib;
-import software.bernie.geckolib3.particles.BedrockLibrary;
 
 public final class DucklingContent {
     public static final String MODID = "ghibli";
@@ -101,7 +98,6 @@ public final class DucklingContent {
             return;
         }
 
-        initializeGeckoLibClient();
         RenderingRegistry.registerEntityRenderingHandler(EntityDuck.class, new RenderDuck());
         RenderingRegistry.registerEntityRenderingHandler(EntityQuackling.class, new RenderQuackling());
         RenderingRegistry.registerEntityRenderingHandler(EntitySootSprite.class, new RenderSootSprite());
@@ -162,10 +158,4 @@ public final class DucklingContent {
         GameRegistry.addShapelessRecipe(new ItemStack(Items.pumpkin_pie), Blocks.pumpkin, Items.sugar, duckEgg);
     }
 
-    private static void initializeGeckoLibClient() {
-        if (BedrockLibrary.instance == null) {
-            new BedrockLibrary(new File("./particle"));
-        }
-        GeckoLib.initialize();
-    }
 }

@@ -131,6 +131,7 @@ public class ConfigSatchels {
         compatTechguns = ModConfig.satchelsCompatTechguns;
         
         rucksackHelper = new RucksackConfigHelper(Arrays.asList(ModConfig.satchelsItemBlacklist));
+        if (Satchels.proxy != null) Satchels.proxy.onConfigChanged();
     }
     
     private static Colour getColor(String value, String defaultValue) {

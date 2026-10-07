@@ -33,7 +33,7 @@ public abstract class MixinBattlegearRenderer_GlState {
             CallbackInfo ci) {
         GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_TEXTURE_BIT);
         rf$previousActiveTexture = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
-        rf$previousClientActiveTexture = GL11.glGetInteger(GL13.GL_CLIENT_ACTIVE_TEXTURE);
+        rf$previousClientActiveTexture = GlTextureStateCompat.clientActiveTexture();
         rf$previousActiveTextureBinding = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
         GlTextureStateCompat.activate(OpenGlHelper.defaultTexUnit);
         GlTextureStateCompat.activateClient(OpenGlHelper.defaultTexUnit);

@@ -23,21 +23,22 @@ import net.minecraft.util.MathHelper;
 import net.minecraft.world.EnumDifficulty;
 import net.minecraft.world.EnumSkyBlock;
 import net.minecraft.world.World;
-import software.bernie.geckolib3.core.IAnimatable;
-import software.bernie.geckolib3.core.PlayState;
-import software.bernie.geckolib3.core.builder.AnimationBuilder;
-import software.bernie.geckolib3.core.controller.AnimationController;
-import software.bernie.geckolib3.core.event.predicate.AnimationEvent;
-import software.bernie.geckolib3.core.manager.AnimationData;
-import software.bernie.geckolib3.core.manager.AnimationFactory;
+import com.geckolib.animatable.GeoEntity;
+import com.geckolib.animatable.instance.AnimatableInstanceCache;
+import com.geckolib.animatable.manager.AnimatableManager;
+import com.geckolib.animation.AnimationController;
+import com.geckolib.animation.RawAnimation;
+import com.geckolib.animation.object.PlayState;
+import com.geckolib.animation.state.AnimationTest;
+import com.geckolib.util.GeckoLibUtil;
 
-public class EntitySootSprite extends EntityTameable implements IAnimatable, IEntityAdditionalSpawnData {
+public class EntitySootSprite extends EntityTameable implements GeoEntity, IEntityAdditionalSpawnData {
     private static final int HIDING_WATCHER = 18;
     private static final int SCARED_WATCHER = 19;
     private static final int HIDING_COOLDOWN_TICKS = 60;
     private static final int NEIGHBOR_HIDING_COOLDOWN_TICKS = 40;
 
-    private final AnimationFactory animationFactory = new AnimationFactory(this);
+    private final AnimatableInstanceCache animationCache = GeckoLibUtil.createInstanceCache(this);
     private final EntityAISootAvoidPlayer avoidPlayerTask;
     private final EntityAISootDepositFuel depositFuelTask;
     private final EntityAISootStoreItem storeItemTask;
@@ -758,8 +759,8 @@ public class EntitySootSprite extends EntityTameable implements IAnimatable, IEn
         return dx * dx + dz * dz;
     }
 
-    private <E extends IAnimatable> boolean isAnimationMoving(AnimationEvent<E> event) {
-        boolean eventMoving = event != null && event.isMoving();
+    private boolean isAnimationMoving(AnimationTest<?> test) {
+        boolean eventMoving = test != null && test.isMoving();
         boolean moving = eventMoving
                 || this.limbSwingAmount > 0.02F
                 || this.isMovingHorizontally(4.0E-4D)
@@ -808,9 +809,9 @@ public class EntitySootSprite extends EntityTameable implements IAnimatable, IEn
         }
     }
 
-    private <E extends IAnimatable> PlayState predicate(AnimationEvent<E> event) {
+    private PlayState predicate(AnimationTest<EntitySootSprite> test) {
         String desiredAnimationName;
-        boolean moving = this.isAnimationMoving(event);
+        boolean moving = this.isAnimationMoving(test);
         boolean hasItem = this.getHeldItem() != null;
         boolean isSupportingStack = this.riddenByEntity instanceof EntitySootSprite;
         boolean isTopOfStack = this.isRiding()
@@ -854,24 +855,16 @@ public class EntitySootSprite extends EntityTameable implements IAnimatable, IEn
             }
         }
         String animationName = this.getStableAnimationName(desiredAnimationName);
-        AnimationBuilder builder = new AnimationBuilder();
-        builder.addAnimation(animationName, Boolean.TRUE);
-        event.getController().setAnimation(builder);
-        return PlayState.CONTINUE;
+        return test.setAndContinue(RawAnimation.begin().thenLoop(animationName));
     }
 
     @Override
-    public void registerControllers(AnimationData data) {
-        data.addAnimationController(new AnimationController<EntitySootSprite>(this, "controller", 8.0F, new AnimationController.IAnimationPredicate<EntitySootSprite>() {
-            @Override
-            public PlayState test(AnimationEvent<EntitySootSprite> event) {
-                return EntitySootSprite.this.predicate(event);
-            }
-        }));
+    public void registerControllers(AnimatableManager.ControllerRegistrar controllers) {
+        controllers.add(new AnimationController<EntitySootSprite>("controller", 8, this::predicate));
     }
 
     @Override
-    public AnimationFactory getFactory() {
-        return this.animationFactory;
+    public AnimatableInstanceCache getAnimatableInstanceCache() {
+        return this.animationCache;
     }
 }

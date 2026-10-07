@@ -116,8 +116,9 @@ public class GSEventsHandler {
    public void entityJoinWorldEvent(EntityJoinWorldEvent event) {
       if (!event.world.isRemote) {
          Entity entity = event.entity;
-         if (entity instanceof EntityVillager
-               || entity instanceof EntityLivingBase && PetRosterService.isOwnedPet((EntityLivingBase)entity)) {
+         if (GraveStoneConfig.generateVillagerGraves && entity instanceof EntityVillager
+               || GraveStoneConfig.generatePetGraves && entity instanceof EntityLivingBase
+                  && PetRosterService.isOwnedPet((EntityLivingBase)entity)) {
             MobHandler.setMobSpawnTime(event.entity);
          }
 
@@ -129,9 +130,10 @@ public class GSEventsHandler {
       if (FMLCommonHandler.instance().getEffectiveSide().isServer()) {
          if (event.world.provider.dimensionId == 0) {
             MobHandler.clearCache();
+            // Spawn times are shared across dimensions and saved by the overworld.
+            MobHandler.loadMobsSpawnTime(event.world);
+            GravesLogger.setWorldDirectory(event.world.getSaveHandler().getWorldDirectory());
          }
-         MobHandler.loadMobsSpawnTime(event.world);
-         GravesLogger.setWorldDirectory(event.world.getSaveHandler().getWorldDirectory());
       }
    }
 

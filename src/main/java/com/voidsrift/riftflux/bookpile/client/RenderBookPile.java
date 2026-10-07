@@ -49,7 +49,7 @@ public final class RenderBookPile extends TileEntitySpecialRenderer implements T
         Minecraft minecraft = Minecraft.getMinecraft();
         net.minecraft.client.renderer.texture.TextureManager textureManager = minecraft.getTextureManager();
         int previousActiveTexture = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
-        int previousClientActiveTexture = GL11.glGetInteger(GL13.GL_CLIENT_ACTIVE_TEXTURE);
+        int previousClientActiveTexture = GlTextureStateCompat.clientActiveTexture();
         int previousTexture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
         int previousMatrixMode = GL11.glGetInteger(GL11.GL_MATRIX_MODE);
         GlTextureStateCompat.activate(

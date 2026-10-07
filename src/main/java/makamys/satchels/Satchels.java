@@ -42,7 +42,6 @@ public class Satchels
     {
         proxy = createProxy();
         MinecraftForge.EVENT_BUS.register(proxy);
-        FMLCommonHandler.instance().bus().register(proxy);
         proxy.init();
         
         networkWrapper = NetworkRegistry.INSTANCE.newSimpleChannel(MODID);
@@ -57,6 +56,7 @@ public class Satchels
     }
 
     public static void shutdown() {
+        if (proxy != null) proxy.shutdown();
         ConfigSatchels.shutdown();
     }
 
@@ -69,6 +69,24 @@ public class Satchels
     
     public static void postPlayerConstructor(EntityPlayer player) {
         player.openContainer = player.inventoryContainer = new ContainerSatchels(player); 
+        onEquipmentChanged(player);
+    }
+
+    /** Called after equipment setters, inventory replacement, and synchronization finish. */
+    public static void onEquipmentChanged(EntityPlayer player) {
+        if (player == null || !(player.inventoryContainer instanceof ContainerSatchels)) {
+            return;
+        }
+        EntityPropertiesSatchels props = EntityPropertiesSatchels.fromPlayer(player);
+        if (props == null) {
+            return; // Extended properties are registered after the player constructor.
+        }
+        ContainerSatchels container = (ContainerSatchels) player.inventoryContainer;
+        boolean carriersChanged = props.refreshEquipmentCache();
+        boolean rucksackChanged = container.refreshRucksack();
+        if (carriersChanged || rucksackChanged) {
+            container.redoSlots();
+        }
     }
 
     public static void onGameTypeChanged(WorldSettings.GameType gameType, EntityPlayer player) {

@@ -50,7 +50,6 @@ import com.voidsrift.riftflux.ferrets.FerretsContent;
 import com.voidsrift.riftflux.vortex.vortexContent;
 import com.voidsrift.riftflux.vortex.item.ModItems;
 import com.voidsrift.riftflux.blessings.BlessingContent;
-import com.voidsrift.riftflux.baubles.BaublesContainerEvents;
 import com.voidsrift.riftflux.battlegear.BattlegearInventoryArrowEvents;
 import com.voidsrift.riftflux.battlegear.BattlegearSlotSync;
 import com.voidsrift.riftflux.bubblewand.BubbleWandContent;
@@ -252,9 +251,6 @@ public class riftflux {
                 ModConfig.protectedEntityDamageSourceBlacklist,
                 ModConfig.protectedEntityDamageSourceWhitelist));
         ChatBubbleColorManager.bootstrapServer();
-        if (ModConfig.baublesSlotsInInventoryEnabled) {
-            MinecraftForge.EVENT_BUS.register(new BaublesContainerEvents());
-        }
         if (com.voidsrift.riftflux.compat.BattlegearCompat.isAvailable()
                 && ModConfig.battlegearInventoryArrowsEnabled) {
             BattlegearInventoryArrowEvents.registerBattlegearArrowTypes();

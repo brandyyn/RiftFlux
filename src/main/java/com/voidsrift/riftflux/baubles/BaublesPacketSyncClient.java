@@ -4,7 +4,6 @@ import baubles.api.IBauble;
 import baubles.common.Baubles;
 import baubles.common.container.InventoryBaubles;
 import baubles.common.lib.PlayerHandler;
-import com.voidsrift.riftflux.ModConfig;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
@@ -16,7 +15,7 @@ public final class BaublesPacketSyncClient {
     }
 
     public static void apply(int slot, int playerId, ItemStack bauble, boolean initial) {
-        if (!ModConfig.baublesSlotsInInventoryEnabled || Baubles.proxy == null) {
+        if (Baubles.proxy == null) {
             return;
         }
         World world = Baubles.proxy.getClientWorld();
@@ -66,5 +65,7 @@ public final class BaublesPacketSyncClient {
         }
 
         BaublesInventoryBridge.rebindPlayer(player);
+        // Legacy initial packets write directly into stackList, bypassing setters.
+        if (initial) makamys.satchels.Satchels.onEquipmentChanged(player);
     }
 }

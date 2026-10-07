@@ -10,13 +10,14 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.util.IIcon;
 import com.voidsrift.riftflux.vortex.lib.helper.EnchantHelper;
 import com.voidsrift.riftflux.vortex.client.StarSparkleOverlayRenderer;
+import com.voidsrift.riftflux.vortex.client.TranslucentItemGlint;
+import com.voidsrift.riftflux.ModConfig;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL14;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Redirect;
-import org.spongepowered.asm.mixin.injection.Slice;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.LocalCapture;
 
@@ -50,6 +51,10 @@ public abstract class MixinRenderItem {
          hasCustomGlintGuiStack = itemStack.getTagCompound().hasKey("customGlint");
          if (hasCustomGlintGuiStack) {
             customGlintGuiStack = itemStack.getTagCompound().getInteger("customGlint");
+            if (ModConfig.translucentItemRuneGlint) {
+               doNullGuiStack = customGlintGuiStack == 16;
+               return;
+            }
             switch(customGlintGuiStack) {
             case 7:
                customColorsGuiStack[0] = 0.36F;
@@ -129,13 +134,18 @@ public abstract class MixinRenderItem {
    )
    public int onDraw(Tessellator tessellator) {
       if (hasCustomGlintGuiStack) {
-         GL11.glPushAttrib(GL11.GL_COLOR_BUFFER_BIT | GL11.GL_CURRENT_BIT);
+         GL11.glPushAttrib(GL11.GL_COLOR_BUFFER_BIT | GL11.GL_CURRENT_BIT | GL11.GL_ENABLE_BIT | GL11.GL_DEPTH_BUFFER_BIT);
          try {
-            beginCustomGlintPass(doSubtractGuiStack);
-            GL11.glColor4f(customColorsGuiStack[0], customColorsGuiStack[1], customColorsGuiStack[2], 1.0F);
+            if (ModConfig.translucentItemRuneGlint) {
+               TranslucentItemGlint.begin(customGlintGuiStack);
+            } else {
+               beginCustomGlintPass(doSubtractGuiStack);
+               GL11.glColor4f(customColorsGuiStack[0], customColorsGuiStack[1], customColorsGuiStack[2], 1.0F);
+            }
             return tessellator.draw();
          } finally {
-            endCustomGlintPass(doSubtractGuiStack);
+            if (ModConfig.translucentItemRuneGlint) TranslucentItemGlint.end();
+            else endCustomGlintPass(doSubtractGuiStack);
             GL11.glPopAttrib();
          }
       } else {
@@ -173,6 +183,10 @@ public abstract class MixinRenderItem {
          hasCustomGlintDroppedStack = itemStack.getTagCompound().hasKey("customGlint");
          if (hasCustomGlintDroppedStack) {
             customGlintDroppedStack = itemStack.getTagCompound().getInteger("customGlint");
+            if (ModConfig.translucentItemRuneGlint) {
+               doNullDroppedStack = customGlintDroppedStack == 16;
+               return;
+            }
             switch(customGlintDroppedStack) {
             case 7:
                customColorsDroppedStack[0] = 0.36F;
@@ -231,30 +245,32 @@ public abstract class MixinRenderItem {
    }
 
    @Redirect(
-      slice = @Slice(
-   from = @At(
-   value = "INVOKE",
-   target = "net/minecraft/item/ItemStack.hasEffect(I)Z"
-)
-),
       method = {"renderDroppedItem(Lnet/minecraft/entity/item/EntityItem;Lnet/minecraft/util/IIcon;IFFFFI)V"},
       at = @At(
    value = "INVOKE",
-   target = "net/minecraft/client/renderer/ItemRenderer.renderItemIn2D(Lnet/minecraft/client/renderer/Tessellator;FFFFIIF)V"
-)
+   target = "net/minecraft/client/renderer/ItemRenderer.renderItemIn2D(Lnet/minecraft/client/renderer/Tessellator;FFFFIIF)V",
+   ordinal = 1
+),
+      require = 1,
+      expect = 1
    )
    public void onRenderItemIn2D(Tessellator p_78439_0_, float p_78439_1_, float p_78439_2_, float p_78439_3_, float p_78439_4_, int p_78439_5_, int p_78439_6_, float p_78439_7_) {
       if (doNullDroppedStack) {
             // The base dropped item was drawn before vanilla entered its glint pass.
             // Do not draw that pass for the null-glint sentinel.
       } else if (hasCustomGlintDroppedStack) {
-            GL11.glPushAttrib(GL11.GL_COLOR_BUFFER_BIT | GL11.GL_CURRENT_BIT);
+            GL11.glPushAttrib(GL11.GL_COLOR_BUFFER_BIT | GL11.GL_CURRENT_BIT | GL11.GL_ENABLE_BIT | GL11.GL_DEPTH_BUFFER_BIT);
             try {
-               beginCustomGlintPass(doSubtractDroppedStack);
-               GL11.glColor4f(customColorsDroppedStack[0], customColorsDroppedStack[1], customColorsDroppedStack[2], 1.0F);
+               if (ModConfig.translucentItemRuneGlint) {
+                  TranslucentItemGlint.begin(customGlintDroppedStack);
+               } else {
+                  beginCustomGlintPass(doSubtractDroppedStack);
+                  GL11.glColor4f(customColorsDroppedStack[0], customColorsDroppedStack[1], customColorsDroppedStack[2], 1.0F);
+               }
                ItemRenderer.renderItemIn2D(p_78439_0_, p_78439_1_, p_78439_2_, p_78439_3_, p_78439_4_, p_78439_5_, p_78439_6_, p_78439_7_);
             } finally {
-               endCustomGlintPass(doSubtractDroppedStack);
+               if (ModConfig.translucentItemRuneGlint) TranslucentItemGlint.end();
+               else endCustomGlintPass(doSubtractDroppedStack);
                GL11.glPopAttrib();
             }
       } else {
@@ -262,6 +278,22 @@ public abstract class MixinRenderItem {
       }
       starSparkleDroppedOverlayPending |= StarSparkleOverlayRenderer.hasOverlay(starSparkleDroppedStack);
 
+   }
+
+   // The three static draw sites are base item (0), first glint (1), second
+   // glint (2). Select both glint sites explicitly: the old hasEffect slice
+   // also intercepted the base draw in the transformed client.
+   @Redirect(
+      method = "renderDroppedItem(Lnet/minecraft/entity/item/EntityItem;Lnet/minecraft/util/IIcon;IFFFFI)V",
+      at = @At(value = "INVOKE",
+         target = "Lnet/minecraft/client/renderer/ItemRenderer;renderItemIn2D(Lnet/minecraft/client/renderer/Tessellator;FFFFIIF)V",
+         ordinal = 2),
+      require = 1,
+      expect = 1
+   )
+   private void riftflux$secondDroppedGlint(Tessellator tessellator, float maxU, float minV,
+         float minU, float maxV, int width, int height, float thickness) {
+      onRenderItemIn2D(tessellator, maxU, minV, minU, maxV, width, height, thickness);
    }
 
    @Inject(

@@ -3,26 +3,21 @@ package makamys.satchels.proxy;
 import java.util.ArrayList;
 import java.util.List;
 
-import cpw.mods.fml.common.Loader;
+import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.common.gameevent.TickEvent;
 import cpw.mods.fml.common.gameevent.TickEvent.ClientTickEvent;
 import makamys.satchels.ConfigSatchels;
-import makamys.satchels.EntityPropertiesSatchels;
+import makamys.satchels.Satchels;
 import makamys.satchels.client.model.ModelPouch;
 import makamys.satchels.client.model.ModelSatchel;
 import makamys.satchels.compat.TConstructTabsShim;
 import makamys.satchels.compat.TechgunsCompat;
 import makamys.satchels.gui.GuiSatchelsInventory;
 import makamys.satchels.gui.TooltippedItem;
-import makamys.satchels.inventory.ContainerPlayerExtended;
 import makamys.satchels.inventory.ContainerSatchels;
-import com.voidsrift.riftflux.mixin.accessor.GuiScreenAccessor;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiButton;
-import net.minecraft.client.gui.GuiScreen;
 import net.minecraft.client.gui.inventory.GuiInventory;
-import net.minecraft.client.gui.inventory.GuiContainer;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraftforge.client.event.GuiOpenEvent;
 import net.minecraftforge.client.event.RenderPlayerEvent;
@@ -30,10 +25,12 @@ import net.minecraftforge.client.event.GuiScreenEvent.InitGuiEvent;
 import net.minecraftforge.event.entity.player.ItemTooltipEvent;
 
 public class SatchelsProxyClient extends SatchelsProxyCommon {
+    private boolean configWatcherRegistered;
     
     @Override
     public void init() {
         super.init();
+        updateConfigWatcherRegistration();
     }
     
     @Override
@@ -42,6 +39,27 @@ public class SatchelsProxyClient extends SatchelsProxyCommon {
         if(ConfigSatchels.compatTechguns && com.voidsrift.riftflux.util.ModPresence.isLoaded("Techguns")) {
             TConstructTabsShim.postInit();
             TechgunsCompat.postInit();
+        }
+    }
+
+    @Override
+    public void onConfigChanged() {
+        updateConfigWatcherRegistration();
+        Satchels.onEquipmentChanged(Minecraft.getMinecraft().thePlayer);
+    }
+
+    private void updateConfigWatcherRegistration() {
+        if (configWatcherRegistered == ConfigSatchels.hotSwap) return;
+        configWatcherRegistered = ConfigSatchels.hotSwap;
+        if (configWatcherRegistered) FMLCommonHandler.instance().bus().register(this);
+        else FMLCommonHandler.instance().bus().unregister(this);
+    }
+
+    @Override
+    public void shutdown() {
+        if (configWatcherRegistered) {
+            FMLCommonHandler.instance().bus().unregister(this);
+            configWatcherRegistered = false;
         }
     }
     
@@ -64,27 +82,8 @@ public class SatchelsProxyClient extends SatchelsProxyCommon {
     
     @SubscribeEvent
     public void onClientTick(ClientTickEvent event) {
-        if(ConfigSatchels.hotSwap) {
+        if(event.phase == TickEvent.Phase.END && ConfigSatchels.hotSwap) {
             ConfigSatchels.reloadIfChanged();
-        }
-        if(event.phase == TickEvent.Phase.END) {
-            EntityPlayer player = Minecraft.getMinecraft().thePlayer;
-            if (player != null && player.inventoryContainer instanceof ContainerSatchels) {
-                EntityPropertiesSatchels props = EntityPropertiesSatchels.fromPlayer(player);
-                if (props != null && props.refreshEquipmentCache()) {
-                    ((ContainerSatchels) player.inventoryContainer).redoSlots();
-                }
-            }
-            GuiScreen gui = Minecraft.getMinecraft().currentScreen;
-            if(gui instanceof GuiContainer && ((GuiContainer)gui).inventorySlots instanceof ContainerPlayerExtended) {
-                // Remove InventoryTweaks chest sorting buttons
-                List buttonList = ((GuiScreenAccessor) gui).getButtonList();
-                buttonList.removeIf(bObj -> {
-                    final int JIMEOWAN_ID = 54696386;
-                    GuiButton b = (GuiButton)bObj;
-                    return b.id > JIMEOWAN_ID && b.id < JIMEOWAN_ID + 4;
-                });
-            }
         }
     }
     

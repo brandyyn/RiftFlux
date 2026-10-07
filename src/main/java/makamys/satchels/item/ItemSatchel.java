@@ -65,14 +65,16 @@ public class ItemSatchel extends ItemEquippable implements IBaubleExpanded, IBau
    @Override
    public void onEquipped(net.minecraft.item.ItemStack stack, EntityLivingBase player) {
        if(player instanceof net.minecraft.entity.player.EntityPlayer) {
-           EntityPropertiesSatchels.fromPlayer((net.minecraft.entity.player.EntityPlayer)player).updateInventories(stack);
+           player.worldObj.playSoundEffect(player.posX, player.posY, player.posZ,
+                   "satchels:item.armor.equip_leather", 1f, 1f);
        }
    }
 
    @Override
    public void onUnequipped(net.minecraft.item.ItemStack stack, EntityLivingBase player) {
-       if(player instanceof net.minecraft.entity.player.EntityPlayer) {
-           EntityPropertiesSatchels.fromPlayer((net.minecraft.entity.player.EntityPlayer)player).updateInventories(stack);
+       if (player instanceof net.minecraft.entity.player.EntityPlayer) {
+           player.worldObj.playSoundEffect(player.posX, player.posY, player.posZ,
+                   "satchels:item.armor.equip_leather", 1f, 1f);
        }
    }
 

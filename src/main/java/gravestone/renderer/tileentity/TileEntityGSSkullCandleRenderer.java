@@ -28,7 +28,7 @@ public class TileEntityGSSkullCandleRenderer extends TileEntitySpecialRenderer {
       }
 
       int previousActiveTexture = GL11.glGetInteger(34016);
-      int previousClientActiveTexture = GL11.glGetInteger(34017);
+      int previousClientActiveTexture = GlTextureStateCompat.clientActiveTexture();
       int previousMatrixMode = GL11.glGetInteger(GL11.GL_MATRIX_MODE);
       GlTextureStateCompat.activate(OpenGlHelper.defaultTexUnit);
       int previousTexture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);

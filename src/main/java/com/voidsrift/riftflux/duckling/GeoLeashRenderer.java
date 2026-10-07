@@ -1,6 +1,5 @@
 package com.voidsrift.riftflux.duckling;
 
-import net.geckominecraft.client.renderer.GlStateManager;
 import net.minecraft.client.renderer.Tessellator;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityHanging;
@@ -19,12 +18,6 @@ final class GeoLeashRenderer {
         if (leashHolder == null) {
             return;
         }
-
-        DucklingRenderState.Snapshot snapshot = DucklingRenderState.capture();
-        DucklingRenderState.pushRenderAttribs();
-        DucklingRenderState.pushRenderClientAttribs();
-        DucklingRenderState.pushRenderMatrices();
-        DucklingRenderState.prepareForRender();
 
         try {
             y -= (1.6D - (double) entity.height) * 0.5D;
@@ -72,11 +65,8 @@ final class GeoLeashRenderer {
             double deltaZ = (double) ((float) (holderZ - entityZ));
 
             GL11.glDisable(GL11.GL_TEXTURE_2D);
-            GlStateManager.disableTexture2D();
             GL11.glDisable(GL11.GL_LIGHTING);
-            GlStateManager.disableLighting();
             GL11.glDisable(GL11.GL_CULL_FACE);
-            GlStateManager.disableCull();
 
             tessellator.startDrawing(5);
             for (int i = 0; i <= 24; ++i) {
@@ -130,17 +120,11 @@ final class GeoLeashRenderer {
             }
             tessellator.draw();
 
-            GL11.glEnable(GL11.GL_LIGHTING);
-            GlStateManager.enableLighting();
-            GL11.glEnable(GL11.GL_TEXTURE_2D);
-            GlStateManager.enableTexture2D();
-            GL11.glEnable(GL11.GL_CULL_FACE);
-            GlStateManager.enableCull();
         } finally {
-            DucklingRenderState.popRenderMatrices();
-            DucklingRenderState.popRenderClientAttribs();
-            DucklingRenderState.popRenderAttribs();
-            DucklingRenderState.restoreAfterRender(snapshot);
+            // Vanilla leash rendering re-enables exactly these three after drawing.
+            GL11.glEnable(GL11.GL_LIGHTING);
+            GL11.glEnable(GL11.GL_TEXTURE_2D);
+            GL11.glEnable(GL11.GL_CULL_FACE);
         }
     }
 

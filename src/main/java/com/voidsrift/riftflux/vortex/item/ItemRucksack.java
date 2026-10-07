@@ -273,6 +273,7 @@ public class ItemRucksack extends ItemArmor implements IBaubleExpanded, IBauble 
       }
 
       if (changed && player != null && player.inventory != null) {
+         makamys.satchels.Satchels.onEquipmentChanged(player);
          player.inventory.markDirty();
          if (player instanceof net.minecraft.entity.player.EntityPlayerMP) {
             net.minecraft.entity.player.EntityPlayerMP mp = (net.minecraft.entity.player.EntityPlayerMP) player;

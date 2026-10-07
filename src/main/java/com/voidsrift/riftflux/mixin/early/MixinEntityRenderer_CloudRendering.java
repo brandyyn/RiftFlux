@@ -185,7 +185,7 @@ public abstract class MixinEntityRenderer_CloudRendering {
         this.riftflux$mistAtmosphereRendered = true;
         this.riftflux$deferredCloudRender = false;
         int previousActiveTexture = GL11.glGetInteger(34016);
-        int previousClientActiveTexture = GL11.glGetInteger(34017);
+        int previousClientActiveTexture = com.voidsrift.riftflux.client.GlTextureStateCompat.clientActiveTexture();
         float previousBrightnessX = OpenGlHelper.lastBrightnessX;
         float previousBrightnessY = OpenGlHelper.lastBrightnessY;
         GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
@@ -318,7 +318,7 @@ public abstract class MixinEntityRenderer_CloudRendering {
         // deliberately called here so the deferred quads use Mist's radial fog, then
         // restore the post-world state expected by the hand/HUD pass.
         int previousActiveTexture = GL11.glGetInteger(34016);
-        int previousClientActiveTexture = GL11.glGetInteger(34017);
+        int previousClientActiveTexture = com.voidsrift.riftflux.client.GlTextureStateCompat.clientActiveTexture();
         int previousMatrixMode = GL11.glGetInteger(GL11.GL_MATRIX_MODE);
         float previousBrightnessX = OpenGlHelper.lastBrightnessX;
         float previousBrightnessY = OpenGlHelper.lastBrightnessY;

@@ -13,7 +13,6 @@ import makamys.satchels.ConfigSatchels;
 import makamys.satchels.Satchels;
 import makamys.satchels.inventory.ContainerSatchels;
 import com.voidsrift.riftflux.vortex.item.ItemRucksack;
-import com.voidsrift.riftflux.vortex.item.ModItems;
 import net.minecraft.client.gui.GuiButton;
 import net.minecraft.client.gui.inventory.GuiInventory;
 import net.minecraft.client.resources.I18n;
@@ -37,6 +36,7 @@ public class GuiSatchelsInventory extends GuiInventory {
     private boolean lastHasRucksack;
     private int lastLeftPouchSlots;
     private int lastRightPouchSlots;
+    private int lastSlotLayoutVersion = Integer.MIN_VALUE;
     
     public static final int playerX = 25,
                             playerY = 7,
@@ -76,17 +76,10 @@ public class GuiSatchelsInventory extends GuiInventory {
     @Override
     public void updateScreen() {
         super.updateScreen();
-        boolean equippedRucksack = hasEquippedRucksack();
+        if (lastSlotLayoutVersion == satchelsSlots.getSlotLayoutVersion()) return;
         boolean hasSatchel = satchelsSlots.getSatchelProps().hasSatchel();
         int leftSlots = satchelsSlots.getSatchelProps().getLeftPouchSlotCount();
         int rightSlots = satchelsSlots.getSatchelProps().getRightPouchSlotCount();
-        boolean needsRedoSlots = equippedRucksack != satchelsSlots.hasRucksack()
-                || hasSatchel != lastHasSatchel
-                || leftSlots != lastLeftPouchSlots
-                || rightSlots != lastRightPouchSlots;
-        if (needsRedoSlots) {
-            satchelsSlots.redoSlots();
-        }
         boolean hasRucksack = satchelsSlots.hasRucksack();
         if (hasSatchel != lastHasSatchel || hasRucksack != lastHasRucksack) {
             redoGui();
@@ -94,6 +87,7 @@ public class GuiSatchelsInventory extends GuiInventory {
             lastLeftPouchSlots = leftSlots;
             lastRightPouchSlots = rightSlots;
         }
+        lastSlotLayoutVersion = satchelsSlots.getSlotLayoutVersion();
     }
     
     private void redoGui() {
@@ -106,6 +100,7 @@ public class GuiSatchelsInventory extends GuiInventory {
         this.lastHasRucksack = hasRucksack;
         this.lastLeftPouchSlots = satchelsSlots.getSatchelProps().getLeftPouchSlotCount();
         this.lastRightPouchSlots = satchelsSlots.getSatchelProps().getRightPouchSlotCount();
+        this.lastSlotLayoutVersion = satchelsSlots.getSlotLayoutVersion();
     }
     
     @Override
@@ -317,11 +312,6 @@ public class GuiSatchelsInventory extends GuiInventory {
                     ConfigSatchels.sidebarTextureSource == ConfigSatchels.SidebarTextureSource.CHEST ? 215 : 159,
                     18, 7);
         }
-    }
-
-    private boolean hasEquippedRucksack() {
-        ItemStack stack = this.mc != null && this.mc.thePlayer != null ? ItemRucksack.getEquippedRucksack(this.mc.thePlayer) : null;
-        return stack != null && stack.getItem() == ModItems.rucksack;
     }
 
     @Override

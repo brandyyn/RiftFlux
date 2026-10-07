@@ -1,6 +1,7 @@
 package com.voidsrift.riftflux.vortex.event;
 
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
+import com.voidsrift.riftflux.ModConfig;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
 import net.minecraft.init.Blocks;
@@ -53,7 +54,7 @@ public class CraftingEventHandler {
          output.getTagCompound().setInteger(EnchantHelper.CUSTOM_GLINT_TAG, rightInput.getItemDamage());
          output.getTagCompound().setBoolean(EnchantHelper.CUSTOM_GLINT_RUNE_TAG, true);
          event.output = output;
-         event.cost = 15;
+         event.cost = ModConfig.glintRuneAnvilCost;
          event.materialCost = 1;
       }
 

@@ -3,7 +3,6 @@ package com.voidsrift.riftflux.mixin.early;
 import com.voidsrift.riftflux.client.ScaledResolutionCache;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.ScaledResolution;
-import net.minecraft.client.renderer.Tessellator;
 import net.minecraftforge.client.GuiIngameForge;
 import org.lwjgl.opengl.GL11;
 import org.spongepowered.asm.mixin.Mixin;
@@ -12,9 +11,8 @@ import org.spongepowered.asm.mixin.injection.Redirect;
 
 @Mixin(value = GuiIngameForge.class, remap = false)
 public abstract class MixinGuiIngame_CenteredCrosshair {
-    private static final int CROSSHAIR_SIZE = 16;
-    private static final int CROSSHAIR_CENTER_OFFSET = 7;
-    private static final float TEXTURE_SIZE = 256.0F;
+    // Vanilla's crosshair occupies pixels 0..14; pixel 7 has centre 7.5.
+    private static final double CROSSHAIR_CENTER_OFFSET = 7.5D;
 
     @Redirect(
             method = "renderCrosshairs",
@@ -35,26 +33,12 @@ public abstract class MixinGuiIngame_CenteredCrosshair {
         double centeredX = resolution.getScaledWidth_double() / 2.0D - CROSSHAIR_CENTER_OFFSET;
         double centeredY = resolution.getScaledHeight_double() / 2.0D - CROSSHAIR_CENTER_OFFSET;
 
-        Tessellator tessellator = Tessellator.instance;
+        // Preserve the native GUI draw and any texture-coordinate fixes made
+        // by other mods. Rebuilding its quad here bypassed those hooks and
+        // could sample neighbouring HUD pixels from resource-pack textures.
         GL11.glPushMatrix();
-        tessellator.startDrawingQuads();
-        tessellator.addVertexWithUV(
-                centeredX, centeredY + CROSSHAIR_SIZE, 0.0D,
-                0.0D, height / TEXTURE_SIZE
-        );
-        tessellator.addVertexWithUV(
-                centeredX + CROSSHAIR_SIZE, centeredY + CROSSHAIR_SIZE, 0.0D,
-                width / TEXTURE_SIZE, height / TEXTURE_SIZE
-        );
-        tessellator.addVertexWithUV(
-                centeredX + CROSSHAIR_SIZE, centeredY, 0.0D,
-                width / TEXTURE_SIZE, 0.0D
-        );
-        tessellator.addVertexWithUV(
-                centeredX, centeredY, 0.0D,
-                0.0D, 0.0D
-        );
-        tessellator.draw();
+        GL11.glTranslated(centeredX - x, centeredY - y, 0.0D);
+        instance.drawTexturedModalRect(x, y, u, v, width, height);
         GL11.glPopMatrix();
     }
 }

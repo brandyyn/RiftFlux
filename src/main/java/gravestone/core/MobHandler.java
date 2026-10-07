@@ -6,6 +6,7 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.util.UUID;
 import it.unimi.dsi.fastutil.objects.Object2LongMap;
 import it.unimi.dsi.fastutil.objects.Object2LongOpenHashMap;
 import net.minecraft.entity.Entity;
@@ -16,26 +17,29 @@ import net.minecraft.world.World;
 public class MobHandler {
    public static final String MOBS_SPAWN_TIME_FILE_NAME = "mobsSpawnTime.gs";
    public static final String MOBS_SPAWN_TIME_BACKUP_FILE_NAME = "mobsSpawnTimeBackup.gs";
-   private static final Object2LongOpenHashMap<String> mobsSpawnTime = new Object2LongOpenHashMap<String>();
+   private static final Object2LongOpenHashMap<UUID> mobsSpawnTime = new Object2LongOpenHashMap<UUID>();
    private static boolean dirty;
+   private static boolean recoveredFromBackup;
+   static {
+      mobsSpawnTime.defaultReturnValue(Long.MIN_VALUE);
+   }
 
    public static void clearCache() {
       mobsSpawnTime.clear();
       dirty = false;
+      recoveredFromBackup = false;
    }
 
    public static void clearMobsSpawnTime(Entity entity) {
-      String key = entity.getUniqueID().toString();
-      if (mobsSpawnTime.containsKey(key)) {
-         mobsSpawnTime.removeLong(key);
+      if (mobsSpawnTime.removeLong(entity.getUniqueID()) != Long.MIN_VALUE) {
          dirty = true;
       }
    }
 
    public static long getAndRemoveSpawnTime(Entity entity) {
-      if (mobsSpawnTime.containsKey(entity.getUniqueID().toString())) {
-         long time = mobsSpawnTime.getLong(entity.getUniqueID().toString());
-         clearMobsSpawnTime(entity);
+      long time = mobsSpawnTime.removeLong(entity.getUniqueID());
+      if (time != Long.MIN_VALUE) {
+         dirty = true;
          return time;
       } else {
          return entity.worldObj.getWorldTime();
@@ -43,17 +47,21 @@ public class MobHandler {
    }
 
    public static long getMobSpawnTime(Entity entity) {
-      if (!mobsSpawnTime.containsKey(entity.getUniqueID().toString())) {
-         mobsSpawnTime.put(entity.getUniqueID().toString(), entity.worldObj.getWorldTime());
+      UUID key = entity.getUniqueID();
+      long time = mobsSpawnTime.getLong(key);
+      if (time == Long.MIN_VALUE) {
+         time = entity.worldObj.getWorldTime();
+         mobsSpawnTime.put(key, time);
          dirty = true;
       }
 
-      return mobsSpawnTime.getLong(entity.getUniqueID().toString());
+      return time;
    }
 
    public static void setMobSpawnTime(Entity entity) {
-      if (!mobsSpawnTime.containsKey(entity.getUniqueID().toString())) {
-         mobsSpawnTime.put(entity.getUniqueID().toString(), entity.worldObj.getWorldTime());
+      UUID key = entity.getUniqueID();
+      if (mobsSpawnTime.getLong(key) == Long.MIN_VALUE) {
+         mobsSpawnTime.put(key, entity.worldObj.getWorldTime());
          dirty = true;
       }
 
@@ -65,27 +73,35 @@ public class MobHandler {
          File backup = new File(world.getSaveHandler().getWorldDirectory(), "mobsSpawnTimeBackup.gs");
          NBTTagCompound data = null;
          boolean save = false;
-         if (file != null && file.exists()) {
+         boolean primaryExists = file.exists();
+         if (primaryExists) {
             data = getDataFromFile(file);
          }
 
-         if (file == null || !file.exists() || data == null || data.hasNoTags()) {
-            GSLogger.logError("Data not found. Trying to load backup data.");
-            if (backup != null && backup.exists()) {
+         // An empty compound is valid when no pets or villagers are tracked.
+         // A world without either file simply has no saved spawn times yet.
+         if (data == null) {
+            if (primaryExists) {
+               GSLogger.logError("Could not read mobs spawn time data.");
+            }
+            if (backup.exists()) {
+               GSLogger.logInfo("Loading mobs spawn time backup data.");
                data = getDataFromFile(backup);
-               save = true;
+               save = data != null;
             }
          }
 
          if (data != null) {
             for(Object tagNameObject : data.func_150296_c()) {
                String tagName = (String)tagNameObject;
-               mobsSpawnTime.put(tagName, data.getLong(tagName));
+               mobsSpawnTime.put(UUID.fromString(tagName), data.getLong(tagName));
             }
 
             if (save) {
                dirty = true;
-               saveMobsSpawnTime(world);
+               // Repair on the next save, outside world loading. Preserve the
+               // good backup until the recovered data has been written.
+               recoveredFromBackup = true;
             }
          }
       } catch (Exception var8) {
@@ -100,7 +116,7 @@ public class MobHandler {
          try {
             File file = new File(world.getSaveHandler().getWorldDirectory(), "mobsSpawnTime.gs");
             File backup = new File(world.getSaveHandler().getWorldDirectory(), "mobsSpawnTimeBackup.gs");
-            if (file != null && file.exists()) {
+            if (!recoveredFromBackup && file.exists()) {
                try {
                   Files.copy(file, backup);
                } catch (Exception var7) {
@@ -112,9 +128,9 @@ public class MobHandler {
                if (file != null) {
                   NBTTagCompound data = new NBTTagCompound();
 
-                  for(Object2LongMap.Entry<String> entry : mobsSpawnTime.object2LongEntrySet()) {
+                  for(Object2LongMap.Entry<UUID> entry : mobsSpawnTime.object2LongEntrySet()) {
                      if (entry != null) {
-                        data.setLong(entry.getKey(), entry.getLongValue());
+                        data.setLong(entry.getKey().toString(), entry.getLongValue());
                      }
                   }
 
@@ -122,6 +138,7 @@ public class MobHandler {
                      CompressedStreamTools.writeCompressed(data, fileoutputstream);
                   }
                   dirty = false;
+                  recoveredFromBackup = false;
                }
             } catch (Exception var8) {
                GSLogger.logError("Could not save spawn time file");

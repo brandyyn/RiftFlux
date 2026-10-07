@@ -5,6 +5,7 @@ import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import it.unimi.dsi.fastutil.objects.Reference2ObjectOpenHashMap;
 import java.util.List;
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.util.MathHelper;
 import net.minecraft.world.World;
 
@@ -16,14 +17,14 @@ import net.minecraft.world.World;
 public final class PlayerProximityZones {
     /** No player in the dimension. */
     public static final int NO_PLAYERS = -1;
-    /** Within 2 chunks of a player's chunk (covers vanilla's 32 blocks). */
+    /** Within the despawn-protection radius of a player's chunk (see {@link #protectRadius()}). */
     public static final int NEAR = 0;
-    /** Within 8 chunks of a player's chunk (covers vanilla's 128 blocks). */
+    /** Within the protection radius plus {@link #RANDOM_BAND_CHUNKS}: random despawn, as vanilla's 32-128 block band. */
     public static final int MID = 1;
     public static final int FAR = 2;
 
-    private static final int NEAR_CHUNKS = 2;
-    private static final int MID_CHUNKS = 8;
+    /** Width of the random-despawn band beyond the protection radius, matching vanilla's 2-to-8-chunk band. */
+    private static final int RANDOM_BAND_CHUNKS = 6;
     private static final int REBUILD_INTERVAL = 16;
 
     private static final Reference2ObjectOpenHashMap<World, Zones> ZONES = new Reference2ObjectOpenHashMap<World, Zones>();
@@ -62,6 +63,19 @@ public final class PlayerProximityZones {
         return zones;
     }
 
+    /**
+     * Chunks around a player where mobs never despawn: MobDespawnProtectMaxChunks, lowered to the server view distance
+     * when MobDespawnProtectMatchViewDistance is on (the integrated server follows the client render distance).
+     */
+    private static int protectRadius() {
+        int radius = ModConfig.mobDespawnProtectMaxChunks;
+        MinecraftServer server = MinecraftServer.getServer();
+        if (ModConfig.mobDespawnProtectMatchViewDistance && server != null && server.getConfigurationManager() != null) {
+            radius = Math.min(radius, server.getConfigurationManager().getViewDistance());
+        }
+        return Math.max(1, radius);
+    }
+
     /** Drops a world's map when it unloads. */
     public static void forget(World world) {
         ZONES.remove(world);
@@ -77,11 +91,18 @@ public final class PlayerProximityZones {
         /** Player chunk positions the map was last built from; unchanged positions skip the rebuild. */
         private long[] builtFrom = new long[0];
 
+        /** Protection radius the map was last built with; a view-distance change forces a rebuild. */
+        private int builtNearChunks = -1;
+
         private void rebuild(World world, long tick) {
             this.builtTick = tick;
             List<EntityPlayer> players = world.playerEntities;
             int size = players.size();
-            if (!this.positionsChanged(players, size)) {
+            int nearChunks = protectRadius();
+            boolean radiusChanged = nearChunks != this.builtNearChunks;
+            this.builtNearChunks = nearChunks;
+            int midChunks = nearChunks + RANDOM_BAND_CHUNKS;
+            if (!this.positionsChanged(players, size) && !radiusChanged) {
                 return;
             }
             this.near.clear();
@@ -93,11 +114,11 @@ public final class PlayerProximityZones {
                 long playerChunk = this.builtFrom[i];
                 int cx = (int) (playerChunk >> 32);
                 int cz = (int) playerChunk;
-                for (int dx = -MID_CHUNKS; dx <= MID_CHUNKS; dx++) {
-                    for (int dz = -MID_CHUNKS; dz <= MID_CHUNKS; dz++) {
+                for (int dx = -midChunks; dx <= midChunks; dx++) {
+                    for (int dz = -midChunks; dz <= midChunks; dz++) {
                         long key = ((long) (cx + dx) << 32) | ((cz + dz) & 0xFFFFFFFFL);
                         this.mid.add(key);
-                        if (Math.abs(dx) <= NEAR_CHUNKS && Math.abs(dz) <= NEAR_CHUNKS) {
+                        if (Math.abs(dx) <= nearChunks && Math.abs(dz) <= nearChunks) {
                             this.near.add(key);
                         }
                         if (Math.abs(dx) <= blockRadius && Math.abs(dz) <= blockRadius) {

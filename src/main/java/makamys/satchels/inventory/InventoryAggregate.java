@@ -1,135 +1,125 @@
 package makamys.satchels.inventory;
 
-import java.util.Arrays;
-import java.util.List;
-import java.util.stream.Collectors;
-
+import java.util.NoSuchElementException;
 import org.apache.commons.lang3.tuple.Pair;
-
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.inventory.IInventory;
 import net.minecraft.item.ItemStack;
 
-/** Aggregate of multiple inventories */
-
+/** Aggregate of multiple inventories, retaining their current slot ranges. */
 public class InventoryAggregate implements IInventory {
+    private final IInventory[] inventories;
 
-    List<IInventory> inventories;
-    
-    public InventoryAggregate(IInventory...inventories) {
-        this.inventories = Arrays.stream(inventories).collect(Collectors.toList());
+    public InventoryAggregate(IInventory... inventories) {
+        this.inventories = inventories.clone();
     }
-    
+
     @Override
     public int getSizeInventory() {
-        return inventories.stream().mapToInt(i -> i.getSizeInventory()).sum();
+        int size = 0;
+        for (IInventory inventory : inventories) size += inventory.getSizeInventory();
+        return size;
+    }
+
+    /** Packs the inventory index and local slot without allocating a lookup object. */
+    private long resolveSlot(int globalIndex) {
+        if (globalIndex < 0) return -1L;
+        for (int i = 0; i < inventories.length; i++) {
+            int size = inventories[i].getSizeInventory();
+            if (globalIndex < size) return ((long) i << 32) | globalIndex;
+            globalIndex -= size;
+        }
+        return -1L;
+    }
+
+    /** Preserves the public Pair API; internal slot operations avoid its boxed index. */
+    public Pair<IInventory, Integer> toLocalIdx(int globalIndex) {
+        long slot = resolveSlot(globalIndex);
+        return slot < 0 ? Pair.of(null, -1)
+                : Pair.of(inventories[(int) (slot >>> 32)], (int) slot);
     }
 
     @Override
-    public ItemStack getStackInSlot(int globalIdx) {
-        Pair<IInventory, Integer> localIdx = toLocalIdx(globalIdx);
-        if(localIdx != null) {
-            return localIdx.getLeft().getStackInSlot(localIdx.getRight());
-        } else {
-            return null;
-        }
+    public ItemStack getStackInSlot(int globalIndex) {
+        long slot = resolveSlot(globalIndex);
+        return slot < 0 ? null : inventories[(int) (slot >>> 32)].getStackInSlot((int) slot);
     }
-    
-    public Pair<IInventory, Integer> toLocalIdx(int globalIdx) {
-        int invStartGlobal = 0;
-        for(int i = 0; i < inventories.size(); i++) {
-            IInventory inv = inventories.get(i);
-            if(globalIdx >= invStartGlobal && globalIdx < invStartGlobal + inv.getSizeInventory()) {
-                return Pair.of(inv, globalIdx - invStartGlobal);
-            }
-            invStartGlobal += inv.getSizeInventory();
-        }
-        return Pair.of(null, -1);
-    }
-    
-    public int toGlobalIdx(IInventory targetInv, int localIdx) {
-        int invStartGlobal = 0;
-        for(int i = 0; i < inventories.size(); i++) {
-            IInventory inv = inventories.get(i);
-            if(targetInv == inv) {
-                return invStartGlobal + localIdx;
-            }
-            invStartGlobal += inv.getSizeInventory();
+
+    public int toGlobalIdx(IInventory target, int localIndex) {
+        int start = 0;
+        for (IInventory inventory : inventories) {
+            if (inventory == target) return start + localIndex;
+            start += inventory.getSizeInventory();
         }
         return -1;
     }
 
     @Override
-    public ItemStack decrStackSize(int globalIdx, int arg) {
-        Pair<IInventory, Integer> localIdx = toLocalIdx(globalIdx);
-        if(localIdx != null) {
-            return localIdx.getLeft().decrStackSize(localIdx.getRight(), arg);
-        } else {
-            return null;
-        }
+    public ItemStack decrStackSize(int globalIndex, int count) {
+        long slot = resolveSlot(globalIndex);
+        return slot < 0 ? null : inventories[(int) (slot >>> 32)].decrStackSize((int) slot, count);
     }
 
     @Override
-    public ItemStack getStackInSlotOnClosing(int globalIdx) {
-        Pair<IInventory, Integer> localIdx = toLocalIdx(globalIdx);
-        if(localIdx != null) {
-            return localIdx.getLeft().getStackInSlotOnClosing(localIdx.getRight());
-        } else {
-            return null;
-        }
+    public ItemStack getStackInSlotOnClosing(int globalIndex) {
+        long slot = resolveSlot(globalIndex);
+        return slot < 0 ? null : inventories[(int) (slot >>> 32)].getStackInSlotOnClosing((int) slot);
     }
 
     @Override
-    public void setInventorySlotContents(int globalIdx, ItemStack arg) {
-        Pair<IInventory, Integer> localIdx = toLocalIdx(globalIdx);
-        if(localIdx != null) {
-            localIdx.getLeft().setInventorySlotContents(localIdx.getRight(), arg);
-        }
+    public void setInventorySlotContents(int globalIndex, ItemStack stack) {
+        long slot = resolveSlot(globalIndex);
+        if (slot >= 0) inventories[(int) (slot >>> 32)].setInventorySlotContents((int) slot, stack);
     }
 
     @Override
     public String getInventoryName() {
-        return "aggregate{" + String.join(",", inventories.stream().map(i -> i.getInventoryName()).toArray(String[]::new)) + "}";
+        StringBuilder name = new StringBuilder("aggregate{");
+        for (int i = 0; i < inventories.length; i++) {
+            if (i > 0) name.append(',');
+            name.append(inventories[i].getInventoryName());
+        }
+        return name.append('}').toString();
     }
 
     @Override
     public boolean hasCustomInventoryName() {
-        return inventories.stream().anyMatch(i -> i.hasCustomInventoryName());
+        for (IInventory inventory : inventories) if (inventory.hasCustomInventoryName()) return true;
+        return false;
     }
 
     @Override
     public int getInventoryStackLimit() {
-        return inventories.stream().mapToInt(i -> i.getInventoryStackLimit()).min().getAsInt();
+        if (inventories.length == 0) throw new NoSuchElementException();
+        int limit = Integer.MAX_VALUE;
+        for (IInventory inventory : inventories) limit = Math.min(limit, inventory.getInventoryStackLimit());
+        return limit;
     }
 
     @Override
     public void markDirty() {
-        inventories.stream().forEach(i -> i.markDirty());
+        for (IInventory inventory : inventories) inventory.markDirty();
     }
 
     @Override
     public boolean isUseableByPlayer(EntityPlayer player) {
-        return inventories.stream().allMatch(i -> i.isUseableByPlayer(player));
+        for (IInventory inventory : inventories) if (!inventory.isUseableByPlayer(player)) return false;
+        return true;
     }
 
     @Override
     public void openInventory() {
-        inventories.stream().forEach(i -> i.openInventory());
+        for (IInventory inventory : inventories) inventory.openInventory();
     }
 
     @Override
     public void closeInventory() {
-        inventories.stream().forEach(i -> i.closeInventory());
+        for (IInventory inventory : inventories) inventory.closeInventory();
     }
 
     @Override
-    public boolean isItemValidForSlot(int globalIdx, ItemStack arg) {
-        Pair<IInventory, Integer> localIdx = toLocalIdx(globalIdx);
-        if(localIdx != null) {
-            return localIdx.getLeft().isItemValidForSlot(localIdx.getRight(), arg);
-        } else {
-            return false;
-        }
+    public boolean isItemValidForSlot(int globalIndex, ItemStack stack) {
+        long slot = resolveSlot(globalIndex);
+        return slot >= 0 && inventories[(int) (slot >>> 32)].isItemValidForSlot((int) slot, stack);
     }
-
 }

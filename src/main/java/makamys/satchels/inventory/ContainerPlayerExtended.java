@@ -1,7 +1,8 @@
 package makamys.satchels.inventory;
 
-import java.util.Arrays;
-import java.util.HashMap;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 
@@ -25,21 +26,26 @@ public abstract class ContainerPlayerExtended extends ContainerPlayer {
     
     @ContainerSectionCallback
     public Map<ContainerSection, List<Slot>> getContainerSectionMap(){
-        Map<ContainerSection, List<Slot>> slotRefs = new HashMap<>(); 
+        Map<ContainerSection, List<Slot>> slotRefs = new EnumMap<>(ContainerSection.class);
         
-        slotRefs.put(ContainerSection.CRAFTING_OUT, inventorySlots.subList(0, 1));
-        slotRefs.put(ContainerSection.CRAFTING_IN, inventorySlots.subList(1, 5));
-        slotRefs.put(ContainerSection.ARMOR, inventorySlots.subList(5, 9));
-        slotRefs.put(ContainerSection.INVENTORY, inventorySlots.subList(9, 45));
-        slotRefs.put(ContainerSection.INVENTORY_NOT_HOTBAR, inventorySlots.subList(9, 36));
-        slotRefs.put(ContainerSection.INVENTORY_HOTBAR, inventorySlots.subList(36, 45));
+        // Inventory Tweaks retains these sections for deferred auto-refill and
+        // across multiple clicks. Extra slots can be added or rebound during
+        // those clicks, invalidating every live subList of inventorySlots.
+        // Copy the lists while retaining the actual Slot objects, so stack
+        // contents and slot numbers remain live without the parent-list link.
+        slotRefs.put(ContainerSection.CRAFTING_OUT, new ArrayList<Slot>(inventorySlots.subList(0, 1)));
+        slotRefs.put(ContainerSection.CRAFTING_IN, new ArrayList<Slot>(inventorySlots.subList(1, 5)));
+        slotRefs.put(ContainerSection.ARMOR, new ArrayList<Slot>(inventorySlots.subList(5, 9)));
+        slotRefs.put(ContainerSection.INVENTORY, new ArrayList<Slot>(inventorySlots.subList(9, 45)));
+        slotRefs.put(ContainerSection.INVENTORY_NOT_HOTBAR, new ArrayList<Slot>(inventorySlots.subList(9, 36)));
+        slotRefs.put(ContainerSection.INVENTORY_HOTBAR, new ArrayList<Slot>(inventorySlots.subList(36, 45)));
         slotRefs.put(ContainerSection.CHEST, getExtraSlots());
         
         return slotRefs;
     }
     
     public List<Slot> getExtraSlots(){
-        return Arrays.asList();
+        return Collections.emptyList();
     }
     
 }

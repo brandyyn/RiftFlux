@@ -2423,6 +2423,8 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
     public static boolean vortexGlintRuneDungeonLoot;
     public static boolean randomizeEnchantedGlintColors;
     public static boolean glintRuneOnUnenchantedItems;
+    public static boolean translucentItemRuneGlint;
+    public static int glintRuneAnvilCost;
     public static int starSparkleEnchantmentId;
     public static float starSparkleFallingStarChancePercent;
     public static float starSparkleExplosionRadius;
@@ -2728,6 +2730,8 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
     public static boolean optimizeMobEquipmentChecks;
     public static boolean optimizeMobDespawning;
     public static int mobDespawnCheckInterval = 1;
+    public static boolean mobDespawnProtectMatchViewDistance = true;
+    public static int mobDespawnProtectMaxChunks = 8;
     public static int mobEquipmentCheckInterval;
     public static boolean lowTpsItemUseTimers;
     public static boolean lowTpsSleepTimers;
@@ -14976,6 +14980,16 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 "If true, enchanted items without a custom glint rune color get a random Quark-style glint color when they are first enchanted or generated as loot."
         );
 
+        translucentItemRuneGlint = config.getBoolean(
+                "translucentItemRuneGlint",
+                "vortex",
+                true,
+                "Use the original texture and additive item glint without reverse-subtractive darkening. Applies to inventory, held and dropped items; vanilla glint and armour glints are unchanged. False restores the old additive/subtractive method."
+        );
+        glintRuneAnvilCost = config.getInt(
+                "glintRuneAnvilCost", "vortex", 15, 1, 39,
+                "Experience levels charged to apply a Glint Rune in an anvil, including blank runes. Consumes one rune. Range 1-39 keeps the result below vanilla's Too Expensive limit."
+        );
         glintRuneOnUnenchantedItems = config.getBoolean(
                 "glintRuneOnUnenchantedItems",
                 "vortex",
@@ -15152,6 +15166,7 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                         + "is scaled up to match, so mobs despawn at the same average rate; far mobs just go up to this many ticks later. Requires restart."
         );
         mobDespawnCheckInterval = Integer.highestOneBit(Math.max(1, despawnInterval));
+mobDespawnProtectMaxChunks = config.getInt(                "MobDespawnProtectMaxChunks",                SERVERSIDE_OPTIMIZATIONS_CATEGORY,                8,                2,                32,                "Only used with OptimizeMobDespawning. Mobs within this many chunks of a player never despawn (vanilla protects 32 blocks, about 2 chunks). "                        + "Beyond it they despawn at random within the next 6 chunks and at once further out. Distances are by chunk and horizontal. "                        + "A larger radius keeps more mobs loaded, which fills mob caps sooner."        );        mobDespawnProtectMatchViewDistance = config.getBoolean(                "MobDespawnProtectMatchViewDistance",                SERVERSIDE_OPTIMIZATIONS_CATEGORY,                true,                "Only used with OptimizeMobDespawning. Shrinks the MobDespawnProtectMaxChunks radius to the server view distance when that is lower "                        + "(in singleplayer this follows your render distance). False always uses MobDespawnProtectMaxChunks."        );
         optimizeMobEquipmentChecks = config.getBoolean(
                 "OptimizeMobEquipmentChecks",
                 SERVERSIDE_OPTIMIZATIONS_CATEGORY,

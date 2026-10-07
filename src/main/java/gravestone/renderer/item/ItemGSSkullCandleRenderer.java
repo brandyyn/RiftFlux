@@ -19,6 +19,8 @@ public class ItemGSSkullCandleRenderer implements IItemRenderer {
    public void renderItem(ItemRenderType type, ItemStack item, Object... data) {
       TileEntityGSSkullCandle te = new TileEntityGSSkullCandle();
       te.blockMetadata = item.getItemDamage();
-      TileEntityRendererDispatcher.instance.renderTileEntityAt(te, 0.0D, 0.0D, 0.0D, 0.0F);
+      // Dropped items rotate about the origin; the tile renderer uses block coordinates.
+      double offset = type == ItemRenderType.ENTITY ? -0.5D : 0.0D;
+      TileEntityRendererDispatcher.instance.renderTileEntityAt(te, offset, offset, offset, 0.0F);
    }
 }
