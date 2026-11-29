@@ -5,7 +5,6 @@ import com.voidsrift.riftflux.morecreeps.item.CreepsItems;
 import com.voidsrift.riftflux.morecreeps.sound.CreepsSounds;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLivingBase;
-import net.minecraft.entity.ai.EntityAIBreakDoor;
 import net.minecraft.entity.ai.EntityAILookIdle;
 import net.minecraft.entity.ai.EntityAIMoveTowardsTarget;
 import net.minecraft.entity.ai.EntityAISwimming;
@@ -40,6 +39,7 @@ public class EntityGrowbotGregg extends EntityCreepBase {
     /** Server-only targeting state. */
     private EntityLivingBase targetedEntity;
     private int aggroCooldown;
+    private static final int TARGET_SEARCH_TICKS = 10;
     private int attackCounter;
 
     public EntityGrowbotGregg(World world) {
@@ -60,13 +60,10 @@ public class EntityGrowbotGregg extends EntityCreepBase {
     protected void initEntityAI() {
         clearAITasks();
 
-        // 1.7.10 EntityAIBreakDoor requires the navigator to allow breaking doors (1.12.2 checked enterDoors).
         getNavigator().setCanSwim(true);
         getNavigator().setEnterDoors(true);
-        getNavigator().setBreakDoors(true);
 
         tasks.addTask(1, new EntityAISwimming(this));
-        tasks.addTask(2, new EntityAIBreakDoor(this));
         tasks.addTask(3, new EntityAIMoveTowardsTarget(this, 0.2D, 16.0F));
         tasks.addTask(4, new EntityAIWander(this, 1.0D));
         tasks.addTask(5, new EntityAILookIdle(this));
@@ -148,15 +145,19 @@ public class EntityGrowbotGregg extends EntityCreepBase {
             targetedEntity = null;
         }
 
-        if (targetedEntity == null || aggroCooldown-- <= 0) {
+        // 1.2.5 searched every tick without a target and tried one random entity. The search now runs every
+        // TARGET_SEARCH_TICKS (staggered per Gregg) and tries that many random picks, keeping the same rate.
+        if (targetedEntity == null ? (ticksExisted + getEntityId()) % TARGET_SEARCH_TICKS == 0 : aggroCooldown-- <= 0) {
             @SuppressWarnings("unchecked")
             List<Entity> list = worldObj.getEntitiesWithinAABBExcludingEntity(this, boundingBox.expand(16.0D, 16.0D, 16.0D));
 
-            if (!list.isEmpty()) {
+            int picks = targetedEntity == null ? TARGET_SEARCH_TICKS : 1;
+            for (int i = 0; i < picks && !list.isEmpty(); i++) {
                 Entity candidate = list.get(rand.nextInt(list.size()));
 
                 if (isGrowTarget(candidate)) {
                     targetedEntity = (EntityLivingBase) candidate;
+                    break;
                 }
             }
 

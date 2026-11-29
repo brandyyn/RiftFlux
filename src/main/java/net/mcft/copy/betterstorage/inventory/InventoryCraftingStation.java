@@ -37,6 +37,8 @@ public class InventoryCraftingStation extends InventoryBetterStorage {
 	
 	private boolean hasRequirements = false;
 	private boolean checkHasRequirements = true;
+	private boolean craftingInProgress;
+	private final InventoryStacks storageView;
 	
 	public InventoryCraftingStation(TileEntityCraftingStation entity) {
 		this("", entity.crafting, entity.output, entity.contents);
@@ -50,6 +52,7 @@ public class InventoryCraftingStation extends InventoryBetterStorage {
 		this.crafting = crafting;
 		this.output = output;
 		this.contents = contents;
+		this.storageView = new InventoryStacks(contents);
 	}
 	
 	public void update() {
@@ -83,23 +86,38 @@ public class InventoryCraftingStation extends InventoryBetterStorage {
 	/** Called when an item is removed from the output slot while it doesn't
 	 *  store any real items. Returns if the recipe can be crafted again.*/
 	private boolean craft(EntityPlayer player, boolean simulate) {
+		// Ingredient/container hooks may reenter the station while a craft is being committed.
+		// Completed-craft callbacks run after payment below; this boundary protects the commit itself.
+		if (craftingInProgress || currentCrafting == null || (!simulate && outputIsReal)) return false;
+		craftingInProgress = true;
+		try {
+			return performCraft(player, simulate);
+		} finally {
+			craftingInProgress = false;
+		}
+	}
+
+	private boolean performCraft(EntityPlayer player, boolean simulate) {
+		StationCrafting completedRecipe = currentCrafting;
 		ItemStack[] contents = (simulate ? this.contents.clone() : this.contents);
 		ItemStack[] crafting = (simulate ? this.crafting.clone() : this.crafting);
 		if (simulate)
 			for (int i = 0; i < crafting.length; i++)
 				crafting[i] = ItemStack.copyItemStack(crafting[i]);
 		
-		if (currentCrafting instanceof VanillaStationCrafting) {
+		// Forge's vanilla event must precede container-item calculation: listeners may
+		// alter ingredient NBT (for example, suppressing the quiver container on unlock).
+		// The transaction boundary prevents those callbacks from repeating this craft.
+		if (!simulate && completedRecipe instanceof VanillaStationCrafting) {
 			boolean unset = false;
 			if (player == null) {
 				player = FakePlayer.get(entity);
 				unset = true;
 			}
 			
-			ItemStack craftOutput = (simulate ? output[4].copy() : output[4]);
 			IInventory craftMatrix = new InventoryStacks(crafting);
-			FMLCommonHandler.instance().firePlayerCraftingEvent(player, craftOutput, craftMatrix);
-			new CustomSlotCrafting(player, craftOutput);
+			FMLCommonHandler.instance().firePlayerCraftingEvent(player, output[4], craftMatrix);
+			new CustomSlotCrafting(player, output[4]);
 			
 			if (unset) {
 				FakePlayer.unset();
@@ -107,36 +125,32 @@ public class InventoryCraftingStation extends InventoryBetterStorage {
 			}
 		}
 		
-		ICraftingSource source = new CraftingSourceTileEntity(entity, player);
-		currentCrafting.craft(source);
-		
-		IRecipeInput[] requiredInput = currentCrafting.getCraftRequirements();
+		IRecipeInput[] requiredInput = completedRecipe.getCraftRequirements();
 		for (int i = 0; i < crafting.length; i++)
 			if (crafting[i] != null)
 				crafting[i] = craftSlot(crafting[i], requiredInput[i], player, simulate);
-		
+
 		boolean pulled = pullRequired(contents, crafting, requiredInput);
-		
-		if (!simulate) {
-			int requiredExperience = currentCrafting.getRequiredExperience();
-			if ((requiredExperience != 0) && (player != null) && !player.capabilities.isCreativeMode)
-				player.experienceLevel -= requiredExperience;
-			
-			outputIsReal = !outputEmpty();
-			progress = 0;
-			inputChanged();
-			checkHasRequirements = true;
-		}
-		
+		if (simulate) return pulled;
+
+		int requiredExperience = completedRecipe.getRequiredExperience();
+		if ((requiredExperience != 0) && (player != null) && !player.capabilities.isCreativeMode)
+			player.experienceLevel -= requiredExperience;
+		outputIsReal = !outputEmpty();
+		progress = 0;
+		inputChanged();
+		checkHasRequirements = true;
+		if (entity != null) entity.markDirtySuper();
+
+
+		completedRecipe.craft(new CraftingSourceTileEntity(entity, player));
 		return pulled;
 	}
 	public void craft(EntityPlayer player) {
 		craft(player, false);
 	}
 	public boolean simulateCraft() {
-		boolean canCraftAgain = craft(FakePlayer.get(entity), true);
-		FakePlayer.unset();
-		return canCraftAgain;
+		return craft(null, true);
 	}
 	private static class CustomSlotCrafting extends SlotCrafting {
 		public CustomSlotCrafting(EntityPlayer player, ItemStack stack) {
@@ -146,7 +160,7 @@ public class InventoryCraftingStation extends InventoryBetterStorage {
 	}
 	
 	private ItemStack craftSlot(ItemStack stack, IRecipeInput requiredInput, EntityPlayer player, boolean simulate) {
-		if (simulate) stack = stack.copy();
+		// Simulation inputs were copied once by performCraft; do not copy each stack again.
 		ContainerInfo containerInfo = new ContainerInfo();
 		requiredInput.craft(stack, containerInfo);
 		ItemStack containerItem = ItemStack.copyItemStack(containerInfo.getContainerItem());
@@ -158,7 +172,7 @@ public class InventoryCraftingStation extends InventoryBetterStorage {
 		} else if (stack.getItem().isDamageable() && (stack.getItemDamage() > stack.getMaxDamage())) {
 			// Item stack is destroyed.
 			removeStack = true;
-			if (player != null)
+			if (!simulate && player != null)
 				MinecraftForge.EVENT_BUS.post(new PlayerDestroyItemEvent(player, stack));
 		}
 		
@@ -173,7 +187,7 @@ public class InventoryCraftingStation extends InventoryBetterStorage {
 		
 		if ((containerItem != null) && !simulate) {
 			// Try to add the container item to the internal storage, or spawn the item in the world.
-			if (!InventoryUtils.tryAddItemToInventory(containerItem, new InventoryStacks(contents), true) && (entity != null))
+			if (!InventoryUtils.tryAddItemToInventory(containerItem, storageView, true) && (entity != null))
 				WorldUtils.spawnItem(entity.getWorldObj(), entity.xCoord + 0.5, entity.yCoord + 0.5, entity.zCoord + 0.5, containerItem);
 		}
 		return stack;
@@ -215,6 +229,7 @@ public class InventoryCraftingStation extends InventoryBetterStorage {
 	
 	/** Returns if items can be taken out of the output slots. */
 	public boolean canTake(EntityPlayer player) {
+		if (craftingInProgress) return false;
 		return (outputIsReal || ((player != null) && (currentCrafting != null) &&
 		                         (currentCrafting.canCraft(new CraftingSourceTileEntity(entity, player))) &&
 		                         (progress >= currentCrafting.getCraftingTime()) && hasRequiredExperience(player)));
@@ -248,6 +263,18 @@ public class InventoryCraftingStation extends InventoryBetterStorage {
 		else if (slot < crafting.length + output.length)
 			return output[slot - crafting.length];
 		else return contents[slot - (crafting.length + output.length)];
+	}
+	@Override
+	public ItemStack decrStackSize(int slot, int amount) {
+		if (amount <= 0 || (slot >= crafting.length && slot < crafting.length + output.length && !outputIsReal))
+			return null;
+		return super.decrStackSize(slot, amount);
+	}
+	@Override
+	public ItemStack getStackInSlotOnClosing(int slot) {
+		if (slot >= crafting.length && slot < crafting.length + output.length && !outputIsReal)
+			return null;
+		return super.getStackInSlotOnClosing(slot);
 	}
 	@Override
 	public void setInventorySlotContents(int slot, ItemStack stack) {

@@ -95,8 +95,18 @@ implements IDisruptable {
 
     @Override
     public String getUnlocalizedName(ItemStack par1ItemStack) {
-        return super.getUnlocalizedName(par1ItemStack) + '.' + ItemClayManDoll.getTeam(par1ItemStack).getTeamName().toLowerCase();
+        ClaymanTeam team = ItemClayManDoll.getTeam(par1ItemStack);
+        String name = unlocalizedNames.get(team);
+        if (name == null) {
+            name = super.getUnlocalizedName(par1ItemStack) + '.' + team.getTeamName().toLowerCase();
+            unlocalizedNames.put(team, name);
+        }
+        return name;
     }
+
+    /** Unlocalized names per team (a bounded registry), built once: asked for every frame a doll is drawn or hovered. */
+    private final it.unimi.dsi.fastutil.objects.Reference2ObjectOpenHashMap<ClaymanTeam, String> unlocalizedNames =
+            new it.unimi.dsi.fastutil.objects.Reference2ObjectOpenHashMap<ClaymanTeam, String>();
 
     @Override
     public int getColorFromItemStack(ItemStack stack, int pass) {

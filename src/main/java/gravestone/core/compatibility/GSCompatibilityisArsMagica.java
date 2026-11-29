@@ -1,7 +1,8 @@
 package gravestone.core.compatibility;
 
+import com.voidsrift.riftflux.ModConfig;
+import com.voidsrift.riftflux.legendgear.SoulTether;
 import gravestone.config.GraveStoneConfig;
-import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import net.minecraft.enchantment.Enchantment;
@@ -9,6 +10,11 @@ import net.minecraft.enchantment.EnchantmentHelper;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
 
+/**
+ * Items that stay with the player through death are left in the inventory instead of going into the grave: Ars Magica
+ * soulbound (enchantment or armour imbuement) and RiftFlux Soul Tether. Their own handlers then keep them through the
+ * drops and move them to the respawned player.
+ */
 public class GSCompatibilityisArsMagica {
    protected static boolean isInstalled = false;
 
@@ -59,14 +65,15 @@ public class GSCompatibilityisArsMagica {
 
    public static void getSoulboundItemsBack(List<ItemStack> items, EntityPlayer player) {
       if (isSoulboundHandlingEnabled()) {
-         Iterator<ItemStack> it = items.iterator();
-
-         while(it.hasNext()) {
-            ItemStack stack = it.next();
+         for (int i = 0; i < items.size();) {
+            ItemStack stack = items.get(i);
             if (stack != null && hasSoulbound(stack)) {
-               player.inventory.addItemStackToInventory(stack.copy());
-               it.remove();
-            }
+               // Claim the saved entry before inventory callbacks can trigger another restoration.
+               items.remove(i);
+               if (!player.inventory.addItemStackToInventory(stack) && stack.stackSize > 0) {
+                  player.dropPlayerItemWithRandomChoice(stack, false);
+               }
+            } else ++i;
          }
       }
 
@@ -79,6 +86,13 @@ public class GSCompatibilityisArsMagica {
 
       Map enchantments = EnchantmentHelper.getEnchantments(stack);
 
+      if (SoulTether.isTethered(stack)) {
+         return true;
+      }
+      if (!isArsMagicaHandlingEnabled()) {
+         return false;
+      }
+
       for(Object id : enchantments.keySet()) {
          Enchantment ench = Enchantment.enchantmentsList[((Integer)id).shortValue()];
          if (ench != null && ench.getClass().getName().equals("am2.enchantments.EnchantmentSoulbound")) {
@@ -86,11 +100,23 @@ public class GSCompatibilityisArsMagica {
          }
       }
 
+      // soulbound armour imbuement
+      if (stack.hasTagCompound() && stack.getTagCompound().hasKey(AM2_ARMOR_PROPS)) {
+         return stack.getTagCompound().getCompoundTag(AM2_ARMOR_PROPS).getString(AM2_ARMOR_EFFECTS).contains(AM2_SOULBOUND_IMBUEMENT);
+      }
       return false;
    }
 
-   private static boolean isSoulboundHandlingEnabled() {
+   private static final String AM2_ARMOR_PROPS = "AMArmorProperties";
+   private static final String AM2_ARMOR_EFFECTS = "armorEffects";
+   private static final String AM2_SOULBOUND_IMBUEMENT = "soulbnd";
+
+   private static boolean isArsMagicaHandlingEnabled() {
       return isInstalled() && GraveStoneConfig.enableArsMagicaSoulbound;
+   }
+
+   private static boolean isSoulboundHandlingEnabled() {
+      return isArsMagicaHandlingEnabled() || ModConfig.legendGearSoulTetherEnabled;
    }
 
    public static boolean isInstalled() {

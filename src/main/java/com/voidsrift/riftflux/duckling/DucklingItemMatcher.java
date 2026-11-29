@@ -18,7 +18,9 @@ final class DucklingItemMatcher {
     private static String[] cachedItems;
     private static String[] cachedOres;
     private static List<ItemEntry> itemEntries;
-    private static List<String> oreEntries;
+    /** Configured ore names resolved to ore IDs once (FastUtil int set): checks are int lookups, no names. */
+    private static it.unimi.dsi.fastutil.ints.IntOpenHashSet oreIds;
+    private static final String[] NO_ENTRIES = new String[0];
 
     private DucklingItemMatcher() {
     }
@@ -36,10 +38,12 @@ final class DucklingItemMatcher {
             }
         }
 
+        if (oreIds.isEmpty()) {
+            return false;
+        }
         int[] ids = OreDictionary.getOreIDs(stack);
         for (int i = 0; i < ids.length; i++) {
-            String name = OreDictionary.getOreName(ids[i]);
-            if (oreEntries.contains(name)) {
+            if (oreIds.contains(ids[i])) {
                 return true;
             }
         }
@@ -48,16 +52,18 @@ final class DucklingItemMatcher {
     }
 
     private static void ensureQuacklingBreedCache() {
-        String[] itemConfig = ModConfig.ducklingQuacklingBreedItems == null ? new String[0] : ModConfig.ducklingQuacklingBreedItems;
-        String[] oreConfig = ModConfig.ducklingQuacklingBreedOreDictionary == null ? new String[0] : ModConfig.ducklingQuacklingBreedOreDictionary;
-        if (itemEntries != null && Arrays.equals(cachedItems, itemConfig) && Arrays.equals(cachedOres, oreConfig)) {
+        // Runs on every breed-item check (tempt AI asks each tick): config arrays are replaced on reload, so a
+        // reference comparison detects changes without comparing every element.
+        String[] itemConfig = ModConfig.ducklingQuacklingBreedItems == null ? NO_ENTRIES : ModConfig.ducklingQuacklingBreedItems;
+        String[] oreConfig = ModConfig.ducklingQuacklingBreedOreDictionary == null ? NO_ENTRIES : ModConfig.ducklingQuacklingBreedOreDictionary;
+        if (itemEntries != null && cachedItems == itemConfig && cachedOres == oreConfig) {
             return;
         }
 
-        cachedItems = itemConfig.clone();
-        cachedOres = oreConfig.clone();
+        cachedItems = itemConfig;
+        cachedOres = oreConfig;
         itemEntries = new ArrayList<ItemEntry>();
-        oreEntries = new ArrayList<String>();
+        oreIds = new it.unimi.dsi.fastutil.ints.IntOpenHashSet();
 
         for (int i = 0; i < itemConfig.length; i++) {
             addConfiguredEntry(itemConfig[i]);
@@ -110,7 +116,9 @@ final class DucklingItemMatcher {
         if (entry.isEmpty() || entry.startsWith("#")) {
             return;
         }
-        oreEntries.add(entry);
+        // getOreID gives an unregistered name the same ID it receives when registered later, so ores added
+        // after this cache is built still match.
+        oreIds.add(OreDictionary.getOreID(entry));
     }
 
     private static int parseMeta(String raw) {

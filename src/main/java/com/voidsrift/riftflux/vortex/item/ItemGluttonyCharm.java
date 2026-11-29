@@ -92,6 +92,6 @@ public class ItemGluttonyCharm extends Item implements IBauble, IBaubleExpanded 
    }
 
    public void addInformation(ItemStack stack, EntityPlayer player, List list, boolean par4) {
-      list.add("Gorge your face");
+      list.add(net.minecraft.util.StatCollector.translateToLocal("text.riftflux.gorge_your_face"));
    }
 }

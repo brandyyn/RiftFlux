@@ -4,11 +4,11 @@ import com.voidsrift.riftflux.client.GlTextureStateCompat;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
+import it.unimi.dsi.fastutil.objects.Reference2ByteOpenHashMap;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.IdentityHashMap;
-import java.util.Map;
 import javax.imageio.ImageIO;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.IResource;
@@ -27,13 +27,42 @@ import org.lwjgl.opengl.GL13;
  * texel density stays consistent without relying on texture-matrix support.
  */
 @SideOnly(Side.CLIENT)
-final class GraveStoneMaterialTexture {
+public final class GraveStoneMaterialTexture implements net.minecraft.client.resources.IResourceManagerReloadListener {
    private static final IdentityHashMap<IIcon, Int2ObjectOpenHashMap<ResourceLocation>> TEXTURES =
            new IdentityHashMap<IIcon, Int2ObjectOpenHashMap<ResourceLocation>>();
-   private static final Map<ResourceLocation, Boolean> RESOURCE_AVAILABILITY =
-           new IdentityHashMap<ResourceLocation, Boolean>();
+   // Preserve reference identity; 0 = unchecked, 1 = unavailable, 2 = available.
+   private static final Reference2ByteOpenHashMap<ResourceLocation> RESOURCE_AVAILABILITY =
+           new Reference2ByteOpenHashMap<ResourceLocation>();
 
    private GraveStoneMaterialTexture() {
+   }
+
+   public static void registerReloadListener() {
+      ((net.minecraft.client.resources.IReloadableResourceManager)Minecraft.getMinecraft().getResourceManager())
+            .registerReloadListener(new GraveStoneMaterialTexture());
+   }
+
+   @Override
+   public void onResourceManagerReload(net.minecraft.client.resources.IResourceManager manager) {
+      TileEntityGSGraveStoneRenderer.releaseGlintGeometry();
+      TileEntityGSGraveStoneRenderer.releaseStaticGeometry();
+      TileEntityGSPileOfBonesRenderer.releaseCachedGeometry();
+      TextureManager textures = Minecraft.getMinecraft().getTextureManager();
+      for (Int2ObjectOpenHashMap<ResourceLocation> locations : TEXTURES.values()) {
+         for (ResourceLocation location : locations.values()) {
+            textures.deleteTexture(location);
+         }
+      }
+      TEXTURES.clear();
+      RESOURCE_AVAILABILITY.clear();
+      ++generation;
+   }
+
+   /** Incremented on every resource reload; per-tile texture caches compare against it. */
+   private static int generation;
+
+   static int generation() {
+      return generation;
    }
 
    static ResourceLocation getTexture(IIcon icon, int textureWidth, int textureHeight) {
@@ -75,19 +104,18 @@ final class GraveStoneMaterialTexture {
       // Tile the source sprite into that exact sheet instead of scaling the
       // source image or relying on GL_TEXTURE matrix support. This preserves
       // the source pixel size and works with shader-backed renderers too.
-      int[] tiledPixels = tilePixels(pixels, width, height, textureWidth, textureHeight);
       DynamicTexture texture = new DynamicTexture(textureWidth, textureHeight);
-      System.arraycopy(tiledPixels, 0, texture.getTextureData(), 0, tiledPixels.length);
+      tilePixels(pixels, width, height, textureWidth, textureHeight, texture.getTextureData());
       // DynamicTexture uploads its initial (zeroed) buffer in the constructor;
       // upload the copied material pixels before the texture is first bound.
       texture.updateDynamicTexture();
 
       TextureManager textureManager = Minecraft.getMinecraft().getTextureManager();
       ResourceLocation location = textureManager.getDynamicTextureLocation("gravestone_material", texture);
-      int previousActiveTexture = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
-      int previousTexture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+      int previousActiveTexture = gravestone.renderer.GraveRenderState.integer(GL13.GL_ACTIVE_TEXTURE);
+      int previousTexture = gravestone.renderer.GraveRenderState.integer(GL11.GL_TEXTURE_BINDING_2D);
       GlTextureStateCompat.activate(OpenGlHelper.defaultTexUnit);
-      int previousDefaultTexture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+      int previousDefaultTexture = gravestone.renderer.GraveRenderState.integer(GL11.GL_TEXTURE_BINDING_2D);
       try {
          textureManager.bindTexture(location);
          GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_NEAREST);
@@ -104,9 +132,8 @@ final class GraveStoneMaterialTexture {
       return location;
    }
 
-   private static int[] tilePixels(int[] source, int sourceWidth, int sourceHeight,
-                                   int targetWidth, int targetHeight) {
-      int[] tiled = new int[targetWidth * targetHeight];
+   private static void tilePixels(int[] source, int sourceWidth, int sourceHeight,
+                                   int targetWidth, int targetHeight, int[] tiled) {
       for (int y = 0; y < targetHeight; ++y) {
          int sourceY = y % sourceHeight;
          int targetOffset = y * targetWidth;
@@ -115,7 +142,6 @@ final class GraveStoneMaterialTexture {
             tiled[targetOffset + x] = source[sourceOffset + x % sourceWidth];
          }
       }
-      return tiled;
    }
 
    private static int[] getSpritePixels(IIcon icon, int width, int height) {
@@ -171,21 +197,21 @@ final class GraveStoneMaterialTexture {
       if (location == null) {
          return false;
       }
-      Boolean cached = RESOURCE_AVAILABILITY.get(location);
-      if (Boolean.TRUE.equals(cached)) {
-         return true;
+      byte cached = RESOURCE_AVAILABILITY.getByte(location);
+      if (cached != 0) {
+         return cached == 2;
       }
       try {
          IResource resource = Minecraft.getMinecraft().getResourceManager().getResource(location);
          InputStream stream = resource.getInputStream();
          stream.close();
-         RESOURCE_AVAILABILITY.put(location, Boolean.TRUE);
+         RESOURCE_AVAILABILITY.put(location, (byte) 2);
          return true;
       } catch (IOException e) {
-         // Keep missing entries uncached so a resource pack can finish loading
-         // and be checked again on the next render.
+         RESOURCE_AVAILABILITY.put(location, (byte) 1);
          return false;
       } catch (RuntimeException e) {
+         RESOURCE_AVAILABILITY.put(location, (byte) 1);
          // Resource packs are third-party input too; malformed locations are
          // treated as unavailable and the renderer keeps its valid fallback.
          return false;

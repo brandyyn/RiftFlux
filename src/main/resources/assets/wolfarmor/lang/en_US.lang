@@ -3,8 +3,13 @@ item.wolfarmor.chainWolfArmor.name=Chain Wolf Armor
 item.wolfarmor.ironWolfArmor.name=Iron Wolf Armor
 item.wolfarmor.goldWolfArmor.name=Gold Wolf Armor
 item.wolfarmor.diamondWolfArmor.name=Diamond Wolf Armor
+item.wolfarmor.raijinDogArmor.name=Raijin Wolf Armour
+item.wolfarmor.holyDogArmor.name=Holy Wolf Armour
+item.wolfarmor.quetzalDogArmor.name=Quetzal Wolf Armour
+tooltip.wolfarmor.dogArmor.dyeable=This wolf armour can be dyed!
 
 container.wolfarmor.wolf=%1$s
+container.wolfarmor.armorDurability=Armour: %s/%s
 
 gui.wolfarmor.config=Wolf Armor Mod
 gui.wolfarmor.configSubtitle=Configuration Settings

@@ -36,9 +36,9 @@ extends Stat {
     @Override
     public String getAppliedDescriptionString(EntityPlayer player) {
         if (this.getPlayerStatLevel(player) == 0) {
-            return "Chance to find additional items when harvesting blocks.";
+            return net.minecraft.util.StatCollector.translateToLocal("stat.gokistats.treasure_finder.description");
         }
-        return "Chance to find more rare additional items when harvesting blocks.";
+        return net.minecraft.util.StatCollector.translateToLocal("stat.gokistats.treasure_finder.description_rare");
     }
 
     @Override
@@ -69,12 +69,29 @@ extends Stat {
     }
 
     public List<Integer> getApplicableChanceList(Block block, int blockMD, int level) {
-        ArrayList<Integer> chance = new ArrayList<Integer>();
+        // Preserve the legacy List-returning API; internal harvests use appendHarvestDrops.
+        it.unimi.dsi.fastutil.ints.IntArrayList chance = new it.unimi.dsi.fastutil.ints.IntArrayList();
         for (TreasureFinderEntry tfe : entries) {
             if (tfe.miniumLevel > level || (tfe.block != null || block != Blocks.dirt && block != Blocks.grass) && (tfe.block != block || tfe.blockMD != blockMD)) continue;
             chance.add(tfe.chance);
         }
         return chance;
+    }
+
+    /** Rolls eligible entries in configuration order, constructing only successful drops. */
+    public boolean appendHarvestDrops(Block block, int blockMD, int level, java.util.Random random, List<ItemStack> drops) {
+        boolean found = false;
+        for (int i = 0; i < entries.size(); i++) {
+            TreasureFinderEntry entry = entries.get(i);
+            if (entry.miniumLevel > level
+                    || (entry.block != null || block != Blocks.dirt && block != Blocks.grass)
+                    && (entry.block != block || entry.blockMD != blockMD)) continue;
+            // Preserve the original inclusive comparison and one draw per eligible entry.
+            if (random.nextInt(10000) > entry.chance) continue;
+            drops.add(new ItemStack(entry.item, 1, entry.itemMD));
+            found = true;
+        }
+        return found;
     }
 
     @Override

@@ -10,7 +10,6 @@ import com.voidsrift.riftflux.morecreeps.MoreCreepsConfig;
  */
 public final class GriefingConfig {
     public static final String CATEGORY = MoreCreepsConfig.CATEGORY + ".griefing";
-
     public static final boolean atomExplosion = flag("AtomExplosionGriefing", "Atoms' gravity-well explosions destroy blocks.");
     public static final boolean blorpEatsTrees = flag("BlorpEatsTrees", false, "Hungry Blorps eat leaves and logs (1.2.5 default: true).");
     public static final boolean bumPlantsFlowers = flag("BumPlantsFlowers", "Bums leave flowers on grass where they pee.");

@@ -23,8 +23,10 @@ public class GSCompatibilityRpgInventory {
                for(int slot = 0; slot < inventory.getSizeInventory(); ++slot) {
                   ItemStack stack = inventory.getStackInSlot(slot);
                   if (stack != null) {
-                     items.add(stack.copy());
+                     ItemStack transferred = stack.copy();
                      inventory.setInventorySlotContents(slot, (ItemStack)null);
+                     items.add(transferred);
+                     inventory.markDirty();
                   }
                }
             }

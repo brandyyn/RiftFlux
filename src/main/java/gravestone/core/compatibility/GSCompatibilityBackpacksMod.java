@@ -1,45 +1,52 @@
 package gravestone.core.compatibility;
 
 import gravestone.config.GraveStoneConfig;
-import gravestone.core.logger.GSLogger;
-import java.lang.reflect.Constructor;
-import java.lang.reflect.Method;
+import java.lang.invoke.MethodHandle;
+import java.lang.invoke.MethodHandles;
+import java.lang.invoke.MethodType;
 import java.util.List;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
 
 public class GSCompatibilityBackpacksMod {
-   protected static boolean isInstalled = false;
+    protected static boolean isInstalled = false;
+    private GSCompatibilityBackpacksMod() {}
 
-   private GSCompatibilityBackpacksMod() {
-   }
-
-   public static void addItems(List<ItemStack> items, EntityPlayer player) {
-      if (isInstalled() && GraveStoneConfig.storeBackpacksItems) {
-         try {
-            Class<?> PlayerSaveClass = Class.forName("de.eydamos.backpack.saves.PlayerSave");
-            if (PlayerSaveClass != null) {
-               Constructor constructor = PlayerSaveClass.getConstructor(EntityPlayer.class);
-               Object playerSave = constructor.newInstance(player);
-               Method getPersonalBackpackMethod = playerSave.getClass().getDeclaredMethod("getPersonalBackpack");
-               Method setPersonalBackpackMethod = playerSave.getClass().getDeclaredMethod("setPersonalBackpack", ItemStack.class);
-               if (getPersonalBackpackMethod != null && setPersonalBackpackMethod != null) {
-                  Object backpackObject = getPersonalBackpackMethod.invoke(playerSave);
-                  if (backpackObject != null && backpackObject instanceof ItemStack) {
-                     items.add(((ItemStack)backpackObject).copy());
-                     setPersonalBackpackMethod.invoke(playerSave, (ItemStack)null);
-                  }
-               }
+    public static void addItems(List<ItemStack> items, EntityPlayer player) {
+        if (!isInstalled() || !GraveStoneConfig.storeBackpacksItems) return;
+        Api api = LazyApi.INSTANCE;
+        if (api.create == null) return;
+        try {
+            Object save = (Object) api.create.invokeExact(player);
+            Object backpack = (Object) api.get.invokeExact(save);
+            if (backpack instanceof ItemStack) {
+                ItemStack transferred = ((ItemStack) backpack).copy();
+                // Claim the original before handing the copy to another owner.
+                api.set.invokeExact(save, (ItemStack) null);
+                items.add(transferred);
             }
-         } catch (Exception var8) {
-            GSLogger.logError("Can't save Backpacks items!!!");
-            var8.printStackTrace();
-         }
-      }
+        } catch (Throwable failure) {
+            if (failure instanceof Error) throw (Error) failure;
+            throw new IllegalStateException("Cannot transfer Backpacks personal backpack into grave", failure);
+        }
+    }
 
-   }
-
-   public static boolean isInstalled() {
-      return isInstalled;
-   }
+    private static final class LazyApi { static final Api INSTANCE = new Api(); }
+    private static final class Api {
+        final MethodHandle create, get, set;
+        Api() {
+            MethodHandle constructor, getter, setter;
+            try {
+                Class<?> type = Class.forName("de.eydamos.backpack.saves.PlayerSave");
+                constructor = MethodHandles.publicLookup().unreflectConstructor(type.getConstructor(EntityPlayer.class)).asType(MethodType.methodType(Object.class, EntityPlayer.class));
+                getter = MethodHandles.publicLookup().unreflect(type.getDeclaredMethod("getPersonalBackpack")).asType(MethodType.methodType(Object.class, Object.class));
+                setter = MethodHandles.publicLookup().unreflect(type.getDeclaredMethod("setPersonalBackpack", ItemStack.class)).asType(MethodType.methodType(void.class, Object.class, ItemStack.class));
+            } catch (ReflectiveOperationException missing) {
+                cpw.mods.fml.common.FMLLog.warning("Backpacks grave compatibility unavailable: %s", missing);
+                constructor = getter = setter = null;
+            }
+            create = constructor; get = getter; set = setter;
+        }
+    }
+    public static boolean isInstalled() { return isInstalled; }
 }

@@ -23,7 +23,7 @@ extends DamageSourceProtectionStat {
 
     @Override
     public String getAppliedDescriptionString(EntityPlayer player) {
-        return "Take " + Helper.trimDecimals(this.getBonus(this.getPlayerStatLevel(player)) * 100.0f, 1) + "% less damage from explosions.";
+        return net.minecraft.util.StatCollector.translateToLocalFormatted("stat.gokistats.tough_skin.description", Helper.trimDecimals(this.getBonus(this.getPlayerStatLevel(player)) * 100.0f, 1));
     }
 
     @Override

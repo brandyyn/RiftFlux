@@ -6,6 +6,7 @@ import cpw.mods.fml.common.event.FMLInitializationEvent;
 import cpw.mods.fml.common.event.FMLPreInitializationEvent;
 import cpw.mods.fml.common.registry.GameRegistry;
 import net.minecraft.init.Blocks;
+import net.minecraft.init.Items;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraftforge.common.MinecraftForge;
@@ -46,12 +47,18 @@ public final class PetRosterContent {
         // and to tick already-tracked pets.  Without this registration newly
         // tamed pets remained pending until the next login/chunk join.
         FMLCommonHandler.instance().bus().register(events);
-        GameRegistry.addRecipe(new ItemStack(ocarina, 1, 0), "CCC", 'C', Blocks.hardened_clay);
+        GameRegistry.addRecipe(
+                new ItemStack(ocarina, 1, 0),
+                " C ", "CRC",
+                'C', Blocks.hardened_clay,
+                'R', Items.reeds
+        );
         for (int color = 0; color < 16; ++color) {
             GameRegistry.addRecipe(
                     new ItemStack(ocarina, 1, color + 1),
-                    "CCC",
-                    'C', new ItemStack(Blocks.stained_hardened_clay, 1, color)
+                    " C ", "CRC",
+                    'C', new ItemStack(Blocks.stained_hardened_clay, 1, color),
+                    'R', Items.reeds
             );
         }
     }

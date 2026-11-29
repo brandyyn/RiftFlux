@@ -18,13 +18,37 @@ import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.world.World;
 
 public class TileEntityGSGraveStone extends TileEntityGSGrave {
+   // Cached frustum bounds: the inherited implementation looks the block up and allocates a
+   // collision box for every tile entity every frame.
+   private net.minecraft.util.AxisAlignedBB renderBounds;
+
+   @cpw.mods.fml.relauncher.SideOnly(cpw.mods.fml.relauncher.Side.CLIENT)
+   @Override
+   public net.minecraft.util.AxisAlignedBB getRenderBoundingBox() {
+      if (this.renderBounds == null || this.renderBounds.minX != this.xCoord + (-0.5D)
+            || this.renderBounds.minY != this.yCoord || this.renderBounds.minZ != this.zCoord + (-0.5D)) {
+         this.renderBounds = net.minecraft.util.AxisAlignedBB.getBoundingBox(
+               this.xCoord + (-0.5D), this.yCoord, this.zCoord + (-0.5D),
+               this.xCoord + (1.5D), this.yCoord + (2.0D), this.zCoord + (1.5D));
+      }
+      return this.renderBounds;
+   }
+
+   /** Membership flags for GraveSpawnScheduler and the client fog list: O(1) "already tracked" checks instead of a
+    *  List.contains per grave load (quadratic with many graves). Transient: the lists are rebuilt on load. */
+   public boolean spawnScheduled;
+   public boolean fogTracked;
+
    protected GSGraveStoneSpawn gsSpawn;
    protected ItemStack sword = null;
+   private ItemStack preparedRenderSword;
    protected ItemStack flower = null;
    private boolean playerPlaced = false;
    private boolean ferretStatue = false;
    private boolean preserveDirtBelow;
    private long lastMobSpawnNight = Long.MIN_VALUE;
+   @cpw.mods.fml.relauncher.SideOnly(cpw.mods.fml.relauncher.Side.CLIENT)
+   private net.minecraft.entity.item.EntityItem swordRenderEntity;
    public static final int FOG_RANGE = 30;
 
    public TileEntityGSGraveStone() {
@@ -40,6 +64,7 @@ public class TileEntityGSGraveStone extends TileEntityGSGrave {
 
    @Override
    public void setEnchanted(boolean isEnchanted) {
+      if (this.isEnchanted != isEnchanted) preparedRenderSword = null;
       super.setEnchanted(isEnchanted);
       if (isEnchanted && GraveStoneConfig.randomizeEnchantedGravestoneGlintColors && !this.hasCustomGlint()) {
          Random random = this.worldObj == null ? new Random() : this.worldObj.rand;
@@ -48,14 +73,42 @@ public class TileEntityGSGraveStone extends TileEntityGSGrave {
    }
 
    public void updateEntity() {
-      this.gsSpawn.updateEntity();
-      if (this.worldObj.isRemote && GraveStoneConfig.isFogEnabled && GSTickEventHandler.getFogTicCount() == 0) {
-         EntityPlayer player = this.worldObj.getClosestPlayer((double)this.xCoord + 0.5D, (double)this.yCoord + 0.5D, (double)this.zCoord + 0.5D, 30.0D);
-         if (player != null && player == Minecraft.getMinecraft().thePlayer && TimeHelper.isFogTime(this.worldObj)) {
-            GSRenderEventHandler.addFog();
+      // Grave spawners have no client update logic.
+      if (!this.worldObj.isRemote) {
+         this.gsSpawn.updateEntity();
+      }
+   }
+
+   @Override
+   public boolean canUpdate() {
+      return !GraveStoneConfig.optimizeGraveSpawning && (this.worldObj == null || !this.worldObj.isRemote);
+   }
+
+   public void updateScheduledSpawn() {
+      this.gsSpawn.updateScheduled();
+   }
+
+   @Override
+   public void setGraveType(byte graveType) {
+      if (this.graveType == graveType) return;
+      super.setGraveType(graveType);
+      if (GraveStoneConfig.optimizeGraveSpawning && this.worldObj != null && !this.worldObj.isRemote) {
+         if (this.playerPlaced || !this.getGraveType().canSpawnMobs()) {
+            gravestone.core.event.GraveSpawnScheduler.untrack(this);
+         } else {
+            gravestone.core.event.GraveSpawnScheduler.track(this);
          }
       }
+   }
 
+   @Override
+   public void validate() {
+      super.validate();
+      if (this.worldObj != null && this.worldObj.isRemote) {
+         GSRenderEventHandler.trackGrave(this);
+      } else if (GraveStoneConfig.optimizeGraveSpawning) {
+         gravestone.core.event.GraveSpawnScheduler.track(this);
+      }
    }
 
    public static boolean isFogTime(World world) {
@@ -76,6 +129,7 @@ public class TileEntityGSGraveStone extends TileEntityGSGrave {
    }
 
    public void readFromNBT(NBTTagCompound nbtTag) {
+      preparedRenderSword = null;
       super.readFromNBT(nbtTag);
       this.readType(nbtTag);
       this.inventory.readItems(nbtTag);
@@ -93,6 +147,10 @@ public class TileEntityGSGraveStone extends TileEntityGSGrave {
 
       this.readSwordInfo(nbtTag);
       this.readFlowerInfo(nbtTag);
+      if (GraveStoneConfig.optimizeGraveSpawning && this.worldObj != null && !this.worldObj.isRemote) {
+         if (this.playerPlaced || !this.getGraveType().canSpawnMobs()) gravestone.core.event.GraveSpawnScheduler.untrack(this);
+         else gravestone.core.event.GraveSpawnScheduler.track(this);
+      }
    }
 
    public void writeToNBT(NBTTagCompound nbtTag) {
@@ -151,8 +209,72 @@ public class TileEntityGSGraveStone extends TileEntityGSGrave {
       return this.sword;
    }
 
+   @Override
+   public void setCustomGlint(int customGlint) {
+      if (this.customGlint != customGlint || !this.isEnchanted) preparedRenderSword = null;
+      super.setCustomGlint(customGlint);
+   }
+
+   @cpw.mods.fml.relauncher.SideOnly(cpw.mods.fml.relauncher.Side.CLIENT)
+   public ItemStack getPreparedRenderSword() {
+      if (preparedRenderSword == null && sword != null) {
+         preparedRenderSword = sword;
+         if (hasCustomGlint() || isEnchanted() && !sword.isItemEnchanted()) {
+            preparedRenderSword = sword.copy();
+            if (!preparedRenderSword.hasTagCompound()) preparedRenderSword.setTagCompound(new NBTTagCompound());
+            preparedRenderSword.getTagCompound().setTag("ench", new net.minecraft.nbt.NBTTagList());
+            if (hasCustomGlint()) {
+               preparedRenderSword.getTagCompound().setInteger(
+                     com.voidsrift.riftflux.vortex.lib.helper.EnchantHelper.CUSTOM_GLINT_TAG, getCustomGlint());
+            }
+         }
+      }
+      return preparedRenderSword;
+   }
+
+   @cpw.mods.fml.relauncher.SideOnly(cpw.mods.fml.relauncher.Side.CLIENT)
+   public net.minecraft.entity.item.EntityItem getSwordRenderEntity(World world, ItemStack stack) {
+      // Inventory preview tiles live in singleton renderers and must not retain a world.
+      if (this.worldObj == null) {
+         net.minecraft.entity.item.EntityItem preview = new net.minecraft.entity.item.EntityItem(world, 0.0D, 0.0D, 0.0D, stack);
+         preview.hoverStart = 0.0F;
+         return preview;
+      }
+      if (swordRenderEntity == null || swordRenderEntity.worldObj != world) {
+         swordRenderEntity = new net.minecraft.entity.item.EntityItem(world, 0.0D, 0.0D, 0.0D, stack);
+         swordRenderEntity.hoverStart = 0.0F;
+      } else if (swordRenderEntity.getEntityItem() != stack) {
+         swordRenderEntity.setEntityItemStack(stack);
+      }
+      return swordRenderEntity;
+   }
+
+   @Override
+   public void invalidate() {
+      super.invalidate();
+      releaseRenderEntity();
+   }
+
+   @Override
+   public void onChunkUnload() {
+      super.onChunkUnload();
+      releaseRenderEntity();
+   }
+
+   private void releaseRenderEntity() {
+      if (GraveStoneConfig.optimizeGraveSpawning) {
+         gravestone.core.event.GraveSpawnScheduler.untrack(this);
+      }
+      if (this.worldObj != null && this.worldObj.isRemote) {
+         GSRenderEventHandler.untrackGrave(this);
+         this.swordRenderEntity = null;
+      }
+   }
+
    public void setSword(ItemStack sword) {
+      preparedRenderSword = null;
       this.sword = sword;
+      ++this.renderMeshVersion;
    }
 
    public void dropSword() {
@@ -173,6 +295,7 @@ public class TileEntityGSGraveStone extends TileEntityGSGrave {
 
    public void setFlower(ItemStack flower) {
       this.flower = flower;
+      ++this.renderMeshVersion;
    }
 
    public void dropFlower() {
@@ -197,6 +320,10 @@ public class TileEntityGSGraveStone extends TileEntityGSGrave {
 
    public void setPlayerPlaced(boolean playerPlaced) {
       this.playerPlaced = playerPlaced;
+      if (GraveStoneConfig.optimizeGraveSpawning) {
+         if (playerPlaced) gravestone.core.event.GraveSpawnScheduler.untrack(this);
+         else gravestone.core.event.GraveSpawnScheduler.track(this);
+      }
       this.markDirty();
    }
 
@@ -206,6 +333,7 @@ public class TileEntityGSGraveStone extends TileEntityGSGrave {
 
    public void setFerretStatue(boolean ferretStatue) {
       this.ferretStatue = ferretStatue;
+      ++this.renderMeshVersion;
       this.markDirty();
    }
 

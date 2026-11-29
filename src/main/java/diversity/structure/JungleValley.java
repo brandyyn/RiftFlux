@@ -12,6 +12,8 @@
  */
 package diversity.structure;
 
+
+import com.voidsrift.riftflux.diversity.CavernLiquids;
 import diversity.cavegen.JungleValleyGenerator;
 import diversity.structure.GlobalFeature;
 import diversity.suppliers.EnumBlock;
@@ -35,6 +37,7 @@ public class JungleValley
 extends GlobalFeature {
     public Table3d blocks = new Table3d();
     public Point startPoint;
+    private Block lakeLiquid;
     private long caveSeed;
     private int caveOriginX;
     private int caveOriginZ;
@@ -45,6 +48,7 @@ extends GlobalFeature {
     public JungleValley(Random random, int coordX, int coordZ) {
         super(random, coordX, coordZ, 7, 5, 9);
         this.caveSeed = random.nextLong();
+        this.lakeLiquid = CavernLiquids.choose(new Random(this.caveSeed ^ 0x4C414B45L));
         this.caveOriginX = coordX;
         this.caveOriginZ = coordZ;
         Random caveRandom = new Random(this.caveSeed);
@@ -52,7 +56,6 @@ extends GlobalFeature {
         List<Point> sphereCenter = caveGen.getControlPoints(caveRandom, coordX, 68, coordZ);
         this.blocks = caveGen.getCavePoints(sphereCenter, caveRandom);
         caveGen.generateBlockType(caveRandom, this.blocks, 40);
-        this.blocks.mutateTable();
         this.startPoint = sphereCenter.get(0);
         int maxX = this.startPoint.x;
         int minX = this.startPoint.x;
@@ -60,29 +63,12 @@ extends GlobalFeature {
         int minY = this.startPoint.y;
         int maxZ = this.startPoint.z;
         int minZ = this.startPoint.z;
-        for (Integer y : this.blocks.descendingKeySet()) {
-            for (Integer x : this.blocks.rowKeySet(y)) {
-                for (Integer z : this.blocks.columnKeySet(y, x)) {
-                    if (x < minX) {
-                        minX = x;
-                    }
-                    if (x > maxX) {
-                        maxX = x;
-                    }
-                    if (y < minY) {
-                        minY = y;
-                    }
-                    if (y > maxY) {
-                        maxY = y;
-                    }
-                    if (z < minZ) {
-                        minZ = z;
-                    }
-                    if (z <= maxZ) continue;
-                    maxZ = z;
-                }
-            }
-        }
+        minX = Math.min(minX, this.blocks.minX());
+        maxX = Math.max(maxX, this.blocks.maxX());
+        minY = Math.min(minY, this.blocks.minY());
+        maxY = Math.max(maxY, this.blocks.maxY());
+        minZ = Math.min(minZ, this.blocks.minZ());
+        maxZ = Math.max(maxZ, this.blocks.maxZ());
         this.boundingBox = new StructureBoundingBox(minX, minY, minZ, maxX, maxY, maxZ);
         CaveVoxelCache.put(this, this.blocks);
         this.blocks = new Table3d();
@@ -91,6 +77,7 @@ extends GlobalFeature {
     @Override
     protected void func_143012_a(NBTTagCompound tag) {
         super.func_143012_a(tag);
+        tag.setString("LakeLiquid", Block.blockRegistry.getNameForObject(this.lakeLiquid));
         tag.setLong("caveSeed", this.caveSeed);
         tag.setInteger("caveOriginX", this.caveOriginX);
         tag.setInteger("caveOriginZ", this.caveOriginZ);
@@ -99,6 +86,8 @@ extends GlobalFeature {
     @Override
     protected void func_143011_b(NBTTagCompound tag) {
         super.func_143011_b(tag);
+        this.lakeLiquid = tag.hasKey("LakeLiquid", 8)
+                ? CavernLiquids.resolveSaved(tag.getString("LakeLiquid")) : EnumBlock.poison_water.block;
         this.caveOriginX = tag.hasKey("caveOriginX") ? tag.getInteger("caveOriginX") : this.boundingBox.minX;
         this.caveOriginZ = tag.hasKey("caveOriginZ") ? tag.getInteger("caveOriginZ") : this.boundingBox.minZ;
         this.caveSeed = tag.hasKey("caveSeed")
@@ -113,6 +102,9 @@ extends GlobalFeature {
         }
         this.loadCave();
         this.generateCaveBlocks(world, random, structureBoundingBox);
+        if (this.finishCaveChunk()) {
+            CaveVoxelCache.remove(this);
+        }
         this.blocks = new Table3d();
         return true;
     }
@@ -123,39 +115,35 @@ extends GlobalFeature {
     }
 
     private void generateCaveBlocks(World world, Random random, StructureBoundingBox structureBoundingBox) {
-        for (Integer x : this.blocks.mutation.rowKeySet()) {
-            for (Integer z : this.blocks.mutation.row(x).keySet()) {
-                if (!structureBoundingBox.isVecInside(x.intValue(), 20, z.intValue())) continue;
-                for (Integer y : this.blocks.mutation.get(x, z).keySet()) {
+        for (int x = Math.max(structureBoundingBox.minX, this.blocks.minX()); x <= Math.min(structureBoundingBox.maxX, this.blocks.maxX()); ++x) {
+            for (int z = Math.max(structureBoundingBox.minZ, this.blocks.minZ()); z <= Math.min(structureBoundingBox.maxZ, this.blocks.maxZ()); ++z) {
+                for (int y = this.blocks.minY(); y <= this.blocks.maxY(); ++y) {
                     if (!this.blocks.containsKey(x, y, z)) continue;
                     if (this.blocks.get(x, y, z).equals((Object)EnumCubeType.AIR)) {
-                        world.setBlock(x.intValue(), y.intValue(), z.intValue(), Blocks.air);
+                        world.setBlock(x, y, z, Blocks.air);
                         continue;
                     }
                     if (!this.blocks.get(x, y, z).equals((Object)EnumCubeType.WATER)) continue;
-                    world.setBlock(x.intValue(), y.intValue(), z.intValue(), EnumBlock.poison_water.block);
+                    world.setBlock(x, y, z, this.lakeLiquid);
                 }
             }
         }
-        for (Integer x : this.blocks.mutation.rowKeySet()) {
-            for (Integer z : this.blocks.mutation.row(x).keySet()) {
-                if (!structureBoundingBox.isVecInside(x.intValue(), 20, z.intValue())) continue;
-                for (Integer y : this.blocks.mutation.get(x, z).keySet()) {
+        for (int x = Math.max(structureBoundingBox.minX, this.blocks.minX()); x <= Math.min(structureBoundingBox.maxX, this.blocks.maxX()); ++x) {
+            for (int z = Math.max(structureBoundingBox.minZ, this.blocks.minZ()); z <= Math.min(structureBoundingBox.maxZ, this.blocks.maxZ()); ++z) {
+                for (int y = this.blocks.minY(); y <= this.blocks.maxY(); ++y) {
                     if (!this.blocks.containsKey(x, y, z)) continue;
                     if (this.blocks.get(x, y, z).equals((Object)EnumCubeType.ROOF)) {
                         this.generateRoof(world, random, x, y, z);
                     } else if (this.blocks.get(x, y, z).equals((Object)EnumCubeType.WALL)) {
                         this.generateWall(world, random, x, y, z);
                     } else if (this.blocks.get(x, y, z).equals((Object)EnumCubeType.GROUND)) {
-                        world.setBlock(x.intValue(), y.intValue(), z.intValue(), (Block)Blocks.grass);
+                        world.setBlock(x, y, z, (Block)Blocks.grass);
                     } else if (this.blocks.get(x, y, z).equals((Object)EnumCubeType.UNDERGROUND)) {
                         this.generateUnderGround(world, random, x, y, z);
                     }
-                    this.blocks.remove(x, y, z);
                 }
             }
         }
-        this.blocks.compactMutation();
     }
 
     private void rebuildCave() {
@@ -164,14 +152,14 @@ extends GlobalFeature {
         List<Point> sphereCenter = caveGen.getControlPoints(caveRandom, this.caveOriginX, 68, this.caveOriginZ);
         this.blocks = caveGen.getCavePoints(sphereCenter, caveRandom);
         caveGen.generateBlockType(caveRandom, this.blocks, 40);
-        this.blocks.mutateTable();
         this.startPoint = sphereCenter.get(0);
     }
 
     private void loadCave() {
-        Table3d cached = CaveVoxelCache.take(this);
+        Table3d cached = CaveVoxelCache.get(this);
         if (cached == null) {
             this.rebuildCave();
+            CaveVoxelCache.put(this, this.blocks);
         } else {
             this.blocks = cached;
         }

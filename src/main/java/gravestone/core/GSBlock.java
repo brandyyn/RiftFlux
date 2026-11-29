@@ -60,7 +60,8 @@ public class GSBlock {
       graveStone = new BlockGSGraveStone();
       GameRegistry.registerBlock(graveStone, ItemBlockGSGraveStone.class, "GSGraveStone");
 
-      for(byte i = 0; i < EnumGraves.values().length; ++i) {
+      EnumGraves[] graveTypes = EnumGraves.values();
+      for(byte i = 0; i < graveTypes.length; ++i) {
          ItemStack graveStoneStack = new ItemStack(graveStone, 1, 0);
          NBTTagCompound nbt = new NBTTagCompound();
          nbt.setByte("GraveType", i);
@@ -69,7 +70,7 @@ public class GSBlock {
          }
 
          graveStoneStack.setTagCompound(nbt);
-         LanguageRegistry.addName(graveStoneStack, EnumGraves.values()[i].getName());
+         LanguageRegistry.addName(graveStoneStack, graveTypes[i].getName());
       }
 
       memorial = new BlockGSMemorial();

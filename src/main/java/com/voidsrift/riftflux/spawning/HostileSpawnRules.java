@@ -86,9 +86,19 @@ public final class HostileSpawnRules {
         return entity instanceof IMob || entity instanceof EntityMob;
     }
 
+    /**
+     * Resolved once per class: spawn selection asks this for every candidate of every pick, so two
+     * isAssignableFrom checks per call added up across long modded spawn lists. ClassValue is thread-safe and holds
+     * classes weakly; the Boolean values are the shared TRUE/FALSE constants, so nothing is allocated per call.
+     */
+    private static final ClassValue<Boolean> HOSTILE_CLASS = new ClassValue<Boolean>() {
+        @Override
+        protected Boolean computeValue(Class<?> type) {
+            return IMob.class.isAssignableFrom(type) || EntityMob.class.isAssignableFrom(type);
+        }
+    };
+
     public static boolean isHostileClass(Class<?> entityClass) {
-        return entityClass != null
-                && (IMob.class.isAssignableFrom(entityClass)
-                || EntityMob.class.isAssignableFrom(entityClass));
+        return entityClass != null && HOSTILE_CLASS.get(entityClass);
     }
 }

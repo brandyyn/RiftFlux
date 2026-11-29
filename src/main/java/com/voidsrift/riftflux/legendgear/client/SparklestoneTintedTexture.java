@@ -5,6 +5,7 @@ import cpw.mods.fml.common.FMLLog;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import java.awt.image.BufferedImage;
+import java.awt.image.DataBufferInt;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.Arrays;
@@ -105,14 +106,15 @@ public final class SparklestoneTintedTexture {
 
                 int width = original.getWidth();
                 int height = original.getHeight();
-                int[] pixels = new int[width * height];
+                BufferedImage tinted = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
+                // Fresh TYPE_INT_ARGB has contiguous, non-premultiplied int storage.
+                // Decode directly into it instead of retaining a second full pixel array.
+                int[] pixels = ((DataBufferInt) tinted.getRaster().getDataBuffer()).getData();
                 original.getRGB(0, 0, width, height, pixels, 0, width);
                 for (int index = 0; index < pixels.length; ++index) {
                     pixels[index] = TerraMineChestColor.tintSparklePixel(pixels[index], runeTint);
                 }
 
-                BufferedImage tinted = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
-                tinted.setRGB(0, 0, width, height, pixels, 0, width);
                 AnimationMetadataSection animation =
                         (AnimationMetadataSection) resource.getMetadata("animation");
                 loadSprite(new BufferedImage[] {tinted}, animation, false);

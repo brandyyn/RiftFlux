@@ -92,10 +92,7 @@ public final class MsgPetRosterAction implements IMessage {
             if ((action == SUMMON || action == SEND_HOME)
                     && ModConfig.petTeleportRequiresLinkedOcarina
                     && !ItemPetOcarina.playerHasTeleportItemFor(player, entry)) {
-                player.addChatMessage(new ChatComponentText(
-                        "You need " + entry.name + "'s linked "
-                                + (PetRosterService.isAppa(entry) ? "Appa Whistle" : "ocarina") + " on you."
-                ));
+                player.addChatMessage(new net.minecraft.util.ChatComponentTranslation("text.riftflux.you_need_s_s_linked_s_on_you", entry.name, (PetRosterService.isAppa(entry) ? "Appa Whistle" : "ocarina")));
                 return;
             }
             PetRosterService.TeleportResult teleportResult = null;
@@ -131,10 +128,7 @@ public final class MsgPetRosterAction implements IMessage {
                     return;
             }
             if (teleportResult == PetRosterService.TeleportResult.COOLDOWN) {
-                player.addChatMessage(new ChatComponentText(
-                        "Teleport cooldown active for "
-                                + PetRosterService.getTeleportCooldownRemainingSeconds(player, entry) + "s."
-                ));
+                player.addChatMessage(new net.minecraft.util.ChatComponentTranslation("text.riftflux.teleport_cooldown_active_for_ss", PetRosterService.getTeleportCooldownRemainingSeconds(player, entry)));
             }
             if (teleportResult != null) {
                 // A shared cooldown changes every pet row, so refresh all metadata.

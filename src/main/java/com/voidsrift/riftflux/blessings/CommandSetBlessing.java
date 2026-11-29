@@ -22,7 +22,7 @@ public class CommandSetBlessing extends CommandBase {
 
     @Override
     public String getCommandUsage(ICommandSender sender) {
-        return "/setBlessing <blessing|random|none>";
+        return "commands.riftflux.set_blessing.usage";
     }
 
     @Override

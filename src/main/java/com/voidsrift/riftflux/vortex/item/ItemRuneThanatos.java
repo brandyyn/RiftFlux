@@ -35,7 +35,7 @@ public class ItemRuneThanatos extends Item {
     @Override
     @cpw.mods.fml.relauncher.SideOnly(cpw.mods.fml.relauncher.Side.CLIENT)
     public void addInformation(ItemStack stack, net.minecraft.entity.player.EntityPlayer player, java.util.List list, boolean advanced) {
-        list.add(net.minecraft.util.EnumChatFormatting.LIGHT_PURPLE + "Helps to keep you anchored in the mortal realm...");
+        list.add(net.minecraft.util.StatCollector.translateToLocalFormatted("text.riftflux.shelps_to_keep_you_anchored_in_the_mortal_realm", net.minecraft.util.EnumChatFormatting.LIGHT_PURPLE));
     }
 
 }

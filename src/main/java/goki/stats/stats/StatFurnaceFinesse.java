@@ -28,7 +28,7 @@ extends Stat {
     @Override
     public String getAppliedDescriptionString(EntityPlayer player) {
         int level = this.getPlayerStatLevel(player);
-        return "Furnaces around you smelt " + this.getBonus(level) + " ticks faster " + this.getSecondaryBonus(level) + "% of the time.";
+        return net.minecraft.util.StatCollector.translateToLocalFormatted("stat.gokistats.furnace_finesse.description", this.getBonus(level), this.getSecondaryBonus(level));
     }
 }
 

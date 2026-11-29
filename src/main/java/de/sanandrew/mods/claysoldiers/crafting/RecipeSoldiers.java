@@ -24,6 +24,11 @@ public class RecipeSoldiers
 implements IRecipe {
     private final List<ItemStack> p_dollMaterials = new ArrayList<ItemStack>();
 
+    /** Doll materials, read by the NEI recipe handler. */
+    public List<ItemStack> getDollMaterials() {
+        return this.p_dollMaterials;
+    }
+
     public void addDollMaterial(ItemStack stack) {
         this.p_dollMaterials.add(stack);
     }

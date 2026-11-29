@@ -21,6 +21,7 @@ public final class PetKnockdownTimeout {
     private static ConfigResolver.CompiledEntityFilter cachedBlacklistFilter;
     private static String[] cachedWhitelistEntries;
     private static ConfigResolver.CompiledEntityFilter cachedWhitelistFilter;
+    private static boolean cachedWhitelistConfigured;
 
     private PetKnockdownTimeout() {
     }
@@ -87,8 +88,9 @@ public final class PetKnockdownTimeout {
         if (entity == null || player == null || RFNetwork.CH == null || entity.worldObj == null) {
             return;
         }
-        NBTTagCompound data = entity.getEntityData();
-        if (!data.getBoolean(NBT_ACTIVE)) {
+        // Peeked: called whenever a player starts tracking an entity, so most entities have no timer data.
+        NBTTagCompound data = PetRosterService.peekForgeData(entity);
+        if (data == null || !data.getBoolean(NBT_ACTIVE)) {
             return;
         }
 
@@ -105,13 +107,16 @@ public final class PetKnockdownTimeout {
         if (entity == null || entity.worldObj == null) {
             return;
         }
-        NBTTagCompound data = entity.getEntityData();
         if (remainingTicks < 0) {
-            data.removeTag(CLIENT_ACTIVE);
-            data.removeTag(CLIENT_DEADLINE);
+            NBTTagCompound data = PetRosterService.peekForgeData(entity);
+            if (data != null) {
+                data.removeTag(CLIENT_ACTIVE);
+                data.removeTag(CLIENT_DEADLINE);
+            }
             return;
         }
 
+        NBTTagCompound data = entity.getEntityData();
         data.setBoolean(CLIENT_ACTIVE, true);
         data.setLong(CLIENT_DEADLINE, entity.worldObj.getTotalWorldTime() + (long) remainingTicks);
     }
@@ -120,8 +125,8 @@ public final class PetKnockdownTimeout {
         if (entity == null || entity.worldObj == null) {
             return -1;
         }
-        NBTTagCompound data = entity.getEntityData();
-        if (!data.getBoolean(CLIENT_ACTIVE)) {
+        NBTTagCompound data = PetRosterService.peekForgeData(entity);
+        if (data == null || !data.getBoolean(CLIENT_ACTIVE)) {
             return -1;
         }
 
@@ -142,8 +147,8 @@ public final class PetKnockdownTimeout {
                 && !((PetKnockdownTimeoutAccess) entity).riftflux$isKnockdownTimeoutActive()) {
             return Long.MIN_VALUE;
         }
-        NBTTagCompound data = entity.getEntityData();
-        return data.getBoolean(NBT_ACTIVE) ? data.getLong(NBT_DEADLINE) : Long.MIN_VALUE;
+        NBTTagCompound data = PetRosterService.peekForgeData(entity);
+        return data != null && data.getBoolean(NBT_ACTIVE) ? data.getLong(NBT_DEADLINE) : Long.MIN_VALUE;
     }
 
     public static void refresh(EntityLivingBase entity) {
@@ -172,29 +177,60 @@ public final class PetKnockdownTimeout {
         if (matchesConfiguredEntity(entity, ModConfig.petKnockdownTimeoutMobBlacklist, true)) {
             return false;
         }
-        return !hasEntries(ModConfig.petKnockdownTimeoutMobWhitelist)
+        String[] whitelist = ModConfig.petKnockdownTimeoutMobWhitelist;
+        if (whitelist != cachedWhitelistEntries) {
+            cachedWhitelistFilter = ConfigResolver.compileEntityFilter(whitelist);
+            cachedWhitelistConfigured = hasEntries(whitelist);
+            cachedWhitelistEntries = whitelist;
+        }
+        return !cachedWhitelistConfigured
                 || matchesConfiguredEntity(entity, ModConfig.petKnockdownTimeoutMobWhitelist, false);
     }
 
+    private static String[] cachedOverrides;
+    private static DurationOverride[] compiledOverrides = new DurationOverride[0];
+
     private static int resolveDurationSeconds(EntityLivingBase entity) {
         String[] overrides = ModConfig.petKnockdownTimeoutOverrides;
-        if (overrides != null) {
-            for (String override : overrides) {
-                if (override == null) {
-                    continue;
+        if (overrides != cachedOverrides) {
+            java.util.ArrayList<DurationOverride> parsed = new java.util.ArrayList<>();
+            if (overrides != null) {
+                for (String override : overrides) {
+                    if (override == null) {
+                        continue;
+                    }
+                    String[] parts = override.split("\\|", 2);
+                    if (parts.length != 2) {
+                        continue;
+                    }
+                    try {
+                        int seconds = clampSeconds(Integer.parseInt(parts[1].trim()));
+                        parsed.add(new DurationOverride(
+                                ConfigResolver.compileEntityFilter(new String[] {parts[0]}), seconds));
+                    } catch (NumberFormatException ignored) {
+                        // Invalid entries must not hide later valid overrides.
+                    }
                 }
-                String[] parts = override.split("\\|", 2);
-                if (parts.length != 2 || !ConfigResolver.matchesConfiguredEntity(entity, parts[0])) {
-                    continue;
-                }
-                try {
-                    return clampSeconds(Integer.parseInt(parts[1].trim()));
-                } catch (NumberFormatException ignored) {
-                    // Invalid matching entry does not hide later valid entries.
-                }
+            }
+            compiledOverrides = parsed.toArray(new DurationOverride[0]);
+            cachedOverrides = overrides;
+        }
+        for (DurationOverride override : compiledOverrides) {
+            if (override.filter.matches(entity)) {
+                return override.seconds;
             }
         }
         return clampSeconds(ModConfig.petKnockdownTimeoutSeconds);
+    }
+
+    private static final class DurationOverride {
+        private final ConfigResolver.CompiledEntityFilter filter;
+        private final int seconds;
+
+        private DurationOverride(ConfigResolver.CompiledEntityFilter filter, int seconds) {
+            this.filter = filter;
+            this.seconds = seconds;
+        }
     }
 
     private static int clampSeconds(int seconds) {
@@ -209,17 +245,19 @@ public final class PetKnockdownTimeout {
         PetKnockdownTimeoutAccess runtime = entity instanceof PetKnockdownTimeoutAccess
                 ? (PetKnockdownTimeoutAccess) entity
                 : null;
-        NBTTagCompound data = entity.getEntityData();
-        boolean active = data.getBoolean(NBT_ACTIVE);
+        NBTTagCompound data = PetRosterService.peekForgeData(entity);
+        boolean active = data != null && data.getBoolean(NBT_ACTIVE);
         if (!active && (runtime == null || !runtime.riftflux$isKnockdownTimeoutActive())) {
             return;
         }
         if (runtime != null) {
             runtime.riftflux$setKnockdownTimeoutActive(false);
         }
-        data.removeTag(NBT_ACTIVE);
-        data.removeTag(NBT_DEADLINE);
-        data.removeTag(NBT_LAST_SYNC_TICK);
+        if (data != null) {
+            data.removeTag(NBT_ACTIVE);
+            data.removeTag(NBT_DEADLINE);
+            data.removeTag(NBT_LAST_SYNC_TICK);
+        }
         if (active) {
             syncAround(entity, -1);
         }
@@ -270,6 +308,7 @@ public final class PetKnockdownTimeout {
             return cachedBlacklistFilter.matches(entity);
         }
         if (entries != cachedWhitelistEntries) {
+            cachedWhitelistConfigured = hasEntries(entries);
             cachedWhitelistEntries = entries;
             cachedWhitelistFilter = ConfigResolver.compileEntityFilter(entries);
         }

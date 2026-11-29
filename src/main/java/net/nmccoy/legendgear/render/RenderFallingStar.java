@@ -37,10 +37,24 @@ extends Render {
         return useAprilFoolsBanana() ? bananaTexture : starTexture;
     }
 
+    /** Glint Rune RGB for placed stars, or -1 for the rainbow cycle. Set by the placed-star renderer around each draw. */
+    public int tintRgb = -1;
+
     public RenderFallingStar() {
     }
 
     public void doRender(Entity par1Entity, double par2, double par4, double par6, float par8, float par9) {
+        if (com.voidsrift.riftflux.legendgear.client.DeferredFallingStarRenderer.defer(
+                this, par1Entity, par2, par4, par6, par8, par9)) return;
+        this.renderNow(par1Entity, par2, par4, par6);
+    }
+
+    /**
+     * Draws without deferral. Block renderers (placed stars, star lanterns) must use this: they draw at the origin
+     * inside their own translate/scale, which the deferred queue does not capture, so a deferred replay would put
+     * a full-size star at the camera.
+     */
+    public void renderNow(Entity par1Entity, double par2, double par4, double par6) {
         // Stars are deliberately visible at full strength through atmospheric fog.
         // Keep depth testing so terrain still occludes them normally.
         boolean fogEnabled = GL11.glIsEnabled(GL11.GL_FOG);
@@ -74,6 +88,12 @@ extends Render {
         float r = Rainbow.r(phase);
         float g = Rainbow.g(phase);
         float b = Rainbow.b(phase);
+        boolean tinted = this.tintRgb >= 0;
+        if (tinted) {
+            r = (this.tintRgb >> 16 & 255) / 255.0f;
+            g = (this.tintRgb >> 8 & 255) / 255.0f;
+            b = (this.tintRgb & 255) / 255.0f;
+        }
         float scale = (float)star.dwindle_timer * 3.0f / (float)EntityFallingStar.DWINDLE_TIME * star.getRiftFluxGrowth();
         if (star.dwindle_timer > EntityFallingStar.DWINDLE_TIME - 10) {
             GL11.glPushMatrix();
@@ -108,12 +128,20 @@ extends Render {
         GL11.glScalef((float)scale, (float)scale, (float)scale);
         this.billboard(var10, 180.0f * phase, 0.0f);
         var10.startDrawingQuads();
-        var10.setColorRGBA_F(g, b, r, 1.0f);
+        if (tinted) {
+            var10.setColorRGBA_F(r * 0.8f, g * 0.8f, b * 0.8f, 1.0f);
+        } else {
+            var10.setColorRGBA_F(g, b, r, 1.0f);
+        }
         var10.setBrightness(240);
         GL11.glScalef((float)0.8f, (float)0.8f, (float)0.8f);
         this.billboard(var10, -270.0f * phase, 0.0f);
         var10.startDrawingQuads();
-        var10.setColorRGBA_F(b, r, g, 1.0f);
+        if (tinted) {
+            var10.setColorRGBA_F(0.5f + r * 0.5f, 0.5f + g * 0.5f, 0.5f + b * 0.5f, 1.0f);
+        } else {
+            var10.setColorRGBA_F(b, r, g, 1.0f);
+        }
         var10.setBrightness(240);
         GL11.glScalef((float)0.8f, (float)0.8f, (float)0.8f);
         this.billboard(var10, 90.0f * phase, 0.0f);

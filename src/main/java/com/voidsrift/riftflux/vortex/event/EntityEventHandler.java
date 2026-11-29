@@ -167,53 +167,23 @@ public class EntityEventHandler {
 
     @SubscribeEvent
     public void onLivingDestroyArmor(LivingDestroyArmorEvent event) {
-        EntityLivingBase wearer = event.entityLiving;
-        ItemStack armor = event.armor;
-        if (armor != null && armor.getItem() == ModItems.rucksack && ItemRucksack.isDurabilityEnabled()) {
-            NBTTagCompound tag = armor.getTagCompound();
-            if (tag != null && tag.getBoolean(TAG_DROPPED_ON_BREAK)) {
-                return;
-            }
-            InventoryRucksack rucksack = ContainerHelper.getRucksackInventory(armor);
-
-            for (int i = 0; i < rucksack.getSizeInventory(); ++i) {
-                ItemStack itemStack = rucksack.getStackInSlot(i);
-                if (itemStack != null) {
-                    wearer.entityDropItem(itemStack.copy(), 0.0F);
-                    rucksack.setInventorySlotContents(i, (ItemStack) null);
-                }
-            }
-            if (tag == null) {
-                tag = new NBTTagCompound();
-                armor.setTagCompound(tag);
-            }
-            tag.setBoolean(TAG_DROPPED_ON_BREAK, true);
-        }
+        dropBrokenRucksack(event.armor, event.entityLiving);
     }
 
     @SubscribeEvent
     public void onPlayerDestroyItem(PlayerDestroyItemEvent event) {
-        if (event == null || event.entityPlayer == null) return;
-        ItemStack stack = event.original;
-        if (stack != null && stack.getItem() == ModItems.rucksack && ItemRucksack.isDurabilityEnabled()) {
-            NBTTagCompound tag = stack.getTagCompound();
-            if (tag != null && tag.getBoolean(TAG_DROPPED_ON_BREAK)) {
-                return;
-            }
-            InventoryRucksack rucksack = ContainerHelper.getRucksackInventory(stack);
-            for (int i = 0; i < rucksack.getSizeInventory(); ++i) {
-                ItemStack itemStack = rucksack.getStackInSlot(i);
-                if (itemStack != null) {
-                    event.entityPlayer.entityDropItem(itemStack.copy(), 0.0F);
-                    rucksack.setInventorySlotContents(i, (ItemStack) null);
-                }
-            }
-            if (tag == null) {
-                tag = new NBTTagCompound();
-                stack.setTagCompound(tag);
-            }
-            tag.setBoolean(TAG_DROPPED_ON_BREAK, true);
-        }
+        if (event != null && event.entityPlayer != null) dropBrokenRucksack(event.original, event.entityPlayer);
+    }
+
+    private static void dropBrokenRucksack(ItemStack stack, EntityLivingBase wearer) {
+        if (stack == null || stack.getItem() != ModItems.rucksack
+                || wearer.worldObj.isRemote || !ItemRucksack.isDurabilityEnabled()) return;
+        NBTTagCompound tag = stack.getTagCompound();
+        if (tag != null && tag.getBoolean(TAG_DROPPED_ON_BREAK)) return;
+        InventoryRucksack inventory = ContainerHelper.getRucksackInventory(stack);
+        tag = stack.getTagCompound();
+        tag.setBoolean(TAG_DROPPED_ON_BREAK, true);
+        inventory.dropContents(wearer);
     }
 
 

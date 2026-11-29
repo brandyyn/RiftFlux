@@ -29,7 +29,9 @@ public class Packets {
             ServerPacketScheduler.enqueue(new Runnable() {
                 @Override
                 public void run() {
-                    if (player != null) {
+                    // This packet opens only Satchels screens, not arbitrary RiftFlux GUIs.
+                    if (player != null && player.isEntityAlive()
+                            && (id == GuiHandler.ID_EQUIPMENT || id == GuiHandler.ID_POUCH)) {
                         player.openGui(riftflux.instance, id, player.worldObj,
                                 (int) player.posX, (int) player.posY, (int) player.posZ);
                     }

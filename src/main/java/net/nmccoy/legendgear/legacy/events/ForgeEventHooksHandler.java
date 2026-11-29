@@ -52,8 +52,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class ForgeEventHooksHandler implements com.voidsrift.riftflux.util.PlayerTicks.Ticker {
-    private static final int BOMB_THROW_GRACE_TICKS = 2;
-    private static final String QUIVER_PROXY_ARROW_TAG = "RiftFluxQuiverProxyArrow";
+    /** Mod presence is fixed after loading; resolved once instead of a map lookup per call. */
+    private static final boolean BAUBLES_LOADED = com.voidsrift.riftflux.util.ModPresence.isLoaded("Baubles");
     private static final Item[] RECORD_ITEMS = new Item[]{
             Items.record_13,
             Items.record_cat,
@@ -121,13 +121,11 @@ public class ForgeEventHooksHandler implements com.voidsrift.riftflux.util.Playe
 
         EntityPlayer player = event.entityPlayer;
         if (player.riddenByEntity instanceof EntityBomb) {
-            if (player.getEntityData().getInteger(EntityBomb.PLAYER_BOMB_CARRYING_TIME_TAG) > BOMB_THROW_GRACE_TICKS) {
-                EntityBomb carriedBomb = (EntityBomb) player.riddenByEntity;
-                carriedBomb.throwFromPlayer(player);
-                player.worldObj.playSoundAtEntity(player, "random.bow", 0.5F, 0.4F / (player.getRNG().nextFloat() * 0.4F + 0.8F));
-                player.swingItem();
-                event.setCanceled(true);
-            }
+            EntityBomb carriedBomb = (EntityBomb) player.riddenByEntity;
+            carriedBomb.throwFromPlayer(player);
+            player.worldObj.playSoundAtEntity(player, "random.bow", 0.5F, 0.4F / (player.getRNG().nextFloat() * 0.4F + 0.8F));
+            player.swingItem();
+            event.setCanceled(true);
             return;
         }
         if (!(event.target instanceof EntityBomb)) {
@@ -144,8 +142,6 @@ public class ForgeEventHooksHandler implements com.voidsrift.riftflux.util.Playe
         bomb.motionY = 0.0D;
         bomb.motionZ = 0.0D;
         bomb.thrower = player;
-        player.getEntityData().setBoolean(EntityBomb.PLAYER_BOMB_LIFT_TAG, true);
-        player.getEntityData().setInteger(EntityBomb.PLAYER_BOMB_CARRYING_TIME_TAG, 0);
         player.worldObj.playSoundAtEntity(player, "legendgear:lift", 0.2F, 1.2F);
         player.swingItem();
         event.setCanceled(true);
@@ -167,12 +163,10 @@ public class ForgeEventHooksHandler implements com.voidsrift.riftflux.util.Playe
                 return;
             }
             if (EnchantmentHelper.getEnchantmentLevel(Enchantment.infinity.effectId, bow) <= 0
-                    && !event.entityPlayer.inventory.hasItem(Items.arrow)
-                    && Quiver.findAmmoInEquippedQuiver(event.entityPlayer) != null) {
-                // Most Forge bows gate their draw with hasItem(Items.arrow).
-                // Give that check a tagged one-arrow proxy, then consume the
-                // real quiver arrow when the loose event fires.
-                addQuiverProxyArrow(event.entityPlayer);
+                    && !event.entityPlayer.inventory.hasItem(Items.arrow)) {
+                // Forge bows consume inventory ammunition themselves. Transfer a
+                // real arrow so moving it to storage cannot mint unpaid ammunition.
+                Quiver.withdrawArrowForVanillaBow(event.entityPlayer);
             }
             return;
         }
@@ -306,17 +300,7 @@ public class ForgeEventHooksHandler implements com.voidsrift.riftflux.util.Playe
                             player.getRNG().nextGaussian() * 0.08D
                     );
                 }
-            } else {
-                player.getEntityData().setInteger(
-                        EntityBomb.PLAYER_BOMB_CARRYING_TIME_TAG,
-                        player.getEntityData().getInteger(EntityBomb.PLAYER_BOMB_CARRYING_TIME_TAG) + 1
-                );
             }
-            player.getEntityData().setBoolean(EntityBomb.PLAYER_BOMB_LIFT_TAG, true);
-        } else if (player.getEntityData().getBoolean(EntityBomb.PLAYER_BOMB_LIFT_TAG)
-                || player.getEntityData().getInteger(EntityBomb.PLAYER_BOMB_CARRYING_TIME_TAG) > 0) {
-            player.getEntityData().setBoolean(EntityBomb.PLAYER_BOMB_LIFT_TAG, false);
-            player.getEntityData().setInteger(EntityBomb.PLAYER_BOMB_CARRYING_TIME_TAG, 0);
         }
     }
 
@@ -334,14 +318,8 @@ public class ForgeEventHooksHandler implements com.voidsrift.riftflux.util.Playe
         }
 
         EntityPlayer player = event.entityPlayer;
-        if (player.getEntityData().getInteger(EntityBomb.PLAYER_BOMB_CARRYING_TIME_TAG) <= BOMB_THROW_GRACE_TICKS) {
-            return;
-        }
-
         EntityBomb bomb = (EntityBomb) player.riddenByEntity;
         bomb.throwFromPlayer(player);
-        player.getEntityData().setBoolean(EntityBomb.PLAYER_BOMB_LIFT_TAG, false);
-        player.getEntityData().setInteger(EntityBomb.PLAYER_BOMB_CARRYING_TIME_TAG, 0);
         player.worldObj.playSoundAtEntity(player, "random.bow", 0.5F, 0.4F / (player.getRNG().nextFloat() * 0.4F + 0.8F));
         player.swingItem();
         event.setCanceled(true);
@@ -356,72 +334,72 @@ public class ForgeEventHooksHandler implements com.voidsrift.riftflux.util.Playe
 
         Item item = stack.getItem();
         if (item == LegendGear.quiver) {
-            this.addTooltip(event, "Right-click to absorb arrows from inventory.");
-            this.addTooltip(event, "Sneak-right-click to dump arrows back out.");
+            this.addTooltip(event, net.minecraft.util.StatCollector.translateToLocal("tooltip.legendgear.legacy.right_click_to_absorb_arrows_from"));
+            this.addTooltip(event, net.minecraft.util.StatCollector.translateToLocal("tooltip.legendgear.legacy.sneak_right_click_to_dump_arrows"));
         } else if (item == LegendGear.heartPickup) {
-            this.addTooltip(event, "Pickup heals 1 heart.");
+            this.addTooltip(event, net.minecraft.util.StatCollector.translateToLocal("tooltip.legendgear.legacy.pickup_heals_1_heart"));
         } else if (item == LegendGear.mysticSeed) {
-            this.addTooltip(event, "Plant on grass under open sky to grow a Mystic Shrub cluster.");
+            this.addTooltip(event, net.minecraft.util.StatCollector.translateToLocal("tooltip.legendgear.legacy.plant_on_grass_under_open_sky"));
         } else if (item == LegendGear.earthMedallion) {
-            this.addTooltip(event, "Throw when charged to summon an expanding quake.");
-            this.addTooltip(event, "Absorbs fall damage into charge.");
+            this.addTooltip(event, net.minecraft.util.StatCollector.translateToLocal("tooltip.legendgear.legacy.throw_when_charged_to_summon_an"));
+            this.addTooltip(event, net.minecraft.util.StatCollector.translateToLocal("tooltip.legendgear.legacy.absorbs_fall_damage_into_charge"));
         } else if (item == LegendGear.windMedallion) {
-            this.addTooltip(event, "Throw when charged to summon an arrow storm.");
-            this.addTooltip(event, "Absorbs arrow damage into charge.");
+            this.addTooltip(event, net.minecraft.util.StatCollector.translateToLocal("tooltip.legendgear.legacy.throw_when_charged_to_summon_an_2"));
+            this.addTooltip(event, net.minecraft.util.StatCollector.translateToLocal("tooltip.legendgear.legacy.absorbs_arrow_damage_into_charge"));
         } else if (item == LegendGear.fireMedallion) {
-            this.addTooltip(event, "Throw when charged to summon a delayed fireblast.");
-            this.addTooltip(event, "Absorbs fire damage into charge.");
+            this.addTooltip(event, net.minecraft.util.StatCollector.translateToLocal("tooltip.legendgear.legacy.throw_when_charged_to_summon_a"));
+            this.addTooltip(event, net.minecraft.util.StatCollector.translateToLocal("tooltip.legendgear.legacy.absorbs_fire_damage_into_charge"));
         } else if (item == LegendGear.enderMedallion) {
-            this.addTooltip(event, "Throw when charged to summon an ender bomb.");
-            this.addTooltip(event, "Gains charge when Endermen aggro on you.");
+            this.addTooltip(event, net.minecraft.util.StatCollector.translateToLocal("tooltip.legendgear.legacy.throw_when_charged_to_summon_an_3"));
+            this.addTooltip(event, net.minecraft.util.StatCollector.translateToLocal("tooltip.legendgear.legacy.gains_charge_when_endermen_aggro_on"));
         } else if (item == LegendGear.aeroAmulet) {
-            this.addTooltip(event, "Repels nearby arrows and sends them back stronger.");
+            this.addTooltip(event, net.minecraft.util.StatCollector.translateToLocal("tooltip.legendgear.legacy.repels_nearby_arrows_and_sends_them"));
             this.addAmuletModeTooltip(event);
         } else if (item == LegendGear.geoAmulet) {
-            this.addTooltip(event, "Negates fall damage and releases a quake.");
+            this.addTooltip(event, net.minecraft.util.StatCollector.translateToLocal("tooltip.legendgear.legacy.negates_fall_damage_and_releases_a"));
             this.addAmuletModeTooltip(event);
         } else if (item == LegendGear.pyroAmulet) {
-            this.addTooltip(event, "Converts fire damage into healing.");
+            this.addTooltip(event, net.minecraft.util.StatCollector.translateToLocal("tooltip.legendgear.legacy.converts_fire_damage_into_healing"));
             this.addAmuletModeTooltip(event);
         } else if (item == LegendGear.bombItem) {
-            this.addTooltip(event, "Right-click to throw a bomb.");
-            this.addTooltip(event, "Right-click a grounded bomb to hold it overhead, then right-click to throw it again.");
+            this.addTooltip(event, net.minecraft.util.StatCollector.translateToLocal("tooltip.legendgear.legacy.right_click_to_throw_a_bomb"));
+            this.addTooltip(event, net.minecraft.util.StatCollector.translateToLocal("tooltip.legendgear.legacy.right_click_a_grounded_bomb_to"));
         } else if (item == LegendGear.rockCandy) {
             this.addTooltip(event, this.getRockCandyTooltip(stack.getItemDamage()));
         } else if (item == LegendGear.itemHookshot) {
         } else if (item == LegendGear.itemKey) {
             this.addTooltip(event, StatCollector.translateToLocal("tooltip.legendgear.itemKey"));
         } else if (item == LegendGear.itemMagicPowder) {
-            this.addTooltip(event, "Sprinkles transformation magic.");
+            this.addTooltip(event, net.minecraft.util.StatCollector.translateToLocal("tooltip.legendgear.legacy.sprinkles_transformation_magic"));
         } else if (item == LegendGear.itemSlimeSword) {
-            this.addTooltip(event, "Confuses targets on hit.");
+            this.addTooltip(event, net.minecraft.util.StatCollector.translateToLocal("tooltip.legendgear.legacy.confuses_targets_on_hit"));
         } else if (item == LegendGear.itemHeadband) {
             if (LegendGear.headbandOfValorDamageBonusWithArmor || LegendGear.headbandOfValorHeadBaubleDamageBonus) {
-                this.addTooltip(event, "Boosts melee damage.");
+                this.addTooltip(event, net.minecraft.util.StatCollector.translateToLocal("tooltip.legendgear.legacy.boosts_melee_damage"));
             } else {
-                this.addTooltip(event, "While unarmored, boosts melee damage/");
+                this.addTooltip(event, net.minecraft.util.StatCollector.translateToLocal("tooltip.legendgear.legacy.while_unarmored_boosts_melee_damage"));
             }
         } else if (item == LegendGear.itemWindBoots) {
-            this.addTooltip(event, "Air-skimming with the power of a whirlwind.");
+            this.addTooltip(event, net.minecraft.util.StatCollector.translateToLocal("tooltip.legendgear.legacy.air_skimming_with_the_power_of"));
         } else if (item == Item.getItemFromBlock(LegendGear.mysticShrub)) {
-            this.addTooltip(event, "Placeable shrub that can be charged by storms.");
+            this.addTooltip(event, net.minecraft.util.StatCollector.translateToLocal("tooltip.legendgear.legacy.placeable_shrub_that_can_be_charged"));
         } else if (item == Item.getItemFromBlock(LegendGear.bombFlower)) {
-            this.addTooltip(event, "Regrows throwable bombs over time.");
+            this.addTooltip(event, net.minecraft.util.StatCollector.translateToLocal("tooltip.legendgear.legacy.regrows_throwable_bombs_over_time"));
         } else if (item == Item.getItemFromBlock(LegendGear.jarBlock)) {
-            this.addTooltip(event, "Stores items.");
+            this.addTooltip(event, net.minecraft.util.StatCollector.translateToLocal("tooltip.legendgear.legacy.stores_items"));
             if (LegendGear.clayJarSneakPickupEnabled) {
-                this.addTooltip(event, "Crouch right-click to pick up.");
+                this.addTooltip(event, net.minecraft.util.StatCollector.translateToLocal("tooltip.legendgear.legacy.crouch_right_click_to_pick_up"));
             }
         } else if (item == Item.getItemFromBlock(LegendGear.blockPedestal)) {
-            this.addTooltip(event, "Displays a sword and emits redstone while occupied.");
+            this.addTooltip(event, net.minecraft.util.StatCollector.translateToLocal("tooltip.legendgear.legacy.displays_a_sword_and_emits_redstone"));
         } else if (item == Item.getItemFromBlock(LegendGear.sugarCube)) {
-            this.addTooltip(event, "Dense sugar block used to craft Rock Candy.");
-        } else if (item == Item.getItemFromBlock(LegendGear.blockGrindNode)) {
-            this.addTooltip(event, "Grind at Star Speed!");
+            this.addTooltip(event, net.minecraft.util.StatCollector.translateToLocal("tooltip.legendgear.legacy.dense_sugar_block_used_to_craft"));
+        } else if (net.minecraft.block.Block.getBlockFromItem(item) instanceof net.nmccoy.legendgear.legacy.blocks.BlockGrindNode) {
+            this.addTooltip(event, net.minecraft.util.StatCollector.translateToLocal("tooltip.legendgear.legacy.grind_at_star_speed"));
         } else if (item == Item.getItemFromBlock(LegendGear.blockSkybeam)) {
-            this.addTooltip(event, "Summons a vertical guiding sky beam when activated.");
+            this.addTooltip(event, net.minecraft.util.StatCollector.translateToLocal("tooltip.legendgear.legacy.summons_a_vertical_guiding_sky_beam"));
         } else if (item == Item.getItemFromBlock(LegendGear.blockChained)) {
-            this.addTooltip(event, "Decorative chained block that can be unlocked with keys.");
+            this.addTooltip(event, net.minecraft.util.StatCollector.translateToLocal("tooltip.legendgear.legacy.decorative_chained_block_that_can_be"));
         }
     }
 
@@ -435,12 +413,6 @@ public class ForgeEventHooksHandler implements com.voidsrift.riftflux.util.Playe
         }
 
         if (event.bow.getItem() != Items.bow) {
-            if (!isBowLike(event.bow)) {
-                return;
-            }
-            if (event.charge >= 3 && hasQuiverProxyArrow(event.entityPlayer)) {
-                Quiver.consumeOneArrow(event.entityPlayer, null);
-            }
             return;
         }
 
@@ -507,60 +479,6 @@ public class ForgeEventHooksHandler implements com.voidsrift.riftflux.util.Playe
         return null;
     }
 
-    public void cleanupQuiverProxyArrow(EntityPlayer player) {
-        if (player.getEntityData().getBoolean(QUIVER_PROXY_ARROW_TAG) && !player.isUsingItem()) {
-            removeQuiverProxyArrow(player);
-        }
-    }
-
-    private static void addQuiverProxyArrow(EntityPlayer player) {
-        if (player == null || player.inventory == null || hasQuiverProxyArrow(player)) {
-            return;
-        }
-        ItemStack proxy = new ItemStack(Items.arrow);
-        NBTTagCompound tag = new NBTTagCompound();
-        tag.setBoolean(QUIVER_PROXY_ARROW_TAG, true);
-        proxy.setTagCompound(tag);
-        if (player.inventory.addItemStackToInventory(proxy)) {
-            player.getEntityData().setBoolean(QUIVER_PROXY_ARROW_TAG, true);
-            player.inventory.markDirty();
-        }
-    }
-
-    private static boolean hasQuiverProxyArrow(EntityPlayer player) {
-        return findQuiverProxyArrow(player) >= 0;
-    }
-
-    private static int findQuiverProxyArrow(EntityPlayer player) {
-        if (player == null || player.inventory == null) {
-            return -1;
-        }
-        for (int i = 0; i < player.inventory.mainInventory.length; i++) {
-            ItemStack stack = player.inventory.mainInventory[i];
-            if (stack != null && stack.getItem() == Items.arrow
-                    && stack.hasTagCompound()
-                    && stack.getTagCompound().getBoolean(QUIVER_PROXY_ARROW_TAG)) {
-                return i;
-            }
-        }
-        return -1;
-    }
-
-    private static void removeQuiverProxyArrow(EntityPlayer player) {
-        player.getEntityData().setBoolean(QUIVER_PROXY_ARROW_TAG, false);
-        int slot = findQuiverProxyArrow(player);
-        if (slot < 0) {
-            return;
-        }
-        ItemStack stack = player.inventory.mainInventory[slot];
-        if (stack.stackSize <= 1) {
-            player.inventory.mainInventory[slot] = null;
-        } else {
-            stack.stackSize--;
-        }
-        player.inventory.markDirty();
-    }
-
     private static boolean isBowLike(ItemStack stack) {
         if (stack == null || stack.getItem() == null) {
             return false;
@@ -607,7 +525,7 @@ public class ForgeEventHooksHandler implements com.voidsrift.riftflux.util.Playe
     }
 
     private LocatedStack findBaublesStack(EntityPlayer player, Item item) {
-        if (!LegendGear.amuletsUseBaublesSlot || !com.voidsrift.riftflux.util.ModPresence.isLoaded("Baubles")) {
+        if (!LegendGear.amuletsUseBaublesSlot || !BAUBLES_LOADED) {
             return null;
         }
 
@@ -626,7 +544,7 @@ public class ForgeEventHooksHandler implements com.voidsrift.riftflux.util.Playe
     }
 
     private IInventory getBaublesInventory(EntityPlayer player) {
-        if (!com.voidsrift.riftflux.util.ModPresence.isLoaded("Baubles")) {
+        if (!BAUBLES_LOADED) {
             return null;
         }
         try {
@@ -663,10 +581,10 @@ public class ForgeEventHooksHandler implements com.voidsrift.riftflux.util.Playe
 
     private void addAmuletModeTooltip(ItemTooltipEvent event) {
         if (LegendGear.amuletsUseBaublesSlot) {
-            this.addTooltip(event, "Works passively from a Baubles amulet slot.");
+            this.addTooltip(event, net.minecraft.util.StatCollector.translateToLocal("tooltip.legendgear.legacy.works_passively_from_a_baubles_amulet"));
         }
         if (!LegendGear.amuletsUseBaublesSlot) {
-            this.addTooltip(event, "Hold right-click to channel the amulet.");
+            this.addTooltip(event, net.minecraft.util.StatCollector.translateToLocal("tooltip.legendgear.legacy.hold_right_click_to_channel_the"));
         }
     }
 
@@ -679,18 +597,18 @@ public class ForgeEventHooksHandler implements com.voidsrift.riftflux.util.Playe
 
     private String getRockCandyTooltip(int damage) {
         if (damage == 1) {
-            return "Grants Speed III and Strength I for 15 seconds.";
+            return net.minecraft.util.StatCollector.translateToLocal("tooltip.legendgear.legacy.grants_speed_iii_and_strength_i");
         }
         if (damage == 2) {
-            return "Grants Speed III and Jump Boost II for 15 seconds.";
+            return net.minecraft.util.StatCollector.translateToLocal("tooltip.legendgear.legacy.grants_speed_iii_and_jump_boost");
         }
         if (damage == 3) {
-            return "Grants Speed III and Haste IV for 15 seconds.";
+            return net.minecraft.util.StatCollector.translateToLocal("tooltip.legendgear.legacy.grants_speed_iii_and_haste_iv");
         }
         if (damage == 4) {
-            return "Grants Speed III and Resistance IV for 15 seconds.";
+            return net.minecraft.util.StatCollector.translateToLocal("tooltip.legendgear.legacy.grants_speed_iii_and_resistance_iv");
         }
-        return "Grants Speed III for 15 seconds.";
+        return net.minecraft.util.StatCollector.translateToLocal("tooltip.legendgear.legacy.grants_speed_iii_for_15_seconds");
     }
 
     @SubscribeEvent
@@ -901,6 +819,5 @@ public class ForgeEventHooksHandler implements com.voidsrift.riftflux.util.Playe
     public void tickPlayer(EntityPlayer player) {
         this.passiveAeroAmulet(player);
         this.handleBombCarryTick(player);
-        this.cleanupQuiverProxyArrow(player);
     }
 }

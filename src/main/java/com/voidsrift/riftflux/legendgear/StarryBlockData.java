@@ -4,8 +4,10 @@ import com.gtnewhorizon.gtnhlib.datastructs.space.HashSet3D;
 import com.gtnewhorizon.gtnhlib.space.XYZAddressable;
 import com.gtnewhorizon.gtnhlib.util.CoordinatePacker;
 import it.unimi.dsi.fastutil.longs.Long2IntMap;
+import it.unimi.dsi.fastutil.longs.Long2IntMaps;
 import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2LongMap;
+import it.unimi.dsi.fastutil.longs.Long2LongMaps;
 import it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongArrayList;
@@ -157,7 +159,7 @@ public final class StarryBlockData extends WorldSavedData {
         }
         LongArrayList expired = null;
         for (Long2LongOpenHashMap chunkExpirations : this.expirationsByChunk.values()) {
-            for (Long2LongMap.Entry entry : chunkExpirations.long2LongEntrySet()) {
+            for (Long2LongMap.Entry entry : Long2LongMaps.fastIterable(chunkExpirations)) {
                 if (entry.getLongValue() <= worldTime) {
                     if (expired == null) {
                         expired = new LongArrayList();
@@ -309,7 +311,7 @@ public final class StarryBlockData extends WorldSavedData {
         }
         int[] coordinates = new int[chunkTints.size() * 4];
         int index = 0;
-        for (Long2IntMap.Entry entry : chunkTints.long2IntEntrySet()) {
+        for (Long2IntMap.Entry entry : Long2IntMaps.fastIterable(chunkTints)) {
             long position = entry.getLongKey();
             coordinates[index++] = CoordinatePacker.unpackX(position);
             coordinates[index++] = CoordinatePacker.unpackY(position);
@@ -381,7 +383,7 @@ public final class StarryBlockData extends WorldSavedData {
 
         NBTTagList tints = new NBTTagList();
         for (Long2IntOpenHashMap chunkTints : this.tintsByChunk.values()) {
-            for (Long2IntMap.Entry entry : chunkTints.long2IntEntrySet()) {
+            for (Long2IntMap.Entry entry : Long2IntMaps.fastIterable(chunkTints)) {
                 long position = entry.getLongKey();
                 NBTTagCompound tint = new NBTTagCompound();
                 tint.setInteger("X", CoordinatePacker.unpackX(position));
@@ -438,7 +440,7 @@ public final class StarryBlockData extends WorldSavedData {
         if (tints == null || tints.isEmpty()) return new int[0];
         int[] result = new int[tints.size() * 4];
         int index = 0;
-        for (Long2IntMap.Entry entry : tints.long2IntEntrySet()) {
+        for (Long2IntMap.Entry entry : Long2IntMaps.fastIterable(tints)) {
             long position = entry.getLongKey();
             result[index++] = CoordinatePacker.unpackX(position); result[index++] = CoordinatePacker.unpackY(position);
             result[index++] = CoordinatePacker.unpackZ(position); result[index++] = entry.getIntValue();
@@ -450,7 +452,7 @@ public final class StarryBlockData extends WorldSavedData {
         if (values == null || values.isEmpty()) return new int[0];
         int[] result = new int[values.size() * 4];
         int index = 0;
-        for (Long2IntMap.Entry entry : values.long2IntEntrySet()) {
+        for (Long2IntMap.Entry entry : Long2IntMaps.fastIterable(values)) {
             long position = entry.getLongKey();
             result[index++] = CoordinatePacker.unpackX(position); result[index++] = CoordinatePacker.unpackY(position);
             result[index++] = CoordinatePacker.unpackZ(position); result[index++] = entry.getIntValue();
@@ -525,7 +527,7 @@ public final class StarryBlockData extends WorldSavedData {
 
     private static NBTTagList writeTints(Long2ObjectOpenHashMap<Long2IntOpenHashMap> source) {
         NBTTagList list = new NBTTagList();
-        for (Long2IntOpenHashMap tints : source.values()) for (Long2IntMap.Entry entry : tints.long2IntEntrySet()) {
+        for (Long2IntOpenHashMap tints : source.values()) for (Long2IntMap.Entry entry : Long2IntMaps.fastIterable(tints)) {
             long position = entry.getLongKey(); NBTTagCompound tag = new NBTTagCompound();
             tag.setInteger("X", CoordinatePacker.unpackX(position)); tag.setInteger("Y", CoordinatePacker.unpackY(position));
             tag.setInteger("Z", CoordinatePacker.unpackZ(position)); tag.setInteger("Color", entry.getIntValue()); list.appendTag(tag);
@@ -535,7 +537,7 @@ public final class StarryBlockData extends WorldSavedData {
 
     private static NBTTagList writeValues(Long2ObjectOpenHashMap<Long2IntOpenHashMap> source, String valueKey) {
         NBTTagList list = new NBTTagList();
-        for (Long2IntOpenHashMap values : source.values()) for (Long2IntMap.Entry entry : values.long2IntEntrySet()) {
+        for (Long2IntOpenHashMap values : source.values()) for (Long2IntMap.Entry entry : Long2IntMaps.fastIterable(values)) {
             long position = entry.getLongKey(); NBTTagCompound tag = new NBTTagCompound();
             tag.setInteger("X", CoordinatePacker.unpackX(position)); tag.setInteger("Y", CoordinatePacker.unpackY(position));
             tag.setInteger("Z", CoordinatePacker.unpackZ(position)); tag.setInteger(valueKey, entry.getIntValue()); list.appendTag(tag);
@@ -548,7 +550,7 @@ public final class StarryBlockData extends WorldSavedData {
     ) {
         NBTTagList list = new NBTTagList();
         for (Long2LongOpenHashMap expirations : source.values()) {
-            for (Long2LongMap.Entry entry : expirations.long2LongEntrySet()) {
+            for (Long2LongMap.Entry entry : Long2LongMaps.fastIterable(expirations)) {
                 long position = entry.getLongKey();
                 NBTTagCompound tag = new NBTTagCompound();
                 tag.setInteger("X", CoordinatePacker.unpackX(position));

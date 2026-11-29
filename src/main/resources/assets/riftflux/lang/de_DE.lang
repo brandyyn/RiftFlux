@@ -10,3 +10,24 @@ gui.riftflux.inventoryShortcut.gokiStats=Persönliche Fähigkeiten
 gui.riftflux.inventoryShortcut.levelUp=Klassenfertigkeiten
 gui.riftflux.inventoryShortcut.waypoints=Wegpunkte
 tooltip.riftflux.bookpile.placeable=Platzierbar
+
+# NotEnoughPets module
+entity.riftflux.Parrot.name=Papagei
+entity.riftflux.Crow.name=Krähe
+item.riftflux.parrot_spawn_egg.name=Papagei-Spawn-Ei
+item.riftflux.crow_spawn_egg.name=Krähen-Spawn-Ei
+
+# NotEnoughPets breed spawn eggs
+item.riftflux.pet_spawn_egg.name=%s-Spawn-Ei
+riftflux.pets.cat.ocelot=Ozelot
+riftflux.pets.cat.black=Schwarze Katze
+riftflux.pets.cat.white=Weiße Katze
+riftflux.pets.wolf.pale=Blasser Wolf
+riftflux.pets.wolf.black=Schwarzer Wolf
+riftflux.pets.brown_mooshroom=Braune Pilzkuh
+entity.riftflux.Dog.name=Hund
+entity.riftflux.Cat.name=Katze
+entity.riftflux.StrayCat.name=Streunende Katze
+entity.riftflux.Wolf.name=Wolf
+entity.riftflux.WildWolf.name=Wilder Wolf
+entity.riftflux.WildDog.name=Wilder Hund

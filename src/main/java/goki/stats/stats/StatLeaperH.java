@@ -18,7 +18,7 @@ extends StatLeaper {
 
     @Override
     public String getAppliedDescriptionString(EntityPlayer player) {
-        return "Jump " + Helper.trimDecimals(this.getBonus(this.getPlayerStatLevel(player)) * 100.0f, 1) + "% farther when sprinting.";
+        return net.minecraft.util.StatCollector.translateToLocalFormatted("stat.gokistats.leaper_h.description", Helper.trimDecimals(this.getBonus(this.getPlayerStatLevel(player)) * 100.0f, 1));
     }
 }
 

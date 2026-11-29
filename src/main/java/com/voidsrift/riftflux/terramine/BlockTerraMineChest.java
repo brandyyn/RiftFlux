@@ -28,6 +28,14 @@ import terraWorld.terraArts.Utils.TAConfig;
  * not leave the block trying to open a GUI through a null legacy mod object.
  */
 public final class BlockTerraMineChest extends BlockTAChest {
+    // Resource identifiers are immutable; all five tiers share these instances.
+    private static final ResourceLocation[] MODEL_TEXTURES = {
+            new ResourceLocation("terramine", "textures/blockmodels/chest.png"),
+            new ResourceLocation("terramine", "textures/blockmodels/golden.png"),
+            new ResourceLocation("terramine", "textures/blockmodels/diamond.png"),
+            new ResourceLocation("terramine", "textures/blockmodels/gemstone.png"),
+            new ResourceLocation("terramine", "textures/blockmodels/darkness.png")
+    };
     private final boolean goldModel;
     private final int defaultLockTier;
 
@@ -76,25 +84,7 @@ public final class BlockTerraMineChest extends BlockTAChest {
 
     /** Central mapping prevents the particle texture from drifting from the TESR. */
     public static ResourceLocation getModelTextureForTier(int lockTier) {
-        String modelName;
-        switch (TerraMineChestLockInfo.clampTier(lockTier)) {
-            case 1:
-                modelName = "golden";
-                break;
-            case 2:
-                modelName = "diamond";
-                break;
-            case 3:
-                modelName = "gemstone";
-                break;
-            case 4:
-                modelName = "darkness";
-                break;
-            default:
-                modelName = "chest";
-                break;
-        }
-        return new ResourceLocation("terramine", "textures/blockmodels/" + modelName + ".png");
+        return MODEL_TEXTURES[TerraMineChestLockInfo.clampTier(lockTier)];
     }
 
     public boolean usesGoldModel() {

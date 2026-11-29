@@ -1,16 +1,18 @@
 package net.mcft.copy.betterstorage.tile.entity;
 
+import com.voidsrift.riftflux.server.ChestLaunchSource;
 import net.mcft.copy.betterstorage.BetterStorage;
 import net.mcft.copy.betterstorage.config.GlobalConfig;
 import net.mcft.copy.betterstorage.misc.Constants;
 import net.mcft.copy.betterstorage.utils.WorldUtils;
+import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.util.ResourceLocation;
 import net.minecraftforge.common.util.ForgeDirection;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 
-public class TileEntityReinforcedChest extends TileEntityLockable {
+public class TileEntityReinforcedChest extends TileEntityLockable implements ChestLaunchSource {
 	
 	@Override
 	@SideOnly(Side.CLIENT)
@@ -55,5 +57,17 @@ public class TileEntityReinforcedChest extends TileEntityLockable {
 		         ((zCoord != connectable.zCoord) && ((getOrientation() == ForgeDirection.EAST) ||
 		                                             (getOrientation() == ForgeDirection.WEST)))));
 	}
-	
+
+	// RiftFlux chest launching
+
+	/** The orientation is the chest's front, and ForgeDirection ordinals match vanilla chest metadata (2-5). */
+	@Override
+	public int riftflux$getLaunchFacing() {
+		int facing = getOrientation().ordinal();
+		return (((facing >= 2) && (facing <= 5)) ? facing : -1);
+	}
+
+	@Override
+	public TileEntity riftflux$getLaunchPartner() { return getConnectedTileEntity(); }
+
 }

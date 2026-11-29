@@ -15,7 +15,7 @@ import net.minecraft.world.World;
 import java.util.Random;
 
 /**
- * Rideable seahorse (based on 1.1.1 {@code Seahorse}). Seahorses school and flee from players, but any player can
+ * Rideable seahorse (based on 1.1.1 {@code Seahorse}). Seahorses wander independently, and any player can
  * ride one without taming it and steers it by looking. A ridden seahorse keeps at least {@link #MIN_RIDE_DEPTH}
  * blocks of water above it.
  */
@@ -63,15 +63,8 @@ public class EntitySeahorse extends EntityWaterCreature {
     }
 
     @Override
-    public void initSchool() {
-        super.initSchool();
-        school.setMaxSize(6 + rand.nextInt(2));
-        school.setRadius(school.getMaxSize() * 1.2F);
-    }
-
-    @Override
-    public boolean isInWater() {
-        return worldObj.handleMaterialAcceleration(boundingBox.expand(0.0D, -1.1D * scale, 0.0D), Material.water, this);
+    protected double getWaterCheckInset() {
+        return 1.1D * scale;
     }
 
     @Override
@@ -97,19 +90,6 @@ public class EntitySeahorse extends EntityWaterCreature {
     }
 
     @Override
-    public void resetFleeDistance() {
-        fleeDistance = 10.0D + rand.nextFloat() * 6.0D;
-        if (rand.nextInt(10) == 0) {
-            fleeDistance = 24.0D + rand.nextFloat() * 8.0D;
-        }
-    }
-
-    @Override
-    public boolean getFlees() {
-        return riddenByEntity == null;
-    }
-
-    @Override
     public boolean shouldDismountInWater(Entity rider) {
         return false;
     }
@@ -117,9 +97,12 @@ public class EntitySeahorse extends EntityWaterCreature {
     @Override
     public void updateRiderPosition() {
         if (riddenByEntity != null) {
-            Vec3 vec = new Euler(0.0F, rotationYaw, 0.0F).rotateVector(-0.3F * scale);
-            riddenByEntity.setPosition(posX + vec.xCoord, posY + vec.yCoord + riddenByEntity.getYOffset() + 1.4D * scale * EntityScale.get(this),
-                    posZ + vec.zCoord);
+            // Yaw-only direction (what Euler(0, yaw, 0).rotateVector gives), without allocating every tick.
+            float yaw = rotationYaw * (float)Math.PI / 180.0F + (float)Math.PI / 2.0F;
+            double back = -0.3F * scale;
+            riddenByEntity.setPosition(posX + MathHelper.cos(yaw) * back,
+                    posY + riddenByEntity.getYOffset() + 1.4D * scale * EntityScale.get(this),
+                    posZ + MathHelper.sin(yaw) * back);
         }
     }
 
@@ -128,9 +111,6 @@ public class EntitySeahorse extends EntityWaterCreature {
         super.onLivingUpdate();
         if (riddenByEntity != null) {
             targetVec = null;
-            followEntity = null;
-            fleeFromEntity = null;
-            fleeLookVec = null;
         }
     }
 
@@ -175,11 +155,13 @@ public class EntitySeahorse extends EntityWaterCreature {
         if (!worldObj.isRemote) {
             double speed = getMovementSpeed() * 1.8D * AquaticAbyssConfig.seahorseRideSpeed;
             // Forward follows the rider's yaw on the level; jump rises and sprint dives.
-            Vec3 vec = new Euler(0.0F, rotationYaw, 0.0F).rotateVector(1.0F);
+            float rideYaw = rotationYaw * (float)Math.PI / 180.0F + (float)Math.PI / 2.0F;
+            double forwardX = MathHelper.cos(rideYaw);
+            double forwardZ = MathHelper.sin(rideYaw);
             netRideSpeed = (float)(netRideSpeed + (speed * player.moveForward - netRideSpeed) * 0.1F);
             netRideVertical = (float)(netRideVertical + (speed * riderVertical - netRideVertical) * 0.2F);
             if (isInWater()) {
-                moveEntity(vec.xCoord * netRideSpeed, netRideVertical, vec.zCoord * netRideSpeed);
+                moveEntity(forwardX * netRideSpeed, netRideVertical, forwardZ * netRideSpeed);
             }
             super.moveEntityWithHeading(player.moveStrafing * (float)AquaticAbyssConfig.seahorseRideSpeed, 0.0F);
         } else {

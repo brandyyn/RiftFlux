@@ -86,30 +86,40 @@ public class ServerTickHandler {
     }
 
     private void updateConfiguredToolRepairEffect() {
+        int now = net.minecraft.server.MinecraftServer.getServer().getTickCounter();
         synchronized (RPGEventHooks.ToolRepairTick) {
             ObjectIterator<Object2ObjectMap.Entry<UUID, RPGEventHooks.ToolRepairTickState>> iterator =
                     RPGEventHooks.ToolRepairTick.object2ObjectEntrySet().fastIterator();
             while (iterator.hasNext()) {
                 Object2ObjectMap.Entry<UUID, RPGEventHooks.ToolRepairTickState> entry = iterator.next();
+                RPGEventHooks.ToolRepairTickState state = entry.getValue();
+                if (now < state.nextDue()) {
+                    continue;
+                }
                 EntityPlayerMP player = findOnlinePlayer(entry.getKey());
                 if (player == null) {
                     iterator.remove();
                     continue;
                 }
                 PlayerRpgInventory inventory = PlayerRpgInventory.get((EntityPlayer)player);
-                RPGEventHooks.ToolRepairTickState state = entry.getValue();
-                if (inventory == null || !state.synchronize(inventory)) {
+                if (inventory == null || !state.synchronize(inventory, now)) {
                     iterator.remove();
                     continue;
                 }
+                // No damaged tool: the due repairs are skipped, but the wearer stays scheduled. The entry
+                // is only dropped when the accessories change (see RPGEventHooks.syncToolRepairMap).
                 ItemStack stack = findDamagedTool(player);
-                if (stack == null) {
-                    iterator.remove();
-                    continue;
-                }
                 boolean daytime = player.worldObj.isDaytime();
                 for (int slot = 0; slot < 4; slot++) {
+                    int deadline = state.getDeadline(slot);
+                    if (deadline <= 0 || now < deadline) {
+                        continue;
+                    }
                     ItemStack accessory = state.getAccessory(slot);
+                    state.setDeadline(slot, now + AccessoryRegistry.getToolRepairIntervalTicks(accessory));
+                    if (stack == null) {
+                        continue;
+                    }
                     double repairAmount = AccessoryRegistry.getToolRepairAmount(accessory, daytime, false);
                     EffectType skyEffect = daytime ? EffectType.SKY_DAY_REPAIR : EffectType.SKY_NIGHT_REPAIR;
                     double skyRepairAmount = AccessoryRegistry.get(accessory, skyEffect);
@@ -119,14 +129,7 @@ public class ServerTickHandler {
                     if (repairAmount <= 0.0D) {
                         continue;
                     }
-                    int remaining = state.getRemainingTicks(slot);
-                    if (remaining > 1) {
-                        state.setRemainingTicks(slot, remaining - 1);
-                        continue;
-                    }
                     stack.setItemDamage(Math.max(0, stack.getItemDamage() - (int)repairAmount));
-                    state.setRemainingTicks(
-                            slot, AccessoryRegistry.getToolRepairIntervalTicks(accessory));
                 }
             }
         }

@@ -32,6 +32,11 @@ public class ConfigurationMoD2 {
     public static String PotionEffectreducemaxtimeID;
     public static double PotionEffectexpandmaxtime;
     public static String PotionEffectexpandmaxtimeID;
+    /** The four potion-ID lists above, parsed once at load: the stamina update read them every 2 ticks per player. */
+    public static int[] regenSpeedPotionIds = new int[0];
+    public static int[] reduceRegenPotionIds = new int[0];
+    public static int[] reduceMaxTimePotionIds = new int[0];
+    public static int[] expandMaxTimePotionIds = new int[0];
     public static int BarX;
     public static int BarY;
     public static int BarType;
@@ -55,10 +60,33 @@ public class ConfigurationMoD2 {
         PotionEffectreducemaxtimeID = ModConfig.dssPotionReduceMaxStaminaIds;
         PotionEffectreducemaxtime = ModConfig.dssPotionReduceMaxStaminaMultiplier;
         PotionEffectexpandmaxtimeID = ModConfig.dssPotionExpandMaxStaminaIds;
+        regenSpeedPotionIds = parsePotionIds(PotionEffectregenerationspeedID);
+        reduceRegenPotionIds = parsePotionIds(PotionEffectreduceregenID);
+        reduceMaxTimePotionIds = parsePotionIds(PotionEffectreducemaxtimeID);
+        expandMaxTimePotionIds = parsePotionIds(PotionEffectexpandmaxtimeID);
         PotionEffectexpandmaxtime = ModConfig.dssPotionExpandMaxStaminaMultiplier;
         BarType = ModConfig.dssBarSize;
         BarX = ModConfig.dssBarOffsetX;
         BarY = ModConfig.dssBarOffsetY;
         transparency = ModConfig.dssBarTransparencyPercent;
+    }
+
+    /** Comma-separated potion IDs; blank or non-numeric entries are skipped instead of throwing every tick. */
+    private static int[] parsePotionIds(String list) {
+        if (list == null || list.trim().isEmpty()) {
+            return new int[0];
+        }
+        String[] parts = list.split(",");
+        int[] ids = new int[parts.length];
+        int count = 0;
+        for (String part : parts) {
+            try {
+                ids[count] = Integer.parseInt(part.trim());
+                count++;
+            } catch (NumberFormatException ignored) {
+                // Invalid entry: it never matched a potion, so skipping it keeps the rule set unchanged.
+            }
+        }
+        return java.util.Arrays.copyOf(ids, count);
     }
 }

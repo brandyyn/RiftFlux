@@ -23,6 +23,8 @@ import net.nmccoy.legendgear.legacy.LegendGear;
 import java.util.Arrays;
 
 public class Quiver extends Item implements IBaubleExpanded {
+    /** Mod presence is fixed after loading; resolved once instead of a map lookup per call. */
+    private static final boolean BAUBLES_LOADED = com.voidsrift.riftflux.util.ModPresence.isLoaded("Baubles");
     private static final String ARROW_STACK_TAG = "RiftFluxArrowStack";
     private static final String ARROW_LOCK_TAG = "RiftFluxArrowLock";
     private static final String SKIP_CONTAINER_TAG = "RiftFluxQuiverSkipContainer";
@@ -177,14 +179,19 @@ public class Quiver extends Item implements IBaubleExpanded {
             int stackLimit = storedArrow == null ? Items.arrow.getItemStackLimit() : storedArrow.getItem().getItemStackLimit();
             int total = Math.min(getArrowCount(stack), stackLimit);
             if (storedArrow != null && total > 0) {
-                ItemStack dumpedArrows = storedArrow.copy();
+                ItemStack dumpedArrows = storedArrow;
                 dumpedArrows.stackSize = total;
-                int before = dumpedArrows.stackSize;
+                // Reserve the entire transfer before insertion callbacks can request more arrows.
+                setArrowCount(stack, getArrowCount(stack) - total);
                 player.inventory.addItemStackToInventory(dumpedArrows);
-                int inserted = before - dumpedArrows.stackSize;
+                int inserted = total - dumpedArrows.stackSize;
+                if (dumpedArrows.stackSize > 0) {
+                    setStoredArrow(stack, dumpedArrows);
+                    setArrowCount(stack, getArrowCount(stack) + dumpedArrows.stackSize);
+                }
                 if (inserted > 0) {
-                    setArrowCount(stack, getArrowCount(stack) - inserted);
                     stack.animationsToGo = 5;
+                    markDirty(player, stack);
                 }
             }
         }
@@ -193,18 +200,22 @@ public class Quiver extends Item implements IBaubleExpanded {
 
     @Override
     public void onUpdate(ItemStack stack, World world, Entity entity, int slot, boolean held) {
-        ItemStack storedArrow = getStoredArrow(stack);
-        if (storedArrow == null || !(entity instanceof EntityPlayer)) {
+        if (!(entity instanceof EntityPlayer) || getArrowCount(stack) <= 0) {
             return;
         }
 
         EntityPlayer player = (EntityPlayer) entity;
         ItemStack equipped = player.getCurrentEquippedItem();
         if (equipped != null && Arrays.binarySearch(LegendGear.quiverLeakBows, Item.getIdFromItem(equipped.getItem())) >= 0) {
+            ItemStack storedArrow = getStoredArrow(stack);
+            if (storedArrow == null) return;
             if (!player.inventory.hasItem(storedArrow.getItem())) {
-                if (player.inventory.addItemStackToInventory(storedArrow)) {
-                    setArrowCount(stack, getArrowCount(stack) - 1);
+                setArrowCount(stack, getArrowCount(stack) - 1);
+                if (!player.inventory.addItemStackToInventory(storedArrow)) {
+                    setStoredArrow(stack, storedArrow);
+                    setArrowCount(stack, getArrowCount(stack) + storedArrow.stackSize);
                 }
+                markDirty(player, stack);
             }
         }
     }
@@ -376,6 +387,24 @@ public class Quiver extends Item implements IBaubleExpanded {
             return false;
         }
         setArrowCount(quiver, getArrowCount(quiver) - 1);
+        markDirty(player, quiver);
+        return true;
+    }
+
+    /** Moves paid vanilla ammunition into the inventory for bows which consume it there. */
+    public static boolean withdrawArrowForVanillaBow(EntityPlayer player) {
+        if (player == null || player.worldObj == null) return false;
+        ItemStack quiver = findNonemptyQuiverForVanillaBow(player);
+        if (quiver == null) return false;
+        ItemStack arrow = getStoredArrow(quiver);
+        setArrowCount(quiver, getArrowCount(quiver) - 1);
+        if (!player.inventory.addItemStackToInventory(arrow)) {
+            // A one-arrow transfer is all-or-nothing. Keep its exact NBT on failure.
+            setStoredArrow(quiver, arrow);
+            setArrowCount(quiver, getArrowCount(quiver) + 1);
+            markDirty(player, quiver);
+            return false;
+        }
         markDirty(player, quiver);
         return true;
     }
@@ -556,7 +585,7 @@ public class Quiver extends Item implements IBaubleExpanded {
     }
 
     private static IInventory getBaublesInventory(EntityPlayer player) {
-        if (player == null || !com.voidsrift.riftflux.util.ModPresence.isLoaded("Baubles")) {
+        if (player == null || !BAUBLES_LOADED) {
             return null;
         }
         return BaublesApi.getBaubles(player);

@@ -20,6 +20,11 @@ public final class GliderState {
     private GliderState() {
     }
 
+    /** Cheap global gate for per-player code that only cares about gliders. */
+    public static boolean anyGliding() {
+        return !GLIDING_PLAYERS.isEmpty();
+    }
+
     public static boolean isPlayerGliding(String name) {
         return name != null && GLIDING_PLAYERS.contains(name);
     }

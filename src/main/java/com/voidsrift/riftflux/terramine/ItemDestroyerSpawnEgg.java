@@ -35,7 +35,7 @@ public class ItemDestroyerSpawnEgg extends Item {
 
         if (!ModConfig.destroyerEnabled) {
             if (player != null) {
-                player.addChatMessage(new ChatComponentText("The Destroyer is disabled in RiftFlux config."));
+                player.addChatMessage(new net.minecraft.util.ChatComponentTranslation("text.riftflux.the_destroyer_is_disabled_in_riftflux_config"));
             }
             return true;
         }

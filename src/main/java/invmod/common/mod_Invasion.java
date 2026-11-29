@@ -84,7 +84,6 @@ import it.unimi.dsi.fastutil.objects.Object2LongOpenHashMap;
 import it.unimi.dsi.fastutil.objects.ObjectIterator;
 import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet;
 import it.unimi.dsi.fastutil.objects.Reference2ObjectOpenHashMap;
-import java.util.Map;
 
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockDispenser;
@@ -815,7 +814,7 @@ public class mod_Invasion
 
 	public static void addToDeathList(String username, long timeStamp) 
 	{
-		deathList.put(username, Long.valueOf(timeStamp));
+		deathList.put(username, timeStamp);
 	}
 	@Override
 	public String toString() 
@@ -970,6 +969,10 @@ public class mod_Invasion
 		return instance;
 	}
 
+	public static void broadcastTranslationToAll(EnumChatFormatting color, String langKey, Object... args) {
+		FMLCommonHandler.instance().getMinecraftServerInstance().getConfigurationManager().sendChatMsg(new net.minecraft.util.ChatComponentTranslation(langKey, args).setChatStyle(new ChatStyle().setColor(color)));
+	}
+
 	public static void broadcastToAll(EnumChatFormatting color, String message) 
 	{
 		FMLCommonHandler.instance().getMinecraftServerInstance().getConfigurationManager().sendChatMsg(new ChatComponentText(message).setChatStyle(new ChatStyle().setColor(color)));
@@ -977,9 +980,9 @@ public class mod_Invasion
 
 	public static void sendMessageToPlayers(Object2LongOpenHashMap<String> hashMap, EnumChatFormatting color, String message, Object... formatArgs) {
 		if (hashMap != null) {
-			for (Map.Entry entry : hashMap.entrySet())
+			for (String playerName : hashMap.keySet())
 	        {
-	          sendMessageToPlayer((EntityPlayerMP) FMLCommonHandler.instance().getMinecraftServerInstance().getConfigurationManager().func_152612_a((String) entry.getKey()), color, message, formatArgs);
+	          sendMessageToPlayer((EntityPlayerMP) FMLCommonHandler.instance().getMinecraftServerInstance().getConfigurationManager().func_152612_a(playerName), color, message, formatArgs);
 	        }
 		}
 	}

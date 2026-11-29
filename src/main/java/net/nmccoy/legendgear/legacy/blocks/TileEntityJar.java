@@ -8,6 +8,12 @@ import net.minecraft.tileentity.TileEntity;
 import net.nmccoy.legendgear.legacy.LegendGear;
 
 public class TileEntityJar extends TileEntity implements ISidedInventory {
+    /** Nothing to tick: keeps every placed block of this type off the world tick list. */
+    @Override
+    public boolean canUpdate() {
+        return false;
+    }
+
     public static final String TAG_ITEM = "Item";
     public static final String TAG_JAR_DATA = "JarData";
     public static final String TAG_STORED_COUNT = "StoredCount";

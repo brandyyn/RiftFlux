@@ -43,6 +43,8 @@ import net.nmccoy.legendgear.PlayerStarstatsExtension;
 
 public class TileEntityStarwell
 extends TileEntity {
+    /** Mod presence is fixed after loading; checked per player per tick in the skylens lift. */
+    private static final boolean BAUBLES_LOADED = com.voidsrift.riftflux.util.ModPresence.isLoaded("Baubles");
     public static int FLIGHT_CHARGE_DURATION = 200;
     public float beamHeight;
     public Block blockmode;
@@ -175,7 +177,8 @@ extends TileEntity {
             }
             this.beamHeight = ceiling * 1.5f;
             AxisAlignedBB zone = AxisAlignedBB.getBoundingBox((double)((double)this.xCoord + 0.5 - (double)zoneRadius), (double)(this.yCoord + 2), (double)((double)this.zCoord + 0.5 - (double)zoneRadius), (double)((double)this.xCoord + 0.5 + (double)zoneRadius), (double)((float)(this.yCoord + 1) + zoneHeight), (double)((double)this.zCoord + 0.5 + (double)zoneRadius));
-            List entities = this.worldObj.getEntitiesWithinAABB(EntityLivingBase.class, zone);
+            // Only players are used below: query players directly instead of every living entity in the column.
+            List entities = this.worldObj.getEntitiesWithinAABB(EntityPlayer.class, zone);
             for (Object obj : entities) {
                 if (!(obj instanceof EntityPlayer)) continue;
                 EntityPlayer entity = (EntityPlayer)obj;
@@ -186,7 +189,7 @@ extends TileEntity {
                 if (!entity.worldObj.isRemote && height < ceiling + 2.0f && height > ceiling - 7.0f) {
                     ItemStack neckslot;
                     pse.skylensTagCharge = 3;
-                    if (com.voidsrift.riftflux.util.ModPresence.isLoaded((String)"Baubles")
+                    if (BAUBLES_LOADED
                             && this.flightCharge > 0
                             && (neckslot = LegendGearBaublesHelper.findFirstMatchingStack((EntityPlayer) entity, LegendGear2.charmPendant, 1, 2)) != null) {
                         should_launch = true;

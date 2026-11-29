@@ -12,7 +12,6 @@ import cpw.mods.fml.common.network.simpleimpl.MessageContext;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLivingBase;
-import net.minecraft.entity.item.EntityTNTPrimed;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.nmccoy.legendgear.legacy.entities.EntityBomb;
 
@@ -58,26 +57,20 @@ public class MsgBombCarryUse implements IMessage {
 
         private void useCarriedEntity(EntityPlayerMP player, int entityId) {
             Entity carried = resolveCarriedEntity(player, entityId);
-            if (carried instanceof EntityBomb
-                    && player.getEntityData().getInteger(EntityBomb.PLAYER_BOMB_CARRYING_TIME_TAG) > 2) {
+            if (carried instanceof EntityBomb) {
                 ((EntityBomb) carried).throwFromPlayer(player);
-            } else if (carried instanceof EntityTNTPrimed
-                    && ModConfig.enablePrimedTntPickupAndThrow
-                    && PrimedTntCarry.isCarried((EntityTNTPrimed) carried)
-                    && player.getEntityData().getInteger(PrimedTntCarry.PLAYER_CARRY_TICKS_TAG) > 2) {
-                PrimedTntCarryEvents.throwCarriedTnt(player, (EntityTNTPrimed) carried);
+            } else if (ModConfig.enablePrimedTntPickupAndThrow
+                    && PrimedTntCarry.isCarried(carried)
+                    && !carried.isDead) {
+                PrimedTntCarryEvents.throwCarriedTnt(player, carried);
             } else if (carried instanceof EntityLivingBase
                     && ModConfig.enablePetKnockdownPickupAndThrow
                     // Only what decides a pet carry: a knocked-down pet riding this player that is not a Titan Band
                     // lift, and a hand the empty-hand setting allows (petKnockdownCarryRequiresEmptyHand).
-                    // This request is sent once per fresh right-click, so a short grace is enough to keep the click
-                    // that picked the pet up from also throwing it.
                     && carried.ridingEntity == player
                     && PetKnockdown.isKnockedDown((EntityLivingBase) carried)
                     && !ItemTitanBand.isTitanBandPassenger(player, carried)
-                    && com.voidsrift.riftflux.pets.PetKnockdownCarry.handAllowsCarry(player)
-                    && player.getEntityData().getInteger(com.voidsrift.riftflux.pets.PetKnockdownCarry.PLAYER_CARRY_TICKS_TAG)
-                            > PetKnockdownCarryEvents.PRESS_THROW_GRACE_TICKS) {
+                    && com.voidsrift.riftflux.pets.PetKnockdownCarry.handAllowsCarry(player)) {
                 PetKnockdownCarryEvents.throwCarriedMob(player, (EntityLivingBase) carried);
             }
         }

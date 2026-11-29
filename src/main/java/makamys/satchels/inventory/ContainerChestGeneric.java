@@ -72,6 +72,8 @@ public class ContainerChestGeneric extends Container
      */
     public ItemStack transferStackInSlot(EntityPlayer p_82846_1_, int p_82846_2_)
     {
+        if (!canInteractWith(p_82846_1_) || p_82846_2_ < 0 || p_82846_2_ >= inventorySlots.size()
+                || !getSlot(p_82846_2_).canTakeStack(p_82846_1_)) return null;
         ItemStack itemstack = null;
         Slot slot = (Slot)this.inventorySlots.get(p_82846_2_);
 
@@ -105,6 +107,14 @@ public class ContainerChestGeneric extends Container
         return itemstack;
     }
     
+    @Override
+    public ItemStack slotClick(int index, int button, int mode, EntityPlayer player) {
+        if (!canInteractWith(player) || index >= inventorySlots.size()) return null;
+        if (chestInventory instanceof makamys.satchels.item.ItemPouch.InventoryPouch
+                && mode == 2 && button == player.inventory.currentItem) return null;
+        return super.slotClick(index, button, mode, player);
+    }
+
     private boolean insertIntoChest(ItemStack stack) {
         int originalSize = stack.stackSize;
         int left = InventoryUtils.insertItem(chestInventory, stack, false);

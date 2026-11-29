@@ -106,4 +106,13 @@ public class ModelFerretStatueGraveStone extends ModelGraveStone {
       ferretMain.render(0.0625F);
       GL11.glPopMatrix();
    }
+
+   @Override
+   public void emitAll(gravestone.renderer.GraveMeshEmitter e) {
+      e.push();
+      e.scale(MODEL_SCALE, MODEL_SCALE, MODEL_SCALE);
+      e.translate(0.0F, MODEL_DROP, MODEL_CENTER_Z);
+      e.part(ferretMain, 0.0625F);
+      e.pop();
+   }
 }

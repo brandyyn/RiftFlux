@@ -16,7 +16,9 @@ public class ItemFrisbee extends CreepsItem {
         stack.stackSize--;
         player.playSound("random.bow", getSoundVolume(), getSoundPitch());
         if (!world.isRemote) {
-            world.spawnEntityInWorld(new EntityFrisbee(world, player));
+            EntityFrisbee frisbee = new EntityFrisbee(world, player);
+            world.spawnEntityInWorld(frisbee);
+            com.voidsrift.riftflux.pets.EntityAIFetchFrisbee.onThrown(frisbee, player);
         }
         return stack;
     }

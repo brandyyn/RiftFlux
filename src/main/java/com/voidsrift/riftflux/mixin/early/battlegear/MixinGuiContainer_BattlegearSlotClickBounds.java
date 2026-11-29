@@ -8,6 +8,7 @@ import com.voidsrift.riftflux.battlegear.BattlegearSlotHelper;
 import com.voidsrift.riftflux.battlegear.CreativeBattlegearSlotResolver;
 import com.voidsrift.riftflux.client.CreativeInventoryClickBridge;
 import com.voidsrift.riftflux.mixin.accessor.GuiContainerAccessor;
+import com.voidsrift.riftflux.baubles.BaublesAlwaysVisibleOverlay;
 import com.voidsrift.riftflux.baubles.BaublesInventoryLayout;
 import mods.battlegear2.gui.WeaponSlot;
 import net.minecraft.client.Minecraft;
@@ -306,6 +307,7 @@ public abstract class MixinGuiContainer_BattlegearSlotClickBounds {
     private boolean rf$shouldAttachToGui(GuiContainer gui) {
         return gui != null
                 && !(gui instanceof GuiContainerCreative)
-                && (gui instanceof GuiInventory || ModConfig.battlegearSlotsAlwaysVisible);
+                && (gui instanceof GuiInventory || ModConfig.battlegearSlotsAlwaysVisible)
+                && BaublesAlwaysVisibleOverlay.fitsBesideGui(gui);
     }
 }

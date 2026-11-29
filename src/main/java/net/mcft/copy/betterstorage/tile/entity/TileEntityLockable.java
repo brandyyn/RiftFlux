@@ -111,8 +111,9 @@ public abstract class TileEntityLockable extends TileEntityConnectable
 	public void dropContents() {
 		super.dropContents();
 		if (!canHaveLock()) return;
-		WorldUtils.dropStackFromBlock(this, getLock());
+		ItemStack droppedLock = getLock();
 		setLock(null);
+		WorldUtils.dropStackFromBlock(this, droppedLock);
 	}
 	
 	@Override

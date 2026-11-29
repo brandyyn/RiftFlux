@@ -325,6 +325,11 @@ extends TileEntitySpecialRenderer {
     }
 
     static boolean isTooltipPreviewRender() {
+        // WAILA/WDMLA previews draw from the HUD after the world pass closes. Skipping the
+        // stack walk during world rendering removes a per-TESR, per-frame stack capture.
+        if (com.voidsrift.riftflux.client.WorldRenderPass.isActive()) {
+            return false;
+        }
         StackTraceElement[] stack = Thread.currentThread().getStackTrace();
         for (StackTraceElement element : stack) {
             String className = element.getClassName();

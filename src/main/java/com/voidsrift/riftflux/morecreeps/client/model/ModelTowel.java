@@ -7,16 +7,14 @@ import net.minecraft.client.model.ModelRenderer;
 import net.minecraft.entity.Entity;
 
 /**
- * 1.2.5 Towel: one flat 18 x 1 x 25 box on the ground. The towel textures lay this box out at 1:1 on a 128 x 64
- * sheet, so the texture size is declared as such (1.2.5 assumed 64 x 32 and sampled the pattern wrapped).
+ * 1.2.5 Towel: one flat 18 x 1 x 25 box on the ground. The towel textures are the 64 x 32 layout at double
+ * resolution (128 x 64), so the default 64 x 32 texture size maps them correctly.
  */
 @SideOnly(Side.CLIENT)
 public class ModelTowel extends ModelBase {
     public ModelRenderer body;
 
     public ModelTowel() {
-        textureWidth = 128;
-        textureHeight = 64;
         body = new ModelRenderer(this, 0, 0);
         body.addBox(-9.0F, 0.0F, -13.0F, 18, 1, 25, 0.0F);
         body.setRotationPoint(0.0F, 23.0F, 0.0F);

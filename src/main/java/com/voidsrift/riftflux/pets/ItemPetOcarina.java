@@ -121,7 +121,7 @@ public class ItemPetOcarina extends Item {
     public ItemStack onItemRightClick(ItemStack stack, World world, EntityPlayer player) {
         if (getLinkedPetUuid(stack) == null) {
             if (!world.isRemote) {
-                player.addChatMessage(new ChatComponentText("This " + getBondItemName() + " is not linked to a pet."));
+                player.addChatMessage(new net.minecraft.util.ChatComponentTranslation("text.riftflux.this_s_is_not_linked_to_a_pet", new net.minecraft.util.ChatComponentTranslation(getBondItemNameKey())));
             }
             return stack;
         }
@@ -209,12 +209,9 @@ public class ItemPetOcarina extends Item {
             result = PetRosterService.sendHome((EntityPlayerMP) player, entry);
         }
         if (result == PetRosterService.TeleportResult.FAILED) {
-            player.addChatMessage(new ChatComponentText("Unable to teleport " + getLinkedPetName(stack) + "."));
+            player.addChatMessage(new net.minecraft.util.ChatComponentTranslation("text.riftflux.unable_to_teleport_s", getLinkedPetName(stack)));
         } else if (result == PetRosterService.TeleportResult.COOLDOWN) {
-            player.addChatMessage(new ChatComponentText(
-                    "Teleport cooldown active for "
-                            + PetRosterService.getTeleportCooldownRemainingSeconds(player, entry) + "s."
-            ));
+            player.addChatMessage(new net.minecraft.util.ChatComponentTranslation("text.riftflux.teleport_cooldown_active_for_ss", PetRosterService.getTeleportCooldownRemainingSeconds(player, entry)));
         }
         if ((result == PetRosterService.TeleportResult.SUCCESS
                 || result == PetRosterService.TeleportResult.COOLDOWN)
@@ -242,11 +239,11 @@ public class ItemPetOcarina extends Item {
         if (linked != null) {
             tooltip.add(EnumChatFormatting.AQUA + getLinkedPetName(stack));
         }
-        tooltip.add(EnumChatFormatting.GRAY + "Crouch right-click pet to bond");
+        tooltip.add(net.minecraft.util.StatCollector.translateToLocalFormatted("text.riftflux.scrouch_right_click_pet_to_bond", EnumChatFormatting.GRAY));
         if (linked != null) {
-            tooltip.add(EnumChatFormatting.GRAY + "Hold right-click: call pet");
-            tooltip.add(EnumChatFormatting.GRAY + "Crouch and hold right-click pet: send home");
-            tooltip.add(EnumChatFormatting.GRAY + "Sneak-right-click block twice: set home");
+            tooltip.add(net.minecraft.util.StatCollector.translateToLocalFormatted("text.riftflux.shold_right_click_call_pet", EnumChatFormatting.GRAY));
+            tooltip.add(net.minecraft.util.StatCollector.translateToLocalFormatted("text.riftflux.scrouch_and_hold_right_click_pet_send_home", EnumChatFormatting.GRAY));
+            tooltip.add(net.minecraft.util.StatCollector.translateToLocalFormatted("text.riftflux.ssneak_right_click_block_twice_set_home", EnumChatFormatting.GRAY));
         }
     }
 
@@ -303,17 +300,18 @@ public class ItemPetOcarina extends Item {
         return !(target instanceof EntityBison);
     }
 
-    protected String getBondItemName() {
-        return "ocarina";
+    /** Lang key of this item's name inside chat sentences; "<key>.title" is the sentence-start form. */
+    protected String getBondItemNameKey() {
+        return "text.riftflux.bond_item.ocarina";
     }
 
     private void bind(ItemStack stack, EntityPlayer player, EntityLivingBase target) {
         if (!PetRosterService.isOwnedBy(target, player) || !PetRosterService.isOwnedPet(target)) {
-            player.addChatMessage(new ChatComponentText("You can only link your own tamed pet."));
+            player.addChatMessage(new net.minecraft.util.ChatComponentTranslation("text.riftflux.you_can_only_link_your_own_tamed_pet"));
             return;
         }
         if (!canBondTo(target)) {
-            player.addChatMessage(new ChatComponentText("Appa can only bond with an Appa Whistle."));
+            player.addChatMessage(new net.minecraft.util.ChatComponentTranslation("text.riftflux.appa_can_only_bond_with_an_appa_whistle"));
             return;
         }
         PetRosterEntry entry = PetRosterService.track(target);
@@ -325,7 +323,7 @@ public class ItemPetOcarina extends Item {
         tag.setLong(TAG_PET_MOST, entry.petUuid.getMostSignificantBits());
         tag.setLong(TAG_PET_LEAST, entry.petUuid.getLeastSignificantBits());
         tag.setString(TAG_PET_NAME, entry.name);
-        player.addChatMessage(new ChatComponentText(capitalize(getBondItemName()) + " linked to " + entry.name + "."));
+        player.addChatMessage(new net.minecraft.util.ChatComponentTranslation("text.riftflux.s_linked_to_s", new net.minecraft.util.ChatComponentTranslation(getBondItemNameKey() + ".title"), entry.name));
         player.swingItem();
     }
 
@@ -358,13 +356,13 @@ public class ItemPetOcarina extends Item {
     private void handleHomeConfirmation(ItemStack stack, EntityPlayer player, World world, int x, int y, int z) {
         UUID petUuid = getLinkedPetUuid(stack);
         if (petUuid == null) {
-            player.addChatMessage(new ChatComponentText("This " + getBondItemName() + " is not linked to a pet."));
+            player.addChatMessage(new net.minecraft.util.ChatComponentTranslation("text.riftflux.this_s_is_not_linked_to_a_pet", new net.minecraft.util.ChatComponentTranslation(getBondItemNameKey())));
             return;
         }
         PetRosterData data = PetRosterData.get(world);
         PetRosterEntry entry = data == null ? null : data.get(petUuid);
         if (entry == null || !PetRosterService.owns(player, entry)) {
-            player.addChatMessage(new ChatComponentText("Linked pet is not in your roster."));
+            player.addChatMessage(new net.minecraft.util.ChatComponentTranslation("text.riftflux.linked_pet_is_not_in_your_roster"));
             return;
         }
         NBTTagCompound pending = player.getEntityData();
@@ -379,7 +377,7 @@ public class ItemPetOcarina extends Item {
         if (same) {
             PetRosterService.setHome(player, entry, player.dimension, x, y, z);
             clearPendingHome(pending);
-            player.addChatMessage(new ChatComponentText(entry.name + "'s home has been set."));
+            player.addChatMessage(new net.minecraft.util.ChatComponentTranslation("text.riftflux.s_s_home_has_been_set", entry.name));
             player.swingItem();
             return;
         }
@@ -390,9 +388,7 @@ public class ItemPetOcarina extends Item {
         pending.setInteger("RiftFluxHomeY", y);
         pending.setInteger("RiftFluxHomeZ", z);
         pending.setLong("RiftFluxHomeExpires", now + Math.max(1, ModConfig.petHomeConfirmationSeconds) * 20L);
-        player.addChatMessage(new ChatComponentText(
-                "Are you sure you want to set this as " + entry.name + "'s home? Sneak-right-click this block again to confirm."
-        ));
+        player.addChatMessage(new net.minecraft.util.ChatComponentTranslation("text.riftflux.are_you_sure_you_want_to_set_this_as_s_s_home_sn", entry.name));
     }
 
     private static void clearPendingHome(NBTTagCompound tag) {
@@ -439,11 +435,5 @@ public class ItemPetOcarina extends Item {
 
     private static int clampVariant(int damage) {
         return Math.max(0, Math.min(VARIANT_NAMES.length - 1, damage));
-    }
-
-    private static String capitalize(String value) {
-        return value == null || value.isEmpty()
-                ? "Item"
-                : Character.toUpperCase(value.charAt(0)) + value.substring(1);
     }
 }

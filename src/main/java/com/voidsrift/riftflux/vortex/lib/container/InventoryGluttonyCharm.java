@@ -31,6 +31,7 @@ public class InventoryGluttonyCharm implements IInventory {
    }
 
    public ItemStack decrStackSize(int slot, int amount) {
+      if (amount <= 0) return null;
       ItemStack stack = this.getStackInSlot(slot);
       if (stack != null) {
          if (stack.stackSize > amount) {
@@ -45,7 +46,9 @@ public class InventoryGluttonyCharm implements IInventory {
    }
 
    public ItemStack getStackInSlotOnClosing(int slot) {
-      return this.getStackInSlot(slot);
+      ItemStack stack = this.getStackInSlot(slot);
+      if (stack != null) this.setInventorySlotContents(slot, null);
+      return stack;
    }
 
    public void setInventorySlotContents(int slot, ItemStack itemStack) {
@@ -79,8 +82,9 @@ public class InventoryGluttonyCharm implements IInventory {
       this.writeToNBT(this.gluttonyCharm.getTagCompound());
    }
 
-   public boolean isUseableByPlayer(EntityPlayer p_70300_1_) {
-      return true;
+   public boolean isUseableByPlayer(EntityPlayer player) {
+      return !player.isDead && this.gluttonyCharm.stackSize > 0
+            && player.getHeldItem() == this.gluttonyCharm;
    }
 
    public void openInventory() {
@@ -94,6 +98,7 @@ public class InventoryGluttonyCharm implements IInventory {
    }
 
    public void readFromNBT(NBTTagCompound compound) {
+      java.util.Arrays.fill(this.inventory, null);
       NBTTagList items = compound.getTagList("Gluttony Charm", 10);
 
       for(int i = 0; i < items.tagCount(); ++i) {

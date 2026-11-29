@@ -6,7 +6,6 @@ import net.minecraft.command.IEntitySelector;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EnumCreatureType;
 import net.minecraft.entity.ai.EntityAIAttackOnCollide;
-import net.minecraft.entity.ai.EntityAIBreakDoor;
 import net.minecraft.entity.ai.EntityAIHurtByTarget;
 import net.minecraft.entity.ai.EntityAILookIdle;
 import net.minecraft.entity.ai.EntityAIMoveTowardsRestriction;
@@ -82,10 +81,8 @@ public class EntityEvilScientist extends EntityCreepBase implements IMob, IEntit
         clearAITasks();
 
         getNavigator().setCanSwim(true);
-        getNavigator().setBreakDoors(true);
 
         tasks.addTask(1, new EntityAISwimming(this));
-        tasks.addTask(2, new EntityAIBreakDoor(this));
         // 1.2.5 attackEntity did nothing until the scientist was truly evil.
         tasks.addTask(3, new EntityAIAttackOnCollide(this, 1.0D, true) {
             @Override

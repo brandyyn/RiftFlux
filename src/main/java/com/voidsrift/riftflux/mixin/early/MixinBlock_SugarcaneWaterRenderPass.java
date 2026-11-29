@@ -28,7 +28,8 @@ public abstract class MixinBlock_SugarcaneWaterRenderPass {
         }
     }
 
-    @Inject(method = "getLightOpacity", at = @At("HEAD"), cancellable = true, remap = false)
+    @Inject(method = "getLightOpacity(Lnet/minecraft/world/IBlockAccess;III)I",
+            at = @At("HEAD"), cancellable = true, remap = false)
     private void riftflux$useWaterLightOpacityForWaterloggedSugarcane(IBlockAccess world, int x, int y, int z,
                                                                       CallbackInfoReturnable<Integer> cir) {
         if (this.riftflux$usesWaterRenderPass()) {

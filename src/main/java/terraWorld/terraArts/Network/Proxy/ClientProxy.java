@@ -99,6 +99,7 @@ public class ClientProxy extends CommonProxy {
             if (initialized || !ModConfig.enableTerraArtsModule) return;
             initialized = true;
             FMLCommonHandler.instance().bus().register(new TAClientTickHandler());
+            net.minecraftforge.common.MinecraftForge.EVENT_BUS.register(new terraWorld.terraArts.Client.LavaProtectionHud());
             RenderingRegistry.registerEntityRenderingHandler(EntityFallingStar.class, new RenderSnowball(Items.nether_star));
             VillagerRegistry.instance().registerVillagerSkin(
                     com.voidsrift.riftflux.terraarts.TerraArtsGoblinTinkererContent.PROFESSION_ID,

@@ -1,6 +1,8 @@
 package com.voidsrift.riftflux.terramine;
 
 import com.voidsrift.riftflux.ModConfig;
+import com.voidsrift.riftflux.mixin.accessor.MinecraftAccessor;
+import com.voidsrift.riftflux.mixin.accessor.MusicTickerAccessor;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.common.gameevent.TickEvent;
 import cpw.mods.fml.common.network.FMLNetworkEvent;
@@ -18,16 +20,12 @@ import net.minecraft.util.StringUtils;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.objects.ObjectIterator;
 
-import java.lang.reflect.Field;
 import java.util.Locale;
 
 @SideOnly(Side.CLIENT)
 public class EyeOfCthulhuMusicHandler {
     private static final ResourceLocation EYE_THEME = new ResourceLocation("riftflux", "eyeofcthulu");
     private static final ResourceLocation DESTROYER_THEME = new ResourceLocation("riftflux", "destroyer");
-    private static final String[] MC_MUSIC_TICKER_FIELD_NAMES = {"mcMusicTicker", "field_147126_aw"};
-    private static final String[] TICKER_CURRENT_SOUND_FIELD_NAMES = {"field_147678_c", "currentMusic"};
-    private static final String[] TICKER_DELAY_FIELD_NAMES = {"field_147676_d", "timeUntilNextMusic"};
     private static final ResourceLocation EYE_GROWL = new ResourceLocation("mob.enderdragon.growl");
     private static final Int2ObjectOpenHashMap<EyeGrowlSound> ACTIVE_GROWLS = new Int2ObjectOpenHashMap<EyeGrowlSound>();
     // BossStatus is polled once per client tick, but its display name normally stays
@@ -40,10 +38,6 @@ public class EyeOfCthulhuMusicHandler {
     private static String cachedDestroyerLegacyName;
     private static String cachedDestroyerModdedName;
     private EyeThemeSound activeSound;
-    private Field musicTickerField;
-    private Field tickerCurrentSoundField;
-    private Field tickerDelayField;
-    private boolean reflectionInitialized;
 
     @SubscribeEvent
     public void onClientTick(TickEvent.ClientTickEvent event) {
@@ -165,7 +159,7 @@ public class EyeOfCthulhuMusicHandler {
     }
 
     private void suppressBackgroundMusic(Minecraft mc) {
-        Object ticker = getMusicTicker(mc);
+        MusicTickerAccessor ticker = getMusicTicker(mc);
         if (ticker == null || mc == null || mc.getSoundHandler() == null) {
             return;
         }
@@ -179,7 +173,7 @@ public class EyeOfCthulhuMusicHandler {
     }
 
     private void restoreBackgroundMusic(Minecraft mc) {
-        Object ticker = getMusicTicker(mc);
+        MusicTickerAccessor ticker = getMusicTicker(mc);
         if (ticker == null) {
             return;
         }
@@ -189,102 +183,28 @@ public class EyeOfCthulhuMusicHandler {
         }
     }
 
-    private Object getMusicTicker(Minecraft mc) {
-        if (mc == null) {
-            return null;
-        }
-        ensureReflection(mc);
-        if (musicTickerField == null) {
-            return null;
-        }
-        try {
-            return musicTickerField.get(mc);
-        } catch (IllegalAccessException ignored) {
-            return null;
-        }
+    private MusicTickerAccessor getMusicTicker(Minecraft mc) {
+        return mc == null ? null : (MusicTickerAccessor) ((MinecraftAccessor) mc).riftflux$getMusicTicker();
     }
 
-    private ISound getTickerCurrentSound(Object ticker) {
-        if (ticker == null || tickerCurrentSoundField == null) {
-            return null;
-        }
-        try {
-            Object value = tickerCurrentSoundField.get(ticker);
-            return value instanceof ISound ? (ISound) value : null;
-        } catch (IllegalAccessException ignored) {
-            return null;
-        }
+    private ISound getTickerCurrentSound(MusicTickerAccessor ticker) {
+        return ticker == null ? null : ticker.riftflux$getCurrentMusic();
     }
 
-    private void setTickerCurrentSound(Object ticker, ISound sound) {
-        if (ticker == null || tickerCurrentSoundField == null) {
-            return;
-        }
-        try {
-            tickerCurrentSoundField.set(ticker, sound);
-        } catch (IllegalAccessException ignored) {
-        }
-    }
-
-    private int getTickerDelay(Object ticker) {
-        if (ticker == null || tickerDelayField == null) {
-            return -1;
-        }
-        try {
-            return tickerDelayField.getInt(ticker);
-        } catch (IllegalAccessException ignored) {
-            return -1;
-        }
-    }
-
-    private void setTickerDelay(Object ticker, int delay) {
-        if (ticker == null || tickerDelayField == null) {
-            return;
-        }
-        try {
-            tickerDelayField.setInt(ticker, delay);
-        } catch (IllegalAccessException ignored) {
-        }
-    }
-
-    private void ensureReflection(Minecraft mc) {
-        if (reflectionInitialized) {
-            return;
-        }
-        reflectionInitialized = true;
-        musicTickerField = findField(mc.getClass(), MC_MUSIC_TICKER_FIELD_NAMES);
-
-        Object ticker = null;
-        if (musicTickerField != null) {
-            try {
-                ticker = musicTickerField.get(mc);
-            } catch (IllegalAccessException ignored) {
-            }
-        }
+    private void setTickerCurrentSound(MusicTickerAccessor ticker, ISound sound) {
         if (ticker != null) {
-            Class<?> tickerClass = ticker.getClass();
-            tickerCurrentSoundField = findField(tickerClass, TICKER_CURRENT_SOUND_FIELD_NAMES);
-            tickerDelayField = findField(tickerClass, TICKER_DELAY_FIELD_NAMES);
+            ticker.riftflux$setCurrentMusic(sound);
         }
     }
 
-    private static Field findField(Class<?> owner, String[] names) {
-        if (owner == null || names == null) {
-            return null;
+    private int getTickerDelay(MusicTickerAccessor ticker) {
+        return ticker == null ? -1 : ticker.riftflux$getTimeUntilNextMusic();
+    }
+
+    private void setTickerDelay(MusicTickerAccessor ticker, int delay) {
+        if (ticker != null) {
+            ticker.riftflux$setTimeUntilNextMusic(delay);
         }
-        Class<?> cursor = owner;
-        while (cursor != null) {
-            for (String name : names) {
-                try {
-                    Field field = cursor.getDeclaredField(name);
-                    field.setAccessible(true);
-                    return field;
-                } catch (NoSuchFieldException ignored) {
-                }
-            }
-            cursor = cursor.getSuperclass();
-        }
-        return null;
     }
 
     private static boolean isSoundPlaying(Minecraft mc, ISound sound) {
@@ -295,35 +215,6 @@ public class EyeOfCthulhuMusicHandler {
             return mc.getSoundHandler().isSoundPlaying(sound);
         } catch (Throwable ignored) {
             return false;
-        }
-    }
-
-    private static void setSoundPitch(MovingSound sound, float pitch) {
-        if (sound == null) {
-            return;
-        }
-        float clamped = Math.max(0.5F, Math.min(2.0F, pitch));
-        Field field = findField(sound.getClass(), new String[]{"field_147663_c", "pitch"});
-        if (field == null) {
-            return;
-        }
-        try {
-            field.setFloat(sound, clamped);
-        } catch (IllegalAccessException ignored) {
-        }
-    }
-
-    private static void setNoAttenuation(MovingSound sound) {
-        if (sound == null) {
-            return;
-        }
-        Field field = findField(sound.getClass(), new String[]{"field_147666_i", "attenuationType"});
-        if (field == null) {
-            return;
-        }
-        try {
-            field.set(sound, ISound.AttenuationType.NONE);
-        } catch (IllegalAccessException ignored) {
         }
     }
 
@@ -425,7 +316,7 @@ public class EyeOfCthulhuMusicHandler {
             this.theme = theme;
             this.repeat = true;
             this.volume = 1.0F;
-            setNoAttenuation(this);
+            this.field_147666_i = ISound.AttenuationType.NONE;
             refreshPosition(Minecraft.getMinecraft() != null ? Minecraft.getMinecraft().thePlayer : null);
         }
 
@@ -479,7 +370,7 @@ public class EyeOfCthulhuMusicHandler {
         private void setTarget(EntityEyeOfCthulhu target, float volume, float pitch) {
             this.target = target;
             this.volume = Math.max(0.0F, volume);
-            setSoundPitch(this, pitch);
+            this.field_147663_c = Math.max(0.5F, Math.min(2.0F, pitch));
             refreshPosition();
         }
 

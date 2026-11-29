@@ -1,10 +1,12 @@
 package net.nmccoy.legendgear.render;
 
+import com.voidsrift.riftflux.legendgear.client.DeferredFallingStarRenderer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.entity.RenderManager;
 import net.minecraft.client.renderer.tileentity.TileEntitySpecialRenderer;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.world.World;
+import net.nmccoy.legendgear.block.TileEntityPlacedStar;
 import net.nmccoy.legendgear.entity.EntityFallingStar;
 import org.lwjgl.opengl.GL11;
 
@@ -26,12 +28,21 @@ public class TileEntityPlacedStarRender extends TileEntitySpecialRenderer {
         if (star == null) {
             return;
         }
-
-        GL11.glPushMatrix();
-        GL11.glTranslatef((float) x + 0.5F, (float) y + STAR_Y_OFFSET, (float) z + 0.5F);
-        GL11.glScalef(STAR_SCALE, STAR_SCALE, STAR_SCALE);
-        this.starRenderer.doRender(star, 0.0, 0.0, 0.0, 0.0F, partialTicks);
-        GL11.glPopMatrix();
+        this.starRenderer.tintRgb = tileEntity instanceof TileEntityPlacedStar
+                ? ((TileEntityPlacedStar) tileEntity).getGlintRgb() : -1;
+        try {
+            if (DeferredFallingStarRenderer.deferBlockStar(this.starRenderer, star,
+                    x + 0.5, y + STAR_Y_OFFSET, z + 0.5, STAR_SCALE)) {
+                return;
+            }
+            GL11.glPushMatrix();
+            GL11.glTranslatef((float) x + 0.5F, (float) y + STAR_Y_OFFSET, (float) z + 0.5F);
+            GL11.glScalef(STAR_SCALE, STAR_SCALE, STAR_SCALE);
+            this.starRenderer.renderNow(star, 0.0, 0.0, 0.0);
+            GL11.glPopMatrix();
+        } finally {
+            this.starRenderer.tintRgb = -1;
+        }
     }
 
     private EntityFallingStar getDisplayStar(TileEntity tileEntity) {

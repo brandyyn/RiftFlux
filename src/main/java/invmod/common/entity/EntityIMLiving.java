@@ -122,7 +122,9 @@ public abstract class EntityIMLiving extends EntityCreature implements IMob, IPa
 	private static final Reference2FloatOpenHashMap<Block> blockStrength = new Reference2FloatOpenHashMap<Block>();
 	private static final Map<Block, BlockSpecial> blockSpecials = new HashMap();
 	private static final Reference2IntOpenHashMap<Block> blockType = new Reference2IntOpenHashMap<Block>();
-    protected static List<Block> unDestructableBlocks=Arrays.asList(Blocks.bedrock, Blocks.command_block, Blocks.end_portal_frame, Blocks.ladder, Blocks.chest);
+    // Identity set: checked for every block a pathing invasion mob considers breaking.
+    protected static final java.util.Set<Block> unDestructableBlocks = new it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet<Block>(
+            Arrays.asList(Blocks.bedrock, Blocks.command_block, Blocks.end_portal_frame, Blocks.ladder, Blocks.chest));
 	
 	public EntityIMLiving(World world) 
 	{

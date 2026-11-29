@@ -61,21 +61,22 @@ public class TileEntityGSMemorialRenderer extends TileEntityGSRenderer {
       }
 
       ModelMemorial model = this.MODELS_MAP.get(memorialType);
-      IIcon materialIcon = supportsMaterialTexture(memorialType) ? getMaterialIcon(tileEntity) : null;
       ItemStack material = GraveStoneMaterialHelper.getMaterial(tileEntity);
       boolean builtInMaterial = GraveStoneMaterialHelper.isBuiltInMemorialMaterial(memorialType, material);
       ResourceLocation shapeTexture = memorialType.getTexture();
       boolean shapeTextureAvailable = GraveStoneMaterialTexture.isTextureAvailable(shapeTexture);
+      IIcon materialIcon = material != null && supportsMaterialTexture(memorialType)
+            && (!builtInMaterial || !shapeTextureAvailable) ? getMaterialIcon(tileEntity) : null;
          ResourceLocation materialTexture = materialIcon == null || builtInMaterial && shapeTextureAvailable
               ? null : GraveStoneMaterialTexture.getTexture(materialIcon,
                       getMaterialTextureWidth(model),
                       getMaterialTextureHeight(model));
-      int previousActiveTexture = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
-      int previousActiveTextureBinding = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+      int previousActiveTexture = gravestone.renderer.GraveRenderState.integer(GL13.GL_ACTIVE_TEXTURE);
+      int previousActiveTextureBinding = gravestone.renderer.GraveRenderState.integer(GL11.GL_TEXTURE_BINDING_2D);
       int previousClientActiveTexture = GlTextureStateCompat.clientActiveTexture();
-      int previousMatrixMode = GL11.glGetInteger(GL11.GL_MATRIX_MODE);
+      int previousMatrixMode = gravestone.renderer.GraveRenderState.integer(GL11.GL_MATRIX_MODE);
       GlTextureStateCompat.activate(OpenGlHelper.defaultTexUnit);
-      int previousDefaultTexture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+      int previousDefaultTexture = gravestone.renderer.GraveRenderState.integer(GL11.GL_TEXTURE_BINDING_2D);
       GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
       GL11.glMatrixMode(GL11.GL_MODELVIEW);
       GL11.glPushMatrix();

@@ -108,7 +108,14 @@ public abstract class MixinAngelicaFragmentShaderGenerator_FogInterpolation {
         // fragment. Object mode remains a separate flat variant only so its alpha
         // can fade with the same factor; it must not use a screen-space z or a
         // per-draw endpoint value.
-        String prelude = "  float riftfluxFogCoord = (v_FogDistanceMode == 0 || v_FogDistanceMode == 3) ? length(v_FogEyePos) : v_FogCoord;\n";
+        // Mode 4 preserves the complete object RGB/alpha calculation, with black
+        // additive fog encoded per draw instead of mutating global u_FogColor.
+        // Mode 5 carries Hats' alpha-preservation marker without altering the
+        // batch-wide fog uniform. Keep its cutoff and RGB calculation unchanged.
+        body = body.replace("v_FogDistanceMode == 3", "(v_FogDistanceMode == 3 || v_FogDistanceMode == 4 || v_FogDistanceMode == 5)")
+                .replace("u_FogColor.a", "(v_FogDistanceMode == 5 ? 0.5 : u_FogColor.a)")
+                .replace("u_FogColor.rgb", "(v_FogDistanceMode == 4 ? vec3(0.0) : u_FogColor.rgb)");
+        String prelude = "  float riftfluxFogCoord = (v_FogDistanceMode == 0 || v_FogDistanceMode == 3 || v_FogDistanceMode == 4 || v_FogDistanceMode == 5) ? length(v_FogEyePos) : v_FogCoord;\n";
         prelude += fogFactorExpression + fogFactorClamp;
         adjusted = adjusted.substring(0, bodyStart) + prelude + body;
         cir.setReturnValue(adjusted);

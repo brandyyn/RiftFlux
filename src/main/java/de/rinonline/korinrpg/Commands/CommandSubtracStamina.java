@@ -32,7 +32,7 @@ implements ICommand {
     }
 
     public String getCommandUsage(ICommandSender p_71518_1_) {
-        return "subtract Stamina of a Player";
+        return "commands.korinrpg.subtractstamina.usage";
     }
 
     public List getCommandAliases() {
@@ -47,10 +47,10 @@ implements ICommand {
             Integer intValue = Ints.tryParse((String)p_71515_2_[1]);
             if (intValue != null) {
                 RINPlayer2.get(p_71515_1_.getEntityWorld().getPlayerEntityByName(p_71515_2_[0])).subtracttamina(intValue);
-                p_71515_1_.getEntityWorld().getPlayerEntityByName(p_71515_2_[0]).addChatMessage((IChatComponent)new ChatComponentText("Subtract Stamina"));
+                p_71515_1_.getEntityWorld().getPlayerEntityByName(p_71515_2_[0]).addChatMessage((IChatComponent)new net.minecraft.util.ChatComponentTranslation("text.riftflux.subtract_stamina"));
             }
         } else {
-            p_71515_1_.addChatMessage((IChatComponent)new ChatComponentText("Format Error: /subtractstamina playername amount"));
+            p_71515_1_.addChatMessage((IChatComponent)new net.minecraft.util.ChatComponentTranslation("text.riftflux.format_error_subtractstamina_playername_amount"));
         }
     }
 

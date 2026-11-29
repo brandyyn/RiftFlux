@@ -36,8 +36,8 @@ extends ItemRpgSword {
     }
 
     public void addInformation(ItemStack stack, EntityPlayer p1, List list, boolean yesno) {
-        list.add(StatCollector.translateToLocal((String)("Heal: Hold and release " + GameSettings.getKeyDisplayString((int)Minecraft.getMinecraft().gameSettings.keyBindUseItem.getKeyCode()))));
-        list.add("Group Heal: Press the RPG special ability key");
+        list.add(StatCollector.translateToLocalFormatted("text.riftflux.heal_hold_and_release_s", GameSettings.getKeyDisplayString((int)Minecraft.getMinecraft().gameSettings.keyBindUseItem.getKeyCode())));
+        list.add(net.minecraft.util.StatCollector.translateToLocal("text.riftflux.group_heal_press_the_rpg_special_ability_key"));
     }
 
     public EnumAction getItemUseAction(ItemStack par1ItemStack) {

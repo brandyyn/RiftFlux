@@ -31,7 +31,7 @@ public class ItemPresent extends ItemCardboardBox {
 	@SideOnly(Side.CLIENT)
 	public void addInformation(ItemStack stack, EntityPlayer player, List list, boolean advancedTooltips) {
 		String nameTag = StackUtils.get(stack, null, TileEntityPresent.TAG_NAMETAG);
-		if (nameTag != null) list.add("for " + nameTag);
+		if (nameTag != null) list.add(net.minecraft.util.StatCollector.translateToLocalFormatted("text.riftflux.for_s", nameTag));
 	}
 	
 	@Override

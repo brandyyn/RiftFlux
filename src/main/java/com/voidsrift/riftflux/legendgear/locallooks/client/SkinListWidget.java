@@ -201,8 +201,7 @@ public final class SkinListWidget extends GuiSlot {
                     this.valid ? 0xFFFFFF : 0xFF5555
             );
             if (!this.valid) {
-                Minecraft.getMinecraft().fontRenderer.drawStringWithShadow(
-                        "Invalid skin",
+                Minecraft.getMinecraft().fontRenderer.drawStringWithShadow(net.minecraft.util.StatCollector.translateToLocal("text.riftflux.invalid_skin"),
                         left + 70,
                         top + 28,
                         0xFF5555

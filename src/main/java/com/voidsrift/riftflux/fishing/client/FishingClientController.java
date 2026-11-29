@@ -88,6 +88,13 @@ public final class FishingClientController {
     private Item localHookRodItem;
     private boolean localHookOffhand;
     private boolean localRetractRequested;
+    /**
+     * Set when a use press retracts hooks. The use key is usually still held
+     * when the server's empty-hook state arrives, and both the held-key tick
+     * fallback and vanilla's repeating right-click would otherwise start a new
+     * charge that casts at minimum strength on release.
+     */
+    private boolean awaitUseRelease;
 
     private FishingClientController() {
     }
@@ -115,7 +122,16 @@ public final class FishingClientController {
         if (player == null || player.worldObj == null || rod == null
                 || !FishingRodCompatibility.isSupported(rod)
                 || activeHooks && !hasAttachedHook(player)) {
+            if (activeHooks && player != null) {
+                // The caller retracts these unattached hooks for this press.
+                INSTANCE.awaitUseRelease = true;
+            }
             return false;
+        }
+        if (INSTANCE.awaitUseRelease) {
+            // Consume the held press so a vanilla rod cannot run its native
+            // cast either; a fresh press is required to cast again.
+            return true;
         }
         if (INSTANCE.casting) {
             return true;
@@ -266,14 +282,11 @@ public final class FishingClientController {
         // false for a few ticks after the client bobber has latched onto a mob.
         // Check the live hook entities first; otherwise the interaction path
         // mistakes a newly attached hook for a plain cast and retracts it.
-        if (isAttachedHook(player.fishEntity, player)) {
+        if (ClientFishingHooks.isAttached(player.fishEntity, player)) {
             return true;
         }
-        for (Object entity : INSTANCE.minecraft.theWorld.loadedEntityList) {
-            if (entity instanceof EntityFishHook
-                    && isAttachedHook((EntityFishHook) entity, player)) {
-                return true;
-            }
+        if (((ClientFishingHooks) INSTANCE.minecraft.theWorld).riftflux$hasAttachedFishingHook(player)) {
+            return true;
         }
 
         ClientFishingSession session = INSTANCE.fishingSessions.get(player.getEntityId());
@@ -281,15 +294,6 @@ public final class FishingClientController {
             return session.attachedHook;
         }
         return false;
-    }
-
-    private static boolean isAttachedHook(EntityFishHook hook, EntityPlayer player) {
-        return hook != null
-                && !hook.isDead
-                && hook.worldObj == player.worldObj
-                && hook.field_146042_b == player
-                && hook.field_146043_c != null
-                && !hook.field_146043_c.isDead;
     }
 
     /** Resolves server-synced hook texture for any visible rod owner. */
@@ -325,21 +329,31 @@ public final class FishingClientController {
     }
 
     public static void showCatch(ItemStack[] caughtStacks) {
-        if (caughtStacks == null || caughtStacks.length == 0) {
-            return;
+        showCatch(caughtStacks, null, null);
+    }
+
+    /** Items show as icons and names; caught entities add their translated names to the message. */
+    public static void showCatch(ItemStack[] caughtStacks, String[] entityNames, int[] entityCounts) {
+        if (caughtStacks == null) {
+            caughtStacks = new ItemStack[0];
         }
+        int entityCount = entityNames == null || entityCounts == null
+                ? 0 : Math.min(entityNames.length, entityCounts.length);
         int validCount = 0;
         for (ItemStack stack : caughtStacks) {
             if (stack != null && stack.getItem() != null) {
                 validCount++;
             }
         }
-        if (validCount == 0) {
+        if (validCount == 0 && entityCount == 0) {
             return;
         }
 
         INSTANCE.catchStacks = new ItemStack[validCount];
-        String[] names = new String[validCount];
+        String[] names = new String[validCount + entityCount];
+        for (int index = 0; index < entityCount; index++) {
+            names[validCount + index] = formatCount(entityCounts[index], getEntityDisplayName(entityNames[index]));
+        }
         int outputIndex = 0;
         for (ItemStack stack : caughtStacks) {
             if (stack == null || stack.getItem() == null) {
@@ -347,10 +361,7 @@ public final class FishingClientController {
             }
             ItemStack copy = stack.copy();
             INSTANCE.catchStacks[outputIndex] = copy;
-            String name = getCatchDisplayName(copy);
-            names[outputIndex] = copy.stackSize > 1
-                    ? copy.stackSize + "x " + name
-                    : name;
+            names[outputIndex] = formatCount(copy.stackSize, getCatchDisplayName(copy));
             outputIndex++;
         }
         INSTANCE.catchMessage = buildCatchMessage(names);
@@ -373,6 +384,13 @@ public final class FishingClientController {
         INSTANCE.catchOverlayTicks = 80;
     }
 
+    /** Uses the entity's own lang entry, as its nameplate would; falls back to the registry name. */
+    private static String getEntityDisplayName(String entityName) {
+        String key = "entity." + entityName + ".name";
+        String translated = StatCollector.translateToLocal(key);
+        return translated == null || translated.equals(key) ? entityName : translated;
+    }
+
     /** Common/white loot inherits the notification color instead of forcing white text. */
     private static String getCatchDisplayName(ItemStack stack) {
         String name = stack.getDisplayName();
@@ -391,18 +409,25 @@ public final class FishingClientController {
         return rarity == null || rarity.rarityColor == EnumChatFormatting.WHITE;
     }
 
+    /** "3x Zombie" style quantity; a single item or mob shows its name alone. */
+    private static String formatCount(int count, String name) {
+        return count > 1
+                ? StatCollector.translateToLocalFormatted("fishing.catch.count", count, name)
+                : name;
+    }
+
+    /**
+     * Joins names through lang patterns rather than English separators:
+     * "A, B" for every inner join and "A and B" for the final one, then the
+     * whole list goes into the "Caught %s!" message.
+     */
     private static String buildCatchMessage(String[] names) {
-        if (names.length == 1) {
-            return "Caught " + names[0] + "!";
+        String list = names[0];
+        for (int index = 1; index < names.length; index++) {
+            String key = index == names.length - 1 ? "fishing.catch.list_last" : "fishing.catch.list_next";
+            list = StatCollector.translateToLocalFormatted(key, list, names[index]);
         }
-        StringBuilder message = new StringBuilder("Caught ");
-        for (int index = 0; index < names.length; index++) {
-            if (index > 0) {
-                message.append(index == names.length - 1 ? " and " : ", ");
-            }
-            message.append(names[index]);
-        }
-        return message.append('!').toString();
+        return StatCollector.translateToLocalFormatted("fishing.catch.message", list);
     }
 
     @SubscribeEvent
@@ -422,10 +447,14 @@ public final class FishingClientController {
         this.updateFishingSessions(player);
         this.updateLocalHookEquipment(player);
         boolean activeHooks = hasActiveHooks(player);
-        if (!this.casting && this.minecraft.currentScreen == null
+        if (this.awaitUseRelease && !this.minecraft.gameSettings.keyBindUseItem.getIsKeyPressed()) {
+            this.awaitUseRelease = false;
+        }
+        if (!this.casting && !this.awaitUseRelease && this.minecraft.currentScreen == null
                 && isFishingRod(player)
-                && (!activeHooks || hasAttachedHook(player))
-                && this.minecraft.gameSettings.keyBindUseItem.getIsKeyPressed()) {
+                // Key state first: the attached-hook check can scan every loaded entity.
+                && this.minecraft.gameSettings.keyBindUseItem.getIsKeyPressed()
+                && (!activeHooks || hasAttachedHook(player))) {
             // PlayerInteractEvent can be consumed by another client interaction handler.
             // The held-use state is vanilla's authoritative input state, so recover the
             // charge start here without creating a second cast or hook.
@@ -502,10 +531,7 @@ public final class FishingClientController {
                 FishingRodCompatibility.getProfile(event.itemStack);
         if (profile != null) {
             if (FishingRodCompatibility.isJellybeanRequirementEnabled()) {
-                event.toolTip.add(
-                        EnumChatFormatting.AQUA + "Jellybeans Required: "
-                                + profile.getJellybeanCost()
-                );
+                event.toolTip.add(net.minecraft.util.StatCollector.translateToLocalFormatted("text.riftflux.sjellybeans_required_s", EnumChatFormatting.AQUA, profile.getJellybeanCost()));
             }
             String poolId = profile.getLootPoolId();
             String poolKey = FishingLootPools.getPoolDisplayKey(poolId);
@@ -513,19 +539,15 @@ public final class FishingClientController {
             if (poolName == null || poolName.equals(poolKey)) {
                 poolName = formatPoolName(poolId);
             }
-            event.toolTip.add(EnumChatFormatting.AQUA + "Fishing Pool: " + poolName);
+            event.toolTip.add(net.minecraft.util.StatCollector.translateToLocalFormatted("text.riftflux.sfishing_pool_s", EnumChatFormatting.AQUA, poolName));
             if (profile.getMaximumHooks() > 1) {
-                String special = "Special: "
-                        + profile.getMaximumHooks()
-                        + " lures above "
-                        + Math.round(profile.getMultiHookChargeThreshold() * 100.0F)
-                        + "%";
+                String special = net.minecraft.util.StatCollector.translateToLocalFormatted("tooltip.riftflux.fishing.special_lures",
+                        profile.getMaximumHooks(), Math.round(profile.getMultiHookChargeThreshold() * 100.0F));
                 if (FishingRodCompatibility.isJellybeanRequirementEnabled()) {
                     int multiHookCost = profile.getMultiHookJellybeanCost();
-                    special += ", -"
-                            + multiHookCost
-                            + " "
-                            + (multiHookCost == 1 ? "Jellybean" : "Jellybeans");
+                    special += net.minecraft.util.StatCollector.translateToLocalFormatted(
+                            multiHookCost == 1 ? "tooltip.riftflux.fishing.jellybean_cost_one" : "tooltip.riftflux.fishing.jellybean_cost",
+                            multiHookCost);
                 }
                 event.toolTip.add(
                         EnumChatFormatting.AQUA + special
@@ -536,7 +558,7 @@ public final class FishingClientController {
 
     private static String formatPoolName(String poolId) {
         if (poolId == null || poolId.length() == 0) {
-            return "Standard Fishing";
+            return net.minecraft.util.StatCollector.translateToLocal("tooltip.riftflux.fishing.standard_pool");
         }
         StringBuilder result = new StringBuilder(poolId.length() + 9);
         boolean capitalize = true;
@@ -550,7 +572,7 @@ public final class FishingClientController {
                 capitalize = false;
             }
         }
-        return result.append(" Fishing").toString();
+        return StatCollector.translateToLocalFormatted("fishing.pool.unnamed", result.toString());
     }
 
     @SubscribeEvent
@@ -807,6 +829,7 @@ public final class FishingClientController {
         this.localHookRodItem = null;
         this.localHookOffhand = false;
         this.localRetractRequested = false;
+        this.awaitUseRelease = false;
         this.resetCastBarAnchor();
     }
 
@@ -849,7 +872,7 @@ public final class FishingClientController {
         int localEntityId = player.getEntityId();
         boolean screenOpen = this.minecraft.currentScreen != null;
         ObjectIterator<Int2ObjectMap.Entry<ClientFishingSession>> iterator =
-                this.fishingSessions.int2ObjectEntrySet().iterator();
+                this.fishingSessions.int2ObjectEntrySet().fastIterator();
         while (iterator.hasNext()) {
             Int2ObjectMap.Entry<ClientFishingSession> entry = iterator.next();
             ClientFishingSession session = entry.getValue();
@@ -879,7 +902,7 @@ public final class FishingClientController {
                 }
             }
             ObjectIterator<Int2ObjectMap.Entry<ClientFishingSpot>> spots =
-                    session.spots.int2ObjectEntrySet().iterator();
+                    session.spots.int2ObjectEntrySet().fastIterator();
             while (spots.hasNext()) {
                 ClientFishingSpot clientSpot = spots.next().getValue();
                 boolean shouldShow = session.active && clientSpot.present && !screenOpen
@@ -982,7 +1005,8 @@ public final class FishingClientController {
         Gui.drawRect(markerX, top - 1, markerX + 1, top + height + 1, 0xFF202020);
 
         GL11.glEnable(GL11.GL_TEXTURE_2D);
-        String label = this.castingPull ? "PULL" : "CAST";
+        String label = StatCollector.translateToLocal(
+                this.castingPull ? "fishing.cast_bar.pull" : "fishing.cast_bar.cast");
         int labelWidth = this.minecraft.fontRenderer.getStringWidth(label);
         this.minecraft.fontRenderer.drawStringWithShadow(
                 label,

@@ -192,11 +192,11 @@ public class REHToolbeltHelper {
             button.drawButton(mc, ri, tessellator, 1.0F, 1.0F, 1.0F, 0.25F);
             this.buttonHover.put(button, true);
             if (heldItem == null) {
-               RenderHelper.drawCenteredString(mc.fontRenderer, "Withdraw", event.resolution.getScaledWidth() / 2, (event.resolution.getScaledHeight() - mc.fontRenderer.FONT_HEIGHT) / 2, -1);
+               RenderHelper.drawCenteredString(mc.fontRenderer, net.minecraft.util.StatCollector.translateToLocal("text.riftflux.withdraw"), event.resolution.getScaledWidth() / 2, (event.resolution.getScaledHeight() - mc.fontRenderer.FONT_HEIGHT) / 2, -1);
             } else if (heldItem == button.itemstack) {
-               RenderHelper.drawCenteredString(mc.fontRenderer, "Insert", event.resolution.getScaledWidth() / 2, (event.resolution.getScaledHeight() - mc.fontRenderer.FONT_HEIGHT) / 2, -1);
+               RenderHelper.drawCenteredString(mc.fontRenderer, net.minecraft.util.StatCollector.translateToLocal("text.riftflux.insert"), event.resolution.getScaledWidth() / 2, (event.resolution.getScaledHeight() - mc.fontRenderer.FONT_HEIGHT) / 2, -1);
             } else {
-               RenderHelper.drawCenteredString(mc.fontRenderer, "Swap", event.resolution.getScaledWidth() / 2, (event.resolution.getScaledHeight() - mc.fontRenderer.FONT_HEIGHT) / 2, -1);
+               RenderHelper.drawCenteredString(mc.fontRenderer, net.minecraft.util.StatCollector.translateToLocal("text.riftflux.swap"), event.resolution.getScaledWidth() / 2, (event.resolution.getScaledHeight() - mc.fontRenderer.FONT_HEIGHT) / 2, -1);
             }
             if (mouseClick) {
                this.doTrade(mc.thePlayer, heldItem, button.id, button.itemstack);
@@ -218,7 +218,7 @@ public class REHToolbeltHelper {
       }
 
       if (!valid) {
-         RenderHelper.drawCenteredString(mc.fontRenderer, "Invalid", event.resolution.getScaledWidth() / 2, (event.resolution.getScaledHeight() - mc.fontRenderer.FONT_HEIGHT) / 2, -1);
+         RenderHelper.drawCenteredString(mc.fontRenderer, net.minecraft.util.StatCollector.translateToLocal("text.riftflux.invalid"), event.resolution.getScaledWidth() / 2, (event.resolution.getScaledHeight() - mc.fontRenderer.FONT_HEIGHT) / 2, -1);
       }
 
    }

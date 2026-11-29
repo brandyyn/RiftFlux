@@ -1,7 +1,8 @@
 package com.voidsrift.riftflux.spawning;
 
+import com.voidsrift.riftflux.ModConfig;
 import cpw.mods.fml.common.FMLLog;
-import it.unimi.dsi.fastutil.objects.Reference2ByteOpenHashMap;
+import it.unimi.dsi.fastutil.objects.Reference2LongOpenHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
@@ -23,12 +24,17 @@ import net.minecraft.world.biome.BiomeGenBase;
  */
 public final class SpawnTypeMobCapHandler {
     /** The class counts toward no mob cap. */
-    public static final byte NONE = 0;
-    /** The class overrides isCreatureType; ask each entity directly. */
-    public static final byte SELF_DECIDES = 0x40;
+    public static final long NONE = 0L;
+    /**
+     * The class overrides isCreatureType; ask each entity directly. Bit 63, above every creature-type bit: masks are
+     * longs so mod-added types (EnumHelper) up to ordinal 62 keep their own bit instead of wrapping onto vanilla ones.
+     */
+    public static final long SELF_DECIDES = 1L << 63;
 
-    private static final byte UNRESOLVED = -1;
-    private static final Reference2ByteOpenHashMap<Class<?>> COUNT_TYPES = new Reference2ByteOpenHashMap<Class<?>>();
+    private static final long UNRESOLVED = -1L;
+    private static final Reference2LongOpenHashMap<Class<?>> COUNT_TYPES = new Reference2LongOpenHashMap<Class<?>>();
+    /** Creature types each class is registered under in the biome spawn lists, filled by prewarm. */
+    private static final Reference2LongOpenHashMap<Class<?>> SPAWN_LIST_TYPES = new Reference2LongOpenHashMap<Class<?>>();
 
     static {
         COUNT_TYPES.defaultReturnValue(UNRESOLVED);
@@ -42,8 +48,8 @@ public final class SpawnTypeMobCapHandler {
      *         toward each type whose base class it extends, so a bat that implements IMob counts as both ambient
      *         and monster), {@link #NONE}, or {@link #SELF_DECIDES}
      */
-    public static byte getCountType(Class<? extends Entity> entityClass) {
-        byte type = COUNT_TYPES.getByte(entityClass);
+    public static long getCountType(Class<? extends Entity> entityClass) {
+        long type = COUNT_TYPES.getLong(entityClass);
         if (type == UNRESOLVED) {
             type = computeCountType(entityClass);
             COUNT_TYPES.put(entityClass, type);
@@ -53,6 +59,7 @@ public final class SpawnTypeMobCapHandler {
 
     public static void prewarm() {
         COUNT_TYPES.clear();
+        SPAWN_LIST_TYPES.clear();
         Set<Class<? extends Entity>> entityClasses = collectEntityClasses();
         for (Class<? extends Entity> entityClass : entityClasses) {
             getCountType(entityClass);
@@ -60,11 +67,14 @@ public final class SpawnTypeMobCapHandler {
         FMLLog.info("[RiftFlux] Prewarmed mob-cap types for %d entity classes.", entityClasses.size());
     }
 
-    private static byte computeCountType(Class<? extends Entity> entityClass) {
+    private static long computeCountType(Class<? extends Entity> entityClass) {
         if (overridesIsCreatureType(entityClass)) {
             return SELF_DECIDES;
         }
-        return computeVanillaCreatureTypes(entityClass);
+        long types = computeVanillaCreatureTypes(entityClass);
+        // A mob spawned as a type counts toward that type's cap, whatever its base class: vanilla only counts EntityAnimal
+        // subclasses as creatures, so creature-type mobs that are not animals were spawned with no cap at all.
+        return ModConfig.mobCapCountsSpawnListTypes ? types | SPAWN_LIST_TYPES.getLong(entityClass) : types;
     }
 
     /**
@@ -81,14 +91,14 @@ public final class SpawnTypeMobCapHandler {
         }
     }
 
-    private static byte computeVanillaCreatureTypes(Class<? extends Entity> entityClass) {
-        int mask = NONE;
+    private static long computeVanillaCreatureTypes(Class<? extends Entity> entityClass) {
+        long mask = NONE;
         for (EnumCreatureType creatureType : EnumCreatureType.values()) {
-            if (creatureType.getCreatureClass().isAssignableFrom(entityClass)) {
-                mask |= 1 << creatureType.ordinal();
+            if (creatureType.ordinal() < 63 && creatureType.getCreatureClass().isAssignableFrom(entityClass)) {
+                mask |= 1L << creatureType.ordinal();
             }
         }
-        return (byte) mask;
+        return mask;
     }
 
 
@@ -116,6 +126,7 @@ public final class SpawnTypeMobCapHandler {
                 if (spawnList == null) {
                     continue;
                 }
+                long typeBit = creatureType.ordinal() < 63 ? 1L << creatureType.ordinal() : 0L;
                 for (Object entryObj : spawnList) {
                     if (!(entryObj instanceof BiomeGenBase.SpawnListEntry)) {
                         continue;
@@ -123,6 +134,7 @@ public final class SpawnTypeMobCapHandler {
                     Class<?> entityClass = ((BiomeGenBase.SpawnListEntry) entryObj).entityClass;
                     if (entityClass != null && Entity.class.isAssignableFrom(entityClass)) {
                         out.add((Class<? extends Entity>) entityClass);
+                        SPAWN_LIST_TYPES.put(entityClass, SPAWN_LIST_TYPES.getLong(entityClass) | typeBit);
                     }
                 }
             }

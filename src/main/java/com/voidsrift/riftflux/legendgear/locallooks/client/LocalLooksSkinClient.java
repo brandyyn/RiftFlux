@@ -2,6 +2,8 @@ package com.voidsrift.riftflux.legendgear.locallooks.client;
 
 import com.voidsrift.riftflux.legendgear.locallooks.LocalLooksPlayerData;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
+import cpw.mods.fml.common.eventhandler.SubscribeEvent;
+import net.minecraftforge.event.world.WorldEvent;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.entity.AbstractClientPlayer;
 import net.minecraft.client.renderer.IImageBuffer;
@@ -99,6 +101,7 @@ public final class LocalLooksSkinClient {
      * keeps downloaded skin resources alive.
      */
     public static void clearCache() {
+        cachedWorld = null;
         Minecraft minecraft = Minecraft.getMinecraft();
         if (minecraft != null && minecraft.renderEngine != null) {
             for (CachedSkin cached : CACHE.values()) {
@@ -108,6 +111,16 @@ public final class LocalLooksSkinClient {
             }
         }
         CACHE.clear();
+    }
+
+    /** Registered only when LocalLooks is enabled; no tick or render polling. */
+    public static final class LifecycleEvents {
+        @SubscribeEvent
+        public void onWorldUnload(WorldEvent.Unload event) {
+            if (event.world.isRemote && event.world == cachedWorld) {
+                clearCache();
+            }
+        }
     }
 
     public static File getSkinFolder() {

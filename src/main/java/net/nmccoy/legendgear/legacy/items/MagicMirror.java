@@ -879,7 +879,7 @@ public class MagicMirror extends Item implements IMana {
 
     @Override
     public void addInformation(ItemStack stack, EntityPlayer player, List tooltip, boolean advanced) {
-        tooltip.add(EnumChatFormatting.GRAY + "Hold right-click underground to return to your last open-sky position.");
+        tooltip.add(net.minecraft.util.StatCollector.translateToLocalFormatted("text.riftflux.shold_right_click_underground_to_return_to_your", EnumChatFormatting.GRAY));
         if (LocalLooksContent.isEnabled()) {
             tooltip.add(EnumChatFormatting.GRAY + StatCollector.translateToLocal("item.magicMirror.localLooks"));
         }

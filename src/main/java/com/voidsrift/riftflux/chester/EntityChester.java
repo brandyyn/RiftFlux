@@ -4,10 +4,13 @@ import com.voidsrift.riftflux.ModConfig;
 import com.voidsrift.riftflux.riftflux;
 import com.voidsrift.riftflux.net.sync.EntitySyncHelper;
 import com.voidsrift.riftflux.net.sync.IEntitySyncData;
+import com.voidsrift.riftflux.pets.GhostPetState;
+import com.voidsrift.riftflux.util.MagicPowderBlockHelper;
 import cpw.mods.fml.common.network.ByteBufUtils;
 import cpw.mods.fml.common.registry.IEntityAdditionalSpawnData;
 import io.netty.buffer.ByteBuf;
 import java.lang.ref.WeakReference;
+import java.util.UUID;
 import net.minecraft.entity.EntityCreature;
 import net.minecraft.entity.SharedMonsterAttributes;
 import net.minecraft.entity.ai.EntityAILookIdle;
@@ -43,6 +46,7 @@ public class EntityChester extends EntityCreature implements IEntitySyncData, IE
     private ChesterInventory inventory;
     private int packedState;
     private String ownerId = "";
+    private UUID ownerUuid;
     private WeakReference<EntityPlayer> staffHolderReference;
     private long staffHolderSeenAt = Long.MIN_VALUE;
     private boolean staffHolderPersistent;
@@ -116,6 +120,28 @@ public class EntityChester extends EntityCreature implements IEntitySyncData, IE
                     }
                 }
             }
+            return true;
+        }
+
+        // Magic powder turns Chester into a ghost through the shared ghost-pet state, so the ghost shell renders over
+        // whichever Chester type (normal or shadow) it currently is, and glint runes and the configured
+        // transformation items work as for every other ghost. That state, its renderer and events belong to the
+        // gravestone module.
+        if (ModConfig.enableGravestoneModule
+                && MagicPowderBlockHelper.isMagicPowder(held)
+                && !GhostPetState.isGhost(this)) {
+            if (!worldObj.isRemote) {
+                getEntityData().setBoolean(GhostPetState.ENTITY_DATA_TAG, true);
+                GhostPetState.syncAround(this);
+                worldObj.playSoundAtEntity(this, "random.fizz", 0.7F, 1.2F);
+                if (!player.capabilities.isCreativeMode) {
+                    --held.stackSize;
+                    if (held.stackSize <= 0) {
+                        player.inventory.setInventorySlotContents(player.inventory.currentItem, null);
+                    }
+                }
+            }
+            player.swingItem();
             return true;
         }
 
@@ -517,27 +543,38 @@ public class EntityChester extends EntityCreature implements IEntitySyncData, IE
 
     public void setTamed(boolean tamed) {
         if (!tamed) {
-            ownerId = "";
+            setOwnerId("");
             syncState();
         }
     }
 
     public void func_152115_b(String id) {
-        ownerId = id == null ? "" : id;
+        setOwnerId(id);
         syncState();
     }
 
-    @SuppressWarnings("unchecked")
-    public EntityPlayer getOwner() {
-        if (ownerId.isEmpty() || worldObj == null) {
-            return null;
+    private void setOwnerId(String id) {
+        String value = id == null ? "" : id;
+        if (ownerId.equals(value)) {
+            return;
         }
-        for (EntityPlayer player : (java.util.List<EntityPlayer>) worldObj.playerEntities) {
-            if (ownerId.equals(player.getUniqueID().toString())) {
-                return player;
+        ownerId = value;
+        ownerUuid = null;
+        if (!value.isEmpty()) {
+            try {
+                UUID parsed = UUID.fromString(value);
+                // Preserve the previous exact comparison against UUID.toString(), including malformed saved IDs.
+                if (value.equals(parsed.toString())) {
+                    ownerUuid = parsed;
+                }
+            } catch (IllegalArgumentException invalidOwnerId) {
+                // Saved and synchronized owner strings are external input; invalid IDs never match a player.
             }
         }
-        return null;
+    }
+
+    public EntityPlayer getOwner() {
+        return ownerUuid == null || worldObj == null ? null : worldObj.func_152378_a(ownerUuid);
     }
 
     public boolean canPlayerUseInventory(EntityPlayer player) {
@@ -547,7 +584,7 @@ public class EntityChester extends EntityCreature implements IEntitySyncData, IE
     }
 
     private boolean isOwner(EntityPlayer player) {
-        return player != null && ownerId.equals(player.getUniqueID().toString());
+        return player != null && ownerUuid != null && ownerUuid.equals(player.getUniqueID());
     }
 
     private void setupInventory() {
@@ -598,7 +635,7 @@ public class EntityChester extends EntityCreature implements IEntitySyncData, IE
                 ? tag.getInteger("PackedState")
                 : tag.getInteger("Type") & TYPE_MASK;
         packedState &= ~(OPEN_FLAG | HAPPY_PANT_FLAG);
-        ownerId = tag.getString("OwnerUUID");
+        setOwnerId(tag.getString("OwnerUUID"));
         commandedSitting = tag.hasKey("CommandedSitting")
                 ? tag.getBoolean("CommandedSitting")
                 : isSitting();
@@ -630,7 +667,7 @@ public class EntityChester extends EntityCreature implements IEntitySyncData, IE
     @Override
     public void readSpawnData(ByteBuf data) {
         packedState = data.readInt();
-        ownerId = ByteBufUtils.readUTF8String(data);
+        setOwnerId(ByteBufUtils.readUTF8String(data));
         setupInventory();
         sitProgress = isSitting() ? 1.0F : 0.0F;
         previousSitProgress = sitProgress;
@@ -654,7 +691,7 @@ public class EntityChester extends EntityCreature implements IEntitySyncData, IE
             }
         }
         if (tag.hasKey("ChesterOwner")) {
-            ownerId = tag.getString("ChesterOwner");
+            setOwnerId(tag.getString("ChesterOwner"));
         }
     }
 

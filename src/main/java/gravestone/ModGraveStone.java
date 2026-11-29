@@ -44,6 +44,11 @@ public class ModGraveStone {
       }
       MinecraftForge.EVENT_BUS.register(new GSEventsHandler());
       FMLCommonHandler.instance().bus().register(new GSEventHandlerNetwork());
+      if (GraveStoneConfig.optimizeGraveSpawning) {
+         gravestone.core.event.GraveSpawnScheduler scheduler = new gravestone.core.event.GraveSpawnScheduler();
+         FMLCommonHandler.instance().bus().register(scheduler);
+         MinecraftForge.EVENT_BUS.register(scheduler);
+      }
       proxy.registerHandlers();
       GSTabs.registration();
       GSBlock.registration();

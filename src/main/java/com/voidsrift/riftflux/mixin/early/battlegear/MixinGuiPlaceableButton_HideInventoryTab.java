@@ -1,7 +1,6 @@
 package com.voidsrift.riftflux.mixin.early.battlegear;
 
 import com.voidsrift.riftflux.ModConfig;
-import mods.battlegear2.client.gui.controls.GuiBGInventoryButton;
 import mods.battlegear2.client.gui.controls.GuiPlaceableButton;
 import net.minecraft.client.Minecraft;
 import org.spongepowered.asm.mixin.Mixin;
@@ -10,15 +9,14 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-/** Hides Battlegear's separate inventory tab at its own render/click boundary. */
+/** Hides Battlegear inventory and Sigil buttons at their shared render/click boundary. */
 @Mixin(value = GuiPlaceableButton.class, remap = false)
 public abstract class MixinGuiPlaceableButton_HideInventoryTab {
     @Inject(method = "func_146112_a", at = @At("HEAD"), cancellable = true, remap = false)
     private void rf$hideBattlegearInventoryTab(
             Minecraft minecraft, int mouseX, int mouseY, CallbackInfo ci) {
         if (ModConfig.battlegearSlotsInInventoryEnabled
-                && ModConfig.battlegearHideInventoryTab
-                && (Object) this instanceof GuiBGInventoryButton) {
+                && ModConfig.battlegearHideInventoryTab) {
             ci.cancel();
         }
     }
@@ -28,8 +26,7 @@ public abstract class MixinGuiPlaceableButton_HideInventoryTab {
             Minecraft minecraft, int mouseX, int mouseY,
             CallbackInfoReturnable<Boolean> cir) {
         if (ModConfig.battlegearSlotsInInventoryEnabled
-                && ModConfig.battlegearHideInventoryTab
-                && (Object) this instanceof GuiBGInventoryButton) {
+                && ModConfig.battlegearHideInventoryTab) {
             cir.setReturnValue(false);
         }
     }

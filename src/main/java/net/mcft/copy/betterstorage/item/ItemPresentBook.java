@@ -16,6 +16,7 @@ import net.minecraft.item.ItemEditableBook;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagList;
 import net.minecraft.util.EnumChatFormatting;
+import net.minecraft.util.StatCollector;
 import net.minecraft.world.World;
 import cpw.mods.fml.common.registry.GameRegistry;
 import cpw.mods.fml.relauncher.Side;
@@ -42,14 +43,14 @@ public class ItemPresentBook extends ItemEditableBook {
 	
 	@Override
 	public String getItemStackDisplayName(ItemStack stack) {
-		return "BetterChristmas " + StackUtils.get(stack, 9001, "year");
+		return StatCollector.translateToLocalFormatted("item.betterstorage.presentBook.title", StackUtils.get(stack, 9001, "year"));
 	}
 	
 	@Override
 	@SideOnly(Side.CLIENT)
 	public void addInformation(ItemStack stack, EntityPlayer player, List list, boolean advancedTooltips) {
-		list.add(EnumChatFormatting.DARK_GRAY + "" + EnumChatFormatting.ITALIC + "An instructionary tale..?");
-		list.add("for " + StackUtils.get(stack, "[undefined]", "name"));
+		list.add(EnumChatFormatting.DARK_GRAY + "" + EnumChatFormatting.ITALIC + net.minecraft.util.StatCollector.translateToLocal("text.riftflux.an_instructionary_tale"));
+		list.add(net.minecraft.util.StatCollector.translateToLocalFormatted("text.riftflux.present_book_for", StackUtils.get(stack, "[undefined]", "name")));
 	}
 	
 	@Override
@@ -60,59 +61,32 @@ public class ItemPresentBook extends ItemEditableBook {
 		
 		int days = (24 - ChristmasEventHandler.getDay());
 		
-		String r = EnumChatFormatting.RESET.toString();
 		String b = EnumChatFormatting.BOLD.toString();
-		String i = EnumChatFormatting.ITALIC.toString();
-		String u = EnumChatFormatting.UNDERLINE.toString();
 		
 		String red = EnumChatFormatting.RED.toString();
 		String blue = EnumChatFormatting.BLUE.toString();
 		String black = EnumChatFormatting.BLACK.toString();
 		String darkRed = EnumChatFormatting.DARK_RED.toString();
-		String darkAqua = EnumChatFormatting.DARK_AQUA.toString();
 		String darkGray = EnumChatFormatting.DARK_GRAY.toString();
 		
+		// Lang files cannot hold newlines, so each page is assembled from one key per line.
 		NBTTagList pages = NbtUtils.createList(
-				
-				"  " + darkAqua + b + u + "BetterChristmas" +
-				r + "\n             by copygirl" + black + "\n\n" +
-				"Dear " + darkRed + StackUtils.get(stack, "[undefined]", "name") + black + ",\n" +
-				"it's only " + days + " more day" + ((days != 1) ? "s" : "") + " until Christmas. " +
-				"I bet you're all excited to get some nifty presents IRL.\n\n" +
-				"But you know what's even better than real presents?",
-				
-				
-				darkRed + b + " Virtual presents!!\n" +
-				" ~~~~~~~~~~~~~\n" + black +
-				"That's right, you can now make presents in BetterStorage! " +
-				"If you didn't know already, that is.\n\n" +
-				"Additionally, if you hold on to this book, you can " +
-				darkRed + i + "get a present" + black +
-				" this Christmas! Read on to learn more.",
-				
-				
-				darkRed + " [ " + b + "Spirit of Giving" + darkRed + " ]" + black + "\n\n" +
-				"How to make present:\n" +
-				"- Fill cardboard box\n" +
-				"- Surround with wool\n" +
-				"You may choose any two types of wool.\n\n" +
-				" " + u + "Crafting Recipe:\n\n" +
-				red+b + " #" +    blue+b + "#" + red+b + "# " +          "#" +    blue+b + "#" +  red+b + "#\n" +
-				        " #" + darkRed+b + "O" + red+b + "# " + blue+b + "#" + darkRed+b + "O" + blue+b + "#  " + darkGray+b + "#" + black + " = Wool\n" +
-				red+b + " #" +    blue+b + "#" + red+b + "# " +          "#" +    blue+b + "#" +  red+b + "#  " +  darkRed+b + "O" + black + " = Box",
-				
-				
-				darkRed + " [ " + b + "Gift Protection" + darkRed + " ]" + black + "\n\n" +
-				"When it's time to open the presents, it can get quite chaotic.\n" +
-				darkRed + i + "Name tags" + black + " with the recipient's name will ensure only they can open their presents.\n\n" +
-				"You can remove name tags in a " + darkRed + i + "crafting station" + black + " using shears.",
-				
-				
-				darkRed + "[ " + b + "Free Free Free!" + darkRed + " ]" + black + "\n\n" +
-				"Don't lose this book, don't let it fall into the enemies' (nor your friends') hands.\n" +
-				"Hold it and log in on Christmas (24-26 Dec), and you'll get your very own present!\n\n" +
-				"This only works with your own book."
-				
+				lines("book.betterstorage.present.p1.title", "book.betterstorage.present.p1.byline", "",
+						StatCollector.translateToLocalFormatted("book.betterstorage.present.p1.dear", StackUtils.get(stack, "[undefined]", "name")),
+						StatCollector.translateToLocalFormatted((days != 1) ? "book.betterstorage.present.p1.countdown" : "book.betterstorage.present.p1.countdown_one", days),
+						"", "book.betterstorage.present.p1.question"),
+				lines("book.betterstorage.present.p2.title", "book.betterstorage.present.p2.rule",
+						"book.betterstorage.present.p2.intro", "", "book.betterstorage.present.p2.hold"),
+				lines("book.betterstorage.present.p3.title", "", "book.betterstorage.present.p3.how",
+						"book.betterstorage.present.p3.step_box", "book.betterstorage.present.p3.step_wool",
+						"book.betterstorage.present.p3.wool_choice", "", "book.betterstorage.present.p3.recipe", "",
+						red+b + " #" +    blue+b + "#" + red+b + "# " +          "#" +    blue+b + "#" +  red+b + "#",
+						" #" + darkRed+b + "O" + red+b + "# " + blue+b + "#" + darkRed+b + "O" + blue+b + "#  " + darkGray+b + "#" + black + StatCollector.translateToLocal("book.betterstorage.present.p3.wool_legend"),
+						red+b + " #" +    blue+b + "#" + red+b + "# " +          "#" +    blue+b + "#" +  red+b + "#  " +  darkRed+b + "O" + black + StatCollector.translateToLocal("book.betterstorage.present.p3.box_legend")),
+				lines("book.betterstorage.present.p4.title", "", "book.betterstorage.present.p4.chaos",
+						"book.betterstorage.present.p4.name_tags", "", "book.betterstorage.present.p4.remove_tags"),
+				lines("book.betterstorage.present.p5.title", "", "book.betterstorage.present.p5.keep",
+						"book.betterstorage.present.p5.christmas", "", "book.betterstorage.present.p5.own_book")
 			);
 		
 		showBookScreen(player, pages);
@@ -120,6 +94,17 @@ public class ItemPresentBook extends ItemEditableBook {
 	}
 	
 	@SideOnly(Side.CLIENT)
+	/** Joins lines into one page; each entry is a lang key, a pre-built line, or "" for a blank line. */
+	private static String lines(String... keysOrLines) {
+		StringBuilder page = new StringBuilder();
+		for (int index = 0; index < keysOrLines.length; index++) {
+			if (index > 0) page.append('\n');
+			String entry = keysOrLines[index];
+			page.append(StatCollector.canTranslate(entry) ? StatCollector.translateToLocal(entry) : entry);
+		}
+		return page.toString();
+	}
+	
 	public static void showBookScreen(EntityPlayer player, NBTTagList pages) {
 		ItemStack stack = new ItemStack(Items.written_book);
 		StackUtils.set(stack, pages, "pages");

@@ -20,9 +20,7 @@ import net.minecraft.client.gui.GuiScreen;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
 import zairus.worldexplorer.core.CommonProxy;
-import zairus.worldexplorer.core.WEKeyBindings;
 import zairus.worldexplorer.core.WorldExplorer;
-import zairus.worldexplorer.core.block.WorldExplorerBlocks;
 import zairus.worldexplorer.core.client.IPlayerRenderer;
 import zairus.worldexplorer.core.gui.GuiScreenJournal;
 
@@ -33,7 +31,6 @@ extends CommonProxy {
     @Override
     public void preInit(FMLPreInitializationEvent e) {
         super.preInit(e);
-        WorldExplorerBlocks.registerRenderIds();
     }
 
     @Override
@@ -42,7 +39,6 @@ extends CommonProxy {
         for (int i = 0; i < WorldExplorer.getRegisteredMods().size(); ++i) {
             WorldExplorer.getRegisteredMods().get(i).getRenderManager().registerRenderers();
         }
-        WEKeyBindings.init();
     }
 
     @Override

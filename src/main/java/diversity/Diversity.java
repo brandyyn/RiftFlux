@@ -91,6 +91,7 @@ public class Diversity {
 
     public void postInit(FMLPostInitializationEvent event) {
         EnumEntity.load();
+        diversity.world.GlowshroomGeneration.postInit();
         if ("true".equalsIgnoreCase(ConfigVillager.REMOVE_VANILLA_SPAWN_EGG.getStringConfig())) {
             EntityList.entityEggs.remove(120);
         }

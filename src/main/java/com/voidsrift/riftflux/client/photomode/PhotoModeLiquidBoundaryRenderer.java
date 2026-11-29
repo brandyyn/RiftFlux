@@ -1,5 +1,6 @@
 package com.voidsrift.riftflux.client.photomode;
 
+import com.gtnewhorizon.gtnhlib.datastructs.space.HashSet2D;
 import com.voidsrift.riftflux.client.GlTextureStateCompat;
 import com.voidsrift.riftflux.waterlogging.RiftFluxFluidloggedLookup;
 import java.util.ArrayList;
@@ -23,26 +24,27 @@ import org.lwjgl.opengl.GL13;
 public final class PhotoModeLiquidBoundaryRenderer {
 
     private static final double OFFSET = 0.0010000000474974513D;
-    private static final List<BoundaryFace> NORTH_FACES = new ArrayList<BoundaryFace>();
-    private static final List<BoundaryFace> SOUTH_FACES = new ArrayList<BoundaryFace>();
-    private static final List<BoundaryFace> WEST_FACES = new ArrayList<BoundaryFace>();
-    private static final List<BoundaryFace> EAST_FACES = new ArrayList<BoundaryFace>();
+    private static final ArrayList<BoundaryFace> NORTH_FACES = new ArrayList<BoundaryFace>();
+    private static final ArrayList<BoundaryFace> SOUTH_FACES = new ArrayList<BoundaryFace>();
+    private static final ArrayList<BoundaryFace> WEST_FACES = new ArrayList<BoundaryFace>();
+    private static final ArrayList<BoundaryFace> EAST_FACES = new ArrayList<BoundaryFace>();
 
     private static World cachedWorld;
     private static long cachedGridVersion = Long.MIN_VALUE;
     private static int cachedLoadedChunkCount = -1;
+    private static HashSet2D cachedColumns;
 
     private PhotoModeLiquidBoundaryRenderer() {
     }
 
     public static void render(RenderWorldLastEvent event) {
         IsometricPhotoModeController controller = IsometricPhotoModeController.instance();
+        if (!controller.isActive()) return;
         Minecraft minecraft = Minecraft.getMinecraft();
         World world = minecraft == null ? null : minecraft.theWorld;
         EntityLivingBase camera = minecraft == null ? null : minecraft.renderViewEntity;
         AngelicaPhotoModeRenderGrid.Bounds bounds = AngelicaPhotoModeRenderGrid.get();
-        if (!controller.isActive()
-                || world == null
+        if (world == null
                 || camera == null
                 || bounds == null
                 || world.provider == null
@@ -121,9 +123,11 @@ public final class PhotoModeLiquidBoundaryRenderer {
 
     private static void ensureCache(World world, AngelicaPhotoModeRenderGrid.Bounds bounds) {
         int loadedChunkCount = world.getChunkProvider().getLoadedChunkCount();
+        HashSet2D columns = AngelicaPhotoModeRenderGrid.columns();
         if (cachedWorld == world
                 && cachedGridVersion == bounds.version
-                && cachedLoadedChunkCount == loadedChunkCount) {
+                && cachedLoadedChunkCount == loadedChunkCount
+                && cachedColumns == columns) {
             return;
         }
 
@@ -133,9 +137,46 @@ public final class PhotoModeLiquidBoundaryRenderer {
         buildSide(world, renderBlocks, bounds, 3, SOUTH_FACES);
         buildSide(world, renderBlocks, bounds, 4, WEST_FACES);
         buildSide(world, renderBlocks, bounds, 5, EAST_FACES);
+        if (columns != null) {
+            buildMissingColumnSides(world, renderBlocks, bounds, columns);
+        }
         cachedWorld = world;
         cachedGridVersion = bounds.version;
         cachedLoadedChunkCount = loadedChunkCount;
+        cachedColumns = columns;
+    }
+
+    /** Walls water off against missing columns inside the bounds, as on the outer edge. */
+    private static void buildMissingColumnSides(
+            World world,
+            RenderBlocks renderBlocks,
+            AngelicaPhotoModeRenderGrid.Bounds bounds,
+            HashSet2D columns
+    ) {
+        columns.forEach((chunkX, chunkZ) -> {
+            int originX = chunkX << 4;
+            int originZ = chunkZ << 4;
+            if (chunkZ > bounds.minChunkZ && !columns.contains(chunkX, chunkZ - 1)) {
+                for (int x = originX; x < originX + 16; x++) {
+                    buildColumn(world, renderBlocks, NORTH_FACES, x, originZ, 2);
+                }
+            }
+            if (chunkZ < bounds.maxChunkZ && !columns.contains(chunkX, chunkZ + 1)) {
+                for (int x = originX; x < originX + 16; x++) {
+                    buildColumn(world, renderBlocks, SOUTH_FACES, x, originZ + 15, 3);
+                }
+            }
+            if (chunkX > bounds.minChunkX && !columns.contains(chunkX - 1, chunkZ)) {
+                for (int z = originZ; z < originZ + 16; z++) {
+                    buildColumn(world, renderBlocks, WEST_FACES, originX, z, 4);
+                }
+            }
+            if (chunkX < bounds.maxChunkX && !columns.contains(chunkX + 1, chunkZ)) {
+                for (int z = originZ; z < originZ + 16; z++) {
+                    buildColumn(world, renderBlocks, EAST_FACES, originX + 15, z, 5);
+                }
+            }
+        });
     }
 
     private static void buildSide(
@@ -176,12 +217,16 @@ public final class PhotoModeLiquidBoundaryRenderer {
         Block liquidAbove = null;
         int surfaceBrightness = 0;
         for (int y = 255; y >= 0; y--) {
-            Block block = RiftFluxFluidloggedLookup.getFluidOrBlock(world, x, y, z);
+            // Supported lookup includes RiftFlux-waterlogged hosts such as sugarcane, whose
+            // water is derived from neighbours rather than stored by Fluidlogged.
+            Block block = RiftFluxFluidloggedLookup.getSupportedFluidOrBlock(world, x, y, z);
             if (block == null || block.getMaterial() == null || !block.getMaterial().isLiquid()) {
                 liquidAbove = null;
                 continue;
             }
-            if (liquidAbove == null || !RiftFluxFluidloggedLookup.isSameFluid(block, liquidAbove)) {
+            boolean logged = world.getBlock(x, y, z) != block;
+            boolean sameFluidAbove = liquidAbove != null && RiftFluxFluidloggedLookup.isSameFluid(block, liquidAbove);
+            if (!sameFluidAbove) {
                 surfaceBrightness = block.getMixedBrightnessForBlock(world, x, y, z);
             }
             liquidAbove = block;
@@ -193,7 +238,9 @@ public final class PhotoModeLiquidBoundaryRenderer {
                     y,
                     z,
                     side,
-                    surfaceBrightness
+                    surfaceBrightness,
+                    logged,
+                    sameFluidAbove
             );
             if (face != null) {
                 faces.add(face);
@@ -209,17 +256,28 @@ public final class PhotoModeLiquidBoundaryRenderer {
             int y,
             int z,
             int side,
-            int brightness
+            int brightness,
+            boolean logged,
+            boolean sameFluidAbove
     ) {
-        IIcon icon = block.getIcon(side, world.getBlockMetadata(x, y, z));
+        IIcon icon = block.getIcon(side, logged ? 0 : world.getBlockMetadata(x, y, z));
         if (icon == null) {
             return null;
         }
 
-        int firstCorner = side == 2 ? 0 : side == 3 ? 2 : side == 4 ? 1 : 3;
-        int secondCorner = side == 2 ? 3 : side == 3 ? 1 : side == 4 ? 0 : 2;
-        double firstHeight = getHeight(world, renderBlocks, block, x, y, z, firstCorner);
-        double secondHeight = getHeight(world, renderBlocks, block, x, y, z, secondCorner);
+        double firstHeight;
+        double secondHeight;
+        if (logged) {
+            // The host block, not a fluid, occupies this position, so neighbour-based fluid
+            // heights do not apply. Treat it as source fluid: full under more fluid, otherwise
+            // the vanilla source surface height.
+            firstHeight = secondHeight = sameFluidAbove ? 1.0D : 8.0D / 9.0D;
+        } else {
+            int firstCorner = side == 2 ? 0 : side == 3 ? 2 : side == 4 ? 1 : 3;
+            int secondCorner = side == 2 ? 3 : side == 3 ? 1 : side == 4 ? 0 : 2;
+            firstHeight = getHeight(world, renderBlocks, block, x, y, z, firstCorner);
+            secondHeight = getHeight(world, renderBlocks, block, x, y, z, secondCorner);
+        }
         int color = block.colorMultiplier(world, x, y, z);
         float sideShade = side < 4 ? 0.8F : 0.6F;
         return new BoundaryFace(
@@ -304,9 +362,16 @@ public final class PhotoModeLiquidBoundaryRenderer {
             return;
         }
         clearFaces();
+        // A large render grid can hold many faces; release that capacity once photo mode no
+        // longer needs the shell instead of retaining it for the rest of the session.
+        NORTH_FACES.trimToSize();
+        SOUTH_FACES.trimToSize();
+        WEST_FACES.trimToSize();
+        EAST_FACES.trimToSize();
         cachedWorld = null;
         cachedGridVersion = Long.MIN_VALUE;
         cachedLoadedChunkCount = -1;
+        cachedColumns = null;
     }
 
     private static void clearFaces() {

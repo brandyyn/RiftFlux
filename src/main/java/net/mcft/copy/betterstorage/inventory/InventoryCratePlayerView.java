@@ -1,13 +1,10 @@
 package net.mcft.copy.betterstorage.inventory;
 
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.HashMap;
 import java.util.Iterator;
-import java.util.LinkedList;
-import java.util.List;
-import java.util.Map;
-import java.util.Queue;
+import it.unimi.dsi.fastutil.ints.IntArrayFIFOQueue;
+import it.unimi.dsi.fastutil.ints.IntArrays;
+import java.util.concurrent.ThreadLocalRandom;
+import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
 
 import net.mcft.copy.betterstorage.api.crate.ICrateWatcher;
 import net.mcft.copy.betterstorage.misc.Constants;
@@ -23,15 +20,11 @@ public class InventoryCratePlayerView extends InventoryBetterStorage implements 
 	
 	private static final int inventoryMaxSize = 9 * 6;
 	
-	private static class MapData {
-		public int itemCount = 0;
-	}
-	
 	public final CratePileData data;
 	public final TileEntityCrate crate;
 	
 	private ItemStack[] tempContents;
-	private Map<ItemIdentifier, MapData> countData = new HashMap<ItemIdentifier, MapData>();
+	private final Object2IntOpenHashMap<ItemIdentifier> countData = new Object2IntOpenHashMap<>();
 	 
 	private boolean ignoreModifiedItems = false;
 	
@@ -44,29 +37,16 @@ public class InventoryCratePlayerView extends InventoryBetterStorage implements 
 		tempContents = new ItemStack[size];
 		
 		// Fill temp contents with some random items from the crate pile.
-		List<Integer> slotAccess = new ArrayList<Integer>(size);
-		for (int i = 0; i < size; i++) slotAccess.add(i);
-		if (data.getOccupiedSlots() < size) Collections.shuffle(slotAccess);
+		int[] slotAccess = new int[size];
+		for (int i = 0; i < size; i++) slotAccess[i] = i;
+		if (data.getOccupiedSlots() < size) IntArrays.shuffle(slotAccess, ThreadLocalRandom.current());
 		
 		Iterator<ItemStack> iter = data.getContents().getRandomStacks().iterator();
 		for (int slot = 0; ((slot < size) && iter.hasNext()); slot++) {
 			ItemStack stack = iter.next();
-			getMapData(stack).itemCount += stack.stackSize;
-			tempContents[slotAccess.get(slot)] = stack;
+			countData.addTo(new ItemIdentifier(stack), stack.stackSize);
+			tempContents[slotAccess[slot]] = stack;
 		}
-	}
-	
-	// Map data related functions
-	
-	private MapData getMapData(ItemIdentifier item) {
-		MapData data = countData.get(item);
-		if (data != null) return data;
-		data = new MapData();
-		countData.put(item, data);
-		return data;
-	}
-	private MapData getMapData(ItemStack item) {
-		return getMapData(new ItemIdentifier(item));
 	}
 	
 	// IInventory implementation
@@ -87,16 +67,21 @@ public class InventoryCratePlayerView extends InventoryBetterStorage implements 
 		ignoreModifiedItems = true;
 		if (oldStack != null) {
 			ItemIdentifier item = new ItemIdentifier(oldStack);
-			getMapData(item).itemCount -= oldStack.stackSize;
+			countData.addTo(item, -oldStack.stackSize);
 			data.removeItems(item, oldStack.stackSize);
 		}
 		if (stack != null) {
 			int amount = Math.min(stack.stackSize,
 					Math.min(data.getSpaceForItem(stack),
 					         stack.getMaxStackSize()));
-			if (amount <= 0) return;
-			stack = StackUtils.copyStack(stack.copy(), amount);
-			getMapData(stack).itemCount += amount;
+			if (amount <= 0) {
+				ignoreModifiedItems = false;
+				tempContents[slot] = null;
+				onSlotEmptied(slot);
+				return;
+			}
+			stack = StackUtils.copyStack(stack, amount);
+			countData.addTo(new ItemIdentifier(stack), amount);
 			data.addItems(stack);
 		}
 		ignoreModifiedItems = false;
@@ -107,12 +92,13 @@ public class InventoryCratePlayerView extends InventoryBetterStorage implements 
 	
 	@Override
 	public ItemStack decrStackSize(int slot, int amount) {
+		if (amount <= 0) return null;
 		ItemStack stack = getStackInSlot(slot);
 		if (stack == null) return null;
 		amount = Math.min(amount, stack.stackSize);
 		
 		ItemIdentifier item = new ItemIdentifier(stack);
-		getMapData(item).itemCount -= amount;
+		countData.addTo(item, -amount);
 		
 		stack.stackSize -= amount;
 		if (stack.stackSize <= 0)
@@ -146,6 +132,11 @@ public class InventoryCratePlayerView extends InventoryBetterStorage implements 
 	@Override
 	public void closeInventory() { data.removeWatcher(this); }
 	
+	@Override
+	public ItemStack getStackInSlotOnClosing(int slot) {
+		return decrStackSize(slot, Integer.MAX_VALUE);
+	}
+
 	// ICrateWatcher implementation
 	
 	@Override
@@ -155,19 +146,27 @@ public class InventoryCratePlayerView extends InventoryBetterStorage implements 
 		ItemIdentifier item = new ItemIdentifier(changed);
 		int amount = changed.stackSize;
 		
-		MapData itemData = getMapData(item);
-		Queue<Integer> emptySlots = new LinkedList<Integer>();
+		IntArrayFIFOQueue emptySlots = amount > 0 ? new IntArrayFIFOQueue(tempContents.length) : null;
 		
 		for (int slot = 0; slot < tempContents.length; slot++) {
 			ItemStack stack = tempContents[slot];
-			if (stack == null) { emptySlots.add(slot); continue; }
+			if (stack == null) {
+				if (emptySlots != null) emptySlots.enqueue(slot);
+				continue;
+			}
 			if (!item.matches(stack)) continue;
-			amount -= modifyItemsInSlot(slot, stack, itemData, amount);
-			if (amount == 0) return;
+			amount -= modifyItemsInSlot(slot, stack, amount);
+			if (amount == 0) {
+				countData.addTo(item, changed.stackSize);
+				return;
+			}
 		}
 		
-		while ((amount > 0) && (emptySlots.size() > 0))
-			amount -= setItemsInSlot(emptySlots.poll(), item, itemData, amount);
+		while ((amount > 0) && !emptySlots.isEmpty())
+			amount -= setItemsInSlot(emptySlots.dequeueInt(), item, amount);
+		// One map update per notification, not one lookup per modified slot.
+		int applied = changed.stackSize - amount;
+		if (applied != 0) countData.addTo(item, applied);
 	}
 	
 	// Misc functions
@@ -192,26 +191,23 @@ public class InventoryCratePlayerView extends InventoryBetterStorage implements 
 		
 		for (ItemStack stack : data.getContents().getItems()) {
 			ItemIdentifier item = new ItemIdentifier(stack);
-			MapData itemData = getMapData(item);
-			
-			int count = (stack.stackSize - itemData.itemCount);
+			int count = (stack.stackSize - countData.getInt(item));
 			if (count <= 0) continue;
-			setItemsInSlot(slot, item, itemData, count);
+			countData.addTo(item, setItemsInSlot(slot, item, count));
+			break;
 		}
 	}
 	
-	private int modifyItemsInSlot(int slot, ItemStack stack, MapData itemData, int amount) {
+	private int modifyItemsInSlot(int slot, ItemStack stack, int amount) {
 		int count = Math.max(-stack.stackSize, Math.min(amount, stack.getMaxStackSize() - stack.stackSize));
 		if ((stack.stackSize += count) <= 0)
 			tempContents[slot] = null;
-		itemData.itemCount += count;
 		return count;
 	}
 	
-	private int setItemsInSlot(int slot, ItemIdentifier item, MapData itemData, int maxAmount) {
+	private int setItemsInSlot(int slot, ItemIdentifier item, int maxAmount) {
 		int size = Math.min(maxAmount, item.createStack(1).getMaxStackSize());
 		tempContents[slot] = item.createStack(size);
-		itemData.itemCount += size;
 		return size;
 	}
 	

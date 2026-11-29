@@ -4,6 +4,7 @@ import com.voidsrift.riftflux.ModConfig;
 import com.voidsrift.riftflux.CommonProxy;
 import com.voidsrift.riftflux.combat.torohealth.client.particle.DamageParticles;
 import com.voidsrift.riftflux.combat.torohealth.mixins.EntityLivingBaseExt;
+import com.voidsrift.riftflux.kimchi.KimchiContent;
 import com.voidsrift.riftflux.chester.ChesterContent;
 import com.voidsrift.riftflux.baubles.BaubleTooltipHandler;
 import com.voidsrift.riftflux.baubles.BaublesAlwaysVisibleOverlay;
@@ -101,6 +102,16 @@ public class ClientProxy extends CommonProxy {
     }
 
     @Override
+    public void onHangingLadderContact(EntityPlayer player, int x, int y, int z, int metadata) {
+        com.voidsrift.riftflux.tweaks.ladder.client.HangingLadderMovement.onContact(player, x, y, z, metadata);
+    }
+
+    @Override
+    public void onHangingVineContact(EntityPlayer player, net.minecraft.block.Block block, int x, int y, int z, int ladderMeta) {
+        com.voidsrift.riftflux.tweaks.ladder.client.HangingLadderMovement.onVineContact(player, block, x, y, z, ladderMeta);
+    }
+
+    @Override
     public boolean beginFishingRodCharge() {
         return com.voidsrift.riftflux.fishing.client.FishingClientController.beginCharge();
     }
@@ -144,8 +155,8 @@ public class ClientProxy extends CommonProxy {
     }
 
     @Override
-    public void showFishingCatch(ItemStack[] stacks) {
-        com.voidsrift.riftflux.fishing.client.FishingClientController.showCatch(stacks);
+    public void showFishingCatch(ItemStack[] stacks, String[] entityNames, int[] entityCounts) {
+        com.voidsrift.riftflux.fishing.client.FishingClientController.showCatch(stacks, entityNames, entityCounts);
     }
 
     @Override
@@ -497,12 +508,13 @@ public class ClientProxy extends CommonProxy {
             return;
         }
         clientFeaturesInitialized = true;
+        com.voidsrift.riftflux.carvablepumpkins.client.PumpkinClient.init();
 
         // Register NEI handler tab icon
         com.voidsrift.riftflux.nei.GTNHNeiHandlerInfo.register();
 
         // Hanging ladders: double-sided renderer (used by Hanging Ladder block)
-        if (ModConfig.enableHangingLadders && RFRenderIds.doubleSidedLadderRenderId < 0) {
+        if (ModConfig.enableHangingLadders && ModConfig.doubleSidedLadders && RFRenderIds.doubleSidedLadderRenderId < 0) {
             RFRenderIds.doubleSidedLadderRenderId = RenderingRegistry.getNextAvailableRenderId();
             RenderingRegistry.registerBlockHandler(new DoubleSidedLadderRenderer());
         }
@@ -513,6 +525,9 @@ public class ClientProxy extends CommonProxy {
         }
         if (ModConfig.enableIsometricPhotoMode) {
             IsometricPhotoModeHandler.bootstrap();
+        }
+        if (ModConfig.enableFreelook) {
+            com.voidsrift.riftflux.client.freelook.FreelookHandler.bootstrap();
         }
         InventoryShortcutHandler.bootstrap();
         if (com.voidsrift.riftflux.compat.BattlegearCompat.isAvailable()) {
@@ -532,6 +547,7 @@ public class ClientProxy extends CommonProxy {
         com.voidsrift.riftflux.mist.MistRenderer mistRenderer = new com.voidsrift.riftflux.mist.MistRenderer();
         net.minecraftforge.common.MinecraftForge.EVENT_BUS.register(mistRenderer);
         ((net.minecraft.client.resources.IReloadableResourceManager) net.minecraft.client.Minecraft.getMinecraft().getResourceManager()).registerReloadListener(mistRenderer);
+        ((net.minecraft.client.resources.IReloadableResourceManager) net.minecraft.client.Minecraft.getMinecraft().getResourceManager()).registerReloadListener(new RenderClassificationResources());
         PostProcessRenderer.bootstrap();
         BombCarryClientHandler.bootstrap();
         PlayerTicksClient.bootstrap();
@@ -549,14 +565,25 @@ public class ClientProxy extends CommonProxy {
         PlaceableGunpowderContent.initClient();
         GlowstoneDustContent.initClient();
         DualHotbarClient.init();
+        com.voidsrift.riftflux.client.hud.DrowningVisionOverlay.bootstrap();
         com.voidsrift.riftflux.vortex.vortexContent.initClient();
         com.voidsrift.riftflux.avatar.AvatarTLBContent.initClient();
         TerrariaContent.initClient();
         TerraArtsClient.init();
         com.voidsrift.riftflux.earthworks.EarthworksContent.initClient();
         com.voidsrift.riftflux.ferrets.FerretsContent.initClient();
+        com.voidsrift.riftflux.amethyst.AmethystContent.initClient();
+        com.voidsrift.riftflux.deepresonance.DeepResonanceContent.initClient();
+        com.voidsrift.riftflux.foxes.FoxesContent.initClient();
+        com.voidsrift.riftflux.notenoughpets.NotEnoughPetsContent.initClient();
+        com.voidsrift.riftflux.bundles.BundlesContent.initClient();
         com.voidsrift.riftflux.morecreeps.MoreCreepsContent.initClient();
         com.voidsrift.riftflux.aquaticabyss.AquaticAbyssContent.initClient();
+        if (com.voidsrift.riftflux.occultwhispers.OccultWhispersConfig.enabled()) {
+            com.voidsrift.riftflux.occultwhispers.client.RenderOccultFrog.register();
+            com.voidsrift.riftflux.occultwhispers.client.RenderOccultWildlife.register();
+            com.voidsrift.riftflux.occultwhispers.OccultWhispersContent.registerClient();
+        }
         SpecialArmorContent.initClient();
         InventoryPetsContent.initClient();
         AsgardShieldContent.initClient();
@@ -564,6 +591,7 @@ public class ClientProxy extends CommonProxy {
         BubbleWandContent.initClient();
         BookPileContent.initClient();
         FurnitureContent.initClient();
+        KimchiContent.initClient();
         ChesterContent.initClient();
         AxolotlContent.initClient();
         DucklingContent.initClient();
@@ -572,6 +600,13 @@ public class ClientProxy extends CommonProxy {
         OffLawnContent.initClient();
         OffLawnClientContent.initClient();
         PumpkinPasturesContent.initClient();
+        com.voidsrift.riftflux.minecart.MinecartContent.initClient();
+        com.voidsrift.riftflux.drawncarts.client.DrawnCartsClient.init();
+        if (com.voidsrift.riftflux.minecart.MinecartConfig.rails3D() || com.voidsrift.riftflux.ModConfig.render3DLadders
+                || com.voidsrift.riftflux.ModConfig.render3DVines
+                || com.voidsrift.riftflux.minecart.MinecartConfig.railRoller()) {
+            com.voidsrift.riftflux.client.voxel.VoxelShapes.register();
+        }
         PalariaMobContent.initClient();
         if (PalariaMobContent.isEnabled()) {
             NimatinJumpHud.bootstrap();
@@ -583,8 +618,12 @@ public class ClientProxy extends CommonProxy {
         if (ModConfig.enableFenceTextureModule) {
             MinecraftForge.EVENT_BUS.register(new FenceOverrideClientEvents());
         }
-        if (ModConfig.celestialFogDistanceGradient) {
+        if (ModConfig.enablePostProcessMasks && ModConfig.celestialFogDistanceGradient) {
             MinecraftForge.EVENT_BUS.register(new FogDistanceGradientRenderer());
+        }
+        if (ModConfig.enableLocalLooksModule) {
+            MinecraftForge.EVENT_BUS.register(
+                    new com.voidsrift.riftflux.legendgear.locallooks.client.LocalLooksSkinClient.LifecycleEvents());
         }
         MinecraftForge.EVENT_BUS.register(new LegendGearManaTooltipHandler());
         MinecraftForge.EVENT_BUS.register(new BaubleTooltipHandler());
@@ -592,8 +631,11 @@ public class ClientProxy extends CommonProxy {
         if (ModConfig.disableChromatiCraftItemFabricator && com.voidsrift.riftflux.util.ModPresence.isLoaded("ChromatiCraft")) {
             MinecraftForge.EVENT_BUS.register(new ChromatiCraftItemFabricatorTooltipHandler());
         }
-        PetKnockdownTimeoutRenderer.bootstrap();
-        PetKnockdownDizzyStarRenderer.bootstrap();
+        // Both run per living entity per frame; register only with the knockdown system (zero cost when off).
+        if (ModConfig.enablePetKnockdownSystem) {
+            PetKnockdownTimeoutRenderer.bootstrap();
+            PetKnockdownDizzyStarRenderer.bootstrap();
+        }
         PetTeleportEffectRenderer.bootstrap();
         MinecraftForge.EVENT_BUS.register(new UniversalDurabilityTooltipHandler());
         MinecraftForge.EVENT_BUS.register(new IceRodPlacementPreviewRenderer());
@@ -604,8 +646,12 @@ public class ClientProxy extends CommonProxy {
         SparklestoneContent.initClient();
         StarryOverlayRenderer.bootstrap();
         FMLCommonHandler.instance().bus().register(new EyeOfCthulhuMusicHandler());
-        FMLCommonHandler.instance().bus().register(new ClientPacketDrainEvents());
+        if (ModConfig.enableClientPacketDrain) FMLCommonHandler.instance().bus().register(new ClientPacketDrainEvents());
         com.voidsrift.riftflux.fishing.FishingContent.initClient();
+        if (ModConfig.explosionScreenShake) {
+            cpw.mods.fml.common.FMLCommonHandler.instance().bus()
+                    .register(new com.voidsrift.riftflux.client.ExplosionScreenShake());
+        }
 
     }
 }

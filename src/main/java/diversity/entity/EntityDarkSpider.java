@@ -99,7 +99,8 @@ implements IEntityAdditionalSpawnData {
             this.squishe = 0.0f;
             this.squishh = 1.0f;
         }
-        if (this.findSpiders(8.0) == null && (this.getAttackTarget() != null || this.getEntityToAttack() != null) && (this.getAttackTarget() != null && this.getAttackTarget().getDistanceSqToEntity((Entity)this) < 100.0 || this.getEntityToAttack() != null && this.getEntityToAttack().getDistanceSqToEntity((Entity)this) < 100.0)) {
+        // Cheap target checks first; the 8-block spider search only runs while a target is close.
+        if ((this.getAttackTarget() != null && this.getAttackTarget().getDistanceSqToEntity((Entity)this) < 100.0 || this.getEntityToAttack() != null && this.getEntityToAttack().getDistanceSqToEntity((Entity)this) < 100.0) && this.findSpiders(8.0) == null) {
             this.spawnSpiders();
         }
     }

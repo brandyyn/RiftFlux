@@ -137,25 +137,25 @@ public class RitualManager {
         if (request) {
             return true;
         }
-        String mood = "indifferent to";
+        String mood = "text.riftflux.ritual.mood.indifferent";
         if (offeringValue > 0) {
-            mood = "appreciative of";
+            mood = "text.riftflux.ritual.mood.appreciative";
         }
         if (offeringValue >= 100) {
-            mood = "grateful for";
+            mood = "text.riftflux.ritual.mood.grateful";
         }
         if (offeringValue >= 500) {
-            mood = "enthusiastic about";
+            mood = "text.riftflux.ritual.mood.enthusiastic";
         }
         if (offeringValue >= 2000) {
-            mood = "ecstatic about";
+            mood = "text.riftflux.ritual.mood.ecstatic";
         }
-        String name = "missingno.";
+        String name = "text.riftflux.ritual.spirit.unknown";
         if (spirit == 0) {
-            name = "the Phoenix";
+            name = "text.riftflux.ritual.spirit.phoenix";
         }
         if (!request) {
-            caster.addChatMessage((IChatComponent)new ChatComponentText("" + EnumChatFormatting.GRAY + EnumChatFormatting.ITALIC + "(You sense " + name + " is " + mood + " your offering.)"));
+            caster.addChatMessage((IChatComponent)new net.minecraft.util.ChatComponentTranslation("text.riftflux.s_s_you_sense_s_is_s_your_offering", EnumChatFormatting.GRAY, EnumChatFormatting.ITALIC, new net.minecraft.util.ChatComponentTranslation(name), new net.minecraft.util.ChatComponentTranslation(mood)));
             ItemStack thanks = StarSpirit.gratitude(spirit, caster, offeringValue);
             if (thanks != null) {
                 this.spawnRewardStar(location).addItem(thanks);

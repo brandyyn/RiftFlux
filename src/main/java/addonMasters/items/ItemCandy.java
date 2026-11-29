@@ -53,7 +53,7 @@ extends Item {
         if (!player.capabilities.isCreativeMode) {
             --stack.stackSize;
         }
-        player.addChatMessage(new ChatComponentText("Pet gained +2 max health permanently."));
+        player.addChatMessage(new net.minecraft.util.ChatComponentTranslation("text.riftflux.pet_gained_2_max_health_permanently"));
         player.swingItem();
         return true;
     }

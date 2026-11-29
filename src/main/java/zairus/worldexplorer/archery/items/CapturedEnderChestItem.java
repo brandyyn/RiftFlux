@@ -458,7 +458,7 @@ public class CapturedEnderChestItem extends WEItem {
     @Override
     public void addInformation(ItemStack stack, EntityPlayer player, List list, boolean advanced) {
         if (stack != null && stack.hasTagCompound() && stack.getTagCompound().hasKey(TAG_ENTITY_NAME)) {
-            list.add("Contains: " + stack.getTagCompound().getString(TAG_ENTITY_NAME));
+            list.add(net.minecraft.util.StatCollector.translateToLocalFormatted("text.riftflux.contains_s", stack.getTagCompound().getString(TAG_ENTITY_NAME)));
         }
     }
 

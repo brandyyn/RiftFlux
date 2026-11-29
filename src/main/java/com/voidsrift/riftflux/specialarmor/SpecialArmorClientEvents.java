@@ -8,6 +8,7 @@ import net.minecraft.client.entity.EntityClientPlayerMP;
 import net.minecraft.client.multiplayer.WorldClient;
 import net.minecraft.init.Blocks;
 import net.minecraft.item.Item;
+import net.minecraft.item.ItemStack;
 import net.minecraft.util.MathHelper;
 import net.minecraft.world.World;
 import org.lwjgl.input.Keyboard;
@@ -43,8 +44,10 @@ public class SpecialArmorClientEvents {
             Blocks.ice.slipperiness = 0.98F;
         }
 
-        if (player.inventory.armorItemInSlot(3) != null) {
-            this.handleHelmet(player.inventory.armorItemInSlot(3).getItem());
+        ItemStack helmet = player.inventory.armorItemInSlot(3);
+        if (helmet != null && (helmet.getItem() == SpecialArmorContent.slimeHelmet
+                || EnchantmentSlimey.isActiveOn(helmet))) {
+            this.handleSlimeHelmet(player, minecraft.theWorld, minecraft.gameSettings.keyBindJump.getKeyCode());
         }
 
         jumpKeyDown = Keyboard.isKeyDown(minecraft.gameSettings.keyBindJump.getKeyCode());
@@ -113,22 +116,13 @@ public class SpecialArmorClientEvents {
         }
     }
 
-    private void handleHelmet(Item item) {
-        Minecraft minecraft = Minecraft.getMinecraft();
-        EntityClientPlayerMP player = minecraft.thePlayer;
-        WorldClient world = minecraft.theWorld;
-        if (player == null || world == null) {
-            return;
-        }
-
-        if (item == SpecialArmorContent.slimeHelmet) {
-            int x = MathHelper.floor_double(player.posX);
-            int y = MathHelper.floor_double(player.posY + 1.0D);
-            int z = MathHelper.floor_double(player.posZ);
-            Block block = world.getBlock(x, y, z);
-            if (block.getMaterial().isSolid()) {
-                player.motionY = Keyboard.isKeyDown(minecraft.gameSettings.keyBindJump.getKeyCode()) ? 0.1D : player.motionY * 0.6D;
-            }
+    private void handleSlimeHelmet(EntityClientPlayerMP player, WorldClient world, int jumpKey) {
+        int x = MathHelper.floor_double(player.posX);
+        int y = MathHelper.floor_double(player.posY + 1.0D);
+        int z = MathHelper.floor_double(player.posZ);
+        Block block = world.getBlock(x, y, z);
+        if (block.getMaterial().isSolid()) {
+            player.motionY = Keyboard.isKeyDown(jumpKey) ? 0.1D : player.motionY * 0.6D;
         }
     }
 }

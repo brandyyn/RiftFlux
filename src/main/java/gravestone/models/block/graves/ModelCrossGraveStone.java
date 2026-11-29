@@ -39,4 +39,11 @@ public class ModelCrossGraveStone extends ModelGraveStone {
       this.RightPart.render(0.0625F);
       this.LeftPart.render(0.0625F);
    }
+
+   @Override
+   public void emitAll(gravestone.renderer.GraveMeshEmitter e) {
+      e.part(this.VerticalPart, 0.0625F);
+      e.part(this.RightPart, 0.0625F);
+      e.part(this.LeftPart, 0.0625F);
+   }
 }

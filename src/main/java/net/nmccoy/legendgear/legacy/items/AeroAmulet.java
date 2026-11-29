@@ -28,7 +28,6 @@ import net.nmccoy.legendgear.LegendGearBaublesHelper;
 import net.nmccoy.legendgear.legacy.LegendGear;
 
 import com.voidsrift.riftflux.mixinhooks.EntityArrowFlightAccessor;
-import java.util.Locale;
 import java.util.List;
 
 @Optional.Interface(iface = "baubles.api.IBauble", modid = "Baubles")
@@ -407,7 +406,7 @@ public class AeroAmulet extends Item implements IBauble {
         }
         ModdedProjectileMembers members = ModdedProjectileMembers.of(projectile);
         if (members.setThrowableHeading != null) {
-            members.invoke(members.setThrowableHeading, projectile,
+            members.heading(projectile,
                     direction.xCoord, direction.yCoord, direction.zCoord, (float) speed, 0.0F);
             return;
         }
@@ -428,8 +427,7 @@ public class AeroAmulet extends Item implements IBauble {
             return true;
         }
 
-        String className = entity.getClass().getName().toLowerCase(Locale.ROOT);
-        return className.contains("arrow") || className.contains("bolt");
+        return ModdedProjectileMembers.of(entity).arrowLike;
     }
 
     private static boolean wasShotByPlayer(Entity projectile, EntityPlayer player) {
@@ -473,8 +471,7 @@ public class AeroAmulet extends Item implements IBauble {
         }
 
         ModdedProjectileMembers members = ModdedProjectileMembers.of(projectile);
-        Object value = members.invoke(members.getDamage, projectile);
-        return value instanceof Number ? ((Number) value).doubleValue() : 1.0D;
+        return members.damage(projectile);
     }
 
     private static void setProjectileDamage(Entity projectile, double damage) {
@@ -484,7 +481,7 @@ public class AeroAmulet extends Item implements IBauble {
         }
 
         ModdedProjectileMembers members = ModdedProjectileMembers.of(projectile);
-        members.invoke(members.setDamage, projectile, damage);
+        members.damage(projectile, damage);
     }
 
     private static void setProjectileCritical(Entity projectile, boolean critical) {
@@ -494,7 +491,7 @@ public class AeroAmulet extends Item implements IBauble {
         }
 
         ModdedProjectileMembers members = ModdedProjectileMembers.of(projectile);
-        members.invoke(members.setIsCritical, projectile, critical);
+        members.critical(projectile, critical);
     }
 
     private static boolean isActivelyUsingThisAmulet(ItemStack stack, EntityPlayer player) {
@@ -556,7 +553,7 @@ public class AeroAmulet extends Item implements IBauble {
             return;
         }
         ModdedProjectileMembers members = ModdedProjectileMembers.of(projectile);
-        members.set(members.inGround, projectile, Boolean.FALSE);
+        members.set(members.inGround, projectile, false);
         members.set(members.ticksInGround, projectile, 0);
         members.set(members.ticksInAir, projectile, 0);
         members.set(members.arrowShake, projectile, 0);

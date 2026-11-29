@@ -25,8 +25,9 @@ public class GSCompatibilityTinkerConstruct {
                for(int slot = 0; slot < knapsackInventory.getSizeInventory(); ++slot) {
                   ItemStack stack = knapsackInventory.getStackInSlot(slot);
                   if (stack != null) {
-                     items.add(stack.copy());
+                     ItemStack transferred = stack.copy();
                      knapsackInventory.setInventorySlotContents(slot, (ItemStack)null);
+                     items.add(transferred);
                   }
                }
             } else {
@@ -38,8 +39,9 @@ public class GSCompatibilityTinkerConstruct {
                for(int slot = 0; slot < 4; ++slot) {
                   ItemStack stack = accessoryInventory.getStackInSlot(slot);
                   if (stack != null) {
-                     items.add(stack.copy());
+                     ItemStack transferred = stack.copy();
                      accessoryInventory.setInventorySlotContents(slot, (ItemStack)null);
+                     items.add(transferred);
                   }
                }
             } else {

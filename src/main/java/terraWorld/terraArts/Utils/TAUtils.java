@@ -2,9 +2,7 @@ package terraWorld.terraArts.Utils;
 
 import com.voidsrift.riftflux.ModConfig;
 import com.voidsrift.riftflux.util.ConfiguredPotionEffectHelper;
-import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
-import java.util.Map;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.UUID;
@@ -23,14 +21,16 @@ import net.minecraft.potion.Potion;
 import net.minecraft.potion.PotionEffect;
 import net.minecraft.util.MathHelper;
 import terraWorld.terraArts.Common.Inventory.AccessoryLoadout;
+import terraWorld.terraArts.Common.Inventory.IArtifactInventoryHolder;
 import terraWorld.terraArts.Common.Inventory.InventoryArtifacts;
+import terraWorld.terraArts.Common.Inventory.TAPlayerState;
 import net.nmccoy.legendgear.PlayerStarstatsExtension;
 
 public final class TAUtils {
+    /** Persisted compound holding only Sun Stone absorption ownership. */
     private static final String STATE_NBT = "RiftFluxTerraArtsState";
-    private static final String DOUBLE_JUMP_FALL_PROTECTION = "DoubleJumpFallProtection";
-    private static final String ANKH_POTION_BLOCKING = "AnkhPotionBlocking";
-    private static final String ANKH_MANA_DEPLETED = "AnkhManaDepleted";
+    private static final String ACCESSORY_ABSORPTION = "AccessoryAbsorption";
+    private static final String ACCESSORY_ABSORPTION_ACTIVE = "AccessoryAbsorptionActive";
     private static final float LEGEND_GEAR_MAX_MANA_FATIGUE = 20.0F;
     private static final float ANKH_MANA_EPSILON = 0.0001F;
     /** Vanilla 1.7.10 jump impulse. Flight must reach this velocity even when reactivated during a fall. */
@@ -47,9 +47,9 @@ public final class TAUtils {
     private static final UUID ARCTIC_SPEED_UUID = UUID.fromString("cb3f55a3-645c-4f38-c497-9c13a330001a");
     private static final UUID LEGACY_SHIELD_UUID = UUID.fromString("cb3f55a3-645c-4f38-c497-9c13a3300012");
     private static final UUID STONE_STRENGTH_UUID = UUID.fromString("cb3f55a3-645c-4f38-c497-9c13a330001b");
-    private static final String ACCESSORY_ABSORPTION = "AccessoryAbsorption";
-    private static final String ACCESSORY_ABSORPTION_ACTIVE = "AccessoryAbsorptionActive";
     private static final float SUN_STONE_ABSORPTION = 4.0F;
+    private static final long STONE_EFFECTS = AccessoryLoadout.SUN_STONE | AccessoryLoadout.MOON_STONE
+            | AccessoryLoadout.CELESTIAL_STONE;
     /** Vanilla negative potion identities. IDs alone are not sufficient because mods can reuse them. */
     private static final Potion[] VANILLA_NEGATIVE_POTIONS = new Potion[]{
             Potion.moveSlowdown,
@@ -62,12 +62,6 @@ public final class TAUtils {
             Potion.poison,
             Potion.wither
     };
-    private static final IntOpenHashSet ANKH_POTION_WHITELIST_IDS = new IntOpenHashSet();
-    private static final IntOpenHashSet ANKH_POTION_BLACKLIST_IDS = new IntOpenHashSet();
-    private static boolean ankhPotionConfigResolved;
-    private static String[] resolvedAnkhPotionWhitelist;
-    private static String[] resolvedAnkhPotionBlacklist;
-    private static final Map<UUID, InventoryArtifacts> INVENTORIES = new Object2ObjectOpenHashMap<UUID, InventoryArtifacts>();
     private static final ConcurrentLinkedQueue<Runnable> SERVER_ACTIONS = new ConcurrentLinkedQueue<Runnable>();
     public static InventoryArtifacts clientInventory;
 
@@ -80,29 +74,46 @@ public final class TAUtils {
             }
             return clientInventory;
         }
-        UUID id = player.getUniqueID();
-        InventoryArtifacts inventory = INVENTORIES.get(id);
-        if (inventory == null || !inventory.belongsTo(player)) {
-            if (inventory != null) clearAccessoryEffects(player);
+        // A field on the player object: respawn/dimension clones are new
+        // objects and therefore start with a fresh cache.
+        IArtifactInventoryHolder holder = (IArtifactInventoryHolder) player;
+        InventoryArtifacts inventory = holder.riftflux$getArtifactInventory();
+        if (inventory == null) {
             inventory = new InventoryArtifacts(player);
-            INVENTORIES.put(id, inventory);
+            holder.riftflux$setArtifactInventory(inventory);
         }
         return inventory;
+    }
+
+    /**
+     * False for remote players in a client world.  The client caches only the
+     * local player's loadout, so querying another player would evict and
+     * rebuild it; render/collision/potion hooks that run for every player
+     * check this first.
+     */
+    public static boolean hasTrackedInventory(EntityPlayer player) {
+        if (!player.worldObj.isRemote) return true;
+        return clientInventory != null && clientInventory.belongsTo(player);
+    }
+
+    /** Runtime state of the player's cached accessory inventory. */
+    public static TAPlayerState state(EntityPlayer player) {
+        return getInventory(player).state();
     }
 
     public static void removeInventory(EntityPlayer player) {
         if (player.worldObj.isRemote) {
             if (clientInventory != null && clientInventory.belongsTo(player)) {
-                clearAccessoryEffects(player);
+                clearAccessoryEffects(player, clientInventory.state());
                 clientInventory = null;
             }
             return;
         }
-        UUID id = player.getUniqueID();
-        InventoryArtifacts inventory = INVENTORIES.get(id);
-        if (inventory != null && inventory.belongsTo(player)) {
-            clearAccessoryEffects(player);
-            INVENTORIES.remove(id);
+        IArtifactInventoryHolder holder = (IArtifactInventoryHolder) player;
+        InventoryArtifacts inventory = holder.riftflux$getArtifactInventory();
+        if (inventory != null) {
+            clearAccessoryEffects(player, inventory.state());
+            holder.riftflux$setArtifactInventory(null);
         }
     }
 
@@ -118,15 +129,9 @@ public final class TAUtils {
     /** Mark the cached loadout stale after Baubles changes a TerraArts slot. */
     public static void invalidateInventory(EntityPlayer player) {
         if (player == null || player.worldObj == null) return;
-        InventoryArtifacts inventory;
-        if (player.worldObj.isRemote) {
-            inventory = clientInventory != null && clientInventory.belongsTo(player) ? clientInventory : null;
-        } else {
-            inventory = INVENTORIES.get(player.getUniqueID());
-            if (inventory != null && !inventory.belongsTo(player)) inventory = null;
-        }
-        if (inventory != null) inventory.invalidate();
-        clearAccessoryEffects(player);
+        InventoryArtifacts inventory = getInventory(player);
+        inventory.invalidate();
+        clearAccessoryEffects(player, inventory.state());
     }
 
     public static void enqueueServerAction(Runnable action) {
@@ -138,20 +143,20 @@ public final class TAUtils {
         while ((action = SERVER_ACTIONS.poll()) != null) action.run();
     }
 
-    public static void resetGroundState(EntityPlayer player) {
-        NBTTagCompound state = state(player);
-        state.setBoolean("DoubleJumpUsed", false);
-        state.setBoolean(DOUBLE_JUMP_FALL_PROTECTION, false);
-        state.setInteger("FlightTicks", maxFlightTicks(player));
+    public static void resetGroundState(EntityPlayer player, InventoryArtifacts inventory) {
+        TAPlayerState state = inventory.state();
+        state.doubleJumpUsed = false;
+        state.doubleJumpFallProtection = false;
+        state.flightTicks = maxFlightTicks(inventory.getLoadout());
     }
 
     public static boolean performDoubleJump(EntityPlayer player) {
         if (player.onGround || player.isInWater() || player.isOnLadder()) return false;
-        NBTTagCompound state = state(player);
-        if (state.getBoolean("DoubleJumpUsed")) return false;
+        InventoryArtifacts inventory = getInventory(player);
+        TAPlayerState state = inventory.state();
+        if (state.doubleJumpUsed) return false;
 
         float velocity = 0.0F;
-        InventoryArtifacts inventory = getInventory(player);
         AccessoryLoadout loadout = inventory.getLoadout();
         if (loadout.has(AccessoryLoadout.SANDSTORM_JUMP)) {
             velocity = ModConfig.terraArtsSandstormDoubleJumpVelocity;
@@ -161,24 +166,29 @@ public final class TAUtils {
             velocity = ModConfig.terraArtsCloudDoubleJumpVelocity;
         }
         if (velocity <= 0.0F) return false;
-        if (hasBalloon(player)) velocity += ModConfig.terraArtsBalloonJumpBoost;
+        if (loadout.has(AccessoryLoadout.BALLOON)) velocity += ModConfig.terraArtsBalloonJumpBoost;
 
-        player.motionY = velocity;
-        if (player.isPotionActive(Potion.jump)) {
-            player.motionY += (player.getActivePotionEffect(Potion.jump).getAmplifier() + 1) * 0.1F;
-        }
-        if (player.isSprinting()) {
-            float yaw = player.rotationYaw * ((float) Math.PI / 180.0F);
-            player.motionX -= MathHelper.sin(yaw) * 0.2F;
-            player.motionZ += MathHelper.cos(yaw) * 0.2F;
+        // Player movement is client-authoritative.  The client applies the
+        // impulse locally before notifying the server; the server only records
+        // the jump state.  Echoing the server's motion back with S12 replaced
+        // the client's horizontal momentum with the server's stale motion.
+        if (player.worldObj.isRemote) {
+            player.motionY = velocity;
+            if (player.isPotionActive(Potion.jump)) {
+                player.motionY += (player.getActivePotionEffect(Potion.jump).getAmplifier() + 1) * 0.1F;
+            }
+            if (player.isSprinting()) {
+                float yaw = player.rotationYaw * ((float) Math.PI / 180.0F);
+                player.motionX -= MathHelper.sin(yaw) * 0.2F;
+                player.motionZ += MathHelper.cos(yaw) * 0.2F;
+            }
+            player.isAirBorne = true;
         }
         player.fallDistance = 0.0F;
-        player.isAirBorne = true;
-        state.setBoolean("DoubleJumpUsed", true);
+        state.doubleJumpUsed = true;
         // The jump starts a fresh fall arc.  Consume this at the landing event
         // so stale fall distance from before the jump cannot become damage.
-        state.setBoolean(DOUBLE_JUMP_FALL_PROTECTION, true);
-        sendVelocity(player);
+        state.doubleJumpFallProtection = true;
         return true;
     }
 
@@ -188,24 +198,25 @@ public final class TAUtils {
      */
     public static boolean consumeDoubleJumpFallProtection(EntityPlayer player) {
         if (player == null || player.worldObj == null) return false;
-        NBTTagCompound state = state(player);
-        if (!state.getBoolean(DOUBLE_JUMP_FALL_PROTECTION)) return false;
-        state.setBoolean(DOUBLE_JUMP_FALL_PROTECTION, false);
+        TAPlayerState state = state(player);
+        if (!state.doubleJumpFallProtection) return false;
+        state.doubleJumpFallProtection = false;
         return true;
     }
 
     public static boolean applyHeldFlight(EntityPlayer player) {
+        InventoryArtifacts inventory = getInventory(player);
         if (player.onGround) {
-            resetGroundState(player);
+            resetGroundState(player, inventory);
             return false;
         }
-        int max = maxFlightTicks(player);
+        AccessoryLoadout loadout = inventory.getLoadout();
+        int max = maxFlightTicks(loadout);
         if (max <= 0) return false;
-        NBTTagCompound state = state(player);
-        if (!state.hasKey("FlightTicks")) state.setInteger("FlightTicks", max);
-        int remaining = Math.min(max, state.getInteger("FlightTicks"));
+        TAPlayerState state = inventory.state();
+        int remaining = Math.min(max, state.flightTicks);
         if (remaining <= 0) {
-            if (getInventory(player).getLoadout().has(AccessoryLoadout.WINGS) && player.motionY < -0.2D) player.motionY = -0.2D;
+            if (loadout.has(AccessoryLoadout.WINGS) && player.motionY < -0.2D) player.motionY = -0.2D;
             return false;
         }
         // Flight input is an active lift command, not just an acceleration
@@ -218,7 +229,7 @@ public final class TAUtils {
             player.moveFlying(player.moveStrafing, player.moveForward, ModConfig.terraArtsFlightAirControl);
         }
         player.fallDistance = 0.0F;
-        state.setInteger("FlightTicks", remaining - 1);
+        state.flightTicks = remaining - 1;
         return true;
     }
 
@@ -243,29 +254,31 @@ public final class TAUtils {
     }
 
     public static int getDoubleJumpStyle(EntityPlayer player) {
-        InventoryArtifacts inventory = getInventory(player);
-        AccessoryLoadout loadout = inventory.getLoadout();
+        AccessoryLoadout loadout = getInventory(player).getLoadout();
         if (loadout.has(AccessoryLoadout.SANDSTORM_JUMP)) return 1;
         if (loadout.has(AccessoryLoadout.BLIZZARD_JUMP)) return 2;
         if (loadout.has(AccessoryLoadout.CLOUD_JUMP)) return 3;
         return 0;
     }
 
-    public static void updateHermesSpeed(EntityPlayer player) {
-        InventoryArtifacts inventory = getInventory(player);
-        boolean boots = inventory.getLoadout().has(AccessoryLoadout.HERMES_SPEED);
-        NBTTagCompound state = state(player);
-        int sprint = boots && player.isSprinting() ? state.getInteger("SprintTicks") + 1 : 0;
-        state.setInteger("SprintTicks", sprint);
-        IAttributeInstance movementSpeed = player.getEntityAttribute(SharedMonsterAttributes.movementSpeed);
-        setModifier(movementSpeed, SPEED_UUID,
-                "TerraArts boots", ModConfig.terraArtsHermesSpeedMultiplier,
-                boots && sprint > ModConfig.terraArtsHermesChargeTicks, 2);
+    /** Caller has already checked HERMES_SPEED. */
+    public static void updateHermesSpeed(EntityPlayer player, InventoryArtifacts inventory) {
+        TAPlayerState state = inventory.state();
+        int sprint = player.isSprinting() ? state.sprintTicks + 1 : 0;
+        boolean wasCharged = state.sprintTicks > ModConfig.terraArtsHermesChargeTicks;
+        state.sprintTicks = sprint;
+        boolean charged = sprint > ModConfig.terraArtsHermesChargeTicks;
+        // Touch the attribute only on a charge transition.
+        if (charged != wasCharged) {
+            setModifier(player.getEntityAttribute(SharedMonsterAttributes.movementSpeed), SPEED_UUID,
+                    "TerraArts boots", ModConfig.terraArtsHermesSpeedMultiplier, charged, 2);
+        }
     }
 
     public static boolean isHermesCharged(EntityPlayer player) {
-        return getInventory(player).getLoadout().has(AccessoryLoadout.HERMES_SPEED)
-                && state(player).getInteger("SprintTicks") > ModConfig.terraArtsHermesChargeTicks;
+        InventoryArtifacts inventory = getInventory(player);
+        return inventory.getLoadout().has(AccessoryLoadout.HERMES_SPEED)
+                && inventory.state().sprintTicks > ModConfig.terraArtsHermesChargeTicks;
     }
 
     /**
@@ -276,114 +289,94 @@ public final class TAUtils {
      * behaviour.
      */
     public static void updateAnkhProtection(EntityPlayer player, InventoryArtifacts inventory) {
-        if (player == null || player.worldObj == null || inventory == null) return;
-        updateAnkhProtection(player, inventory.getLoadout(), false);
+        updateAnkhProtection(player, inventory, false);
     }
 
     /**
-     * Charges the Ankh Charm after the normal living-update/mana-regeneration
-     * pass.  Keeping the debit at END makes the configured cost real instead
-     * of letting LegendGear's same-tick recharge silently cancel it.
+     * Charges the Ankh after the normal living-update/mana-regeneration pass.
+     * Keeping the debit at END makes the configured cost real instead of
+     * letting LegendGear's same-tick recharge silently cancel it.
      */
     public static void drainAnkhProtectionMana(EntityPlayer player, InventoryArtifacts inventory) {
-        if (player == null || player.worldObj == null || player.worldObj.isRemote || inventory == null) return;
-        updateAnkhProtection(player, inventory.getLoadout(), true);
+        updateAnkhProtection(player, inventory, true);
     }
 
     /**
-     * True while the Ankh Charm is actively suppressing a configured potion
-     * and therefore charging LegendGear mana this tick.  LegendGear uses this
-     * boundary to pause its passive recharge; otherwise its normal recharge
-     * rate can exceed the Ankh fee and make protection effectively free.
+     * True while an Ankh is actively suppressing a potion and therefore
+     * charging LegendGear mana this tick.  LegendGear uses this boundary to
+     * pause its passive recharge; otherwise its normal recharge rate can
+     * exceed the Ankh fee and make protection effectively free.
      */
     public static boolean isAnkhManaDrainActive(EntityPlayer player) {
         if (player == null || player.worldObj == null || player.worldObj.isRemote
                 || !ModConfig.enableTerraArtsModule) return false;
         InventoryArtifacts inventory = getInventory(player);
         AccessoryLoadout loadout = inventory.getLoadout();
-        return isCharmManaLimited(player, loadout)
-                && hasCharmBlockedPotion(player)
-                && charmCanBlock(player, loadout);
+        if (!loadout.has(AccessoryLoadout.ANKH_CLEANSE)) return false;
+        return isAnkhManaLimited(player)
+                && hasAnkhBlockedPotion(player, loadout)
+                && ankhCanBlock(player, inventory.state());
     }
 
     /** Reconcile the latch immediately after Baubles reports an equipment change. */
-    public static void onAnkhLoadoutChanged(EntityPlayer player, AccessoryLoadout loadout) {
-        if (player == null || player.worldObj == null || loadout == null) return;
-        updateAnkhProtection(player, loadout, false);
+    private static void onAnkhLoadoutChanged(EntityPlayer player, InventoryArtifacts inventory) {
+        updateAnkhProtection(player, inventory, false);
         // A newly equipped Ankh can replace modifiers that were installed by
         // Potion#onNewPotionEffect before this loadout was observed.  Removal
         // is handled by clearAccessoryEffects(), which restores modifiers
         // only when the old latch was active.
-        if (loadout.has(AccessoryLoadout.ANKH_CLEANSE)) {
+        if (inventory.getLoadout().has(AccessoryLoadout.ANKH_CLEANSE)) {
             reconcileAnkhAttributes(player);
         }
     }
 
-    private static void updateAnkhProtection(EntityPlayer player, AccessoryLoadout loadout,
+    /**
+     * Every Ankh (Charm or Shield) is paid for with LegendGear mana while it
+     * suppresses an effect.  The Charm blocks its configurable set, the Shield
+     * the fixed vanilla set; both share one mana latch.
+     */
+    private static void updateAnkhProtection(EntityPlayer player, InventoryArtifacts inventory,
                                              boolean drainMana) {
+        if (player.worldObj == null || player.worldObj.isRemote) return;
+        AccessoryLoadout loadout = inventory.getLoadout();
+        TAPlayerState state = inventory.state();
         if (!loadout.has(AccessoryLoadout.ANKH_CLEANSE)) {
-            state(player).setBoolean(ANKH_POTION_BLOCKING, false);
+            state.ankhBlocking = false;
             return;
         }
-        ensureAnkhPotionConfig();
 
-        NBTTagCompound data = state(player);
-        boolean wasBlocking = data.getBoolean(ANKH_POTION_BLOCKING);
-        boolean charmHasPotion = loadout.has(AccessoryLoadout.ANKH_CHARM)
-                && hasCharmBlockedPotion(player);
-        boolean shieldHasPotion = loadout.has(AccessoryLoadout.ANKH_SHIELD)
-                && hasShieldBlockedPotion(player);
+        boolean wasBlocking = state.ankhBlocking;
+        boolean hasPotion = hasAnkhBlockedPotion(player, loadout);
 
-        PlayerStarstatsExtension mana = legendGearMana(player);
-        float configuredDrain = Math.max(0.0F, ModConfig.terraArtsAnkhManaDrainPerTick);
-        boolean manaLimited = isCharmManaLimited(player, loadout);
-        if (manaLimited) {
+        if (isAnkhManaLimited(player)) {
+            PlayerStarstatsExtension mana = PlayerStarstatsExtension.get(player);
             float available = availableMana(mana);
-            boolean depleted = data.getBoolean(ANKH_MANA_DEPLETED);
 
-            // A depleted charm is latched off until the entire LegendGear
-            // pool has recharged; partial regeneration must not reactivate
-            // protection.  Treat an equipped charm with an empty pool as
-            // depleted too, so it cannot begin blocking on partial recharge.
-            if (depleted) {
+            // A depleted Ankh is latched off until the entire LegendGear pool
+            // has recharged; partial regeneration must not reactivate it.
+            if (state.ankhManaDepleted) {
                 if (available + ANKH_MANA_EPSILON >= LEGEND_GEAR_MAX_MANA_FATIGUE) {
-                    data.setBoolean(ANKH_MANA_DEPLETED, false);
-                    depleted = false;
+                    state.ankhManaDepleted = false;
                 }
             } else if (available <= ANKH_MANA_EPSILON) {
-                data.setBoolean(ANKH_MANA_DEPLETED, true);
-                depleted = true;
+                state.ankhManaDepleted = true;
             }
 
-            if (charmHasPotion && !depleted && available > ANKH_MANA_EPSILON && drainMana) {
-                float amount = Math.min(configuredDrain, available);
+            if (drainMana && hasPotion && !state.ankhManaDepleted) {
+                float amount = Math.min(ModConfig.terraArtsAnkhManaDrainPerTick, available);
                 if (amount > ANKH_MANA_EPSILON) {
                     // Charge only what is available.  Calling expendMana here
                     // could damage an exhausted player; Ankh upkeep must
                     // never turn into direct damage.
                     mana.adjustManaFatigue(amount);
-                    if (availableMana(mana) <= ANKH_MANA_EPSILON) {
-                        data.setBoolean(ANKH_MANA_DEPLETED, true);
-                    }
+                    if (availableMana(mana) <= ANKH_MANA_EPSILON) state.ankhManaDepleted = true;
                 }
             }
         }
 
-        boolean charmCanBlock = charmHasPotion && charmCanBlock(player, loadout);
-        // The shield is independent of the Charm's mana latch.  If both are
-        // equipped, the shield keeps vanilla protection after the Charm is
-        // empty while whitelisted mod effects stop being suppressed.
-        boolean shouldBlock = shieldHasPotion || charmCanBlock;
-
-        if (wasBlocking != shouldBlock) {
-            reconcileAnkhAttributes(player);
-        }
-        data.setBoolean(ANKH_POTION_BLOCKING, shouldBlock);
-    }
-
-    private static PlayerStarstatsExtension legendGearMana(EntityPlayer player) {
-        if (!ModConfig.enableLegendGearModule) return null;
-        return PlayerStarstatsExtension.get(player);
+        boolean shouldBlock = hasPotion && ankhCanBlock(player, state);
+        state.ankhBlocking = shouldBlock;
+        if (wasBlocking != shouldBlock) reconcileAnkhAttributes(player);
     }
 
     private static float availableMana(PlayerStarstatsExtension mana) {
@@ -397,89 +390,115 @@ public final class TAUtils {
         return id >= 0 && id < Potion.potionTypes.length ? Potion.potionTypes[id] : null;
     }
 
-    private static boolean hasCharmBlockedPotion(EntityPlayer player) {
-        for (Object value : player.getActivePotionEffects()) {
-            PotionEffect effect = (PotionEffect) value;
-            if (isAnkhCharmPotionBlocked(potionForId(effect.getPotionID()))) return true;
+    private static boolean hasAnkhBlockedPotion(EntityPlayer player, AccessoryLoadout loadout) {
+        Collection<?> effects = player.getActivePotionEffects();
+        // Usual case: no effects at all; skip creating an iterator.
+        if (effects.isEmpty()) return false;
+        for (Object value : effects) {
+            if (isBlockedBySet(loadout, potionForId(((PotionEffect) value).getPotionID()))) return true;
         }
         return false;
     }
 
-    private static boolean hasShieldBlockedPotion(EntityPlayer player) {
-        for (Object value : player.getActivePotionEffects()) {
-            PotionEffect effect = (PotionEffect) value;
-            if (isAnkhShieldPotionBlocked(potionForId(effect.getPotionID()))) return true;
-        }
-        return false;
+    /** True when an equipped Ankh variant's potion set contains this potion. */
+    private static boolean isBlockedBySet(AccessoryLoadout loadout, Potion potion) {
+        if (potion == null) return false;
+        return loadout.has(AccessoryLoadout.ANKH_SHIELD) && isVanillaNegativePotion(potion)
+                || loadout.has(AccessoryLoadout.ANKH_CHARM) && isAnkhCharmPotionBlocked(potion);
     }
 
     private static boolean isVanillaNegativePotion(Potion potion) {
         if (potion == null) return false;
-        for (Potion vanilla : VANILLA_NEGATIVE_POTIONS) {
-            if (potion == vanilla) return true;
-        }
-        return false;
+        boolean[] table = ankhTables().shield;
+        return potion.id >= 0 && potion.id < table.length && table[potion.id];
     }
 
     /** True when the Ankh Charm's configured set contains this potion. */
     private static boolean isAnkhCharmPotionBlocked(Potion potion) {
         if (potion == null) return false;
-        ensureAnkhPotionConfig();
-        int id = potion.id;
-        if (ANKH_POTION_BLACKLIST_IDS.contains(id)) return false;
-        // An explicit whitelist is an opt-in for a mod potion even when that
-        // mod forgot to mark it as a bad effect.
-        if (ANKH_POTION_WHITELIST_IDS.contains(id)) return true;
-        // The default is an explicit identity set, not Potion#isBadEffect:
-        // that flag is client annotated in 1.7.10 and many mods mark custom
-        // effects inconsistently.  Whitelists are the deliberate opt-in for
-        // anything outside this vanilla set.
-        return isVanillaNegativePotion(potion);
+        boolean[] table = ankhTables().charm;
+        return potion.id >= 0 && potion.id < table.length && table[potion.id];
     }
 
-    /** The Ankh Shield intentionally remains vanilla-only and unconfigurable. */
-    private static boolean isAnkhShieldPotionBlocked(Potion potion) {
-        return isVanillaNegativePotion(potion);
-    }
-
-    /** True when either Ankh variant is configured to suppress this potion. */
+    /** True when either Ankh variant could ever suppress this potion. */
     public static boolean isAnkhPotionBlocked(Potion potion) {
-        return isAnkhCharmPotionBlocked(potion) || isAnkhShieldPotionBlocked(potion);
+        if (potion == null) return false;
+        boolean[] table = ankhTables().any;
+        return potion.id >= 0 && potion.id < table.length && table[potion.id];
     }
 
-    private static boolean isCharmManaLimited(EntityPlayer player, AccessoryLoadout loadout) {
-        return loadout.has(AccessoryLoadout.ANKH_CHARM)
-                && legendGearMana(player) != null
-                && Math.max(0.0F, ModConfig.terraArtsAnkhManaDrainPerTick) > ANKH_MANA_EPSILON
+    /**
+     * Potion-id lookup tables, rebuilt only when the config arrays are
+     * replaced.  isPotionActive reaches these for every player potion check,
+     * so the hot path is one volatile read and an array index: no lock, no
+     * hashing, no identity loop.  Built whole and published by a single
+     * volatile write, so the server and client threads never see a partial
+     * table.
+     */
+    private static final class AnkhTables {
+        final String[] whitelistSource;
+        final String[] blacklistSource;
+        final boolean[] shield;
+        final boolean[] charm;
+        final boolean[] any;
+
+        AnkhTables(String[] whitelistSource, String[] blacklistSource) {
+            this.whitelistSource = whitelistSource;
+            this.blacklistSource = blacklistSource;
+            int size = Potion.potionTypes.length;
+            shield = new boolean[size];
+            charm = new boolean[size];
+            any = new boolean[size];
+            IntOpenHashSet whitelist = new IntOpenHashSet();
+            IntOpenHashSet blacklist = new IntOpenHashSet();
+            parseAnkhPotionEntries(whitelistSource, whitelist);
+            parseAnkhPotionEntries(blacklistSource, blacklist);
+            for (Potion vanilla : VANILLA_NEGATIVE_POTIONS) shield[vanilla.id] = true;
+            for (int id = 0; id < size; id++) {
+                // The Charm default is an explicit identity set, not
+                // Potion#isBadEffect: that flag is client annotated in 1.7.10
+                // and mods mark custom effects inconsistently.  A whitelist
+                // entry opts a mod potion in; the blacklist overrides both.
+                charm[id] = !blacklist.contains(id) && (whitelist.contains(id) || shield[id]);
+                any[id] = shield[id] || charm[id];
+            }
+        }
+    }
+
+    private static volatile AnkhTables ankhTables;
+
+    private static AnkhTables ankhTables() {
+        AnkhTables tables = ankhTables;
+        String[] whitelist = ModConfig.terraArtsAnkhPotionWhitelist;
+        String[] blacklist = ModConfig.terraArtsAnkhPotionBlacklist;
+        if (tables == null || tables.whitelistSource != whitelist || tables.blacklistSource != blacklist
+                || tables.any.length != Potion.potionTypes.length) {
+            tables = new AnkhTables(whitelist, blacklist);
+            ankhTables = tables;
+        }
+        return tables;
+    }
+
+    /** Creative players are exempt, matching LegendGear's own expendMana. */
+    private static boolean isAnkhManaLimited(EntityPlayer player) {
+        return ModConfig.enableLegendGearModule
+                && ModConfig.terraArtsAnkhManaDrainPerTick > ANKH_MANA_EPSILON
                 && !player.capabilities.isCreativeMode;
     }
 
     /**
-     * Returns whether the Charm can currently suppress one of its configured
-     * potions.  This is intentionally derived from the live mana value rather
-     * than only the tick latch, so a potion applied between player ticks is
-     * protected immediately and a depleted charm cannot leak one tick of
-     * attributes.
+     * Returns whether an Ankh can currently suppress an effect.  This is
+     * derived from the live mana value rather than only the tick latch, so a
+     * potion applied between player ticks is protected immediately and a
+     * depleted Ankh cannot leak one tick of attributes.
      */
-    private static boolean charmCanBlock(EntityPlayer player, AccessoryLoadout loadout) {
-        if (!loadout.has(AccessoryLoadout.ANKH_CHARM)) return false;
-        if (!isCharmManaLimited(player, loadout)) return true;
-        float available = availableMana(legendGearMana(player));
-        if (state(player).getBoolean(ANKH_MANA_DEPLETED)) {
+    private static boolean ankhCanBlock(EntityPlayer player, TAPlayerState state) {
+        if (!isAnkhManaLimited(player)) return true;
+        float available = availableMana(PlayerStarstatsExtension.get(player));
+        if (state.ankhManaDepleted) {
             return available + ANKH_MANA_EPSILON >= LEGEND_GEAR_MAX_MANA_FATIGUE;
         }
         return available > ANKH_MANA_EPSILON;
-    }
-
-    private static boolean isPotionBlockedByLoadout(EntityPlayer player, AccessoryLoadout loadout,
-                                                     Potion potion) {
-        if (potion == null || loadout == null || !loadout.has(AccessoryLoadout.ANKH_CLEANSE)) return false;
-        if (loadout.has(AccessoryLoadout.ANKH_SHIELD) && isAnkhShieldPotionBlocked(potion)) {
-            return true;
-        }
-        return loadout.has(AccessoryLoadout.ANKH_CHARM)
-                && isAnkhCharmPotionBlocked(potion)
-                && charmCanBlock(player, loadout);
     }
 
     /** Used by the PotionEffect and EntityLivingBase mixins. */
@@ -489,14 +508,20 @@ public final class TAUtils {
     }
 
     /**
-     * Attribute modifiers are installed outside PotionEffect#performEffect;
-     * this separate check lets the lifecycle mixin skip them while retaining
-     * the visible, ticking PotionEffect object.
+     * Called from EntityLivingBase#isPotionActive for every living entity, so
+     * the cheapest decisive checks run first: entity type, then the static
+     * potion sets, and only then the per-player inventory lookup.
      */
     public static boolean shouldSuppressPotionAttributes(EntityLivingBase entity, Potion potion) {
-        if (!(entity instanceof EntityPlayer) || entity.worldObj == null || potion == null) return false;
+        if (!(entity instanceof EntityPlayer) || potion == null || entity.worldObj == null
+                || !isAnkhPotionBlocked(potion)) return false;
         EntityPlayer player = (EntityPlayer) entity;
-        return isPotionBlockedByLoadout(player, getInventory(player).getLoadout(), potion);
+        if (!hasTrackedInventory(player)) return false;
+        InventoryArtifacts inventory = getInventory(player);
+        AccessoryLoadout loadout = inventory.getLoadout();
+        return loadout.has(AccessoryLoadout.ANKH_CLEANSE)
+                && isBlockedBySet(loadout, potion)
+                && ankhCanBlock(player, inventory.state());
     }
 
     private static void reconcileAnkhAttributes(EntityPlayer player) {
@@ -511,19 +536,6 @@ public final class TAUtils {
                 potion.applyAttributesModifiersToEntity(player, player.getAttributeMap(), effect.getAmplifier());
             }
         }
-    }
-
-    private static synchronized void ensureAnkhPotionConfig() {
-        if (ankhPotionConfigResolved
-                && resolvedAnkhPotionWhitelist == ModConfig.terraArtsAnkhPotionWhitelist
-                && resolvedAnkhPotionBlacklist == ModConfig.terraArtsAnkhPotionBlacklist) return;
-        ANKH_POTION_WHITELIST_IDS.clear();
-        ANKH_POTION_BLACKLIST_IDS.clear();
-        parseAnkhPotionEntries(ModConfig.terraArtsAnkhPotionWhitelist, ANKH_POTION_WHITELIST_IDS);
-        parseAnkhPotionEntries(ModConfig.terraArtsAnkhPotionBlacklist, ANKH_POTION_BLACKLIST_IDS);
-        resolvedAnkhPotionWhitelist = ModConfig.terraArtsAnkhPotionWhitelist;
-        resolvedAnkhPotionBlacklist = ModConfig.terraArtsAnkhPotionBlacklist;
-        ankhPotionConfigResolved = true;
     }
 
     private static void parseAnkhPotionEntries(String[] entries, IntOpenHashSet output) {
@@ -551,14 +563,19 @@ public final class TAUtils {
 
     /**
      * Applies TerraArts' passive combat effects as additive player state.  The
-     * old implementation refreshed vanilla Strength/Absorption potions every
-     * tick, which could replace another mod's effect.  The attack modifier is
-     * deliberately separate from the potion UUID, and absorption is tracked
-     * as only the hearts supplied by the Sun Stone so external absorption is
-     * never removed when the accessory changes.
+     * attack modifier is separate from the potion UUID, and absorption is
+     * tracked as only the hearts supplied by the Sun Stone so external
+     * absorption is never removed when the accessory changes.
      */
-    public static void updateInnateEffects(EntityPlayer player, AccessoryLoadout loadout) {
-        if (player == null || player.worldObj == null || loadout == null) return;
+    public static void updateInnateEffects(EntityPlayer player, InventoryArtifacts inventory) {
+        // Server-authoritative: the client's World#isDaytime() reads a skylight
+        // value only the server updates, so a client evaluation treated night
+        // as day and granted local Sun Stone hearts on re-equip.  Absorption
+        // and attack damage reach the client through vanilla synchronisation.
+        if (player.worldObj == null || player.worldObj.isRemote) return;
+        AccessoryLoadout loadout = inventory.getLoadout();
+        // No stone equipped: clearAccessoryEffects already removed both effects.
+        if ((loadout.effects() & STONE_EFFECTS) == 0L) return;
 
         boolean day = player.worldObj.isDaytime();
         boolean stoneStrength = loadout.has(AccessoryLoadout.CELESTIAL_STONE)
@@ -567,98 +584,107 @@ public final class TAUtils {
         IAttributeInstance attackDamage = player.getEntityAttribute(SharedMonsterAttributes.attackDamage);
         setModifier(attackDamage, STONE_STRENGTH_UUID, "TerraArts stone strength", 1.3D, stoneStrength, 2);
 
-        updateAccessoryAbsorption(player, day && loadout.has(AccessoryLoadout.SUN_STONE));
+        updateAccessoryAbsorption(player, inventory.state(), day && loadout.has(AccessoryLoadout.SUN_STONE));
     }
 
     /** True while a water-only TerraArts night-vision accessory is equipped. */
     public static boolean hasInnateNightVision(EntityPlayer player) {
-        if (player == null || player.worldObj == null || !player.isInsideOfMaterial(Material.water)) return false;
-        return getInventory(player).getLoadout().has(AccessoryLoadout.NIGHT_VISION);
+        if (player == null || player.worldObj == null || !hasTrackedInventory(player)) return false;
+        return getInventory(player).getLoadout().has(AccessoryLoadout.NIGHT_VISION)
+                && player.isInsideOfMaterial(Material.water);
     }
 
     /** True while a rechargeable lava accessory is actively protecting the player. */
     public static boolean hasInnateFireResistance(EntityPlayer player) {
-        if (player == null || player.worldObj == null
-                || (!player.isInsideOfMaterial(Material.lava) && !player.isBurning())) return false;
-        AccessoryLoadout loadout = getInventory(player).getLoadout();
+        if (player == null || player.worldObj == null) return false;
+        InventoryArtifacts inventory = getInventory(player);
+        AccessoryLoadout loadout = inventory.getLoadout();
         if (!loadout.has(AccessoryLoadout.LAVA_CHARM) && !loadout.has(AccessoryLoadout.LAVA_WALK)) return false;
-        NBTTagCompound data = state(player);
-        if (!data.hasKey("LavaTicks")) data.setInteger("LavaTicks", ModConfig.terraArtsLavaCharmProtectionTicks);
-        return data.getInteger("LavaTicks") > 0;
+        int ticks = inventory.state().lavaTicks;
+        return (ticks == TAPlayerState.FULL || ticks > 0)
+                && (player.handleLavaMovement() || player.isBurning());
     }
 
-    private static void updateAccessoryAbsorption(EntityPlayer player, boolean active) {
-        NBTTagCompound data = state(player);
+    /** True while an obsidian accessory grants immunity to fire blocks and burning. */
+    public static boolean hasFireBlockImmunity(EntityPlayer player) {
+        return getInventory(player).getLoadout().has(AccessoryLoadout.FIRE_CLEANSE);
+    }
+
+    /** True while a shield accessory grants knockback immunity. */
+    public static boolean hasKnockbackImmunity(EntityPlayer player) {
+        return getInventory(player).getLoadout().has(AccessoryLoadout.KNOCKBACK);
+    }
+
+    private static void loadAbsorption(EntityPlayer player, TAPlayerState state) {
+        if (state.absorptionLoaded) return;
+        state.absorptionLoaded = true;
+        NBTTagCompound data = player.getEntityData();
+        if (!data.hasKey(STATE_NBT, 10)) return;
+        NBTTagCompound saved = data.getCompoundTag(STATE_NBT);
+        state.absorptionOwned = Math.max(0.0F, saved.getFloat(ACCESSORY_ABSORPTION));
+        state.absorptionActive = saved.getBoolean(ACCESSORY_ABSORPTION_ACTIVE);
+    }
+
+    /** Written only on transitions so ownership survives a relog. */
+    private static void saveAbsorption(EntityPlayer player, TAPlayerState state) {
+        NBTTagCompound data = player.getEntityData();
+        if (!data.hasKey(STATE_NBT, 10)) {
+            if (state.absorptionOwned <= 0.0F && !state.absorptionActive) return;
+            data.setTag(STATE_NBT, new NBTTagCompound());
+        }
+        NBTTagCompound saved = data.getCompoundTag(STATE_NBT);
+        saved.setFloat(ACCESSORY_ABSORPTION, state.absorptionOwned);
+        saved.setBoolean(ACCESSORY_ABSORPTION_ACTIVE, state.absorptionActive);
+    }
+
+    private static void updateAccessoryAbsorption(EntityPlayer player, TAPlayerState state, boolean active) {
+        loadAbsorption(player, state);
+        if (active == state.absorptionActive) return;
         float current = Math.max(0.0F, player.getAbsorptionAmount());
-        float owned = Math.max(0.0F, data.getFloat(ACCESSORY_ABSORPTION));
-        if (owned > current) owned = current;
-
-        boolean wasActive = data.getBoolean(ACCESSORY_ABSORPTION_ACTIVE);
-        if (active != wasActive) {
-            if (active) {
-                current += SUN_STONE_ABSORPTION;
-                owned += SUN_STONE_ABSORPTION;
-            } else {
-                float remove = Math.min(owned, current);
-                current -= remove;
-                owned -= remove;
-            }
-            data.setBoolean(ACCESSORY_ABSORPTION_ACTIVE, active);
+        // Damage may have consumed some of the owned hearts since they were added.
+        float owned = Math.min(state.absorptionOwned, current);
+        if (active) {
+            current += SUN_STONE_ABSORPTION;
+            owned += SUN_STONE_ABSORPTION;
+        } else {
+            current -= owned;
+            owned = 0.0F;
         }
-
-        data.setFloat(ACCESSORY_ABSORPTION, owned);
-        if (Math.abs(current - player.getAbsorptionAmount()) > 0.001F) {
-            player.setAbsorptionAmount(current);
-        }
+        state.absorptionActive = active;
+        state.absorptionOwned = owned;
+        player.setAbsorptionAmount(current);
+        saveAbsorption(player, state);
     }
 
-    private static void removeAccessoryAbsorption(EntityPlayer player) {
-        NBTTagCompound data = state(player);
-        float owned = Math.max(0.0F, data.getFloat(ACCESSORY_ABSORPTION));
-        if (owned > 0.0F) {
-            float current = Math.max(0.0F, player.getAbsorptionAmount());
-            player.setAbsorptionAmount(Math.max(0.0F, current - Math.min(owned, current)));
-        }
-        data.setFloat(ACCESSORY_ABSORPTION, 0.0F);
-        data.setBoolean(ACCESSORY_ABSORPTION_ACTIVE, false);
+    private static void removeAccessoryAbsorption(EntityPlayer player, TAPlayerState state) {
+        if (player.worldObj == null || player.worldObj.isRemote) return;
+        loadAbsorption(player, state);
+        if (state.absorptionOwned <= 0.0F && !state.absorptionActive) return;
+        float current = Math.max(0.0F, player.getAbsorptionAmount());
+        player.setAbsorptionAmount(current - Math.min(state.absorptionOwned, current));
+        state.absorptionOwned = 0.0F;
+        state.absorptionActive = false;
+        saveAbsorption(player, state);
     }
 
     public static void onInventoryChanged(EntityPlayer player, InventoryArtifacts inventory) {
         AccessoryLoadout loadout = inventory.getLoadout();
-        boolean boots = loadout.has(AccessoryLoadout.HERMES_SPEED);
-        NBTTagCompound state = state(player);
-        if (!boots) state.setInteger("SprintTicks", 0);
-
-        clearAccessoryEffects(player);
+        TAPlayerState state = inventory.state();
+        clearAccessoryEffects(player, state);
         IAttributeInstance movementSpeed = player.getEntityAttribute(SharedMonsterAttributes.movementSpeed);
-        setModifier(movementSpeed, SPEED_UUID, "TerraArts boots", ModConfig.terraArtsHermesSpeedMultiplier,
-                boots && state.getInteger("SprintTicks") > ModConfig.terraArtsHermesChargeTicks, 2);
         setModifier(movementSpeed, AGLET_UUID, "TerraArts aglet", 0.05D, loadout.has(AccessoryLoadout.AGLET), 2);
         setModifier(movementSpeed, WIND_BRACER_UUID, "TerraArts wind bracer", 0.3D,
                 loadout.has(AccessoryLoadout.WIND_BRACER), 2);
-        reconcileKnockback(player, loadout);
-        updateInnateEffects(player, loadout);
-        onAnkhLoadoutChanged(player, loadout);
-
-        int flightTicks = loadout.has(AccessoryLoadout.WINGS)
-                ? ModConfig.terraArtsWingFlightTicks
-                : loadout.has(AccessoryLoadout.ROCKET_FLIGHT)
-                        ? ModConfig.terraArtsRocketFlightTicks : 0;
-        state.setInteger("FlightTicks", flightTicks);
-        state.setBoolean("DoubleJumpUsed", false);
+        setModifier(player.getEntityAttribute(SharedMonsterAttributes.knockbackResistance), KNOCKBACK_UUID,
+                "TerraArts shield", 1.0D, loadout.has(AccessoryLoadout.KNOCKBACK), 0);
+        updateInnateEffects(player, inventory);
+        onAnkhLoadoutChanged(player, inventory);
+        state.flightTicks = maxFlightTicks(loadout);
     }
 
-    private static void reconcileKnockback(EntityPlayer player, AccessoryLoadout loadout) {
-        boolean shield = loadout.has(AccessoryLoadout.KNOCKBACK);
-        IAttributeInstance knockback = player.getEntityAttribute(SharedMonsterAttributes.knockbackResistance);
-        setModifier(knockback, KNOCKBACK_UUID,
-                "TerraArts shield", 1.0D, shield, 0);
-    }
-
-    private static void clearAccessoryEffects(EntityPlayer player) {
+    private static void clearAccessoryEffects(EntityPlayer player, TAPlayerState state) {
         if (player == null) return;
-        NBTTagCompound state = state(player);
-        boolean wasAnkhBlocking = state.getBoolean(ANKH_POTION_BLOCKING);
+        boolean wasAnkhBlocking = state.ankhBlocking;
         IAttributeInstance movementSpeed = player.getEntityAttribute(SharedMonsterAttributes.movementSpeed);
         removeLegacyMovementModifiers(movementSpeed);
         removeModifier(movementSpeed, SPEED_UUID);
@@ -677,14 +703,14 @@ public final class TAUtils {
 
         IAttributeInstance attackDamage = player.getEntityAttribute(SharedMonsterAttributes.attackDamage);
         removeModifier(attackDamage, STONE_STRENGTH_UUID);
-        removeAccessoryAbsorption(player);
+        removeAccessoryAbsorption(player, state);
 
-        state.setInteger("SprintTicks", 0);
-        state.setInteger("FlightTicks", 0);
-        state.setBoolean("DoubleJumpUsed", false);
-        state.setBoolean(DOUBLE_JUMP_FALL_PROTECTION, false);
-        state.setBoolean(ANKH_POTION_BLOCKING, false);
-        state.removeTag("LavaTicks");
+        state.sprintTicks = 0;
+        state.flightTicks = 0;
+        state.doubleJumpUsed = false;
+        state.doubleJumpFallProtection = false;
+        state.ankhBlocking = false;
+        state.lavaTicks = TAPlayerState.FULL;
         if (wasAnkhBlocking) restoreAnkhAttributes(player);
     }
 
@@ -707,11 +733,14 @@ public final class TAUtils {
 
     private static void removeLegacyMovementModifiers(IAttributeInstance attribute) {
         Collection<AttributeModifier> modifiers = attribute.func_111122_c();
-        ArrayList<AttributeModifier> stale = new ArrayList<AttributeModifier>();
+        ArrayList<AttributeModifier> stale = null;
         for (AttributeModifier modifier : modifiers) {
-            if ("movementSpeedTerraArts".equals(modifier.getName())) stale.add(modifier);
+            if ("movementSpeedTerraArts".equals(modifier.getName())) {
+                if (stale == null) stale = new ArrayList<AttributeModifier>(1);
+                stale.add(modifier);
+            }
         }
-        for (AttributeModifier modifier : stale) attribute.removeModifier(modifier);
+        if (stale != null) for (AttributeModifier modifier : stale) attribute.removeModifier(modifier);
     }
 
     private static void setModifier(IAttributeInstance attribute, UUID id, String name, double amount, boolean active, int operation) {
@@ -729,23 +758,11 @@ public final class TAUtils {
     public static double randomSigned(java.util.Random random) { return random.nextDouble() * 2.0D - 1.0D; }
     public static float randomSignedFloat(java.util.Random random) { return random.nextFloat() * 2.0F - 1.0F; }
 
-    private static int maxFlightTicks(EntityPlayer player) {
-        InventoryArtifacts inventory = getInventory(player);
-        AccessoryLoadout loadout = inventory.getLoadout();
+    private static int maxFlightTicks(AccessoryLoadout loadout) {
         if (loadout.has(AccessoryLoadout.WINGS)) return ModConfig.terraArtsWingFlightTicks;
-        if (loadout.has(AccessoryLoadout.ROCKET_FLIGHT)) {
-            return ModConfig.terraArtsRocketFlightTicks;
-        }
+        if (loadout.has(AccessoryLoadout.ROCKET_FLIGHT)) return ModConfig.terraArtsRocketFlightTicks;
         return 0;
     }
-
-    private static NBTTagCompound state(EntityPlayer player) {
-        NBTTagCompound data = player.getEntityData();
-        if (!data.hasKey(STATE_NBT, 10)) data.setTag(STATE_NBT, new NBTTagCompound());
-        return data.getCompoundTag(STATE_NBT);
-    }
-
-    public static NBTTagCompound runtimeState(EntityPlayer player) { return state(player); }
 
     public static void sendVelocity(EntityPlayer player) {
         if (player instanceof EntityPlayerMP) {

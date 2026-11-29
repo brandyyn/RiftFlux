@@ -243,12 +243,12 @@ public class BlockSwordPedestal extends BlockContainer {
         if (tile != null && tile.contents != null) {
             ItemStack sword = tile.contents.copy();
             sword.stackSize = 1;
+            tile.clearContents();
             EntityItem drop = new EntityItem(world, x + 0.5, y + 0.5, z + 0.5, sword);
             drop.delayBeforeCanPickup = 10;
             world.spawnEntityInWorld(drop);
             if (stillAround) {
                 int meta = world.getBlockMetadata(x, y, z);
-                tile.clearContents();
                 world.setBlockMetadataWithNotify(x, y, z, meta & 7, 3);
                 tile.triggerRedstonePulse();
                 world.notifyBlocksOfNeighborChange(x, y, z, this);

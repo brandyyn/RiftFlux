@@ -1,13 +1,14 @@
 package net.mcft.copy.betterstorage.item.cardboard;
 
-import java.util.Map;
+import it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap;
 
 import net.mcft.copy.betterstorage.item.ItemBetterStorage;
 import net.minecraft.block.Block;
-import net.minecraft.enchantment.EnchantmentHelper;
+import net.minecraft.init.Items;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.item.ItemArmor.ArmorMaterial;
 import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NBTTagList;
 import net.minecraft.world.World;
 import net.minecraftforge.common.util.EnumHelper;
 
@@ -34,15 +35,7 @@ public class ItemCardboardSheet extends ItemBetterStorage {
 		
 		if (!isEffective(stack)) return true;
 		
-		// EnchantmentHelper's 1.7.10 API requires boxed IDs and levels at this boundary.
-		Map<Integer, Integer> enchants = EnchantmentHelper.getEnchantments(stack);
-		int numEnchants = enchants.size();
-		int numLevelTotal = 0;
-		for (int enchLevel : enchants.values())
-			numLevelTotal += enchLevel;
-		
-		double changeForNoDamage = - 1 / Math.pow((numLevelTotal / 10 + 1), 2) + 1;
-		changeForNoDamage = (numEnchants / 10) + (changeForNoDamage * (1 - (numEnchants / 10)));
+		double changeForNoDamage = damageAvoidanceChance(stack);
 		
 		if (entity.worldObj.rand.nextDouble() >= changeForNoDamage)
 			stack.damageItem(1, entity);
@@ -55,6 +48,27 @@ public class ItemCardboardSheet extends ItemBetterStorage {
 		
 		return true;
 		
+	}
+
+	static double damageAvoidanceChance(ItemStack stack) {
+		// Use the same tag selection as EnchantmentHelper, including non-vanilla books.
+		NBTTagList tags = stack.getItem() == Items.enchanted_book
+				? Items.enchanted_book.func_92110_g(stack) : stack.getEnchantmentTagList();
+		int numEnchants = 0;
+		int numLevelTotal = 0;
+		if (tags != null && tags.tagCount() > 0) {
+			Int2IntOpenHashMap levels = new Int2IntOpenHashMap(tags.tagCount());
+			for (int i = 0; i < tags.tagCount(); i++) {
+				int id = tags.getCompoundTagAt(i).getShort("id");
+				int level = tags.getCompoundTagAt(i).getShort("lvl");
+				// Vanilla's map keeps the last level for a duplicate ID.
+				numLevelTotal += level - levels.put(id, level);
+			}
+			numEnchants = levels.size();
+		}
+		// Preserve the original integer division and probability, not a new balance rule.
+		double chance = -1 / Math.pow(numLevelTotal / 10 + 1, 2) + 1;
+		return numEnchants / 10 + chance * (1 - numEnchants / 10);
 	}
 	
 	public static boolean onBlockDestroyed(World world, Block block, int x, int y, int z,

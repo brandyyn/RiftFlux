@@ -79,43 +79,17 @@ implements IGrowable {
     }
 
     protected final void checkFlowerChange(World par1World, int par2, int par3, int par4) {
-        if (!this.canBlockStay(par1World, par2, par3, par4) || par1World.getBlock(par2, par3 - 1, par4) != EnumBlock.fungal.block) {
+        // canBlockStay already requires fungal ground for natural mushrooms; the extra ground test here uprooted
+        // player-placed ones that AllowPlantsOnAnyBlock had just accepted.
+        if (!this.canBlockStay(par1World, par2, par3, par4)) {
             this.dropBlockAsItem(par1World, par2, par3, par4, par1World.getBlockMetadata(par2, par3, par4), 0);
             par1World.setBlockToAir(par2, par3, par4);
         }
     }
 
+    /** Shared mushroom spread (chance scale, density limit, natural dim-light rule); 1-in-X roll from PhosphorescentMushroomSpreadChance. */
     public void updateTick(World par1World, int par2, int par3, int par4, Random par5Random) {
-        if (par1World.canBlockSeeTheSky(par2, par3, par4)) {
-            return;
-        }
-        if (par5Random.nextInt(100) == 0) {
-            int byte0 = 4;
-            int i = 5;
-            for (int j = par2 - byte0; j <= par2 + byte0; ++j) {
-                for (int l = par4 - byte0; l <= par4 + byte0; ++l) {
-                    for (int j1 = par3 - 1; j1 <= par3 + 1; ++j1) {
-                        if (par1World.getBlock(j, j1, l) != this || --i > 0) continue;
-                        return;
-                    }
-                }
-                int k = par2 + par5Random.nextInt(3) - 1;
-                int i1 = par3 + par5Random.nextInt(2) - par5Random.nextInt(2);
-                int k1 = par4 + par5Random.nextInt(3) - 1;
-                for (int l1 = 0; l1 < 4; ++l1) {
-                    if (par1World.isAirBlock(k, i1, k1) && this.canBlockStay(par1World, k, i1, k1)) {
-                        par2 = k;
-                        par3 = i1;
-                        par4 = k1;
-                    }
-                    k = par2 + par5Random.nextInt(3) - 1;
-                    i1 = par3 + par5Random.nextInt(2) - par5Random.nextInt(2);
-                    k1 = par4 + par5Random.nextInt(3) - 1;
-                }
-                if (!par1World.isAirBlock(k, i1, k1) || !this.canBlockStay(par1World, k, i1, k1) || par5Random.nextInt(5) != 0) continue;
-                par1World.setBlock(k, i1, k1, (Block)this);
-            }
-        }
+        com.voidsrift.riftflux.plants.MushroomSpread.tick(this, par1World, par2, par3, par4, par5Random, ModConfig.phosMushroomSpreadChance, true);
     }
 
     public boolean canPlaceBlockAt(World world, int x, int y, int z) {
@@ -141,7 +115,8 @@ implements IGrowable {
             return false;
         }
         Block block = world.getBlock(x, y - 1, z);
-        return !world.canBlockSeeTheSky(x, y, z)
+        // Same dim-light rule as vanilla mushrooms (light below 13), unless MushroomsIgnoreLight applies.
+        return (com.voidsrift.riftflux.plants.MushroomSpread.ignoreLight() || world.getFullBlockLightValue(x, y, z) < 13)
                 && block == EnumBlock.fungal.block
                 && block.canSustainPlant((IBlockAccess)world, x, y - 1, z, ForgeDirection.UP, (IPlantable)this);
     }

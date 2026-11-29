@@ -13,7 +13,9 @@ import net.nmccoy.legendgear.item.MagicRing;
 import net.nmccoy.legendgear.legacy.entities.EntityGrindStar;
 
 public class DashRingClientHandler {
-    private static final String DASH_CLIENT_WAS_GROUNDED_KEY = "riftfluxDashClientWasGrounded";
+    // The client only drives its own player, so per-tick edge state lives in static fields, not NBT.
+    private static boolean wasGroundedLastTick;
+    private static boolean jumpPressedLastTick;
     private static boolean bootstrapped;
 
     public static void bootstrap() {
@@ -38,20 +40,20 @@ public class DashRingClientHandler {
         EntityPlayer player = mc.thePlayer;
         boolean jumpPressed = mc.currentScreen == null && mc.gameSettings.keyBindJump.getIsKeyPressed();
         boolean physicallyGrounded = player.onGround || player.isOnLadder() || player.isInWater();
-        boolean wasGrounded = player.getEntityData().getBoolean(DASH_CLIENT_WAS_GROUNDED_KEY);
+        boolean wasGrounded = wasGroundedLastTick;
 
         if (physicallyGrounded) {
             MagicRing.setDashAirJumps(player, 0);
         }
 
         if (!MagicRing.PlayerWears(player, MagicRing.RingType.SPEED_RING)) {
-            MagicRing.setDashJumpPressed(player, jumpPressed);
-            player.getEntityData().setBoolean(DASH_CLIENT_WAS_GROUNDED_KEY, physicallyGrounded);
+            jumpPressedLastTick = jumpPressed;
+            wasGroundedLastTick = physicallyGrounded;
             return;
         }
 
         boolean requiresSprinting = LegendGear2.CONFIG_DASH_RING_AIR_JUMPS_REQUIRE_SPRINTING;
-        boolean jumpStarted = jumpPressed && !MagicRing.wasDashJumpPressed(player);
+        boolean jumpStarted = jumpPressed && !jumpPressedLastTick;
 
         if (!physicallyGrounded
                 && !wasGrounded
@@ -77,7 +79,7 @@ public class DashRingClientHandler {
             }
         }
 
-        MagicRing.setDashJumpPressed(player, jumpPressed);
-        player.getEntityData().setBoolean(DASH_CLIENT_WAS_GROUNDED_KEY, physicallyGrounded);
+        jumpPressedLastTick = jumpPressed;
+        wasGroundedLastTick = physicallyGrounded;
     }
 }

@@ -52,7 +52,6 @@ import net.minecraft.util.ResourceLocation;
 import org.lwjgl.input.Keyboard;
 import org.lwjgl.opengl.GL11;
 import zairus.worldexplorer.core.WorldExplorer;
-import zairus.worldexplorer.core.block.WorldExplorerBlocks;
 import zairus.worldexplorer.core.helpers.RenderHelper;
 import zairus.worldexplorer.core.items.WorldExplorerItems;
 import zairus.worldexplorer.core.journal.IJournalSection;
@@ -142,7 +141,7 @@ extends GuiScreen {
         this.buttonList.add(this.buttonHome);
         ArrayList<ItemStack> tabIcons = new ArrayList<ItemStack>();
         tabIcons.add(new ItemStack((Item)WorldExplorerItems.journal));
-        tabIcons.add(new ItemStack(WorldExplorerBlocks.studydesk));
+        tabIcons.add(new ItemStack(Blocks.crafting_table));
         tabIcons.add(new ItemStack((Block)Blocks.red_flower));
         tabIcons.add(new ItemStack((Item)Items.map));
         for (int i = 0; i < tabIcons.size(); ++i) {

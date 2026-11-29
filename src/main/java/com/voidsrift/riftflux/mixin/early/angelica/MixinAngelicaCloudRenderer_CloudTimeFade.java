@@ -4,11 +4,8 @@ import com.voidsrift.riftflux.client.photomode.IsometricPhotoModeController;
 import com.voidsrift.riftflux.client.PostProcessRenderer;
 import com.voidsrift.riftflux.client.sky.CloudTimeFadeHelper;
 import net.minecraft.client.Minecraft;
+import net.minecraftforge.client.IRenderHandler;
 import org.embeddedt.embeddium.impl.gl.shader.GlProgram;
-import org.embeddedt.embeddium.impl.gl.shader.GlShader;
-import org.embeddedt.embeddium.impl.gl.shader.ShaderConstants;
-import org.embeddedt.embeddium.impl.gl.shader.ShaderType;
-import org.embeddedt.embeddium.impl.render.shader.ShaderLoader;
 import org.lwjgl.opengl.GL20;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Pseudo;
@@ -23,10 +20,13 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public abstract class MixinAngelicaCloudRenderer_CloudTimeFade {
 
     @Unique
-    private int riftflux$cloudOpacityProgramHandle = -1;
+    private GlProgram<?> riftflux$cloudOpacityProgram;
 
     @Unique
     private int riftflux$cloudOpacityUniformLocation = -1;
+
+    @Unique
+    private PostProcessRenderer.CloudStarUniforms riftflux$starUniforms;
 
     @Inject(method = "render(IF)Z", at = @At("HEAD"), cancellable = true)
     private void riftflux$skipHiddenClouds(
@@ -47,30 +47,12 @@ public abstract class MixinAngelicaCloudRenderer_CloudTimeFade {
     }
 
     @Redirect(
-            method = "initProgram()V",
-            at = @At(
-                    value = "INVOKE",
-                    target = "Lorg/embeddedt/embeddium/impl/render/shader/ShaderLoader;loadShader(Lorg/embeddedt/embeddium/impl/gl/shader/ShaderType;Ljava/lang/String;Lorg/embeddedt/embeddium/impl/gl/shader/ShaderConstants;)Lorg/embeddedt/embeddium/impl/gl/shader/GlShader;"
-            )
-    )
-    private GlShader riftflux$loadCloudFadeShader(
-            ShaderType type,
-            String name,
-            ShaderConstants constants
-    ) {
-        return ShaderLoader.loadShader(
-                type,
-                type == ShaderType.FRAGMENT ? "riftflux:cloud_fade.frag" : name,
-                constants
-        );
-    }
-
-    @Redirect(
             method = "render(IF)Z",
             at = @At(
                     value = "INVOKE",
                     target = "Lorg/embeddedt/embeddium/impl/gl/shader/GlProgram;bind()V"
-            )
+            ),
+            require = 0
     )
     private void riftflux$bindCloudOpacity(
             GlProgram<?> program,
@@ -80,20 +62,36 @@ public abstract class MixinAngelicaCloudRenderer_CloudTimeFade {
         program.bind();
         Minecraft mc = Minecraft.getMinecraft();
         float opacity = mc == null ? 1.0F : CloudTimeFadeHelper.getOpacity(mc.theWorld, partialTicks);
-        if (this.riftflux$cloudOpacityProgramHandle != program.handle()) {
-            this.riftflux$cloudOpacityProgramHandle = program.handle();
+        if (this.riftflux$cloudOpacityProgram != program) {
+            this.riftflux$cloudOpacityProgram = program;
             this.riftflux$cloudOpacityUniformLocation =
-                    GL20.glGetUniformLocation(this.riftflux$cloudOpacityProgramHandle, "u_Opacity");
+                    GL20.glGetUniformLocation(program.handle(), "u_Opacity");
+            this.riftflux$starUniforms = new PostProcessRenderer.CloudStarUniforms(program.handle());
         }
         if (this.riftflux$cloudOpacityUniformLocation >= 0) {
             GL20.glUniform1f(this.riftflux$cloudOpacityUniformLocation, opacity);
         }
-        PostProcessRenderer.beginCloudStarBrightness(program.handle(), partialTicks);
+        PostProcessRenderer.beginCloudStarBrightness(this.riftflux$starUniforms, partialTicks);
     }
 
     @Inject(method = "render(IF)Z", at = @At("RETURN"))
     private void riftflux$restoreStarBackgroundTextures(int cloudTicks, float partialTicks,
             CallbackInfoReturnable<Boolean> cir) {
+        PostProcessRenderer.finishCloudStarBrightness();
+    }
+
+    // New Angelica callers can use this overload directly, bypassing render(IF)Z.
+    @Inject(method = "render(IFLnet/minecraftforge/client/IRenderHandler;)Z", at = @At("HEAD"),
+            cancellable = true, require = 0)
+    private void riftflux$skipHiddenCloudLayers(int cloudTicks, float partialTicks,
+            IRenderHandler renderer, CallbackInfoReturnable<Boolean> cir) {
+        riftflux$skipHiddenClouds(cloudTicks, partialTicks, cir);
+    }
+
+    // Keep the original background bound across layers; capture their combined depth once.
+    @Inject(method = "render(IFLnet/minecraftforge/client/IRenderHandler;)Z", at = @At("RETURN"), require = 0)
+    private void riftflux$finishCloudLayers(int cloudTicks, float partialTicks,
+            IRenderHandler renderer, CallbackInfoReturnable<Boolean> cir) {
         PostProcessRenderer.finishCloudStarBrightness();
     }
 

@@ -2,6 +2,8 @@ package com.voidsrift.riftflux.mixin.early;
 
 import com.voidsrift.riftflux.client.photomode.IsometricPhotoModeController;
 import com.voidsrift.riftflux.client.photomode.PhotoModeBlockRenderContext;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import net.minecraft.block.Block;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.RenderBlocks;
@@ -65,7 +67,7 @@ public abstract class MixinRenderBlocks_PhotoModeAllFacesBrightness {
         return this.riftflux$shouldRenderPhotoModeEdgeSide(block, access, x, y, z, side);
     }
 
-    @Redirect(
+    @WrapOperation(
             method = "renderStandardBlockWithAmbientOcclusion",
             at = @At(
                     value = "INVOKE",
@@ -78,12 +80,13 @@ public abstract class MixinRenderBlocks_PhotoModeAllFacesBrightness {
             IBlockAccess access,
             int x,
             int y,
-            int z
+            int z,
+            Operation<Integer> original
     ) {
-        return this.riftflux$getPhotoModeEdgeBrightness(block, access, x, y, z);
+        return this.riftflux$getPhotoModeEdgeBrightness(block, access, x, y, z, original);
     }
 
-    @Redirect(
+    @WrapOperation(
             method = "renderStandardBlockWithColorMultiplier",
             at = @At(
                     value = "INVOKE",
@@ -96,9 +99,10 @@ public abstract class MixinRenderBlocks_PhotoModeAllFacesBrightness {
             IBlockAccess access,
             int x,
             int y,
-            int z
+            int z,
+            Operation<Integer> original
     ) {
-        return this.riftflux$getPhotoModeEdgeBrightness(block, access, x, y, z);
+        return this.riftflux$getPhotoModeEdgeBrightness(block, access, x, y, z, original);
     }
 
     @Unique
@@ -121,7 +125,8 @@ public abstract class MixinRenderBlocks_PhotoModeAllFacesBrightness {
             IBlockAccess access,
             int x,
             int y,
-            int z
+            int z,
+            Operation<Integer> original
     ) {
         if (PhotoModeBlockRenderContext.shouldUseSourceBrightness(x, y, z)) {
             int sourceBrightness = block.getMixedBrightnessForBlock(
@@ -133,7 +138,9 @@ public abstract class MixinRenderBlocks_PhotoModeAllFacesBrightness {
             return this.riftflux$hasSkyLight() ? 0x00F00000 | sourceBrightness & 0x000000F0 : sourceBrightness;
         }
 
-        return block.getMixedBrightnessForBlock(access, x, y, z);
+        // Preserve Angelica's discarded-brightness optimization outside the photo boundary.
+        // A second Redirect competes for the same call and can silently remove either implementation.
+        return original.call(block, access, x, y, z);
     }
 
     @Unique

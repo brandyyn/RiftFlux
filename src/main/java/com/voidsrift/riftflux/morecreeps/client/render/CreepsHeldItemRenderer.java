@@ -4,7 +4,11 @@ import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import net.minecraft.block.Block;
 import net.minecraft.client.model.ModelRenderer;
+import com.voidsrift.riftflux.morecreeps.item.CreepsItems;
+import net.minecraft.client.renderer.ItemRenderer;
 import net.minecraft.client.renderer.RenderBlocks;
+import net.minecraft.client.renderer.Tessellator;
+import net.minecraft.util.IIcon;
 import net.minecraft.client.renderer.entity.RenderManager;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.init.Items;
@@ -87,6 +91,44 @@ public final class CreepsHeldItemRenderer {
             renderManager.itemRenderer.renderItem(entity, stack, pass);
         }
 
+        GL11.glPopMatrix();
+    }
+
+    /** Items a dog carries in its mouth instead of a hand (the fetched frisbee). */
+    public static boolean isMouthItem(ItemStack stack) {
+        return stack != null && stack.getItem() == CreepsItems.frisbee;
+    }
+
+    /**
+     * Draws a carried mouth item lying flat between the jaws, gripped by its back edge, like newer foxes hold items.
+     * Call from {@code renderEquippedItems}, where the matrix is the model's own (scaling included).
+     *
+     * @param head    the model part the jaws belong to; its pose (look, tilt, shake) carries the item
+     * @param mouthX  jaw position in the head part's model units (1/16 block)
+     * @param mouthY  see {@code mouthX}
+     * @param mouthZ  see {@code mouthX}; the item extends forward (towards -z) from here
+     * @param size    item width in blocks
+     */
+    public static void renderInMouth(RenderManager renderManager, EntityLivingBase entity, ModelRenderer head,
+                                     float mouthX, float mouthY, float mouthZ, float size) {
+        ItemStack stack = entity.getHeldItem();
+        if (!isMouthItem(stack)) {
+            return;
+        }
+        IIcon icon = stack.getIconIndex();
+        if (icon == null) {
+            return;
+        }
+        renderManager.renderEngine.bindTexture(renderManager.renderEngine.getResourceLocation(stack.getItemSpriteNumber()));
+        GL11.glPushMatrix();
+        head.postRender(0.0625F);
+        GL11.glTranslatef(mouthX * 0.0625F, mouthY * 0.0625F, mouthZ * 0.0625F - size * 0.4F);
+        GL11.glRotatef(90.0F, 1.0F, 0.0F, 0.0F);
+        GL11.glScalef(size, size, size);
+        GL11.glTranslatef(-0.5F, -0.5F, 0.03125F);
+        GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
+        ItemRenderer.renderItemIn2D(Tessellator.instance, icon.getMaxU(), icon.getMinV(), icon.getMinU(), icon.getMaxV(),
+                icon.getIconWidth(), icon.getIconHeight(), 0.0625F);
         GL11.glPopMatrix();
     }
 

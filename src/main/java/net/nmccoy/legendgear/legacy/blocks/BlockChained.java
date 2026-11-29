@@ -2,13 +2,11 @@ package net.nmccoy.legendgear.legacy.blocks;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
-import java.util.ArrayDeque;
-import java.util.ArrayList;
-import java.util.HashSet;
+import com.gtnewhorizon.gtnhlib.datastructs.space.HashSet3D;
+import it.unimi.dsi.fastutil.ints.IntArrayFIFOQueue;
+import it.unimi.dsi.fastutil.ints.IntArrayList;
 import java.util.List;
-import java.util.Queue;
 import java.util.Random;
-import java.util.Set;
 import net.minecraft.block.Block;
 import net.minecraft.block.material.Material;
 import net.minecraft.client.renderer.texture.IIconRegister;
@@ -99,35 +97,41 @@ public class BlockChained extends Block {
         subItems.add(new ItemStack(this, 1, 4));
     }
 
+
+    // Flood fills over connected chain blocks. Positions are packed into GTNHLib's HashSet3D (a FastUtil
+    // LongOpenHashSet) and queued as three ints in a FastUtil FIFO queue, so a fill allocates nothing per
+    // block (previously an "x:y:z" String and an int[] for every visited position). A position is marked
+    // visited when first queued, so each one is queued and examined at most once.
+
     private void unlockConnectedLocks(World world, int x, int y, int z, int lockMeta) {
-        Queue<int[]> queue = new ArrayDeque<int[]>();
-        Set<String> visited = new HashSet<String>();
-        List<int[]> unlockedLocks = new ArrayList<int[]>();
-        queue.add(new int[]{x, y, z});
+        IntArrayFIFOQueue queue = new IntArrayFIFOQueue();
+        HashSet3D visited = new HashSet3D();
+        IntArrayList unlockedLocks = new IntArrayList();
+        enqueue(queue, visited, x, y, z);
 
         while (!queue.isEmpty()) {
-            int[] pos = queue.remove();
-            String key = pos[0] + ":" + pos[1] + ":" + pos[2];
-            if (!visited.add(key)) {
-                continue;
-            }
-            if (world.getBlock(pos[0], pos[1], pos[2]) != this || world.getBlockMetadata(pos[0], pos[1], pos[2]) != lockMeta) {
+            int px = queue.dequeueInt();
+            int py = queue.dequeueInt();
+            int pz = queue.dequeueInt();
+            if (world.getBlock(px, py, pz) != this || world.getBlockMetadata(px, py, pz) != lockMeta) {
                 continue;
             }
 
-            this.animateUnlockedChainBlock(world, pos[0], pos[1], pos[2]);
-            unlockedLocks.add(pos);
-            queue.add(new int[]{pos[0] + 1, pos[1], pos[2]});
-            queue.add(new int[]{pos[0] - 1, pos[1], pos[2]});
-            queue.add(new int[]{pos[0], pos[1] + 1, pos[2]});
-            queue.add(new int[]{pos[0], pos[1] - 1, pos[2]});
-            queue.add(new int[]{pos[0], pos[1], pos[2] + 1});
-            queue.add(new int[]{pos[0], pos[1], pos[2] - 1});
+            this.animateUnlockedChainBlock(world, px, py, pz);
+            unlockedLocks.add(px);
+            unlockedLocks.add(py);
+            unlockedLocks.add(pz);
+            enqueue(queue, visited, px + 1, py, pz);
+            enqueue(queue, visited, px - 1, py, pz);
+            enqueue(queue, visited, px, py + 1, pz);
+            enqueue(queue, visited, px, py - 1, pz);
+            enqueue(queue, visited, px, py, pz + 1);
+            enqueue(queue, visited, px, py, pz - 1);
         }
 
-        for (int i = 0; i < unlockedLocks.size(); i++) {
-            int[] pos = unlockedLocks.get(i);
-            this.removeUnlockedChainComponent(world, pos[0], pos[1], pos[2]);
+        for (int i = 0; i < unlockedLocks.size(); i += 3) {
+            this.removeUnlockedChainComponent(world,
+                    unlockedLocks.getInt(i), unlockedLocks.getInt(i + 1), unlockedLocks.getInt(i + 2));
         }
     }
 
@@ -136,40 +140,35 @@ public class BlockChained extends Block {
             return;
         }
 
-        Queue<int[]> queue = new ArrayDeque<int[]>();
-        Set<String> visited = new HashSet<String>();
-        List<int[]> component = new ArrayList<int[]>();
-        boolean touchesLockedBlock = false;
-        queue.add(new int[]{x, y, z});
+        IntArrayFIFOQueue queue = new IntArrayFIFOQueue();
+        HashSet3D visited = new HashSet3D();
+        IntArrayList component = new IntArrayList();
+        enqueue(queue, visited, x, y, z);
 
         while (!queue.isEmpty()) {
-            int[] pos = queue.remove();
-            String key = pos[0] + ":" + pos[1] + ":" + pos[2];
-            if (!visited.add(key)) {
+            int px = queue.dequeueInt();
+            int py = queue.dequeueInt();
+            int pz = queue.dequeueInt();
+            if (world.getBlock(px, py, pz) != this) {
                 continue;
             }
-            if (world.getBlock(pos[0], pos[1], pos[2]) != this) {
-                continue;
-            }
-
-            int meta = world.getBlockMetadata(pos[0], pos[1], pos[2]);
-            if (meta > 1) {
-                touchesLockedBlock = true;
-                continue;
+            if (world.getBlockMetadata(px, py, pz) > 1) {
+                // Touches a locked block: this component stays.
+                return;
             }
 
-            component.add(pos);
-            this.addAdjacentChainPositions(world, queue, pos[0], pos[1], pos[2]);
+            component.add(px);
+            component.add(py);
+            component.add(pz);
+            this.enqueueAdjacentChains(world, queue, visited, px, py, pz);
         }
 
-        if (touchesLockedBlock) {
-            return;
-        }
-
-        for (int i = 0; i < component.size(); i++) {
-            int[] pos = component.get(i);
-            if (world.getBlock(pos[0], pos[1], pos[2]) == this && world.getBlockMetadata(pos[0], pos[1], pos[2]) <= 1) {
-                this.animateUnlockedChainBlock(world, pos[0], pos[1], pos[2]);
+        for (int i = 0; i < component.size(); i += 3) {
+            int px = component.getInt(i);
+            int py = component.getInt(i + 1);
+            int pz = component.getInt(i + 2);
+            if (world.getBlock(px, py, pz) == this && world.getBlockMetadata(px, py, pz) <= 1) {
+                this.animateUnlockedChainBlock(world, px, py, pz);
             }
         }
     }
@@ -185,63 +184,72 @@ public class BlockChained extends Block {
         world.scheduleBlockUpdate(x, y, z, this, this.tickRate(world));
     }
 
-    private void addAdjacentChainPositions(World world, Queue<int[]> queue, int x, int y, int z) {
-        this.addAdjacentChainPosition(world, queue, x + 1, y, z);
-        this.addAdjacentChainPosition(world, queue, x - 1, y, z);
-        this.addAdjacentChainPosition(world, queue, x, y + 1, z);
-        this.addAdjacentChainPosition(world, queue, x, y - 1, z);
-        this.addAdjacentChainPosition(world, queue, x, y, z + 1);
-        this.addAdjacentChainPosition(world, queue, x, y, z - 1);
+    private static void enqueue(IntArrayFIFOQueue queue, HashSet3D visited, int x, int y, int z) {
+        if (visited.add(x, y, z)) {
+            queue.enqueue(x);
+            queue.enqueue(y);
+            queue.enqueue(z);
+        }
     }
 
-    private void addAdjacentChainPosition(World world, Queue<int[]> queue, int x, int y, int z) {
-        if (world.getBlock(x, y, z) == this) {
-            queue.add(new int[]{x, y, z});
+    /** Queues only neighbours that are chain blocks, as before. */
+    private void enqueueAdjacentChains(World world, IntArrayFIFOQueue queue, HashSet3D visited, int x, int y, int z) {
+        this.enqueueIfChain(world, queue, visited, x + 1, y, z);
+        this.enqueueIfChain(world, queue, visited, x - 1, y, z);
+        this.enqueueIfChain(world, queue, visited, x, y + 1, z);
+        this.enqueueIfChain(world, queue, visited, x, y - 1, z);
+        this.enqueueIfChain(world, queue, visited, x, y, z + 1);
+        this.enqueueIfChain(world, queue, visited, x, y, z - 1);
+    }
+
+    private void enqueueIfChain(World world, IntArrayFIFOQueue queue, HashSet3D visited, int x, int y, int z) {
+        if (!visited.contains(x, y, z) && world.getBlock(x, y, z) == this) {
+            enqueue(queue, visited, x, y, z);
         }
     }
 
     private boolean unlockedComponentTouchesLockedBlock(World world, int x, int y, int z) {
-        Queue<int[]> queue = new ArrayDeque<int[]>();
-        Set<String> visited = new HashSet<String>();
-        queue.add(new int[]{x, y, z});
+        IntArrayFIFOQueue queue = new IntArrayFIFOQueue();
+        HashSet3D visited = new HashSet3D();
+        enqueue(queue, visited, x, y, z);
 
         while (!queue.isEmpty()) {
-            int[] pos = queue.remove();
-            String key = pos[0] + ":" + pos[1] + ":" + pos[2];
-            if (!visited.add(key) || world.getBlock(pos[0], pos[1], pos[2]) != this) {
+            int px = queue.dequeueInt();
+            int py = queue.dequeueInt();
+            int pz = queue.dequeueInt();
+            if (world.getBlock(px, py, pz) != this) {
                 continue;
             }
-
-            int meta = world.getBlockMetadata(pos[0], pos[1], pos[2]);
-            if (meta > 1) {
+            if (world.getBlockMetadata(px, py, pz) > 1) {
                 return true;
             }
-            this.addAdjacentChainPositions(world, queue, pos[0], pos[1], pos[2]);
+            this.enqueueAdjacentChains(world, queue, visited, px, py, pz);
         }
         return false;
     }
 
     private void convertUnlockedComponentToChain(World world, int x, int y, int z) {
-        Queue<int[]> queue = new ArrayDeque<int[]>();
-        Set<String> visited = new HashSet<String>();
-        queue.add(new int[]{x, y, z});
+        IntArrayFIFOQueue queue = new IntArrayFIFOQueue();
+        HashSet3D visited = new HashSet3D();
+        enqueue(queue, visited, x, y, z);
 
         while (!queue.isEmpty()) {
-            int[] pos = queue.remove();
-            String key = pos[0] + ":" + pos[1] + ":" + pos[2];
-            if (!visited.add(key) || world.getBlock(pos[0], pos[1], pos[2]) != this) {
+            int px = queue.dequeueInt();
+            int py = queue.dequeueInt();
+            int pz = queue.dequeueInt();
+            if (world.getBlock(px, py, pz) != this) {
                 continue;
             }
 
-            int meta = world.getBlockMetadata(pos[0], pos[1], pos[2]);
+            int meta = world.getBlockMetadata(px, py, pz);
             if (meta > 1) {
                 continue;
             }
             if (meta == 1) {
-                world.setBlockMetadataWithNotify(pos[0], pos[1], pos[2], 0, 3);
-                world.markBlockForUpdate(pos[0], pos[1], pos[2]);
+                world.setBlockMetadataWithNotify(px, py, pz, 0, 3);
+                world.markBlockForUpdate(px, py, pz);
             }
-            this.addAdjacentChainPositions(world, queue, pos[0], pos[1], pos[2]);
+            this.enqueueAdjacentChains(world, queue, visited, px, py, pz);
         }
     }
 }

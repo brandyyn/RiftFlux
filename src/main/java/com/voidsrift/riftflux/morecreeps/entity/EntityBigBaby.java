@@ -6,7 +6,6 @@ import com.voidsrift.riftflux.morecreeps.sound.CreepsSounds;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.EnumCreatureType;
-import net.minecraft.entity.ai.EntityAIBreakDoor;
 import net.minecraft.entity.ai.EntityAIHurtByTarget;
 import net.minecraft.entity.ai.EntityAILookIdle;
 import net.minecraft.entity.ai.EntityAIMoveTowardsRestriction;
@@ -74,7 +73,6 @@ public class EntityBigBaby extends EntityCreepBase implements IMob, IEntityCanCh
         getNavigator().setEnterDoors(true);
 
         tasks.addTask(1, new EntityAISwimming(this));
-        tasks.addTask(2, new EntityAIBreakDoor(this));
         // 1.2.5 reach: size * 0.7 + 1 blocks.
         tasks.addTask(3, new EntityCreepAIAttackMelee(this, 1.0D, 4.0D, true) {
             @Override

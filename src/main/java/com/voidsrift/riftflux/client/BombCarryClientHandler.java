@@ -10,7 +10,6 @@ import cpw.mods.fml.common.gameevent.TickEvent;
 import net.minecraft.client.Minecraft;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLivingBase;
-import net.minecraft.entity.item.EntityTNTPrimed;
 import net.nmccoy.legendgear.legacy.entities.EntityBomb;
 import org.lwjgl.input.Mouse;
 
@@ -53,9 +52,8 @@ public class BombCarryClientHandler {
         if (entity instanceof EntityBomb) {
             return true;
         }
-        if (entity instanceof EntityTNTPrimed) {
-            return ModConfig.enablePrimedTntPickupAndThrow
-                    && PrimedTntCarry.isCarried((EntityTNTPrimed) entity);
+        if (ModConfig.enablePrimedTntPickupAndThrow && PrimedTntCarry.isCarried(entity)) {
+            return true;
         }
         // An empty-hand right-click at the air sends no packet in 1.7.10, so this request is the only way a carried
         // pet gets thrown. Ownership and knockdown data are not reliably complete on the client, so only the local

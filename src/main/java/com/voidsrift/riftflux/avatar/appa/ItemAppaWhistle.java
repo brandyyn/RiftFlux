@@ -63,11 +63,11 @@ public final class ItemAppaWhistle extends ItemPetOcarina {
         if (getLinkedPetUuid(stack) != null) {
             tooltip.add(EnumChatFormatting.AQUA + getLinkedPetName(stack));
         }
-        tooltip.add(EnumChatFormatting.GRAY + "Crouch right-click Appa to bond");
+        tooltip.add(net.minecraft.util.StatCollector.translateToLocalFormatted("text.riftflux.scrouch_right_click_appa_to_bond", EnumChatFormatting.GRAY));
         if (getLinkedPetUuid(stack) != null) {
-            tooltip.add(EnumChatFormatting.GRAY + "Hold right-click: call Appa");
-            tooltip.add(EnumChatFormatting.GRAY + "Crouch and hold right-click Appa: send home");
-            tooltip.add(EnumChatFormatting.GRAY + "Sneak-right-click block twice: set home");
+            tooltip.add(net.minecraft.util.StatCollector.translateToLocalFormatted("text.riftflux.shold_right_click_call_appa", EnumChatFormatting.GRAY));
+            tooltip.add(net.minecraft.util.StatCollector.translateToLocalFormatted("text.riftflux.scrouch_and_hold_right_click_appa_send_home", EnumChatFormatting.GRAY));
+            tooltip.add(net.minecraft.util.StatCollector.translateToLocalFormatted("text.riftflux.ssneak_right_click_block_twice_set_home", EnumChatFormatting.GRAY));
         }
     }
 
@@ -77,7 +77,7 @@ public final class ItemAppaWhistle extends ItemPetOcarina {
     }
 
     @Override
-    protected String getBondItemName() {
-        return "Appa Whistle";
+    protected String getBondItemNameKey() {
+        return "text.riftflux.bond_item.appa_whistle";
     }
 }

@@ -8,25 +8,37 @@ import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.init.Blocks;
 import net.minecraft.world.World;
+import com.voidsrift.riftflux.vortex.lib.helper.GlintRuneColors;
 import net.nmccoy.legendgear.legacy.LegendGear;
 import net.nmccoy.legendgear.legacy.entities.EntityGrindStar;
 
 public class BlockGrindNode extends BlockTorch {
+    /** Glint Rune metadata of this rail variant, or -1 for the uncoloured rail. Each colour is its own block. */
+    public final int glint;
+    private final int glintRgb;
+
     public BlockGrindNode(int par1) {
+        this(par1, -1);
+    }
+
+    public BlockGrindNode(int par1, int glint) {
         super();
-        this.setBlockName("starRail");
+        this.glint = glint;
+        this.glintRgb = GlintRuneColors.getRgb(glint);
+        this.setBlockName(glint < 0 ? "starRail" : "glint_star_rail_" + glint);
         this.setCreativeTab(LegendGear.creativeTab);
         this.setLightLevel(1.0f);
     }
 
     @Override
     public void registerBlockIcons(IIconRegister register) {
-        this.blockIcon = register.registerIcon("legendgear:blockStarbeamRail");
+        this.blockIcon = register.registerIcon(this.glint < 0 ? "legendgear:blockStarbeamRail" : "riftflux:glint_star_rail_" + this.glint);
     }
 
     @Override
     public void randomDisplayTick(World world, int x, int y, int z, Random random) {
         int meta = world.getBlockMetadata(x, y, z) & 7;
+        int rgb = this.glintRgb;
         double centerX = x + 0.5F;
         double centerY = y + 0.7F;
         double centerZ = z + 0.5F;
@@ -38,15 +50,15 @@ public class BlockGrindNode extends BlockTorch {
         double oz = random.nextGaussian() * 0.08D;
 
         if (meta == 1) {
-            LegendGear.proxy.addSparkleParticle(world, centerX - sideOffset + ox, centerY + offset + oy, centerZ + oz, 0.0D, 0.0D, 0.0D, 0.5f);
+            LegendGear.proxy.addSparkleParticle(world, centerX - sideOffset + ox, centerY + offset + oy, centerZ + oz, 0.0D, 0.0D, 0.0D, 0.5f, rgb);
         } else if (meta == 2) {
-            LegendGear.proxy.addSparkleParticle(world, centerX + sideOffset + ox, centerY + offset + oy, centerZ + oz, 0.0D, 0.0D, 0.0D, 0.5f);
+            LegendGear.proxy.addSparkleParticle(world, centerX + sideOffset + ox, centerY + offset + oy, centerZ + oz, 0.0D, 0.0D, 0.0D, 0.5f, rgb);
         } else if (meta == 3) {
-            LegendGear.proxy.addSparkleParticle(world, centerX + ox, centerY + offset + oy, centerZ - sideOffset + oz, 0.0D, 0.0D, 0.0D, 0.5f);
+            LegendGear.proxy.addSparkleParticle(world, centerX + ox, centerY + offset + oy, centerZ - sideOffset + oz, 0.0D, 0.0D, 0.0D, 0.5f, rgb);
         } else if (meta == 4) {
-            LegendGear.proxy.addSparkleParticle(world, centerX + ox, centerY + offset + oy, centerZ + sideOffset + oz, 0.0D, 0.0D, 0.0D, 0.5f);
+            LegendGear.proxy.addSparkleParticle(world, centerX + ox, centerY + offset + oy, centerZ + sideOffset + oz, 0.0D, 0.0D, 0.0D, 0.5f, rgb);
         } else {
-            LegendGear.proxy.addSparkleParticle(world, centerX + ox, centerY + oy, centerZ + oz, 0.0D, 0.0D, 0.0D, 0.5f);
+            LegendGear.proxy.addSparkleParticle(world, centerX + ox, centerY + oy, centerZ + oz, 0.0D, 0.0D, 0.0D, 0.5f, rgb);
         }
     }
 

@@ -7,7 +7,6 @@ import net.minecraft.item.ItemStack;
 import net.minecraftforge.client.IItemRenderer.ItemRenderType;
 import com.voidsrift.riftflux.vortex.lib.helper.EnchantHelper;
 import org.lwjgl.opengl.GL11;
-import org.lwjgl.opengl.GL14;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -20,7 +19,6 @@ public abstract class MixinItemRenderer {
    private static boolean hasCustomGlint;
    private static int customGlint;
    private static float[] customColors = new float[3];
-   private static boolean doSubtract;
    private static boolean doNull;
 
    @Inject(
@@ -30,64 +28,12 @@ public abstract class MixinItemRenderer {
    )
    public void onRenderItem(EntityLivingBase p_78443_1_, ItemStack p_78443_2_, int p_78443_3_, ItemRenderType type, CallbackInfo ci) {
       hasCustomGlint = false;
-      doSubtract = false;
       doNull = false;
       if (p_78443_2_ != null && p_78443_2_.isItemEnchanted()) {
          hasCustomGlint = p_78443_2_.getTagCompound().hasKey("customGlint");
          if (hasCustomGlint) {
             customGlint = p_78443_2_.getTagCompound().getInteger("customGlint");
-            switch(customGlint) {
-            case 7:
-               customColors[0] = 0.36F;
-               customColors[1] = 0.36F;
-               customColors[2] = 0.36F;
-               doSubtract = true;
-               break;
-            case 8:
-               customColors[0] = 0.36F;
-               customColors[1] = 0.36F;
-               customColors[2] = 0.36F;
-               break;
-            case 9:
-            case 10:
-            case 14:
-            default:
-               if (customGlint >= 0 && customGlint <= 15) {
-                  customColors = EnchantHelper.generateColorsForGlint(ItemDye.field_150922_c[15 - customGlint]);
-               } else {
-                  customColors = EnchantHelper.generateColorsForGlint(customGlint);
-               }
-               break;
-            case 11:
-               customColors[0] = 0.72F;
-               customColors[1] = 0.39F;
-               customColors[2] = 0.02F;
-               doSubtract = true;
-               break;
-            case 12:
-               customColors[0] = 0.35F;
-               customColors[1] = 0.48F;
-               customColors[2] = 0.57F;
-               doSubtract = true;
-               break;
-            case 13:
-               customColors[0] = 0.54F;
-               customColors[1] = 0.22F;
-               customColors[2] = 0.57F;
-               doSubtract = true;
-               break;
-            case 15:
-               customColors[0] = 0.52F;
-               customColors[1] = 0.52F;
-               customColors[2] = 0.52F;
-               doSubtract = true;
-               break;
-            case 16:
-               customColors[0] = 0.0F;
-               customColors[1] = 0.0F;
-               customColors[2] = 0.0F;
-               doNull = true;
-            }
+            doNull = !EnchantHelper.fillGlintColor(customGlint, customColors);
          }
       }
 
@@ -110,15 +56,9 @@ public abstract class MixinItemRenderer {
       if (doNull) {
             // The base item was rendered before vanilla entered this glint pass.
       } else if (hasCustomGlint) {
-            if (doSubtract) {
-               GL14.glBlendEquation(32779);
-            }
 
             GL11.glColor4f(customColors[0], customColors[1], customColors[2], 1.0F);
             ItemRenderer.renderItemIn2D(p_78439_0_, p_78439_1_, p_78439_2_, p_78439_3_, p_78439_4_, p_78439_5_, p_78439_6_, p_78439_7_);
-            if (doSubtract) {
-               GL14.glBlendEquation(32774);
-            }
       } else {
          ItemRenderer.renderItemIn2D(p_78439_0_, p_78439_1_, p_78439_2_, p_78439_3_, p_78439_4_, p_78439_5_, p_78439_6_, p_78439_7_);
       }

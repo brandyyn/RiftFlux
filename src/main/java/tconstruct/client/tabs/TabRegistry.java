@@ -1,6 +1,5 @@
 package tconstruct.client.tabs;
 
-import java.lang.reflect.*;
 import java.util.*;
 
 import net.minecraft.client.Minecraft;
@@ -16,6 +15,8 @@ import cpw.mods.fml.relauncher.SideOnly;
 
 public class TabRegistry
 {
+    /** Mod presence is fixed after loading; read every GUI frame while potion effects are active. */
+    private static final boolean NEI_LOADED = com.voidsrift.riftflux.util.ModPresence.isLoaded("NotEnoughItems");
     private static ArrayList<AbstractTab> tabList = new ArrayList<AbstractTab>();
 
     public static void registerTab (AbstractTab tab)
@@ -83,31 +84,21 @@ public class TabRegistry
         }
     }
     
+    // Loaded only after the optional mod presence check.
+    private static final class NeiAccess {
+        static boolean needsPotionOffset() {
+            return codechicken.nei.NEIClientConfig.isHidden() || !codechicken.nei.NEIClientConfig.isEnabled();
+        }
+    }
+
     public static int getPotionOffset()
     {
         // If at least one potion is active...
         if (!mc.thePlayer.getActivePotionEffects().isEmpty())
         {
-            if (com.voidsrift.riftflux.util.ModPresence.isLoaded("NotEnoughItems"))
+            if (NEI_LOADED)
             {
-                try 
-                {
-                    // Check whether NEI is hidden and enabled
-                    Class<?> c = Class.forName("codechicken.nei.NEIClientConfig");
-                    Object hidden = c.getMethod("isHidden").invoke(null);
-                    Object enabled = c.getMethod("isEnabled").invoke(null);
-                    if (hidden != null && hidden instanceof Boolean && enabled != null && enabled instanceof Boolean)
-                    {
-                        if ((Boolean)hidden || !((Boolean)enabled))
-                        {
-                            // If NEI is disabled or hidden, offset the tabs by 60 
-                            return 60;
-                        }
-                    }
-                } 
-                catch (Exception e) 
-                {
-                }
+                return NeiAccess.needsPotionOffset() ? 60 : 0;
             }
             else
             {

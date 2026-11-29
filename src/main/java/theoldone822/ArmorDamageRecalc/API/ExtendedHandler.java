@@ -245,15 +245,7 @@ public class ExtendedHandler {
     }
 
     private static ItemStack[] getTravellersGearInventory(EntityPlayer player) {
-        try {
-            Class<?> apiClass = Class.forName("travellersgear.api.TravellersGearAPI");
-            Object out = apiClass.getMethod("getExtendedInventory", EntityPlayer.class).invoke(null, player);
-            if (out instanceof ItemStack[]) {
-                return (ItemStack[])out;
-            }
-        } catch (Throwable ignored) {
-        }
-        return null;
+        return com.voidsrift.riftflux.compat.TravellersGearInventoryApi.get(player);
     }
 
     public static float getExtendedItemArmorValue(ItemStack itemstack) {

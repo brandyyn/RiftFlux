@@ -15,7 +15,7 @@ public final class DualHotbarPickBlockHelper {
         if (player == null || player.inventory == null || player.inventory.mainInventory == null) {
             return 0;
         }
-        return Math.min(DualHotbarState.hotbarSize, player.inventory.mainInventory.length);
+        return Math.min(DualHotbarState.getHotbarSize(player), player.inventory.mainInventory.length);
     }
 
     public static int findMatchingHotbarSlot(EntityPlayer player, ItemStack result) {

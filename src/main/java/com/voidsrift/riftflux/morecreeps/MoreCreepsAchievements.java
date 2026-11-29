@@ -163,7 +163,7 @@ public final class MoreCreepsAchievements {
         ponyLevel25 = achievement("achieveponylevel25", X + 12, Y + 32, ItemAchievementIcon.stack(ItemAchievementIcon.HORSE), ponyLevel10);
         ponyLevel50 = achievement("achieveponylevel50", X + 14, Y + 32, ItemAchievementIcon.stack(ItemAchievementIcon.HORSE), ponyLevel25);
 
-        AchievementPage.registerAchievementPage(new AchievementPage("More Creeps",
+        AchievementPage.registerAchievementPage(new AchievementPage(net.minecraft.util.StatCollector.translateToLocal("achievement.morecreeps.page"),
                 frisbee, guineaPigRadio, goToHell, chugCola, pigTaming, pigLevel5, pigLevel10, pigLevel20, rocketGiraffe,
                 craftRocket, rocketRampage, pyramid, floobKill, floobicide, gooKill, gooKill10, gooKill25, snowDevil, hunchback,
                 rockMonster, bumFlower, bumPot, bumLava, bucks100, bucks500, bucks1000, pigHotel, bubble10, bubble25, bubble50,

@@ -63,4 +63,14 @@ public class ModelSwordGrave extends ModelGraveStone {
       this.Shape3.render(0.0625F);
       this.Hilt.render(0.0625F);
    }
+
+   @Override
+   public void emitAll(gravestone.renderer.GraveMeshEmitter e) {
+      e.part(this.Blade1, 0.0625F);
+      e.part(this.Blade2, 0.0625F);
+      e.part(this.Blade3, 0.0625F);
+      e.part(this.Blade4, 0.0625F);
+      e.part(this.Shape3, 0.0625F);
+      e.part(this.Hilt, 0.0625F);
+   }
 }

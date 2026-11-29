@@ -11,10 +11,15 @@ import net.minecraftforge.event.world.WorldEvent;
 
 public final class CelestialFogEventClientState {
     private static volatile Int2ObjectOpenHashMap<State> states = new Int2ObjectOpenHashMap<State>();
-    private static int syncRevision;
+    private static volatile int syncRevision;
     private static boolean registered;
 
     private CelestialFogEventClientState() {
+    }
+
+    /** Global invalidation token for render caches; also changes on clear/unload. */
+    public static int getRevision() {
+        return syncRevision;
     }
 
     public static void bootstrap() {
@@ -35,9 +40,10 @@ public final class CelestialFogEventClientState {
         Int2ObjectOpenHashMap<State> replacement = new Int2ObjectOpenHashMap<State>(states);
         replacement.put(dimensionId, new State(
                 dayFog, nightFog, weatherFog, dayMist, nightMist,
-                mistHeight, eventSeed, ++syncRevision
+                mistHeight, eventSeed, syncRevision + 1
         ));
         states = replacement;
+        syncRevision++;
         CelestialSpawnEvents.setSunEventOverride(dimensionId, sunEventOverride);
         CelestialSpawnEvents.setMoonEventOverride(dimensionId, moonEventOverride);
         CelestialSpawnEvents.setSunEventTextureOverride(dimensionId, sunEventTextureOverride);
@@ -85,8 +91,8 @@ public final class CelestialFogEventClientState {
     }
 
     public static synchronized void clearAll() {
-        syncRevision++;
         states = new Int2ObjectOpenHashMap<State>();
+        syncRevision++;
         CelestialSpawnEvents.clearAllEventOverrides();
     }
 
@@ -120,6 +126,7 @@ public final class CelestialFogEventClientState {
             }
             clearDimension(event.world.provider.dimensionId);
             if (event.world instanceof WorldClient) {
+                StarColorEventHelper.clearForWorld((WorldClient) event.world);
                 FogDistanceGradientState.invalidate((WorldClient) event.world);
             }
         }

@@ -8,6 +8,7 @@ public enum EnumBoneBlock implements IBlockEnum {
    CRAWLER_BONE_BLOCK("tile.bone_block.crawler_name"),
    CRAWLER_SKULL_BONE_BLOCK("tile.bone_block.crawler_skull_name");
 
+   private static final EnumBoneBlock[] BY_ID = values();
    private String name;
 
    private EnumBoneBlock(String name) {
@@ -19,6 +20,6 @@ public enum EnumBoneBlock implements IBlockEnum {
    }
 
    public static EnumBoneBlock getById(byte id) {
-      return id < values().length ? values()[id] : BONE_BLOCK;
+      return id < BY_ID.length ? BY_ID[id] : BONE_BLOCK;
    }
 }

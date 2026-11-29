@@ -1,7 +1,6 @@
 package com.voidsrift.riftflux.mixin.early.angelica;
 
 import com.gtnewhorizons.angelica.glsm.ffp.VertexKey;
-import com.voidsrift.riftflux.mist.MistRenderer;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Pseudo;
 import org.spongepowered.asm.mixin.injection.At;
@@ -25,18 +24,10 @@ public abstract class MixinAngelicaVertexShaderGenerator_FogInterpolation {
         // deferred until after the object draw that created the key, so consulting
         // MistRenderer's live draw flag here would assign a different mode to a
         // perfectly valid cached mode-3 program.
-        final int distanceMode;
-        if (key != null && key.fogDistanceMode() == 3) {
-            distanceMode = 3;
-        } else if (MistRenderer.usesUniformObjectFog()) {
-            distanceMode = 3;
-        } else if (source.indexOf("length(eyePos.xyz)") >= 0) {
-            distanceMode = 0;
-        } else if (source.indexOf(" = eyePos.z;") >= 0) {
-            distanceMode = 1;
-        } else {
-            distanceMode = 2;
-        }
+        // Read the stored permutation, never the live eye-pass flag: batching can
+        // compile this shader after that pass has already ended.
+        final int distanceMode = (key.pack() & (1L << 62)) != 0 ? 4
+                : (key.pack() & (1L << 61)) != 0 ? 5 : key.fogDistanceMode();
 
         // VertexKey knows the distance mode, while FragmentKey does not. Pass that mode as
         // a flat value so the shared fragment shader can preserve plane fog, use exact

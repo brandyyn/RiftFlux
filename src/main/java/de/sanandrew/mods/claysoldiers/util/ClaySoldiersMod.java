@@ -58,7 +58,7 @@ public final class ClaySoldiersMod {
         }
 
         proxy = FMLCommonHandler.instance().getSide() == Side.CLIENT
-                ? new de.sanandrew.mods.claysoldiers.client.util.ClientProxy()
+                ? ClaySoldiersClientProxies.proxy()
                 : new CommonProxy();
         ModConfig.syncConfig();
         clayTab = new CreativeTabClaySoldiers();
@@ -99,7 +99,7 @@ public final class ClaySoldiersMod {
 
         de.sanandrew.core.manpack.mod.CommonProxy networkProxy =
                 FMLCommonHandler.instance().getSide() == Side.CLIENT
-                ? new ClaySoldiersNetworkClientProxy()
+                ? ClaySoldiersClientProxies.networkProxy()
                 : new de.sanandrew.core.manpack.mod.CommonProxy();
         NetworkManager.initPacketHandler(networkProxy);
     }

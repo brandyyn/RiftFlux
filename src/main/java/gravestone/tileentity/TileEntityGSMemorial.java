@@ -12,6 +12,8 @@ import net.minecraft.util.AxisAlignedBB;
 public class TileEntityGSMemorial extends TileEntityGSGrave {
    private EnumHangedMobs hangedMob = EnumHangedMobs.NONE;
    private int hangedVillagerProfession = 0;
+   @SideOnly(Side.CLIENT)
+   private AxisAlignedBB renderBounds;
 
    public TileEntityGSMemorial() {
    }
@@ -46,7 +48,7 @@ public class TileEntityGSMemorial extends TileEntityGSGrave {
    }
 
    public void setRandomMob(Random random) {
-      this.hangedMob = EnumHangedMobs.values()[random.nextInt(EnumHangedMobs.values().length)];
+      this.hangedMob = EnumHangedMobs.getRandom(random);
    }
 
    public GSGraveStoneDeathText getDeathTextComponent() {
@@ -69,9 +71,13 @@ public class TileEntityGSMemorial extends TileEntityGSGrave {
       // block-derived bounds can cull the TESR when the camera looks upward
       // from the base, making the cross pop out of view. Keep one stable
       // envelope for every memorial shape so frustum culling covers the model.
-      return AxisAlignedBB.getBoundingBox(
-              this.xCoord - 1.0D, this.yCoord, this.zCoord - 1.0D,
-              this.xCoord + 2.0D, this.yCoord + 5.0D, this.zCoord + 2.0D);
+      if (this.renderBounds == null || this.renderBounds.minX != this.xCoord - 1.0D
+            || this.renderBounds.minY != this.yCoord || this.renderBounds.minZ != this.zCoord - 1.0D) {
+         this.renderBounds = AxisAlignedBB.getBoundingBox(
+               this.xCoord - 1.0D, this.yCoord, this.zCoord - 1.0D,
+               this.xCoord + 2.0D, this.yCoord + 5.0D, this.zCoord + 2.0D);
+      }
+      return this.renderBounds;
    }
 
    public int getHangedVillagerProfession() {

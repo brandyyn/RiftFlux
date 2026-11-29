@@ -150,6 +150,28 @@ public enum HexxitGearSet {
                 || stack.getItem() == RpgArchmageAddon.archBook);
     }
 
+    /**
+     * Whether the player wears any Hexxit armour piece. A set needs 3 pieces and at most 2 come from the cape and
+     * shield slots, so a player wearing none cannot have any set equipped.
+     */
+    public static boolean wearsAnyArmorPiece(EntityPlayer player) {
+        for (int slot = 0; slot < 4; slot++) {
+            ItemStack stack = player.getCurrentArmor(slot);
+            if (stack == null) {
+                continue;
+            }
+            Item item = stack.getItem();
+            for (HexxitGearSet set : VALUES) {
+                if (item == set.helmet() || item == set.chestplate() || item == set.leggings() || item == set.boots()) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private static final HexxitGearSet[] VALUES = values();
+
     public boolean isEquipped(EntityPlayer player) {
         return matches(player);
     }

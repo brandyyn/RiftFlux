@@ -130,6 +130,8 @@ public final class AccessoryRegistry {
     private static final Map<Item, Effects> DEFAULT_EFFECTS = new IdentityHashMap<Item, Effects>();
     private static final Map<String, Item> ITEM_BY_ALIAS = new HashMap<String, Item>();
     private static boolean initialized;
+    /** Whether any accessory repairs tools; when none does, wearers are never scanned for it. */
+    private static boolean anyToolRepair;
 
     private AccessoryRegistry() {
     }
@@ -145,7 +147,26 @@ public final class AccessoryRegistry {
         // removes the special recipes that create a mold using an iron block.
         loadRecipes(ModConfig.rpgInventoryAccessoryForgeRecipes);
         loadEffects(ModConfig.rpgInventoryAccessoryEffects);
+        anyToolRepair = computeAnyToolRepair();
         initialized = true;
+    }
+
+    public static boolean anyToolRepair() {
+        return anyToolRepair;
+    }
+
+    private static boolean computeAnyToolRepair() {
+        for (Effects effects : EFFECTS.values()) {
+            if (effects.get(EffectType.TOOL_REPAIR) > 0.0D) {
+                return true;
+            }
+        }
+        for (Map.Entry<Item, Effects> entry : DEFAULT_EFFECTS.entrySet()) {
+            if (!EFFECTS.containsKey(entry.getKey()) && entry.getValue().get(EffectType.TOOL_REPAIR) > 0.0D) {
+                return true;
+            }
+        }
+        return false;
     }
 
     public static boolean isInitialized() {
@@ -201,28 +222,27 @@ public final class AccessoryRegistry {
         if (effects == null) {
             return;
         }
-        addPositive(list, effects.speed, "% Movement Speed");
-        addPositive(list, effects.meleeDamage, " Melee Damage");
-        addPositive(list, effects.rangedDamage, " Ranged Damage");
-        addPositive(list, effects.spellDamage, " Spell Damage");
-        addPositive(list, effects.dodgeChance, "% Dodge Chance");
-        addPositive(list, effects.manaRegen, "% Mana Regen");
+        addPositive(list, effects.speed, "tooltip.riftflux.accessory.movement_speed");
+        addPositive(list, effects.meleeDamage, "tooltip.riftflux.accessory.melee_damage");
+        addPositive(list, effects.rangedDamage, "tooltip.riftflux.accessory.ranged_damage");
+        addPositive(list, effects.spellDamage, "tooltip.riftflux.accessory.spell_damage");
+        addPositive(list, effects.dodgeChance, "tooltip.riftflux.accessory.dodge_chance");
+        addPositive(list, effects.manaRegen, "tooltip.riftflux.accessory.mana_regen");
         addManaCostReduction(list, effects.manaCostReduction);
-        addPositive(list, effects.healing, "% Healing Speed");
-        addPositive(list, effects.miningSpeed, "% Mining Speed");
+        addPositive(list, effects.healing, "tooltip.riftflux.accessory.healing_speed");
+        addPositive(list, effects.miningSpeed, "tooltip.riftflux.accessory.mining_speed");
         if (effects.damageReduction > 0.0D) {
-            list.add(EnumChatFormatting.BLUE + format(effects.damageReduction) + "% Damage Reduction");
+            list.add(net.minecraft.util.StatCollector.translateToLocalFormatted("text.riftflux.s_s_damage_reduction", EnumChatFormatting.BLUE, format(effects.damageReduction)));
         }
         if (effects.waterBreathing > 0.0D) {
-            list.add(EnumChatFormatting.BLUE + "+" + format(effects.waterBreathing) + " Air/tick Underwater");
+            list.add(net.minecraft.util.StatCollector.translateToLocalFormatted("text.riftflux.s_s_air_tick_underwater", EnumChatFormatting.BLUE, format(effects.waterBreathing)));
         }
         if (effects.cleanse > 0.0D) {
-            list.add(EnumChatFormatting.BLUE + "Dispels Negative Effects");
+            list.add(net.minecraft.util.StatCollector.translateToLocalFormatted("text.riftflux.sdispels_negative_effects", EnumChatFormatting.BLUE));
         }
         double toolRepair = effects.get(EffectType.TOOL_REPAIR);
         if (toolRepair > 0.0D) {
-            list.add(EnumChatFormatting.BLUE + "+" + format(toolRepair)
-                    + " Tool Durability Repaired / interval");
+            list.add(net.minecraft.util.StatCollector.translateToLocalFormatted("text.riftflux.s_s_tool_durability_repaired_interval", EnumChatFormatting.BLUE, format(toolRepair)));
         }
     }
 
@@ -317,15 +337,15 @@ public final class AccessoryRegistry {
         effects.add(type, amount);
     }
 
-    private static void addPositive(List list, double amount, String label) {
+    private static void addPositive(List list, double amount, String langKey) {
         if (amount > 0.0D) {
-            list.add(EnumChatFormatting.BLUE + "+" + format(amount) + label);
+            list.add(EnumChatFormatting.BLUE + StatCollector.translateToLocalFormatted(langKey, format(amount)));
         }
     }
 
     private static void addManaCostReduction(List list, double amount) {
         if (amount > 0.0D) {
-            list.add(EnumChatFormatting.BLUE + "-" + format(amount) + "% Mana Cost");
+            list.add(net.minecraft.util.StatCollector.translateToLocalFormatted("text.riftflux.s_s_mana_cost", EnumChatFormatting.BLUE, format(amount)));
         }
     }
 
@@ -369,7 +389,26 @@ public final class AccessoryRegistry {
                 continue;
             }
             MoldRecipes.addRecipe(mold, ingredient, catalyst, output);
+            // RiftFlux amethyst shards of any colour work wherever Et Futurum shards do (see AmethystEtFuturumRecipes);
+            // mold recipes match exact items, so an Et Futurum shard ingredient gets a RiftFlux shard twin.
+            ItemStack riftShard = riftFluxShardTwin(ingredient);
+            if (riftShard != null) {
+                MoldRecipes.addRecipe(mold, riftShard, catalyst, output);
+            }
         }
+    }
+
+    private static ItemStack riftFluxShardTwin(ItemStack ingredient) {
+        if (com.voidsrift.riftflux.amethyst.AmethystContent.shard == null) {
+            return null;
+        }
+        cpw.mods.fml.common.registry.GameRegistry.UniqueIdentifier id =
+                cpw.mods.fml.common.registry.GameRegistry.findUniqueIdentifierFor(ingredient.getItem());
+        if (id == null || !"etfuturum".equals(id.modId) || !"amethyst_shard".equals(id.name)) {
+            return null;
+        }
+        return new ItemStack(com.voidsrift.riftflux.amethyst.AmethystContent.shard, ingredient.stackSize,
+                net.minecraftforge.oredict.OreDictionary.WILDCARD_VALUE);
     }
 
     private static boolean isMoldCraftingRecipe(ItemStack output, ItemStack catalyst) {

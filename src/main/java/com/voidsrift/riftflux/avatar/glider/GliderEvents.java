@@ -84,6 +84,10 @@ public class GliderEvents implements com.voidsrift.riftflux.util.PlayerTicks.Tic
         if (!currentlyGliding) {
             return;
         }
+        if (serverSide) {
+            // Hover-gliding drains DSS stamina without sprinting; keep the player in its active index.
+            de.rinonline.korinrpg.Helper.StaminaTracker.activate(player);
+        }
 
         if (ModConfig.blockEtFuturumElytraWhileAvatarGliding && EtFuturumElytraCompat.isElytraFlying(player)) {
             EtFuturumElytraCompat.clearElytraFlight(player);
@@ -117,6 +121,7 @@ public class GliderEvents implements com.voidsrift.riftflux.util.PlayerTicks.Tic
         } else if (player.motionY < -0.07) {
             player.motionY = -0.07;
         }
+        GliderThermals.applyFireUpdraft(player);
 
         if (Math.abs(player.motionX) + Math.abs(player.motionZ) < 2.0) {
             player.motionX *= 1.05;

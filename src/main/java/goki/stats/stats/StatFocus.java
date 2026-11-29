@@ -23,7 +23,7 @@ extends Stat {
 
     @Override
     public String getAppliedDescriptionString(EntityPlayer player) {
-        return "Move " + Helper.trimDecimals(this.getBonus(this.getPlayerStatLevel(player)) * 100.0f, 1) + "% faster when using items.";
+        return net.minecraft.util.StatCollector.translateToLocalFormatted("stat.gokistats.focus.description", Helper.trimDecimals(this.getBonus(this.getPlayerStatLevel(player)) * 100.0f, 1));
     }
 }
 

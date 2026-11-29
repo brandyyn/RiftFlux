@@ -3,8 +3,7 @@ package com.voidsrift.riftflux.client.skinport;
 import net.minecraft.client.model.ModelRenderer;
 import org.lwjgl.opengl.GL11;
 
-import java.util.ArrayDeque;
-import java.util.Deque;
+import it.unimi.dsi.fastutil.booleans.BooleanArrayList;
 import java.util.Map;
 import java.util.WeakHashMap;
 
@@ -17,9 +16,24 @@ import java.util.WeakHashMap;
 public final class SkinPortBackfaceRenderState {
     private static final boolean ANGELICA_LOADED =
             com.voidsrift.riftflux.util.ModPresence.isLoaded("angelica");
-    private static final ThreadLocal<Deque<Boolean>> CULL_SCOPES = new ThreadLocal<Deque<Boolean>>();
+    private static final ThreadLocal<BooleanArrayList> CULL_SCOPES =
+            new ThreadLocal<BooleanArrayList>() {
+                @Override
+                protected BooleanArrayList initialValue() {
+                    return new BooleanArrayList(4);
+                }
+            };
     private static final ThreadLocal<ModelRenderer> FIRST_PERSON_LEFT_ARM =
             new ThreadLocal<ModelRenderer>();
+    private static final ThreadLocal<ModelRenderer> FIRST_PERSON_RIGHT_ARM =
+            new ThreadLocal<ModelRenderer>();
+    // Open scopes across all threads. ModelRenderer.render consults this state for
+    // every model part in the game, so it bails out on this field before any
+    // ThreadLocal or map lookup. Only the thread that opened a scope relies on
+    // a nonzero value; others that observe one still check their own ThreadLocal.
+    private static int openCullScopes;
+    private static int openLeftArmScopes;
+    // Weak keys let discarded player models be collected; FastUtil strong-key maps cannot replace this.
     private static final Map<ModelRenderer, Boolean> ARM_PARTS =
             new WeakHashMap<ModelRenderer, Boolean>();
 
@@ -41,22 +55,20 @@ public final class SkinPortBackfaceRenderState {
     }
 
     public static void begin() {
-        Deque<Boolean> scopes = CULL_SCOPES.get();
-        if (scopes == null) {
-            scopes = new ArrayDeque<Boolean>();
-            CULL_SCOPES.set(scopes);
-        }
-        scopes.push(isCullEnabled());
+        CULL_SCOPES.get().add(isCullEnabled());
+        openCullScopes++;
     }
 
     /** Marks the actual left arm while Battlegear delegates its empty-hand draw to SkinPort. */
     public static ModelRenderer beginFirstPersonLeftArm(ModelRenderer leftArm) {
         ModelRenderer previous = FIRST_PERSON_LEFT_ARM.get();
         FIRST_PERSON_LEFT_ARM.set(leftArm);
+        openLeftArmScopes++;
         return previous;
     }
 
     public static void endFirstPersonLeftArm(ModelRenderer previous) {
+        openLeftArmScopes--;
         if (previous == null) {
             FIRST_PERSON_LEFT_ARM.remove();
         } else {
@@ -65,21 +77,41 @@ public final class SkinPortBackfaceRenderState {
     }
 
     public static ModelRenderer getFirstPersonLeftArm() {
-        return FIRST_PERSON_LEFT_ARM.get();
+        return openLeftArmScopes == 0 ? null : FIRST_PERSON_LEFT_ARM.get();
     }
 
-    public static void end() {
-        Deque<Boolean> scopes = CULL_SCOPES.get();
-        boolean previousCullEnabled = scopes.pop();
-        setCullEnabled(previousCullEnabled);
-        if (scopes.isEmpty()) {
-            CULL_SCOPES.remove();
+    /** Requests the same corrected texture mesh for a thaumometer's right hand. */
+    public static ModelRenderer beginFirstPersonRightArm(ModelRenderer rightArm) {
+        ModelRenderer previous = FIRST_PERSON_RIGHT_ARM.get();
+        FIRST_PERSON_RIGHT_ARM.set(rightArm);
+        return previous;
+    }
+
+    public static void endFirstPersonRightArm(ModelRenderer previous) {
+        if (previous == null) {
+            FIRST_PERSON_RIGHT_ARM.remove();
+        } else {
+            FIRST_PERSON_RIGHT_ARM.set(previous);
         }
     }
 
+    public static ModelRenderer getFirstPersonRightArm() {
+        return FIRST_PERSON_RIGHT_ARM.get();
+    }
+
+    public static void end() {
+        BooleanArrayList scopes = CULL_SCOPES.get();
+        boolean previousCullEnabled = scopes.removeBoolean(scopes.size() - 1);
+        openCullScopes--;
+        setCullEnabled(previousCullEnabled);
+    }
+
     public static boolean isActiveFor(ModelRenderer part) {
-        Deque<Boolean> scopes = CULL_SCOPES.get();
-        return scopes != null && !scopes.isEmpty() && ARM_PARTS.containsKey(part);
+        if (openCullScopes == 0) {
+            return false;
+        }
+        BooleanArrayList scopes = CULL_SCOPES.get();
+        return !scopes.isEmpty() && ARM_PARTS.containsKey(part);
     }
 
     public static boolean isCullEnabled() {

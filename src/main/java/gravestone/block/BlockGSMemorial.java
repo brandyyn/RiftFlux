@@ -14,7 +14,6 @@ import gravestone.item.corpse.CorpseHelper;
 import gravestone.particle.EntityBigFlameFX;
 import gravestone.tileentity.TileEntityGSMemorial;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collection;
 import java.util.Iterator;
 import java.util.List;
@@ -127,186 +126,71 @@ public class BlockGSMemorial extends BlockContainer {
       return memorialTypes.size() > 0 ? (byte)memorialTypes.get(rand.nextInt(memorialTypes.size())).ordinal() : 0;
    }
 
+   private static void addBiomeMemorialTypes(ArrayList<EnumMemorials> result, BiomeGenBase biome,
+         EnumMemorials[] sandstone, EnumMemorials[] mossy, EnumMemorials[] stone,
+         EnumMemorials[] wooden, EnumMemorials[] ice, EnumMemorials[] quartz, Type sandyType, Type frozenType) {
+      int startSize = result.size();
+      // Preserve family order and duplicate entries: both affect random selection.
+      if (BiomeDictionary.isBiomeOfType(biome, sandyType) || BiomeDictionary.isBiomeOfType(biome, Type.BEACH))
+         addMemorialTypes(result, sandstone);
+      if (BiomeDictionary.isBiomeOfType(biome, Type.JUNGLE) || BiomeDictionary.isBiomeOfType(biome, Type.SWAMP))
+         addMemorialTypes(result, mossy);
+      if (BiomeDictionary.isBiomeOfType(biome, Type.MOUNTAIN) || BiomeDictionary.isBiomeOfType(biome, Type.HILLS)
+            || BiomeDictionary.isBiomeOfType(biome, Type.PLAINS) || BiomeDictionary.isBiomeOfType(biome, Type.MUSHROOM))
+         addMemorialTypes(result, stone);
+      if (BiomeDictionary.isBiomeOfType(biome, Type.FOREST)) addMemorialTypes(result, wooden);
+      if (BiomeDictionary.isBiomeOfType(biome, frozenType)) addMemorialTypes(result, ice);
+      if (BiomeDictionary.isBiomeOfType(biome, Type.NETHER)) addMemorialTypes(result, quartz);
+      if (result.size() == startSize) addMemorialTypes(result, stone);
+   }
+
+   private static void addMemorialTypes(ArrayList<EnumMemorials> result, EnumMemorials[] types) {
+      for (EnumMemorials type : types) result.add(type);
+   }
+
    public static ArrayList<EnumMemorials> getGeneratedMemorialsTypes(World world, int x, int z) {
-      BiomeGenBase biome = world.getBiomeGenForCoords(x, z);
-      ArrayList<Type> biomeTypesList = new ArrayList<>(Arrays.asList(BiomeDictionary.getTypesForBiome(biome)));
-      ArrayList<EnumMemorials> memorialTypes = new ArrayList<>();
-      if (biomeTypesList.contains(Type.DESERT) || biomeTypesList.contains(Type.BEACH)) {
-         memorialTypes.addAll(Arrays.asList(SANDSTONE_GENERATED_MEMORIALS));
-      }
-
-      if (biomeTypesList.contains(Type.JUNGLE) || biomeTypesList.contains(Type.SWAMP)) {
-         memorialTypes.addAll(Arrays.asList(MOSSY_GENERATED_MEMORIALS));
-      }
-
-      if (biomeTypesList.contains(Type.MOUNTAIN) || biomeTypesList.contains(Type.HILLS) || biomeTypesList.contains(Type.PLAINS) || biomeTypesList.contains(Type.MUSHROOM)) {
-         memorialTypes.addAll(Arrays.asList(STONE_GENERATED_MEMORIALS));
-      }
-
-      if (biomeTypesList.contains(Type.FOREST)) {
-         memorialTypes.addAll(Arrays.asList(WOODEN_GENERATED_MEMORIALS));
-      }
-
-      if (biomeTypesList.contains(Type.FROZEN)) {
-         memorialTypes.addAll(Arrays.asList(ICE_GENERATED_MEMORIALS));
-      }
-
-      if (biomeTypesList.contains(Type.NETHER)) {
-         memorialTypes.addAll(Arrays.asList(QUARTZ_GENERATED_MEMORIALS));
-      }
-
-      if (memorialTypes.isEmpty()) {
-         memorialTypes.addAll(Arrays.asList(STONE_GENERATED_MEMORIALS));
-      }
-
-      return memorialTypes;
+      ArrayList<EnumMemorials> types = new ArrayList<>();
+      addBiomeMemorialTypes(types, world.getBiomeGenForCoords(x, z),
+            SANDSTONE_GENERATED_MEMORIALS, MOSSY_GENERATED_MEMORIALS, STONE_GENERATED_MEMORIALS, WOODEN_GENERATED_MEMORIALS, ICE_GENERATED_MEMORIALS, QUARTZ_GENERATED_MEMORIALS, Type.DESERT, Type.FROZEN);
+      return types;
    }
 
    public static ArrayList<EnumMemorials> getPetsMemorialsTypes(World world, int x, int z) {
-      ArrayList<EnumMemorials> memorialTypes = new ArrayList<>();
-      memorialTypes.addAll(getDogsMemorialsTypes(world, x, z));
-      memorialTypes.addAll(getCatsMemorialsTypes(world, x, z));
-      return memorialTypes;
+      BiomeGenBase biome = world.getBiomeGenForCoords(x, z);
+      ArrayList<EnumMemorials> types = new ArrayList<>();
+      addBiomeMemorialTypes(types, biome,
+            SANDSTONE_DOG_MEMORIALS, MOSSY_DOG_MEMORIALS, STONE_DOG_MEMORIALS, WOODEN_DOG_MEMORIALS, ICE_DOG_MEMORIALS, QUARTZ_DOG_MEMORIALS, Type.SANDY, Type.SNOWY);
+      addBiomeMemorialTypes(types, biome,
+            SANDSTONE_CAT_MEMORIALS, MOSSY_CAT_MEMORIALS, STONE_CAT_MEMORIALS, WOODEN_CAT_MEMORIALS, ICE_CAT_MEMORIALS, QUARTZ_CAT_MEMORIALS, Type.SANDY, Type.SNOWY);
+      return types;
    }
 
    public static ArrayList<EnumMemorials> getDogsMemorialsTypes(World world, int x, int z) {
-      BiomeGenBase biome = world.getBiomeGenForCoords(x, z);
-      ArrayList<Type> biomeTypesList = new ArrayList<>(Arrays.asList(BiomeDictionary.getTypesForBiome(biome)));
-      ArrayList<EnumMemorials> memorialTypes = new ArrayList<>();
-      if (biomeTypesList.contains(Type.SANDY) || biomeTypesList.contains(Type.BEACH)) {
-         memorialTypes.addAll(Arrays.asList(SANDSTONE_DOG_MEMORIALS));
-      }
-
-      if (biomeTypesList.contains(Type.JUNGLE) || biomeTypesList.contains(Type.SWAMP)) {
-         memorialTypes.addAll(Arrays.asList(MOSSY_DOG_MEMORIALS));
-      }
-
-      if (biomeTypesList.contains(Type.MOUNTAIN) || biomeTypesList.contains(Type.HILLS) || biomeTypesList.contains(Type.PLAINS) || biomeTypesList.contains(Type.MUSHROOM)) {
-         memorialTypes.addAll(Arrays.asList(STONE_DOG_MEMORIALS));
-      }
-
-      if (biomeTypesList.contains(Type.FOREST)) {
-         memorialTypes.addAll(Arrays.asList(WOODEN_DOG_MEMORIALS));
-      }
-
-      if (biomeTypesList.contains(Type.SNOWY)) {
-         memorialTypes.addAll(Arrays.asList(ICE_DOG_MEMORIALS));
-      }
-
-      if (biomeTypesList.contains(Type.NETHER)) {
-         memorialTypes.addAll(Arrays.asList(QUARTZ_DOG_MEMORIALS));
-      }
-
-      if (memorialTypes.isEmpty()) {
-         memorialTypes.addAll(Arrays.asList(STONE_DOG_MEMORIALS));
-      }
-
-      return memorialTypes;
+      ArrayList<EnumMemorials> types = new ArrayList<>();
+      addBiomeMemorialTypes(types, world.getBiomeGenForCoords(x, z),
+            SANDSTONE_DOG_MEMORIALS, MOSSY_DOG_MEMORIALS, STONE_DOG_MEMORIALS, WOODEN_DOG_MEMORIALS, ICE_DOG_MEMORIALS, QUARTZ_DOG_MEMORIALS, Type.SANDY, Type.SNOWY);
+      return types;
    }
 
    public static ArrayList<EnumMemorials> getCatsMemorialsTypes(World world, int x, int z) {
-      BiomeGenBase biome = world.getBiomeGenForCoords(x, z);
-      ArrayList<Type> biomeTypesList = new ArrayList<>(Arrays.asList(BiomeDictionary.getTypesForBiome(biome)));
-      ArrayList<EnumMemorials> memorialTypes = new ArrayList<>();
-      if (biomeTypesList.contains(Type.SANDY) || biomeTypesList.contains(Type.BEACH)) {
-         memorialTypes.addAll(Arrays.asList(SANDSTONE_CAT_MEMORIALS));
-      }
-
-      if (biomeTypesList.contains(Type.JUNGLE) || biomeTypesList.contains(Type.SWAMP)) {
-         memorialTypes.addAll(Arrays.asList(MOSSY_CAT_MEMORIALS));
-      }
-
-      if (biomeTypesList.contains(Type.MOUNTAIN) || biomeTypesList.contains(Type.HILLS) || biomeTypesList.contains(Type.PLAINS) || biomeTypesList.contains(Type.MUSHROOM)) {
-         memorialTypes.addAll(Arrays.asList(STONE_CAT_MEMORIALS));
-      }
-
-      if (biomeTypesList.contains(Type.FOREST)) {
-         memorialTypes.addAll(Arrays.asList(WOODEN_CAT_MEMORIALS));
-      }
-
-      if (biomeTypesList.contains(Type.SNOWY)) {
-         memorialTypes.addAll(Arrays.asList(ICE_CAT_MEMORIALS));
-      }
-
-      if (biomeTypesList.contains(Type.NETHER)) {
-         memorialTypes.addAll(Arrays.asList(QUARTZ_CAT_MEMORIALS));
-      }
-
-      if (memorialTypes.isEmpty()) {
-         memorialTypes.addAll(Arrays.asList(STONE_CAT_MEMORIALS));
-      }
-
-      return memorialTypes;
+      ArrayList<EnumMemorials> types = new ArrayList<>();
+      addBiomeMemorialTypes(types, world.getBiomeGenForCoords(x, z),
+            SANDSTONE_CAT_MEMORIALS, MOSSY_CAT_MEMORIALS, STONE_CAT_MEMORIALS, WOODEN_CAT_MEMORIALS, ICE_CAT_MEMORIALS, QUARTZ_CAT_MEMORIALS, Type.SANDY, Type.SNOWY);
+      return types;
    }
 
    public static ArrayList<EnumMemorials> getCreeperMemorialsTypes(World world, int x, int z) {
-      BiomeGenBase biome = world.getBiomeGenForCoords(x, z);
-      ArrayList<Type> biomeTypesList = new ArrayList<>(Arrays.asList(BiomeDictionary.getTypesForBiome(biome)));
-      ArrayList<EnumMemorials> memorialTypes = new ArrayList<>();
-      if (biomeTypesList.contains(Type.SANDY) || biomeTypesList.contains(Type.BEACH)) {
-         memorialTypes.addAll(Arrays.asList(SANDSTONE_CREEPER_MEMORIALS));
-      }
-
-      if (biomeTypesList.contains(Type.JUNGLE) || biomeTypesList.contains(Type.SWAMP)) {
-         memorialTypes.addAll(Arrays.asList(MOSSY_CREEPER_MEMORIALS));
-      }
-
-      if (biomeTypesList.contains(Type.MOUNTAIN) || biomeTypesList.contains(Type.HILLS) || biomeTypesList.contains(Type.PLAINS) || biomeTypesList.contains(Type.MUSHROOM)) {
-         memorialTypes.addAll(Arrays.asList(STONE_CREEPER_MEMORIALS));
-      }
-
-      if (biomeTypesList.contains(Type.FOREST)) {
-         memorialTypes.addAll(Arrays.asList(WOODEN_CREEPER_MEMORIALS));
-      }
-
-      if (biomeTypesList.contains(Type.SNOWY)) {
-         memorialTypes.addAll(Arrays.asList(ICE_CREEPER_MEMORIALS));
-      }
-
-      if (biomeTypesList.contains(Type.NETHER)) {
-         memorialTypes.addAll(Arrays.asList(QUARTZ_CREEPER_MEMORIALS));
-      }
-
-      if (memorialTypes.isEmpty()) {
-         memorialTypes.addAll(Arrays.asList(STONE_CREEPER_MEMORIALS));
-      }
-
-      return memorialTypes;
+      ArrayList<EnumMemorials> types = new ArrayList<>();
+      addBiomeMemorialTypes(types, world.getBiomeGenForCoords(x, z),
+            SANDSTONE_CREEPER_MEMORIALS, MOSSY_CREEPER_MEMORIALS, STONE_CREEPER_MEMORIALS, WOODEN_CREEPER_MEMORIALS, ICE_CREEPER_MEMORIALS, QUARTZ_CREEPER_MEMORIALS, Type.SANDY, Type.SNOWY);
+      return types;
    }
 
    public static ArrayList<EnumMemorials> getStatuesMemorialsTypes(World world, int x, int z) {
-      BiomeGenBase biome = world.getBiomeGenForCoords(x, z);
-      ArrayList<Type> biomeTypesList = new ArrayList<>(Arrays.asList(BiomeDictionary.getTypesForBiome(biome)));
-      ArrayList<EnumMemorials> memorialTypes = new ArrayList<>();
-      if (biomeTypesList.contains(Type.SANDY) || biomeTypesList.contains(Type.BEACH)) {
-         memorialTypes.addAll(Arrays.asList(SANDSTONE_STATUES_MEMORIALS));
-      }
-
-      if (biomeTypesList.contains(Type.JUNGLE) || biomeTypesList.contains(Type.SWAMP)) {
-         memorialTypes.addAll(Arrays.asList(MOSSY_STATUES_MEMORIALS));
-      }
-
-      if (biomeTypesList.contains(Type.MOUNTAIN) || biomeTypesList.contains(Type.HILLS) || biomeTypesList.contains(Type.PLAINS) || biomeTypesList.contains(Type.MUSHROOM)) {
-         memorialTypes.addAll(Arrays.asList(STONE_STATUES_MEMORIALS));
-      }
-
-      if (biomeTypesList.contains(Type.FOREST)) {
-         memorialTypes.addAll(Arrays.asList(WOODEN_STATUES_MEMORIALS));
-      }
-
-      if (biomeTypesList.contains(Type.SNOWY)) {
-         memorialTypes.addAll(Arrays.asList(ICE_STATUES_MEMORIALS));
-      }
-
-      if (biomeTypesList.contains(Type.NETHER)) {
-         memorialTypes.addAll(Arrays.asList(QUARTZ_STATUES_MEMORIALS));
-      }
-
-      if (memorialTypes.isEmpty()) {
-         memorialTypes.addAll(Arrays.asList(STONE_STATUES_MEMORIALS));
-      }
-
-      return memorialTypes;
+      ArrayList<EnumMemorials> types = new ArrayList<>();
+      addBiomeMemorialTypes(types, world.getBiomeGenForCoords(x, z),
+            SANDSTONE_STATUES_MEMORIALS, MOSSY_STATUES_MEMORIALS, STONE_STATUES_MEMORIALS, WOODEN_STATUES_MEMORIALS, ICE_STATUES_MEMORIALS, QUARTZ_STATUES_MEMORIALS, Type.SANDY, Type.SNOWY);
+      return types;
    }
 
    public void onBlockPlacedBy(World world, int x, int y, int z, EntityLivingBase player, ItemStack itemStack) {
@@ -1013,11 +897,19 @@ public class BlockGSMemorial extends BlockContainer {
    private static void addCollisionBox(List list, AxisAlignedBB query, int x, int y, int z,
                                        double minX, double minY, double minZ,
                                        double maxX, double maxY, double maxZ) {
-      AxisAlignedBB box = AxisAlignedBB.getBoundingBox(x + minX, y + minY, z + minZ,
-              x + maxX, y + maxY, z + maxZ);
-      if (query == null || query.intersectsWith(box)) {
-         list.add(box);
-      }
+      double worldMinX = x + minX;
+      double worldMinY = y + minY;
+      double worldMinZ = z + minZ;
+      double worldMaxX = x + maxX;
+      double worldMaxY = y + maxY;
+      double worldMaxZ = z + maxZ;
+      // Match AxisAlignedBB.intersectsWith's strict overlap test before
+      // allocating. Most model parts miss a moving entity's narrow query.
+      if (query != null && !(query.maxX > worldMinX && query.minX < worldMaxX
+            && query.maxY > worldMinY && query.minY < worldMaxY
+            && query.maxZ > worldMinZ && query.minZ < worldMaxZ)) return;
+      list.add(AxisAlignedBB.getBoundingBox(worldMinX, worldMinY, worldMinZ,
+            worldMaxX, worldMaxY, worldMaxZ));
    }
 
    private static void addOrientedCollisionBox(List list, AxisAlignedBB query, int x, int y, int z, int direction,

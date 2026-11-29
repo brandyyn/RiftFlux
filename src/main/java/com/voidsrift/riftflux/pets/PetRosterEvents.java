@@ -22,6 +22,8 @@ import net.minecraftforge.event.entity.player.EntityInteractEvent;
 import net.minecraftforge.event.world.WorldEvent;
 
 public final class PetRosterEvents {
+    /** Mod presence is fixed after loading; resolved once instead of a map lookup per call. */
+    private static final boolean HATS_LOADED = com.voidsrift.riftflux.util.ModPresence.isLoaded("Hats");
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public void onPetTargetOwner(LivingSetAttackTargetEvent event) {
         if (!(event.entityLiving instanceof EntityCreature)
@@ -51,7 +53,7 @@ public final class PetRosterEvents {
         if (tracked == null) {
             PetRosterService.queuePotentialPetDiscovery(living);
         } else {
-            if (com.voidsrift.riftflux.util.ModPresence.isLoaded("Hats")) {
+            if (HATS_LOADED) {
                 HatsPetService.syncLoadedEntity(living);
             }
         }

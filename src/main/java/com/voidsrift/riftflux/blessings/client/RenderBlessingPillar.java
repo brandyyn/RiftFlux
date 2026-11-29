@@ -2,6 +2,7 @@ package com.voidsrift.riftflux.blessings.client;
 
 import com.voidsrift.riftflux.blessings.TileEntityBlessingPillar;
 import com.voidsrift.riftflux.client.GlTextureStateCompat;
+import com.voidsrift.riftflux.vortex.lib.helper.GlintRuneColors;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.entity.EntityClientPlayerMP;
 import net.minecraft.client.renderer.OpenGlHelper;
@@ -17,6 +18,8 @@ public class RenderBlessingPillar extends TileEntitySpecialRenderer {
             new ResourceLocation("riftflux", "textures/blocks/blessing_pillar.png");
     private static final ResourceLocation TEXTURE_ACTIVE =
             new ResourceLocation("riftflux", "textures/blocks/blessing_pillar_active.png");
+    private static final ResourceLocation TEXTURE_GLOW =
+            new ResourceLocation("riftflux", "textures/blocks/blessing_pillar_glow.png");
 
     private final ModelBlessingPillar model = new ModelBlessingPillar();
 
@@ -60,8 +63,29 @@ public class RenderBlessingPillar extends TileEntitySpecialRenderer {
             GL11.glTranslatef((float) x, (float) y, (float) z);
             GL11.glRotatef(180.0f, 1.0f, 0.0f, 0.0f);
             GL11.glTranslatef(0.5f, -1.5f, -0.5f);
-            bindTexture(active ? TEXTURE_ACTIVE : TEXTURE_BASE);
-            model.render(null, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0625f);
+            int glintRgb = active ? GlintRuneColors.getRgb(pillar.getGlint()) : -1;
+            if (glintRgb < 0) {
+                bindTexture(active ? TEXTURE_ACTIVE : TEXTURE_BASE);
+                model.render(null, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0625f);
+            } else {
+                // Rune-coloured highlights: unlit base, then the greyscale highlight mask tinted at full brightness.
+                bindTexture(TEXTURE_BASE);
+                model.render(null, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0625f);
+                bindTexture(TEXTURE_GLOW);
+                // Unlit so every face is equally bright; the offset keeps the coplanar overlay from z-fighting.
+                GL11.glDisable(GL11.GL_LIGHTING);
+                GL11.glPushAttrib(GL11.GL_POLYGON_BIT);
+                GL11.glEnable(GL11.GL_POLYGON_OFFSET_FILL);
+                GL11.glPolygonOffset(-1.0f, -1.0f);
+                GL11.glEnable(GL11.GL_BLEND);
+                GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+                OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, 240.0f, 240.0f);
+                GL11.glColor4f((glintRgb >> 16 & 255) / 255.0f, (glintRgb >> 8 & 255) / 255.0f,
+                        (glintRgb & 255) / 255.0f, 1.0f);
+                model.render(null, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0625f);
+                // Restores the caller's offset factors; only coloured artifacts pay for this push.
+                GL11.glPopAttrib();
+            }
         } finally {
             GL11.glMatrixMode(GL11.GL_MODELVIEW);
             GL11.glPopMatrix();

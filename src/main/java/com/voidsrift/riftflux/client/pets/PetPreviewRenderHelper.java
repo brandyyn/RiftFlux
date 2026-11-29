@@ -3,6 +3,8 @@ package com.voidsrift.riftflux.client.pets;
 import com.voidsrift.riftflux.entity.IPreviewBounds;
 import com.voidsrift.riftflux.morecreeps.util.ICreepsScalable;
 import net.minecraft.entity.EntityLivingBase;
+import net.minecraftforge.client.ForgeHooksClient;
+import net.minecraftforge.client.MinecraftForgeClient;
 
 /** Shared model fitting used by pet roster and corpse item/altar previews. */
 public final class PetPreviewRenderHelper {
@@ -62,8 +64,14 @@ public final class PetPreviewRenderHelper {
         private final int maxHurtTime;
         private final int deathTime;
         private final int hurtResistantTime;
+        private final int renderPass;
 
         private PreviewState(EntityLivingBase entity) {
+            // The world renderer leaves Forge's entity render pass at -1, so renderers that draw their main model only
+            // in pass 0 (CritterPet spiders, for one) would draw nothing but their overlay layers in the portrait.
+            // A GUI portrait is a main-pass draw, exactly like GuiInventory's player preview in the world pass.
+            this.renderPass = MinecraftForgeClient.getRenderPass();
+            ForgeHooksClient.setRenderPass(0);
             this.entity = entity;
             this.hurtTime = entity.hurtTime;
             this.maxHurtTime = entity.maxHurtTime;
@@ -83,6 +91,7 @@ public final class PetPreviewRenderHelper {
             this.entity.maxHurtTime = this.maxHurtTime;
             this.entity.deathTime = this.deathTime;
             this.entity.hurtResistantTime = this.hurtResistantTime;
+            ForgeHooksClient.setRenderPass(this.renderPass);
         }
     }
 }

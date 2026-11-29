@@ -34,22 +34,24 @@ public abstract class MixinTooltip {
         List<String> tip = cir.getReturnValue();
         if (self == null || tip == null) return;
 
-        Double dmg = computeAttackDamage(self);
-        if (dmg == null) {
+        double dmg = computeAttackDamage(self);
+        if (Double.isNaN(dmg)) {
             removeBlankSpacerLines(tip);
             return;
         }
 
         final String vanillaAttr = StatCollector.translateToLocal("attribute.name.generic.attackDamage");
+        final String meleeLabel = StatCollector.translateToLocal("tooltip.riftflux.melee_damage.label");
         for (Iterator<String> it = tip.iterator(); it.hasNext();) {
             String s = it.next();
-            String plain = stripFmt(s);
-            if (plain.contains(vanillaAttr) || CaseInsensitiveString.contains(plain, "melee damage")) {
+            // Tooltips rebuild every frame while hovered: compare in place, never build stripped copies.
+            if (containsIgnoringFormatting(s, vanillaAttr, false) || containsIgnoringFormatting(s, meleeLabel, true)) {
                 it.remove();
             }
         }
 
-        String line = EnumChatFormatting.GRAY + String.format(Locale.ROOT, "%.1f Melee Damage", dmg);
+        String line = EnumChatFormatting.GRAY + StatCollector.translateToLocalFormatted(
+                "tooltip.riftflux.melee_damage", String.format(Locale.ROOT, "%.1f", dmg));
         int durabilityIdx = findEnderCoreDurabilityIndex(tip);
         int insertAt = (durabilityIdx >= 0) ? durabilityIdx : findPostEnchantsPreMetaIndex(tip);
 
@@ -59,15 +61,16 @@ public abstract class MixinTooltip {
         cir.setReturnValue(tip);
     }
 
-    private static Double computeAttackDamage(ItemStack stack) {
+    /** Attack damage, or NaN when the stack has none (primitive: no Double boxing per tooltip). */
+    private static double computeAttackDamage(ItemStack stack) {
         try {
             @SuppressWarnings("unchecked")
             Multimap<String, AttributeModifier> map = stack.getAttributeModifiers();
-            if (map == null) return null;
+            if (map == null) return Double.NaN;
 
             String key = SharedMonsterAttributes.attackDamage.getAttributeUnlocalizedName();
             Collection<AttributeModifier> mods = map.get(key);
-            if (mods == null || mods.isEmpty()) return null;
+            if (mods == null || mods.isEmpty()) return Double.NaN;
 
             double base = 1.0D;
             double add0 = 0.0D;
@@ -91,7 +94,7 @@ public abstract class MixinTooltip {
             if (dmg < 0) dmg = 0;
             return dmg;
         } catch (Throwable t) {
-            return null;
+            return Double.NaN;
         }
     }
 
@@ -124,9 +127,55 @@ public abstract class MixinTooltip {
     private static void removeBlankSpacerLines(List<String> tip) {
         for (Iterator<String> it = tip.iterator(); it.hasNext();) {
             String s = it.next();
-            String plain = stripFmt(s).trim();
-            if (plain.isEmpty()) it.remove();
+            if (isBlankIgnoringFormatting(s)) it.remove();
         }
+    }
+
+    /** Whether {@code s} is empty once formatting codes and String.trim() whitespace are ignored. */
+    private static boolean isBlankIgnoringFormatting(String s) {
+        for (int i = 0, length = s.length(); i < length; i++) {
+            char c = s.charAt(i);
+            if (c == (char) 0xA7 && i + 1 < length) {
+                i++;
+            } else if (c > ' ') {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** {@code s.contains(needle)} as if formatting codes were stripped from {@code s}, without allocating. */
+    private static boolean containsIgnoringFormatting(String s, String needle, boolean ignoreCase) {
+        int needleLength = needle.length();
+        if (needleLength == 0) {
+            return true;
+        }
+        int length = s.length();
+        for (int start = 0; start < length; start++) {
+            if (s.charAt(start) == (char) 0xA7 && start + 1 < length) {
+                start++;
+                continue;
+            }
+            int i = start;
+            int j = 0;
+            while (i < length && j < needleLength) {
+                char c = s.charAt(i);
+                if (c == (char) 0xA7 && i + 1 < length) {
+                    i += 2;
+                    continue;
+                }
+                char n = needle.charAt(j);
+                if (c != n && !(ignoreCase && Character.toLowerCase(c) == Character.toLowerCase(n))) {
+                    break;
+                }
+                i++;
+                j++;
+            }
+            if (j == needleLength) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static String stripFmt(String s) {

@@ -22,7 +22,6 @@ import java.util.List;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
 import zairus.worldexplorer.core.WorldExplorer;
-import zairus.worldexplorer.core.block.WorldExplorerBlocks;
 import zairus.worldexplorer.core.client.IPlayerRenderer;
 import zairus.worldexplorer.core.world.gen.feature.WorldGenBurial;
 
@@ -30,7 +29,6 @@ public class CommonProxy {
     protected List<IPlayerRenderer> playerRenderers = new ArrayList<IPlayerRenderer>();
 
     public void preInit(FMLPreInitializationEvent e) {
-        WorldExplorerBlocks.init();
         for (int i = 0; i < WorldExplorer.getRegisteredMods().size(); ++i) {
             WorldExplorer.getRegisteredMods().get(i).getEntityManager().registerEntities();
         }

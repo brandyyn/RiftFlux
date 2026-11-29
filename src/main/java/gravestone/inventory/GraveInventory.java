@@ -44,7 +44,8 @@ public class GraveInventory implements IInventory {
 
    public void readItems(NBTTagCompound nbtTag) {
       NBTTagList ntbItemsList = nbtTag.getTagList("Items", 10);
-      this.items = new ArrayList<>(54);
+      // Packet/NBT reloads replace contents, not the inventory's storage.
+      this.items.clear();
 
       for(int i = 0; i < ntbItemsList.tagCount(); ++i) {
          NBTTagCompound nbt = ntbItemsList.getCompoundTagAt(i);
@@ -71,12 +72,16 @@ public class GraveInventory implements IInventory {
    }
 
    public boolean isEmpty() {
-      return this.items.isEmpty();
+      for (ItemStack stack : this.items) {
+         if (stack != null && stack.stackSize > 0) return false;
+      }
+      return true;
    }
 
    public void addInventoryContent(ItemStack itemStack) {
       if (itemStack != null) {
          this.items.add(itemStack);
+         this.markDirty();
       }
 
    }
@@ -90,19 +95,19 @@ public class GraveInventory implements IInventory {
    }
 
    public ItemStack getStackInSlot(int slot) {
-      return slot < this.items.size() ? this.items.get(slot) : null;
+      return slot >= 0 && slot < this.items.size() ? this.items.get(slot) : null;
    }
 
    public ItemStack decrStackSize(int slot, int amount) {
+      // IInventory callers must not turn a negative extraction into an insertion.
+      if (amount <= 0) return null;
       ItemStack stack = this.getStackInSlot(slot);
       if (stack != null) {
          if (stack.stackSize <= amount) {
             this.setInventorySlotContents(slot, (ItemStack)null);
          } else {
             stack = stack.splitStack(amount);
-            if (stack.stackSize == 0) {
-               this.setInventorySlotContents(slot, (ItemStack)null);
-            }
+            this.markDirty();
          }
       }
 
@@ -119,8 +124,9 @@ public class GraveInventory implements IInventory {
    }
 
    public void setInventorySlotContents(int slot, ItemStack stack) {
-      if (slot < this.items.size()) {
+      if (slot >= 0 && slot < this.items.size()) {
          this.items.set(slot, stack);
+         this.markDirty();
       }
 
    }
@@ -138,6 +144,7 @@ public class GraveInventory implements IInventory {
    }
 
    public void markDirty() {
+      this.tileEntity.markDirty();
    }
 
    public boolean isUseableByPlayer(EntityPlayer player) {
@@ -255,6 +262,7 @@ public class GraveInventory implements IInventory {
       }
 
       this.items.clear();
+      this.markDirty();
    }
 
    public void dropAllItemsFromBlock() {
@@ -263,6 +271,7 @@ public class GraveInventory implements IInventory {
       }
 
       this.items.clear();
+      this.markDirty();
    }
 
    public List<ItemStack> getGraveContent() {

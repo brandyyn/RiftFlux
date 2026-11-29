@@ -80,8 +80,10 @@ public class TileEntityBackpack extends TileEntityContainer {
 		if (equipped) return;
 		// Drop the backpack item, unless
 		// player is in creative mode.
+		ItemStack droppedBackpack = stack;
+		stack = null;
 		if (!brokenInCreative)
-			WorldUtils.dropStackFromBlock(this, stack);
+			WorldUtils.dropStackFromBlock(this, droppedBackpack);
 		// Drop actual backpack contents.
 		super.dropContents();
 	}

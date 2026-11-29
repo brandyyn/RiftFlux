@@ -1,7 +1,6 @@
 package com.voidsrift.riftflux.spawning;
 
 import com.voidsrift.riftflux.ModConfig;
-import it.unimi.dsi.fastutil.objects.Reference2BooleanOpenHashMap;
 import java.lang.reflect.Method;
 import net.minecraft.entity.monster.EntityMob;
 import net.minecraft.world.EnumSkyBlock;
@@ -18,7 +17,12 @@ public final class SpawnPrechecks {
     private static final String[] GET_CAN_SPAWN_HERE = {"getCanSpawnHere", "func_70601_bi"};
     private static final String[] IS_VALID_LIGHT_LEVEL = {"isValidLightLevel", "func_70814_o"};
     /** Whether a class spawns through EntityMob's own unmodified light rule. */
-    private static final Reference2BooleanOpenHashMap<Class<?>> VANILLA_LIGHT_RULE = new Reference2BooleanOpenHashMap<Class<?>>();
+    private static final ClassValue<Boolean> VANILLA_LIGHT_RULE = new ClassValue<Boolean>() {
+        @Override
+        protected Boolean computeValue(Class<?> type) {
+            return EntityMob.class.isAssignableFrom(type) && !overridesBelowEntityMob(type);
+        }
+    };
 
     private SpawnPrechecks() {
     }
@@ -42,12 +46,8 @@ public final class SpawnPrechecks {
     }
 
     private static boolean usesVanillaLightRule(Class<?> entityClass) {
-        if (VANILLA_LIGHT_RULE.containsKey(entityClass)) {
-            return VANILLA_LIGHT_RULE.getBoolean(entityClass);
-        }
-        boolean vanilla = EntityMob.class.isAssignableFrom(entityClass) && !overridesBelowEntityMob(entityClass);
-        VANILLA_LIGHT_RULE.put(entityClass, vanilla);
-        return vanilla;
+        // One ClassValue lookup; Boolean values are the shared TRUE/FALSE constants.
+        return VANILLA_LIGHT_RULE.get(entityClass);
     }
 
     /**

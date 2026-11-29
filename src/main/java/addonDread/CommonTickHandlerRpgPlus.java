@@ -1,44 +1,18 @@
-/*
- * Decompiled with CFR 0.152.
- * 
- * Could not load the following classes:
- *  cpw.mods.fml.common.eventhandler.SubscribeEvent
- *  cpw.mods.fml.common.gameevent.TickEvent$ServerTickEvent
- */
 package addonDread;
 
-import cpw.mods.fml.common.eventhandler.SubscribeEvent;
-import cpw.mods.fml.common.gameevent.TickEvent;
-import it.unimi.dsi.fastutil.objects.Object2IntMap;
 import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
-import it.unimi.dsi.fastutil.objects.ObjectIterator;
 import java.util.UUID;
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.server.MinecraftServer;
 
-public class CommonTickHandlerRpgPlus {
-    public static final Object2IntOpenHashMap<UUID> rpgPluscooldownMap =
-            new Object2IntOpenHashMap<UUID>();
+/**
+ * Minion-summon cooldown per player. Each entry holds the server tick the cooldown ends, so nothing ticks; expired
+ * entries are dropped when read.
+ */
+public final class CommonTickHandlerRpgPlus {
+    private static final Object2IntOpenHashMap<UUID> rpgPluscooldownMap = new Object2IntOpenHashMap<UUID>();
 
-    static {
-        rpgPluscooldownMap.defaultReturnValue(0);
-    }
-
-    @SubscribeEvent
-    public void onServerTick(TickEvent.ServerTickEvent ev) {
-        if (ev.phase != TickEvent.Phase.END) return;
-        synchronized (rpgPluscooldownMap) {
-            ObjectIterator<Object2IntMap.Entry<UUID>> iterator =
-                    rpgPluscooldownMap.object2IntEntrySet().fastIterator();
-            while (iterator.hasNext()) {
-                Object2IntMap.Entry<UUID> entry = iterator.next();
-                int remaining = entry.getIntValue() - 1;
-                if (remaining <= 0) {
-                    iterator.remove();
-                } else {
-                    entry.setValue(remaining);
-                }
-            }
-        }
+    private CommonTickHandlerRpgPlus() {
     }
 
     public static boolean tryStartCooldown(EntityPlayer player, int ticks) {
@@ -47,13 +21,11 @@ public class CommonTickHandlerRpgPlus {
             return false;
         }
         synchronized (rpgPluscooldownMap) {
-            if (rpgPluscooldownMap.getInt(uuid) > 0) {
+            if (remainingTicks(uuid) > 0) {
                 return false;
             }
             if (ticks > 0) {
-                rpgPluscooldownMap.put(uuid, ticks);
-            } else {
-                rpgPluscooldownMap.removeInt(uuid);
+                rpgPluscooldownMap.put(uuid, now() + ticks);
             }
             return true;
         }
@@ -65,7 +37,24 @@ public class CommonTickHandlerRpgPlus {
             return 0;
         }
         synchronized (rpgPluscooldownMap) {
-            return rpgPluscooldownMap.getInt(uuid);
+            return remainingTicks(uuid);
         }
+    }
+
+    /** Caller holds the lock. Drops the entry once it has expired. */
+    private static int remainingTicks(UUID uuid) {
+        if (!rpgPluscooldownMap.containsKey(uuid)) {
+            return 0;
+        }
+        int remaining = rpgPluscooldownMap.getInt(uuid) - now();
+        if (remaining <= 0) {
+            rpgPluscooldownMap.removeInt(uuid);
+            return 0;
+        }
+        return remaining;
+    }
+
+    private static int now() {
+        return MinecraftServer.getServer().getTickCounter();
     }
 }

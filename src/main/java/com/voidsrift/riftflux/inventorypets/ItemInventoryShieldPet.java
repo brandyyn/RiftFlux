@@ -9,8 +9,8 @@ import net.minecraft.world.World;
 public class ItemInventoryShieldPet extends ItemInventoryPet {
     private final boolean fluxVariant;
 
-    public ItemInventoryShieldPet(String unlocalizedName, String displayName, String texturePath, boolean fluxVariant) {
-        super(unlocalizedName, displayName, texturePath);
+    public ItemInventoryShieldPet(String unlocalizedName, String texturePath, boolean fluxVariant) {
+        super(unlocalizedName, texturePath);
         this.fluxVariant = fluxVariant;
         setMaxDamage(fluxVariant ? 378 : 250);
     }

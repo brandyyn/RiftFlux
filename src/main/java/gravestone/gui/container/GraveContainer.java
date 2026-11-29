@@ -38,20 +38,23 @@ public class GraveContainer extends Container {
    }
 
    public boolean canInteractWith(EntityPlayer player) {
-      return true;
+      return this.graveInventory.isUseableByPlayer(player);
+   }
+
+   @Override
+   public ItemStack slotClick(int slot, int button, int mode, EntityPlayer player) {
+      if (!this.canInteractWith(player)) return null;
+      return super.slotClick(slot, button, mode, player);
    }
 
    public ItemStack transferStackInSlot(EntityPlayer player, int slot) {
+      if (!this.canInteractWith(player) || slot < 0 || slot >= ROWS_COUNT * COLUMNS_COUNT) return null;
       ItemStack stack = null;
       Slot slotObject = (Slot)this.inventorySlots.get(slot);
       if (slotObject != null && slotObject.getHasStack()) {
          ItemStack stackInSlot = slotObject.getStack();
          stack = stackInSlot.copy();
-         if (slot >= this.graveInventory.getSizeInventoryForGui()) {
-            return null;
-         }
-
-         if (!this.mergeItemStack(stackInSlot, this.graveInventory.getSizeInventoryForGui(), 36 + this.graveInventory.getSizeInventoryForGui(), true)) {
+         if (!this.mergeItemStack(stackInSlot, ROWS_COUNT * COLUMNS_COUNT, this.inventorySlots.size(), true)) {
             return null;
          }
 

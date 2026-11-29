@@ -98,6 +98,15 @@ public final class ClientProxy extends CommonProxy {
     }
 
     @Override
+    public void addSparkleParticle(World world, double x, double y, double z, double vx, double vy, double vz, float scale, int rgb) {
+        if (world.isRemote) {
+            EntitySparkleFX particle = new EntitySparkleFX(world, x, y, z, vx, vy, vz, scale);
+            particle.setTint(rgb);
+            FMLClientHandler.instance().getClient().effectRenderer.addEffect((EntityFX) particle);
+        }
+    }
+
+    @Override
     public void addSparkleParticle(World world, double x, double y, double z, double vx, double vy, double vz, float scale) {
         if (world.isRemote) {
             EntitySparkleFX particle = new EntitySparkleFX(world, x, y, z, vx, vy, vz, scale);

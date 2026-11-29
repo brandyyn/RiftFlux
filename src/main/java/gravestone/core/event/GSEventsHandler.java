@@ -87,14 +87,20 @@ public class GSEventsHandler {
 
    @SubscribeEvent(priority = EventPriority.HIGHEST)
    public void onCapturedPetDrops(LivingDropsEvent event) {
-      if (FMLCommonHandler.instance().getEffectiveSide().isServer()
+      if (!event.entityLiving.worldObj.isRemote
             && CorpseHelper.wasCaptured(event.entityLiving)) {
-         event.drops.clear();
+         // The corpse owns the complete inventory snapshot. Clearing at HIGHEST
+         // is insufficient: later equipment handlers can repopulate the drop list.
+         event.setCanceled(true);
       }
    }
 
    @SubscribeEvent(priority = EventPriority.LOWEST)
    public void onPlayerClone(PlayerEvent.Clone event) {
+      if (!event.entityPlayer.worldObj.isRemote) {
+         gravestone.core.GravePlayerIndex.remove(event.original);
+         gravestone.core.GravePlayerIndex.update(event.entityPlayer);
+      }
       if (event.wasDeath && FMLCommonHandler.instance().getEffectiveSide().isServer()) {
          GraveStoneDeathInventory.restoreConfiguredItems(event.original, event.entityPlayer);
          GSCompatibilityTwilightForest.clearCharmHandling(event.original);
@@ -115,6 +121,9 @@ public class GSEventsHandler {
    @SubscribeEvent
    public void entityJoinWorldEvent(EntityJoinWorldEvent event) {
       if (!event.world.isRemote) {
+         if (event.entity instanceof EntityPlayer) {
+            gravestone.core.GravePlayerIndex.update((EntityPlayer)event.entity);
+         }
          Entity entity = event.entity;
          if (GraveStoneConfig.generateVillagerGraves && entity instanceof EntityVillager
                || GraveStoneConfig.generatePetGraves && entity instanceof EntityLivingBase
@@ -147,6 +156,12 @@ public class GSEventsHandler {
 
    @SubscribeEvent
    public void worldUnloading(Unload event) {
+      if (!event.world.isRemote) {
+         gravestone.core.GravePlayerIndex.unload(event.world.provider.dimensionId);
+         CatacombsGenerator.unloadDimension(event.world.provider.dimensionId);
+         MemorialGenerator.unloadDimension(event.world.provider.dimensionId);
+         SingleGraveGenerator.unloadDimension(event.world.provider.dimensionId);
+      }
       if (FMLCommonHandler.instance().getEffectiveSide().isServer()
             && event.world.provider.dimensionId == 0) {
          MobHandler.saveMobsSpawnTime(event.world);

@@ -1,24 +1,20 @@
 package com.voidsrift.riftflux.mixin.early;
 
 import com.voidsrift.riftflux.client.ScaledResolutionCache;
-import com.voidsrift.riftflux.invasion.wyrm.EntityWormSegment;
+import com.voidsrift.riftflux.client.BossBarClassification;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.FontRenderer;
 import net.minecraft.client.gui.Gui;
 import net.minecraft.client.gui.GuiIngame;
 import net.minecraft.client.gui.ScaledResolution;
 import net.minecraft.entity.boss.BossStatus;
-import net.minecraft.util.StatCollector;
-import net.minecraft.util.StringUtils;
 import org.lwjgl.opengl.GL11;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
-import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-import java.util.Locale;
 
 @Mixin(GuiIngame.class)
 public abstract class MixinGuiIngame_EyeBossBarColor extends Gui {
@@ -27,8 +23,9 @@ public abstract class MixinGuiIngame_EyeBossBarColor extends Gui {
 
     @Inject(method = "renderBossHealth", at = @At("HEAD"), cancellable = true)
     private void riftflux$renderCustomBossBar(CallbackInfo ci) {
-        boolean eyeOfCthulhu = riftflux$isEyeOfCthulhuBossBar();
-        boolean voidGod = riftflux$isVoidGodBossBar();
+        int kind = BossBarClassification.get(BossStatus.bossName);
+        boolean eyeOfCthulhu = (kind & BossBarClassification.EYE) != 0;
+        boolean voidGod = (kind & BossBarClassification.VOID_GOD) != 0;
         if (!eyeOfCthulhu && !voidGod) {
             return;
         }
@@ -69,36 +66,4 @@ public abstract class MixinGuiIngame_EyeBossBarColor extends Gui {
         ci.cancel();
     }
 
-    @Unique
-    private static boolean riftflux$isEyeOfCthulhuBossBar() {
-        String current = riftflux$normalize(BossStatus.bossName);
-        if (current.isEmpty()) {
-            return false;
-        }
-
-        if (current.contains("eye of cthulhu")) {
-            return true;
-        }
-
-        String legacyName = riftflux$normalize(StatCollector.translateToLocal("entity.EyeOfCthulhu.name"));
-        if (!legacyName.isEmpty() && current.equals(legacyName)) {
-            return true;
-        }
-
-        String moddedName = riftflux$normalize(StatCollector.translateToLocal("entity.riftflux.EyeOfCthulhu.name"));
-        return !moddedName.isEmpty() && current.equals(moddedName);
-    }
-
-    @Unique
-    private static boolean riftflux$isVoidGodBossBar() {
-        return EntityWormSegment.isVoidGodBossBarName(BossStatus.bossName);
-    }
-
-    @Unique
-    private static String riftflux$normalize(String text) {
-        if (text == null) {
-            return "";
-        }
-        return StringUtils.stripControlCodes(text).trim().toLowerCase(Locale.ROOT);
-    }
 }

@@ -8,7 +8,6 @@ import net.minecraft.util.MathHelper;
 import net.nmccoy.legendgear.legacy.items.ItemTitanBand;
 
 public final class PetKnockdownCarry {
-    public static final String PLAYER_CARRY_TICKS_TAG = "RiftFluxPetCarryTicks";
     private static final byte STATE_NONE = 0;
     private static final byte STATE_CARRIED = 1;
     private static final byte STATE_THROWN = 2;
@@ -99,33 +98,48 @@ public final class PetKnockdownCarry {
         return ModConfig.enablePetKnockdownPickupAndThrow && isThrown(entity);
     }
 
+    /** Called every tick while carried (updateCarriedPosition); only a state change touches the saved flags. */
     public static void markCarried(EntityLivingBase entity) {
-        entity.getEntityData().setBoolean(CARRIED_TAG, true);
-        entity.getEntityData().setBoolean(THROWN_TAG, false);
-        setState(entity, STATE_CARRIED);
+        if (getState(entity) == STATE_CARRIED) {
+            return;
+        }
+        writeState(entity, STATE_CARRIED);
     }
 
     public static void markThrown(EntityLivingBase entity) {
-        entity.getEntityData().setBoolean(CARRIED_TAG, false);
-        entity.getEntityData().setBoolean(THROWN_TAG, true);
-        setState(entity, STATE_THROWN);
+        writeState(entity, STATE_THROWN);
     }
 
     public static void settleThrown(EntityLivingBase entity) {
-        entity.getEntityData().setBoolean(THROWN_TAG, false);
-        setState(entity, STATE_NONE);
+        writeState(entity, STATE_NONE);
+    }
+
+    /**
+     * Saves the state as at most one flag. Clearing only removes flags from existing Forge data, so a mob that was
+     * never carried gets no Forge data written to its save.
+     */
+    private static void writeState(EntityLivingBase entity, byte state) {
+        if (state == STATE_NONE) {
+            NBTTagCompound data = PetRosterService.peekForgeData(entity);
+            if (data != null) {
+                data.removeTag(CARRIED_TAG);
+                data.removeTag(THROWN_TAG);
+            }
+        } else {
+            NBTTagCompound data = entity.getEntityData();
+            data.setBoolean(state == STATE_CARRIED ? CARRIED_TAG : THROWN_TAG, true);
+            data.removeTag(state == STATE_CARRIED ? THROWN_TAG : CARRIED_TAG);
+        }
+        setState(entity, state);
     }
 
     public static void clearState(EntityLivingBase entity) {
         if (entity == null) {
             return;
         }
-        entity.getEntityData().setBoolean(CARRIED_TAG, false);
-        entity.getEntityData().setBoolean(THROWN_TAG, false);
-        setState(entity, STATE_NONE);
+        writeState(entity, STATE_NONE);
         if (entity.ridingEntity instanceof EntityPlayer) {
             EntityPlayer carrier = (EntityPlayer) entity.ridingEntity;
-            carrier.getEntityData().setInteger(PLAYER_CARRY_TICKS_TAG, 0);
             entity.mountEntity(null);
         }
     }
@@ -153,16 +167,19 @@ public final class PetKnockdownCarry {
         if (entity instanceof PetKnockdownCarryAccess) {
             PetKnockdownCarryAccess access = (PetKnockdownCarryAccess) entity;
             if (!access.riftflux$isCarryStateInitialized()) {
-                NBTTagCompound data = entity.getEntityData();
-                byte state = data.getBoolean(CARRIED_TAG)
-                        ? STATE_CARRIED
-                        : (data.getBoolean(THROWN_TAG) ? STATE_THROWN : STATE_NONE);
-                access.riftflux$setCarryState(state);
+                access.riftflux$setCarryState(readSavedState(entity));
                 access.riftflux$setCarryStateInitialized(true);
             }
             return access.riftflux$getCarryState();
         }
-        NBTTagCompound data = entity.getEntityData();
+        return readSavedState(entity);
+    }
+
+    private static byte readSavedState(EntityLivingBase entity) {
+        NBTTagCompound data = PetRosterService.peekForgeData(entity);
+        if (data == null) {
+            return STATE_NONE;
+        }
         return data.getBoolean(CARRIED_TAG)
                 ? STATE_CARRIED
                 : (data.getBoolean(THROWN_TAG) ? STATE_THROWN : STATE_NONE);

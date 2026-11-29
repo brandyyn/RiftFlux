@@ -58,9 +58,13 @@ public class CommandRiftFlux extends CommandBase {
             "fallingstar",
             "summonfallingstar",
             "mocreeps",
+            "cardinal",
+            "deathstars",
+            "deepresonance",
+            "campfire",
             "help"
     };
-    private static final String ROOT_USAGE = "/riftflux <help|chatbubble|chatbubblestext|chatbubblesize|chatbubbles|chatbubblephoto|event|fallingstar|mocreeps> ...";
+    private static final String ROOT_USAGE = "commands.riftflux.usage";
     private static final String[] CHAT_BUBBLE_DIRECT_COMPLETIONS = new String[]{
             "gold",
             "auto",
@@ -173,7 +177,7 @@ public class CommandRiftFlux extends CommandBase {
             "off",
             "clear"
     };
-    private static final String EVENT_USAGE = "/riftflux event <fog|day_fog|night_fog|weather_fog|mist|day_mist|night_mist|starshower|sun[:name|texture]|moon[:name|texture]|<configured celestial name>|clear> [name|texture] [on|off|toggle|clear]";
+    private static final String EVENT_USAGE = "commands.riftflux.event.usage";
 
     private final String commandName;
     private final Mode mode;
@@ -214,13 +218,13 @@ public class CommandRiftFlux extends CommandBase {
     @Override
     public String getCommandUsage(ICommandSender sender) {
         if (mode == Mode.CHAT_BUBBLE) {
-            return "/chatbubble <color|auto> or /chatbubble <setting> <value>";
+            return net.minecraft.util.StatCollector.translateToLocal("commands.riftflux.chat_bubble.usage");
         }
         if (mode == Mode.CHAT_BUBBLE_TEXT) {
-            return "/chatbubblestext <color|auto>";
+            return net.minecraft.util.StatCollector.translateToLocal("commands.riftflux.chat_bubble_text.usage");
         }
         if (mode == Mode.CHAT_BUBBLE_SIZE) {
-            return "/chatbubblesize <" + ModConfig.CHAT_BUBBLES_TEXT_SCALE_MIN + "-" + ModConfig.CHAT_BUBBLES_TEXT_SCALE_MAX + ">";
+            return net.minecraft.util.StatCollector.translateToLocalFormatted("commands.riftflux.chat_bubble_size.usage", ModConfig.CHAT_BUBBLES_TEXT_SCALE_MIN, ModConfig.CHAT_BUBBLES_TEXT_SCALE_MAX);
         }
         return ROOT_USAGE;
     }
@@ -277,6 +281,13 @@ public class CommandRiftFlux extends CommandBase {
         if (MoreCreepsCommand.isSubCommand(subCommand)) {
             return MoreCreepsCommand.complete(args, 1);
         }
+        if (com.voidsrift.riftflux.starsofdeath.StarsOfDeathCommand.isSubCommand(subCommand)) {
+            return com.voidsrift.riftflux.starsofdeath.StarsOfDeathCommand.complete(args, 1);
+        }
+        if (com.voidsrift.riftflux.campfire.CampfiresContent.isEnabled()
+                && com.voidsrift.riftflux.campfire.util.CommandCampfireBackport.isSubCommand(subCommand)) {
+            return com.voidsrift.riftflux.campfire.util.CommandCampfireBackport.complete(sender, args, 1);
+        }
         return null;
     }
 
@@ -298,21 +309,28 @@ public class CommandRiftFlux extends CommandBase {
         }
         String[] remaining = dropFirst(args);
         if (isChatBubbleSubCommand(subCommand)) {
-            processChatBubbleCommand(sender, remaining, "/riftflux chatbubble <color|auto>");
+            processChatBubbleCommand(sender, remaining, "commands.riftflux.chatbubble.usage");
         } else if (isChatBubbleTextSubCommand(subCommand)) {
-            processChatBubbleTextCommand(sender, remaining, "/riftflux chatbubblestext <color|auto>");
+            processChatBubbleTextCommand(sender, remaining, "commands.riftflux.chatbubblestext.usage");
         } else if (isChatBubbleSizeSubCommand(subCommand)) {
-            processChatBubbleSizeCommand(sender, remaining, "/riftflux chatbubblesize <" + ModConfig.CHAT_BUBBLES_TEXT_SCALE_MIN + "-" + ModConfig.CHAT_BUBBLES_TEXT_SCALE_MAX + ">");
+            processChatBubbleSizeCommand(sender, remaining, "commands.riftflux.chatbubblesize.usage");
         } else if (isChatBubbleConfigSubCommand(subCommand)) {
-            processChatBubbleConfigCommand(sender, remaining, "/riftflux chatbubbles <setting> <value>");
+            processChatBubbleConfigCommand(sender, remaining, "commands.riftflux.chatbubbles.usage");
         } else if (isChatBubblePhotoSubCommand(subCommand)) {
-            processChatBubblePhotoCommand(sender, remaining, "/riftflux chatbubblephoto <true|false>");
+            processChatBubblePhotoCommand(sender, remaining, "commands.riftflux.chatbubblephoto.usage");
         } else if (isEventSubCommand(subCommand)) {
             processEventCommand(sender, remaining, EVENT_USAGE);
         } else if (isFallingStarSubCommand(subCommand)) {
             processFallingStarCommand(sender, remaining);
         } else if (MoreCreepsCommand.isSubCommand(subCommand)) {
             MoreCreepsCommand.process(sender, remaining);
+        } else if (com.voidsrift.riftflux.cardinal.CardinalCommand.isSubCommand(subCommand)) {
+            com.voidsrift.riftflux.cardinal.CardinalCommand.process(sender, remaining);
+        } else if (com.voidsrift.riftflux.starsofdeath.StarsOfDeathCommand.isSubCommand(subCommand)) {
+            com.voidsrift.riftflux.starsofdeath.StarsOfDeathCommand.process(sender, remaining);
+        } else if (com.voidsrift.riftflux.campfire.CampfiresContent.isEnabled()
+                && com.voidsrift.riftflux.campfire.util.CommandCampfireBackport.isSubCommand(subCommand)) {
+            com.voidsrift.riftflux.campfire.util.CommandCampfireBackport.process(sender, remaining);
         } else {
             throw new WrongUsageException(ROOT_USAGE);
         }
@@ -323,21 +341,21 @@ public class CommandRiftFlux extends CommandBase {
             throw new CommandException("commands.generic.permission");
         }
         if (args != null && args.length != 0) {
-            throw new WrongUsageException("/riftflux fallingstar");
+            throw new WrongUsageException("commands.riftflux.fallingstar.usage");
         }
         if (!ModConfig.enableLegendGearModule) {
-            sender.addChatMessage(new ChatComponentText("LegendGear is disabled in the RiftFlux config."));
+            sender.addChatMessage(new net.minecraft.util.ChatComponentTranslation("text.riftflux.legendgear_is_disabled_in_the_riftflux_config"));
             return;
         }
         if (!(sender instanceof EntityPlayer)) {
-            sender.addChatMessage(new ChatComponentText("Only players can summon a falling star."));
+            sender.addChatMessage(new net.minecraft.util.ChatComponentTranslation("text.riftflux.only_players_can_summon_a_falling_star"));
             return;
         }
 
         EntityPlayer player = (EntityPlayer) sender;
         EntityFallingStar star = new EntityFallingStar(player);
         if (player.worldObj.spawnEntityInWorld(star)) {
-            sender.addChatMessage(new ChatComponentText("Summoned a LegendGear falling star."));
+            sender.addChatMessage(new net.minecraft.util.ChatComponentTranslation("text.riftflux.summoned_a_legendgear_falling_star"));
         }
     }
 
@@ -356,11 +374,11 @@ public class CommandRiftFlux extends CommandBase {
         if ("clear".equalsIgnoreCase(eventName) && args.length == 1) {
             World clearWorld = sender.getEntityWorld();
             if (clearWorld == null || clearWorld.provider == null || clearWorld.isRemote) {
-                sender.addChatMessage(new ChatComponentText("RiftFlux event overrides can only be changed on the server."));
+                sender.addChatMessage(new net.minecraft.util.ChatComponentTranslation("text.riftflux.riftflux_event_overrides_can_only_be_changed_on"));
                 return;
             }
             CelestialFogEventServerEvents.clearEventOverrides(clearWorld);
-            sender.addChatMessage(new ChatComponentText("RiftFlux celestial event overrides cleared."));
+            sender.addChatMessage(new net.minecraft.util.ChatComponentTranslation("text.riftflux.riftflux_celestial_event_overrides_cleared"));
             return;
         }
 
@@ -398,7 +416,7 @@ public class CommandRiftFlux extends CommandBase {
 
         World world = sender.getEntityWorld();
         if (world == null || world.provider == null || world.isRemote) {
-            sender.addChatMessage(new ChatComponentText("RiftFlux events can only be changed on the server."));
+            sender.addChatMessage(new net.minecraft.util.ChatComponentTranslation("text.riftflux.riftflux_events_can_only_be_changed_on_the_serve"));
             return;
         }
 
@@ -408,19 +426,19 @@ public class CommandRiftFlux extends CommandBase {
             } else {
                 CelestialFogEventServerEvents.clearEventOverride(world, target.event);
             }
-            sender.addChatMessage(new ChatComponentText("RiftFlux " + eventName + " event override cleared."));
+            sender.addChatMessage(new net.minecraft.util.ChatComponentTranslation("text.riftflux.riftflux_s_event_override_cleared", eventName));
         } else if (toggle) {
             active = target.hasTexture()
                     ? CelestialFogEventServerEvents.toggleEventTexture(world, target.event == CelestialFogEventServerEvents.ManualEvent.SUN, target.texture)
                     : CelestialFogEventServerEvents.toggleEvent(world, target.event);
-            sender.addChatMessage(new ChatComponentText("RiftFlux " + eventName + " event " + (active ? "enabled" : "disabled") + "."));
+            sender.addChatMessage(new net.minecraft.util.ChatComponentTranslation("text.riftflux.riftflux_s_event_s", eventName, (active ? "enabled" : "disabled")));
         } else {
             if (target.hasTexture()) {
                 CelestialFogEventServerEvents.setEventTextureOverride(world, target.event == CelestialFogEventServerEvents.ManualEvent.SUN, target.texture, active);
             } else {
                 CelestialFogEventServerEvents.setEventOverride(world, target.event, active);
             }
-            sender.addChatMessage(new ChatComponentText("RiftFlux " + eventName + " event " + (active ? "enabled" : "disabled") + "."));
+            sender.addChatMessage(new net.minecraft.util.ChatComponentTranslation("text.riftflux.riftflux_s_event_s", eventName, (active ? "enabled" : "disabled")));
         }
     }
 
@@ -431,7 +449,7 @@ public class CommandRiftFlux extends CommandBase {
 
         String first = args[0].trim();
         if ("config".equalsIgnoreCase(first) || "settings".equalsIgnoreCase(first)) {
-            processChatBubbleConfigCommand(sender, dropFirst(args), "/chatbubble config <setting> <value>");
+            processChatBubbleConfigCommand(sender, dropFirst(args), "commands.riftflux.chatbubble_config.usage");
             return;
         }
         if (args.length == 2 && isColorConfigKey(first)) {
@@ -447,11 +465,11 @@ public class CommandRiftFlux extends CommandBase {
             return;
         }
         if (args.length == 2 && ModConfig.isChatBubblesConfigKey(first)) {
-            processChatBubbleConfigCommand(sender, args, "/chatbubble <setting> <value>");
+            processChatBubbleConfigCommand(sender, args, "commands.riftflux.chatbubble_setting.usage");
             return;
         }
         if (args.length == 1 && ModConfig.isChatBubblesConfigKey(first)) {
-            throw new WrongUsageException("/chatbubble " + first + " <value>");
+            throw new WrongUsageException("commands.riftflux.chatbubble_value.usage", first);
         }
         if (args.length == 1) {
             processChatBubbleColorValue(sender, first);
@@ -463,7 +481,7 @@ public class CommandRiftFlux extends CommandBase {
 
     private static void processChatBubbleSizeCommand(ICommandSender sender, String[] args, String usage) {
         if (args == null || args.length < 1 || args[0] == null || args[0].trim().isEmpty()) {
-            throw new WrongUsageException(usage);
+            throw new WrongUsageException(usage, ModConfig.CHAT_BUBBLES_TEXT_SCALE_MIN, ModConfig.CHAT_BUBBLES_TEXT_SCALE_MAX);
         }
         if (args.length == 1) {
             processClientConfigCommand(sender, "size", args[0]);
@@ -473,7 +491,7 @@ public class CommandRiftFlux extends CommandBase {
             processClientConfigCommand(sender, "size", args[1]);
             return;
         }
-        throw new WrongUsageException(usage);
+        throw new WrongUsageException(usage, ModConfig.CHAT_BUBBLES_TEXT_SCALE_MIN, ModConfig.CHAT_BUBBLES_TEXT_SCALE_MAX);
     }
 
     private static void processChatBubbleTextCommand(ICommandSender sender, String[] args, String usage) {
@@ -499,8 +517,8 @@ public class CommandRiftFlux extends CommandBase {
         String setting = args[0].trim();
         String normalized = ModConfig.normalizeChatBubblesConfigKey(setting);
         if (normalized == null) {
-            sender.addChatMessage(new ChatComponentText("Unknown chat bubble config: " + setting));
-            sender.addChatMessage(new ChatComponentText("Use: enabled, showown, background, photomode, color, textcolor, randomtextcolor, size, gap, blackbar, blackbaropacity, lifetime, or linelength."));
+            sender.addChatMessage(new net.minecraft.util.ChatComponentTranslation("text.riftflux.unknown_chat_bubble_config_s", setting));
+            sender.addChatMessage(new net.minecraft.util.ChatComponentTranslation("text.riftflux.use_enabled_showown_background_photomode_color_t"));
             return;
         }
         if ("color".equals(normalized)) {
@@ -520,7 +538,7 @@ public class CommandRiftFlux extends CommandBase {
     }
 
     private static void processChatBubbleColorValue(ICommandSender sender, String rawValue) {
-        EntityPlayer player = requirePlayer(sender, "set a RiftFlux chat bubble color");
+        EntityPlayer player = requirePlayer(sender, "commands.riftflux.action.bubble_color");
         if (player == null) {
             return;
         }
@@ -530,24 +548,24 @@ public class CommandRiftFlux extends CommandBase {
         if ("auto".equals(normalized) || "default".equals(normalized) || "clear".equals(normalized) || "random".equals(normalized)) {
             ChatBubbleColorManager.clearServerColor(player);
             sendClientConfig(player, "color", "AUTO");
-            player.addChatComponentMessage(new ChatComponentText("RiftFlux chat bubble color reset to automatic."));
+            player.addChatComponentMessage(new net.minecraft.util.ChatComponentTranslation("text.riftflux.riftflux_chat_bubble_color_reset_to_automatic"));
             return;
         }
 
         Integer color = ModConfig.parseRgbColorOrNull(raw);
         if (color == null) {
-            player.addChatComponentMessage(new ChatComponentText("Unknown chat bubble color: " + raw));
-            player.addChatComponentMessage(new ChatComponentText("Use a named color, #RRGGBB, 0xRRGGBB, or auto."));
+            player.addChatComponentMessage(new net.minecraft.util.ChatComponentTranslation("text.riftflux.unknown_chat_bubble_color_s", raw));
+            player.addChatComponentMessage(new net.minecraft.util.ChatComponentTranslation("text.riftflux.use_a_named_color_rrggbb_0xrrggbb_or_auto"));
             return;
         }
 
         ChatBubbleColorManager.setServerColor(player, color.intValue());
         sendClientConfig(player, "color", raw);
-        player.addChatComponentMessage(new ChatComponentText("RiftFlux chat bubble color set to " + ModConfig.describeRgbColorInput(raw, color.intValue()) + "."));
+        player.addChatComponentMessage(new net.minecraft.util.ChatComponentTranslation("text.riftflux.riftflux_chat_bubble_color_set_to_s", ModConfig.describeRgbColorInput(raw, color.intValue())));
     }
 
     private static void processChatBubbleTextColorValue(ICommandSender sender, String rawValue) {
-        EntityPlayer player = requirePlayer(sender, "set a RiftFlux chat bubble text color");
+        EntityPlayer player = requirePlayer(sender, "commands.riftflux.action.bubble_text_color");
         if (player == null) {
             return;
         }
@@ -557,7 +575,7 @@ public class CommandRiftFlux extends CommandBase {
         if ("auto".equals(normalized) || "default".equals(normalized) || "clear".equals(normalized) || "random".equals(normalized)) {
             ChatBubbleColorManager.clearServerTextColor(player);
             sendClientConfig(player, "textcolor", "AUTO");
-            player.addChatComponentMessage(new ChatComponentText("RiftFlux chat bubble text color reset to automatic."));
+            player.addChatComponentMessage(new net.minecraft.util.ChatComponentTranslation("text.riftflux.riftflux_chat_bubble_text_color_reset_to_automat"));
             return;
         }
         if ("true".equals(normalized) || "on".equals(normalized) || "yes".equals(normalized) || "1".equals(normalized)) {
@@ -568,18 +586,18 @@ public class CommandRiftFlux extends CommandBase {
 
         Integer color = ModConfig.parseRgbColorOrNull(raw);
         if (color == null) {
-            player.addChatComponentMessage(new ChatComponentText("Unknown chat bubble text color: " + raw));
-            player.addChatComponentMessage(new ChatComponentText("Use a named color, #RRGGBB, 0xRRGGBB, or auto."));
+            player.addChatComponentMessage(new net.minecraft.util.ChatComponentTranslation("text.riftflux.unknown_chat_bubble_text_color_s", raw));
+            player.addChatComponentMessage(new net.minecraft.util.ChatComponentTranslation("text.riftflux.use_a_named_color_rrggbb_0xrrggbb_or_auto"));
             return;
         }
 
         ChatBubbleColorManager.setServerTextColor(player, color.intValue());
         sendClientConfig(player, "textcolor", raw);
-        player.addChatComponentMessage(new ChatComponentText("RiftFlux chat bubble text color set to " + ModConfig.describeRgbColorInput(raw, color.intValue()) + "."));
+        player.addChatComponentMessage(new net.minecraft.util.ChatComponentTranslation("text.riftflux.riftflux_chat_bubble_text_color_set_to_s", ModConfig.describeRgbColorInput(raw, color.intValue())));
     }
 
     private static void processClientConfigCommand(ICommandSender sender, String setting, String value) {
-        EntityPlayer player = requirePlayer(sender, "change RiftFlux chat bubble config");
+        EntityPlayer player = requirePlayer(sender, "commands.riftflux.action.bubble_config");
         if (player == null) {
             return;
         }
@@ -593,7 +611,7 @@ public class CommandRiftFlux extends CommandBase {
         }
 
         sendClientConfig(player, setting, value);
-        player.addChatComponentMessage(new ChatComponentText("RiftFlux chat bubbles " + result + "."));
+        player.addChatComponentMessage(new net.minecraft.util.ChatComponentTranslation("text.riftflux.riftflux_chat_bubbles_s", result));
     }
 
     private static void sendClientConfig(EntityPlayer player, String setting, String value) {
@@ -604,9 +622,9 @@ public class CommandRiftFlux extends CommandBase {
         }
     }
 
-    private static EntityPlayer requirePlayer(ICommandSender sender, String action) {
+    private static EntityPlayer requirePlayer(ICommandSender sender, String actionKey) {
         if (!(sender instanceof EntityPlayer)) {
-            sender.addChatMessage(new ChatComponentText("Only players can " + action + "."));
+            sender.addChatMessage(new net.minecraft.util.ChatComponentTranslation("text.riftflux.only_players_can_s", new net.minecraft.util.ChatComponentTranslation(actionKey)));
             return null;
         }
         return (EntityPlayer) sender;

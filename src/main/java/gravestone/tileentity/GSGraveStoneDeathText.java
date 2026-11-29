@@ -114,7 +114,7 @@ public class GSGraveStoneDeathText {
          case ICE_DOG_STATUE:
             this.name = this.getValue(random, GraveStoneConfig.graveDogsNames);
             if (changeGraveType) {
-               byte newGraveType = GraveStoneHelper.getRandomGrave(GraveStoneHelper.getDogGraveForDeath((DamageSource)null, this.deathText), random);
+               byte newGraveType = GraveStoneHelper.getRandomGraveForDeath(GraveStoneHelper.DOG_OBSIDIAN_GRAVES, null, this.deathText, random);
                if (newGraveType != 0) {
                   this.tileEntity.setGraveType(newGraveType);
                }
@@ -135,7 +135,7 @@ public class GSGraveStoneDeathText {
          case ICE_CAT_STATUE:
             this.name = this.getValue(random, GraveStoneConfig.graveCatsNames);
             if (changeGraveType) {
-               byte newGraveType = GraveStoneHelper.getRandomGrave(GraveStoneHelper.getCatGraveForDeath((DamageSource)null, this.deathText), random);
+               byte newGraveType = GraveStoneHelper.getRandomGraveForDeath(GraveStoneHelper.CAT_OBSIDIAN_GRAVES, null, this.deathText, random);
                if (newGraveType != 0) {
                   this.tileEntity.setGraveType(newGraveType);
                }
@@ -144,7 +144,7 @@ public class GSGraveStoneDeathText {
          default:
             this.name = this.getValue(random, GraveStoneConfig.graveNames);
             if (changeGraveType) {
-               byte newGraveType = GraveStoneHelper.getRandomGrave(GraveStoneHelper.getPlayerGraveForDeath((DamageSource)null, this.deathText), random);
+               byte newGraveType = GraveStoneHelper.getRandomGraveForDeath(GraveStoneHelper.GENERATED_OBSIDIAN_GRAVES, null, this.deathText, random);
                if (newGraveType != 0) {
                   this.tileEntity.setGraveType(newGraveType);
                }

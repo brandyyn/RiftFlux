@@ -89,7 +89,7 @@ public class EntityAISootDepositFuel extends EntityAIBase implements SootSpriteT
     }
 
     private boolean findTarget() {
-        if (this.hasKnownTarget && this.isValid(this.sprite.worldObj.getTileEntity(this.targetX, this.targetY, this.targetZ))) {
+        if (this.hasKnownTarget && this.isValid(SootSpriteTargetCache.getLoadedTile(this.sprite.worldObj, this.targetX, this.targetY, this.targetZ))) {
             this.hasTarget = true;
             return true;
         }
@@ -126,7 +126,7 @@ public class EntityAISootDepositFuel extends EntityAIBase implements SootSpriteT
     }
 
     private boolean isLiveTarget(int x, int y, int z) {
-        TileEntity tile = this.sprite.worldObj.getTileEntity(x, y, z);
+        TileEntity tile = SootSpriteTargetCache.getLoadedTile(this.sprite.worldObj, x, y, z);
         return tile instanceof TileEntityFurnace && !tile.isInvalid();
     }
 
@@ -152,7 +152,7 @@ public class EntityAISootDepositFuel extends EntityAIBase implements SootSpriteT
     }
 
     private boolean tryDeposit() {
-        TileEntity tile = this.sprite.worldObj.getTileEntity(this.targetX, this.targetY, this.targetZ);
+        TileEntity tile = SootSpriteTargetCache.getLoadedTile(this.sprite.worldObj, this.targetX, this.targetY, this.targetZ);
         if (tile instanceof IInventory && this.insertIntoSlot((IInventory)tile, FUEL_SLOT)) {
             this.sprite.playSound("random.pop", 0.5F, 1.5F);
             return true;

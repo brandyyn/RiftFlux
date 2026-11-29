@@ -87,41 +87,9 @@ implements IGrowable {
         }
     }
 
+    /** Shared mushroom spread (chance scale, density limit, natural dim-light rule); 1-in-X roll from BlueMushroomSpreadChance. */
     public void updateTick(World world, int x, int y, int z, Random random) {
-        if (world.canBlockSeeTheSky(x, y, z)) {
-            return;
-        }
-        if (random.nextInt(25) == 0) {
-            int tempY;
-            int tempZ;
-            int tempX;
-            int b0 = 4;
-            int l = 5;
-            for (tempX = x - b0; tempX <= x + b0; ++tempX) {
-                for (tempZ = z - b0; tempZ <= z + b0; ++tempZ) {
-                    for (tempY = y - 1; tempY <= y + 1; ++tempY) {
-                        if (world.getBlock(tempX, tempY, tempZ) != this || --l > 0) continue;
-                        return;
-                    }
-                }
-            }
-            tempX = x + random.nextInt(3) - 1;
-            tempZ = y + random.nextInt(2) - random.nextInt(2);
-            tempY = z + random.nextInt(3) - 1;
-            for (int l1 = 0; l1 < 4; ++l1) {
-                if (world.isAirBlock(tempX, tempZ, tempY) && this.canBlockStay(world, tempX, tempZ, tempY)) {
-                    x = tempX;
-                    y = tempZ;
-                    z = tempY;
-                }
-                tempX = x + random.nextInt(3) - 1;
-                tempZ = y + random.nextInt(2) - random.nextInt(2);
-                tempY = z + random.nextInt(3) - 1;
-            }
-            if (world.isAirBlock(tempX, tempZ, tempY) && this.canBlockStay(world, tempX, tempZ, tempY)) {
-                world.setBlock(tempX, tempZ, tempY, (Block)this);
-            }
-        }
+        com.voidsrift.riftflux.plants.MushroomSpread.tick(this, world, x, y, z, random, ModConfig.blueMushroomSpreadChance, true);
     }
 
     public boolean canPlaceBlockAt(World world, int x, int y, int z) {
@@ -142,7 +110,8 @@ implements IGrowable {
         }
         if (y >= 0 && y < 256) {
             Block block = world.getBlock(x, y - 1, z);
-            return !world.canBlockSeeTheSky(x, y, z) && block.equals(EnumBlock.fungal.block) && block.canSustainPlant((IBlockAccess)world, x, y - 1, z, ForgeDirection.UP, (IPlantable)this);
+            // Same dim-light rule as vanilla mushrooms (light below 13), unless MushroomsIgnoreLight applies.
+            return (com.voidsrift.riftflux.plants.MushroomSpread.ignoreLight() || world.getFullBlockLightValue(x, y, z) < 13) && block.equals(EnumBlock.fungal.block) && block.canSustainPlant((IBlockAccess)world, x, y - 1, z, ForgeDirection.UP, (IPlantable)this);
         }
         return false;
     }

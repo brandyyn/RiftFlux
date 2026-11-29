@@ -26,6 +26,11 @@ public class TimeHelper {
       return isGraveSpawnTime;
    }
 
+   public static boolean isGraveSpawnTime(World world) {
+      long time = getDayTime(world);
+      return time > GRAVE_SPAWN_START_TIME && time < GRAVE_SPAWN_END_TIME || world.isThundering();
+   }
+
    public static void setIsGraveSpawnTime(boolean isValidTime) {
       isGraveSpawnTime = isValidTime;
    }

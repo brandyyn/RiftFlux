@@ -296,6 +296,10 @@ IExtendedEntityProperties {
 
     public boolean isItemValidForSlot(int i, ItemStack itemstack) {
         if (itemstack.getItem() instanceof ItemRpgInvArmor) {
+            if (RpgInventoryBaubleBridge.isCanonicalSlot(this.player, i)
+                    && RpgInventoryBaubleBridge.isDuplicateBlocked(this.player, i, itemstack)) {
+                return false;
+            }
             ItemRpgInvArmor tmp = (ItemRpgInvArmor)itemstack.getItem();
             switch (i) {
                 case 0: {

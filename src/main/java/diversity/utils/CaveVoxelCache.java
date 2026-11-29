@@ -4,12 +4,13 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * Small transient handoff for expensive procedural cave voxel models.
+ * Small transient cache for expensive procedural cave voxel models.
  *
- * Minecraft retains every StructureStart seen by a map generator. Keeping a
- * Table3d on each component therefore leaked voxel graphs with exploration.
- * Models are removed as soon as their owning structure starts building, so
- * completed structures do not retain generated voxel graphs here.
+ * A cave spans several populate passes. Its model stays here until the last
+ * pass covering it has built (see GlobalFeature#finishCaveChunk), so the model
+ * is generated once instead of once per chunk. Minecraft retains every
+ * StructureStart, so models never live on the components themselves; the
+ * access-ordered cap bounds memory when exploration leaves caves half built.
  */
 public final class CaveVoxelCache {
     private static final int MAX_MODELS = 8;
@@ -28,8 +29,15 @@ public final class CaveVoxelCache {
     private CaveVoxelCache() {
     }
 
-    public static synchronized Table3d take(Object owner) {
-        return MODELS.remove(owner);
+    public static synchronized Table3d get(Object owner) {
+        return MODELS.get(owner);
+    }
+
+    public static synchronized void remove(Object owner) {
+        Table3d model = MODELS.remove(owner);
+        if (model != null) {
+            model.clear();
+        }
     }
 
     public static synchronized void put(Object owner, Table3d model) {

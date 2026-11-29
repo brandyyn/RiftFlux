@@ -1,25 +1,28 @@
 package net.mcft.copy.betterstorage.utils;
 
-import java.util.HashMap;
-import java.util.Map;
 
 import net.minecraft.entity.Entity;
 import net.minecraftforge.common.IExtendedEntityProperties;
 
 public final class EntityUtils {
-	
-	private static Map<Class, String> propertiesLookup = new HashMap<Class, String>();
-	
-	private EntityUtils() {  }
+    private static final ClassValue<Identifier> IDENTIFIERS = new ClassValue<Identifier>() {
+        @Override protected Identifier computeValue(Class<?> type) {
+            try { return new Identifier((String) type.getField("identifier").get(null), null); }
+            catch (ReflectiveOperationException e) { return new Identifier(null, e); }
+        }
+    };
+    private static final class Identifier {
+        final String value;
+        final ReflectiveOperationException failure;
+        Identifier(String value, ReflectiveOperationException failure) { this.value = value; this.failure = failure; }
+    }
+
+    private EntityUtils() {  }
 	
 	public static String getIdentifier(Class<? extends IExtendedEntityProperties> propertiesClass) {
-		String identifier = propertiesLookup.get(propertiesClass);
-		if (identifier == null) {
-			try { identifier = (String)propertiesClass.getField("identifier").get(null); }
-			catch (Exception e) { throw new Error(e); }
-			propertiesLookup.put(propertiesClass, identifier);
-		}
-		return identifier;
+        Identifier identifier = IDENTIFIERS.get(propertiesClass);
+        if (identifier.failure != null) throw new Error(identifier.failure);
+        return identifier.value;
 	}
 	
 	public static <T extends IExtendedEntityProperties> T getProperties(Entity entity, Class<T> propertiesClass) {
@@ -29,7 +32,7 @@ public final class EntityUtils {
 	
 	public static <T extends IExtendedEntityProperties> T createProperties(Entity entity, Class<T> propertiesClass) {
 		try {
-			T properties = propertiesClass.getConstructor().newInstance();
+			T properties = com.voidsrift.riftflux.util.CachedConstructors.create(propertiesClass);
 			entity.registerExtendedProperties(getIdentifier(propertiesClass), properties);
 			return properties;
 		} catch (Exception e) { throw new Error(e); }

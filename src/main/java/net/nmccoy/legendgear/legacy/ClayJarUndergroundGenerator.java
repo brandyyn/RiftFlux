@@ -21,6 +21,10 @@ public class ClayJarUndergroundGenerator implements IWorldGenerator {
     private static final int MAX_SPAWN_ATTEMPTS_PER_CHUNK = 256;
     private static final int MAX_VERTICAL_PROBE_DISTANCE = 2;
 
+    /** Config array the cached loot was parsed from; a config reload assigns a new array. */
+    private String[] parsedLootSource;
+    private List<JarLootEntry> parsedLoot;
+
     @Override
     public void generate(Random random, int chunkX, int chunkZ, World world, IChunkProvider chunkGenerator, IChunkProvider chunkProvider) {
         if (world == null || world.provider == null || world.provider.dimensionId != 0) {
@@ -44,7 +48,13 @@ public class ClayJarUndergroundGenerator implements IWorldGenerator {
             maxY = swap;
         }
 
-        List<JarLootEntry> lootEntries = parseLootEntries(LegendGear.clayJarNaturalLootEntries);
+        // Parsed once per config value instead of per chunk: parsing splits strings and looks up items.
+        String[] lootSource = LegendGear.clayJarNaturalLootEntries;
+        if (parsedLoot == null || parsedLootSource != lootSource) {
+            parsedLoot = parseLootEntries(lootSource);
+            parsedLootSource = lootSource;
+        }
+        List<JarLootEntry> lootEntries = parsedLoot;
         int worldXBase = chunkX * 16;
         int worldZBase = chunkZ * 16;
         for (int attempt = 0; attempt < spawnAttempts; ++attempt) {

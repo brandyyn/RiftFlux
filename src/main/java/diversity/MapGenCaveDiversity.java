@@ -15,6 +15,7 @@ import diversity.structure.DwarvenCave;
 import diversity.structure.GlobalFeature;
 import diversity.suppliers.EnumCave;
 import diversity.utils.Point;
+import com.gtnewhorizon.gtnhlib.datastructs.space.HashSet2D;
 import java.util.Map;
 import java.util.Random;
 import net.minecraft.world.World;
@@ -24,6 +25,16 @@ import net.minecraft.world.gen.structure.StructureStart;
 
 public class MapGenCaveDiversity
 extends MapGenScatteredFeature {
+    /**
+     * MapGenStructure caches only accepted starts, so a rejected candidate would be
+     * re-evaluated by every chunk generated within range (up to 17x17 times).
+     * Only nearby candidates are re-checked, so a small cap bounds memory to a few KB.
+     * Cleared when this generator is bound to a different world, so no world is retained past use.
+     */
+    private static final int MAX_REJECTED_CANDIDATES = 256;
+    private final HashSet2D rejectedCandidates = new HashSet2D();
+    private World rejectedCandidatesWorld;
+
     public MapGenCaveDiversity() {
     }
 
@@ -56,8 +67,24 @@ extends MapGenScatteredFeature {
         x1 *= maxDistanceBetweenScatteredFeatures;
         z1 *= maxDistanceBetweenScatteredFeatures;
         if (coordX == (x1 += random.nextInt(maxDistanceBetweenScatteredFeatures - minDistanceBetweenScatteredFeatures)) && coordZ == (z1 += random.nextInt(maxDistanceBetweenScatteredFeatures - minDistanceBetweenScatteredFeatures))) {
+            if (this.rejectedCandidatesWorld != this.worldObj) {
+                this.rejectedCandidates.clear();
+                this.rejectedCandidatesWorld = this.worldObj;
+            }
+            if (this.rejectedCandidates.contains(coordX, coordZ)) {
+                return false;
+            }
             BiomeGenBase biome = this.worldObj.getWorldChunkManager().getBiomeGenAt(coordX * 16 + 8, coordZ * 16 + 8);
-            return EnumCave.canSpawnInBiome(biome);
+            // Caves sit around y=42 and their roofs breach ocean/river floors, so keep the whole footprint off water biomes.
+            if (EnumCave.canSpawnInBiome(biome)
+                    && StructureSpawnRules.isAwayFromWaterBiomes(this.worldObj, coordX * 16 + 8, coordZ * 16 + 8, 48)) {
+                return true;
+            }
+            if (this.rejectedCandidates.size() >= MAX_REJECTED_CANDIDATES) {
+                this.rejectedCandidates.clear();
+            }
+            this.rejectedCandidates.add(coordX, coordZ);
+            return false;
         }
         return false;
     }

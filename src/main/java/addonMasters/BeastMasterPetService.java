@@ -57,9 +57,9 @@ public final class BeastMasterPetService {
                 && entry.entitySnapshot.hasKey("id")) {
             writeCrystal(emptyCrystal, target, entry);
             target.setDead();
-            player.addChatMessage(new ChatComponentText("Beastmaster pet captured in a crystal."));
+            player.addChatMessage(new net.minecraft.util.ChatComponentTranslation("text.riftflux.beastmaster_pet_captured_in_a_crystal"));
         } else {
-            player.addChatMessage(new ChatComponentText("Creature tamed as your Beastmaster pet."));
+            player.addChatMessage(new net.minecraft.util.ChatComponentTranslation("text.riftflux.creature_tamed_as_your_beastmaster_pet"));
         }
         return true;
     }

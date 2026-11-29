@@ -25,6 +25,11 @@ public class RenderCreep extends RenderLiving {
     private float nameTagModelHeight;
     /** Model part the held item is attached to, or null when the creature shows no held item. */
     private ModelRenderer heldItemArm;
+    private ModelRenderer mouthPart;
+    private float mouthX;
+    private float mouthY;
+    private float mouthZ;
+    private float mouthItemSize;
 
     public RenderCreep(ModelBase model, float shadowSize) {
         super(model, shadowSize);
@@ -134,10 +139,21 @@ public class RenderCreep extends RenderLiving {
         heldItemArm = arm;
     }
 
+    /** Draws a carried mouth item (the fetched frisbee) in {@code head}'s jaws; see {@link CreepsHeldItemRenderer#renderInMouth}. */
+    protected final void setMouth(ModelRenderer head, float x, float y, float z, float itemSize) {
+        mouthPart = head;
+        mouthX = x;
+        mouthY = y;
+        mouthZ = z;
+        mouthItemSize = itemSize;
+    }
+
     @Override
     protected void renderEquippedItems(EntityLivingBase entity, float partialTicks) {
         super.renderEquippedItems(entity, partialTicks);
-        if (heldItemArm != null) {
+        if (mouthPart != null && CreepsHeldItemRenderer.isMouthItem(entity.getHeldItem())) {
+            CreepsHeldItemRenderer.renderInMouth(renderManager, entity, mouthPart, mouthX, mouthY, mouthZ, mouthItemSize);
+        } else if (heldItemArm != null) {
             CreepsHeldItemRenderer.renderHeldItem(renderManager, entity, heldItemArm);
         }
     }

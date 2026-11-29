@@ -104,7 +104,7 @@ implements IMessage {
                         }
                     }
                 } else {
-                    p.addChatMessage((IChatComponent)new ChatComponentText("You must wait for energy to replenish, left: " + Math.floor(1 + CommonTickHandlerRpgPlus.getCooldown(p) / 20) + " seconds"));
+                    p.addChatMessage((IChatComponent)new net.minecraft.util.ChatComponentTranslation("text.riftflux.you_must_wait_for_energy_to_replenish_left_s_sec", Math.floor(1 + CommonTickHandlerRpgPlus.getCooldown(p) / 20)));
                 }
             }
         }

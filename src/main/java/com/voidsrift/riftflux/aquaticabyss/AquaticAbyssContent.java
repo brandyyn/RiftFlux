@@ -102,7 +102,13 @@ public final class AquaticAbyssContent {
         GameRegistry.addShapelessRecipe(new ItemStack(longBillfishSpike),
                 shortBillfishSpike, shortBillfishSpike, shortBillfishSpike);
         GameRegistry.addRecipe(new ItemStack(spikeSword), "X", "X", "S", 'X', longBillfishSpike, 'S', Items.stick);
-        MinecraftForge.EVENT_BUS.register(new Events());
+        // Only needed to refuse disabled creatures; with all enabled it would just run for every entity joining a world.
+        for (int i = 0; i < ENTRIES.size(); i++) {
+            if (!ENTRIES.get(i).enabled) {
+                MinecraftForge.EVENT_BUS.register(new Events());
+                break;
+            }
+        }
     }
 
     public static void initClient() {

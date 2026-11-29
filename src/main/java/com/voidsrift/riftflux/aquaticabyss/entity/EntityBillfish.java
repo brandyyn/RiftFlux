@@ -25,7 +25,8 @@ import java.util.Random;
  * attack what hurts them.</p>
  */
 public abstract class EntityBillfish extends EntityComplexCreature implements IAnimals {
-    public int attackTime;
+    /** Server: ticksExisted at which the current lunge ends (a deadline; it was a per-tick countdown). */
+    private int attackEndTick;
     public int maxDamageTime = 5;
     public boolean sword;
     public boolean sail;
@@ -76,7 +77,7 @@ public abstract class EntityBillfish extends EntityComplexCreature implements IA
     @Override
     protected void moveCreature() {
         super.moveCreature();
-        if (attackTime > maxDamageTime && isEntityAlive()) {
+        if (attackTicksLeft() > maxDamageTime && isEntityAlive()) {
             float damage = (float)getEntityAttribute(SharedMonsterAttributes.attackDamage).getAttributeValue();
             Entity entity = getPointedEntity(billLength);
             EntityComplexCreature base = entity instanceof EntityBodyPart ? ((EntityBodyPart)entity).getBase() : null;
@@ -86,11 +87,16 @@ public abstract class EntityBillfish extends EntityComplexCreature implements IA
                 eatOrDamageEntity(entity, damage);
             }
         }
-        --attackTime;
+    }
+
+    /** Ticks left in the current lunge, 0 when not lunging. */
+    private int attackTicksLeft() {
+        return Math.max(0, attackEndTick - ticksExisted);
     }
 
     @Override
     public double moveByTarget(EntityLivingBase target) {
+        int attackTime = attackTicksLeft();
         if (attackTime > 0) {
             getLookHelper().setLookPositionWithEntity(target, attackTime > maxDamageTime ? 15.0F : 0.0F, 85.0F);
         } else {
@@ -107,7 +113,8 @@ public abstract class EntityBillfish extends EntityComplexCreature implements IA
             motionX = x / d * scale;
             motionY = y / d * scale;
             motionZ = z / d * scale;
-            attackTime = 16 + rand.nextInt(5);
+            attackEndTick = ticksExisted + 16 + rand.nextInt(5);
+            return 0.0D;
         }
         return attackTime > 0 ? 0.0D : getMovementSpeed() * 1.2D;
     }

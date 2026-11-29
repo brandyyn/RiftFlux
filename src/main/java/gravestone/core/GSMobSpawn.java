@@ -6,7 +6,6 @@ import gravestone.config.GraveStoneConfig;
 import gravestone.core.logger.GSLogger;
 import gravestone.entity.monster.EntitySkullCrawler;
 import java.lang.reflect.Constructor;
-import java.lang.reflect.InvocationTargetException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -27,6 +26,7 @@ import net.minecraft.world.World;
 public class GSMobSpawn {
    public static final String WITHER_ID = "WitherBoss";
    private static final int HELL_HEIGHT = 51;
+   // Public compatibility registration API retains Constructor values; execution uses cached typed handles.
    public static Map<String, Constructor<EntityLiving>> mobNameToClassMapping = new HashMap<>();
    public static List<String> MOB_ID = new ArrayList<>(Arrays.asList("Zombie", "Skeleton"));
    public static List<String> DOG_ID = new ArrayList<>(Arrays.asList("riftflux.GSZombieDog", "riftflux.GSSkeletonDog"));
@@ -190,27 +190,19 @@ public class GSMobSpawn {
    }
 
    private static EntityLiving getForeinMob(World world, String mobName) {
-      EntityLiving mob = null;
-
-      try {
-         mob = mobNameToClassMapping.get(mobName).newInstance(world);
-      } catch (InstantiationException var4) {
-         GSLogger.logError("getForeinMob InstantiationException. mob name " + mobName);
-         var4.printStackTrace();
-      } catch (IllegalAccessException var5) {
-         GSLogger.logError("getForeinMob IllegalAccessException. mob name " + mobName);
-         var5.printStackTrace();
-      } catch (InvocationTargetException var6) {
-         GSLogger.logError("getForeinMob InvocationTargetException. mob name " + mobName);
-         var6.getCause().printStackTrace();
-      } catch (NullPointerException var7) {
-         GSLogger.logError("getForeinMob NullPointerException. mob name " + mobName);
-         var7.getCause().printStackTrace();
+      Constructor<EntityLiving> constructor = mobNameToClassMapping.get(mobName);
+      if (constructor == null) {
+         GSLogger.logError("No foreign mob constructor registered for " + mobName);
+         return null;
       }
-
-      return mob;
+      try {
+         return com.voidsrift.riftflux.util.CachedConstructors.create(constructor.getDeclaringClass(), world);
+      } catch (Exception failure) {
+         GSLogger.logError("Cannot construct foreign mob " + mobName);
+         failure.printStackTrace();
+         return null;
+      }
    }
-
    public static String getMobID(Random random, GSMobSpawn.EnumMobType mobType) {
       switch(mobType) {
       case HELL_MOBS:

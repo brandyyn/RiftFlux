@@ -30,15 +30,26 @@ implements IRecipe {
     }
 
     public boolean matches(InventoryCrafting p_77569_1_, World p_77569_2_) {
-        return p_77569_1_.getSizeInventory() >= 2 && this.recipeItems.length >= 2 && p_77569_1_.getStackInSlot(0) != null && this.recipeItems[0] != null && p_77569_1_.getStackInSlot(1) != null && this.recipeItems[1] != null;
+        return p_77569_1_.getSizeInventory() >= 2 && this.matches(p_77569_1_.getStackInSlot(0), p_77569_1_.getStackInSlot(1));
     }
 
     public boolean matches(ItemStack ... is) {
-        return is.length >= 2 && this.recipeItems.length >= 2 && is[0] != null && this.recipeItems[0] != null && is[1] != null && this.recipeItems[1] != null && is[0].isItemEqual(this.recipeItems[0]) && is[1].isItemEqual(this.recipeItems[1]);
+        return is.length >= 2 && matches(is[0], is[1]);
+    }
+
+    public boolean matches(ItemStack first, ItemStack second) {
+        return this.recipeItems.length >= 2 && matchesInput(first, this.recipeItems[0])
+                && matchesInput(second, this.recipeItems[1]);
+    }
+
+    private static boolean matchesInput(ItemStack input, ItemStack required) {
+        return input != null && required != null && required.stackSize > 0
+                && input.stackSize >= required.stackSize && input.isItemEqual(required)
+                && (!required.hasTagCompound() || ItemStack.areItemStackTagsEqual(input, required));
     }
 
     public ItemStack getCraftingResult(InventoryCrafting p_77572_1_) {
-        return this.result;
+        return this.result.copy();
     }
 
     public int getRecipeSize() {

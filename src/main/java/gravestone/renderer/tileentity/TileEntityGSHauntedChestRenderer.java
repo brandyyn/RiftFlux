@@ -30,13 +30,6 @@ public class TileEntityGSHauntedChestRenderer extends TileEntitySpecialRenderer 
       }
 
       ModelChest modelchest = this.chestModel;
-      int previousActiveTexture = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
-      int previousClientActiveTexture = GlTextureStateCompat.clientActiveTexture();
-      int previousMatrixMode = GL11.glGetInteger(GL11.GL_MATRIX_MODE);
-      GlTextureStateCompat.activate(OpenGlHelper.defaultTexUnit);
-      int previousTexture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
-      GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
-      GL11.glMatrixMode(GL11.GL_MODELVIEW);
       GL11.glPushMatrix();
       try {
          if (this.isChristmas) {
@@ -72,14 +65,8 @@ public class TileEntityGSHauntedChestRenderer extends TileEntitySpecialRenderer 
          modelchest.chestLid.rotateAngleX = -(f1 * (float)Math.PI / 2.0F);
          modelchest.renderAll();
       } finally {
-         GL11.glMatrixMode(GL11.GL_MODELVIEW);
+         GL11.glDisable(32826);
          GL11.glPopMatrix();
-         GL11.glPopAttrib();
-         GlTextureStateCompat.activate(OpenGlHelper.defaultTexUnit);
-         GlTextureStateCompat.restore(previousTexture);
-         GlTextureStateCompat.activate(previousActiveTexture);
-         GlTextureStateCompat.activateClient(previousClientActiveTexture);
-         GL11.glMatrixMode(previousMatrixMode);
       }
    }
 

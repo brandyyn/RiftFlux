@@ -4,9 +4,6 @@ import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import java.awt.Polygon;
 import java.awt.Rectangle;
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.Tessellator;
 import net.minecraft.client.renderer.entity.RenderItem;
@@ -47,32 +44,18 @@ public class ButtonToolbeltRadial {
    }
 
    private void createButton() {
-      List<Integer> posX = new ArrayList();
-      List<Integer> posY = new ArrayList();
-      List<Integer> outerposX = new ArrayList();
-      List<Integer> outerposY = new ArrayList();
-
-      for(int i = 0; i <= this.sides; ++i) {
+      int points = 2 * (this.sides + 1);
+      int[] X = new int[points];
+      int[] Y = new int[points];
+      for (int i = 0; i <= this.sides; ++i) {
          double angle = 6.283185307179586D / (double)this.division * (double)i / (double)this.sides + Math.toRadians((double)(180 + (180 - 360 / this.division) / 2 - 360 / this.division * this.position));
-         posX.add((int)(this.x - Math.cos(angle) * (double)this.iradius));
-         outerposX.add((int)(this.x - Math.cos(angle) * (double)this.oradius));
-         posY.add((int)(this.y + Math.sin(angle) * (double)this.iradius));
-         outerposY.add((int)(this.y + Math.sin(angle) * (double)this.oradius));
+         X[i] = (int)(this.x - Math.cos(angle) * (double)this.iradius);
+         Y[i] = (int)(this.y + Math.sin(angle) * (double)this.iradius);
+         int outer = points - 1 - i;
+         X[outer] = (int)(this.x - Math.cos(angle) * (double)this.oradius);
+         Y[outer] = (int)(this.y + Math.sin(angle) * (double)this.oradius);
       }
-
-      Collections.reverse(outerposX);
-      Collections.reverse(outerposY);
-      posX.addAll(outerposX);
-      posY.addAll(outerposY);
-      int[] X = new int[posX.size()];
-      int[] Y = new int[posY.size()];
-
-      for(int i = 0; i < posX.size(); ++i) {
-         X[i] = (Integer)posX.get(i);
-         Y[i] = (Integer)posY.get(i);
-      }
-
-      this.ringportion = new Polygon(X, Y, posX.size());
+      this.ringportion = new Polygon(X, Y, points);
       double itemangle = (double)(this.position * (360 / this.division));
       this.itemx = (int)(this.x - 7.0D + (double)this.itemradius * Math.sin(Math.toRadians(itemangle)));
       this.itemy = (int)(this.y - 7.0D - (double)this.itemradius * Math.cos(Math.toRadians(itemangle)));

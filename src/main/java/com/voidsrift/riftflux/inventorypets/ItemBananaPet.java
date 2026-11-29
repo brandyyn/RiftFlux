@@ -9,7 +9,7 @@ import java.util.List;
 
 public class ItemBananaPet extends ItemInventoryPet {
     public ItemBananaPet() {
-        super("petBanana", "Banana", "riftflux:inventorypets/banana_pet2");
+        super("petBanana", "riftflux:inventorypets/banana_pet2");
     }
 
     @Override
@@ -31,6 +31,6 @@ public class ItemBananaPet extends ItemInventoryPet {
     @Override
     @SuppressWarnings({"rawtypes", "unchecked"})
     public void addInformation(ItemStack stack, EntityPlayer player, List list, boolean advanced) {
-        list.add("Throwable");
+        list.add(net.minecraft.util.StatCollector.translateToLocal("text.riftflux.throwable"));
     }
 }

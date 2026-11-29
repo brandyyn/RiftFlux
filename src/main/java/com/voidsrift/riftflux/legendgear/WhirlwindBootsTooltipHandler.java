@@ -8,7 +8,7 @@ import net.nmccoy.legendgear.legacy.LegendGear;
 import java.util.List;
 
 public final class WhirlwindBootsTooltipHandler {
-    private static final String AIR_SKIMMING_TOOLTIP = "Air-skimming with the power of a whirlwind.";
+    private static final String AIR_SKIMMING_TOOLTIP_KEY = "tooltip.legendgear.legacy.air_skimming_with_the_power_of";
 
     @SubscribeEvent
     public void colorWhirlwindBootsTooltip(ItemTooltipEvent event) {
@@ -17,13 +17,14 @@ public final class WhirlwindBootsTooltipHandler {
         }
 
         List tooltip = event.toolTip;
+        String airSkimming = net.minecraft.util.StatCollector.translateToLocal(AIR_SKIMMING_TOOLTIP_KEY);
         if (!tooltip.isEmpty()) {
             String displayName = EnumChatFormatting.getTextWithoutFormattingCodes(tooltip.get(0).toString());
             tooltip.set(0, EnumChatFormatting.YELLOW + displayName);
         }
         for (int i = 1; i < tooltip.size(); i++) {
-            if (AIR_SKIMMING_TOOLTIP.equals(EnumChatFormatting.getTextWithoutFormattingCodes(tooltip.get(i).toString()))) {
-                tooltip.set(i, EnumChatFormatting.WHITE + AIR_SKIMMING_TOOLTIP);
+            if (airSkimming.equals(EnumChatFormatting.getTextWithoutFormattingCodes(tooltip.get(i).toString()))) {
+                tooltip.set(i, EnumChatFormatting.WHITE + airSkimming);
             }
         }
     }

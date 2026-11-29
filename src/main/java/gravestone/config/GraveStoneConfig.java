@@ -69,7 +69,12 @@ public class GraveStoneConfig {
    public static boolean generateGravesInLava;
    public static int graveItemsCount;
    public static int graveSpawnRate;
+   public static boolean optimizeGraveSpawning;
    public static boolean canPlaceGravesEveryWhere;
+   public static boolean deathGravesReplaceFoliage;
+   public static int deathGraveSearchRadius;
+   public static int deathGraveSearchDepth;
+   public static final int MAX_DEATH_GRAVE_SEARCH_RADIUS = 32;
    public static boolean spawnMobAtGraveDestruction;
    public static boolean isFogEnabled;
    public static boolean enableNightStone;
@@ -170,10 +175,12 @@ public class GraveStoneConfig {
    private static void structures() {
       generateCatacombs = config.get(CATEGORY_GRAVESTONE, "GenerateCatacombs", true, "Enable or disable catacombs generation.").getBoolean(true);
       maxCatacombsHeight = config.get(CATEGORY_GRAVESTONE, "MaximumCatacombsGenerationHeight", 75, "Maximum ground height at which catacombs are allowed to generate.").getInt();
-      String[] catacombsDimensionWhitelist = config.get(CATEGORY_GRAVESTONE, "CatacombsDimensionWhitelist", new String[]{"0|0.033"}, "Dimensions where catacombs may generate, with a percent chance per newly generated chunk. Format: dimensionId|percent. Example: 0|0.033 is dimension 0 at 0.033% (about 1 chance roll per 3,030 chunks). Empty disables catacombs generation.").getStringList();
-      String[] catacombsBiomeWhitelist = config.get(CATEGORY_GRAVESTONE, "CatacombsBiomeWhitelist", new String[0], "Biomes where catacombs may generate, with a percent chance per newly generated chunk. Format: biomeSelector|percent. Selectors may be biome IDs, exact names, name:<name>, or dictionary types such as type:FOREST. A matching biome chance overrides the dimension chance; first match wins. Empty allows every non-blacklisted biome using its dimension chance.").getStringList();
-      String[] catacombsBiomeBlacklist = config.get(CATEGORY_GRAVESTONE, "CatacombsBiomeBlacklist", new String[0], "Biomes where catacombs must never generate. Uses biome IDs, exact names, name:<name>, or dictionary types such as type:WATER. Blacklist always takes precedence over both whitelists.").getStringList();
-      CatacombsGenerationConfig.configure(catacombsDimensionWhitelist, catacombsBiomeWhitelist, catacombsBiomeBlacklist);
+      double catacombsChance = config.get(CATEGORY_GRAVESTONE, "CatacombsGenerationChance", 0.033D, "Default percent chance per newly generated chunk to try generating catacombs, for dimensions whose whitelist entry has no percent. 0.033 is about 1 roll per 3,030 chunks. Range 0 to 100.", 0.0D, 100.0D).getDouble(0.033D);
+      String[] catacombsDimensionWhitelist = config.get(CATEGORY_GRAVESTONE, "CatacombsDimensionWhitelist", new String[]{"0|0.033"}, "Dimensions where catacombs may generate. Entries are dimensionId or dimensionId|percent; a percent overrides CatacombsGenerationChance for that dimension (0|0.033 is about 1 roll per 3,030 chunks). Empty allows every dimension at CatacombsGenerationChance. The dimension blacklist takes precedence.").getStringList();
+      String[] catacombsDimensionBlacklist = config.get(CATEGORY_GRAVESTONE, "CatacombsDimensionBlacklist", new String[0], "Dimension IDs where catacombs must never generate. Takes precedence over the dimension whitelist.").getStringList();
+      String[] catacombsBiomeWhitelist = config.get(CATEGORY_GRAVESTONE, "CatacombsBiomeWhitelist", new String[0], "Biomes where catacombs may generate. Empty allows every biome. Entries may be biome IDs, exact names, name:<name>, or dictionary types such as type:FOREST. The biome blacklist takes precedence.").getStringList();
+      String[] catacombsBiomeBlacklist = config.get(CATEGORY_GRAVESTONE, "CatacombsBiomeBlacklist", new String[]{"type:WATER", "type:BEACH"}, "Biomes where catacombs must never generate. Same format as CatacombsBiomeWhitelist; takes precedence over it. Catacombs also never generate where any surface block of the chunk is liquid.").getStringList();
+      CatacombsGenerationConfig.configure(catacombsChance, catacombsDimensionWhitelist, catacombsDimensionBlacklist, catacombsBiomeWhitelist, catacombsBiomeBlacklist);
       generateCatacombsGraveyard = config.get(CATEGORY_GRAVESTONE, "GenerateCatacombsGraveyard", true, "Enable or disable catacombs graveyard generation.").getBoolean(true);
       generateEyeboneInGraveyards = config.get(CATEGORY_GRAVESTONE, "GenerateEyeboneInGraveyards", true, "Add exactly one Chester Eyebone to a random courtyard grave outside each generated catacombs. Requires the Chester module.").getBoolean(true);
       generateEyeboneInCatacombsGrave = config.get(CATEGORY_GRAVESTONE, "GenerateEyeboneInCatacombsGrave", true, "Add exactly one Chester Eyebone to a random underground grave across all levels of each generated catacombs. Requires the Chester module.").getBoolean(true);
@@ -202,6 +209,11 @@ public class GraveStoneConfig {
 
    private static void gravesConfig() {
       canPlaceGravesEveryWhere = config.get(CATEGORY_GRAVESTONE, "CanPlaceGravesEveryWhere", true, "Allows gravestones to be placed on any type of surface.").getBoolean(true);
+      deathGravesReplaceFoliage = config.get(CATEGORY_GRAVESTONE, "DeathGravesReplaceFoliage", true, "Allow death graves to replace foliage such as tall grass and Wheatfield barley when the block marks itself replaceable. Does not affect manual placement or world generation.").getBoolean(true);
+      deathGraveSearchRadius = config.getInt("DeathGraveSearchRadius", CATEGORY_GRAVESTONE, 7, 0,
+            MAX_DEATH_GRAVE_SEARCH_RADIUS, "Horizontal search radius in blocks for death graves. Each layer searches a square centered on the death position. 0 searches only the death column.");
+      deathGraveSearchDepth = config.getInt("DeathGraveSearchDepth", CATEGORY_GRAVESTONE, 7, 0, 64,
+            "Local vertical search distance in blocks for death graves. Search this many layers down first, then the same distance up, before trying fallback placement.");
       enablePlayerDeathGraves = config.get(CATEGORY_GRAVESTONE, "EnablePlayerDeathGraves", true, "Enable this module's player-death graves and inventory capture. Disable when another grave mod handles player deaths; all other Gravestone content remains enabled.").getBoolean(true);
       enableXaeroMinimapGraveWaypoints = config.get(CATEGORY_GRAVESTONE, "EnableXaeroMinimapGraveWaypoints", true, "Make Xaero's Minimap death waypoint use the exact location where the player's gravestone was placed. Disable to retain Xaero's normal death-location waypoint behavior.").getBoolean(true);
       keepArmorOnDeath = config.get(CATEGORY_GRAVESTONE, "KeepArmorOnDeath", false, "Keep equipped vanilla armour on the player after death instead of storing it in the grave or dropping it. No copies are created.").getBoolean(false);
@@ -255,6 +267,7 @@ public class GraveStoneConfig {
       spawnMobAtGraveDestruction = config.get(CATEGORY_GRAVESTONE, "SpawnMobAtGraveDestruction", false, "Enable or disable mobs spawning when a grave is destroyed.").getBoolean(false);
       spawnChance = config.get(CATEGORY_GRAVESTONE, "SpawnChance", 80, "Chance, in percent, for a mob to spawn by a grave.").getInt();
       isFogEnabled = config.get(CATEGORY_GRAVESTONE, "IsFogEnabled", true, "Enable or disable fog created by graves and cemeteries.").getBoolean(true);
+      optimizeGraveSpawning = config.get(CATEGORY_GRAVESTONE, "OptimizeGraveSpawning", true, "Schedule only spawn-capable graves in staggered 16-tick batches instead of ticking every grave. Preserves spawn chance and advances cooldowns by elapsed batch time; player proximity and spawning can react up to 16 ticks later. Disable to restore per-tick grave spawning.").getBoolean(true);
       enableNightStone = config.get(CATEGORY_GRAVESTONE, "EnableNightStone", true, "Enable or disable the Night Stone's time-changing effect.").getBoolean(true);
       enableThunderStone = config.get(CATEGORY_GRAVESTONE, "EnableThunderStone", true, "Enable or disable the Thunder Stone's weather-changing effect.").getBoolean(true);
       showNightStoneMessage = config.get(CATEGORY_GRAVESTONE, "ShowNightStoneMessage", true, "Enable or disable messages when the Night Stone changes time.").getBoolean(true);

@@ -1,5 +1,6 @@
 package com.voidsrift.riftflux.optimization;
 
+import com.gtnewhorizon.gtnhlib.datastructs.space.HashMap3D;
 import com.voidsrift.riftflux.ModConfig;
 import cpw.mods.fml.common.Loader;
 import it.unimi.dsi.fastutil.ints.Int2DoubleOpenHashMap;
@@ -13,14 +14,12 @@ import net.minecraft.init.Blocks;
 import net.minecraft.pathfinding.PathEntity;
 import net.minecraft.pathfinding.PathPoint;
 import net.minecraft.util.MathHelper;
+import net.minecraft.world.ChunkCache;
 import net.minecraft.world.IBlockAccess;
 import net.minecraft.world.World;
 
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.List;
-import java.util.PriorityQueue;
 import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.function.Consumer;
 
 /**
  * Asynchronous vanilla-style ground path search.
@@ -49,11 +48,14 @@ public final class AsyncMobPathfinding {
     private static final Int2DoubleOpenHashMap REQUESTED_SPEEDS = new Int2DoubleOpenHashMap();
     private static final Int2IntOpenHashMap SUBMISSIONS_BY_DIMENSION = new Int2IntOpenHashMap();
     private static final ConcurrentLinkedQueue<CompletedSearch> COMPLETED = new ConcurrentLinkedQueue<CompletedSearch>();
+    private static ConcurrentLinkedQueue<Runnable> externalCompleted = new ConcurrentLinkedQueue<>();
+    private static int externalOutstanding;
     private static final int MAX_COMPLETIONS_PER_TICK = 8;
 
     private static long nextRequestId = 1L;
     private static long serverTick;
     private static int submissionsThisTick;
+    private static volatile Thread serverThread;
 
     static {
         REQUESTED_SPEEDS.defaultReturnValue(Double.NaN);
@@ -73,7 +75,8 @@ public final class AsyncMobPathfinding {
 
     public static synchronized void start() {
         if (!ModConfig.multithreadedMobPathfindingEnabled
-                || com.voidsrift.riftflux.util.ModPresence.isLoaded("optimizationsandtweaks")
+                || (com.voidsrift.riftflux.util.ModPresence.isLoaded("optimizationsandtweaks")
+                        && !(ModConfig.millenaireAsyncPathfindingEnabled && Loader.isModLoaded("millenaire")))
                 || AsyncOptimizationExecutor.isRunning()) {
             return;
         }
@@ -93,6 +96,9 @@ public final class AsyncMobPathfinding {
         REQUESTED_SPEEDS.clear();
         SUBMISSIONS_BY_DIMENSION.clear();
         COMPLETED.clear();
+        externalCompleted = new ConcurrentLinkedQueue<>();
+        externalOutstanding = 0;
+        serverThread = null;
         serverTick = 0L;
         submissionsThisTick = 0;
     }
@@ -101,6 +107,75 @@ public final class AsyncMobPathfinding {
         if (entity != null && !entity.worldObj.isRemote && ModConfig.multithreadedMobPathfindingEnabled) {
             REQUESTED_SPEEDS.put(entity.getEntityId(), speed);
         }
+    }
+
+    public static boolean isServerThread() {
+        return Thread.currentThread() == serverThread;
+    }
+
+    /** Entry point for planners that already supply integer start and goal coordinates. */
+    public static boolean submitBlockPath(World world, int startX, int startY, int startZ,
+                                          int targetX, int targetY, int targetZ, boolean doors,
+                                          boolean swim, boolean drop, int horizontalTolerance,
+                                          int verticalTolerance, Consumer<PathEntity> completion) {
+        if (!isServerThread() || world.isRemote || !AsyncOptimizationExecutor.isRunning()
+                || AsyncOptimizationExecutor.remainingCapacity() == 0
+                || externalOutstanding >= ModConfig.multithreadedMobPathfindingQueueSize) {
+            return false;
+        }
+        int dimensionId = world.provider.dimensionId;
+        if (submissionsThisTick >= ModConfig.multithreadedMobPathfindingMaxSubmissionsPerTick
+                || SUBMISSIONS_BY_DIMENSION.get(dimensionId)
+                >= ModConfig.multithreadedMobPathfindingMaxSubmissionsPerDimensionPerTick) {
+            return false;
+        }
+        if (startY < 0 || startY > 254 || targetY < 0 || targetY > 254) {
+            return false;
+        }
+        int horizontalMargin = Math.max(8, horizontalTolerance);
+        int verticalMargin = Math.max(8, verticalTolerance);
+        int minX = Math.min(startX, targetX) - horizontalMargin;
+        int minY = Math.max(0, Math.min(startY, targetY) - verticalMargin);
+        int minZ = Math.min(startZ, targetZ) - horizontalMargin;
+        int maxX = Math.max(startX, targetX) + horizontalMargin;
+        int maxY = Math.min(255, Math.max(startY, targetY) + verticalMargin);
+        int maxZ = Math.max(startZ, targetZ) + horizontalMargin;
+        int width = maxX - minX + 1;
+        int height = maxY - minY + 1;
+        int depth = maxZ - minZ + 1;
+        long volume = (long) width * height * depth;
+        if (volume > ModConfig.multithreadedMobPathfindingMaxSnapshotBlocks
+                || !world.checkChunksExist(minX - 1, minY, minZ - 1, maxX + 1, maxY, maxZ + 1)
+                || !AsyncOptimizationExecutor.tryClaimSnapshot(volume)) {
+            return false;
+        }
+        ChunkCache blocks = new ChunkCache(world, minX, minY, minZ, maxX, maxY, maxZ, 1);
+        byte[] collision = captureCollision(blocks, minX, minY, minZ, maxX, maxY, maxZ, (int) volume);
+        PathSnapshot snapshot = new PathSnapshot(minX, minY, minZ, width, height, depth, collision,
+                startX, startY, startZ, targetX, targetY, targetZ, 1, 2, drop ? 3 : 1,
+                ModConfig.multithreadedMobPathfindingMaxVisitedNodes, width + height + depth,
+                doors, doors, !swim, false, false, false, null);
+        ConcurrentLinkedQueue<Runnable> results = externalCompleted;
+        if (!AsyncOptimizationExecutor.submit(() -> {
+            PathEntity path = search(snapshot, horizontalTolerance, verticalTolerance, false);
+            results.offer(() -> completion.accept(path));
+        })) {
+            AsyncOptimizationExecutor.releaseSnapshot(volume);
+            return false;
+        }
+        externalOutstanding++;
+        submissionsThisTick++;
+        SUBMISSIONS_BY_DIMENSION.addTo(dimensionId, 1);
+        return true;
+    }
+
+    static boolean drainOneExternalPath() {
+        if (externalCompleted.isEmpty() || !AsyncOptimizationExecutor.tryClaimCompletion()) {
+            return false;
+        }
+        externalOutstanding--;
+        externalCompleted.remove().run();
+        return true;
     }
 
     public static DispatchResult request(
@@ -213,6 +288,7 @@ public final class AsyncMobPathfinding {
     }
 
     static void beginServerTick() {
+        serverThread = Thread.currentThread();
         serverTick++;
         submissionsThisTick = 0;
         SUBMISSIONS_BY_DIMENSION.clear();
@@ -361,15 +437,8 @@ public final class AsyncMobPathfinding {
             boolean pathingInWater,
             boolean canDrown
     ) {
-        byte[] collision = new byte[(int) bounds.volume];
-        int index = 0;
-        for (int y = bounds.minY; y <= bounds.maxY; y++) {
-            for (int z = bounds.minZ; z <= bounds.maxZ; z++) {
-                for (int x = bounds.minX; x <= bounds.maxX; x++) {
-                    collision[index++] = classify(blocks, x, y, z);
-                }
-            }
-        }
+        byte[] collision = captureCollision(blocks, bounds.minX, bounds.minY, bounds.minZ,
+                bounds.maxX, bounds.maxY, bounds.maxZ, (int) bounds.volume);
 
         boolean inWater = entity.isInWater();
         boolean inLava = entity.handleLavaMovement();
@@ -403,6 +472,20 @@ public final class AsyncMobPathfinding {
                 inLava,
                 revisions
         );
+    }
+
+    private static byte[] captureCollision(IBlockAccess blocks, int minX, int minY, int minZ,
+                                           int maxX, int maxY, int maxZ, int volume) {
+        byte[] collision = new byte[volume];
+        int index = 0;
+        for (int y = minY; y <= maxY; y++) {
+            for (int z = minZ; z <= maxZ; z++) {
+                for (int x = minX; x <= maxX; x++) {
+                    collision[index++] = classify(blocks, x, y, z);
+                }
+            }
+        }
+        return collision;
     }
 
     private static SnapshotBounds calculateSnapshotBounds(
@@ -596,6 +679,11 @@ public final class AsyncMobPathfinding {
     }
 
     private static PathEntity search(PathSnapshot snapshot) {
+        return search(snapshot, 0, 0, true);
+    }
+
+    private static PathEntity search(PathSnapshot snapshot, int horizontalTolerance,
+                                     int verticalTolerance, boolean allowPartialPath) {
         int startY = snapshot.startY;
         if (snapshot.canDrown && snapshot.inWater) {
             while (startY < 255 && snapshot.block(snapshot.startX, startY, snapshot.startZ) == WATER) {
@@ -605,24 +693,28 @@ public final class AsyncMobPathfinding {
 
         Node start = new Node(snapshot.startX, startY, snapshot.startZ);
         Node target = new Node(snapshot.targetX, snapshot.targetY, snapshot.targetZ);
-        Int2ObjectOpenHashMap<Node> nodes = new Int2ObjectOpenHashMap<Node>();
-        nodes.put(PathPoint.makeHash(start.x, start.y, start.z), start);
-        PriorityQueue<QueueEntry> open = new PriorityQueue<QueueEntry>();
+        // Exact-coordinate node map (GTNHLib HashMap3D on packed keys): the old 32-bit PathPoint hash could
+        // collide and overwrite another node. The open list is an indexed min-heap of nodes with decrease-key,
+        // so no wrapper object is allocated per push and no stale entries are polled.
+        HashMap3D<Node> nodes = new HashMap3D<Node>();
+        nodes.put(start.x, start.y, start.z, start);
+        NodeHeap open = new NodeHeap();
         start.g = 0.0F;
         start.h = distanceSq(start, target);
         start.f = start.h;
-        open.add(new QueueEntry(start, start.f));
+        open.add(start);
         Node closest = start;
         int visited = 0;
 
         while (!open.isEmpty() && visited++ < snapshot.maxVisitedNodes) {
-            QueueEntry entry = open.poll();
-            Node current = entry.node;
-            if (current.closed || entry.score != current.f) continue;
+            Node current = open.poll();
+            if (current.closed) continue;
             if ((visited & 255) == 0 && Thread.currentThread().isInterrupted()) {
                 return null;
             }
-            if (current.x == target.x && current.y == target.y && current.z == target.z) {
+            if (Math.abs(current.x - target.x) <= horizontalTolerance
+                    && Math.abs(current.y - target.y) <= verticalTolerance
+                    && Math.abs(current.z - target.z) <= horizontalTolerance) {
                 return buildPath(current);
             }
             if (distanceSq(current, target) < distanceSq(closest, target)) {
@@ -637,13 +729,13 @@ public final class AsyncMobPathfinding {
             visitNeighbor(snapshot, nodes, open, current, target, current.x, current.y, current.z - 1, stepUp);
         }
 
-        return closest == start ? null : buildPath(closest);
+        return !allowPartialPath || closest == start ? null : buildPath(closest);
     }
 
     private static void visitNeighbor(
             PathSnapshot snapshot,
-            Int2ObjectOpenHashMap<Node> nodes,
-            PriorityQueue<QueueEntry> open,
+            HashMap3D<Node> nodes,
+            NodeHeap open,
             Node current,
             Node target,
             int x,
@@ -657,32 +749,43 @@ public final class AsyncMobPathfinding {
         if (snapshot.maxDistance <= 0.0F
                 || distanceSq(x, safeY, z, target.x, target.y, target.z) >= maxDistanceSq) return;
 
-        int hash = PathPoint.makeHash(x, safeY, z);
-        Node node = nodes.get(hash);
-        if (node == null || node.x != x || node.y != safeY || node.z != z) {
+        Node node = nodes.get(x, safeY, z);
+        if (node == null) {
             node = new Node(x, safeY, z);
-            nodes.put(hash, node);
+            nodes.put(x, safeY, z, node);
         }
         if (node.closed) return;
         float candidate = current.g + 1.0F;
-        if (!node.opened || candidate < node.g) {
+        if (!node.opened) {
             node.opened = true;
             node.previous = current;
             node.g = candidate;
             node.h = distanceSq(node, target);
             node.f = node.g + node.h;
-            open.add(new QueueEntry(node, node.f));
+            open.add(node);
+        } else if (candidate < node.g) {
+            node.previous = current;
+            node.g = candidate;
+            node.f = node.g + node.h;
+            open.decreased(node);
         }
     }
 
     private static PathEntity buildPath(Node end) {
-        List<PathPoint> reversed = new ArrayList<PathPoint>();
+        int length = 0;
         for (Node node = end; node != null; node = node.previous) {
-            reversed.add(new PathPoint(node.x, node.y, node.z));
+            length++;
         }
-        if (reversed.size() < 2) return null;
-        Collections.reverse(reversed);
-        return new PathEntity(reversed.toArray(new PathPoint[reversed.size()]));
+        if (length < 2) {
+            return null;
+        }
+        PathPoint[] points = new PathPoint[length];
+        Node node = end;
+        for (int i = length - 1; i >= 0; i--) {
+            points[i] = new PathPoint(node.x, node.y, node.z);
+            node = node.previous;
+        }
+        return new PathEntity(points);
     }
 
     private static float distanceSq(Node first, Node second) {
@@ -876,6 +979,7 @@ public final class AsyncMobPathfinding {
         boolean opened;
         boolean closed;
         Node previous;
+        int heapIndex = -1;
 
         Node(int x, int y, int z) {
             this.x = x;
@@ -884,18 +988,76 @@ public final class AsyncMobPathfinding {
         }
     }
 
-    private static final class QueueEntry implements Comparable<QueueEntry> {
-        final Node node;
-        final float score;
+    /** Binary min-heap of nodes by f, with each node's slot stored on the node for O(log n) decrease-key. */
+    private static final class NodeHeap {
+        private Node[] items = new Node[64];
+        private int size;
 
-        QueueEntry(Node node, float score) {
-            this.node = node;
-            this.score = score;
+        boolean isEmpty() {
+            return this.size == 0;
         }
 
-        @Override
-        public int compareTo(QueueEntry other) {
-            return Float.compare(score, other.score);
+        void add(Node node) {
+            if (this.size == this.items.length) {
+                this.items = java.util.Arrays.copyOf(this.items, this.size * 2);
+            }
+            this.items[this.size] = node;
+            node.heapIndex = this.size;
+            siftUp(this.size++);
+        }
+
+        /** The node's f dropped: move it toward the top. */
+        void decreased(Node node) {
+            siftUp(node.heapIndex);
+        }
+
+        Node poll() {
+            Node top = this.items[0];
+            Node last = this.items[--this.size];
+            this.items[this.size] = null;
+            top.heapIndex = -1;
+            if (this.size > 0) {
+                this.items[0] = last;
+                last.heapIndex = 0;
+                siftDown(0);
+            }
+            return top;
+        }
+
+        private void siftUp(int index) {
+            Node node = this.items[index];
+            while (index > 0) {
+                int parent = (index - 1) >>> 1;
+                Node parentNode = this.items[parent];
+                if (parentNode.f <= node.f) {
+                    break;
+                }
+                this.items[index] = parentNode;
+                parentNode.heapIndex = index;
+                index = parent;
+            }
+            this.items[index] = node;
+            node.heapIndex = index;
+        }
+
+        private void siftDown(int index) {
+            Node node = this.items[index];
+            int half = this.size >>> 1;
+            while (index < half) {
+                int child = 2 * index + 1;
+                int right = child + 1;
+                if (right < this.size && this.items[right].f < this.items[child].f) {
+                    child = right;
+                }
+                if (node.f <= this.items[child].f) {
+                    break;
+                }
+                this.items[index] = this.items[child];
+                this.items[index].heapIndex = index;
+                index = child;
+            }
+            this.items[index] = node;
+            node.heapIndex = index;
         }
     }
 

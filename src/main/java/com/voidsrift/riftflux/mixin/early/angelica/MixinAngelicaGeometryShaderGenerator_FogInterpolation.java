@@ -25,12 +25,20 @@ public abstract class MixinAngelicaGeometryShaderGenerator_FogInterpolation {
                 "out float v_FogCoord;\n",
                 "out float v_FogCoord;\nout vec3 v_FogEyePos;\nflat out int v_FogDistanceMode;\n"
         );
-        for (int endpoint = 0; endpoint < 2; endpoint++) {
-            String oldAssignment = "    v_FogCoord = v_FogCoord_gs[" + endpoint + "];\n";
-            String newAssignment = oldAssignment
-                    + "    v_FogEyePos = v_FogEyePos_gs[" + endpoint + "];\n"
-                    + "    v_FogDistanceMode = v_FogDistanceMode_gs[" + endpoint + "];\n";
-            adjusted = adjusted.replace(oldAssignment, newAssignment);
+        // New Angelica clips and interpolates line endpoints before emitting each corner.
+        // Reuse its exact interpolation for eye position instead of assuming an endpoint assignment.
+        final String marker = "    v_FogCoord = ";
+        int start = adjusted.indexOf(marker);
+        while (start >= 0) {
+            int end = adjusted.indexOf('\n', start);
+            if (end < 0) {
+                throw new IllegalArgumentException("Unsupported line shader: unterminated fog assignment");
+            }
+            String assignment = adjusted.substring(start, end + 1);
+            String inputs = assignment.replace("v_FogCoord", "v_FogEyePos")
+                    + "    v_FogDistanceMode = v_FogDistanceMode_gs[0];\n";
+            adjusted = adjusted.substring(0, end + 1) + inputs + adjusted.substring(end + 1);
+            start = adjusted.indexOf(marker, end + 1 + inputs.length());
         }
         cir.setReturnValue(adjusted);
     }

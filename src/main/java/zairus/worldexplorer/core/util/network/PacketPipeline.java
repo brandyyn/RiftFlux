@@ -41,7 +41,7 @@ import io.netty.handler.codec.MessageToMessageCodec;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.EnumMap;
-import java.util.LinkedList;
+import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.entity.player.EntityPlayer;
@@ -56,11 +56,14 @@ import zairus.worldexplorer.core.util.network.JournalPacket;
 public class PacketPipeline
 extends MessageToMessageCodec<FMLProxyPacket, AbstractPacket> {
     private EnumMap<Side, FMLEmbeddedChannel> channels;
-    private LinkedList<Class<? extends AbstractPacket>> packets = new LinkedList();
+    private final ArrayList<Class<? extends AbstractPacket>> packets = new ArrayList<Class<? extends AbstractPacket>>();
+    private final it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap<Class<?>> packetIds = new it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap<Class<?>>();
     private boolean isPostInitialised = false;
 
+    public PacketPipeline() { packetIds.defaultReturnValue(-1); }
+
     public boolean registerPacket(Class<? extends AbstractPacket> clazz) {
-        if (this.packets.size() > 256) {
+        if (this.packets.size() >= 256) {
             return false;
         }
         if (this.packets.contains(clazz)) {
@@ -69,6 +72,7 @@ extends MessageToMessageCodec<FMLProxyPacket, AbstractPacket> {
         if (this.isPostInitialised) {
             return false;
         }
+        packetIds.put(clazz, this.packets.size());
         this.packets.add(clazz);
         return true;
     }
@@ -77,10 +81,11 @@ extends MessageToMessageCodec<FMLProxyPacket, AbstractPacket> {
         ByteBuf buffer = Unpooled.buffer();
         try {
             Class<?> clazz = msg.getClass();
-            if (!this.packets.contains(msg.getClass())) {
+            int id = packetIds.getInt(clazz);
+            if (id < 0) {
                 throw new NullPointerException("No Packet Registered for: " + msg.getClass().getCanonicalName());
             }
-            byte discriminator = (byte)this.packets.indexOf(clazz);
+            byte discriminator = (byte) id;
             buffer.writeByte((int)discriminator);
             msg.encodeInto(ctx, buffer);
             FMLProxyPacket proxyPacket = new FMLProxyPacket(buffer.copy(), (String)ctx.channel().attr(NetworkRegistry.FML_CHANNEL).get());
@@ -92,12 +97,15 @@ extends MessageToMessageCodec<FMLProxyPacket, AbstractPacket> {
 
     protected void decode(ChannelHandlerContext ctx, FMLProxyPacket msg, List<Object> out) throws Exception {
         ByteBuf payload = msg.payload();
-        byte discriminator = payload.readByte();
+        int discriminator = payload.readUnsignedByte();
+        if (discriminator >= this.packets.size()) {
+            throw new IllegalArgumentException("No packet registered for discriminator: " + discriminator);
+        }
         Class<? extends AbstractPacket> clazz = this.packets.get(discriminator);
         if (clazz == null) {
             throw new NullPointerException("No packet registered for discriminator: " + discriminator);
         }
-        AbstractPacket pkt = clazz.newInstance();
+        AbstractPacket pkt = com.voidsrift.riftflux.util.CachedConstructors.create(clazz);
         pkt.decodeInto(ctx, payload.slice());
         switch (FMLCommonHandler.instance().getEffectiveSide()) {
             case CLIENT: {
@@ -149,6 +157,7 @@ extends MessageToMessageCodec<FMLProxyPacket, AbstractPacket> {
                 return com;
             }
         });
+        for (int id = 0; id < packets.size(); id++) packetIds.put(packets.get(id), id);
     }
 
     @SideOnly(value=Side.CLIENT)

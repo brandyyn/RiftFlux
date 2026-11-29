@@ -16,6 +16,13 @@ public final class StarColorEventHelper {
     private StarColorEventHelper() {
     }
 
+    static void clearForWorld(WorldClient world) {
+        if (cachedWorld != world) return;
+        // The existing celestial unload handler owns invalidation; no recurring validation is needed.
+        cachedWorld = null;
+        cachedColors = null;
+    }
+
     public static int resolveCurrentColor(Minecraft mc) {
         if (!ModConfig.celestialStarColorEvents || mc == null || mc.theWorld == null) {
             return StarColorEvents.WHITE;

@@ -11,6 +11,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Random;
+import it.unimi.dsi.fastutil.ints.IntArrayList;
 import net.minecraft.init.Blocks;
 import net.minecraft.init.Items;
 import net.minecraft.item.ItemStack;
@@ -73,7 +74,7 @@ public class ObjectsGenerationHelper {
       world.setBlock(x, y, z, GSBlock.hauntedChest, 0, 2);
       TileEntityGSHauntedChest te = (TileEntityGSHauntedChest)world.getTileEntity(x, y, z);
       if (te != null) {
-         te.setChestType(EnumHauntedChest.getById((byte)random.nextInt(EnumHauntedChest.values().length)));
+         te.setChestType(EnumHauntedChest.getRandom(random));
       }
 
    }
@@ -137,18 +138,21 @@ public class ObjectsGenerationHelper {
 
       List<TileEntityChest> chests = new ArrayList<TileEntityChest>(levelChests);
       Collections.shuffle(chests, random);
+      IntArrayList emptySlots = null;
       for (TileEntityChest chest : chests) {
          if (chest == excludedChest || chest.isInvalid()) {
             continue;
          }
-         List<Integer> emptySlots = new ArrayList<Integer>();
-         for (int slot = 0; slot < chest.getSizeInventory(); ++slot) {
+         int inventorySize = chest.getSizeInventory();
+         if (emptySlots == null) emptySlots = new IntArrayList(inventorySize);
+         else emptySlots.clear();
+         for (int slot = 0; slot < inventorySize; ++slot) {
             if (chest.getStackInSlot(slot) == null) {
                emptySlots.add(slot);
             }
          }
          if (!emptySlots.isEmpty()) {
-            chest.setInventorySlotContents(emptySlots.get(random.nextInt(emptySlots.size())), new ItemStack(ChesterContent.eyeBone));
+            chest.setInventorySlotContents(emptySlots.getInt(random.nextInt(emptySlots.size())), new ItemStack(ChesterContent.eyeBone));
             chest.markDirty();
             return chest;
          }
@@ -206,7 +210,8 @@ public class ObjectsGenerationHelper {
       int y = component.getYWithOffset(yCoord);
       int x = component.getXWithOffset(xCoord, zCoord);
       int z = component.getZWithOffset(xCoord, zCoord);
-      world.setBlock(x, y, z, GSBlock.spawner, BlockGSSpawner.MOB_SPAWNERS.get(random.nextInt(BlockGSSpawner.MOB_SPAWNERS.size())), 2);
+      it.unimi.dsi.fastutil.bytes.ByteList spawners = BlockGSSpawner.getMobSpawnersPrimitive();
+      world.setBlock(x, y, z, GSBlock.spawner, spawners.getByte(random.nextInt(spawners.size())), 2);
    }
 
    public static void generateMinecraftSpawner(ComponentGraveStone component, World world, int xCoord, int yCoord, int zCoord, String mobNmae) {

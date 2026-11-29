@@ -156,10 +156,10 @@ public final class SparklestoneEvents {
     @SubscribeEvent public void tooltip(ItemTooltipEvent event) {
         Block block = event.itemStack == null ? null : Block.getBlockFromItem(event.itemStack.getItem());
         if (SparkleBlockHelper.isStack(event.itemStack)) {
-            event.toolTip.add(getTooltipColor(event.itemStack) + "Sparklestone glow");
+            event.toolTip.add(net.minecraft.util.StatCollector.translateToLocalFormatted("text.riftflux.ssparklestone_glow", getTooltipColor(event.itemStack)));
         }
         if (SparkleBlockHelper.isStack(event.itemStack) || SparkleBlockHelper.isDedicated(block)) {
-            event.toolTip.add(EnumChatFormatting.GRAY + "Use a Glint Rune to tint");
+            event.toolTip.add(net.minecraft.util.StatCollector.translateToLocalFormatted("text.riftflux.suse_a_glint_rune_to_tint", EnumChatFormatting.GRAY));
         }
     }
 

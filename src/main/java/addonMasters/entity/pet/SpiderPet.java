@@ -84,7 +84,7 @@ extends BeastMasterPet {
 
     @Override
     public String getDefaultName() {
-        return "Spider Pet";
+        return net.minecraft.util.StatCollector.translateToLocal("entity.riftflux.pet.spider.default_name");
     }
 
     @Override

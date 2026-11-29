@@ -4,7 +4,6 @@ import com.voidsrift.riftflux.ModConfig;
 import com.gtnewhorizon.gtnhlib.eventbus.EventBusSubscriber;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import net.minecraft.entity.Entity;
-import net.minecraft.entity.item.EntityTNTPrimed;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.network.play.server.S12PacketEntityVelocity;
@@ -17,7 +16,6 @@ import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 
 @EventBusSubscriber
 public final class PrimedTntCarryEvents {
-    private static final int THROW_GRACE_TICKS = 2;
 
     private PrimedTntCarryEvents() {
     }
@@ -38,23 +36,21 @@ public final class PrimedTntCarryEvents {
         }
 
         EntityPlayer player = event.entityPlayer;
-        EntityTNTPrimed carried = getCarriedTnt(player);
+        Entity carried = getCarriedTnt(player);
         if (carried != null) {
-            if (getCarryTicks(player) > THROW_GRACE_TICKS) {
-                throwCarriedTnt(player, carried);
-                event.setCanceled(true);
-            }
+            throwCarriedTnt(player, carried);
+            event.setCanceled(true);
             return;
         }
 
         if (!ModConfig.enablePrimedTntPickupAndThrow
                 || player.riddenByEntity != null
                 || player.getCurrentEquippedItem() != null
-                || !(event.target instanceof EntityTNTPrimed)) {
+                || !PrimedTntCarry.isSupported(event.target)) {
             return;
         }
 
-        EntityTNTPrimed tnt = (EntityTNTPrimed) event.target;
+        Entity tnt = event.target;
         if (tnt.isDead || tnt.ridingEntity != null) {
             return;
         }
@@ -62,7 +58,6 @@ public final class PrimedTntCarryEvents {
         PrimedTntCarry.markCarried(tnt);
         tnt.mountEntity(player);
         PrimedTntCarry.updateCarriedPosition(tnt, player);
-        player.getEntityData().setInteger(PrimedTntCarry.PLAYER_CARRY_TICKS_TAG, 0);
         player.worldObj.playSoundAtEntity(player, "legendgear:lift", 0.2F, 1.2F);
         player.swingItem();
         syncAttachment(player, tnt, player);
@@ -80,8 +75,8 @@ public final class PrimedTntCarryEvents {
         }
 
         EntityPlayer player = event.entityPlayer;
-        EntityTNTPrimed carried = getCarriedTnt(player);
-        if (carried == null || getCarryTicks(player) <= THROW_GRACE_TICKS) {
+        Entity carried = getCarriedTnt(player);
+        if (carried == null) {
             return;
         }
 
@@ -101,43 +96,23 @@ public final class PrimedTntCarryEvents {
         }
 
         EntityPlayer player = event.player;
-        if (!(player.riddenByEntity instanceof EntityTNTPrimed)
-                || !PrimedTntCarry.isCarried((EntityTNTPrimed) player.riddenByEntity)) {
-            if (!player.worldObj.isRemote && getCarryTicks(player) != 0) {
-                player.getEntityData().setInteger(PrimedTntCarry.PLAYER_CARRY_TICKS_TAG, 0);
-            }
+        Entity tnt = player.riddenByEntity;
+        if (!PrimedTntCarry.isCarried(tnt)) {
             return;
         }
-
-        EntityTNTPrimed tnt = (EntityTNTPrimed) player.riddenByEntity;
         if (!ModConfig.enablePrimedTntPickupAndThrow || tnt.isDead) {
             PrimedTntCarry.clearState(tnt);
             syncAttachment(player, tnt, null);
-            return;
-        }
-
-        if (!player.worldObj.isRemote) {
-            player.getEntityData().setInteger(
-                    PrimedTntCarry.PLAYER_CARRY_TICKS_TAG,
-                    getCarryTicks(player) + 1
-            );
         }
     }
 
-    private static EntityTNTPrimed getCarriedTnt(EntityPlayer player) {
-        if (!ModConfig.enablePrimedTntPickupAndThrow
-                || !(player.riddenByEntity instanceof EntityTNTPrimed)) {
-            return null;
-        }
-        EntityTNTPrimed tnt = (EntityTNTPrimed) player.riddenByEntity;
-        return PrimedTntCarry.isCarried(tnt) && !tnt.isDead ? tnt : null;
+    private static Entity getCarriedTnt(EntityPlayer player) {
+        Entity tnt = player.riddenByEntity;
+        return ModConfig.enablePrimedTntPickupAndThrow && PrimedTntCarry.isCarried(tnt) && !tnt.isDead
+                ? tnt : null;
     }
 
-    private static int getCarryTicks(EntityPlayer player) {
-        return player.getEntityData().getInteger(PrimedTntCarry.PLAYER_CARRY_TICKS_TAG);
-    }
-
-    public static void throwCarriedTnt(EntityPlayer player, EntityTNTPrimed tnt) {
+    public static void throwCarriedTnt(EntityPlayer player, Entity tnt) {
         PrimedTntCarry.updateCarriedPosition(tnt, player);
         tnt.mountEntity(null);
         PrimedTntCarry.markThrown(tnt);
@@ -153,7 +128,6 @@ public final class PrimedTntCarryEvents {
         tnt.isAirBorne = true;
         tnt.velocityChanged = true;
 
-        player.getEntityData().setInteger(PrimedTntCarry.PLAYER_CARRY_TICKS_TAG, 0);
         player.worldObj.playSoundAtEntity(
                 player,
                 "random.bow",
@@ -165,7 +139,7 @@ public final class PrimedTntCarryEvents {
         syncThrownMotion(player, tnt);
     }
 
-    private static void syncAttachment(EntityPlayer player, EntityTNTPrimed tnt, Entity mount) {
+    private static void syncAttachment(EntityPlayer player, Entity tnt, Entity mount) {
         if (player instanceof EntityPlayerMP) {
             ((EntityPlayerMP) player).playerNetServerHandler.sendPacket(
                     new S1BPacketEntityAttach(0, tnt, mount)
@@ -173,7 +147,7 @@ public final class PrimedTntCarryEvents {
         }
     }
 
-    private static void syncThrownMotion(EntityPlayer player, EntityTNTPrimed tnt) {
+    private static void syncThrownMotion(EntityPlayer player, Entity tnt) {
         if (player instanceof EntityPlayerMP) {
             EntityPlayerMP serverPlayer = (EntityPlayerMP) player;
             serverPlayer.playerNetServerHandler.sendPacket(new S18PacketEntityTeleport(tnt));

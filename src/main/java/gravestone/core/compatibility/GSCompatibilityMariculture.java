@@ -16,13 +16,16 @@ public class GSCompatibilityMariculture {
       if (isLoaded() && GraveStoneConfig.storeMaricultureItems && MaricultureHandlers.mirror != null) {
          ItemStack[] mirrorItems = MaricultureHandlers.mirror.getMirrorContents(player);
          if (mirrorItems != null) {
-            for(ItemStack item : mirrorItems) {
+            ItemStack[] transferred = new ItemStack[mirrorItems.length];
+            for (int slot = 0; slot < mirrorItems.length; slot++) {
+               if (mirrorItems[slot] != null) transferred[slot] = mirrorItems[slot].copy();
+            }
+            MaricultureHandlers.mirror.setMirrorContents(player, new ItemStack[4]);
+            for(ItemStack item : transferred) {
                if (item != null) {
-                  items.add(item.copy());
+                  items.add(item);
                }
             }
-
-            MaricultureHandlers.mirror.setMirrorContents(player, new ItemStack[4]);
          }
       }
 

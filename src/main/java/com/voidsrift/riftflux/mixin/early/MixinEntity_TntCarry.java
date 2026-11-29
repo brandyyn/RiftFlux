@@ -5,7 +5,6 @@ import com.voidsrift.riftflux.pets.PetKnockdownCarry;
 import net.nmccoy.legendgear.legacy.items.ItemTitanBand;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLivingBase;
-import net.minecraft.entity.item.EntityTNTPrimed;
 import net.minecraft.entity.player.EntityPlayer;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -24,9 +23,8 @@ public abstract class MixinEntity_TntCarry {
 
         Entity passenger = carrier.riddenByEntity;
         EntityPlayer player = (EntityPlayer) carrier;
-        if (passenger instanceof EntityTNTPrimed
-                && PrimedTntCarry.isCarried((EntityTNTPrimed) passenger)) {
-            PrimedTntCarry.updateCarriedPosition((EntityTNTPrimed) passenger, player);
+        if (PrimedTntCarry.isCarried(passenger)) {
+            PrimedTntCarry.updateCarriedPosition(passenger, player);
             ci.cancel();
         } else if (passenger instanceof EntityLivingBase
                 && ItemTitanBand.isTitanBandPassenger(player, passenger)) {

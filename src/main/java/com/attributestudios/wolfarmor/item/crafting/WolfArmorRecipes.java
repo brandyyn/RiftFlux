@@ -3,6 +3,8 @@ package com.attributestudios.wolfarmor.item.crafting;
 import com.attributestudios.wolfarmor.item.WolfArmorItems;
 import cpw.mods.fml.common.registry.GameRegistry;
 import net.minecraft.init.Items;
+import net.minecraft.util.WeightedRandomChestContent;
+import net.minecraftforge.common.ChestGenHooks;
 import net.minecraftforge.oredict.ShapedOreRecipe;
 
 /**
@@ -57,6 +59,14 @@ public class WolfArmorRecipes {
                                 'L', Items.diamond_boots));
 
         GameRegistry.addRecipe(new RecipeWolfArmorDyes());
+
+        ChestGenHooks mineshaftLoot = ChestGenHooks.getInfo(ChestGenHooks.MINESHAFT_CORRIDOR);
+        mineshaftLoot.addItem(new WeightedRandomChestContent(
+                WolfArmorItems.RAIJIN_DOG_ARMOR, 0, 1, 1, 5));
+        mineshaftLoot.addItem(new WeightedRandomChestContent(
+                WolfArmorItems.HOLY_DOG_ARMOR, 0, 1, 1, 5));
+        mineshaftLoot.addItem(new WeightedRandomChestContent(
+                WolfArmorItems.QUETZAL_DOG_ARMOR, 0, 1, 1, 5));
     }
 
     //endregion Public / Protected Methods

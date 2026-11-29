@@ -1,6 +1,8 @@
 package com.voidsrift.riftflux.tweaks.ladder.client;
 
 import com.gtnewhorizons.angelica.api.ThreadSafeISBRH;
+import com.voidsrift.riftflux.client.voxel.VoxelBlocks;
+import com.voidsrift.riftflux.minecart.MinecartConfig;
 import com.voidsrift.riftflux.util.RFTessellatorCompat;
 import cpw.mods.fml.client.registry.ISimpleBlockRenderingHandler;
 import net.minecraft.block.Block;
@@ -24,6 +26,9 @@ public class DoubleSidedLadderRenderer implements ISimpleBlockRenderingHandler {
 
     @Override
     public boolean renderWorldBlock(IBlockAccess world, int x, int y, int z, Block block, int modelId, RenderBlocks renderer) {
+        if (com.voidsrift.riftflux.ModConfig.render3DLadders && VoxelBlocks.renderLadder(renderer, block, x, y, z)) {
+            return true;
+        }
         Tessellator tessellator = RFTessellatorCompat.current();
         IIcon iicon = renderer.getBlockIconFromSide(block, 0);
 

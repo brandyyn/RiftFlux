@@ -62,23 +62,6 @@ public final class StarryOverlayRenderer {
     private static volatile IIcon overlayIcon;
     private static volatile IIcon sparkleOverlayIcon;
     private static volatile IIcon blankIcon;
-    private static final ThreadLocal<Boolean> FORCED_WORLD_OVERLAY_PASS = new ThreadLocal<Boolean>() {
-        @Override
-        protected Boolean initialValue() {
-            return false;
-        }
-    };
-    /**
-     * Custom ISBRHs submit several partial cuboids for one block. Their
-     * standard-block calls are wrapped so RenderBlocks does not submit a
-     * second, stale-bounds overlay when the outer render returns.
-     */
-    private static final ThreadLocal<Boolean> SUPPRESS_AUTOMATIC_OVERLAY = new ThreadLocal<Boolean>() {
-        @Override
-        protected Boolean initialValue() {
-            return false;
-        }
-    };
     private static ItemStack inventoryBlockStack;
     private static boolean renderingInventoryBlockOverlay;
 
@@ -134,33 +117,37 @@ public final class StarryOverlayRenderer {
     }
 
     public static boolean hasAppliedSparkleOverlay(IBlockAccess blockAccess, int x, int y, int z) {
+        if (!ClientStarryBlockState.hasSparkleBlocks()) return false;
         World world = RFBlockAccessWorldResolver.resolve(blockAccess);
         if (world == null || world.provider == null) return false;
         return ClientStarryBlockState.containsSparkle(world.provider.dimensionId, x, y, z);
     }
 
     public static void setForcedWorldOverlayPass(boolean forced, int pass) {
-        FORCED_WORLD_OVERLAY_PASS.set(forced);
-        SPARKLE_RENDER_SCRATCH.get().worldRenderPass = pass;
+        SparkleRenderScratch scratch = SPARKLE_RENDER_SCRATCH.get();
+        scratch.forcedWorldOverlayPass = forced;
+        scratch.worldRenderPass = pass;
     }
 
     /** Re-establishes block-local state when Angelica renders a deferred block. */
     public static void prepareWorldBlockOverlay(RenderBlocks renderer, Block block, int x, int y, int z) {
-        int pass = SPARKLE_RENDER_SCRATCH.get().worldRenderPass;
-        FORCED_WORLD_OVERLAY_PASS.set(pass == 1
+        SparkleRenderScratch scratch = SPARKLE_RENDER_SCRATCH.get();
+        int pass = scratch.worldRenderPass;
+        scratch.forcedWorldOverlayPass = pass == 1
                 && hasAppliedSparkleOverlay(renderer.blockAccess, x, y, z)
-                && !block.canRenderInPass(pass));
+                && !block.canRenderInPass(pass);
     }
 
     public static boolean beginForcedWorldOverlay(RenderBlocks renderer) {
-        if (!FORCED_WORLD_OVERLAY_PASS.get() || blankIcon == null) return false;
+        if (!SPARKLE_RENDER_SCRATCH.get().forcedWorldOverlayPass || blankIcon == null) return false;
         renderer.setOverrideBlockTexture(blankIcon);
         return true;
     }
 
     public static void endForcedWorldOverlay() {
-        FORCED_WORLD_OVERLAY_PASS.set(false);
-        SPARKLE_RENDER_SCRATCH.get().worldRenderPass = -1;
+        SparkleRenderScratch scratch = SPARKLE_RENDER_SCRATCH.get();
+        scratch.forcedWorldOverlayPass = false;
+        scratch.worldRenderPass = -1;
     }
 
     /**
@@ -168,13 +155,14 @@ public final class StarryOverlayRenderer {
      * same animated overlay used by ordinary RenderBlocks geometry.
      */
     public static boolean renderCustomStandardBlock(RenderBlocks renderer, Block block, int x, int y, int z) {
-        boolean previous = SUPPRESS_AUTOMATIC_OVERLAY.get();
-        SUPPRESS_AUTOMATIC_OVERLAY.set(true);
+        SparkleRenderScratch scratch = SPARKLE_RENDER_SCRATCH.get();
+        boolean previous = scratch.suppressAutomaticOverlay;
+        scratch.suppressAutomaticOverlay = true;
         boolean rendered;
         try {
             rendered = renderer.renderStandardBlock(block, x, y, z);
         } finally {
-            SUPPRESS_AUTOMATIC_OVERLAY.set(previous);
+            scratch.suppressAutomaticOverlay = previous;
         }
         // Keep the overlay tied to the bounds that the custom renderer just
         // submitted. renderCuboid() is a no-op when this block is undecorated.
@@ -187,7 +175,7 @@ public final class StarryOverlayRenderer {
 
     /** Returns true while a custom ISBRH owns the current RenderBlocks call. */
     public static boolean isAutomaticOverlaySuppressed() {
-        return SUPPRESS_AUTOMATIC_OVERLAY.get();
+        return SPARKLE_RENDER_SCRATCH.get().suppressAutomaticOverlay;
     }
 
     public static boolean renderCuboid(RenderBlocks renderer, Block block, int x, int y, int z) {
@@ -381,6 +369,9 @@ public final class StarryOverlayRenderer {
         final Random random = new Random();
         final int[] patterns = new int[8];
         int worldRenderPass = -1;
+        boolean forcedWorldOverlayPass;
+        // Nested custom renderers restore this primitive flag in their finally block.
+        boolean suppressAutomaticOverlay;
     }
 
     public static boolean renderCrossed(RenderBlocks renderer, Block block, int x, int y, int z) {

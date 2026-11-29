@@ -58,13 +58,13 @@ public class UniversalDurabilityTooltipHandler {
                 if (infiniteColor == null) {
                     infiniteColor = "\u00A73";
                 }
-                toolTip.add(EnumChatFormatting.GRAY + "Durability: " + infiniteColor + "Infinite");
+                toolTip.add(net.minecraft.util.StatCollector.translateToLocalFormatted("text.riftflux.sdurability_sinfinite", EnumChatFormatting.GRAY, infiniteColor));
             }
             return;
         }
 
         int remaining = Math.max(0, max - stack.getItemDamage());
-        toolTip.add(EnumChatFormatting.GRAY + "Durability: " + remaining + "/" + max);
+        toolTip.add(net.minecraft.util.StatCollector.translateToLocalFormatted("text.riftflux.sdurability_s_s", EnumChatFormatting.GRAY, remaining, max));
     }
 
     private static boolean isInfiniteDurabilityCandidate(ItemStack stack) {
@@ -79,7 +79,8 @@ public class UniversalDurabilityTooltipHandler {
                 || item instanceof ItemBow;
     }
 
-    private static boolean isDurabilityLine(String text) {
+    /** Allocation-free durability-line match, shared with the item-specific tooltip handlers. */
+    static boolean isDurabilityLine(String text) {
         if (text == null) {
             return false;
         }

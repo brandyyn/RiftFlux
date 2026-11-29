@@ -26,7 +26,6 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.potion.Potion;
 import net.minecraft.potion.PotionEffect;
 import net.minecraft.stats.StatBase;
-import net.minecraft.util.ChatComponentText;
 import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.util.IChatComponent;
 import net.minecraft.world.World;
@@ -50,8 +49,8 @@ extends ItemFood {
     @Override
     public ItemStack onEaten(ItemStack stack, World world, EntityPlayer player) {
         if (!world.isRemote) {
-            String fortune = LegendGear2.fortunes.randomFortune();
-            player.addChatMessage((IChatComponent)new ChatComponentText(EnumChatFormatting.ITALIC + fortune));
+            String fortuneKey = LegendGear2.fortunes.randomFortune();
+            player.addChatMessage((IChatComponent)new net.minecraft.util.ChatComponentTranslation(fortuneKey).setChatStyle(new net.minecraft.util.ChatStyle().setItalic(true)));
             player.addStat((StatBase)LegendGear2.achievementFortunate, 1);
             PotionEffect effect = this.getRandomConfiguredEffect(world);
             if (effect != null) {

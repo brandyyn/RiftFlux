@@ -40,6 +40,8 @@ import theoldone822.ArmorOverlay.ArmorOverlay;
 
 @SideOnly(value=Side.CLIENT)
 public class HUDOverlayHandler {
+    /** Mod presence is fixed after loading; resolved once instead of a map lookup per call. */
+    private static final boolean ARMOR_DAMAGE_RECALC_LOADED = com.voidsrift.riftflux.util.ModPresence.isLoaded("ArmorDamageRecalc");
     private static final ResourceLocation modIcons = new ResourceLocation("armoroverlay", "textures/icons.png");
 
     public static void init() {
@@ -65,7 +67,7 @@ public class HUDOverlayHandler {
         ScaledResolution scale = event.resolution != null ? event.resolution : new ScaledResolution(mc, mc.displayWidth, mc.displayHeight);
         int left = scale.getScaledWidth() / 2 - 91;
         int top = HUDOverlayHandler.getArmorOverlayTop(scale, player);
-        boolean armorDamageRecalcLoaded = com.voidsrift.riftflux.util.ModPresence.isLoaded("ArmorDamageRecalc");
+        boolean armorDamageRecalcLoaded = ARMOR_DAMAGE_RECALC_LOADED;
         int stats = !armorDamageRecalcLoaded ? ForgeHooks.getTotalArmorValue(player) : (int)Math.floor(ExtendedHandler.getExtendedArmorValue((EntityLivingBase)player));
         if (ArmorOverlay.overlayLevels == 3 && ArmorOverlay.armorPices == 2 && !armorDamageRecalcLoaded) {
             HUDOverlayHandler.drawAromrOverlay(stats, mc, left, top);

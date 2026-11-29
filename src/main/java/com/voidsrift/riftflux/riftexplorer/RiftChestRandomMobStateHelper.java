@@ -19,7 +19,7 @@ public final class RiftChestRandomMobStateHelper {
     }
 
     public static boolean hasStoredState(Entity entity) {
-        return entity != null && hasStoredState(entity.getEntityData());
+        return entity != null && hasStoredState(((com.voidsrift.riftflux.mixin.accessor.EntityCustomDataAccessor) entity).riftflux$getCustomEntityDataOrNull());
     }
 
     public static boolean hasStoredState(NBTTagCompound tag) {
@@ -106,28 +106,28 @@ public final class RiftChestRandomMobStateHelper {
     }
 
     public static int getInitialX(Entity entity) {
-        return getStateTag(entity).getInteger(TAG_INIT_X);
+        return getStateInt(entity, TAG_INIT_X);
     }
 
     public static int getInitialY(Entity entity) {
-        return getStateTag(entity).getInteger(TAG_INIT_Y);
+        return getStateInt(entity, TAG_INIT_Y);
     }
 
     public static int getInitialZ(Entity entity) {
-        return getStateTag(entity).getInteger(TAG_INIT_Z);
+        return getStateInt(entity, TAG_INIT_Z);
     }
 
     public static int getBiomeId(Entity entity) {
-        return getStateTag(entity).getInteger(TAG_BIOME);
+        return getStateInt(entity, TAG_BIOME);
     }
 
     public static int getRandomSeed(Entity entity) {
-        return getStateTag(entity).getInteger(TAG_SEED);
+        return getStateInt(entity, TAG_SEED);
     }
 
-    private static NBTTagCompound getStateTag(Entity entity) {
-        NBTTagCompound tag = entity == null ? null : entity.getEntityData();
-        return tag == null ? new NBTTagCompound() : tag;
+    private static int getStateInt(Entity entity, String key) {
+        NBTTagCompound tag = entity == null ? null : ((com.voidsrift.riftflux.mixin.accessor.EntityCustomDataAccessor) entity).riftflux$getCustomEntityDataOrNull();
+        return tag == null ? 0 : tag.getInteger(key);
     }
 
     private static void writeStoredState(NBTTagCompound tag, int initialX, int initialY, int initialZ, int biomeId, int randomSeed) {

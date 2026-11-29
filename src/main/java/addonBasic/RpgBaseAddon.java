@@ -29,7 +29,6 @@ package addonBasic;
 import addonBasic.BaseaddonEventHooks;
 import addonBasic.EntityHellArrow;
 import addonBasic.ServerProxy;
-import addonBasic.TickHandlerServer;
 import addonBasic.items.ItemRpg;
 import addonBasic.items.armor.ItemAddonShields;
 import addonBasic.items.armor.ItemArcherArmor;
@@ -134,7 +133,6 @@ public class RpgBaseAddon {
         RpgUtility.registerAbilityWeapon(hammer);
         RpgUtility.registerAbilityWeapon(elfbow);
         RiftFluxEntityRegistry.registerModEntity(EntityHellArrow.class, "rpgInventoryHellArrow", riftflux.instance, 250, 1, true);
-        FMLCommonHandler.instance().bus().register((Object)new TickHandlerServer());
         BaseaddonEventHooks eventHooks = new BaseaddonEventHooks();
         MinecraftForge.EVENT_BUS.register((Object)eventHooks);
         com.voidsrift.riftflux.util.PlayerTicks.register(eventHooks);

@@ -58,9 +58,7 @@ public final class RiftFluxConfigSafety {
             return;
         }
 
-        if (!configuration.hasChanged()) {
-            return;
-        }
+        ConfigCommentWrapper.wrapAll(configuration);
         try {
             prepareAndRead(file);
         } catch (IOException e) {
@@ -72,6 +70,12 @@ public final class RiftFluxConfigSafety {
             saved = serialize(configuration);
         } catch (IOException e) {
             throw new IllegalStateException("Could not safely write RiftFlux config " + file + ".", e);
+        }
+        // Forge does not count comment edits as changes. Compare the written
+        // form instead so files with old unwrapped comments are refreshed,
+        // while an identical file is still left untouched.
+        if (!configuration.hasChanged() && sameAsFile(file, saved)) {
+            return;
         }
 
         if (saved.length > 0 && inspect(decode(saved)).isValid()) {
@@ -92,6 +96,18 @@ public final class RiftFluxConfigSafety {
         }
         FMLLog.severe("[RiftFlux] Rejected malformed config output for %s; the previous config was left untouched.",
                 file.getName());
+    }
+
+    private static boolean sameAsFile(File file, byte[] candidate) {
+        if (!file.isFile()) {
+            return false;
+        }
+        try {
+            return java.util.Arrays.equals(Files.readAllBytes(file.toPath()), candidate);
+        } catch (IOException e) {
+            // An unreadable file cannot be shown identical; write the candidate.
+            return false;
+        }
     }
 
     private static byte[] serialize(Configuration configuration) throws IOException {

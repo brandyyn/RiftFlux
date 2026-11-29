@@ -71,7 +71,7 @@ public class MsgActivateBlessing implements IMessage {
 
             if (cooldown > 0) {
                 int seconds = cooldown / 20;
-                player.addChatComponentMessage(new ChatComponentText("Blessing is on cooldown. (" + seconds + "s)"));
+                player.addChatComponentMessage(new net.minecraft.util.ChatComponentTranslation("text.riftflux.blessing_is_on_cooldown_ss", seconds));
                 return;
             }
 
@@ -81,25 +81,25 @@ public class MsgActivateBlessing implements IMessage {
                     if (counter > 0) {
                         BlessingHelper.setTimer(player, 0);
                         BlessingHelper.setActive(player, true);
-                        player.addChatComponentMessage(new ChatComponentText("You enter berserk mode."));
+                        player.addChatComponentMessage(new net.minecraft.util.ChatComponentTranslation("text.riftflux.you_enter_berserk_mode"));
                     } else {
-                        player.addChatComponentMessage(new ChatComponentText("You have no berserk counters."));
+                        player.addChatComponentMessage(new net.minecraft.util.ChatComponentTranslation("text.riftflux.you_have_no_berserk_counters"));
                     }
                 } else {
                     BlessingHelper.setActive(player, false);
                     BlessingHelper.setCooldown(player, 1200);
                     BlessingHelper.setTimer(player, 0);
-                    player.addChatComponentMessage(new ChatComponentText("You calm down."));
+                    player.addChatComponentMessage(new net.minecraft.util.ChatComponentTranslation("text.riftflux.you_calm_down"));
                 }
                 return;
             }
 
             if ("Mechanic".equals(blessing)) {
-                player.addChatComponentMessage(new ChatComponentText("No selected trap."));
+                player.addChatComponentMessage(new net.minecraft.util.ChatComponentTranslation("text.riftflux.no_selected_trap"));
                 return;
             }
 
-            player.addChatComponentMessage(new ChatComponentText("Your blessing has no active ability."));
+            player.addChatComponentMessage(new net.minecraft.util.ChatComponentTranslation("text.riftflux.your_blessing_has_no_active_ability"));
         }
     }
 }

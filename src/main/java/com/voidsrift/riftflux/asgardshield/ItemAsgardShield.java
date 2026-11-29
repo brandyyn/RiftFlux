@@ -270,8 +270,8 @@ public class ItemAsgardShield extends Item implements mods.battlegear2.api.shiel
     @Override
     @SuppressWarnings({"rawtypes", "unchecked"})
     public void addInformation(ItemStack stack, EntityPlayer player, List list, boolean advanced) {
-        list.add("Special Perk: " + AsgardShieldLogic.getPerkName(perkId));
-        list.add("Weakness: " + AsgardShieldLogic.getPerkWeakness(perkId));
+        list.add(net.minecraft.util.StatCollector.translateToLocalFormatted("text.riftflux.special_perk_s", AsgardShieldLogic.getPerkName(perkId)));
+        list.add(net.minecraft.util.StatCollector.translateToLocalFormatted("text.riftflux.weakness_s", AsgardShieldLogic.getPerkWeakness(perkId)));
     }
 
     public boolean hasColor(ItemStack stack) {

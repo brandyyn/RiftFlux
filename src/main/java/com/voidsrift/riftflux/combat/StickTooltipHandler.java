@@ -26,10 +26,6 @@ public final class StickTooltipHandler {
         float bonus = ModConfig.stickDamageBonus;
         if (bonus <= 0) return;
 
-        event.toolTip.add(
-                EnumChatFormatting.GRAY + "+" +
-                        (bonus % 1 == 0 ? Integer.toString((int) bonus) : Float.toString(bonus)) +
-                        " Attack Damage"
-        );
+        event.toolTip.add(net.minecraft.util.StatCollector.translateToLocalFormatted("text.riftflux.s_s_attack_damage", EnumChatFormatting.GRAY, (bonus % 1 == 0 ? Integer.toString((int) bonus) : Float.toString(bonus))));
     }
 }

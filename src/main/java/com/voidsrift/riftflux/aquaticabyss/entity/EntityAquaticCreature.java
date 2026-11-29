@@ -135,12 +135,41 @@ public abstract class EntityAquaticCreature extends EntityCreature implements IE
         return type == EnumCreatureType.waterCreature && !(forSpawnCount && getTamed());
     }
 
+    /** Tick the cached {@link #isInWater()} result belongs to; Integer.MIN_VALUE: not computed yet. */
+    private int waterCheckTick = Integer.MIN_VALUE;
+    private boolean cachedInWater;
+
+    /** How far the water test box is shrunk from the bottom up (how deep the body must be to count as in water). */
+    protected double getWaterCheckInset() {
+        return 0.4D;
+    }
+
+    /**
+     * Evaluated once per tick. handleMaterialAcceleration scans the blocks around the body and also applies the water
+     * current to it; this is asked many times a tick (movement, land checks, breath, animation) and every frame by
+     * the renderer, which repeated the scan and the current push each time.
+     */
+    @Override
+    public boolean isInWater() {
+        if (waterCheckTick != ticksExisted) {
+            waterCheckTick = ticksExisted;
+            cachedInWater = worldObj.handleMaterialAcceleration(
+                    boundingBox.expand(0.0D, -getWaterCheckInset(), 0.0D), Material.water, this);
+        }
+        return cachedInWater;
+    }
+
     public boolean onLand() {
         return !isInWater() && onGround;
     }
 
     public boolean getTamed() {
         return false;
+    }
+
+    /** Whether running out of air on land hurts this creature (configured per creature, e.g. tamed or ghost serpents). */
+    protected boolean canDrownOnLand() {
+        return true;
     }
 
     public boolean getRotatePitch() {
@@ -156,7 +185,7 @@ public abstract class EntityAquaticCreature extends EntityCreature implements IE
         int air = getAir();
         super.onEntityUpdate();
         int breath = WaterBreath.getBreathTicks(this);
-        if (breath == WaterBreath.INFINITE) {
+        if (breath == WaterBreath.INFINITE || !canDrownOnLand()) {
             setAir(300);
         } else if (isEntityAlive() && !isInWater()) {
             setAir(--air);

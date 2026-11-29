@@ -33,7 +33,6 @@
  */
 package zairus.worldexplorer.archery.entity;
 
-import cpw.mods.fml.common.eventhandler.Event;
 import cpw.mods.fml.common.registry.IThrowableEntity;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -65,7 +64,6 @@ import net.minecraft.util.Vec3;
 import net.minecraft.world.IBlockAccess;
 import net.minecraft.world.World;
 import net.minecraftforge.common.MinecraftForge;
-import net.minecraftforge.event.entity.player.EntityItemPickupEvent;
 import zairus.worldexplorer.archery.items.WEArcheryItems;
 import zairus.worldexplorer.core.WorldExplorer;
 
@@ -73,7 +71,6 @@ public class EntityBoomerang
 extends Entity
 implements IProjectile, IThrowableEntity {
     private static final String PICKUP_STAR_TAG = "riftflux_new";
-    private static final String SYNTHETIC_PICKUP_EVENT_TAG = "riftflux_synthetic_pickup";
     private static final float BOOMERANG_VOLUME_SCALE = 0.78f;
     private int positionX = -1;
     private int positionY = -1;
@@ -546,9 +543,12 @@ implements IProjectile, IThrowableEntity {
         ItemStack announcedStack = pickedUpStack.copy();
         announcedStack.stackSize = insertedAmount;
         EntityItem syntheticPickup = new EntityItem(this.worldObj, catched ? this.posX : this.shootingEntity.posX, catched ? this.posY : this.shootingEntity.posY, catched ? this.posZ : this.shootingEntity.posZ, announcedStack);
-        syntheticPickup.getEntityData().setBoolean(SYNTHETIC_PICKUP_EVENT_TAG, true);
-        EntityItemPickupEvent event = new EntityItemPickupEvent(player, syntheticPickup);
-        MinecraftForge.EVENT_BUS.post((Event)event);
+        // Contents have already entered the inventory. A pre-transfer pickup event would
+        // let quivers, bomb bags and other pickup handlers award the copied payload again.
+        cpw.mods.fml.common.FMLCommonHandler.instance().bus().post(
+                new cpw.mods.fml.common.gameevent.PlayerEvent.ItemPickupEvent(player, syntheticPickup));
+        MinecraftForge.EVENT_BUS.post(new com.voidsrift.riftflux.server.PickupStarServerEvents.CollectedStackEvent(
+                player, announcedStack));
     }
 
     private boolean restoreToThrownSlot(EntityPlayer player, ItemStack returnedBoomerang, boolean catched) {

@@ -2,9 +2,9 @@ package com.voidsrift.riftflux.mixin.early.beddium;
 
 import com.voidsrift.riftflux.client.photomode.IsometricPhotoModeController;
 import com.voidsrift.riftflux.client.photomode.PhotoModeBlockRenderContext;
-import java.util.Collection;
-import java.lang.reflect.Field;
-import java.lang.reflect.Method;
+import com.voidsrift.riftflux.client.photomode.BeddiumPhotoModeAccess;
+import org.embeddedt.embeddium.impl.render.chunk.RenderSection;
+import org.embeddedt.embeddium.impl.render.chunk.RenderSectionManager;
 import net.minecraft.block.Block;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.RenderBlocks;
@@ -20,16 +20,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Pseudo
 @Mixin(targets = "com.ventooth.beddium.api.task.SimpleChunkBuilderMeshingTask", remap = false)
 public abstract class MixinBeddiumSimpleChunkBuilderMeshingTask_PhotoModeEdges {
-
-    @Unique
-    private static final String BEDDIUM_WORLD_RENDERER =
-            "com.ventooth.beddium.modules.TerrainRendering.CeleritasWorldRenderer";
-
-    @Unique
-    private static Field riftflux$renderField;
-
-    @Unique
-    private static Field riftflux$regionField;
 
     @Unique
     private boolean riftflux$startedPhotoModeBlockContext;
@@ -144,140 +134,31 @@ public abstract class MixinBeddiumSimpleChunkBuilderMeshingTask_PhotoModeEdges {
 
     @Unique
     private int riftflux$computeMissingHorizontalSectionSideMask() {
-        try {
-            Object renderSection = this.riftflux$getRenderSection();
-            Collection<?> sections = this.riftflux$getAllRenderSections();
-            if (renderSection == null || sections == null || sections.isEmpty()) {
-                return 0;
-            }
-
-            int chunkX = this.riftflux$invokeInt(renderSection, "getChunkX");
-            int chunkY = this.riftflux$invokeInt(renderSection, "getChunkY");
-            int chunkZ = this.riftflux$invokeInt(renderSection, "getChunkZ");
-            int sideMask = 0;
-            if (!this.riftflux$hasRenderSection(sections, chunkX - 1, chunkY, chunkZ)) {
-                sideMask |= 1 << 4;
-            }
-            if (!this.riftflux$hasRenderSection(sections, chunkX + 1, chunkY, chunkZ)) {
-                sideMask |= 1 << 5;
-            }
-            if (!this.riftflux$hasRenderSection(sections, chunkX, chunkY, chunkZ - 1)) {
-                sideMask |= 1 << 2;
-            }
-            if (!this.riftflux$hasRenderSection(sections, chunkX, chunkY, chunkZ + 1)) {
-                sideMask |= 1 << 3;
-            }
-
-            return sideMask;
-        } catch (Throwable ignored) {
-            return 0;
-        }
-    }
-
-    @Unique
-    private boolean riftflux$hasRenderSection(Collection<?> sections, int chunkX, int chunkY, int chunkZ) {
-        for (Object section : sections) {
-            try {
-                if (section != null
-                        && this.riftflux$invokeInt(section, "getChunkX") == chunkX
-                        && this.riftflux$invokeInt(section, "getChunkY") == chunkY
-                        && this.riftflux$invokeInt(section, "getChunkZ") == chunkZ) {
-                    return true;
-                }
-            } catch (Throwable ignored) {
-            }
-        }
-
-        return false;
+        RenderSection section = BeddiumPhotoModeAccess.section(this);
+        RenderSectionManager manager = BeddiumPhotoModeAccess.manager();
+        if (section == null || manager == null) return 0;
+        RenderSectionLookupInvoker lookup = (RenderSectionLookupInvoker) manager;
+        int x = section.getChunkX(), y = section.getChunkY(), z = section.getChunkZ();
+        int mask = 0;
+        if (lookup.riftflux$getRenderSection(x - 1, y, z) == null) mask |= 1 << 4;
+        if (lookup.riftflux$getRenderSection(x + 1, y, z) == null) mask |= 1 << 5;
+        if (lookup.riftflux$getRenderSection(x, y, z - 1) == null) mask |= 1 << 2;
+        if (lookup.riftflux$getRenderSection(x, y, z + 1) == null) mask |= 1 << 3;
+        return mask;
     }
 
     @Unique
     private boolean riftflux$ensureRegionBounds() {
-        if (this.riftflux$computedRegionBounds) {
-            return this.riftflux$regionMaxX > this.riftflux$regionMinX && this.riftflux$regionMaxZ > this.riftflux$regionMinZ;
+        if (!this.riftflux$computedRegionBounds) {
+            Object region = BeddiumPhotoModeAccess.region(this);
+            this.riftflux$regionMinX = BeddiumPhotoModeAccess.bound(region, 4);
+            this.riftflux$regionMaxX = BeddiumPhotoModeAccess.bound(region, 5);
+            this.riftflux$regionMinZ = BeddiumPhotoModeAccess.bound(region, 2);
+            this.riftflux$regionMaxZ = BeddiumPhotoModeAccess.bound(region, 3);
+            this.riftflux$computedRegionBounds = true;
         }
-
-        this.riftflux$computedRegionBounds = true;
-        try {
-            Object region = this.riftflux$getRenderRegion();
-            this.riftflux$regionMinX = this.riftflux$readIntField(region, "minX");
-            this.riftflux$regionMaxX = this.riftflux$readIntField(region, "maxX");
-            this.riftflux$regionMinZ = this.riftflux$readIntField(region, "minZ");
-            this.riftflux$regionMaxZ = this.riftflux$readIntField(region, "maxZ");
-            return this.riftflux$regionMaxX > this.riftflux$regionMinX && this.riftflux$regionMaxZ > this.riftflux$regionMinZ;
-        } catch (Throwable ignored) {
-            this.riftflux$regionMinX = 0;
-            this.riftflux$regionMaxX = 0;
-            this.riftflux$regionMinZ = 0;
-            this.riftflux$regionMaxZ = 0;
-            return false;
-        }
+        return this.riftflux$regionMaxX > this.riftflux$regionMinX && this.riftflux$regionMaxZ > this.riftflux$regionMinZ;
     }
-
-    @Unique
-    private Collection<?> riftflux$getAllRenderSections() throws Exception {
-        ClassLoader loader = MixinBeddiumSimpleChunkBuilderMeshingTask_PhotoModeEdges.class.getClassLoader();
-        Class<?> worldRendererClass = Class.forName(BEDDIUM_WORLD_RENDERER, false, loader);
-        Object worldRenderer = worldRendererClass.getMethod("instanceNullable").invoke(null);
-        if (worldRenderer == null) {
-            return null;
-        }
-
-        Object renderSectionManager = worldRenderer.getClass().getMethod("getRenderSectionManager").invoke(worldRenderer);
-        if (renderSectionManager == null) {
-            return null;
-        }
-
-        Object sections = renderSectionManager.getClass().getMethod("getAllRenderSections").invoke(renderSectionManager);
-        return sections instanceof Collection<?> ? (Collection<?>) sections : null;
-    }
-
-    @Unique
-    private Object riftflux$getRenderSection() throws IllegalAccessException, NoSuchFieldException {
-        if (riftflux$renderField == null) {
-            riftflux$renderField = this.riftflux$findField(this.getClass(), "render");
-        }
-
-        return riftflux$renderField.get(this);
-    }
-
-    @Unique
-    private Object riftflux$getRenderRegion() throws IllegalAccessException, NoSuchFieldException {
-        if (riftflux$regionField == null) {
-            riftflux$regionField = this.riftflux$findField(this.getClass(), "region");
-        }
-
-        return riftflux$regionField.get(this);
-    }
-
-    @Unique
-    private int riftflux$readIntField(Object instance, String fieldName) throws IllegalAccessException, NoSuchFieldException {
-        Field field = this.riftflux$findField(instance.getClass(), fieldName);
-        return field.getInt(instance);
-    }
-
-    @Unique
-    private int riftflux$invokeInt(Object instance, String methodName) throws Exception {
-        Method method = instance.getClass().getMethod(methodName);
-        return ((Integer) method.invoke(instance)).intValue();
-    }
-
-    @Unique
-    private Field riftflux$findField(Class<?> type, String fieldName) throws NoSuchFieldException {
-        Class<?> current = type;
-        while (current != null) {
-            try {
-                Field field = current.getDeclaredField(fieldName);
-                field.setAccessible(true);
-                return field;
-            } catch (NoSuchFieldException ignored) {
-                current = current.getSuperclass();
-            }
-        }
-
-        throw new NoSuchFieldException(fieldName);
-    }
-
     @Unique
     private boolean riftflux$isNetherWorld() {
         Minecraft minecraft = Minecraft.getMinecraft();

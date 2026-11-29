@@ -44,7 +44,7 @@ public abstract class MixinEntityAIFollowOwner_PetBehavior {
         }
         if (entry != null && entry.mode == PetBehaviorMode.FOLLOWING) {
             EntityPlayer owner = PetRosterService.getCachedOwner(this.thePet, entry);
-            double radius = Math.max(1.0D, Math.min(64.0D, entry.wanderRadius));
+            double radius = PetRosterService.getFollowStartDistance(entry);
             if (owner != null && this.thePet.getDistanceSqToEntity(owner) <= radius * radius) {
                 cir.setReturnValue(false);
             }

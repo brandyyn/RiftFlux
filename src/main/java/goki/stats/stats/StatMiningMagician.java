@@ -41,7 +41,7 @@ extends Stat {
 
     @Override
     public String getAppliedDescriptionString(EntityPlayer player) {
-        return Helper.trimDecimals(this.getBonus(player), 1) + "% chance to transform an ore when harvesting.";
+        return net.minecraft.util.StatCollector.translateToLocalFormatted("stat.gokistats.mining_magician.description", Helper.trimDecimals(this.getBonus(player), 1));
     }
 
     @Override

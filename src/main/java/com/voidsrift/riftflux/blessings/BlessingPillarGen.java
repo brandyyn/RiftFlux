@@ -96,6 +96,13 @@ public class BlessingPillarGen implements IWorldGenerator {
 
             world.setBlock(x, y, z, pillar, 0, 2);
             world.setBlock(x, y + 1, z, pillar, 1, 2);
+            if (ModConfig.alienArtifactRandomGlintColors) {
+                // 0-15 are rune colours; 16 keeps the original purple.
+                net.minecraft.tileentity.TileEntity te = world.getTileEntity(x, y, z);
+                if (te instanceof TileEntityBlessingPillar) {
+                    ((TileEntityBlessingPillar) te).initGlint(random.nextInt(17));
+                }
+            }
             return;
         }
     }

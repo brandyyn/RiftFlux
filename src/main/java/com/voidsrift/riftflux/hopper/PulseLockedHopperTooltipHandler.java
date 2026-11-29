@@ -7,6 +7,7 @@ import net.minecraft.init.Blocks;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.EnumChatFormatting;
+import net.minecraft.util.StatCollector;
 import net.minecraftforge.event.entity.player.ItemTooltipEvent;
 
 /** Adds the pulse-lock hint to hopper item tooltips when the feature is active. */
@@ -28,6 +29,6 @@ public final class PulseLockedHopperTooltipHandler {
             return;
         }
 
-        event.toolTip.add(EnumChatFormatting.RED + "Requires pulse to function");
+        event.toolTip.add(EnumChatFormatting.RED + StatCollector.translateToLocal("tooltip.riftflux.hopper.requires_pulse"));
     }
 }

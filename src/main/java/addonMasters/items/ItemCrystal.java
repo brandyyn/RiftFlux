@@ -45,7 +45,7 @@ public class ItemCrystal extends ItemRpgInvArmor {
             list.add(type);
         }
         if (tags.hasKey("PetLevel")) {
-            list.add("Level: " + tags.getInteger("PetLevel"));
+            list.add(net.minecraft.util.StatCollector.translateToLocalFormatted("text.riftflux.level_s", tags.getInteger("PetLevel")));
         }
     }
 

@@ -1,8 +1,9 @@
 package net.nmccoy.legendgear.block;
 
-import net.minecraft.tileentity.TileEntity;
+import com.voidsrift.riftflux.vortex.block.TileEntityGlint;
 
-public class TileEntityPlacedStar extends TileEntity {
+/** Placed star pieces may carry a Glint Rune colour, used for tinting and starbeam linking. */
+public class TileEntityPlacedStar extends TileEntityGlint {
 
     @Override
     public boolean shouldRenderInPass(int pass) {
@@ -12,10 +13,5 @@ public class TileEntityPlacedStar extends TileEntity {
     @Override
     public double getMaxRenderDistanceSquared() {
         return 65536.0;
-    }
-
-    @Override
-    public boolean canUpdate() {
-        return false;
     }
 }

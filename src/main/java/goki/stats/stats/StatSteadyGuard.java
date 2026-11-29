@@ -23,7 +23,7 @@ extends Stat {
 
     @Override
     public String getAppliedDescriptionString(EntityPlayer player) {
-        return Helper.trimDecimals(this.getBonus(player), 1) + "% less knockback when blocking.";
+        return net.minecraft.util.StatCollector.translateToLocalFormatted("stat.gokistats.steady_guard.description", Helper.trimDecimals(this.getBonus(player), 1));
     }
 }
 

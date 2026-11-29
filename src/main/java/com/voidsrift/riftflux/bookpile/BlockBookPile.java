@@ -47,19 +47,25 @@ public final class BlockBookPile extends BlockContainer {
     @Override
     public boolean canPlaceBlockAt(World world, int x, int y, int z) {
         return super.canPlaceBlockAt(world, x, y, z)
-                && this.hasSolidFloor(world, x, y, z);
+                && this.hasSupport(world, x, y, z);
     }
 
     @Override
     public void onNeighborBlockChange(World world, int x, int y, int z, Block neighbor) {
-        if (!this.hasSolidFloor(world, x, y, z)) {
+        if (world.isRemote || !ModConfig.bookPileBreakWhenUnsupported) {
+            return;
+        }
+        TileEntity tile = world.getTileEntity(x, y, z);
+        if (tile instanceof TileEntityBookPile && ((TileEntityBookPile)tile).isFloating()) {
+            return;
+        }
+        if (!this.hasSupport(world, x, y, z)) {
             world.func_147480_a(x, y, z, true);
         }
     }
 
-    private boolean hasSolidFloor(World world, int x, int y, int z) {
-        return BookPilePlacement.isChestBlock(world, x, y - 1, z)
-                || World.doesBlockHaveSolidTopSurface(world, x, y - 1, z);
+    private boolean hasSupport(World world, int x, int y, int z) {
+        return !world.isAirBlock(x, y - 1, z);
     }
 
     @Override

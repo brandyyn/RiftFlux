@@ -7,6 +7,7 @@ public enum EnumSkullCandle implements IBlockEnum {
    WITHER_SKULL("block.skull_candle.wither_skeleton.name"),
    ZOMBIE_SKULL("block.skull_candle.zombie.name");
 
+   private static final EnumSkullCandle[] BY_ID = values();
    private String name;
 
    private EnumSkullCandle(String name) {
@@ -19,6 +20,6 @@ public enum EnumSkullCandle implements IBlockEnum {
 
    public static EnumSkullCandle getByID(int id) {
       int type = id & 3;
-      return type < values().length ? values()[type] : SKELETON_SKULL;
+      return type < BY_ID.length ? BY_ID[type] : SKELETON_SKULL;
    }
 }

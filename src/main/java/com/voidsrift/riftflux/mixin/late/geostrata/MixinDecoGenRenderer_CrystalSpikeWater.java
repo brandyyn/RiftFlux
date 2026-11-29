@@ -21,12 +21,14 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-import java.lang.reflect.Field;
 
 @Mixin(value = DecoGenRenderer.class, remap = false)
-public abstract class MixinDecoGenRenderer_CrystalSpikeWater {
-    @Unique
-    private static Field riftflux$renderPassField;
+// Extends ISBRH (DecoGenRenderer's superclass) so its protected renderPass field is read directly: @Shadow only finds
+// fields declared on the target class itself, and reflection would cost a lookup per rendered block.
+public abstract class MixinDecoGenRenderer_CrystalSpikeWater extends ISBRH {
+    private MixinDecoGenRenderer_CrystalSpikeWater() {
+        super(0); // never called: mixin constructors are discarded
+    }
 
     @Unique
     private static final int riftflux$ORIENTATION_MASK = 14;
@@ -55,7 +57,7 @@ public abstract class MixinDecoGenRenderer_CrystalSpikeWater {
             return;
         }
 
-        int renderPass = this.riftflux$getRenderPass();
+        int renderPass = this.renderPass;
         Tessellator tessellator = Tessellator.instance;
         if (renderPass == 0) {
             if (orientation == riftflux$ORIENTATION_DOWN) {
@@ -81,7 +83,7 @@ public abstract class MixinDecoGenRenderer_CrystalSpikeWater {
     private void riftflux$renderWaterloggedCrystalSpike(IBlockAccess world, int x, int y, int z, Block block,
                                                         int modelId, RenderBlocks renderer,
                                                         CallbackInfoReturnable<Boolean> cir) {
-        int renderPass = this.riftflux$getRenderPass();
+        int renderPass = this.renderPass;
         if (ModConfig.fixGeoStrataCrystalSpikeWaterlogging
                 && riftflux$getBaseMeta(world.getBlockMetadata(x, y, z)) == 0
                 && this.riftflux$shouldRenderFluidInPass(world, x, y, z, renderPass)) {
@@ -486,19 +488,6 @@ public abstract class MixinDecoGenRenderer_CrystalSpikeWater {
         brightness = Math.max(brightness, block.getMixedBrightnessForBlock(world, x, y, z - 1));
         brightness = Math.max(brightness, block.getMixedBrightnessForBlock(world, x, y, z + 1));
         return brightness;
-    }
-
-    @Unique
-    private int riftflux$getRenderPass() {
-        try {
-            if (riftflux$renderPassField == null) {
-                riftflux$renderPassField = ISBRH.class.getDeclaredField("renderPass");
-                riftflux$renderPassField.setAccessible(true);
-            }
-            return riftflux$renderPassField.getInt(this);
-        } catch (Throwable ignored) {
-            return -1;
-        }
     }
 
     @Unique

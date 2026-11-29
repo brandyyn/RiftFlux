@@ -3,7 +3,6 @@ package com.voidsrift.riftflux.lushcaves;
 import com.voidsrift.riftflux.ModConfig;
 import com.voidsrift.riftflux.terramine.TerrariaContent;
 import com.voidsrift.riftflux.terramine.TileEntityTerraMineWoodChest;
-import com.voidsrift.riftflux.terraarts.TerraArtsChestDimensionSettings;
 import com.voidsrift.riftflux.terraarts.TerraArtsChestLoot;
 import com.voidsrift.riftflux.util.ConfigResolver;
 import cpw.mods.fml.common.IWorldGenerator;
@@ -146,7 +145,7 @@ public final class LushTreeCaveWorldGenerator implements IWorldGenerator {
         }
 
         placeWallBlocks(world, caveRandom, centerX, centerY, centerZ, maxRadius, sphereRegion);
-        decorate(world, caveRandom, centerX, centerY, centerZ, maxRadius, treeRegion, sphereRegion, chunkX, chunkZ);
+        decorate(world, caveRandom, centerX, centerY, centerZ, maxRadius, treeRegion, sphereRegion);
     }
 
     private void carveSphereWithGrassFloor(
@@ -207,9 +206,7 @@ public final class LushTreeCaveWorldGenerator implements IWorldGenerator {
             int centerZ,
             int maxRadius,
             Region treeRegion,
-            Region sphereRegion,
-            int chunkX,
-            int chunkZ) {
+            Region sphereRegion) {
         int horizontalReach = maxRadius + 5;
         int verticalReach = maxRadius + 3;
 
@@ -255,9 +252,7 @@ public final class LushTreeCaveWorldGenerator implements IWorldGenerator {
                 centerZ,
                 horizontalReach,
                 verticalReach,
-                sphereRegion,
-                chunkX,
-                chunkZ);
+                sphereRegion);
     }
 
     /**
@@ -273,9 +268,7 @@ public final class LushTreeCaveWorldGenerator implements IWorldGenerator {
             int centerZ,
             int horizontalReach,
             int verticalReach,
-            Region region,
-            int chunkX,
-            int chunkZ) {
+            Region region) {
         if (!ModConfig.enableTerraArtsModule
                 || !ModConfig.enableTerraModule
                 || world.provider == null
@@ -291,60 +284,22 @@ public final class LushTreeCaveWorldGenerator implements IWorldGenerator {
             return;
         }
 
-        TerraArtsChestDimensionSettings dimensionSettings =
-                TAConfig.getChestDimensionSettings(world.provider.dimensionId);
-        int configuredWoodMinY = dimensionSettings == null
-                ? TAConfig.woodChestMinY
-                : dimensionSettings.woodMinY;
-        int configuredWoodMaxY = dimensionSettings == null
-                ? TAConfig.woodChestMaxY
-                : dimensionSettings.woodMaxY;
-        int minChestY = Math.min(configuredWoodMinY, configuredWoodMaxY);
-        int maxChestY = Math.max(configuredWoodMinY, configuredWoodMaxY);
-        int minFloorY = Math.max(0, minChestY - 1);
-        int maxFloorY = Math.min(world.getActualHeight() - 2, maxChestY - 1);
-        if (maxFloorY < minFloorY) {
-            return;
-        }
-
-        // Cave carving intentionally spans 32x32 blocks, but this chest is a
-        // single-block feature. Restrict its candidate scan to the chunk that
-        // owns this generator invocation so it cannot load a neighbor.
-        int chunkMinX = chunkX << 4;
-        int chunkMinZ = chunkZ << 4;
-        Region chestRegion = new Region(
-                chunkMinX,
-                region.minY,
-                chunkMinZ,
-                chunkMinX + 15,
-                region.maxY,
-                chunkMinZ + 15).insetHorizontal(2);
+        // Cave loot follows the cave's height range and can use any loaded part of its floor.
         LongArrayList grassFloors = collectGrassFloors(
-                world,
-                centerX,
-                centerY,
-                centerZ,
-                horizontalReach,
-                verticalReach,
-                chestRegion,
-                minFloorY,
-                maxFloorY);
+                world, centerX, centerY, centerZ, horizontalReach, verticalReach, region);
         while (!grassFloors.isEmpty()) {
             long packed = removeRandom(grassFloors, random);
             int x = unpackX(packed);
             int y = unpackY(packed);
             int z = unpackZ(packed);
             int chestY = y + 1;
-            if (chestY < minChestY || chestY > maxChestY) {
-                continue;
-            }
-            if (!world.isAirBlock(x, y + 1, z)
-                    || !world.isAirBlock(x, y + 2, z)
-                    || world.getBlock(x, y, z) != Blocks.grass) {
+            if (!isLoadedAirBlock(world, x, chestY + 1, z)) {
                 continue;
             }
 
-            world.setBlock(x, chestY, z, chestBlock, random.nextInt(4), 2);
+            if (!world.setBlock(x, chestY, z, chestBlock, random.nextInt(4), 2)) {
+                continue;
+            }
             TileEntity tile = world.getTileEntity(x, chestY, z);
             TileEntityTAChest chest;
             if (tile instanceof TileEntityTAChest) {
@@ -391,37 +346,9 @@ public final class LushTreeCaveWorldGenerator implements IWorldGenerator {
             int horizontalReach,
             int verticalReach,
             Region region) {
-        return collectGrassFloors(
-                world,
-                centerX,
-                centerY,
-                centerZ,
-                horizontalReach,
-                verticalReach,
-                region,
-                Integer.MIN_VALUE,
-                Integer.MAX_VALUE);
-    }
-
-    /**
-     * Collects grass floors, optionally restricting the vertical scan.  Chest
-     * placement only needs floors whose block above lies in the configured
-     * chest range; avoiding unrelated Y levels removes most of that scan for
-     * caves whose center is far from the configured range.
-     */
-    private static LongArrayList collectGrassFloors(
-            World world,
-            int centerX,
-            int centerY,
-            int centerZ,
-            int horizontalReach,
-            int verticalReach,
-            Region region,
-            int minFloorY,
-            int maxFloorY) {
         LongArrayList grassFloors = new LongArrayList();
-        int minY = Math.max(centerY - verticalReach, Math.max(region.minY, minFloorY));
-        int maxY = Math.min(centerY + verticalReach, Math.min(region.maxY, maxFloorY));
+        int minY = Math.max(centerY - verticalReach, region.minY);
+        int maxY = Math.min(centerY + verticalReach, region.maxY);
         if (maxY < minY) {
             return grassFloors;
         }

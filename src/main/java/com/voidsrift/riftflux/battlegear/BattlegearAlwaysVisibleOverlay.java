@@ -33,7 +33,9 @@ public final class BattlegearAlwaysVisibleOverlay {
                 || !ModConfig.battlegearSlotsAlwaysVisible
                 || gui == null
                 || gui instanceof GuiInventory
-                || BaublesAlwaysVisibleOverlay.isNeiRecipeGuiActive()) {
+                || BaublesAlwaysVisibleOverlay.isNeiRecipeGuiActive()
+                || !BaublesAlwaysVisibleOverlay.showsPlayerInventory(gui)
+                || BaublesAlwaysVisibleOverlay.coversOverlayArea(gui)) {
             return false;
         }
         return !hasDisplayedSlotsAtLayout(gui);

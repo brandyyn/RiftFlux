@@ -64,7 +64,49 @@ public final class FogStateCompat {
     private FogStateCompat() {
     }
 
+    /** Lazy typed boundary: vanilla and Beddium never load Angelica classes. */
+    private static final class AngelicaFog {
+        private static boolean mustIssueCommand() {
+            return com.gtnewhorizons.angelica.glsm.DisplayListManager.isRecording()
+                    || !com.gtnewhorizons.angelica.glsm.GLStateManager.isCachingEnabled();
+        }
+
+        private static boolean unchangedColor(int pname, FloatBuffer values) {
+            // Display lists must record commands even when the live state matches.
+            if (pname != GL11.GL_FOG_COLOR || mustIssueCommand()) return false;
+            com.gtnewhorizons.angelica.glsm.states.FogState state =
+                    com.gtnewhorizons.angelica.glsm.GLStateManager.getFogState();
+            return state.getFogColor().x == values.get(0)
+                    && state.getFogColor().y == values.get(1)
+                    && state.getFogColor().z == values.get(2)
+                    && state.getFogAlpha() == values.get(3);
+        }
+
+        private static boolean unchangedFloat(int pname, float value) {
+            if (mustIssueCommand()) return false;
+            com.gtnewhorizons.angelica.glsm.states.FogState state =
+                    com.gtnewhorizons.angelica.glsm.GLStateManager.getFogState();
+            switch (pname) {
+                case GL11.GL_FOG_DENSITY: return state.getDensity() == value;
+                case GL11.GL_FOG_START: return state.getStart() == value;
+                case GL11.GL_FOG_END: return state.getEnd() == value;
+                default: return false;
+            }
+        }
+
+        private static boolean unchangedInt(int pname, int value) {
+            if (mustIssueCommand()) return false;
+            com.gtnewhorizons.angelica.glsm.states.FogState state =
+                    com.gtnewhorizons.angelica.glsm.GLStateManager.getFogState();
+            switch (pname) {
+                case GL11.GL_FOG_MODE: return state.getFogMode() == value;
+                default: return false;
+            }
+        }
+    }
+
     public static void fog(int pname, FloatBuffer params) {
+        if (ANGELICA_LOADED && AngelicaFog.unchangedColor(pname, params)) return;
         if (BEDDIUM_GL_FOG != null) {
             params.rewind();
             invokeBeddiumFog(pname, params);
@@ -74,6 +116,7 @@ public final class FogStateCompat {
     }
 
     public static void fogf(int pname, float param) {
+        if (ANGELICA_LOADED && AngelicaFog.unchangedFloat(pname, param)) return;
         if (BEDDIUM_GL_FOGF != null) {
             invokeBeddiumFogf(pname, param);
         }
@@ -81,6 +124,7 @@ public final class FogStateCompat {
     }
 
     public static void fogi(int pname, int param) {
+        if (ANGELICA_LOADED && AngelicaFog.unchangedInt(pname, param)) return;
         if (BEDDIUM_GL_FOGI != null) {
             invokeBeddiumFogi(pname, param);
         }

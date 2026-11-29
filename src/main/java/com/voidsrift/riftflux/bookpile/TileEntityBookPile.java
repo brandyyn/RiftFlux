@@ -12,6 +12,12 @@ import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.AxisAlignedBB;
 
 public final class TileEntityBookPile extends TileEntity {
+    /** Nothing to tick: keeps every placed book pile off the world tick list. */
+    @Override
+    public boolean canUpdate() {
+        return false;
+    }
+
     private static final int CAPACITY = 4;
     /** Height of the lowest floating book above the pile origin, in blocks. */
     public static final float FLOAT_BASE_OFFSET = 0.3F;

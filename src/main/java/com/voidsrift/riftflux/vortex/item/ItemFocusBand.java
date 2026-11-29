@@ -76,6 +76,6 @@ public class ItemFocusBand extends Item implements IBauble {
    }
 
    public void addInformation(ItemStack stack, EntityPlayer player, List list, boolean par4) {
-      list.add("Prevents KO from 4 or more hearts");
+      list.add(net.minecraft.util.StatCollector.translateToLocal("text.riftflux.prevents_ko_from_4_or_more_hearts"));
    }
 }

@@ -29,13 +29,13 @@ import cpw.mods.fml.relauncher.SideOnly;
 public class TileEntityArmorStand extends TileEntityContainer implements IArmorStand {
 	
 	private Map<EnumArmorStandRegion, Map<ArmorStandEquipHandler, ItemStack>> equipment =
-			new HashMap<EnumArmorStandRegion, Map<ArmorStandEquipHandler, ItemStack>>();
+			new java.util.EnumMap<EnumArmorStandRegion, Map<ArmorStandEquipHandler, ItemStack>>(EnumArmorStandRegion.class);
 	
 	public int rotation = 0;
 	
 	public TileEntityArmorStand() {
 		for (EnumArmorStandRegion region : EnumArmorStandRegion.values())
-			equipment.put(region, new HashMap<ArmorStandEquipHandler, ItemStack>());
+			equipment.put(region, new it.unimi.dsi.fastutil.objects.Reference2ObjectOpenHashMap<ArmorStandEquipHandler, ItemStack>());
 	}
 	
 	private void clearItems() {
@@ -142,9 +142,8 @@ public class TileEntityArmorStand extends TileEntityContainer implements IArmorS
 		ItemStack item;
 		for (EnumArmorStandRegion region : EnumArmorStandRegion.values())
 			for (ArmorStandEquipHandler handler : BetterStorageArmorStand.getEquipHandlers(region))
-				if ((item = getItem(handler)) != null)
+				if ((item = equipment.get(region).remove(handler)) != null)
 					WorldUtils.dropStackFromBlock(worldObj, xCoord, yCoord, zCoord, item);
-		clearItems();
 	}
 	
 	@Override

@@ -23,7 +23,7 @@ import rpgInventory.gui.rpginv.PlayerRpgInventory;
 import rpgInventory.utils.ISpecialAbility;
 
 public class RpgUtility {
-    public static Map<Item, ISpecialAbility> allAbilities = new HashMap<Item, ISpecialAbility>();
+    public static Map<Item, ISpecialAbility> allAbilities = new it.unimi.dsi.fastutil.objects.Reference2ObjectOpenHashMap<Item, ISpecialAbility>();
 
     public static void addCatalistBlock(Block b) {
         // Catalyst acceptance is derived from registered forge recipes.

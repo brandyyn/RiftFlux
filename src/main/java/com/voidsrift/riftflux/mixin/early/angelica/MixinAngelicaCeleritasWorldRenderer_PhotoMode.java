@@ -1,5 +1,6 @@
 package com.voidsrift.riftflux.mixin.early.angelica;
 
+import com.gtnewhorizon.gtnhlib.datastructs.space.HashSet2D;
 import com.gtnewhorizons.angelica.rendering.celeritas.AngelicaRenderSectionManager;
 import com.gtnewhorizons.angelica.rendering.celeritas.CeleritasWorldRenderer;
 import com.voidsrift.riftflux.client.photomode.AngelicaPhotoModeRenderGrid;
@@ -30,18 +31,51 @@ public abstract class MixinAngelicaCeleritasWorldRenderer_PhotoMode {
             boolean updateChunks,
             CallbackInfo ci
     ) {
+        boolean photoModeActive = IsometricPhotoModeController.instance().isActive();
+        if (!photoModeActive) {
+            AngelicaPhotoModeRenderGrid.clear();
+            return;
+        }
         AngelicaRenderSectionManager manager =
                 ((CeleritasWorldRenderer) (Object) this).getRenderSectionManager();
-        boolean photoModeActive = IsometricPhotoModeController.instance().isActive();
         boolean boundaryChanged = AngelicaPhotoModeRenderGrid.update(
                 manager == null ? null : manager.getAllRenderSections(),
                 photoModeActive
         );
+        if (AngelicaPhotoModeRenderGrid.pollColumnChange() && manager != null) {
+            this.riftflux$scheduleColumnNeighbourRebuilds(manager, AngelicaPhotoModeRenderGrid.takePreviousColumns());
+        }
         if (boundaryChanged
                 && manager != null
                 && photoModeActive) {
             this.riftflux$schedulePhotoBoundaryRebuilds(manager);
+            // The section search origin and window follow the grid; rerun it from the new origin.
+            manager.markGraphDirty();
         }
+    }
+
+    /**
+     * Cut faces towards a missing column are baked into the neighbouring sections' meshes, so
+     * rebuild every section beside a column that appeared or disappeared. Runs only when the set
+     * of columns changes; a null previous set meant every column counted as present.
+     */
+    private void riftflux$scheduleColumnNeighbourRebuilds(AngelicaRenderSectionManager manager, HashSet2D previous) {
+        HashSet2D current = AngelicaPhotoModeRenderGrid.columns();
+        for (RenderSection section : manager.getAllRenderSections()) {
+            int chunkX = section.getChunkX();
+            int chunkZ = section.getChunkZ();
+            if (this.riftflux$columnChanged(previous, current, chunkX - 1, chunkZ)
+                    || this.riftflux$columnChanged(previous, current, chunkX + 1, chunkZ)
+                    || this.riftflux$columnChanged(previous, current, chunkX, chunkZ - 1)
+                    || this.riftflux$columnChanged(previous, current, chunkX, chunkZ + 1)) {
+                manager.scheduleRebuild(chunkX, section.getChunkY(), chunkZ, true);
+            }
+        }
+    }
+
+    private boolean riftflux$columnChanged(HashSet2D previous, HashSet2D current, int chunkX, int chunkZ) {
+        return AngelicaPhotoModeRenderGrid.hasColumn(previous, chunkX, chunkZ)
+                != AngelicaPhotoModeRenderGrid.hasColumn(current, chunkX, chunkZ);
     }
 
     private void riftflux$schedulePhotoBoundaryRebuilds(AngelicaRenderSectionManager manager) {

@@ -23,4 +23,9 @@ public class ModelHorisontalPlateGraveStone extends ModelGraveStone {
    public void renderAll() {
       this.Plate.render(0.0625F);
    }
+
+   @Override
+   public void emitAll(gravestone.renderer.GraveMeshEmitter e) {
+      e.part(this.Plate, 0.0625F);
+   }
 }

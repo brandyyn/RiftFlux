@@ -191,6 +191,8 @@ public class RenderEyeOfCthulhu extends RenderLiving {
     }
 
     private static boolean isWdmlaRenderContext() {
+        // HUD/GUI previews only draw outside the world pass; skip the per-draw stack capture inside it.
+        if (com.voidsrift.riftflux.client.WorldRenderPass.isActive()) return false;
         StackTraceElement[] stack = Thread.currentThread().getStackTrace();
         for (StackTraceElement element : stack) {
             String className = element.getClassName();

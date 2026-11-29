@@ -104,39 +104,78 @@ public class EnchantHelper {
       return colors;
    }
 
+   /**
+    * Writes the additive glint tint for a customGlint tag value into {@code out} (length 3).
+    * Returns false for the blank rune, whose glint pass is suppressed. Shared by every glint
+    * mixin so rune colours live only in {@link GlintRuneColors}.
+    */
    @SideOnly(Side.CLIENT)
-   public static GlintColor resolveGlintColor(int value) {
+   public static boolean fillGlintColor(int value, float[] out) {
       if (value == GlintRuneColors.BLANK_RUNE_METADATA) {
-         return new GlintColor(false, false, 0.0F, 0.0F, 0.0F);
+         out[0] = 0.0F;
+         out[1] = 0.0F;
+         out[2] = 0.0F;
+         return false;
       }
       if (GlintRuneColors.isColoredRune(value)) {
-         return new GlintColor(
-               true,
-               GlintRuneColors.isSubtractiveGlint(value),
-               GlintRuneColors.getGlintRed(value),
-               GlintRuneColors.getGlintGreen(value),
-               GlintRuneColors.getGlintBlue(value));
+         out[0] = GlintRuneColors.getGlintRed(value);
+         out[1] = GlintRuneColors.getGlintGreen(value);
+         out[2] = GlintRuneColors.getGlintBlue(value);
+         return true;
       }
       float[] colors = generateColorsForGlint(value);
-      return new GlintColor(true, false, colors[0], colors[1], colors[2]);
+      out[0] = colors[0];
+      out[1] = colors[1];
+      out[2] = colors[2];
+      return true;
    }
+
+   /** Immutable per-rune results (runes 0-15 plus blank), built once; renderers ask for these every frame. */
+   @SideOnly(Side.CLIENT)
+   private static GlintColor[] runeGlintColors;
+
+   @SideOnly(Side.CLIENT)
+   public static GlintColor resolveGlintColor(int value) {
+      if (value >= 0 && value <= GlintRuneColors.BLANK_RUNE_METADATA) {
+         GlintColor[] table = runeGlintColors;
+         if (table == null) {
+            table = new GlintColor[GlintRuneColors.BLANK_RUNE_METADATA + 1];
+            for (int rune = 0; rune < GlintRuneColors.BLANK_RUNE_METADATA; rune++) {
+               table[rune] = new GlintColor(true, GlintRuneColors.getGlintRed(rune),
+                     GlintRuneColors.getGlintGreen(rune), GlintRuneColors.getGlintBlue(rune));
+            }
+            table[GlintRuneColors.BLANK_RUNE_METADATA] = new GlintColor(false, 0.0F, 0.0F, 0.0F);
+            runeGlintColors = table;
+         }
+         return table[value];
+      }
+      float[] colors = generateColorsForGlint(value);
+      return new GlintColor(true, colors[0], colors[1], colors[2]);
+   }
+
+   /** Lazily built: GlintColor is client-only, so a static initializer would break the server side. */
+   @SideOnly(Side.CLIENT)
+   private static GlintColor defaultGlint;
 
    @SideOnly(Side.CLIENT)
    public static GlintColor defaultGlintColor() {
-      return new GlintColor(true, false, 0.38F, 0.19F, 0.608F);
+      GlintColor color = defaultGlint;
+      if (color == null) {
+         color = new GlintColor(true, 0.38F, 0.19F, 0.608F);
+         defaultGlint = color;
+      }
+      return color;
    }
 
    @SideOnly(Side.CLIENT)
    public static final class GlintColor {
       public final boolean render;
-      public final boolean subtractive;
       public final float red;
       public final float green;
       public final float blue;
 
-      private GlintColor(boolean render, boolean subtractive, float red, float green, float blue) {
+      private GlintColor(boolean render, float red, float green, float blue) {
          this.render = render;
-         this.subtractive = subtractive;
          this.red = red;
          this.green = green;
          this.blue = blue;

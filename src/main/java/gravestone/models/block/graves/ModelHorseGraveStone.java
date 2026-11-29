@@ -85,4 +85,35 @@ public class ModelHorseGraveStone extends ModelGraveStone {
       this.head.render(0.0625F);
       GL11.glPopMatrix();
    }
+
+   @Override
+   public void emitAll(gravestone.renderer.GraveMeshEmitter e) {
+      e.part(this.pedestal, 0.0625F);
+      e.part(this.pedestal2, 0.0625F);
+      float horseSize = 0.7F;
+      e.push();
+      e.translate(0.0F, 0.75F, 0.5F);
+      e.scale(horseSize, horseSize, horseSize);
+      e.translate(0.0F, 1.35F * (1.0F - horseSize), 0.0F);
+      e.part(this.neck, 0.0625F);
+      e.part(this.mane, 0.0625F);
+      e.pop();
+      e.push();
+      e.translate(0.0F, 0.75F, 0.5F);
+      float f8 = 0.5F + horseSize * horseSize * 0.5F;
+      e.scale(f8, f8, f8);
+      e.translate(0.0F, 1.35F * (1.0F - horseSize), 0.0F);
+      this.mouthTop.rotationPointY = 0.02F;
+      this.mouthBottom.rotationPointY = 0.0F;
+      this.mouthTop.rotationPointZ = 0.02F;
+      this.mouthBottom.rotationPointZ = 0.0F;
+      this.mouthTop.rotateAngleX = 0.0F;
+      this.mouthBottom.rotateAngleX = 0.0F;
+      this.mouthTop.rotateAngleY = 0.0F;
+      this.mouthBottom.rotateAngleY = 0.0F;
+      e.part(this.horseLeftEar, 0.0625F);
+      e.part(this.horseRightEar, 0.0625F);
+      e.part(this.head, 0.0625F);
+      e.pop();
+   }
 }

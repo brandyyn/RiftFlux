@@ -55,6 +55,8 @@ implements IExtendedEntityProperties, IPlayerSyncData {
     public int skylensTagCharge = 0;
     public float lastGlideCharge = 0.0f;
     public int starwellCharge = 0;
+    /** Slots of Soul Tethered stacks between LivingDeathEvent and PlayerDropsEvent (see SoulTether); not saved. */
+    public it.unimi.dsi.fastutil.objects.Reference2IntOpenHashMap<ItemStack> tetheredSlots;
     private int manaWhole;
     private float glideValue;
 

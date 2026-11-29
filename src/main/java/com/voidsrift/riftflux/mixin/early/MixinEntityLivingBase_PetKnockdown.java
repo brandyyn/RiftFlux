@@ -66,10 +66,10 @@ public abstract class MixinEntityLivingBase_PetKnockdown
     @Inject(method = "canBeCollidedWith()Z", at = @At("HEAD"), cancellable = true)
     private void riftflux$ignoreCarriedPetHitbox(CallbackInfoReturnable<Boolean> cir) {
         EntityLivingBase self = (EntityLivingBase) (Object) this;
-        // Server only. On the client the carried pet must stay hittable: its box surrounds the carrier's head, so an
-        // empty-hand right-click hits it and sends the entity interaction that throws it (an empty-hand click at the
-        // air sends nothing).
-        if (this.riftflux$knockedDown && !self.worldObj.isRemote && PetKnockdownCarry.isCarried(self)) {
+        // Both sides, like carried TNT and bombs: a carried pet is only thrown, never clicked. Its box surrounds the
+        // carrier's head, so a held right-click kept hitting it and the repeated interactions threw it straight back
+        // out after pickup. The throw comes from BombCarryClientHandler's once-per-press MsgBombCarryUse instead.
+        if (this.riftflux$knockedDown && PetKnockdownCarry.isCarried(self)) {
             cir.setReturnValue(Boolean.FALSE);
         }
     }
@@ -82,8 +82,8 @@ public abstract class MixinEntityLivingBase_PetKnockdown
     )
     private float riftflux$clampProtectedPetHealth(float health) {
         EntityLivingBase self = (EntityLivingBase) (Object) this;
-        if (!PetKnockdown.isForcingDeath(self)
-                && health <= PetKnockdown.KNOCKDOWN_HEALTH
+        if (health <= PetKnockdown.KNOCKDOWN_HEALTH
+                && !PetKnockdown.isForcingDeath(self)
                 && PetKnockdown.isProtectedPet(self)) {
             return PetKnockdown.KNOCKDOWN_HEALTH;
         }

@@ -6,13 +6,10 @@ import cpw.mods.fml.common.network.simpleimpl.IMessage;
 import cpw.mods.fml.common.network.simpleimpl.IMessageHandler;
 import cpw.mods.fml.common.network.simpleimpl.MessageContext;
 import io.netty.buffer.ByteBuf;
-import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.item.ItemStack;
 import net.minecraft.network.play.server.S2FPacketSetSlot;
-import net.minecraft.world.World;
-import net.minecraftforge.common.DimensionManager;
 import com.voidsrift.riftflux.vortex.item.ModItems;
 import com.voidsrift.riftflux.vortex.lib.container.InventoryToolbelt;
 import com.voidsrift.riftflux.vortex.lib.helper.ContainerHelper;
@@ -77,15 +74,11 @@ public class PacketToolbeltSwap implements IMessage, IMessageHandler<PacketToolb
 
    private void swap(EntityPlayerMP sender, int dimension, int playerId, int mode,
                      int slotId, ItemStack expectedItem) {
-      World world = DimensionManager.getWorld(dimension);
-      if (world == null || sender.getEntityId() != playerId) {
+      if (!sender.isEntityAlive() || sender.getEntityId() != playerId
+            || sender.worldObj.provider.dimensionId != dimension) {
          return;
       }
-      Entity entity = world.getEntityByID(playerId);
-      if (!(entity instanceof EntityPlayer)) {
-         return;
-      }
-      EntityPlayer player = (EntityPlayer)entity;
+      EntityPlayer player = sender;
       if (!ItemHelper.hasBauble(player, ModItems.toolbelt)) {
          return;
       }
@@ -106,9 +99,9 @@ public class PacketToolbeltSwap implements IMessage, IMessageHandler<PacketToolb
       switch (mode) {
       case 0: { // withdraw
          ItemStack slotStack = toolbelt.getStackInSlot(slotId);
-         if (ItemStack.areItemStacksEqual(slotStack, expectedItem)) {
+         if (slotStack != null && player.getHeldItem() == null && ItemStack.areItemStacksEqual(slotStack, expectedItem)) {
             toolbelt.setInventorySlotContents(slotId, null);
-            player.inventory.setInventorySlotContents(player.inventory.currentItem, expectedItem);
+            player.inventory.setInventorySlotContents(player.inventory.currentItem, slotStack);
             changed = true;
          }
          break;
@@ -143,7 +136,7 @@ public class PacketToolbeltSwap implements IMessage, IMessageHandler<PacketToolb
             ItemStack held = player.inventory.getCurrentItem();
             if (held == null || ContainerHelper.toolbeltValid(held)) {
                toolbelt.setInventorySlotContents(slotId, held);
-               player.inventory.setInventorySlotContents(player.inventory.currentItem, expectedItem);
+               player.inventory.setInventorySlotContents(player.inventory.currentItem, slotStack);
                changed = true;
             }
          }

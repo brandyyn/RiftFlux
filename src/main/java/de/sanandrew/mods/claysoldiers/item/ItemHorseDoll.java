@@ -104,12 +104,22 @@ implements IDisruptable {
 
     @Override
     public String getUnlocalizedName(ItemStack stack) {
-        String name = super.getUnlocalizedName(stack) + '.' + ItemHorseDoll.getType(stack).toString().toLowerCase();
-        if (ItemHorseDoll.isPegasus(stack)) {
-            name = name + ".pegasus";
+        EnumHorseType type = ItemHorseDoll.getType(stack);
+        boolean pegasus = ItemHorseDoll.isPegasus(stack);
+        int index = type.ordinal() * 2 + (pegasus ? 1 : 0);
+        String name = unlocalizedNames[index];
+        if (name == null) {
+            name = super.getUnlocalizedName(stack) + '.' + type.toString().toLowerCase();
+            if (pegasus) {
+                name = name + ".pegasus";
+            }
+            unlocalizedNames[index] = name;
         }
         return name;
     }
+
+    /** Unlocalized names per type, built once: the name is asked for every frame a doll is drawn or hovered. */
+    private final String[] unlocalizedNames = new String[EnumHorseType.values().length * 2];
 
     @Override
     public int getColorFromItemStack(ItemStack stack, int pass) {

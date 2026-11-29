@@ -87,7 +87,7 @@ extends Item {
             return stack;
         }
         if (world.isRemote) {
-            player.addChatComponentMessage((IChatComponent)new ChatComponentText("You are at the maximum heart capacity."));
+            player.addChatComponentMessage((IChatComponent)new net.minecraft.util.ChatComponentTranslation("text.riftflux.you_are_at_the_maximum_heart_capacity"));
         }
         return stack;
     }

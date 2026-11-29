@@ -86,7 +86,7 @@ implements IMessage {
                     double d2 = rand.nextGaussian() * 0.02;
                     p.worldObj.spawnParticle("largesmoke", p.posX + (double)(rand.nextFloat() * p.width * 2.0f) - (double)p.width, p.posY + 0.5 + (double)(rand.nextFloat() * p.height), p.posZ + (double)(rand.nextFloat() * p.width * 2.0f) - (double)p.width, d0, d1, d2);
                 } else {
-                    p.addChatMessage((IChatComponent)new ChatComponentText("You must wait for energy to replenish, left: " + Math.floor(1 + ServerTickHandler.getGlobalCooldown(p) / 20) + " seconds"));
+                    p.addChatMessage((IChatComponent)new net.minecraft.util.ChatComponentTranslation("text.riftflux.you_must_wait_for_energy_to_replenish_left_s_sec", Math.floor(1 + ServerTickHandler.getGlobalCooldown(p) / 20)));
                 }
             }
         }

@@ -8,6 +8,7 @@ import cpw.mods.fml.relauncher.SideOnly;
 import net.minecraft.item.ItemStack;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 import net.minecraft.command.IEntitySelector;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLivingBase;
@@ -37,7 +38,8 @@ import net.minecraft.world.World;
  * their owner through {@link IEntityOwnable}, so they join the RiftFlux pet roster. Size, health and drops are
  * configurable.</p>
  */
-public class EntitySerpent extends EntityComplexCreature implements IMob, IEntityOwnable {
+public class EntitySerpent extends EntityComplexCreature implements IMob, IEntityOwnable,
+        com.voidsrift.riftflux.pets.ITamablePet, com.voidsrift.riftflux.pets.ISelfSteeringPet {
     public static final int[] PART_HEIGHT = {8, 14, 12, 10, 8, 6, 5, 4};
     public static final int[] PART_LENGTH = {18, 24, 24, 20, 14, 16, 18, 22};
 
@@ -45,11 +47,24 @@ public class EntitySerpent extends EntityComplexCreature implements IMob, IEntit
     private int attack;
     /** Server only: prey the serpent still wants; it hunts while above 0. */
     private int hunger;
-    private int lastStrikeTick;
+    /** Server only: ticksExisted from which the serpent may lunge again (a deadline, not a per-tick countdown). */
+    private int strikeReadyTick;
+    /**
+     * World tick at which a full serpent gets hungry again; 0 while it is hungry. A deadline drawn from the same
+     * distribution as the original 1-in-3600 roll every tick, checked only when hunger is read.
+     */
+    private long hungryAgainTick;
+    /** Average ticks before a full serpent gets hungry again (the original per-tick chance was 1 in 3600). */
+    private static final double HUNGER_RETURN_MEAN_TICKS = 3600.0D;
     private boolean strikeStopped;
     private Vec3 oldVec;
-    /** Owner's UUID once tamed; empty while wild. Server only. */
+    /** Owner's UUID once tamed; empty while wild. Synced to the client (pet knockdown reads it there too). */
     private String ownerId = "";
+    private UUID ownerUuid;
+    private boolean canonicalOwnerId;
+    /** Ghost serpent: translucent, tinted {@link #ghostColor}. Rolled for natural spawns; synced. */
+    private boolean ghost;
+    private int ghostColor;
 
     public EntitySerpent(World world) {
         super(world, toFloats(PART_LENGTH));
@@ -58,7 +73,7 @@ public class EntitySerpent extends EntityComplexCreature implements IMob, IEntit
         scale = size;
         hunger = rand.nextInt(16);
         targetTasks.addTask(1, new EntityAIHurtByTarget(this, false));
-        targetTasks.addTask(2, new EntityAINearestAttackableTarget(this, EntityLivingBase.class, 0, true, false, new TargetSelector(this)));
+        targetTasks.addTask(2, new HuntTarget(this));
     }
 
     private static float[] toFloats(int[] values) {
@@ -96,24 +111,58 @@ public class EntitySerpent extends EntityComplexCreature implements IMob, IEntit
     }
 
     @Override
+    public boolean riftflux$isPetTamed() {
+        return isTamed();
+    }
+
+    public boolean isGhost() {
+        return ghost;
+    }
+
+    /** Ghost tint as RGB. */
+    public int getGhostColor() {
+        return ghostColor;
+    }
+
+    /** Out of water: tamed serpents follow TamedCanSuffocate, ghosts (tamed or wild) GhostCanSuffocate. */
+    @Override
+    protected boolean canDrownOnLand() {
+        if (ghost) {
+            return AquaticAbyssConfig.serpentGhostCanSuffocate;
+        }
+        return !isTamed() || AquaticAbyssConfig.serpentTamedCanSuffocate;
+    }
+
+    @Override
     public String func_152113_b() {
         return ownerId;
     }
 
     @Override
     public Entity getOwner() {
-        if (ownerId.isEmpty()) {
-            return null;
-        }
-        try {
-            return worldObj.func_152378_a(java.util.UUID.fromString(ownerId));
-        } catch (IllegalArgumentException e) {
-            return null;
-        }
+        return ownerUuid == null ? null : worldObj.func_152378_a(ownerUuid);
     }
 
     private boolean isOwner(Entity entity) {
-        return entity instanceof EntityPlayer && ownerId.equals(entity.getUniqueID().toString());
+        return entity instanceof EntityPlayer && canonicalOwnerId && ownerUuid.equals(entity.getUniqueID());
+    }
+
+    private void setOwnerId(String value) {
+        if (ownerId.equals(value)) {
+            return;
+        }
+        ownerId = value;
+        ownerUuid = null;
+        canonicalOwnerId = false;
+        if (!value.isEmpty()) {
+            try {
+                ownerUuid = UUID.fromString(value);
+                // Lookup accepted noncanonical UUIDs before, but riding required the exact UUID string.
+                canonicalOwnerId = value.equals(ownerUuid.toString());
+            } catch (IllegalArgumentException invalidOwner) {
+                // Saved and synchronized owner IDs are external input; invalid IDs still resolve to no player.
+            }
+        }
     }
 
     @Override
@@ -159,7 +208,8 @@ public class EntitySerpent extends EntityComplexCreature implements IMob, IEntit
         }
         playSound("random.burp", 1.0F, 0.7F);
         if (rand.nextDouble() < AquaticAbyssConfig.chance(food)) {
-            ownerId = player.getUniqueID().toString();
+            setOwnerId(player.getUniqueID().toString());
+            markSyncDirty();
             hunger = 0;
             attack = 0;
             setAttackTarget(null);
@@ -269,10 +319,6 @@ public class EntitySerpent extends EntityComplexCreature implements IMob, IEntit
     public void onLivingUpdate() {
         super.onLivingUpdate();
         if (!worldObj.isRemote) {
-            if (hunger <= 0 && rand.nextInt(3600) == 0) {
-                hunger = 14 + rand.nextInt(8);
-            }
-            lastStrikeTick = Math.max(0, lastStrikeTick - 1);
             EntityLivingBase target = getAttackTarget();
             if (isTamed() && target != null) {
                 setAttackTarget(null);
@@ -313,7 +359,7 @@ public class EntitySerpent extends EntityComplexCreature implements IMob, IEntit
             if (dSq1 > strikeRange * strikeRange || !isInWater() && !onGround || strikeStopped) {
                 attack = 0;
                 strikeStopped = false;
-                lastStrikeTick = 60 + rand.nextInt(20);
+                strikeReadyTick = ticksExisted + 60 + rand.nextInt(20);
                 targetVec = null;
                 oldVec = null;
             }
@@ -325,7 +371,7 @@ public class EntitySerpent extends EntityComplexCreature implements IMob, IEntit
             if (dSq > range * range) {
                 moveTick = 0;
                 targetVec = null;
-            } else if (lastStrikeTick <= 0 && dSq > strikeRange * strikeRange && rand.nextInt(70) == 0) {
+            } else if (ticksExisted >= strikeReadyTick && dSq > strikeRange * strikeRange && rand.nextInt(70) == 0) {
                 attack = 1;
                 moveTick = 0;
                 targetVec = null;
@@ -344,8 +390,80 @@ public class EntitySerpent extends EntityComplexCreature implements IMob, IEntit
         return targetSpeed;
     }
 
+    /**
+     * A tamed serpent nobody rides follows its pet roster mode itself: it steers by target points, not the vanilla
+     * navigator the roster uses for other pets, and has no AI task for the roster's sit task to block.
+     */
+    @Override
+    protected void moveCreature() {
+        if (isTamed() && riddenByEntity == null) {
+            applyPetMode();
+        }
+        super.moveCreature();
+    }
+
+    private void applyPetMode() {
+        com.voidsrift.riftflux.pets.PetRosterEntry entry = com.voidsrift.riftflux.pets.PetRosterService.getRuntimeEntry(this);
+        com.voidsrift.riftflux.pets.PetBehaviorMode mode = petMode(entry);
+        if (mode == com.voidsrift.riftflux.pets.PetBehaviorMode.SITTING) {
+            targetVec = null;
+            return;
+        }
+        // Path changes every half second at most, staggered across serpents.
+        if ((ticksExisted + getEntityId()) % 10 != 0) {
+            return;
+        }
+        if (mode == com.voidsrift.riftflux.pets.PetBehaviorMode.FOLLOWING) {
+            Entity owner = followOwner(entry);
+            // Heads back once the owner is beyond its roam radius, like every following pet.
+            double followDistance = entry == null ? com.voidsrift.riftflux.ModConfig.petDefaultWanderRadius
+                    : com.voidsrift.riftflux.pets.PetRosterService.getFollowStartDistance(entry);
+            if (owner != null && getDistanceSqToEntity(owner) > followDistance * followDistance) {
+                targetVec = Vec3.createVectorHelper(owner.posX, owner.posY, owner.posZ);
+                moveTick = 0;
+            }
+        } else if (entry != null && !com.voidsrift.riftflux.pets.PetRosterService.isInsideWanderRadius(this, posX, posZ)) {
+            targetVec = Vec3.createVectorHelper(entry.roamX + 0.5D, entry.roamY, entry.roamZ + 0.5D);
+            moveTick = 0;
+        }
+    }
+
+    /** Roster mode of a tamed serpent; Following before the roster has picked it up. */
+    private static com.voidsrift.riftflux.pets.PetBehaviorMode petMode(com.voidsrift.riftflux.pets.PetRosterEntry entry) {
+        return entry == null ? com.voidsrift.riftflux.pets.PetBehaviorMode.FOLLOWING : entry.mode;
+    }
+
+    /** The owner to follow, if in this dimension. Uses the roster's cached owner lookup when tracked. */
+    private Entity followOwner(com.voidsrift.riftflux.pets.PetRosterEntry entry) {
+        Entity owner = entry != null ? com.voidsrift.riftflux.pets.PetRosterService.getCachedOwner(this, entry) : getOwner();
+        return owner != null && owner.dimension == dimension && !owner.isDead ? owner : null;
+    }
+
+    /**
+     * On land: its target, or (tamed and following) its owner. Swimming paths need water, so a stranded serpent used to
+     * stay put; it now crawls slowly toward them.
+     */
+    @Override
+    protected Entity getLandGoal() {
+        EntityLivingBase target = getAttackTarget();
+        if (target != null) {
+            return target;
+        }
+        if (isTamed() && riddenByEntity == null) {
+            com.voidsrift.riftflux.pets.PetRosterEntry entry = com.voidsrift.riftflux.pets.PetRosterService.getRuntimeEntry(this);
+            if (petMode(entry) == com.voidsrift.riftflux.pets.PetBehaviorMode.FOLLOWING) {
+                return followOwner(entry);
+            }
+        }
+        return null;
+    }
+
     @Override
     public boolean findNewPath() {
+        if (isTamed() && riddenByEntity == null && petMode(com.voidsrift.riftflux.pets.PetRosterService.getRuntimeEntry(this))
+                == com.voidsrift.riftflux.pets.PetBehaviorMode.SITTING) {
+            return false;
+        }
         return rand.nextInt(40) == 0 || onLand() && rand.nextInt(4) == 0;
     }
 
@@ -430,7 +548,9 @@ public class EntitySerpent extends EntityComplexCreature implements IMob, IEntit
     public void onKillEntity(EntityLivingBase living) {
         boolean edible = living instanceof EntityPlayer || living instanceof IAnimals || living instanceof INpc;
         if (!worldObj.isRemote && hunger > 0 && edible) {
-            --hunger;
+            if (--hunger <= 0) {
+                scheduleHungerReturn();
+            }
         }
     }
 
@@ -440,6 +560,9 @@ public class EntitySerpent extends EntityComplexCreature implements IMob, IEntit
             super.knockBack(entity, strength, x, z);
         }
     }
+
+    private final Euler waveAngle = new Euler();
+    private final double[] waveDirection = new double[3];
 
     @Override
     public void updatePitchRotations(float partialTick) {
@@ -457,10 +580,13 @@ public class EntitySerpent extends EntityComplexCreature implements IMob, IEntit
             rotation.x += moveAnim * 6.0F;
             if (i == 0 && partialTick == 1.0F) {
                 // The body wave also drives the serpent forward.
-                Vec3 vec = new Euler(currentPitch + 90.0F, rotationYaw, 0.0F).rotateVector(moveAnim * 0.03F);
-                motionX += vec.xCoord;
-                motionY += vec.yCoord;
-                motionZ += vec.zCoord;
+                // Reused angle and direction: this runs every tick.
+                waveAngle.setAngles(currentPitch + 90.0F, rotationYaw, 0.0F);
+                waveAngle.direction(waveDirection);
+                double push = moveAnim * 0.03F;
+                motionX += waveDirection[0] * push;
+                motionY += waveDirection[1] * push;
+                motionZ += waveDirection[2] * push;
             }
         }
     }
@@ -477,24 +603,100 @@ public class EntitySerpent extends EntityComplexCreature implements IMob, IEntit
     public void writeEntityToNBT(NBTTagCompound tag) {
         super.writeEntityToNBT(tag);
         tag.setByte("hunger", (byte)hunger);
+        tag.setLong("HungryAgainTick", hungryAgainTick);
         tag.setString("Owner", ownerId);
+        tag.setBoolean("Ghost", ghost);
+        tag.setInteger("GhostColor", ghostColor);
     }
 
     @Override
     public void readEntityFromNBT(NBTTagCompound tag) {
         super.readEntityFromNBT(tag);
         hunger = tag.getByte("hunger");
-        ownerId = tag.getString("Owner");
+        hungryAgainTick = tag.getLong("HungryAgainTick");
+        setOwnerId(tag.getString("Owner"));
+        ghost = tag.getBoolean("Ghost");
+        ghostColor = tag.getInteger("GhostColor");
+    }
+
+    @Override
+    protected void writeClientData(NBTTagCompound tag) {
+        super.writeClientData(tag);
+        tag.setString("Owner", ownerId);
+        tag.setBoolean("Ghost", ghost);
+        tag.setInteger("GhostColor", ghostColor);
+    }
+
+    @Override
+    protected void readClientData(NBTTagCompound tag) {
+        super.readClientData(tag);
+        setOwnerId(tag.getString("Owner"));
+        ghost = tag.getBoolean("Ghost");
+        ghostColor = tag.getInteger("GhostColor");
     }
 
     @Override
     public boolean getCanSpawnHere() {
-        return rand.nextInt(12) == 0 && posY < 48.0D && super.getCanSpawnHere();
+        if (!(rand.nextInt(12) == 0 && posY < 48.0D && super.getCanSpawnHere())) {
+            return false;
+        }
+        // Only natural (and spawner) spawns ask this, so spawn eggs never make ghosts.
+        if (rand.nextDouble() < AquaticAbyssConfig.serpentGhostChance) {
+            ghost = true;
+            ghostColor = AquaticAbyssConfig.pickGhostColor(rand);
+        }
+        return true;
     }
 
     @Override
     protected float getSoundVolume() {
         return 0.8F;
+    }
+
+    /**
+     * Whether this serpent hunts now: wild and hungry. A full serpent turns hungry again (14 to 21 prey) once its
+     * scheduled tick has passed; evaluated here, when hunting is considered, instead of rolling every tick.
+     */
+    boolean wantsToHunt() {
+        if (isTamed()) {
+            return false;
+        }
+        if (hunger <= 0) {
+            if (hungryAgainTick == 0L) {
+                scheduleHungerReturn();
+                return false;
+            }
+            if (worldObj.getTotalWorldTime() < hungryAgainTick) {
+                return false;
+            }
+            hunger = 14 + rand.nextInt(8);
+            hungryAgainTick = 0L;
+        }
+        return true;
+    }
+
+    /** Picks when a full serpent gets hungry again: geometric, like a 1-in-3600 chance each tick. */
+    private void scheduleHungerReturn() {
+        double ticks = Math.log(1.0D - rand.nextDouble()) / Math.log(1.0D - 1.0D / HUNGER_RETURN_MEAN_TICKS);
+        hungryAgainTick = worldObj.getTotalWorldTime() + 1L + (long) ticks;
+    }
+
+    /**
+     * Nearest-target search that only runs while the serpent wants to hunt. The plain task searched a 48-block area
+     * every few ticks for every serpent, tamed or full ones included, and only then filtered by hunger.
+     */
+    private static final class HuntTarget extends EntityAINearestAttackableTarget {
+        private final EntitySerpent serpent;
+
+        HuntTarget(EntitySerpent serpent) {
+            super(serpent, EntityLivingBase.class, 0, true, false, new TargetSelector(serpent));
+            this.serpent = serpent;
+        }
+
+        @Override
+        public boolean shouldExecute() {
+            return serpent.wantsToHunt() && super.shouldExecute();
+        }
     }
 
     private static final class TargetSelector implements IEntitySelector {
@@ -506,7 +708,7 @@ public class EntitySerpent extends EntityComplexCreature implements IMob, IEntit
 
         @Override
         public boolean isEntityApplicable(Entity entity) {
-            return !(entity instanceof EntitySerpent) && serpent.hunger > 0 && !serpent.isTamed();
+            return !(entity instanceof EntitySerpent) && serpent.wantsToHunt();
         }
     }
 }

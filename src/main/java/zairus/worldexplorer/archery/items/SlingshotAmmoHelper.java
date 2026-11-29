@@ -165,51 +165,49 @@ public final class SlingshotAmmoHelper {
             return;
         }
 
-        addTooltipLine(tooltip, EnumChatFormatting.GRAY + "Slingshot Ammo");
+        addTooltipLine(tooltip, EnumChatFormatting.GRAY + net.minecraft.util.StatCollector.translateToLocal("tooltip.worldexplorer.slingshot.slingshot_ammo"));
         SpecialAmmoBehavior behavior = getSpecialBehaviorUnchecked(stack);
         if (behavior == null) {
             if (ModConfig.riftExplorerSlingshotBaseDamage > 0.0F) {
-                addTooltipLine(tooltip, EnumChatFormatting.GRAY + "Base damage: " + formatNumber(ModConfig.riftExplorerSlingshotBaseDamage));
+                addTooltipLine(tooltip, EnumChatFormatting.GRAY + net.minecraft.util.StatCollector.translateToLocalFormatted("tooltip.worldexplorer.slingshot.base_damage", formatNumber(ModConfig.riftExplorerSlingshotBaseDamage)));
             }
             return;
         }
 
         if (behavior.getDamage() > 0.0D) {
-            addTooltipLine(tooltip, EnumChatFormatting.GRAY + "Damage: " + formatNumber(behavior.getDamage()));
+            addTooltipLine(tooltip, EnumChatFormatting.GRAY + net.minecraft.util.StatCollector.translateToLocalFormatted("tooltip.worldexplorer.slingshot.damage", formatNumber(behavior.getDamage())));
         }
         if (behavior.getDamageMultiplierChance() > 0.0D && behavior.getDamageMultiplier() > 0.0D) {
             addTooltipLine(
                     tooltip,
                     EnumChatFormatting.GRAY
-                            + formatNumber(behavior.getDamageMultiplierChance() * 100.0D)
-                            + "% chance for "
-                            + formatNumber(behavior.getDamageMultiplier())
-                            + "x damage"
+                            + net.minecraft.util.StatCollector.translateToLocalFormatted("tooltip.worldexplorer.slingshot.damage_multiplier",
+                                    formatNumber(behavior.getDamageMultiplierChance() * 100.0D), formatNumber(behavior.getDamageMultiplier()))
             );
         }
         if (behavior.getKnockbackStrength() > 0.0f) {
-            addTooltipLine(tooltip, EnumChatFormatting.GRAY + "Knockback: " + formatNumber(behavior.getKnockbackStrength()));
+            addTooltipLine(tooltip, EnumChatFormatting.GRAY + net.minecraft.util.StatCollector.translateToLocalFormatted("tooltip.worldexplorer.slingshot.knockback", formatNumber(behavior.getKnockbackStrength())));
         }
         if (behavior.isExplosive()) {
             if (stack.getItem() == Item.getItemFromBlock(Blocks.tnt)) {
-                addTooltipLine(tooltip, EnumChatFormatting.GRAY + "Explodes on impact");
-                addTooltipLine(tooltip, EnumChatFormatting.GRAY + "Can be thrown");
+                addTooltipLine(tooltip, EnumChatFormatting.GRAY + net.minecraft.util.StatCollector.translateToLocal("tooltip.worldexplorer.slingshot.explodes_on_impact"));
+                addTooltipLine(tooltip, EnumChatFormatting.GRAY + net.minecraft.util.StatCollector.translateToLocal("tooltip.worldexplorer.slingshot.can_be_thrown"));
             } else {
-                addTooltipLine(tooltip, EnumChatFormatting.GRAY + "Explodes on impact: strength " + formatNumber(behavior.getExplosionStrength()));
+                addTooltipLine(tooltip, EnumChatFormatting.GRAY + net.minecraft.util.StatCollector.translateToLocalFormatted("tooltip.worldexplorer.slingshot.explosion_strength", formatNumber(behavior.getExplosionStrength())));
             }
         }
         if (behavior.isCapture()) {
-            addTooltipLine(tooltip, EnumChatFormatting.GRAY + "Captures hit mobs into a Rift Chest");
+            addTooltipLine(tooltip, EnumChatFormatting.GRAY + net.minecraft.util.StatCollector.translateToLocal("tooltip.worldexplorer.slingshot.captures_hit_mobs_into_a_rift"));
             if (ModConfig.riftExplorerSlingshotBlockBossCapture) {
-                addTooltipLine(tooltip, EnumChatFormatting.DARK_GRAY + "Bosses cannot be captured");
+                addTooltipLine(tooltip, EnumChatFormatting.DARK_GRAY + net.minecraft.util.StatCollector.translateToLocal("tooltip.worldexplorer.slingshot.bosses_cannot_be_captured"));
             }
         } else if (behavior.isRelease()) {
-            addTooltipLine(tooltip, EnumChatFormatting.GRAY + "Releases the stored mob on impact");
+            addTooltipLine(tooltip, EnumChatFormatting.GRAY + net.minecraft.util.StatCollector.translateToLocal("tooltip.worldexplorer.slingshot.releases_the_stored_mob_on_impact"));
         } else if (behavior.isShooterTeleport()) {
-            addTooltipLine(tooltip, EnumChatFormatting.GRAY + "Teleports you to where it lands");
-            addTooltipLine(tooltip, EnumChatFormatting.GRAY + "Mob hit: swaps places with the target");
+            addTooltipLine(tooltip, EnumChatFormatting.GRAY + net.minecraft.util.StatCollector.translateToLocal("tooltip.worldexplorer.slingshot.teleports_you_to_where_it_lands"));
+            addTooltipLine(tooltip, EnumChatFormatting.GRAY + net.minecraft.util.StatCollector.translateToLocal("tooltip.worldexplorer.slingshot.mob_hit_swaps_places_with_the"));
         } else if (behavior.isTeleport()) {
-            addTooltipLine(tooltip, EnumChatFormatting.GRAY + "Randomly teleports hit mobs");
+            addTooltipLine(tooltip, EnumChatFormatting.GRAY + net.minecraft.util.StatCollector.translateToLocal("tooltip.worldexplorer.slingshot.randomly_teleports_hit_mobs"));
         }
     }
 

@@ -49,11 +49,17 @@ public class TileEntityCraftingStation extends TileEntityContainer
 	
 	@Override
 	public void dropContents() {
-		for (ItemStack stack : crafting)
+		for (int slot = 0; slot < crafting.length; slot++) {
+			ItemStack stack = crafting[slot];
+			crafting[slot] = null;
 			WorldUtils.dropStackFromBlock(worldObj, xCoord, yCoord, zCoord, stack);
+		}
 		if (stationInventory.outputIsReal)
-			for (ItemStack stack : output)
+			for (int slot = 0; slot < output.length; slot++) {
+				ItemStack stack = output[slot];
+				output[slot] = null;
 				WorldUtils.dropStackFromBlock(worldObj, xCoord, yCoord, zCoord, stack);
+			}
 		super.dropContents();
 	}
 	
@@ -75,13 +81,15 @@ public class TileEntityCraftingStation extends TileEntityContainer
 	
 	@Override
 	public ItemStack getStackInSlot(int slot) {
+		// The player GUI displays ghost output; automation must see only real items.
+		if (slot < 9 && !stationInventory.outputIsReal) return null;
 		return getPlayerInventory().getStackInSlot(slot + 9); }
 	@Override
 	public void setInventorySlotContents(int slot, ItemStack stack) {
 		getPlayerInventory().setInventorySlotContents(slot + 9, stack); }
 	@Override
 	public ItemStack decrStackSize(int slot, int amount) {
-		return getPlayerInventory().decrStackSize(slot + 9, amount); }
+		return stationInventory.decrStackSize(slot + 9, amount); }
 	@Override
 	public boolean isItemValidForSlot(int slot, ItemStack stack) {
 		return getPlayerInventory().isItemValidForSlot(slot + 9, stack); }
@@ -106,11 +114,15 @@ public class TileEntityCraftingStation extends TileEntityContainer
 	@Override
 	public int[] getAccessibleSlotsFromSide(int side) { return ((side == 0) ? slotsBottom : slotsAny); }
 	@Override
-	public boolean canInsertItem(int slot, ItemStack stack, int side) { return (side != 0); }
+	public boolean canInsertItem(int slot, ItemStack stack, int side) {
+		return side != 0 && slot >= 9 && slot < getSizeInventory() && isItemValidForSlot(slot, stack);
+	}
 	@Override
 	public boolean canExtractItem(int slot, ItemStack stack, int side) {
-		return ((side != 0) || (GlobalConfig.enableStationAutoCraftingSetting.getValue() &&
-		                        stationInventory.canTake(null)));
+		if (slot < 0 || slot >= getSizeInventory()) return false;
+		if (slot < 9) return stationInventory.outputIsReal
+				&& GlobalConfig.enableStationAutoCraftingSetting.getValue();
+		return side != 0;
 	}
 	
 	// Reading from / writing to NBT

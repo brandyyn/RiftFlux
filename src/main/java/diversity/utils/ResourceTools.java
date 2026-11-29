@@ -11,7 +11,8 @@ import java.util.Map;
 import net.minecraft.util.ResourceLocation;
 
 public class ResourceTools {
-    private static Map<Class, ResourceLocation> resources = new HashMap<Class, ResourceLocation>();
+    // Identity map: looked up by entity class from Diversity renderers every frame.
+    private static final Map<Class, ResourceLocation> resources = new it.unimi.dsi.fastutil.objects.Reference2ObjectOpenHashMap<Class, ResourceLocation>();
 
     public static void register(Class entityClass, String resourcePath) {
         if (resourcePath != null) {

@@ -425,7 +425,8 @@ public class ItemIceRod extends Item {
         if (world == null) {
             return false;
         }
-        if (y < 1 || y >= world.getActualHeight()) {
+        // getActualHeight() is the terrain-generation height (128 in no-sky dimensions); the build limit is getHeight().
+        if (y < 1 || y >= world.getHeight()) {
             return false;
         }
         if (!world.blockExists(x, y, z)) {

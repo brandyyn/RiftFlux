@@ -5,6 +5,13 @@ import java.util.concurrent.ThreadLocalRandom;
 
 /** Fast, non-cryptographic UUID source for entity and attribute identity. */
 public final class FastUuidGenerator {
+    private static final boolean LEGACY_FORMATTING = legacyRuntime();
+    public static boolean requiresLegacyFormatting() { return LEGACY_FORMATTING; }
+    private static boolean legacyRuntime() {
+        String version = System.getProperty("java.specification.version", "1.8");
+        if (version.startsWith("1.")) return true;
+        return Integer.parseInt(version) < 17;
+    }
     private static final String HEX_DIGITS = "0123456789abcdef";
     private static final ThreadLocal<char[]> UUID_STRING_BUFFER = new ThreadLocal<char[]>() {
         @Override
@@ -36,6 +43,7 @@ public final class FastUuidGenerator {
      * formatting objects; it does not change UUID contents or wire/NBT text.</p>
      */
     public static String format(UUID uuid) {
+        if (!LEGACY_FORMATTING) return uuid.toString();
         long mostSignificantBits = uuid.getMostSignificantBits();
         long leastSignificantBits = uuid.getLeastSignificantBits();
         char[] buffer = UUID_STRING_BUFFER.get();

@@ -216,7 +216,7 @@ public class PlayerEventHandler implements com.voidsrift.riftflux.util.PlayerTic
         if (ModConfig.legendGearSoulTetherEnabled
                 && event.itemStack.hasTagCompound()
                 && event.itemStack.getTagCompound().getBoolean("soulTether")) {
-            event.toolTip.add(EnumChatFormatting.DARK_PURPLE + "Soul Tethered");
+            event.toolTip.add(net.minecraft.util.StatCollector.translateToLocalFormatted("text.riftflux.ssoul_tethered", EnumChatFormatting.DARK_PURPLE));
         }
         this.addUseTooltipInfo(event);
     }
@@ -229,93 +229,93 @@ public class PlayerEventHandler implements com.voidsrift.riftflux.util.PlayerTic
         Item item = stack.getItem();
         int meta = stack.getItemDamage();
         if (item == LegendGear2.magicBoomerang) {
-            this.addUseLine(event, "Deals " + this.formatTooltipNumber(ModConfig.legendGearMagicBoomerangDamage) + " damage and can carry dropped items.");
+            this.addUseLine(event, net.minecraft.util.StatCollector.translateToLocalFormatted("tooltip.legendgear.use.magic_boomerang", this.formatTooltipNumber(ModConfig.legendGearMagicBoomerangDamage)));
             return;
         }
         if (item == LegendGear2.spottingScope) {
-            this.addUseLine(event, "Hold right-click to zoom.");
-            this.addUseLine(event, "Ping: Quick-tap to place a marker on a block.");
+            this.addUseLine(event, net.minecraft.util.StatCollector.translateToLocal("tooltip.legendgear.use.hold_right_click_to_zoom"));
+            this.addUseLine(event, net.minecraft.util.StatCollector.translateToLocal("tooltip.legendgear.use.ping_quick_tap_to_place_a"));
             return;
         }
         if (item == LegendGear2.starDust) {
             if (meta == 1) {
-                this.addUseLine(event, "Placeable Star Piece block.");
+                this.addUseLine(event, net.minecraft.util.StatCollector.translateToLocal("tooltip.legendgear.use.placeable_star_piece_block"));
             } else if (meta == 2) {
-                this.addUseLine(event, "Placeable Starstone block.");
+                this.addUseLine(event, net.minecraft.util.StatCollector.translateToLocal("tooltip.legendgear.use.placeable_starstone_block"));
             } else if (meta == 4) {
-                this.addUseLine(event, "Placeable Infused Star Piece.");
+                this.addUseLine(event, net.minecraft.util.StatCollector.translateToLocal("tooltip.legendgear.use.placeable_infused_star_piece"));
                 if (ModConfig.legendGearInfusedStarPiecesActAsStarbeamRails) {
-                    this.addUseLine(event, "Grind at Star Speed!");
+                    this.addUseLine(event, net.minecraft.util.StatCollector.translateToLocal("tooltip.legendgear.use.grind_at_star_speed"));
                 }
             } else if (meta == 3) {
                 if (LegendGear2.CONFIG_SPRINKLE_STARDUST_REQUIRE_SNEAK) {
-                    this.addUseLine(event, "Crouch right-click to cast Sprinkle Stardust.");
+                    this.addUseLine(event, net.minecraft.util.StatCollector.translateToLocal("tooltip.legendgear.use.crouch_right_click_to_cast_sprinkle"));
                 } else {
-                    this.addUseLine(event, "Right-click to cast Sprinkle Stardust.");
+                    this.addUseLine(event, net.minecraft.util.StatCollector.translateToLocal("tooltip.legendgear.use.right_click_to_cast_sprinkle_stardust"));
                 }
-                this.addUseLine(event, "Invokes Ritual Blocks, charges Skylens over active Starwells, and transforms bookshelves into ritual notebooks.");
-                this.addUseLine(event, "Consumes 1 charged stardust.");
+                this.addUseLine(event, net.minecraft.util.StatCollector.translateToLocal("tooltip.legendgear.use.invokes_ritual_blocks_charges_skylens_over"));
+                this.addUseLine(event, net.minecraft.util.StatCollector.translateToLocal("tooltip.legendgear.use.consumes_1_charged_stardust"));
             } else if (meta == 5) {
-                this.addUseLine(event, "Placeable Infused Starstone block.");
+                this.addUseLine(event, net.minecraft.util.StatCollector.translateToLocal("tooltip.legendgear.use.placeable_infused_starstone_block"));
             }
             return;
         }
         if (item == LegendGear2.emptyOrb) {
             if (meta == StarglassOrb.OrbTypes.empty.ordinal()) {
-                this.addUseLine(event, "Base orb for crafting other orb types.");
+                this.addUseLine(event, net.minecraft.util.StatCollector.translateToLocal("tooltip.legendgear.use.base_orb_for_crafting_other_orb"));
             } else if (meta == StarglassOrb.OrbTypes.water.ordinal()) {
-                this.addUseLine(event, "Right-click to throw; creates flowing water in its spell area.");
+                this.addUseLine(event, net.minecraft.util.StatCollector.translateToLocal("tooltip.legendgear.use.right_click_to_throw_creates_flowing"));
             } else if (meta == StarglassOrb.OrbTypes.lava.ordinal()) {
-                this.addUseLine(event, "Right-click to throw; creates flowing lava in its spell area.");
+                this.addUseLine(event, net.minecraft.util.StatCollector.translateToLocal("tooltip.legendgear.use.right_click_to_throw_creates_flowing_2"));
             } else if (meta == StarglassOrb.OrbTypes.blast.ordinal()) {
-                this.addUseLine(event, "Right-click to throw; explosion spell that damages entities and breaks fragile/cobble blocks.");
+                this.addUseLine(event, net.minecraft.util.StatCollector.translateToLocal("tooltip.legendgear.use.right_click_to_throw_explosion_spell"));
             } else if (meta == StarglassOrb.OrbTypes.twinkle.ordinal()) {
-                this.addUseLine(event, "Right-click to throw a Twinkle spell orb.");
+                this.addUseLine(event, net.minecraft.util.StatCollector.translateToLocal("tooltip.legendgear.use.right_click_to_throw_a_twinkle"));
             } else if (meta == StarglassOrb.OrbTypes.fire.ordinal()) {
-                this.addUseLine(event, "Right-click to throw a Fire spell orb.");
+                this.addUseLine(event, net.minecraft.util.StatCollector.translateToLocal("tooltip.legendgear.use.right_click_to_throw_a_fire"));
             } else if (meta == StarglassOrb.OrbTypes.ice.ordinal()) {
-                this.addUseLine(event, "Right-click to throw an Ice spell orb.");
+                this.addUseLine(event, net.minecraft.util.StatCollector.translateToLocal("tooltip.legendgear.use.right_click_to_throw_an_ice"));
             } else if (meta == StarglassOrb.OrbTypes.zap.ordinal()) {
-                this.addUseLine(event, "Right-click to throw a Lightning spell orb.");
+                this.addUseLine(event, net.minecraft.util.StatCollector.translateToLocal("tooltip.legendgear.use.right_click_to_throw_a_lightning"));
             } else {
-                this.addUseLine(event, "Throwable utility orb.");
+                this.addUseLine(event, net.minecraft.util.StatCollector.translateToLocal("tooltip.legendgear.use.throwable_utility_orb"));
             }
             return;
         }
         if (item == LegendGear2.tuningFork) {
-            this.addUseLine(event, "Right-click a Ritual Block to cycle/tune its ritual state.");
-            this.addUseLine(event, "Right-click elsewhere to play a tuning ping.");
+            this.addUseLine(event, net.minecraft.util.StatCollector.translateToLocal("tooltip.legendgear.use.right_click_a_ritual_block_to"));
+            this.addUseLine(event, net.minecraft.util.StatCollector.translateToLocal("tooltip.legendgear.use.right_click_elsewhere_to_play_a"));
             return;
         }
         if (item == LegendGear2.dimensionalCatalyst) {
-            this.addUseLine(event, "Right-click compatible blocks to translocate them to nearby air.");
-            this.addUseLine(event, "Special: Right-click Azurite Ore to convert it to stone and drop 3 azurite.");
-            this.addUseLine(event, "Consumes 1 catalyst on successful transform.");
+            this.addUseLine(event, net.minecraft.util.StatCollector.translateToLocal("tooltip.legendgear.use.right_click_compatible_blocks_to_translocate"));
+            this.addUseLine(event, net.minecraft.util.StatCollector.translateToLocal("tooltip.legendgear.use.special_right_click_azurite_ore_to"));
+            this.addUseLine(event, net.minecraft.util.StatCollector.translateToLocal("tooltip.legendgear.use.consumes_1_catalyst_on_successful_transform"));
             return;
         }
         if (item == LegendGear2.reedPipes) {
-            this.addUseLine(event, "Hold right-click to play; look up/down to change note.");
-            this.addUseLine(event, "Sneak while playing for the alternate note scale.");
+            this.addUseLine(event, net.minecraft.util.StatCollector.translateToLocal("tooltip.legendgear.use.hold_right_click_to_play_look"));
+            this.addUseLine(event, net.minecraft.util.StatCollector.translateToLocal("tooltip.legendgear.use.sneak_while_playing_for_the_alternate"));
             return;
         }
         if (item == LegendGear2.azureFeather) {
-            this.addUseLine(event, "Midair right-click while wearing Azure/Phoenix Mantle to start/extend glide and gain forward boost.");
-            this.addUseLine(event, "Consumes 1 feather and 12 mana.");
+            this.addUseLine(event, net.minecraft.util.StatCollector.translateToLocal("tooltip.legendgear.use.midair_right_click_while_wearing_azure"));
+            this.addUseLine(event, net.minecraft.util.StatCollector.translateToLocal("tooltip.legendgear.use.consumes_1_feather_and_12_mana"));
             return;
         }
         if (item == LegendGear2.spiritEmblem) {
             if (meta == 1) {
-                this.addUseLine(event, "Hold right-click to channel Phoenix intervention.");
-                this.addUseLine(event, "Every 10 ticks spends 1 mana and can fully heal low HP, refill low hunger, or burn nearby undead in emergencies.");
+                this.addUseLine(event, net.minecraft.util.StatCollector.translateToLocal("tooltip.legendgear.use.hold_right_click_to_channel_phoenix"));
+                this.addUseLine(event, net.minecraft.util.StatCollector.translateToLocal("tooltip.legendgear.use.every_10_ticks_spends_1_mana"));
             }
             return;
         }
         if (item == LegendGear2.fortuneCookie) {
-            this.addUseLine(event, "Eat to receive a random fortune message.");
+            this.addUseLine(event, net.minecraft.util.StatCollector.translateToLocal("tooltip.legendgear.use.eat_to_receive_a_random_fortune"));
             return;
         }
         if (item == Item.getItemFromBlock((Block)LegendGear2.caltropsBlock)) {
-            this.addUseLine(event, "Throwable Spikes");
+            this.addUseLine(event, net.minecraft.util.StatCollector.translateToLocal("tooltip.legendgear.use.throwable_spikes"));
             return;
         }
         if (item == LegendGear2.magicRing) {
@@ -327,7 +327,7 @@ public class PlayerEventHandler implements com.voidsrift.riftflux.util.PlayerTic
             return;
         }
         if (item instanceof SpellItem) {
-            this.addUseLine(event, "Hold right-click to charge, then release to cast.");
+            this.addUseLine(event, net.minecraft.util.StatCollector.translateToLocal("tooltip.legendgear.use.hold_right_click_to_charge_then"));
             this.addSpellUseInfo(event, (SpellItem)item, stack);
         }
     }
@@ -339,31 +339,31 @@ public class PlayerEventHandler implements com.voidsrift.riftflux.util.PlayerTic
         }
         switch (spell) {
             case Twinkle:
-                this.addUseLine(event, "Star-element spell damage; also transforms sand into Star Sand.");
+                this.addUseLine(event, net.minecraft.util.StatCollector.translateToLocal("tooltip.legendgear.use.star_element_spell_damage_also_transforms"));
                 break;
             case Fire1:
-                this.addUseLine(event, "Fire-element spell damage that ignites targets.");
+                this.addUseLine(event, net.minecraft.util.StatCollector.translateToLocal("tooltip.legendgear.use.fire_element_spell_damage_that_ignites"));
                 break;
             case Ice1:
-                this.addUseLine(event, "Ice-element spell damage; freezes source water and can heavily slow on crit casts.");
+                this.addUseLine(event, net.minecraft.util.StatCollector.translateToLocal("tooltip.legendgear.use.ice_element_spell_damage_freezes_source"));
                 break;
             case Lightning1:
-                this.addUseLine(event, "Lightning-element spell damage with strong knockback on critical casts.");
+                this.addUseLine(event, net.minecraft.util.StatCollector.translateToLocal("tooltip.legendgear.use.lightning_element_spell_damage_with_strong"));
                 break;
             case ScytheWind:
                 if (ModConfig.legendGearScytheWindPlantShearingEnabled) {
-                    this.addUseLine(event, "Wind spell that shears entities/plants and pulls dropped items inward.");
+                    this.addUseLine(event, net.minecraft.util.StatCollector.translateToLocal("tooltip.legendgear.use.wind_spell_that_shears_entities_plants"));
                 }
                 break;
             case Rayfire:
-                this.addUseLine(event, "Radiant fire burst, extra effective against undead.");
+                this.addUseLine(event, net.minecraft.util.StatCollector.translateToLocal("tooltip.legendgear.use.radiant_fire_burst_extra_effective_against"));
                 break;
             case Exit:
-                this.addUseLine(event, "Teleports you to the first open surface space above your current position in the Overworld.");
-                this.addUseLine(event, "Fails if bedrock is above you. Non-critical casts also cause confusion.");
+                this.addUseLine(event, net.minecraft.util.StatCollector.translateToLocal("tooltip.legendgear.use.teleports_you_to_the_first_open"));
+                this.addUseLine(event, net.minecraft.util.StatCollector.translateToLocal("tooltip.legendgear.use.fails_if_bedrock_is_above_you"));
                 break;
             default:
-                this.addUseLine(event, "Casts this item's bound spell.");
+                this.addUseLine(event, net.minecraft.util.StatCollector.translateToLocal("tooltip.legendgear.use.casts_this_item_s_bound_spell"));
                 break;
         }
     }
@@ -378,54 +378,54 @@ public class PlayerEventHandler implements com.voidsrift.riftflux.util.PlayerTic
         switch (type) {
             case SPEED_RING:
                 if (LegendGear2.CONFIG_DASH_RING_USE_ORIGINAL_BEHAVIOR) {
-                    this.addUseLine(event, "Grants +50% speed while sprinting and enables original unlimited midair dash chaining.");
+                    this.addUseLine(event, net.minecraft.util.StatCollector.translateToLocal("tooltip.legendgear.use.grants_50_speed_while_sprinting_and"));
                 } else if (LegendGear2.CONFIG_DASH_RING_MAX_AIR_JUMPS <= 0) {
-                    this.addUseLine(event, "Grants +50% speed while sprinting; midair dash chaining is disabled by config.");
+                    this.addUseLine(event, net.minecraft.util.StatCollector.translateToLocal("tooltip.legendgear.use.grants_50_speed_while_sprinting_midair"));
                 } else {
-                    this.addUseLine(event, "Grants +50% speed while sprinting and allows up to " + LegendGear2.CONFIG_DASH_RING_MAX_AIR_JUMPS + " extra midair dash jumps.");
+                    this.addUseLine(event, net.minecraft.util.StatCollector.translateToLocalFormatted("tooltip.legendgear.use.dash_ring_air_jumps", LegendGear2.CONFIG_DASH_RING_MAX_AIR_JUMPS));
                 }
                 if (LegendGear2.CONFIG_DASH_RING_AIR_JUMP_MANA_COST > 0.0F) {
-                    this.addUseLine(event, "Each midair dash jump costs " + LegendGear2.CONFIG_DASH_RING_AIR_JUMP_MANA_COST + " mana (" + (LegendGear2.CONFIG_DASH_RING_AIR_JUMP_MANA_COST / 2.0F) + " stars before ring discounts).");
+                    this.addUseLine(event, net.minecraft.util.StatCollector.translateToLocalFormatted("tooltip.legendgear.use.dash_ring_mana_cost", LegendGear2.CONFIG_DASH_RING_AIR_JUMP_MANA_COST, (LegendGear2.CONFIG_DASH_RING_AIR_JUMP_MANA_COST / 2.0F)));
                 }
                 break;
             case CONVECTION_RING:
-                this.addUseLine(event, "In lava, grants buoyant lift and reduced falling while consuming mana.");
+                this.addUseLine(event, net.minecraft.util.StatCollector.translateToLocal("tooltip.legendgear.use.in_lava_grants_buoyant_lift_and"));
                 break;
             case SOFT_FALL_RING:
-                this.addUseLine(event, "Caps effective fall distance to 3 blocks while consuming mana.");
+                this.addUseLine(event, net.minecraft.util.StatCollector.translateToLocal("tooltip.legendgear.use.caps_effective_fall_distance_to_3"));
                 break;
             case COLDFEET_RING:
-                this.addUseLine(event, "Freezes source water underfoot into thawing ice while consuming mana.");
+                this.addUseLine(event, net.minecraft.util.StatCollector.translateToLocal("tooltip.legendgear.use.freezes_source_water_underfoot_into_thawing"));
                 break;
             case THIEF_RING:
-                this.addUseLine(event, "While sneaking, grants continuous invisibility while consuming mana.");
+                this.addUseLine(event, net.minecraft.util.StatCollector.translateToLocal("tooltip.legendgear.use.while_sneaking_grants_continuous_invisibility_while"));
                 break;
             case MAGE_RING:
-                this.addUseLine(event, "Reduces staff/tome/scroll mana cost to 66% (or 50% when also wearing Resonance Ring).");
+                this.addUseLine(event, net.minecraft.util.StatCollector.translateToLocal("tooltip.legendgear.use.reduces_staff_tome_scroll_mana_cost"));
                 break;
             case WARRIOR_RING:
-                this.addUseLine(event, "Adds +4 melee damage per hit while consuming mana.");
+                this.addUseLine(event, net.minecraft.util.StatCollector.translateToLocal("tooltip.legendgear.use.adds_4_melee_damage_per_hit"));
                 break;
             case FORTUNE_RING:
-                this.addUseLine(event, "Increases emerald drop payout from kills (can double drops).");
+                this.addUseLine(event, net.minecraft.util.StatCollector.translateToLocal("tooltip.legendgear.use.increases_emerald_drop_payout_from_kills"));
                 break;
             case ARROWFIND_RING:
-                this.addUseLine(event, "Some emerald drops are converted into arrows.");
+                this.addUseLine(event, net.minecraft.util.StatCollector.translateToLocal("tooltip.legendgear.use.some_emerald_drops_are_converted_into"));
                 break;
             case AZUREFIND_RING:
-                this.addUseLine(event, "Some emerald drops are converted into azurite.");
+                this.addUseLine(event, net.minecraft.util.StatCollector.translateToLocal("tooltip.legendgear.use.some_emerald_drops_are_converted_into_2"));
                 break;
             case WISH_RING:
-                this.addUseLine(event, "In darkness under open sky, increases star-charge gain for falling stars.");
+                this.addUseLine(event, net.minecraft.util.StatCollector.translateToLocal("tooltip.legendgear.use.in_darkness_under_open_sky_increases"));
                 break;
             case RESONANCE_RING:
-                this.addUseLine(event, "Halves ring mana costs and boosts compatible ring conversion/proc chances.");
+                this.addUseLine(event, net.minecraft.util.StatCollector.translateToLocal("tooltip.legendgear.use.halves_ring_mana_costs_and_boosts"));
                 break;
             case PHOENIX_RING:
-                this.addUseLine(event, "Converts incoming fire damage into healing while consuming mana.");
+                this.addUseLine(event, net.minecraft.util.StatCollector.translateToLocal("tooltip.legendgear.use.converts_incoming_fire_damage_into_healing"));
                 break;
             case PLAIN_RING:
-                this.addUseLine(event, "Base ring with no passive bonus.");
+                this.addUseLine(event, net.minecraft.util.StatCollector.translateToLocal("tooltip.legendgear.use.base_ring_with_no_passive_bonus"));
                 break;
             default:
                 break;
@@ -434,15 +434,15 @@ public class PlayerEventHandler implements com.voidsrift.riftflux.util.PlayerTic
 
     private void addCharmPendantUseInfo(ItemTooltipEvent event, int meta) {
         if (meta == 0) {
-            this.addUseLine(event, "Phoenix Charm - consumed to revive you on death.");
+            this.addUseLine(event, net.minecraft.util.StatCollector.translateToLocal("tooltip.legendgear.use.phoenix_charm_consumed_to_revive_you"));
         } else if (meta == 1) {
-            this.addUseLine(event, "Azure Mantle - enables/maintains glide mechanics and Azure Feather boosts.");
+            this.addUseLine(event, net.minecraft.util.StatCollector.translateToLocal("tooltip.legendgear.use.azure_mantle_enables_maintains_glide_mechanics"));
         } else if (meta == 2) {
-            this.addUseLine(event, "Phoenix Mantle - grants fire immunity and enables advanced glide behavior.");
+            this.addUseLine(event, net.minecraft.util.StatCollector.translateToLocal("tooltip.legendgear.use.phoenix_mantle_grants_fire_immunity_and"));
         } else if (meta == 3) {
-            this.addUseLine(event, "Blast Charm - consumed to negate a lethal explosion hit.");
+            this.addUseLine(event, net.minecraft.util.StatCollector.translateToLocal("tooltip.legendgear.use.blast_charm_consumed_to_negate_a"));
         } else if (meta == 4) {
-            this.addUseLine(event, "Feather Charm - consumed to negate lethal fall damage.");
+            this.addUseLine(event, net.minecraft.util.StatCollector.translateToLocal("tooltip.legendgear.use.feather_charm_consumed_to_negate_lethal"));
         }
     }
 
@@ -532,31 +532,9 @@ public class PlayerEventHandler implements com.voidsrift.riftflux.util.PlayerTic
         PlayerStarstatsExtension pseNew = PlayerStarstatsExtension.get(newCopy);
         pseOld.saveNBTData(storage);
         pseNew.loadNBTData(storage);
-        if (!newCopy.worldObj.getGameRules().getGameRuleBooleanValue("keepInventory") && event.wasDeath) {
-            for (int i = 0; i < original.inventory.mainInventory.length; ++i) {
-                newCopy.inventory.mainInventory[i] = original.inventory.mainInventory[i];
-            }
-        }
+        // Soul Tethered items are moved by SoulTether; copying the whole dead inventory here duplicated items that
+        // other mods (Ars Magica soulbound, EnderIO soulbound, grave compat) also move on respawn.
         pseNew.starwellCharge = 0;
-    }
-
-    @SubscribeEvent
-    public void saveTetheredItems(LivingDropsEvent event) {
-        if (!ModConfig.legendGearSoulTetherEnabled) {
-            return;
-        }
-        if (event.entityLiving instanceof EntityPlayer) {
-            EntityPlayer player = (EntityPlayer)event.entityLiving;
-            Iterator i = event.drops.iterator();
-            while (i.hasNext()) {
-                EntityItem item = (EntityItem)i.next();
-                ItemStack stack = item.getEntityItem();
-                if (!stack.hasTagCompound() || !stack.getTagCompound().getBoolean("soulTether")) continue;
-                stack.getTagCompound().removeTag("soulTether");
-                player.inventory.addItemStackToInventory(stack);
-                i.remove();
-            }
-        }
     }
 
     public static boolean isUnderSky(Entity e) {

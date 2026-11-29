@@ -126,10 +126,20 @@ public class ItemPouch extends ItemEquippable implements IBaubleExpanded, IBaubl
        }
        
         @Override
-        public void closeInventory() {
+        public void markDirty() {
             if(world != null && !world.isRemote) {
                 stack.setTagInfo("Inventory", InventoryUtils.writeItemStacksToTag(items));
             }
+        }
+
+        @Override
+        public void closeInventory() {
+            markDirty();
+        }
+
+        @Override
+        public boolean isUseableByPlayer(EntityPlayer player) {
+            return !player.isDead && stack.stackSize > 0 && player.getHeldItem() == stack;
         }
         
         @Override

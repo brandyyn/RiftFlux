@@ -28,6 +28,8 @@ public final class PetRosterEntry {
     public int teleportGeneration;
     public long tameOrder;
     public boolean pinned;
+    /** Ownership exists only through optional Instilled Loyalty support. */
+    public boolean instilledLoyaltyOnly;
     /** True while protected pet is at knockdown health. */
     public boolean knockedDown;
     /** Absolute server-world tick when the pet's revive timer expires. */
@@ -79,6 +81,7 @@ public final class PetRosterEntry {
         tag.setInteger("TeleportGeneration", this.teleportGeneration);
         tag.setLong("TameOrder", this.tameOrder);
         tag.setBoolean("Pinned", this.pinned);
+        tag.setBoolean("InstilledLoyaltyOnly", this.instilledLoyaltyOnly);
         tag.setBoolean("KnockedDown", this.knockedDown);
         tag.setLong("KnockdownTimeoutUntil", this.knockdownTimeoutUntil);
         tag.setInteger("NameColor", this.nameColor);
@@ -137,6 +140,7 @@ public final class PetRosterEntry {
         entry.teleportGeneration = tag.getInteger("TeleportGeneration");
         entry.tameOrder = tag.getLong("TameOrder");
         entry.pinned = tag.getBoolean("Pinned");
+        entry.instilledLoyaltyOnly = tag.getBoolean("InstilledLoyaltyOnly");
         entry.knockedDown = tag.getBoolean("KnockedDown");
         entry.knockdownTimeoutUntil = tag.hasKey("KnockdownTimeoutUntil")
                 ? tag.getLong("KnockdownTimeoutUntil")

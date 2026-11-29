@@ -40,6 +40,11 @@ public abstract class GSSpawner {
    }
 
    protected boolean anyPlayerInRange() {
+      if (!this.tileEntity.getWorldObj().isRemote) {
+         return gravestone.core.GravePlayerIndex.anyInRange(this.tileEntity.getWorldObj(),
+               this.tileEntity.xCoord + 0.5D, this.tileEntity.yCoord + 0.5D,
+               this.tileEntity.zCoord + 0.5D, this.getPlayerRange());
+      }
       return this.tileEntity.getWorldObj().getClosestPlayer((double)this.tileEntity.xCoord + 0.5D, (double)this.tileEntity.yCoord + 0.5D, (double)this.tileEntity.zCoord + 0.5D, (double)this.getPlayerRange()) != null;
    }
 

@@ -21,7 +21,7 @@ public class ItemSuspiciousLookingEye extends Item {
         }
 
         if (world.isDaytime()) {
-            player.addChatComponentMessage(new ChatComponentText("The eye can only be summoned at night."));
+            player.addChatComponentMessage(new net.minecraft.util.ChatComponentTranslation("text.riftflux.the_eye_can_only_be_summoned_at_night"));
             return stack;
         }
 
@@ -44,7 +44,7 @@ public class ItemSuspiciousLookingEye extends Item {
         world.spawnEntityInWorld(eye);
 
         world.playSoundAtEntity(player, "mob.enderdragon.growl", 1.0F, 1.0F);
-        player.addChatComponentMessage(new ChatComponentText("The Eye of Cthulhu has awoken!"));
+        player.addChatComponentMessage(new net.minecraft.util.ChatComponentTranslation("text.riftflux.the_eye_of_cthulhu_has_awoken"));
 
         if (!player.capabilities.isCreativeMode) {
             stack.stackSize--;

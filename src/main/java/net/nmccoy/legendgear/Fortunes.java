@@ -21,7 +21,7 @@ import net.minecraft.nbt.NBTBase;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
 import net.minecraft.nbt.NBTTagString;
-import net.minecraft.util.EnumChatFormatting;
+import net.minecraft.util.StatCollector;
 
 public class Fortunes {
     public List<String> fortunes = new ArrayList<String>();
@@ -32,6 +32,7 @@ public class Fortunes {
         this.storeFortunes();
     }
 
+    /** Returns a fortune lang key; the receiving client translates it. */
     public String randomFortune() {
         return this.fortunes.get(this.rand.nextInt(this.fortunes.size()));
     }
@@ -46,92 +47,90 @@ public class Fortunes {
             book.setTagCompound(new NBTTagCompound());
         }
         NBTTagCompound tag = book.getTagCompound();
-        tag.setString("title", "Ritual Primer");
-        tag.setString("author", "Nalathni the Abstruse");
+        // Written books store plain text, so the book is translated with the server's language when created.
+        tag.setString("title", StatCollector.translateToLocal("book.legendgear.ritual_primer.title"));
+        tag.setString("author", StatCollector.translateToLocal("book.legendgear.ritual_primer.author"));
         NBTTagList pages = new NBTTagList();
         for (String hint : this.ritualHints) {
-            pages.appendTag((NBTBase)new NBTTagString(hint));
+            String page = StatCollector.translateToLocal(hint + ".title") + "\n\n" + StatCollector.translateToLocal(hint + ".body");
+            pages.appendTag((NBTBase)new NBTTagString(page));
         }
         tag.setTag("pages", (NBTBase)pages);
         return book;
     }
 
     public void storeFortunes() {
-        this.fortunes.add("Don't believe everything you eat.");
-        this.fortunes.add("They say the best defense is a good oak fence.");
-        this.fortunes.add("Emeralds don't grow on trees.");
-        this.fortunes.add("Health begets wealth.");
-        this.fortunes.add("Herobrine isn't real.");
-        this.fortunes.add("This cookie intentionally left blank.");
-        this.fortunes.add("They say the Phoenix likes sunflowers.");
-        this.fortunes.add("Things that like fire don't like ice.");
-        this.fortunes.add("Wet things are more conductive.");
-        this.fortunes.add("Don't get sloppy when working with teleportation.");
-        this.fortunes.add("The full moon is magical.");
-        this.fortunes.add("Don't waste moonlight by sleeping.");
-        this.fortunes.add("Nudity is magical.");
-        this.fortunes.add("Magic begins and ends with the stars.");
-        this.fortunes.add("Don't bother with astrology.");
-        this.fortunes.add("Look up to see something blue.");
-        this.fortunes.add("The thing that's about to happen is just a coincidence.");
-        this.fortunes.add("Fortune cookies are magical.");
-        this.fortunes.add("Stardust is magical.");
-        this.fortunes.add("You are magical.");
-        this.fortunes.add("Redstone connects things to other things.");
-        this.fortunes.add("Gold is a very pure element.");
-        this.fortunes.add("Sometimes these things are useless.");
-        this.fortunes.add("Friendship is magical.");
-        this.fortunes.add("The stars shine on everyone equally.");
-        this.fortunes.add("Lawn mowing is no way to make a living.");
-        this.fortunes.add("Retracing your steps is like not going anywhere.");
-        this.fortunes.add("Take notes, it helps.");
-        this.fortunes.add("A tuning fork can help when it's too bright to see.");
-        this.fortunes.add("If you make a mistake, try again from the beginning.");
-        this.fortunes.add("Remember to clean up after yourself.");
-        this.fortunes.add("Don't take feathers for granted.");
-        this.fortunes.add("Don't forget to sleep in real life.");
-        this.fortunes.add("Insomnia is magical.");
-        this.fortunes.add("You can read a cookie but you can't eat a book.");
-        this.fortunes.add("Eat more fortune cookies.");
-        this.fortunes.add("Orientation doesn't matter.");
-        this.fortunes.add("I ship Jean/Steve.");
-        this.fortunes.add("Copy this fortune cookie into your signature.");
-        this.fortunes.add("I see a cryptic foreshadowing in your future.");
-        this.fortunes.add("A shovel helps for digging up fragile things.");
-        this.fortunes.add("You can't see the stars if it's not dark enough.");
-        this.fortunes.add("Try using pistons.");
-        this.fortunes.add("The kobolds love you.");
-        this.fortunes.add("Lapis lazuli is associated with enchantment.");
-        this.fortunes.add("A boomerang returns more than itself.");
-        this.fortunes.add("The Phoenix despises undead.");
-        this.fortunes.add("All rituals need a focus, even if it's you.");
-        this.fortunes.add("Diamonds signify perfection.");
-        this.fortunes.add("Starstone represents the astral realm.");
-        this.fortunes.add("Emeralds are related to living beings.");
-        this.fortunes.add("It is said that the stars favor brave adventurers.");
-        this.fortunes.add("Offerings are rewarded at the whim of the spirits.");
-        this.fortunes.add("The Phoenix watches over all the denizens of the World.");
-        this.fortunes.add("Casting a spell perfectly gives a little more oomph.");
-        this.fortunes.add("Many spells are dangerous to use underwater.");
-        this.fortunes.add("The spirits lose interest if offerings are too frequent.");
-        this.fortunes.add("Spoiler alert.");
-        this.fortunes.add("The sacred symbols of the Phoenix are fire and gold.");
-        this.fortunes.add("Staves can leak magic if you hit something hard enough.");
-        this.fortunes.add("Spirits see mundane items as a request for a similar gift.");
-        this.fortunes.add("There's a way to extract azurite without breaking it.");
-        this.fortunes.add("Any spirit appreciates a gift of starstone.");
-        this.fortunes.add("A phoenix quill is needed for magical writings.");
-        this.fortunes.add("Starstone can power up a sky lens.");
-        this.fortunes.add("Summoning signifiers always include part of a being's home.");
-        this.fortunes.add("A summoning focus usually appeals to the target's interest.");
-        this.fortunes.add("An altar can make offerings both easier and more effective.");
-        this.ritualHints.add("PREPARATION\n\nBuild a ritual locus out of starglass: five lumps in an X shape, with gold nuggets in the interstices. Place it into an active starwell. You will see eight faintly glowing nodes forming a ritual circle.");
-        this.ritualHints.add("THE BASICS\n\nWhen a block is placed on a node, it will form a link to another node. These links are visible under moonlight. Each starwell has its own pattern of links, formed in a set order. Tap the locus with a starsteel tuning fork to hear the resonance of the next link.");
-        this.ritualHints.add("TERMINOLOGY\n\nA lattice is a set of two types of blocks linked in alternation, one type to the other. Many rituals also require a keystone, a block linked to no others. All rituals need a focus: an object or being placed at the center.");
-        this.ritualHints.add("SUMMON HORSE\n\nSet a keystone of emerald, and construct a lattice of hay bales and grassy earth. Place a lump of sugar at the focus and invoke with infused stardust.");
-        this.ritualHints.add("SOUL TETHER\n\nA dangerous ritual for " + EnumChatFormatting.GREEN + "experienced" + EnumChatFormatting.BLACK + " practitioners only! " + "Form a lattice of soul sand and string, with iron as your keystone. " + "The item you invoke this ritual upon will cling to your soul once upon death.");
-        this.ritualHints.add("SPIRIT OFFERING\n\nTo contact an astral spirit, one requires a block of starstone as a key. To this, add a lattice of the spirit's signifiers and place your offering at the center. The standard sprinkling of infused stardust will suffice for most offerings.");
-        this.ritualHints.add("ADDITIONAL NOTES\n\nThe rituals in this book are far from a complete list! Random experimentation would prove fruitless and costly; better to seek guidance and collaborate with your peers. (Consult your local fortune cookie for more dubious information.)");
+        this.fortunes.add("text.legendgear.fortune.don_t_believe_everything_you_eat");
+        this.fortunes.add("text.legendgear.fortune.they_say_the_best_defense_is");
+        this.fortunes.add("text.legendgear.fortune.emeralds_don_t_grow_on_trees");
+        this.fortunes.add("text.legendgear.fortune.health_begets_wealth");
+        this.fortunes.add("text.legendgear.fortune.herobrine_isn_t_real");
+        this.fortunes.add("text.legendgear.fortune.this_cookie_intentionally_left_blank");
+        this.fortunes.add("text.legendgear.fortune.they_say_the_phoenix_likes_sunflowers");
+        this.fortunes.add("text.legendgear.fortune.things_that_like_fire_don_t");
+        this.fortunes.add("text.legendgear.fortune.wet_things_are_more_conductive");
+        this.fortunes.add("text.legendgear.fortune.don_t_get_sloppy_when_working");
+        this.fortunes.add("text.legendgear.fortune.the_full_moon_is_magical");
+        this.fortunes.add("text.legendgear.fortune.don_t_waste_moonlight_by_sleeping");
+        this.fortunes.add("text.legendgear.fortune.nudity_is_magical");
+        this.fortunes.add("text.legendgear.fortune.magic_begins_and_ends_with_the");
+        this.fortunes.add("text.legendgear.fortune.don_t_bother_with_astrology");
+        this.fortunes.add("text.legendgear.fortune.look_up_to_see_something_blue");
+        this.fortunes.add("text.legendgear.fortune.the_thing_that_s_about_to");
+        this.fortunes.add("text.legendgear.fortune.fortune_cookies_are_magical");
+        this.fortunes.add("text.legendgear.fortune.stardust_is_magical");
+        this.fortunes.add("text.legendgear.fortune.you_are_magical");
+        this.fortunes.add("text.legendgear.fortune.redstone_connects_things_to_other_things");
+        this.fortunes.add("text.legendgear.fortune.gold_is_a_very_pure_element");
+        this.fortunes.add("text.legendgear.fortune.sometimes_these_things_are_useless");
+        this.fortunes.add("text.legendgear.fortune.friendship_is_magical");
+        this.fortunes.add("text.legendgear.fortune.the_stars_shine_on_everyone_equally");
+        this.fortunes.add("text.legendgear.fortune.lawn_mowing_is_no_way_to");
+        this.fortunes.add("text.legendgear.fortune.retracing_your_steps_is_like_not");
+        this.fortunes.add("text.legendgear.fortune.take_notes_it_helps");
+        this.fortunes.add("text.legendgear.fortune.a_tuning_fork_can_help_when");
+        this.fortunes.add("text.legendgear.fortune.if_you_make_a_mistake_try");
+        this.fortunes.add("text.legendgear.fortune.remember_to_clean_up_after_yourself");
+        this.fortunes.add("text.legendgear.fortune.don_t_take_feathers_for_granted");
+        this.fortunes.add("text.legendgear.fortune.don_t_forget_to_sleep_in");
+        this.fortunes.add("text.legendgear.fortune.insomnia_is_magical");
+        this.fortunes.add("text.legendgear.fortune.you_can_read_a_cookie_but");
+        this.fortunes.add("text.legendgear.fortune.eat_more_fortune_cookies");
+        this.fortunes.add("text.legendgear.fortune.orientation_doesn_t_matter");
+        this.fortunes.add("text.legendgear.fortune.i_ship_jean_steve");
+        this.fortunes.add("text.legendgear.fortune.copy_this_fortune_cookie_into_your");
+        this.fortunes.add("text.legendgear.fortune.i_see_a_cryptic_foreshadowing_in");
+        this.fortunes.add("text.legendgear.fortune.a_shovel_helps_for_digging_up");
+        this.fortunes.add("text.legendgear.fortune.you_can_t_see_the_stars");
+        this.fortunes.add("text.legendgear.fortune.try_using_pistons");
+        this.fortunes.add("text.legendgear.fortune.the_kobolds_love_you");
+        this.fortunes.add("text.legendgear.fortune.lapis_lazuli_is_associated_with_enchantment");
+        this.fortunes.add("text.legendgear.fortune.a_boomerang_returns_more_than_itself");
+        this.fortunes.add("text.legendgear.fortune.the_phoenix_despises_undead");
+        this.fortunes.add("text.legendgear.fortune.all_rituals_need_a_focus_even");
+        this.fortunes.add("text.legendgear.fortune.diamonds_signify_perfection");
+        this.fortunes.add("text.legendgear.fortune.starstone_represents_the_astral_realm");
+        this.fortunes.add("text.legendgear.fortune.emeralds_are_related_to_living_beings");
+        this.fortunes.add("text.legendgear.fortune.it_is_said_that_the_stars");
+        this.fortunes.add("text.legendgear.fortune.offerings_are_rewarded_at_the_whim");
+        this.fortunes.add("text.legendgear.fortune.the_phoenix_watches_over_all_the");
+        this.fortunes.add("text.legendgear.fortune.casting_a_spell_perfectly_gives_a");
+        this.fortunes.add("text.legendgear.fortune.many_spells_are_dangerous_to_use");
+        this.fortunes.add("text.legendgear.fortune.the_spirits_lose_interest_if_offerings");
+        this.fortunes.add("text.legendgear.fortune.spoiler_alert");
+        this.fortunes.add("text.legendgear.fortune.the_sacred_symbols_of_the_phoenix");
+        this.fortunes.add("text.legendgear.fortune.staves_can_leak_magic_if_you");
+        this.fortunes.add("text.legendgear.fortune.spirits_see_mundane_items_as_a");
+        this.fortunes.add("text.legendgear.fortune.there_s_a_way_to_extract");
+        this.fortunes.add("text.legendgear.fortune.any_spirit_appreciates_a_gift_of");
+        this.fortunes.add("text.legendgear.fortune.a_phoenix_quill_is_needed_for");
+        this.fortunes.add("text.legendgear.fortune.starstone_can_power_up_a_sky");
+        this.fortunes.add("text.legendgear.fortune.summoning_signifiers_always_include_part_of");
+        this.fortunes.add("text.legendgear.fortune.a_summoning_focus_usually_appeals_to");
+        this.fortunes.add("text.legendgear.fortune.an_altar_can_make_offerings_both");
+        for (String hint : new String[]{"preparation", "basics", "terminology", "summon_horse", "soul_tether", "spirit_offering", "notes"}) {
+            this.ritualHints.add("book.legendgear.ritual_primer." + hint);
+        }
     }
 }
 

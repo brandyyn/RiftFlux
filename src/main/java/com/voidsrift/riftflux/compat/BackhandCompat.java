@@ -32,6 +32,8 @@ import xonin.backhand.api.core.IBackhandPlayer;
 import xonin.backhand.api.core.BackhandUtils;
 
 public final class BackhandCompat {
+    /** Mod presence is fixed after loading; resolved once instead of a map lookup per call. */
+    private static final boolean BACKHAND_LOADED = com.voidsrift.riftflux.util.ModPresence.isLoaded("backhand");
     private static Boolean classPresentCache;
     private static final ThreadLocal<Boolean> EXECUTING_OFFHAND_ACTION = new ThreadLocal<Boolean>();
 
@@ -39,7 +41,7 @@ public final class BackhandCompat {
     }
 
     public static boolean isAvailable() {
-        if (com.voidsrift.riftflux.util.ModPresence.isLoaded("backhand")) {
+        if (BACKHAND_LOADED) {
             return true;
         }
         if (classPresentCache != null) {
@@ -265,20 +267,25 @@ public final class BackhandCompat {
                 || overridesRightClick(item);
     }
 
+    private static final ClassValue<Boolean> RIGHT_CLICK_OVERRIDES = new ClassValue<Boolean>() {
+        @Override protected Boolean computeValue(Class<?> type) {
+            return overridesRightClickMethod(type, "onItemRightClick")
+                    || overridesRightClickMethod(type, "func_77659_a");
+        }
+    };
+
     private static boolean overridesRightClick(Item item) {
-        return overridesRightClickMethod(item, "onItemRightClick")
-                || overridesRightClickMethod(item, "func_77659_a");
+        return RIGHT_CLICK_OVERRIDES.get(item.getClass());
     }
 
-    private static boolean overridesRightClickMethod(Item item, String methodName) {
+    private static boolean overridesRightClickMethod(Class<?> type, String methodName) {
         try {
-            Method method = item.getClass().getMethod(methodName, ItemStack.class, World.class, EntityPlayer.class);
-            return method.getDeclaringClass() != Item.class;
-        } catch (Throwable ignored) {
+            return type.getMethod(methodName, ItemStack.class, World.class, EntityPlayer.class)
+                    .getDeclaringClass() != Item.class;
+        } catch (NoSuchMethodException ignored) {
             return false;
         }
     }
-
     @Optional.Method(modid = "backhand")
     private static ItemStack getOffhandItemInternal(EntityPlayer player) {
         return BackhandUtils.getOffhandItem(player);

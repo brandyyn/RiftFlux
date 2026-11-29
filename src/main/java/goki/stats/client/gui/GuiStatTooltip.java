@@ -30,7 +30,7 @@ extends Gui {
         int rightEdge;
         int right;
         int level = Helper.getPlayerStatLevel(this.player, this.stat);
-        String header = this.stat.name + " L" + level;
+        String header = net.minecraft.util.StatCollector.translateToLocalFormatted("stat.gokistats.level_header", this.stat.getLocalizedName(), level);
         String message = this.stat.getAppliedDescriptionString(this.player);
         String cost = "Costs " + this.stat.getCost(level) + "xp";
         if (level >= this.stat.getLimit()) {

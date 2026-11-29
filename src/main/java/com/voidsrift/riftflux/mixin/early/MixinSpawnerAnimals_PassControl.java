@@ -1,18 +1,18 @@
 package com.voidsrift.riftflux.mixin.early;
 
+import com.gtnewhorizon.gtnhlib.datastructs.space.HashSet2D;
 import com.voidsrift.riftflux.ModConfig;
 import com.voidsrift.riftflux.spawning.ConfiguredMobSpawns;
 import com.voidsrift.riftflux.spawning.FactorySpawnListEntry;
 import com.voidsrift.riftflux.spawning.HostileSpawnRules;
 import com.voidsrift.riftflux.spawning.PlayerProximityZones;
 import com.voidsrift.riftflux.spawning.SpawnPrechecks;
+import com.voidsrift.riftflux.spawning.CurseCapHolder;
 import com.voidsrift.riftflux.spawning.SpawnTypeMobCapHandler;
 import cpw.mods.fml.common.eventhandler.Event;
 import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongIterator;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
-import it.unimi.dsi.fastutil.objects.Reference2ObjectOpenHashMap;
-import java.lang.reflect.Constructor;
 import java.util.List;
 import java.util.Random;
 import net.minecraft.block.Block;
@@ -41,8 +41,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
  * (same random positions, pack sizes, Forge events, and entity checks) organised for less work:
  * <ul>
  * <li>Each creature type runs in cycles of MobSpawnInterval* ticks. At the start of a cycle the eligible chunks
- * around players are collected and shuffled once, and mobs are counted once (one loop over loaded entities, every
- * mob counted toward each type it belongs to, exactly like vanilla).</li>
+ * around players are reused until their chunk positions change, then shuffled for the cycle. Mobs are counted once
+ * (one loop over loaded entities, counting each mob toward every type it belongs to).</li>
  * <li>The cycle's chunks are then processed a few per tick, spread evenly across the cycle, so spawning is a steady
  * trickle with no per-pass lag spike and no batches of mobs appearing at once.</li>
  * <li>Spawns are counted against the cap as they happen (hard cap), globally or per player; full areas are skipped
@@ -57,16 +57,18 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
  */
 @Mixin(SpawnerAnimals.class)
 public abstract class MixinSpawnerAnimals_PassControl {
-    @Unique private static final EnumCreatureType[] RIFTFLUX_TYPES = EnumCreatureType.values();
-    @Unique private static final int RIFTFLUX_TYPE_COUNT = RIFTFLUX_TYPES.length;
+    /**
+     * Creature types, resolved when this world's spawner is created (world load), after every mod has added its
+     * own types through EnumHelper; resolving them when the class loads would leave those types out.
+     */
+    @Unique private final EnumCreatureType[] RIFTFLUX_TYPES = EnumCreatureType.values();
+    @Unique private final int RIFTFLUX_TYPE_COUNT = RIFTFLUX_TYPES.length;
     /** Vanilla's spawn radius around a player, in chunks. */
     @Unique private static final int RIFTFLUX_PLAYER_RANGE = 8;
     /** Chunks in one player's spawn area (17 x 17), the area a single-player vanilla cap is scaled by. */
     @Unique private static final int RIFTFLUX_PLAYER_AREA = 289;
     /** Above this many players in a dimension, nearby-player checks use a per-chunk grid instead of a full loop. */
     @Unique private static final int RIFTFLUX_PLAYER_GRID_THRESHOLD = 8;
-    @Unique private static final Reference2ObjectOpenHashMap<Class<?>, Constructor<?>> RIFTFLUX_CONSTRUCTORS =
-            new Reference2ObjectOpenHashMap<Class<?>, Constructor<?>>();
 
     @Shadow
     protected static ChunkPosition func_151350_a(World world, int chunkX, int chunkZ) {
@@ -85,24 +87,36 @@ public abstract class MixinSpawnerAnimals_PassControl {
     @Unique private final int[] riftflux$cycleTicksLeft = new int[RIFTFLUX_TYPE_COUNT];
     /** Mobs the cycle may still spawn under the global cap; MAX_VALUE when uncapped or per-player. */
     @Unique private final int[] riftflux$globalBudget = new int[RIFTFLUX_TYPE_COUNT];
-    @Unique private final int[] riftflux$playerCap = new int[RIFTFLUX_TYPE_COUNT];
+    /** Per-anchor cap; differs from the base per-player cap only for Gravestone-cursed monster anchors. */
+    @Unique private final int[][] riftflux$anchorCap = new int[RIFTFLUX_TYPE_COUNT][4];
     @Unique private final int[] riftflux$playerCount = new int[RIFTFLUX_TYPE_COUNT];
+    @Unique private final int[] riftflux$anchorsWithRoom = new int[RIFTFLUX_TYPE_COUNT];
     @Unique private final int[][] riftflux$playerChunkX = new int[RIFTFLUX_TYPE_COUNT][4];
     @Unique private final int[][] riftflux$playerChunkZ = new int[RIFTFLUX_TYPE_COUNT][4];
     @Unique private final int[][] riftflux$playerMobs = new int[RIFTFLUX_TYPE_COUNT][4];
     @Unique private boolean riftflux$perPlayer;
 
     @Unique private final LongOpenHashSet riftflux$allChunks = new LongOpenHashSet();
+    @Unique private final HashSet2D riftflux$footprintCenters = new HashSet2D();
     @Unique private final LongOpenHashSet riftflux$interiorChunks = new LongOpenHashSet();
+    /** Unshuffled iteration order for the current ordered player chunk positions. */
+    @Unique private long[] riftflux$interiorChunkKeys = new long[0];
+    @Unique private boolean riftflux$spawnChunksDirty = true;
+    @Unique private int riftflux$largestInteriorChunkCount;
     /** Current player chunk positions, refreshed each tick that does spawning work. */
     @Unique private int[] riftflux$liveChunkX = new int[4];
     @Unique private int[] riftflux$liveChunkZ = new int[4];
     @Unique private int riftflux$liveCount;
     @Unique private double[] riftflux$livePosX = new double[4];
     @Unique private double[] riftflux$livePosZ = new double[4];
-    /** Player index lists per chunk (head per chunk, then next per player), built when there are many players. */
-    @Unique private final Long2IntOpenHashMap riftflux$gridHead = riftflux$newGridHead();
-    @Unique private int[] riftflux$gridNext = new int[4];
+    /** Player index lists per chunk, built on demand for large block-distance queries. */
+    @Unique private Long2IntOpenHashMap riftflux$gridHead;
+    @Unique private int[] riftflux$gridNext;
+    @Unique private boolean riftflux$gridDirty = true;
+    /** Block-distance results depend only on the live player snapshot and configured distance. */
+    @Unique private final HashSet2D riftflux$distanceCheckedChunks = new HashSet2D();
+    @Unique private final HashSet2D riftflux$distanceBlockedChunks = new HashSet2D();
+    @Unique private int riftflux$distanceCacheRange = -1;
 
     @Inject(method = "findChunksForSpawning", at = @At("HEAD"), cancellable = true)
     private void riftflux$spawn(WorldServer world, boolean hostile, boolean peaceful, boolean animals,
@@ -119,7 +133,9 @@ public abstract class MixinSpawnerAnimals_PassControl {
         long dimension = world.provider.dimensionId;
         // During the grace period or a disabled moon phase every monster would be rejected, so no monster cycle runs.
         boolean monstersAllowed = hostile && HostileSpawnRules.allowsNaturalHostileSpawning(world);
-        int startMask = 0;
+        // One bit per creature type ordinal; long so mod-added types do not wrap onto vanilla bits (see
+        // SpawnTypeMobCapHandler). Types past ordinal 62 cannot be represented and do not run cycles.
+        long startMask = 0L;
         boolean anyWork = false;
         for (EnumCreatureType type : RIFTFLUX_TYPES) {
             int index = type.ordinal();
@@ -129,8 +145,8 @@ public abstract class MixinSpawnerAnimals_PassControl {
                     : type.getPeacefulCreature() ? peaceful : hostile;
             if (!allowed) {
                 this.riftflux$cycleTicksLeft[index] = 0;
-            } else if (Math.floorMod(time + offset, (long) interval) == 0L) {
-                startMask |= 1 << index;
+            } else if (index < 63 && Math.floorMod(time + offset, (long) interval) == 0L) {
+                startMask |= 1L << index;
                 anyWork = true;
             } else if (this.riftflux$cycleTicksLeft[index] > 0) {
                 anyWork = true;
@@ -168,17 +184,23 @@ public abstract class MixinSpawnerAnimals_PassControl {
         return spawned;
     }
 
-    /** Collects and shuffles the eligible chunks and counts mobs once for every type whose cycle starts now. */
+    /** Rebuilds the eligible chunk footprint when a player joins, leaves, or changes chunk. */
     @Unique
-    private void riftflux$startCycles(WorldServer world, int startMask) {
-        this.riftflux$perPlayer = ModConfig.mobSpawnPerPlayerCap;
+    private void riftflux$refreshSpawnChunks() {
+        if (!this.riftflux$spawnChunksDirty) {
+            return;
+        }
         LongOpenHashSet all = this.riftflux$allChunks;
         LongOpenHashSet interior = this.riftflux$interiorChunks;
         all.clear();
         interior.clear();
+        this.riftflux$footprintCenters.clear();
         for (int p = 0; p < this.riftflux$liveCount; p++) {
             int cx = this.riftflux$liveChunkX[p];
             int cz = this.riftflux$liveChunkZ[p];
+            if (!this.riftflux$footprintCenters.add(cx, cz)) {
+                continue;
+            }
             for (int dx = -RIFTFLUX_PLAYER_RANGE; dx <= RIFTFLUX_PLAYER_RANGE; dx++) {
                 for (int dz = -RIFTFLUX_PLAYER_RANGE; dz <= RIFTFLUX_PLAYER_RANGE; dz++) {
                     long key = riftflux$chunkKey(cx + dx, cz + dz);
@@ -191,21 +213,50 @@ public abstract class MixinSpawnerAnimals_PassControl {
             }
         }
 
+        int count = interior.size();
+        if (this.riftflux$interiorChunkKeys.length < count) {
+            this.riftflux$interiorChunkKeys = new long[Math.max(count, this.riftflux$interiorChunkKeys.length * 2)];
+        }
+        int index = 0;
+        for (LongIterator it = interior.iterator(); it.hasNext(); ) {
+            this.riftflux$interiorChunkKeys[index++] = it.nextLong();
+        }
+        // A new high-water mark can resize the hash table during insertion.
+        // Rebuild once at its settled capacity to match the next cycle's iteration order.
+        this.riftflux$spawnChunksDirty = count > this.riftflux$largestInteriorChunkCount;
+        if (this.riftflux$spawnChunksDirty) {
+            this.riftflux$largestInteriorChunkCount = count;
+        }
+    }
+
+    /** Shuffles the eligible chunks and counts mobs once for every type whose cycle starts now. */
+    @Unique
+    private void riftflux$startCycles(WorldServer world, long startMask) {
+        this.riftflux$perPlayer = ModConfig.mobSpawnPerPlayerCap;
+        this.riftflux$refreshSpawnChunks();
+        int count = this.riftflux$interiorChunks.size();
+        if (count == 0) {
+            // No eligible chunks means no possible spawn: do not count every entity in an empty-player dimension.
+            for (int index = 0; index < RIFTFLUX_TYPE_COUNT && index < 63; index++) {
+                if ((startMask & (1L << index)) != 0L) {
+                    this.riftflux$cycleTicksLeft[index] = 0;
+                }
+            }
+            return;
+        }
+        int eligibleChunks = this.riftflux$allChunks.size();
         Random random = world.rand;
         for (EnumCreatureType type : RIFTFLUX_TYPES) {
             int index = type.ordinal();
-            if ((startMask & (1 << index)) == 0) {
+            if ((startMask & (1L << index)) == 0) {
                 continue;
             }
             long[] chunks = this.riftflux$cycleChunks[index];
-            if (chunks.length < interior.size()) {
-                chunks = new long[Math.max(interior.size(), chunks.length * 2)];
+            if (chunks.length < count) {
+                chunks = new long[Math.max(count, chunks.length * 2)];
                 this.riftflux$cycleChunks[index] = chunks;
             }
-            int count = 0;
-            for (LongIterator it = interior.iterator(); it.hasNext(); ) {
-                chunks[count++] = it.nextLong();
-            }
+            System.arraycopy(this.riftflux$interiorChunkKeys, 0, chunks, 0, count);
             for (int i = count - 1; i > 0; i--) {
                 int j = random.nextInt(i + 1);
                 long swap = chunks[i];
@@ -215,19 +266,19 @@ public abstract class MixinSpawnerAnimals_PassControl {
             this.riftflux$cycleChunkCount[index] = count;
             this.riftflux$cycleCursor[index] = 0;
             this.riftflux$cycleTicksLeft[index] = Math.max(1, riftflux$passInterval(type));
-            this.riftflux$prepareCounts(index, type, all.size());
+            this.riftflux$prepareCounts(world, index, type, eligibleChunks);
         }
         this.riftflux$countMobs(world, startMask);
         for (EnumCreatureType type : RIFTFLUX_TYPES) {
             int index = type.ordinal();
-            if ((startMask & (1 << index)) != 0 && !this.riftflux$anyRoom(index)) {
+            if ((startMask & (1L << index)) != 0 && !this.riftflux$anyRoom(index)) {
                 this.riftflux$cycleTicksLeft[index] = 0;
             }
         }
     }
 
     @Unique
-    private void riftflux$prepareCounts(int index, EnumCreatureType type, int eligibleChunks) {
+    private void riftflux$prepareCounts(WorldServer world, int index, EnumCreatureType type, int eligibleChunks) {
         if (this.riftflux$perPlayer) {
             int players = this.riftflux$liveCount;
             if (this.riftflux$playerMobs[index].length < players) {
@@ -235,7 +286,15 @@ public abstract class MixinSpawnerAnimals_PassControl {
                 this.riftflux$playerChunkX[index] = new int[size];
                 this.riftflux$playerChunkZ[index] = new int[size];
                 this.riftflux$playerMobs[index] = new int[size];
+                this.riftflux$anchorCap[index] = new int[size];
             }
+            int baseCap = type.getMaxNumberOfCreature() * RIFTFLUX_PLAYER_AREA / 256;
+            int[] caps = this.riftflux$anchorCap[index];
+            // Snapshot indices match world.playerEntities this tick.
+            boolean curseRaises = type == EnumCreatureType.monster && ModConfig.enableGravestoneModule
+                    && ModConfig.curseHostileMobCapBonus > 0;
+            int cursedCap = baseCap + ModConfig.curseHostileMobCapBonus;
+            List<EntityPlayer> playerList = world.playerEntities;
             // Players within MobSpawnPlayerGroupRange chunks of each other share almost the same spawn area, so they
             // share one cap anchor (the first player's chunk); grouped players add no extra counting or room checks.
             int[] xs = this.riftflux$playerChunkX[index];
@@ -245,25 +304,40 @@ public abstract class MixinSpawnerAnimals_PassControl {
             for (int p = 0; p < players; p++) {
                 int cx = this.riftflux$liveChunkX[p];
                 int cz = this.riftflux$liveChunkZ[p];
-                boolean duplicate = false;
+                int anchor = -1;
                 for (int a = 0; a < anchors; a++) {
                     if (Math.abs(xs[a] - cx) <= groupRange && Math.abs(zs[a] - cz) <= groupRange) {
-                        duplicate = true;
+                        anchor = a;
                         break;
                     }
                 }
-                if (!duplicate) {
-                    xs[anchors] = cx;
-                    zs[anchors] = cz;
-                    anchors++;
+                if (anchor < 0) {
+                    anchor = anchors++;
+                    xs[anchor] = cx;
+                    zs[anchor] = cz;
+                    caps[anchor] = baseCap;
+                }
+                if (curseRaises && caps[anchor] == baseCap) {
+                    EntityPlayer player = playerList.get(p);
+                    if (player instanceof CurseCapHolder && ((CurseCapHolder) player).riftflux$isCursed()
+                            && player.isEntityAlive()) {
+                        caps[anchor] = cursedCap;
+                    }
                 }
             }
             java.util.Arrays.fill(this.riftflux$playerMobs[index], 0, anchors, 0);
             this.riftflux$playerCount[index] = anchors;
-            this.riftflux$playerCap[index] = type.getMaxNumberOfCreature() * RIFTFLUX_PLAYER_AREA / 256;
+            int anchorsWithRoom = 0;
+            for (int a = 0; a < anchors; a++) {
+                if (caps[a] > 0) {
+                    anchorsWithRoom++;
+                }
+            }
+            this.riftflux$anchorsWithRoom[index] = anchorsWithRoom;
             this.riftflux$globalBudget[index] = Integer.MAX_VALUE;
         } else {
             this.riftflux$playerCount[index] = 0;
+            this.riftflux$anchorsWithRoom[index] = 0;
             // Counted in riftflux$countMobs, then turned into the remaining budget.
             this.riftflux$globalBudget[index] = type.getMaxNumberOfCreature() * eligibleChunks / 256;
         }
@@ -271,24 +345,24 @@ public abstract class MixinSpawnerAnimals_PassControl {
 
     /** One loop over loaded entities; each mob counts toward every starting type it belongs to. */
     @Unique
-    private void riftflux$countMobs(WorldServer world, int startMask) {
+    private void riftflux$countMobs(WorldServer world, long startMask) {
         List<Entity> entities = world.loadedEntityList;
         for (int i = 0, size = entities.size(); i < size; i++) {
             Entity entity = entities.get(i);
-            byte countTypes = SpawnTypeMobCapHandler.getCountType(entity.getClass());
-            if (countTypes == SpawnTypeMobCapHandler.NONE) {
-                continue;
-            }
+            long countTypes = SpawnTypeMobCapHandler.getCountType(entity.getClass());
             if (countTypes == SpawnTypeMobCapHandler.SELF_DECIDES) {
-                for (int type = 0; type < RIFTFLUX_TYPE_COUNT; type++) {
-                    if ((startMask & (1 << type)) != 0 && entity.isCreatureType(RIFTFLUX_TYPES[type], true)) {
+                long due = startMask;
+                while (due != 0L) {
+                    int type = Long.numberOfTrailingZeros(due);
+                    due &= due - 1;
+                    if (entity.isCreatureType(RIFTFLUX_TYPES[type], true)) {
                         this.riftflux$countMob(entity, type);
                     }
                 }
             } else {
-                int due = countTypes & startMask;
-                while (due != 0) {
-                    int type = Integer.numberOfTrailingZeros(due);
+                long due = countTypes & startMask;
+                while (due != 0L) {
+                    int type = Long.numberOfTrailingZeros(due);
                     due &= due - 1;
                     this.riftflux$countMob(entity, type);
                 }
@@ -320,7 +394,7 @@ public abstract class MixinSpawnerAnimals_PassControl {
             long key = chunks[i];
             int chunkX = (int) (key >> 32);
             int chunkZ = (int) key;
-            if (!this.riftflux$chunkHasRoom(index, chunkX, chunkZ)
+            if (this.riftflux$perPlayer && !this.riftflux$chunkHasRoomForPlayer(index, chunkX, chunkZ)
                     || this.riftflux$chunkTooCloseToPlayer(world, chunkX, chunkZ)
                     || !world.getChunkProvider().chunkExists(chunkX, chunkZ)) {
                 continue;
@@ -356,9 +430,6 @@ public abstract class MixinSpawnerAnimals_PassControl {
                 px += random.nextInt(6) - random.nextInt(6);
                 py += random.nextInt(1) - random.nextInt(1);
                 pz += random.nextInt(6) - random.nextInt(6);
-                if (!canCreatureTypeSpawnAtLocation(type, world, px, py, pz)) {
-                    continue;
-                }
                 float fx = px + 0.5F;
                 float fy = py;
                 float fz = pz + 0.5F;
@@ -366,6 +437,10 @@ public abstract class MixinSpawnerAnimals_PassControl {
                 float dy = fy - spawnPoint.posY;
                 float dz = fz - spawnPoint.posZ;
                 if (dx * dx + dy * dy + dz * dz < 576.0F) {
+                    continue;
+                }
+                // After the arithmetic spawn-point check: this one reads blocks.
+                if (!canCreatureTypeSpawnAtLocation(type, world, px, py, pz)) {
                     continue;
                 }
                 if (entry == null) {
@@ -407,12 +482,7 @@ public abstract class MixinSpawnerAnimals_PassControl {
             return ((FactorySpawnListEntry) entry).create(world);
         }
         try {
-            Constructor<?> constructor = RIFTFLUX_CONSTRUCTORS.get(entry.entityClass);
-            if (constructor == null) {
-                constructor = entry.entityClass.getConstructor(World.class);
-                RIFTFLUX_CONSTRUCTORS.put(entry.entityClass, constructor);
-            }
-            return (EntityLiving) constructor.newInstance(world);
+            return (EntityLiving) com.voidsrift.riftflux.util.CachedConstructors.create(entry.entityClass, world);
         } catch (Exception e) {
             // Like vanilla, report a mob that cannot be constructed and give up on this chunk.
             e.printStackTrace();
@@ -424,6 +494,8 @@ public abstract class MixinSpawnerAnimals_PassControl {
     private void riftflux$snapshotLivePlayers(WorldServer world) {
         List<EntityPlayer> players = world.playerEntities;
         int count = players.size();
+        boolean chunksChanged = count != this.riftflux$liveCount;
+        boolean positionsChanged = chunksChanged;
         if (this.riftflux$liveChunkX.length < count) {
             int size = Math.max(count, this.riftflux$liveChunkX.length * 2);
             this.riftflux$liveChunkX = new int[size];
@@ -433,25 +505,46 @@ public abstract class MixinSpawnerAnimals_PassControl {
             int size = Math.max(count, this.riftflux$livePosX.length * 2);
             this.riftflux$livePosX = new double[size];
             this.riftflux$livePosZ = new double[size];
-            this.riftflux$gridNext = new int[size];
-        }
-        boolean grid = count > RIFTFLUX_PLAYER_GRID_THRESHOLD;
-        if (grid) {
-            this.riftflux$gridHead.clear();
         }
         for (int i = 0; i < count; i++) {
             EntityPlayer player = players.get(i);
+            positionsChanged |= this.riftflux$livePosX[i] != player.posX || this.riftflux$livePosZ[i] != player.posZ;
             this.riftflux$livePosX[i] = player.posX;
             this.riftflux$livePosZ[i] = player.posZ;
-            this.riftflux$liveChunkX[i] = MathHelper.floor_double(player.posX / 16.0D);
-            this.riftflux$liveChunkZ[i] = MathHelper.floor_double(player.posZ / 16.0D);
-            if (grid) {
-                long key = riftflux$chunkKey(this.riftflux$liveChunkX[i], this.riftflux$liveChunkZ[i]);
-                this.riftflux$gridNext[i] = this.riftflux$gridHead.get(key);
-                this.riftflux$gridHead.put(key, i);
-            }
+            int chunkX = MathHelper.floor_double(player.posX / 16.0D);
+            int chunkZ = MathHelper.floor_double(player.posZ / 16.0D);
+            chunksChanged |= chunkX != this.riftflux$liveChunkX[i] || chunkZ != this.riftflux$liveChunkZ[i];
+            this.riftflux$liveChunkX[i] = chunkX;
+            this.riftflux$liveChunkZ[i] = chunkZ;
         }
         this.riftflux$liveCount = count;
+        this.riftflux$spawnChunksDirty |= chunksChanged;
+        this.riftflux$gridDirty |= chunksChanged;
+        if (positionsChanged || this.riftflux$distanceCacheRange != ModConfig.mobSpawnMinPlayerDistance) {
+            this.riftflux$distanceCheckedChunks.clear();
+            this.riftflux$distanceBlockedChunks.clear();
+            this.riftflux$distanceCacheRange = ModConfig.mobSpawnMinPlayerDistance;
+        }
+    }
+
+    @Unique
+    private void riftflux$refreshPlayerGrid() {
+        if (!this.riftflux$gridDirty) {
+            return;
+        }
+        if (this.riftflux$gridHead == null) {
+            this.riftflux$gridHead = riftflux$newGridHead();
+        } else {
+            this.riftflux$gridHead.clear();
+        }
+        if (this.riftflux$gridNext == null || this.riftflux$gridNext.length < this.riftflux$liveCount) {
+            this.riftflux$gridNext = new int[this.riftflux$liveChunkX.length];
+        }
+        for (int i = 0; i < this.riftflux$liveCount; i++) {
+            long key = riftflux$chunkKey(this.riftflux$liveChunkX[i], this.riftflux$liveChunkZ[i]);
+            this.riftflux$gridNext[i] = this.riftflux$gridHead.put(key, i);
+        }
+        this.riftflux$gridDirty = false;
     }
 
     /**
@@ -471,6 +564,18 @@ public abstract class MixinSpawnerAnimals_PassControl {
         if (range <= 0.0D) {
             return false;
         }
+        if (!this.riftflux$distanceCheckedChunks.add(chunkX, chunkZ)) {
+            return this.riftflux$distanceBlockedChunks.contains(chunkX, chunkZ);
+        }
+        boolean blocked = this.riftflux$blockDistanceTooCloseToPlayer(chunkX, chunkZ, range);
+        if (blocked) {
+            this.riftflux$distanceBlockedChunks.add(chunkX, chunkZ);
+        }
+        return blocked;
+    }
+
+    @Unique
+    private boolean riftflux$blockDistanceTooCloseToPlayer(int chunkX, int chunkZ, double range) {
         double minX = chunkX * 16;
         double maxX = chunkX * 16 + 16;
         double minZ = chunkZ * 16;
@@ -484,6 +589,7 @@ public abstract class MixinSpawnerAnimals_PassControl {
             }
             return false;
         }
+        this.riftflux$refreshPlayerGrid();
         int fromX = MathHelper.floor_double((minX - range) / 16.0D);
         int toX = MathHelper.floor_double((maxX + range) / 16.0D);
         int fromZ = MathHelper.floor_double((minZ - range) / 16.0D);
@@ -527,24 +633,24 @@ public abstract class MixinSpawnerAnimals_PassControl {
         int[] xs = this.riftflux$playerChunkX[index];
         int[] zs = this.riftflux$playerChunkZ[index];
         int[] mobs = this.riftflux$playerMobs[index];
+        int[] caps = this.riftflux$anchorCap[index];
         for (int i = 0, n = this.riftflux$playerCount[index]; i < n; i++) {
             if (Math.abs(xs[i] - chunkX) <= RIFTFLUX_PLAYER_RANGE && Math.abs(zs[i] - chunkZ) <= RIFTFLUX_PLAYER_RANGE) {
-                mobs[i]++;
+                if (++mobs[i] == caps[i]) {
+                    this.riftflux$anchorsWithRoom[index]--;
+                }
             }
         }
     }
 
     @Unique
-    private boolean riftflux$chunkHasRoom(int index, int chunkX, int chunkZ) {
-        if (!this.riftflux$perPlayer) {
-            return this.riftflux$globalBudget[index] > 0;
-        }
+    private boolean riftflux$chunkHasRoomForPlayer(int index, int chunkX, int chunkZ) {
         int[] xs = this.riftflux$playerChunkX[index];
         int[] zs = this.riftflux$playerChunkZ[index];
         int[] mobs = this.riftflux$playerMobs[index];
-        int cap = this.riftflux$playerCap[index];
+        int[] caps = this.riftflux$anchorCap[index];
         for (int i = 0, n = this.riftflux$playerCount[index]; i < n; i++) {
-            if (mobs[i] < cap && Math.abs(xs[i] - chunkX) <= RIFTFLUX_PLAYER_RANGE
+            if (mobs[i] < caps[i] && Math.abs(xs[i] - chunkX) <= RIFTFLUX_PLAYER_RANGE
                     && Math.abs(zs[i] - chunkZ) <= RIFTFLUX_PLAYER_RANGE) {
                 return true;
             }
@@ -557,14 +663,7 @@ public abstract class MixinSpawnerAnimals_PassControl {
         if (!this.riftflux$perPlayer) {
             return this.riftflux$globalBudget[index] > 0;
         }
-        int[] mobs = this.riftflux$playerMobs[index];
-        int cap = this.riftflux$playerCap[index];
-        for (int i = 0, n = this.riftflux$playerCount[index]; i < n; i++) {
-            if (mobs[i] < cap) {
-                return true;
-            }
-        }
-        return false;
+        return this.riftflux$anchorsWithRoom[index] > 0;
     }
 
     @Unique
@@ -581,17 +680,12 @@ public abstract class MixinSpawnerAnimals_PassControl {
 
     @Unique
     private static int riftflux$passInterval(EnumCreatureType type) {
-        switch (type) {
-            case monster:
-                return ModConfig.mobSpawnIntervalMonster;
-            case creature:
-                return ModConfig.mobSpawnIntervalCreature;
-            case ambient:
-                return ModConfig.mobSpawnIntervalAmbient;
-            case waterCreature:
-                return ModConfig.mobSpawnIntervalWaterCreature;
-            default:
-                return 1;
-        }
+        // Identity checks, not a switch: an enum switch table is sized when first used and mod-added types
+        // (EnumHelper) fall past its end.
+        if (type == EnumCreatureType.monster) return ModConfig.mobSpawnIntervalMonster;
+        if (type == EnumCreatureType.creature) return ModConfig.mobSpawnIntervalCreature;
+        if (type == EnumCreatureType.ambient) return ModConfig.mobSpawnIntervalAmbient;
+        if (type == EnumCreatureType.waterCreature) return ModConfig.mobSpawnIntervalWaterCreature;
+        return 1;
     }
 }

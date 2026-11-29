@@ -12,6 +12,7 @@ public class RenderHotdog extends RenderCreepOwnable {
     public RenderHotdog() {
         super(new ModelHotdog(), 0.5F);
         setNameTagModelHeight(0.64F);
+        setMouth(((ModelHotdog) mainModel).headDog, 0.0F, 1.5F, -8.0F, 0.4F);
     }
 
     @Override

@@ -48,8 +48,12 @@ public abstract class MixinSkinPortRenderPlayer_Backfaces {
             if (com.voidsrift.riftflux.ModConfig.skinPortRenderArmBackfaces) {
                 SkinPortBackfaceRenderState.setCullEnabled(false);
             }
-            ModelRenderer leftArm = SkinPortBackfaceRenderState.getFirstPersonLeftArm();
-            if (leftArm == null) {
+            ModelRenderer arm = SkinPortBackfaceRenderState.getFirstPersonLeftArm();
+            boolean nativeLeftArm = arm != null;
+            if (arm == null) {
+                arm = SkinPortBackfaceRenderState.getFirstPersonRightArm();
+            }
+            if (arm == null) {
                 original.call(renderer, armPlayer);
                 return;
             }
@@ -60,7 +64,21 @@ public abstract class MixinSkinPortRenderPlayer_Backfaces {
             // third-person breathing rotations on top of Battlegear's punch.
             model.setRotationAngles(0.0F, 0.0F, 0.0F, 0.0F, 0.0F, 0.0625F, armPlayer);
             GL11.glColor3f(1.0F, 1.0F, 1.0F);
-            SkinPortFirstPersonLeftArm.get(model, leftArm).render(0.0625F);
+            if (nativeLeftArm) {
+                // The caller supplies the mirrored right-hand matrix followed
+                // by a model-space X reflection, so the real left mesh in the
+                // mirrored pose is the exact mirror image of the right hand.
+                SkinPortFirstPersonLeftArm.mirrorPose(model.bipedRightArm, arm);
+                // A right-arm mark alongside it requests the thaumometer's
+                // turned grip mesh, mirroring the turned right hand.
+                if (SkinPortBackfaceRenderState.getFirstPersonRightArm() != null) {
+                    SkinPortFirstPersonLeftArm.get(model, arm).render(0.0625F);
+                } else {
+                    arm.render(0.0625F);
+                }
+            } else {
+                SkinPortFirstPersonLeftArm.get(model, arm).render(0.0625F);
+            }
         } finally {
             SkinPortBackfaceRenderState.end();
         }

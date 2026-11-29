@@ -835,54 +835,54 @@ public final class AsgardShieldLogic {
     public static String getPerkName(int perkId) {
         switch (perkId) {
             case 1:
-                return "Arrow Catch";
+                return net.minecraft.util.StatCollector.translateToLocal("tooltip.riftflux.asgard_perk.arrow_catch");
             case 2:
-                return "Fire Resistant";
+                return net.minecraft.util.StatCollector.translateToLocal("tooltip.riftflux.asgard_perk.fire_resistant");
             case 3:
-                return "Explosive Resistant";
+                return net.minecraft.util.StatCollector.translateToLocal("tooltip.riftflux.asgard_perk.explosive_resistant");
             case 4:
-                return "Projectile Reflect";
+                return net.minecraft.util.StatCollector.translateToLocal("tooltip.riftflux.asgard_perk.projectile_reflect");
             case 5:
-                return "Fire Catch";
+                return net.minecraft.util.StatCollector.translateToLocal("tooltip.riftflux.asgard_perk.fire_catch");
             case 6:
-                return "Teleport Displace";
+                return net.minecraft.util.StatCollector.translateToLocal("tooltip.riftflux.asgard_perk.teleport_displace");
             case 7:
-                return "Fear";
+                return net.minecraft.util.StatCollector.translateToLocal("tooltip.riftflux.asgard_perk.fear");
             case 8:
-                return "Foulness";
+                return net.minecraft.util.StatCollector.translateToLocal("tooltip.riftflux.asgard_perk.foulness");
             case 9:
-                return "Soul Matrix";
+                return net.minecraft.util.StatCollector.translateToLocal("tooltip.riftflux.asgard_perk.soul_matrix");
             case 10:
-                return "Blood Matrix";
+                return net.minecraft.util.StatCollector.translateToLocal("tooltip.riftflux.asgard_perk.blood_matrix");
             default:
-                return "---";
+                return net.minecraft.util.StatCollector.translateToLocal("tooltip.riftflux.asgard_perk.none");
         }
     }
 
     public static String getPerkWeakness(int perkId) {
         switch (perkId) {
             case 1:
-                return "Fire Damage";
+                return net.minecraft.util.StatCollector.translateToLocal("tooltip.riftflux.asgard_perk.fire_damage");
             case 2:
-                return "Explosive Damage";
+                return net.minecraft.util.StatCollector.translateToLocal("tooltip.riftflux.asgard_perk.explosive_damage");
             case 3:
-                return "Water Damage";
+                return net.minecraft.util.StatCollector.translateToLocal("tooltip.riftflux.asgard_perk.water_damage");
             case 4:
-                return "Reflected Damage";
+                return net.minecraft.util.StatCollector.translateToLocal("tooltip.riftflux.asgard_perk.reflected_damage");
             case 5:
-                return "Fatigue";
+                return net.minecraft.util.StatCollector.translateToLocal("tooltip.riftflux.asgard_perk.fatigue");
             case 6:
-                return "Ender Damage";
+                return net.minecraft.util.StatCollector.translateToLocal("tooltip.riftflux.asgard_perk.ender_damage");
             case 7:
-                return "Brittle Bones";
+                return net.minecraft.util.StatCollector.translateToLocal("tooltip.riftflux.asgard_perk.brittle_bones");
             case 8:
-                return "Foulness";
+                return net.minecraft.util.StatCollector.translateToLocal("tooltip.riftflux.asgard_perk.foulness");
             case 9:
-                return "Soul Eater";
+                return net.minecraft.util.StatCollector.translateToLocal("tooltip.riftflux.asgard_perk.soul_eater");
             case 10:
-                return "Blood Drinker";
+                return net.minecraft.util.StatCollector.translateToLocal("tooltip.riftflux.asgard_perk.blood_drinker");
             default:
-                return "---";
+                return net.minecraft.util.StatCollector.translateToLocal("tooltip.riftflux.asgard_perk.none");
         }
     }
 

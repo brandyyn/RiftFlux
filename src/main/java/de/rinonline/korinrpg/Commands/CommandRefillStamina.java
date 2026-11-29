@@ -26,7 +26,7 @@ implements ICommand {
     }
 
     public String getCommandUsage(ICommandSender p_71518_1_) {
-        return "Restore Stamina of a Player";
+        return "commands.korinrpg.refillstamina.usage";
     }
 
     public List getCommandAliases() {

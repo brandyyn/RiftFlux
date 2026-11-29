@@ -5,7 +5,6 @@ import gravestone.block.enums.EnumGraves;
 import gravestone.block.enums.EnumMemorials;
 import gravestone.core.GSBlock;
 import java.util.ArrayList;
-import java.util.Iterator;
 import net.minecraft.init.Blocks;
 import net.minecraft.inventory.InventoryCrafting;
 import net.minecraft.item.Item;
@@ -99,9 +98,9 @@ public class GraveStoneMaterialRecipe extends ShapedOreRecipe {
                }
             } else if (target instanceof ArrayList) {
                boolean matched = false;
-               Iterator<ItemStack> iterator = ((ArrayList<ItemStack>)target).iterator();
-               while (iterator.hasNext() && !matched) {
-                  matched = OreDictionary.itemMatches(iterator.next(), slot, false);
+               ArrayList<ItemStack> alternatives = (ArrayList<ItemStack>)target;
+               for (int i = 0; i < alternatives.size() && !matched; ++i) {
+                  matched = OreDictionary.itemMatches(alternatives.get(i), slot, false);
                }
                if (!matched) {
                   return false;

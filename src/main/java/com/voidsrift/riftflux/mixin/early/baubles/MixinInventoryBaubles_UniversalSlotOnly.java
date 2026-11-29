@@ -1,6 +1,7 @@
 package com.voidsrift.riftflux.mixin.early.baubles;
 
 import baubles.common.container.InventoryBaubles;
+import com.voidsrift.riftflux.baubles.BaubleDuplicateRule;
 import com.voidsrift.riftflux.baubles.BaubleSlotCompatibility;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.player.EntityPlayer;
@@ -97,6 +98,10 @@ public abstract class MixinInventoryBaubles_UniversalSlotOnly {
     private void rf$allowConfiguredCompatibleType(int slot, ItemStack stack,
             CallbackInfoReturnable<Boolean> cir) {
         InventoryBaubles inventory = (InventoryBaubles) (Object) this;
+        if (BaubleDuplicateRule.isBlocked(inventory, slot, stack)) {
+            cir.setReturnValue(false);
+            return;
+        }
         EntityLivingBase player = inventory.player == null ? null : inventory.player.get();
         String slotType = baubles.api.expanded.BaubleExpandedSlots.getSlotType(slot);
         if (BaubleSlotCompatibility.isItemValidForSlot(stack, player, slotType)) {

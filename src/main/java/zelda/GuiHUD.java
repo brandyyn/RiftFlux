@@ -187,7 +187,7 @@ extends Gui {
                     boolean absorptionSlot = (float)absorbRemaining > 0.0f;
                     int heartColor = absorptionSlot
                             ? HeartColorData.NO_TINT
-                            : this.getStoredOrTierHeartColor(i);
+                            : this.getHeartFillColor(i);
                     this.drawHeartBackground(x, y, BACKGROUND, TOP, heartColor);
                     if (highlight) {
                         this.bind(hearts);
@@ -281,7 +281,7 @@ extends Gui {
             int x = left + i % 10 * 8;
             int rowInOverlay = i / 10 % rows;
             int y = top - rowInOverlay * 10 + jitter - (i == regen ? 2 : 0);
-            int heartColor = this.getStoredOrTierHeartColor(i);
+            int heartColor = this.getHeartFillColor(i);
             if (highlight) {
                 this.bind(hearts);
                 if (i * 2 + 1 < healthLast || i * 2 + 1 == healthLast) {
@@ -338,12 +338,13 @@ extends Gui {
         return this.getConfiguredTierHeartColor(overlayGroup * 10);
     }
 
-    private int getStoredOrTierHeartColor(int heartIndex) {
+    private int getHeartFillColor(int heartIndex) {
         int storedColor = this.getStoredHeartColor(heartIndex);
         if (storedColor != NO_STORED_HEART_COLOR) {
             return storedColor;
         }
-        return this.getConfiguredTierHeartColor(heartIndex);
+        // Tier colours identify overlapping borders, not ordinary heart fills.
+        return HeartColorData.NO_TINT;
     }
 
     private void drawHeartBackground(int x, int y, int u, int v, int color) {

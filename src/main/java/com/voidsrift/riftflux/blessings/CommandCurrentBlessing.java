@@ -13,7 +13,7 @@ public class CommandCurrentBlessing extends CommandBase {
 
     @Override
     public String getCommandUsage(ICommandSender sender) {
-        return "/currentBlessing";
+        return "commands.riftflux.current_blessing.usage";
     }
 
     @Override

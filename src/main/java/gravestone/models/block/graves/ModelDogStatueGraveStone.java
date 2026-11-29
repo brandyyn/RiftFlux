@@ -89,4 +89,25 @@ public class ModelDogStatueGraveStone extends ModelGraveStone {
       this.wolfTail.render(par7);
       GL11.glPopMatrix();
    }
+
+   @Override
+   public void emitAll(gravestone.renderer.GraveMeshEmitter e) {
+      this.setRotationAngles(0.0625F, 0.0625F, 0.0625F, 0.0625F);
+      float par7 = 0.0625F;
+      e.push();
+      e.translate(0.0F, 5.0F * par7, 2.0F * par7);
+      e.partWithRotation(this.wolfHeadMain, par7);
+      e.pop();
+      e.push();
+      e.scale(0.5F, 0.5F, 0.5F);
+      e.translate(0.0F, 24.0F * par7, 0.0F);
+      e.part(this.wolfBody, par7);
+      e.part(this.wolfLeg1, par7);
+      e.part(this.wolfLeg2, par7);
+      e.part(this.wolfLeg3, par7);
+      e.part(this.wolfLeg4, par7);
+      e.part(this.wolfMane, par7);
+      e.part(this.wolfTail, par7);
+      e.pop();
+   }
 }

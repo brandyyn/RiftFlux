@@ -25,7 +25,9 @@ import net.nmccoy.legendgear.legacy.LegendGear;
 import net.nmccoy.legendgear.legacy.entities.EntityBomb;
 
 public class BlockBombFlower extends BlockBush implements IShearable {
-    private static final Set<String> INTACT_HARVESTS = new HashSet<String>();
+    /** Positions harvested intact, per dimension (packed coordinates; entries are consumed on the drop). */
+    private static final it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap<com.gtnewhorizon.gtnhlib.datastructs.space.HashSet3D> INTACT_HARVESTS =
+            new it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap<com.gtnewhorizon.gtnhlib.datastructs.space.HashSet3D>();
     @SideOnly(Side.CLIENT)
     private IIcon bombFlowerIcon;
     @SideOnly(Side.CLIENT)
@@ -290,15 +292,21 @@ public class BlockBombFlower extends BlockBush implements IShearable {
     }
 
     private static void markIntactHarvest(World world, int x, int y, int z) {
-        INTACT_HARVESTS.add(intactHarvestKey(world, x, y, z));
+        int dimension = dimensionOf(world);
+        com.gtnewhorizon.gtnhlib.datastructs.space.HashSet3D set = INTACT_HARVESTS.get(dimension);
+        if (set == null) {
+            set = new com.gtnewhorizon.gtnhlib.datastructs.space.HashSet3D();
+            INTACT_HARVESTS.put(dimension, set);
+        }
+        set.add(x, y, z);
     }
 
     private static boolean consumeIntactHarvest(World world, int x, int y, int z) {
-        return INTACT_HARVESTS.remove(intactHarvestKey(world, x, y, z));
+        com.gtnewhorizon.gtnhlib.datastructs.space.HashSet3D set = INTACT_HARVESTS.get(dimensionOf(world));
+        return set != null && set.remove(x, y, z);
     }
 
-    private static String intactHarvestKey(World world, int x, int y, int z) {
-        int dimension = world == null || world.provider == null ? 0 : world.provider.dimensionId;
-        return dimension + ":" + x + ":" + y + ":" + z;
+    private static int dimensionOf(World world) {
+        return world == null || world.provider == null ? 0 : world.provider.dimensionId;
     }
 }

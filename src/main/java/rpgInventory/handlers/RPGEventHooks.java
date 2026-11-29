@@ -73,7 +73,6 @@ public class RPGEventHooks implements com.voidsrift.riftflux.util.PlayerTicks.Ti
     public static final int LEGS = 37;
     public static final int CHEST = 38;
     public static final int HELM = 39;
-    public static final Object2IntOpenHashMap<UUID> HealerTick = new Object2IntOpenHashMap<UUID>();
     public static final Object2IntOpenHashMap<UUID> DiamondTick = new Object2IntOpenHashMap<UUID>();
     public static final Object2ObjectOpenHashMap<UUID, ToolRepairTickState> ToolRepairTick =
             new Object2ObjectOpenHashMap<UUID, ToolRepairTickState>();
@@ -84,15 +83,18 @@ public class RPGEventHooks implements com.voidsrift.riftflux.util.PlayerTicks.Ti
     private static final UUID JEWEL_SPEED_UUID = UUID.fromString("8fc62950-ec78-4e22-8709-39d1c36ed7d1");
 
     static {
-        HealerTick.defaultReturnValue(0);
         DiamondTick.defaultReturnValue(0);
     }
 
+    /**
+     * Per-wearer tool-repair schedule. Each accessory slot holds the server tick of its next repair (0: no repair
+     * effect), so waiting wearers are skipped with one comparison instead of being counted down every tick.
+     */
     public static final class ToolRepairTickState {
         private final ItemStack[] accessories = new ItemStack[4];
-        private final int[] remainingTicks = new int[4];
+        private final int[] deadlines = new int[4];
 
-        boolean synchronize(PlayerRpgInventory inventory) {
+        boolean synchronize(PlayerRpgInventory inventory, int now) {
             boolean hasRepairEffect = false;
             for (int slot = 0; slot < accessories.length; slot++) {
                 ItemStack accessory = getRepairAccessory(inventory, slot);
@@ -103,11 +105,11 @@ public class RPGEventHooks implements com.voidsrift.riftflux.util.PlayerTicks.Ti
                 double amount = AccessoryRegistry.get(accessory, EffectType.TOOL_REPAIR);
                 if (amount > 0.0D) {
                     hasRepairEffect = true;
-                    if (changed || remainingTicks[slot] <= 0) {
-                        remainingTicks[slot] = AccessoryRegistry.getToolRepairIntervalTicks(accessory);
+                    if (changed || deadlines[slot] <= 0) {
+                        deadlines[slot] = now + AccessoryRegistry.getToolRepairIntervalTicks(accessory);
                     }
                 } else {
-                    remainingTicks[slot] = 0;
+                    deadlines[slot] = 0;
                 }
             }
             return hasRepairEffect;
@@ -117,12 +119,23 @@ public class RPGEventHooks implements com.voidsrift.riftflux.util.PlayerTicks.Ti
             return accessories[slot];
         }
 
-        int getRemainingTicks(int slot) {
-            return remainingTicks[slot];
+        int getDeadline(int slot) {
+            return deadlines[slot];
         }
 
-        void setRemainingTicks(int slot, int ticks) {
-            remainingTicks[slot] = ticks;
+        void setDeadline(int slot, int tick) {
+            deadlines[slot] = tick;
+        }
+
+        /** Earliest scheduled repair tick, or Integer.MAX_VALUE when no slot is scheduled. */
+        int nextDue() {
+            int next = Integer.MAX_VALUE;
+            for (int deadline : deadlines) {
+                if (deadline > 0 && deadline < next) {
+                    next = deadline;
+                }
+            }
+            return next;
         }
 
         private static ItemStack getRepairAccessory(PlayerRpgInventory inventory, int slot) {
@@ -138,7 +151,7 @@ public class RPGEventHooks implements com.voidsrift.riftflux.util.PlayerTicks.Ti
     public static void initializeNegativeEffects() {
         negativeEffects.clear();
         for (Potion potion : Potion.potionTypes) {
-            if (potion != null && potion.isBadEffect()) {
+            if (potion != null && ((com.voidsrift.riftflux.mixin.accessor.PotionEffectKindAccessor) potion).riftflux$isHarmful()) {
                 negativeEffects.add(potion.id);
             }
         }
@@ -334,9 +347,6 @@ public class RPGEventHooks implements com.voidsrift.riftflux.util.PlayerTicks.Ti
             if (!p.worldObj.isRemote) {
                 if (accessoryChanged) {
                     this.keepJewelMapsSynced(inv);
-                } else if ((p.ticksExisted & 19) == 0
-                        && sum(inv, EffectType.TOOL_REPAIR) > 0.0D) {
-                    this.syncToolRepairMap(inv, p);
                 }
                 this.updateWaterBreathing(inv, p);
                 this.updateNegateNegativeEffects(inv, p);
@@ -365,13 +375,15 @@ public class RPGEventHooks implements com.voidsrift.riftflux.util.PlayerTicks.Ti
     }
 
     private void syncToolRepairMap(PlayerRpgInventory inv, EntityPlayer player) {
+        if (!AccessoryRegistry.anyToolRepair()) {
+            return;
+        }
         UUID uuid = player.getUniqueID();
         if (uuid == null) {
             return;
         }
         synchronized (ToolRepairTick) {
-            if (sum(inv, EffectType.TOOL_REPAIR) <= 0.0D
-                    || ServerTickHandler.findDamagedTool(player) == null) {
+            if (sum(inv, EffectType.TOOL_REPAIR) <= 0.0D) {
                 ToolRepairTick.remove(uuid);
                 return;
             }
@@ -379,7 +391,7 @@ public class RPGEventHooks implements com.voidsrift.riftflux.util.PlayerTicks.Ti
             if (state == null) {
                 state = new ToolRepairTickState();
             }
-            if (state.synchronize(inv)) {
+            if (state.synchronize(inv, net.minecraft.server.MinecraftServer.getServer().getTickCounter())) {
                 ToolRepairTick.put(uuid, state);
             } else {
                 ToolRepairTick.remove(uuid);

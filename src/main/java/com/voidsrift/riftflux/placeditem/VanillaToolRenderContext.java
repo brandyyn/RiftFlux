@@ -1,55 +1,38 @@
 package com.voidsrift.riftflux.placeditem;
 
+/**
+ * Depth counters for "currently inside a placed-item or gravestone TESR". Both owners are
+ * TileEntitySpecialRenderers, which only run on the client render thread (never on Angelica's
+ * chunk-meshing workers), so plain static ints replace the previous boxed ThreadLocal lookups.
+ */
 public final class VanillaToolRenderContext {
-    private static final ThreadLocal<Integer> PLACED_ITEM_DEPTH = newDepth();
-    private static final ThreadLocal<Integer> GRAVESTONE_DEPTH = newDepth();
-
-    private static ThreadLocal<Integer> newDepth() {
-        return new ThreadLocal<Integer>() {
-            @Override
-            protected Integer initialValue() {
-                return 0;
-            }
-        };
-    }
+    private static int placedItemDepth;
+    private static int gravestoneDepth;
 
     private VanillaToolRenderContext() {
     }
 
     public static void enterPlacedItem() {
-        enter(PLACED_ITEM_DEPTH);
+        placedItemDepth++;
     }
 
     public static void exitPlacedItem() {
-        exit(PLACED_ITEM_DEPTH);
+        if (placedItemDepth > 0) placedItemDepth--;
     }
 
     public static void enterGravestone() {
-        enter(GRAVESTONE_DEPTH);
+        gravestoneDepth++;
     }
 
     public static void exitGravestone() {
-        exit(GRAVESTONE_DEPTH);
-    }
-
-    private static void enter(ThreadLocal<Integer> depth) {
-        depth.set(depth.get() + 1);
-    }
-
-    private static void exit(ThreadLocal<Integer> depth) {
-        int value = depth.get() - 1;
-        if (value <= 0) {
-            depth.remove();
-        } else {
-            depth.set(value);
-        }
+        if (gravestoneDepth > 0) gravestoneDepth--;
     }
 
     public static boolean isPlacedItem() {
-        return PLACED_ITEM_DEPTH.get() > 0;
+        return placedItemDepth > 0;
     }
 
     public static boolean isActive() {
-        return isPlacedItem() || GRAVESTONE_DEPTH.get() > 0;
+        return placedItemDepth > 0 || gravestoneDepth > 0;
     }
 }

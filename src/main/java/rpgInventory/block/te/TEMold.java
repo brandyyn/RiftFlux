@@ -71,40 +71,36 @@ public class TEMold extends TileEntity implements IInventory {
         if (recipe == null) {
             return false;
         }
-        ItemStack result = recipe.getOutput();
-        ItemStack output = stacks[4];
-        if (output == null) {
-            return true;
-        }
-        if (!output.isItemEqual(result) || !ItemStack.areItemStackTagsEqual(output, result)) {
-            return false;
-        }
-        return output.stackSize + result.stackSize <= Math.min(getInventoryStackLimit(), output.getMaxStackSize());
+        return recipe.canFitOutput(stacks[4], getInventoryStackLimit());
     }
 
     public void produceJewel() {
         MoldRecipes.Recipe recipe = currentRecipe();
-        if (recipe == null || !canSmelt()) {
+        if (recipe == null || !recipe.canFitOutput(stacks[4], getInventoryStackLimit())) {
             return;
         }
         ItemStack result = recipe.getOutput();
+        consumeSlot(3, recipe.getIngredientCount());
+        consumeSlot(1, recipe.getCatalystCount());
+        consumeSlot(2, recipe.getMoldCount());
         if (stacks[4] == null) {
             stacks[4] = result;
         } else {
             stacks[4].stackSize += result.stackSize;
         }
-        consumeSlot(3);
-        consumeSlot(1);
-        consumeSlot(2);
         markDirty();
     }
 
     private void consumeSlot(int slot) {
+        consumeSlot(slot, 1);
+    }
+
+    private void consumeSlot(int slot, int amount) {
         ItemStack stack = stacks[slot];
         if (stack == null) {
             return;
         }
-        --stack.stackSize;
+        stack.stackSize -= amount;
         if (stack.stackSize <= 0) {
             Item container = stack.getItem().getContainerItem();
             stacks[slot] = container == null ? null : new ItemStack(container);
@@ -161,6 +157,7 @@ public class TEMold extends TileEntity implements IInventory {
     @Override public int getSizeInventory() { return stacks.length; }
     @Override public ItemStack getStackInSlot(int slot) { return stacks[slot]; }
     @Override public ItemStack decrStackSize(int slot, int amount) {
+        if (amount <= 0) return null;
         ItemStack stack = stacks[slot];
         if (stack == null) return null;
         if (stack.stackSize <= amount) {
@@ -176,6 +173,7 @@ public class TEMold extends TileEntity implements IInventory {
     @Override public ItemStack getStackInSlotOnClosing(int slot) {
         ItemStack stack = stacks[slot];
         stacks[slot] = null;
+        if (stack != null) markDirty();
         return stack;
     }
     @Override public void setInventorySlotContents(int slot, ItemStack stack) {

@@ -78,8 +78,8 @@ public class ItemHighlandSpirit extends ItemArmor {
    }
 
    public void addInformation(ItemStack stack, EntityPlayer player, List list, boolean par4) {
-      list.add(EnumChatFormatting.DARK_AQUA + "Slain players can drop heads");
-      list.add(EnumChatFormatting.DARK_AQUA + "Get faster for each unique hotbar head");
+      list.add(net.minecraft.util.StatCollector.translateToLocalFormatted("text.riftflux.sslain_players_can_drop_heads", EnumChatFormatting.DARK_AQUA));
+      list.add(net.minecraft.util.StatCollector.translateToLocalFormatted("text.riftflux.sget_faster_for_each_unique_hotbar_head", EnumChatFormatting.DARK_AQUA));
    }
 
    private static final class HeadState {

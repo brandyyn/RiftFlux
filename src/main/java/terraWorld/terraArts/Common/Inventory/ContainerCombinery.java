@@ -30,6 +30,22 @@ extends Container {
         return this.inv;
     }
 
+    public boolean combine(EntityPlayer player) {
+        if (!player.isEntityAlive() || !canInteractWith(player) || inv.getStackInSlot(2) != null) return false;
+        terraWorld.terraArts.API.CombineryRecipe recipe = terraWorld.terraArts.API.TAApi.getRecipeByCP(
+                inv.getStackInSlot(0), inv.getStackInSlot(1));
+        if (recipe == null || recipe.recCost < 0
+                || (!player.capabilities.isCreativeMode && player.experienceLevel < recipe.recCost)) return false;
+        boolean ordered = recipe.matches(inv.getStackInSlot(0), inv.getStackInSlot(1));
+        // Pay the actual quantities before publishing the result, including reversed recipes.
+        inv.decrStackSize(0, recipe.recipeItems[ordered ? 0 : 1].stackSize);
+        inv.decrStackSize(1, recipe.recipeItems[ordered ? 1 : 0].stackSize);
+        if (!player.capabilities.isCreativeMode) player.addExperienceLevel(-recipe.recCost);
+        inv.setInventorySlotContents(2, recipe.result.copy());
+        inv.markDirty();
+        return true;
+    }
+
     public ContainerCombinery(InventoryPlayer par1InventoryPlayer, TileEntity par2) {
         int i;
         this.inv = (IInventory)par2;

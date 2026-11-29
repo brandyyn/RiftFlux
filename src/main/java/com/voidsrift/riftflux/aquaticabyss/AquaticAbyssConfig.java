@@ -28,6 +28,14 @@ public final class AquaticAbyssConfig {
     public static double serpentRideSpeed;
     public static CreepsLootList serpentTameItems;
     public static CreepsLootList serpentDrops;
+    public static boolean serpentTamedCanSuffocate;
+    public static boolean serpentGhostCanSuffocate;
+    /** Chance (0-1) that a naturally spawning serpent is a ghost. */
+    public static double serpentGhostChance;
+    /** Ghost colours (RGB) and their running weight totals, for a weighted pick. */
+    public static int[] serpentGhostColors = {0xB4E6FF};
+    public static int[] serpentGhostColorCumulativeWeights = {1};
+    public static int serpentGhostColorTotalWeight = 1;
 
     public static double seahorseHealth;
     public static float seahorseSize;
@@ -86,12 +94,22 @@ public final class AquaticAbyssConfig {
                 },
                 "What a killed serpent can drop. Every entry rolls its chance, then one of the successful entries is dropped, "
                         + "so a serpent drops at most one item. " + ITEM_LIST_FORMAT));
+        serpentTamedCanSuffocate = config.getBoolean("TamedCanSuffocate", SERPENT_CATEGORY, true,
+                "If true, a tamed serpent out of water runs out of air and drowns like a wild one.");
+        serpentGhostCanSuffocate = config.getBoolean("GhostCanSuffocate", SERPENT_CATEGORY, false,
+                "If true, ghost serpents (tamed or wild) run out of air out of water and drown. False: ghosts never drown.");
+        serpentGhostChance = config.getFloat("GhostChance", SERPENT_CATEGORY, 11.0F, 0.0F, 100.0F,
+                "Percent chance that a naturally spawning serpent is a ghost: translucent, in a colour from GhostColors.") / 100.0D;
+        parseGhostColors(config.getStringList("GhostColors", SERPENT_CATEGORY,
+                new String[]{"B4E6FF=33", "FF6B6B=11", "7CFF8A=11", "C58CFF=11", "FFD966=11", "FF8AD8=11", "5C9DFF=11"},
+                "Weighted ghost serpent colours. Format: colour=weight. Colours may be names, RRGGBB, or 0xRRGGBB; weights are "
+                        + "positive integers and need not total 100. The first entry (pale blue) is the classic ghost colour."));
 
         seahorseHealth = config.getFloat("Health", SEAHORSE_CATEGORY, 20.0F, 1.0F, 10000.0F, "Seahorse max health in half-hearts.");
         seahorseSize = config.getFloat("Size", SEAHORSE_CATEGORY, 0.49F, 0.1F, 10.0F,
                 "Seahorse size multiplier (model, hitbox, rider seat). 1 = Aquatic Abyss size.");
         seahorseSwimSpeed = config.getFloat("SwimSpeed", SEAHORSE_CATEGORY, 0.2F, 0.0F, 10.0F,
-                "Speed of a seahorse swimming on its own (wandering, schooling, fleeing). 1 = Aquatic Abyss speed.");
+                "Speed of a seahorse swimming on its own (wandering). 1 = Aquatic Abyss speed.");
         seahorseRideSpeed = config.getFloat("RideSpeed", SEAHORSE_CATEGORY, 0.2F, 0.0F, 10.0F,
                 "Speed of a ridden seahorse. 1 = Aquatic Abyss speed.");
 
@@ -102,6 +120,52 @@ public final class AquaticAbyssConfig {
     private static boolean mob(Configuration config, String displayName) {
         return config.getBoolean(displayName, MOBS_CATEGORY, true,
                 "Enables the " + displayName + ". Off: it never enters the world and its spawn egg is hidden. Requires restart.");
+    }
+
+    /** Same colour=weight rules as CelestialStarColorWeights; invalid entries are skipped. */
+    private static void parseGhostColors(String[] entries) {
+        it.unimi.dsi.fastutil.ints.IntArrayList colors = new it.unimi.dsi.fastutil.ints.IntArrayList();
+        it.unimi.dsi.fastutil.ints.IntArrayList cumulative = new it.unimi.dsi.fastutil.ints.IntArrayList();
+        int total = 0;
+        for (String raw : entries) {
+            int separator = raw == null ? -1 : raw.lastIndexOf('=');
+            if (separator <= 0 || separator >= raw.length() - 1) {
+                continue;
+            }
+            Integer color = com.voidsrift.riftflux.ModConfig.parseRgbColorOrNull(raw.substring(0, separator));
+            int weight;
+            try {
+                weight = Integer.parseInt(raw.substring(separator + 1).trim());
+            } catch (NumberFormatException e) {
+                continue;
+            }
+            if (color == null || weight <= 0 || total > Integer.MAX_VALUE - weight) {
+                continue;
+            }
+            total += weight;
+            colors.add(color);
+            cumulative.add(total);
+        }
+        if (total <= 0) {
+            serpentGhostColors = new int[]{0xB4E6FF};
+            serpentGhostColorCumulativeWeights = new int[]{1};
+            serpentGhostColorTotalWeight = 1;
+            return;
+        }
+        serpentGhostColors = colors.toIntArray();
+        serpentGhostColorCumulativeWeights = cumulative.toIntArray();
+        serpentGhostColorTotalWeight = total;
+    }
+
+    /** A weighted random ghost colour (RGB). */
+    public static int pickGhostColor(java.util.Random random) {
+        int roll = random.nextInt(serpentGhostColorTotalWeight);
+        for (int i = 0; i < serpentGhostColors.length; i++) {
+            if (roll < serpentGhostColorCumulativeWeights[i]) {
+                return serpentGhostColors[i];
+            }
+        }
+        return serpentGhostColors[serpentGhostColors.length - 1];
     }
 
     /** A list entry's chance as a fraction: values above 1 are percentages. */

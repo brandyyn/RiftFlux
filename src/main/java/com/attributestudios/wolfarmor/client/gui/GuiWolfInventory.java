@@ -3,7 +3,6 @@ package com.attributestudios.wolfarmor.client.gui;
 import com.attributestudios.wolfarmor.WolfArmorMod;
 import com.attributestudios.wolfarmor.common.inventory.ContainerWolfInventory;
 import com.attributestudios.wolfarmor.entity.passive.WolfArmorCarrier;
-import com.attributestudios.wolfarmor.item.ItemWolfArmor.WolfArmorMaterial;
 import com.voidsrift.riftflux.ModConfig;
 import com.voidsrift.riftflux.client.pets.ClientPetRoster;
 import com.voidsrift.riftflux.compat.hats.HatsPetGuiCompat;
@@ -21,6 +20,7 @@ import net.minecraft.client.renderer.Tessellator;
 import net.minecraft.client.resources.I18n;
 import net.minecraft.inventory.IInventory;
 import net.minecraft.entity.passive.EntityWolf;
+import net.minecraft.item.ItemStack;
 import net.minecraft.util.ResourceLocation;
 import org.lwjgl.opengl.GL11;
 
@@ -31,6 +31,8 @@ import javax.annotation.Nonnull;
  */
 @SideOnly(Side.CLIENT)
 public class GuiWolfInventory extends GuiContainer {
+    /** Mod presence is fixed after loading; resolved once instead of a map lookup per call. */
+    private static final boolean HATS_LOADED = com.voidsrift.riftflux.util.ModPresence.isLoaded("Hats");
     //region Fields
 
     private ResourceLocation TEXTURE_GUI_WOLF_INVENTORY = new ResourceLocation(WolfArmorMod.MOD_ID, "textures/gui/wolf.png");
@@ -87,7 +89,7 @@ public class GuiWolfInventory extends GuiContainer {
         // the same 3-pixel gap between their 8x8 bounds.
         this.hatButton = new WolfHatButton(7, this.guiLeft + this.xSize - 25, buttonY);
         this.nameColorButton = new WolfNameColorButton(6, this.guiLeft + this.xSize - 14, buttonY);
-        this.hatButton.visible = ModPresence.isLoaded("Hats");
+        this.hatButton.visible = HATS_LOADED;
         this.buttonList.add(this.nameColorButton);
         this.buttonList.add(this.hatButton);
     }
@@ -95,7 +97,7 @@ public class GuiWolfInventory extends GuiContainer {
     @Override
     protected void actionPerformed(net.minecraft.client.gui.GuiButton button) {
         if (button == this.hatButton) {
-            if (this.hatButton.enabled && ModPresence.isLoaded("Hats")) {
+            if (this.hatButton.enabled && HATS_LOADED) {
                 HatsPetGuiCompat.openForPet(
                         this.theWolf.getUniqueID(),
                         this.theWolf,
@@ -328,12 +330,7 @@ public class GuiWolfInventory extends GuiContainer {
                 int hearts = Math.max(1, Math.min(10, (int) Math.ceil(maxHealth / 2.0F)));
                 int halfHearts = (int) Math.ceil(this.theWolf.getHealth() / maxHealth * hearts * 2.0F);
 
-                int yPosition = 56;
-
-                if (!WolfArmorMod.getConfiguration().getIsWolfArmorDisplayEnabled()
-                        || ((WolfArmorCarrier) this.theWolf).wolfarmor$getArmor() == null) {
-                    yPosition += 5;
-                }
+                int yPosition = 61;
 
                 for (int heart = hearts - 1; heart >= 0; heart--) {
                     int xPosition = (this.xSize / 2) + heart * 8 - 4;
@@ -352,34 +349,13 @@ public class GuiWolfInventory extends GuiContainer {
 
             if (WolfArmorMod.getConfiguration().getIsWolfArmorDisplayEnabled()
                     && ((WolfArmorCarrier) this.theWolf).wolfarmor$getArmor() != null) {
-                int yPosition = 66;
+                int yPosition = 71;
 
-                if (!WolfArmorMod.getConfiguration().getIsWolfHealthDisplayEnabled()) {
-                    yPosition -= 5;
-                }
-
-                int armor = this.theWolf.getTotalArmorValue();
-                int maxArmor = WolfArmorMaterial.getMaxArmorValue();
-                int rowOffset = (int) Math.min((maxArmor + 0.5F) / 2, 30);
-
-                for (int columnOffset = 0; rowOffset > 0; columnOffset += 20) {
-                    int rowIterate = Math.min(rowOffset, 10);
-                    rowOffset -= rowIterate;
-
-                    for (int row = rowIterate - 1; row >= 0; row--) {
-                        int xPosition = (this.xSize / 2) + row * 8 - 4;
-
-                        this.drawTexturedModalRect(xPosition, yPosition, 16, 9, 9, 9);
-
-                        if (row * 2 + 1 + columnOffset < armor) {
-                            this.drawTexturedModalRect(xPosition, yPosition, 34, 9, 9, 9);
-                        }
-
-                        if (row * 2 + 1 + columnOffset == armor) {
-                            this.drawTexturedModalRect(xPosition, yPosition, 25, 9, 9, 9);
-                        }
-                    }
-                }
+                ItemStack armor = ((WolfArmorCarrier) this.theWolf).wolfarmor$getArmor();
+                int remaining = Math.max(0, armor.getMaxDamage() - armor.getItemDamage());
+                String durability = I18n.format("container.wolfarmor.armorDurability", remaining, armor.getMaxDamage());
+                this.fontRendererObj.drawString(durability, this.xSize - 8 - this.fontRendererObj.getStringWidth(durability),
+                        yPosition, 0x404040);
             }
         }
         GL11.glPopMatrix();
@@ -413,7 +389,7 @@ public class GuiWolfInventory extends GuiContainer {
 
         @Override
         public void drawButton(net.minecraft.client.Minecraft minecraft, int mouseX, int mouseY) {
-            if (!this.visible || !ModPresence.isLoaded("Hats")) {
+            if (!this.visible || !HATS_LOADED) {
                 return;
             }
             boolean hovered = this.enabled && isInside(mouseX, mouseY, this.xPosition, this.yPosition, 8, 8);

@@ -111,6 +111,20 @@ implements IExtendedEntityProperties {
         }
     }
 
+    /** Client side of SyncNewPlayerPropsMessage: the same fields loadNBTData restores, without NBT. */
+    public void applySync(double sprintime, double retime, boolean overcharged, double overchargetime,
+            double maxSprintingtime, double staminaRegen) {
+        this.sprintime = sprintime;
+        this.retime = retime;
+        this.isOvercharged = overcharged;
+        this.Overchargetime = overchargetime;
+        this.MaxSprintingtime = maxSprintingtime;
+        this.StaminaRegen = staminaRegen;
+        if (this.rendertime < 0.0f) {
+            this.rendertime = 0.0f;
+        }
+    }
+
     public void init(Entity entity, World world) {
         this.sprinttime(0);
         this.setOvercharged(false);
@@ -125,43 +139,15 @@ implements IExtendedEntityProperties {
                 if (this.log == 1) {
                     this.log = 2;
                 }
+                // Idle player: full bar, nothing pending, not sprinting. Nothing can change, so skip the stat
+                // rebuild (enchantment NBT, potions, config) and the sync check. Hover-gliding drains stamina
+                // without sprinting, so idle players only skip while nobody is gliding (one empty-set check).
+                if (!this.isOvercharged && this.sprintime == 0.0 && this.retime == 0.0
+                        && !this.player.isSprinting() && !this.isGliding()) {
+                    return;
+                }
                 if (!this.isOvercharged()) {
-                    this.MaxSprintingtime = ConfigurationMoD2.MaxSprintime;
-                    this.Overchargetime = ConfigurationMoD2.OverchargeSprintime;
-                    this.StaminaRegen = ConfigurationMoD2.rechargeSprintime;
-                    if (this.player.getEquipmentInSlot(1) != null && this.player.getEquipmentInSlot(1).isItemEnchanted()) {
-                        this.MaxSprintingtime += (double)EnchantmentHelper.getEnchantmentLevel((int)EnchRegistry.MaxStamina.effectId, (ItemStack)this.player.getEquipmentInSlot(1)) * ConfigurationMoD2.EnchantmentMaxStamina;
-                        this.Overchargetime -= (double)EnchantmentHelper.getEnchantmentLevel((int)EnchRegistry.Overloadreduction.effectId, (ItemStack)this.player.getEquipmentInSlot(1)) * ConfigurationMoD2.EnchantmentOverloadreduction;
-                        this.StaminaRegen += (double)EnchantmentHelper.getEnchantmentLevel((int)EnchRegistry.StaminaRegen.effectId, (ItemStack)this.player.getEquipmentInSlot(1)) * ConfigurationMoD2.EnchantmentStaminaRegen;
-                    }
-                    if (ConfigurationMoD2.EnablePotionEffects) {
-                        int u;
-                        String[] arrOfStr;
-                        String str = ConfigurationMoD2.PotionEffectregenerationspeedID;
-                        for (String a : arrOfStr = str.split(",")) {
-                            u = Integer.parseInt(a);
-                            if (!this.player.isPotionActive(u)) continue;
-                            this.StaminaRegen += this.StaminaRegen * ConfigurationMoD2.PotionEffectregenerationspeed;
-                        }
-                        str = ConfigurationMoD2.PotionEffectreduceregenID;
-                        for (String a : arrOfStr = str.split(",")) {
-                            u = Integer.parseInt(a);
-                            if (!this.player.isPotionActive(u)) continue;
-                            this.StaminaRegen -= this.StaminaRegen * ConfigurationMoD2.PotionEffectreduceregen;
-                        }
-                        str = ConfigurationMoD2.PotionEffectreducemaxtimeID;
-                        for (String a : arrOfStr = str.split(",")) {
-                            u = Integer.parseInt(a);
-                            if (!this.player.isPotionActive(u)) continue;
-                            this.MaxSprintingtime -= this.MaxSprintingtime * ConfigurationMoD2.PotionEffectreducemaxtime;
-                        }
-                        str = ConfigurationMoD2.PotionEffectexpandmaxtimeID;
-                        for (String a : arrOfStr = str.split(",")) {
-                            u = Integer.parseInt(a);
-                            if (!this.player.isPotionActive(u)) continue;
-                            this.MaxSprintingtime += this.MaxSprintingtime * ConfigurationMoD2.PotionEffectexpandmaxtime;
-                        }
-                    }
+                    this.rebuildStats();
                     boolean gliding = false;
                     boolean hovering = false;
                     String gliderName = this.player.getDisplayName();
@@ -214,7 +200,7 @@ implements IExtendedEntityProperties {
                         this.recharge();
                     }
                 }
-                SuperPacketDispatcher.sendTo(new SyncNewPlayerPropsMessage(this.player), (EntityPlayerMP)this.player);
+                this.syncIfChanged();
             } else {
                 if (this.isOvercharged() || this.retime > 0.0D) {
                     KeyBinding.setKeyBindState((int)Minecraft.getMinecraft().gameSettings.keyBindSprint.getKeyCode(), (boolean)false);
@@ -243,6 +229,80 @@ implements IExtendedEntityProperties {
         }
     }
 
+    /** Rebuilds max stamina, recovery time and regen from config, chest enchantments and potions. */
+    private void rebuildStats() {
+        this.MaxSprintingtime = ConfigurationMoD2.MaxSprintime;
+        this.Overchargetime = ConfigurationMoD2.OverchargeSprintime;
+        this.StaminaRegen = ConfigurationMoD2.rechargeSprintime;
+        if (this.player.getEquipmentInSlot(1) != null && this.player.getEquipmentInSlot(1).isItemEnchanted()) {
+            this.MaxSprintingtime += (double)EnchantmentHelper.getEnchantmentLevel((int)EnchRegistry.MaxStamina.effectId, (ItemStack)this.player.getEquipmentInSlot(1)) * ConfigurationMoD2.EnchantmentMaxStamina;
+            this.Overchargetime -= (double)EnchantmentHelper.getEnchantmentLevel((int)EnchRegistry.Overloadreduction.effectId, (ItemStack)this.player.getEquipmentInSlot(1)) * ConfigurationMoD2.EnchantmentOverloadreduction;
+            this.StaminaRegen += (double)EnchantmentHelper.getEnchantmentLevel((int)EnchRegistry.StaminaRegen.effectId, (ItemStack)this.player.getEquipmentInSlot(1)) * ConfigurationMoD2.EnchantmentStaminaRegen;
+        }
+        if (ConfigurationMoD2.EnablePotionEffects) {
+            // ID lists are parsed once at config load (ConfigurationMoD2), not split every update.
+            for (int id : ConfigurationMoD2.regenSpeedPotionIds) {
+                if (!this.player.isPotionActive(id)) continue;
+                this.StaminaRegen += this.StaminaRegen * ConfigurationMoD2.PotionEffectregenerationspeed;
+            }
+            for (int id : ConfigurationMoD2.reduceRegenPotionIds) {
+                if (!this.player.isPotionActive(id)) continue;
+                this.StaminaRegen -= this.StaminaRegen * ConfigurationMoD2.PotionEffectreduceregen;
+            }
+            for (int id : ConfigurationMoD2.reduceMaxTimePotionIds) {
+                if (!this.player.isPotionActive(id)) continue;
+                this.MaxSprintingtime -= this.MaxSprintingtime * ConfigurationMoD2.PotionEffectreducemaxtime;
+            }
+            for (int id : ConfigurationMoD2.expandMaxTimePotionIds) {
+                if (!this.player.isPotionActive(id)) continue;
+                this.MaxSprintingtime += this.MaxSprintingtime * ConfigurationMoD2.PotionEffectexpandmaxtime;
+            }
+        }
+    }
+
+    /**
+     * Server tick of the last teleport drain. One teleport can pass several hooks in the same tick (an ender
+     * pearl's event and its relocation, a dimension change and its position set); only the first one drains.
+     */
+    private int teleportDrainTick = Integer.MIN_VALUE;
+
+    /** Claims this server tick's teleport drain; false when an earlier hook already handled this teleport. */
+    public boolean claimTeleportDrain(int serverTick) {
+        if (this.teleportDrainTick == serverTick) {
+            return false;
+        }
+        this.teleportDrainTick = serverTick;
+        return true;
+    }
+
+    /**
+     * Server: drains {@code fraction} of the full bar. Reaching empty starts the normal recovery lockout, and a
+     * full drain while already recovering restarts it. Idle players skip the stat rebuild in onUpdate, so the
+     * bar size is rebuilt here first (recovery keeps the size it had when the lockout started, as onUpdate does).
+     */
+    public void drainStaminaFraction(double fraction) {
+        if (fraction <= 0.0 || this.player.capabilities.isCreativeMode) {
+            return;
+        }
+        de.rinonline.korinrpg.Helper.StaminaTracker.activate(this.player);
+        if (!this.isOvercharged) {
+            this.rebuildStats();
+        }
+        double max = this.MaxSprintingtime;
+        if (max <= 0.0) {
+            return;
+        }
+        this.sprintime = Math.min(max, this.sprintime + max * fraction);
+        if (this.sprintime >= max) {
+            this.player.setSprinting(false);
+            this.retime = this.Overchargetime;
+            this.isOvercharged = true;
+        }
+        if (this.player instanceof EntityPlayerMP) {
+            this.syncIfChanged();
+        }
+    }
+
     public boolean isOvercharged() {
         return this.isOvercharged;
     }
@@ -256,7 +316,43 @@ implements IExtendedEntityProperties {
         if (this.retime < 0.0) {
             this.retime = 0.0;
         }
-        SuperPacketDispatcher.sendTo(new SyncNewPlayerPropsMessage(this.player), (EntityPlayerMP)this.player);
+        this.syncIfChanged();
+    }
+
+    // Last values sent to the client. The sync packet is a GZIP-compressed NBT compound; it went out every
+    // 2 ticks for every player (twice when recharging) even when nothing changed.
+    private boolean synced;
+    private double syncedSprintime;
+    private double syncedRetime;
+    private boolean syncedOvercharged;
+    private double syncedOverchargetime;
+    private double syncedMaxSprintingtime;
+    private double syncedStaminaRegen;
+
+    /** The client copy was reset (world or dimension join): the next update sends the full state again. */
+    public void forceResync() {
+        this.synced = false;
+    }
+
+    /** Sends the stamina state only when a value the client shows has changed since the last send. */
+    private void syncIfChanged() {
+        if (this.synced
+                && this.sprintime == this.syncedSprintime
+                && this.retime == this.syncedRetime
+                && this.isOvercharged == this.syncedOvercharged
+                && this.Overchargetime == this.syncedOverchargetime
+                && this.MaxSprintingtime == this.syncedMaxSprintingtime
+                && this.StaminaRegen == this.syncedStaminaRegen) {
+            return;
+        }
+        this.synced = true;
+        this.syncedSprintime = this.sprintime;
+        this.syncedRetime = this.retime;
+        this.syncedOvercharged = this.isOvercharged;
+        this.syncedOverchargetime = this.Overchargetime;
+        this.syncedMaxSprintingtime = this.MaxSprintingtime;
+        this.syncedStaminaRegen = this.StaminaRegen;
+        SuperPacketDispatcher.sendTo(new SyncNewPlayerPropsMessage(this.player), (EntityPlayerMP) this.player);
     }
 
     private boolean updateTimer() {
@@ -292,6 +388,17 @@ implements IExtendedEntityProperties {
         return this.rendertime;
     }
 
+    /** Global empty check first, then this player's own glide state. */
+    private boolean isGliding() {
+        return GliderState.anyGliding() && GliderState.isPlayerGliding(this.player.getDisplayName());
+    }
+
+    /** Server: nothing pending and not sprinting, so stamina cannot change until the next transition. */
+    public boolean isIdle() {
+        return !this.isOvercharged && this.sprintime == 0.0 && this.retime == 0.0
+                && !this.player.isSprinting() && !this.isGliding();
+    }
+
     public void onAttack() {
         if (this.player.isSprinting()) {
             this.log = 1;
@@ -303,6 +410,7 @@ implements IExtendedEntityProperties {
     }
 
     public void subtracttamina(int amount) {
+        de.rinonline.korinrpg.Helper.StaminaTracker.activate(this.player);
         this.sprintime += (double)(amount / 10);
         if (this.sprintime >= this.MaxSprintingtime) {
             this.sprintime = this.MaxSprintingtime;
@@ -319,6 +427,7 @@ implements IExtendedEntityProperties {
      * precision for percentage-based ability costs.
      */
     public boolean tryConsumeStamina(double amount) {
+        de.rinonline.korinrpg.Helper.StaminaTracker.activate(this.player);
         if (amount <= 0.0) {
             return true;
         }
@@ -339,6 +448,7 @@ implements IExtendedEntityProperties {
     }
 
     public void restoreStamina(double amount) {
+        de.rinonline.korinrpg.Helper.StaminaTracker.activate(this.player);
         if (amount <= 0.0) {
             return;
         }
@@ -355,6 +465,7 @@ implements IExtendedEntityProperties {
     }
 
     public void refillStamina() {
+        de.rinonline.korinrpg.Helper.StaminaTracker.activate(this.player);
         this.sprintime = 0.0;
         this.retime = 0.0;
         this.Overchargetime = 0.0;

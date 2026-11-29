@@ -506,18 +506,38 @@ public class EntityCreepBaseOwnable extends EntityCreepBase implements IEntityOw
         }
     }
 
+    /**
+     * A creep never targets its owner. Checked where a target is set rather than every tick; {@link #isOwnerEntity}
+     * compares UUIDs, so no player lookup is needed.
+     */
     @Override
-    public void onUpdate() {
-        EntityLivingBase target = getAttackTarget();
-        if (target != null && target == getOwnerPlayer()) {
-            setAttackTarget(null);
-        }
-        super.onUpdate();
+    public void setAttackTarget(EntityLivingBase target) {
+        super.setAttackTarget(isOwnerEntity(target) ? null : target);
+    }
+
+    private boolean isOwnerEntity(EntityLivingBase entity) {
+        return entity instanceof EntityPlayer && ownerUuid != null && ownerUuid.equals(entity.getUniqueID());
     }
 
     // ------------------------------------------------------------------------------------------------
     // Owner
     // ------------------------------------------------------------------------------------------------
+
+    /** Client render cache for {@link #getLevelLabel}: rebuilt only when the name or level changes. */
+    private String levelLabelName;
+    private int levelLabelLevel = -1;
+    private String levelLabel;
+
+    /** Nametag text with the pet level appended; cached so a shown nametag does not build a string every frame. */
+    public String getLevelLabel(String name) {
+        int level = getLevel();
+        if (level != levelLabelLevel || !name.equals(levelLabelName)) {
+            levelLabelName = name;
+            levelLabelLevel = level;
+            levelLabel = name + " \u00a77(" + level + ")";
+        }
+        return levelLabel;
+    }
 
     protected void clearOwner() {
         setOwnerString("");
@@ -570,6 +590,10 @@ public class EntityCreepBaseOwnable extends EntityCreepBase implements IEntityOw
     private void setOwnerString(String value) {
         owner = value == null ? "" : value;
         ownerUuid = owner.isEmpty() ? null : UUID.fromString(owner);
+        // Tamed by the player it was fighting: drop that target (setAttackTarget rejects the owner from now on).
+        if (isOwnerEntity(getAttackTarget())) {
+            super.setAttackTarget(null);
+        }
     }
 
     @Override

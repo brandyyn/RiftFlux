@@ -96,8 +96,17 @@ implements IDisruptable {
 
     @Override
     public String getUnlocalizedName(ItemStack stack) {
-        return super.getUnlocalizedName(stack) + '.' + ItemTurtleDoll.getType(stack).toString().toLowerCase();
+        EnumTurtleType type = ItemTurtleDoll.getType(stack);
+        String name = unlocalizedNames[type.ordinal()];
+        if (name == null) {
+            name = super.getUnlocalizedName(stack) + '.' + type.toString().toLowerCase();
+            unlocalizedNames[type.ordinal()] = name;
+        }
+        return name;
     }
+
+    /** Unlocalized names per type, built once: the name is asked for every frame a doll is drawn or hovered. */
+    private final String[] unlocalizedNames = new String[EnumTurtleType.values().length];
 
     @Override
     public int getColorFromItemStack(ItemStack stack, int pass) {

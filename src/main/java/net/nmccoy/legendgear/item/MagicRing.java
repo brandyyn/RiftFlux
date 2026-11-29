@@ -91,10 +91,6 @@ implements IBauble {
     private static int WOOD = 4;
     private static final UUID ringSpeedBoostModifierUUID = UUID.fromString("9e93209c-4f07-4e26-a150-659bfc44feb1");
     private static final AttributeModifier ringSpeedBoostModifier = new AttributeModifier(ringSpeedBoostModifierUUID, "Sprinting ring speed boost", 0.5, 1).setSaved(false);
-    private static final String DASH_AIR_JUMPS_KEY = "riftfluxDashAirJumps";
-    private static final String DASH_WAS_JUMPING_KEY = "riftfluxDashWasJumping";
-    private static final String DASH_WAS_GROUNDED_KEY = "riftfluxDashWasGrounded";
-    private static final String DASH_PREV_MOTION_Y_KEY = "riftfluxDashPrevMotionY";
 
     public MagicRing() {
         this.setUnlocalizedName("magicRing");
@@ -152,18 +148,26 @@ implements IBauble {
             RingType type = RingType.values()[itemstack.getItemDamage()];
             if (type == RingType.SPEED_RING) {
                 IAttributeInstance iattributeinstance = player.getEntityAttribute(SharedMonsterAttributes.movementSpeed);
-                if (iattributeinstance.getModifier(ringSpeedBoostModifierUUID) != null) {
-                    iattributeinstance.removeModifier(ringSpeedBoostModifier);
-                }
+                DashRingStateHolder dashState = (DashRingStateHolder) player;
                 boolean physicallyGrounded = player.onGround || player.isOnLadder() || player.isInWater();
-                boolean wasGrounded = player.getEntityData().getBoolean(DASH_WAS_GROUNDED_KEY);
-                double prevMotionY = player.getEntityData().getDouble(DASH_PREV_MOTION_Y_KEY);
+                boolean wasGrounded = dashState.riftflux$dashWasGrounded();
+                double prevMotionY = dashState.riftflux$dashPrevMotionY();
                 boolean useOriginalDashBehavior = LegendGear2.CONFIG_DASH_RING_USE_ORIGINAL_BEHAVIOR;
                 if (physicallyGrounded) {
                     MagicRing.setDashAirJumps(player, 0);
                 }
-                if (player.isSprinting() && PlayerStarstatsExtension.availableMana(player) > 0.0f) {
-                    iattributeinstance.applyModifier(ringSpeedBoostModifier);
+                boolean boosted = player.isSprinting() && PlayerStarstatsExtension.availableMana(player) > 0.0f;
+                // Touch the modifier only when the boost state flips: removing and re-adding it every
+                // tick forced an attribute recalculation per tick while sprinting.
+                boolean hasBoost = iattributeinstance.getModifier(ringSpeedBoostModifierUUID) != null;
+                if (boosted != hasBoost) {
+                    if (boosted) {
+                        iattributeinstance.applyModifier(ringSpeedBoostModifier);
+                    } else {
+                        iattributeinstance.removeModifier(ringSpeedBoostModifier);
+                    }
+                }
+                if (boosted) {
                     MagicRing.spendRingMana(player, SPRINT_RING_COST);
                     if (!player.worldObj.isRemote
                             && !physicallyGrounded
@@ -176,8 +180,8 @@ implements IBauble {
                 if (useOriginalDashBehavior) {
                     MagicRing.setDashAirJumps(player, 0);
                 }
-                player.getEntityData().setBoolean(DASH_WAS_GROUNDED_KEY, physicallyGrounded);
-                player.getEntityData().setDouble(DASH_PREV_MOTION_Y_KEY, player.motionY);
+                dashState.riftflux$setDashWasGrounded(physicallyGrounded);
+                dashState.riftflux$setDashPrevMotionY(player.motionY);
             }
             if (type == RingType.SOFT_FALL_RING && player.fallDistance > 3.0f && PlayerStarstatsExtension.get(player).getMana() < 20.0f) {
                 float excess = player.fallDistance - 3.0f;
@@ -355,19 +359,11 @@ implements IBauble {
     }
 
     public static int getDashAirJumps(EntityPlayer player) {
-        return player.getEntityData().getInteger(DASH_AIR_JUMPS_KEY);
+        return ((DashRingStateHolder) player).riftflux$dashAirJumps();
     }
 
     public static void setDashAirJumps(EntityPlayer player, int jumps) {
-        player.getEntityData().setInteger(DASH_AIR_JUMPS_KEY, Math.max(0, jumps));
-    }
-
-    public static boolean wasDashJumpPressed(EntityPlayer player) {
-        return player.getEntityData().getBoolean(DASH_WAS_JUMPING_KEY);
-    }
-
-    public static void setDashJumpPressed(EntityPlayer player, boolean jumping) {
-        player.getEntityData().setBoolean(DASH_WAS_JUMPING_KEY, jumping);
+        ((DashRingStateHolder) player).riftflux$setDashAirJumps(Math.max(0, jumps));
     }
 
     public static void performDashJump(EntityPlayer player) {

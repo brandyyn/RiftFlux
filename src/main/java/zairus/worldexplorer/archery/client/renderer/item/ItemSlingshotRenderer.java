@@ -102,6 +102,8 @@ public class ItemSlingshotRenderer implements IItemRenderer {
     }
 
     private static boolean isNeiRenderCall() {
+        // HUD/GUI previews only draw outside the world pass; skip the per-draw stack capture inside it.
+        if (com.voidsrift.riftflux.client.WorldRenderPass.isActive()) return false;
         StackTraceElement[] stackTrace = Thread.currentThread().getStackTrace();
         for (int i = 0; i < stackTrace.length; i++) {
             String className = stackTrace[i].getClassName();

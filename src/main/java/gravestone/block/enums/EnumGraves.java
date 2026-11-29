@@ -90,6 +90,7 @@ public enum EnumGraves implements IBlockEnum {
    MOSSY_HORSE_STATUE("block.gravestone.horse_statue", Resources.GRAVE_MOSSY_HORSE_STATUE),
    SWORD("block.gravestone.sword", (ResourceLocation)null);
 
+   private static final EnumGraves[] BY_ID = values();
    private String name;
    private ResourceLocation texture;
 
@@ -107,6 +108,28 @@ public enum EnumGraves implements IBlockEnum {
    }
 
    public static EnumGraves getByID(int id) {
-      return id < values().length ? values()[id] : STONE_VERTICAL_PLATE;
+      return id < BY_ID.length ? BY_ID[id] : STONE_VERTICAL_PLATE;
+   }
+
+   /** Horse graves have no undead-horse spawn implementation. */
+   public boolean canSpawnMobs() {
+      switch (this) {
+      case STONE_HORSE_STATUE:
+      case WOODEN_HORSE_STATUE:
+      case SANDSTONE_HORSE_STATUE:
+      case IRON_HORSE_STATUE:
+      case GOLDEN_HORSE_STATUE:
+      case DIAMOND_HORSE_STATUE:
+      case EMERALD_HORSE_STATUE:
+      case LAPIS_HORSE_STATUE:
+      case REDSTONE_HORSE_STATUE:
+      case OBSIDIAN_HORSE_STATUE:
+      case QUARTZ_HORSE_STATUE:
+      case ICE_HORSE_STATUE:
+      case MOSSY_HORSE_STATUE:
+         return false;
+      default:
+         return true;
+      }
    }
 }

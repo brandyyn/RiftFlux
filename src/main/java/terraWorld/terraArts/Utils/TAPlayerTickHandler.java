@@ -7,26 +7,22 @@ import net.minecraft.block.Block;
 import net.minecraft.block.BlockIce;
 import net.minecraft.block.material.Material;
 import net.minecraft.entity.player.EntityPlayer;
-import net.minecraft.item.ItemStack;
 import net.minecraft.util.MathHelper;
-import net.minecraft.nbt.NBTTagCompound;
-import terraWorld.terraArts.API.IArtifact;
 import terraWorld.terraArts.Common.Inventory.AccessoryLoadout;
 import terraWorld.terraArts.Common.Inventory.InventoryArtifacts;
+import terraWorld.terraArts.Common.Inventory.TAPlayerState;
 
 public final class TAPlayerTickHandler {
-    private static final String WATER_WALK_REMAINING = "WaterWalkRemainingTicks";
-    private static final String WATER_WALK_LAST_TICK = "WaterWalkLastTick";
-    private static final String WATER_WALK_LAST_ALLOWED = "WaterWalkLastAllowed";
-    private static final String LAVA_WALK_REMAINING = "LavaWalkRemainingTicks";
-    private static final String LAVA_WALK_LAST_TICK = "LavaWalkLastTick";
-    private static final String LAVA_WALK_LAST_ALLOWED = "LavaWalkLastAllowed";
-
     @SubscribeEvent
     public void onPlayerTick(TickEvent.PlayerTickEvent event) {
         EntityPlayer player = event.player;
+        // Client work for the local player runs in TAClientTickHandler.  This
+        // event also fires for every remote player in the client world, and
+        // the client keeps a single cached loadout, so handling them here
+        // rebuilt and cleared the local player's loadout in multiplayer.
+        if (player.worldObj.isRemote) return;
         if (event.phase == TickEvent.Phase.START) {
-            if (!player.worldObj.isRemote) TAUtils.drainServerActions();
+            TAUtils.drainServerActions();
             InventoryArtifacts inventory = TAUtils.getInventory(player);
             updateFluidWalkingTimers(player, inventory);
             // Evaluate the latch before EntityLivingBase updates PotionEffects
@@ -34,81 +30,82 @@ public final class TAPlayerTickHandler {
             TAUtils.updateAnkhProtection(player, inventory);
             return;
         }
-        if (event.phase != TickEvent.Phase.END || player.worldObj.isRemote) return;
+        if (event.phase != TickEvent.Phase.END) return;
         InventoryArtifacts inventory = TAUtils.getInventory(player);
+        AccessoryLoadout loadout = inventory.getLoadout();
+        // Empty loadout: every effect was removed when it became empty.
+        if (loadout.artifactCount() == 0) return;
         TAUtils.drainAnkhProtectionMana(player, inventory);
-        TAUtils.updateInnateEffects(player, inventory.getLoadout());
+        TAUtils.updateInnateEffects(player, inventory);
 
-        if (player.onGround || player.isInWater() || player.isOnLadder()) TAUtils.resetGroundState(player);
-        if (inventory.getLoadout().has(AccessoryLoadout.HERMES_SPEED)) TAUtils.updateHermesSpeed(player);
-        updateCleanse(player, inventory);
-        updateBreathing(player, inventory);
-        updateSwimming(player, inventory);
-        updateLavaCharm(player, inventory);
-        updateIceSkates(player, inventory);
-
-        AccessoryLoadout loadout = inventory.getLoadout();
-        for (int i = 0; i < loadout.artifactCount(); i++) {
-            ItemStack stack = loadout.artifactAt(i);
-            ((IArtifact) stack.getItem()).onArtUpdate(stack, player);
-        }
-    }
-
-    private static void updateCleanse(EntityPlayer player, InventoryArtifacts inventory) {
-        AccessoryLoadout loadout = inventory.getLoadout();
-        // Ankh protection is handled by TAUtils before the potion tick.  It
-        // deliberately leaves negative effects present so their durations
-        // continue to count down and synchronise normally.
+        if (player.onGround || player.isInWater() || player.isOnLadder()) TAUtils.resetGroundState(player, inventory);
+        // Server-side flight keeps fall distance and flight time in step with
+        // the client between its hold/release packets.
+        if (inventory.state().flightHeld) TAUtils.applyHeldFlight(player);
+        if (loadout.has(AccessoryLoadout.HERMES_SPEED)) TAUtils.updateHermesSpeed(player, inventory);
+        // Ankh protection is handled before the potion tick.  It deliberately
+        // leaves negative effects present so their durations continue to
+        // count down and synchronise normally.
         if (loadout.has(AccessoryLoadout.FIRE_CLEANSE) && player.isBurning()) player.extinguish();
+        updateBreathing(player, inventory);
+        updateLavaCharm(player, inventory);
+        // Swimming and ice-skate motion are applied by the client tick; player
+        // movement is client-authoritative and server motion is only echoed
+        // back through velocity packets.
+
+        // Band of Regeneration is the only accessory with periodic work, so it
+        // is a loadout bit instead of a virtual call on every artifact each tick.
+        // ticksExisted staggers players; 120 ticks is the original heal rate.
+        if (loadout.has(AccessoryLoadout.REGEN) && player.ticksExisted % 120 == 0
+                && player.getHealth() < player.getMaxHealth()) {
+            player.heal(1.0F);
+        }
     }
 
-    public static boolean canWalkOnFluid(EntityPlayer player, Material material) {
-        if (player.isSneaking()) return false;
+    /** Cheap gate for the collision hook: a walker for this fluid is equipped and walking is enabled. */
+    public static boolean hasFluidWalker(EntityPlayer player, Material material) {
+        if (player.isSneaking() || !TAUtils.hasTrackedInventory(player)) return false;
         AccessoryLoadout loadout = TAUtils.getInventory(player).getLoadout();
-        if (material == Material.water && loadout.has(AccessoryLoadout.WATER_WALK)) {
-            return consumeFluidWalkingTime(player, WATER_WALK_REMAINING, WATER_WALK_LAST_TICK,
-                    WATER_WALK_LAST_ALLOWED, ModConfig.terraArtsWaterWalkingDurationSeconds);
+        if (material == Material.water) {
+            return loadout.has(AccessoryLoadout.WATER_WALK) && ModConfig.terraArtsWaterWalkingDurationSeconds > 0;
         }
-        if (material == Material.lava && loadout.has(AccessoryLoadout.LAVA_WALK)) {
-            return consumeFluidWalkingTime(player, LAVA_WALK_REMAINING, LAVA_WALK_LAST_TICK,
-                    LAVA_WALK_LAST_ALLOWED, ModConfig.terraArtsLavaWadersDurationSeconds);
-        }
-        return false;
+        return material == Material.lava && loadout.has(AccessoryLoadout.LAVA_WALK)
+                && ModConfig.terraArtsLavaWadersDurationSeconds > 0;
     }
 
-    private static boolean consumeFluidWalkingTime(EntityPlayer player, String remainingKey, String lastTickKey,
-                                                    String lastAllowedKey, int durationSeconds) {
-        int durationTicks = durationSeconds * 20;
-        if (durationTicks <= 0) return false;
-
-        NBTTagCompound state = TAUtils.runtimeState(player);
-        if (!state.hasKey(remainingKey)) state.setInteger(remainingKey, durationTicks);
-        int remaining = Math.min(state.getInteger(remainingKey), durationTicks);
-        long worldTick = player.worldObj.getTotalWorldTime();
-        if (state.hasKey(lastTickKey) && state.getLong(lastTickKey) == worldTick) {
-            return state.getBoolean(lastAllowedKey);
+    /**
+     * Starts the allowance on first contact and reports whether it is still
+     * running.  Only called after hasFluidWalker and the surface geometry pass.
+     */
+    public static boolean consumeFluidWalkingTime(EntityPlayer player, Material material) {
+        TAPlayerState state = TAUtils.state(player);
+        long now = player.worldObj.getTotalWorldTime();
+        if (material == Material.water) {
+            if (state.waterWalkEnd == TAPlayerState.NO_DEADLINE) {
+                state.waterWalkEnd = now + ModConfig.terraArtsWaterWalkingDurationSeconds * 20L;
+            }
+            return now < state.waterWalkEnd;
         }
-
-        boolean allowed = remaining > 0;
-        if (allowed) state.setInteger(remainingKey, remaining - 1);
-        state.setLong(lastTickKey, worldTick);
-        state.setBoolean(lastAllowedKey, allowed);
-        return allowed;
+        if (state.lavaWalkEnd == TAPlayerState.NO_DEADLINE) {
+            state.lavaWalkEnd = now + ModConfig.terraArtsLavaWadersDurationSeconds * 20L;
+        }
+        return now < state.lavaWalkEnd;
     }
 
-    private static void updateFluidWalkingTimers(EntityPlayer player, InventoryArtifacts inventory) {
-        NBTTagCompound state = TAUtils.runtimeState(player);
-        boolean waterTimer = state.hasKey(WATER_WALK_REMAINING);
-        boolean lavaTimer = state.hasKey(LAVA_WALK_REMAINING);
+    /** Clears a fluid-walking deadline once the player stands on something other than that fluid. */
+    static void updateFluidWalkingTimers(EntityPlayer player, InventoryArtifacts inventory) {
+        TAPlayerState state = inventory.state();
+        boolean waterTimer = state.waterWalkEnd != TAPlayerState.NO_DEADLINE;
+        boolean lavaTimer = state.lavaWalkEnd != TAPlayerState.NO_DEADLINE;
         if (!waterTimer && !lavaTimer) return;
 
         AccessoryLoadout loadout = inventory.getLoadout();
         if (waterTimer && !loadout.has(AccessoryLoadout.WATER_WALK)) {
-            clearFluidWalkingTimer(state, WATER_WALK_REMAINING, WATER_WALK_LAST_TICK, WATER_WALK_LAST_ALLOWED);
+            state.waterWalkEnd = TAPlayerState.NO_DEADLINE;
             waterTimer = false;
         }
         if (lavaTimer && !loadout.has(AccessoryLoadout.LAVA_WALK)) {
-            clearFluidWalkingTimer(state, LAVA_WALK_REMAINING, LAVA_WALK_LAST_TICK, LAVA_WALK_LAST_ALLOWED);
+            state.lavaWalkEnd = TAPlayerState.NO_DEADLINE;
             lavaTimer = false;
         }
         if ((!waterTimer && !lavaTimer) || !player.onGround) return;
@@ -118,53 +115,48 @@ public final class TAPlayerTickHandler {
                 MathHelper.floor_double(player.boundingBox.minY - 0.01D),
                 MathHelper.floor_double(player.posZ)).getMaterial();
         if (waterTimer && support != Material.water && !player.isInsideOfMaterial(Material.water)) {
-            clearFluidWalkingTimer(state, WATER_WALK_REMAINING, WATER_WALK_LAST_TICK, WATER_WALK_LAST_ALLOWED);
+            state.waterWalkEnd = TAPlayerState.NO_DEADLINE;
         }
         if (lavaTimer && support != Material.lava && !player.isInsideOfMaterial(Material.lava)) {
-            clearFluidWalkingTimer(state, LAVA_WALK_REMAINING, LAVA_WALK_LAST_TICK, LAVA_WALK_LAST_ALLOWED);
+            state.lavaWalkEnd = TAPlayerState.NO_DEADLINE;
         }
     }
 
-    private static void clearFluidWalkingTimer(NBTTagCompound state, String remainingKey, String lastTickKey,
-                                               String lastAllowedKey) {
-        state.removeTag(remainingKey);
-        state.removeTag(lastTickKey);
-        state.removeTag(lastAllowedKey);
-    }
-
-    private static void updateBreathing(EntityPlayer player, InventoryArtifacts inventory) {
-        AccessoryLoadout loadout = inventory.getLoadout();
-        boolean diving = loadout.has(AccessoryLoadout.DIVING);
-        NBTTagCompound state = TAUtils.runtimeState(player);
-        if (!state.hasKey("DivingAir")) state.setInteger("DivingAir", ModConfig.terraArtsDivingGearExtraAirTicks);
-        if (!diving || !player.isInsideOfMaterial(Material.water)) {
-            state.setInteger("DivingAir", ModConfig.terraArtsDivingGearExtraAirTicks);
+    static void updateBreathing(EntityPlayer player, InventoryArtifacts inventory) {
+        if (!inventory.getLoadout().has(AccessoryLoadout.DIVING)) return;
+        TAPlayerState state = inventory.state();
+        if (!player.isInsideOfMaterial(Material.water)) {
+            state.divingAir = TAPlayerState.FULL;
             return;
         }
-        int reserve = state.getInteger("DivingAir");
-        if (player.getAir() < 300 && reserve > 0) {
+        if (player.getAir() >= 300) return;
+        int reserve = state.divingAir == TAPlayerState.FULL ? ModConfig.terraArtsDivingGearExtraAirTicks : state.divingAir;
+        if (reserve > 0) {
             player.setAir(player.getAir() + 1);
-            state.setInteger("DivingAir", reserve - 1);
+            state.divingAir = reserve - 1;
         }
     }
 
-    private static void updateLavaCharm(EntityPlayer player, InventoryArtifacts inventory) {
+    static void updateLavaCharm(EntityPlayer player, InventoryArtifacts inventory) {
         AccessoryLoadout loadout = inventory.getLoadout();
         if (!loadout.has(AccessoryLoadout.LAVA_CHARM) && !loadout.has(AccessoryLoadout.LAVA_WALK)) return;
-        NBTTagCompound state = TAUtils.runtimeState(player);
-        if (!state.hasKey("LavaTicks")) state.setInteger("LavaTicks", ModConfig.terraArtsLavaCharmProtectionTicks);
-        if (player.isInsideOfMaterial(Material.lava) || player.isBurning()) {
-            int remaining = state.getInteger("LavaTicks");
-            if (remaining > 0) {
-                state.setInteger("LavaTicks", remaining - 1);
-            }
-        } else if (state.getInteger("LavaTicks") < ModConfig.terraArtsLavaCharmProtectionTicks) {
-            state.setInteger("LavaTicks", state.getInteger("LavaTicks") + 1);
+        TAPlayerState state = inventory.state();
+        int max = ModConfig.terraArtsLavaCharmProtectionTicks;
+        boolean exposed = player.isBurning() || player.handleLavaMovement();
+        if (state.lavaTicks == TAPlayerState.FULL) {
+            if (!exposed) return;
+            state.lavaTicks = max;
+        }
+        if (exposed) {
+            if (state.lavaTicks > 0) state.lavaTicks--;
+        } else if (++state.lavaTicks >= max) {
+            state.lavaTicks = TAPlayerState.FULL;
         }
     }
 
     static void updateSwimming(EntityPlayer player, InventoryArtifacts inventory) {
-        if (!player.isInsideOfMaterial(Material.water) || !inventory.getLoadout().has(AccessoryLoadout.SWIM)) return;
+        // isInWater() covers surface swimming; an eye-level check only applied fully submerged.
+        if (!inventory.getLoadout().has(AccessoryLoadout.SWIM) || !player.isInWater()) return;
         double horizontalSpeedSq = player.motionX * player.motionX + player.motionZ * player.motionZ;
         if (horizontalSpeedSq < 0.36D) {
             player.motionX *= 1.08D;
@@ -173,14 +165,14 @@ public final class TAPlayerTickHandler {
     }
 
     static void updateIceSkates(EntityPlayer player, InventoryArtifacts inventory) {
-        if (!inventory.getLoadout().has(AccessoryLoadout.ICE_SKATES)) return;
+        if (!inventory.getLoadout().has(AccessoryLoadout.ICE_SKATES) || !player.onGround) return;
+        double speedSq = player.motionX * player.motionX + player.motionZ * player.motionZ;
+        if (speedSq >= 0.64D) return;
         Block below = player.worldObj.getBlock(MathHelper.floor_double(player.posX),
                 MathHelper.floor_double(player.boundingBox.minY) - 1, MathHelper.floor_double(player.posZ));
-        double speedSq = player.motionX * player.motionX + player.motionZ * player.motionZ;
-        if (below instanceof BlockIce && player.onGround && speedSq < 0.64D) {
+        if (below instanceof BlockIce) {
             player.motionX *= 1.08D;
             player.motionZ *= 1.08D;
         }
     }
-
 }

@@ -74,7 +74,7 @@ public class ChristmasEventHandler {
 				    event.player.getUniqueID().toString().equals(StackUtils.get(stack, null, "uuid"))) {
 					ItemStack present = new ItemStack(BetterStorageTiles.present);
 					
-					present.setStackDisplayName("Christmas Present " + getYear());
+					present.setStackDisplayName(net.minecraft.util.StatCollector.translateToLocalFormatted("text.riftflux.christmas_present", getYear()));
 					StackUtils.set(present, event.player.getCommandSenderName(), TileEntityPresent.TAG_NAMETAG);
 					
 					int color = DyeUtils.getDyeColor(new ItemStack(Items.dye, 1, 1));
@@ -91,7 +91,7 @@ public class ChristmasEventHandler {
 					if (event.player.getCommandSenderName().equalsIgnoreCase("xXxCJxXx")) {
 						StackUtils.set(present, (byte)1, TileEntityPresent.TAG_SKOJANZA_MODE);
 						StackUtils.set(present, NbtUtils.createList(
-								"Just for you!",
+								net.minecraft.util.StatCollector.translateToLocal("lore.betterstorage.christmas.just_for_you"),
 								"skojanzaMode = true"
 							), "display", "Lore");
 					}
@@ -177,19 +177,19 @@ public class ChristmasEventHandler {
 		sword.addEnchantment(Enchantment.looting, 4);
 		sword.addEnchantment(Enchantment.knockback, 3);
 		if (BetterStorageItems.cardboardSword != null) {
-			sword.setStackDisplayName(player.getCommandSenderName() + "'s Magical Sword");
+			sword.setStackDisplayName(net.minecraft.util.StatCollector.translateToLocalFormatted("item.betterstorage.christmas.magical_sword", player.getCommandSenderName()));
 			sword.addEnchantment(Enchantment.unbreaking, 2);
 			int color = DyeUtils.getDyeColor(new ItemStack(Items.dye, 1, 5));
 			StackUtils.set(sword, color, "display", "color");
 			StackUtils.set(sword, NbtUtils.createList(
-					"True strength is not in power,",
-					"but in overcoming challenges."
+					net.minecraft.util.StatCollector.translateToLocal("lore.betterstorage.christmas.strength_1"),
+					net.minecraft.util.StatCollector.translateToLocal("lore.betterstorage.christmas.strength_2")
 				), "display", "Lore");
 		} else {
-			sword.setStackDisplayName("Fake Cardboard Sword");
+			sword.setStackDisplayName(net.minecraft.util.StatCollector.translateToLocal("text.riftflux.fake_cardboard_sword"));
 			StackUtils.set(sword, NbtUtils.createList(
-					"Not made of actual cardboard,",
-					"because some douche disabled it."
+					net.minecraft.util.StatCollector.translateToLocal("lore.betterstorage.christmas.not_cardboard_1"),
+					net.minecraft.util.StatCollector.translateToLocal("lore.betterstorage.christmas.not_cardboard_2")
 				), "display", "Lore");
 		}
 		items.add(sword);
@@ -199,26 +199,26 @@ public class ChristmasEventHandler {
 		chestplate.addEnchantment(Enchantment.protection, 4);
 		chestplate.addEnchantment(Enchantment.thorns, 3);
 		if (BetterStorageItems.cardboardChestplate != null) {
-			chestplate.setStackDisplayName(player.getCommandSenderName() + "'s Magical Chestpiece");
+			chestplate.setStackDisplayName(net.minecraft.util.StatCollector.translateToLocalFormatted("item.betterstorage.christmas.magical_chestpiece", player.getCommandSenderName()));
 			chestplate.addEnchantment(Enchantment.unbreaking, 2);
 			int color = DyeUtils.getDyeColor(new ItemStack(Items.dye, 1, 5));
 			StackUtils.set(chestplate, color, "display", "color");
 			StackUtils.set(chestplate, NbtUtils.createList(
-					"True strength is not in power,",
-					"but in overcoming challenges."
+					net.minecraft.util.StatCollector.translateToLocal("lore.betterstorage.christmas.strength_1"),
+					net.minecraft.util.StatCollector.translateToLocal("lore.betterstorage.christmas.strength_2")
 				), "display", "Lore");
 		} else {
-			chestplate.setStackDisplayName("Fake Cardboard Chestplate");
+			chestplate.setStackDisplayName(net.minecraft.util.StatCollector.translateToLocal("text.riftflux.fake_cardboard_chestplate"));
 			StackUtils.set(chestplate, NbtUtils.createList(
-					"Not made of actual cardboard,",
-					"because some douche disabled it."
+					net.minecraft.util.StatCollector.translateToLocal("lore.betterstorage.christmas.not_cardboard_1"),
+					net.minecraft.util.StatCollector.translateToLocal("lore.betterstorage.christmas.not_cardboard_2")
 				), "display", "Lore");
 		}
 		items.add(chestplate);
 		
 		if (BetterStorageItems.drinkingHelmet != null) {
 			ItemStack drinkingHelmet = new ItemStack(BetterStorageItems.drinkingHelmet);
-			drinkingHelmet.setStackDisplayName("Splash Drinking Helmet");
+			drinkingHelmet.setStackDisplayName(net.minecraft.util.StatCollector.translateToLocal("text.riftflux.splash_drinking_helmet"));
 			drinkingHelmet.addEnchantment(Enchantment.protection, 5);
 			drinkingHelmet.addEnchantment(Enchantment.respiration, 4);
 			ItemStack speedPotion = new ItemStack(Items.potionitem, 1, 16418);
@@ -233,17 +233,17 @@ public class ChristmasEventHandler {
 			ItemDrinkingHelmet.setPotions(drinkingHelmet, new ItemStack[]{ speedPotion, weaknessPotion });
 			StackUtils.set(drinkingHelmet, 24, "uses");
 			items.add(drinkingHelmet);
-		} else vouchers = createVoucher(items, "Drinking Helmet");
+		} else vouchers = createVoucher(items, "item.betterstorage.christmas.voucher_item.drinking_helmet");
 		
 		ItemStack shears = new ItemStack(Items.shears);
-		shears.setStackDisplayName("Shears of Destiny");
+		shears.setStackDisplayName(net.minecraft.util.StatCollector.translateToLocal("text.riftflux.shears_of_destiny"));
 		shears.addEnchantment(Enchantment.silkTouch, 2);
-		StackUtils.set(shears, NbtUtils.createList("\"Destinyyy!\" -Guude"), "display", "Lore");
+		StackUtils.set(shears, NbtUtils.createList(net.minecraft.util.StatCollector.translateToLocal("lore.betterstorage.christmas.destiny")), "display", "Lore");
 		items.add(shears);
 		
 		if (BetterStorageItems.slimeBucket != null) {
 			ItemStack slime = new ItemStack(BetterStorageItems.slimeBucket);
-			StackUtils.set(slime, "Magma King", "Slime", "name");
+			StackUtils.set(slime, net.minecraft.util.StatCollector.translateToLocal("entity.betterstorage.christmas.magma_king"), "Slime", "name");
 			StackUtils.set(slime, "LavaSlime", "Slime", "id");
 			StackUtils.set(slime, NbtUtils.createList(
 					new PotionEffect(Potion.regeneration.id, 6000, 0).writeCustomPotionEffectToNBT(new NBTTagCompound()),
@@ -253,40 +253,38 @@ public class ChristmasEventHandler {
 					new PotionEffect(Potion.nightVision.id, 6000, 3).writeCustomPotionEffectToNBT(new NBTTagCompound())
 				), "Effects");
 			StackUtils.set(slime, NbtUtils.createList(
-					"Sneak and use to consume.",
-					"Don't accidentially release it!"
+					net.minecraft.util.StatCollector.translateToLocal("lore.betterstorage.christmas.slime_consume"),
+					net.minecraft.util.StatCollector.translateToLocal("lore.betterstorage.christmas.slime_release")
 				), "display", "Lore");
 			items.add(slime);
-		} else vouchers = createVoucher(items, "Slime in a Bucket");
+		} else vouchers = createVoucher(items, "item.betterstorage.christmas.voucher_item.slime_bucket");
 		
 		if (BetterStorageTiles.craftingStation != null)
 			items.add(new ItemStack(BetterStorageTiles.craftingStation));
-		else vouchers = createVoucher(items, "Crafting Station");
+		else vouchers = createVoucher(items, "item.betterstorage.christmas.voucher_item.crafting_station");
 		items.add(new ItemStack(Items.diamond, 8));
 		items.add(new ItemStack(Items.emerald, 16));
 		
 		if (vouchers) {
 			ItemStack book = new ItemStack(Items.written_book);
-			StackUtils.set(book, "Voucher Information", "title");
+			StackUtils.set(book, net.minecraft.util.StatCollector.translateToLocal("book.betterstorage.voucher.title"), "title");
 			StackUtils.set(book, "copygirl", "author");
 			StackUtils.set(book, 3, "generation");
 			StackUtils.set(book, NbtUtils.createList(
-					"If you received this book, it means whoever is in charge of " +
-					"configs decided some items are not worth existing.\n\n" +
-					"This, of course, is unacceptable. Now it is your job to bug " +
-					"them about it and demand a way to turn your voucher(s) into " +
-					"the christmas present items you deserve!"
+					net.minecraft.util.StatCollector.translateToLocal("book.betterstorage.voucher.page_1") + "\n\n"
+							+ net.minecraft.util.StatCollector.translateToLocal("book.betterstorage.voucher.page_2")
 				), "pages");
 			items.add(book);
 		}
 		
 	}
-	private static boolean createVoucher(List<ItemStack> items, String itemName) {
+	private static boolean createVoucher(List<ItemStack> items, String itemNameKey) {
+		String itemName = net.minecraft.util.StatCollector.translateToLocal(itemNameKey);
 		ItemStack voucher = new ItemStack(Items.paper);
-		voucher.setStackDisplayName(itemName + " Voucher");
+		voucher.setStackDisplayName(net.minecraft.util.StatCollector.translateToLocalFormatted("item.betterstorage.christmas.voucher", itemName));
 		StackUtils.set(voucher, NbtUtils.createList(
-				"Item: " + itemName,
-				"Redeem at server owner / modpack author."
+				net.minecraft.util.StatCollector.translateToLocalFormatted("lore.betterstorage.christmas.voucher_item", itemName),
+				net.minecraft.util.StatCollector.translateToLocal("lore.betterstorage.christmas.voucher_redeem")
 			), "display", "Lore");
 		items.add(voucher);
 		return true;

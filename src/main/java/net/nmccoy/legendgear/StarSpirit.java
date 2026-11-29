@@ -291,7 +291,7 @@ public class StarSpirit {
             StarSpirit.adjustFavor(spirit, player, -cost);
             favorTag.setInteger("interventionTime", nowTime);
             if (spirit == 0) {
-                player.addChatMessage((IChatComponent)new ChatComponentText("" + EnumChatFormatting.GOLD + EnumChatFormatting.BOLD + "The Phoenix lends her aid!"));
+                player.addChatMessage((IChatComponent)new net.minecraft.util.ChatComponentTranslation("text.riftflux.s_sthe_phoenix_lends_her_aid", EnumChatFormatting.GOLD, EnumChatFormatting.BOLD));
             }
             return true;
         }

@@ -38,6 +38,13 @@ import cpw.mods.fml.common.registry.GameRegistry;
 import com.voidsrift.riftflux.net.MsgSyncBlessing;
 import com.voidsrift.riftflux.net.RFNetwork;
 import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
+import it.unimi.dsi.fastutil.objects.ObjectIterator;
+import it.unimi.dsi.fastutil.objects.Reference2IntMap;
+import it.unimi.dsi.fastutil.objects.Reference2IntOpenHashMap;
+import it.unimi.dsi.fastutil.objects.Reference2ObjectOpenHashMap;
+import it.unimi.dsi.fastutil.objects.ReferenceLinkedOpenHashSet;
+import com.voidsrift.riftflux.mixin.accessor.EntityCustomDataAccessor;
+import net.minecraft.server.MinecraftServer;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -47,8 +54,21 @@ import java.util.UUID;
 
 public class BlessingEvents {
     private static final ThreadLocal<Boolean> APPLYING_NINJA_INVISIBILITY = new ThreadLocal<Boolean>();
-    private static final String NBT_PENDING_SYNC = "BlessingPendingSync";
-    private static final String NBT_PENDING_SYNC_DELAY = "BlessingPendingSyncDelay";
+    /** The registered instance (one, created only when blessings are enabled at startup). */
+    private static BlessingEvents instance;
+    /** Players whose blessing has per-tick effects. Lifecycle index: login, clone, respawn, logout, blessing change. */
+    private final ReferenceLinkedOpenHashSet<EntityPlayer> tickingPlayers = new ReferenceLinkedOpenHashSet<EntityPlayer>();
+    /** Delayed client syncs as the server tick each is due. */
+    private final Reference2IntOpenHashMap<EntityPlayer> syncDue = new Reference2IntOpenHashMap<EntityPlayer>();
+    private EntityPlayer[] tickScratch = new EntityPlayer[4];
+    /** Sentinel default: player not mirrored yet, so the blessing is read from NBT. */
+    private static final String NOT_MIRRORED = new String("not mirrored");
+    /**
+     * In-memory mirror of each online player's stored blessing (null = none), written only by reindex at real
+     * changes. Break-speed (every tick while mining), attack, hurt and other handlers read it with one identity
+     * lookup instead of several entity-NBT reads. Server side; cleared on logout and clone.
+     */
+    private final Reference2ObjectOpenHashMap<EntityPlayer, String> storedBlessings = newBlessingMirror();
     private static final Random RNG = new Random();
     private static final UUID SCOUT_SPEED_UUID = UUID.fromString("f1d7e0c2-7d02-4e2c-9df5-77bb2f4b4c25");
     private static final UUID NINJA_DAMAGE_UUID = UUID.fromString("7f9e0a13-9e3b-4a5f-8a87-1d0c0b8a4f3f");
@@ -65,6 +85,16 @@ public class BlessingEvents {
             new Object2ObjectOpenHashMap<UUID, BlessingAttributeState>();
     private static int thiefDropsHash;
 
+    private static Reference2ObjectOpenHashMap<EntityPlayer, String> newBlessingMirror() {
+        Reference2ObjectOpenHashMap<EntityPlayer, String> map = new Reference2ObjectOpenHashMap<EntityPlayer, String>();
+        map.defaultReturnValue(NOT_MIRRORED);
+        return map;
+    }
+
+    public BlessingEvents() {
+        instance = this;
+    }
+
     @SubscribeEvent
     public void onPlayerLogin(PlayerLoggedInEvent event) {
         if (!ModConfig.blessingsEnabled) {
@@ -74,6 +104,7 @@ public class BlessingEvents {
         if (player == null || player.worldObj == null || player.worldObj.isRemote) {
             return;
         }
+        BlessingLossNotifier.onLogin(player);
         String playerId = player.getUniqueID() == null ? null : player.getUniqueID().toString();
         boolean seenBefore = BlessingHelper.hasProcessedStartingBlessing(player)
                 || BlessingPlayerJoinData.hasSeenPlayer(player.worldObj, playerId);
@@ -124,6 +155,7 @@ public class BlessingEvents {
         syncBlessing(player);
         markPendingSync(player, 15);
         updateBlessingLight(player);
+        reindex(player);
     }
 
     @SubscribeEvent
@@ -136,6 +168,10 @@ public class BlessingEvents {
         if (playerUuid != null) {
             attributeStates.remove(playerUuid);
         }
+        this.tickingPlayers.remove(player);
+        this.syncDue.removeInt(player);
+        this.storedBlessings.remove(player);
+        BlessingLossNotifier.onLogout(player);
         // Keep artifact activation state visible for other players even when the owner logs out.
     }
 
@@ -168,20 +204,20 @@ public class BlessingEvents {
                         original.getEntityData().getBoolean(BlessingHelper.NBT_BLESSING_ACTIVE));
             }
             if (original.getEntityData().hasKey(BlessingHelper.NBT_BLESSING_COOLDOWN)) {
-                player.getEntityData().setInteger(BlessingHelper.NBT_BLESSING_COOLDOWN,
-                        original.getEntityData().getInteger(BlessingHelper.NBT_BLESSING_COOLDOWN));
+                player.getEntityData().setTag(BlessingHelper.NBT_BLESSING_COOLDOWN,
+                        original.getEntityData().getTag(BlessingHelper.NBT_BLESSING_COOLDOWN).copy());
             }
             if (original.getEntityData().hasKey(BlessingHelper.NBT_BLESSING_COUNTER)) {
                 player.getEntityData().setInteger(BlessingHelper.NBT_BLESSING_COUNTER,
                         original.getEntityData().getInteger(BlessingHelper.NBT_BLESSING_COUNTER));
             }
             if (original.getEntityData().hasKey(BlessingHelper.NBT_BLESSING_TIMER)) {
-                player.getEntityData().setInteger(BlessingHelper.NBT_BLESSING_TIMER,
-                        original.getEntityData().getInteger(BlessingHelper.NBT_BLESSING_TIMER));
+                player.getEntityData().setTag(BlessingHelper.NBT_BLESSING_TIMER,
+                        original.getEntityData().getTag(BlessingHelper.NBT_BLESSING_TIMER).copy());
             }
             if (original.getEntityData().hasKey(BlessingHelper.NBT_NINJA_INVIS_COOLDOWN)) {
-                player.getEntityData().setInteger(BlessingHelper.NBT_NINJA_INVIS_COOLDOWN,
-                        original.getEntityData().getInteger(BlessingHelper.NBT_NINJA_INVIS_COOLDOWN));
+                player.getEntityData().setTag(BlessingHelper.NBT_NINJA_INVIS_COOLDOWN,
+                        original.getEntityData().getTag(BlessingHelper.NBT_NINJA_INVIS_COOLDOWN).copy());
             }
             if (BlessingHelper.hasBlessingSource(original)) {
                 int x = original.getEntityData().getInteger(BlessingHelper.NBT_BLESSING_PILLAR_X);
@@ -198,9 +234,15 @@ public class BlessingEvents {
             BlessingHelper.resetBlessingState(player);
         }
         if (!player.worldObj.isRemote) {
+            // The old entity is gone; move its index entries to the new one.
+            this.tickingPlayers.remove(original);
+            this.storedBlessings.remove(original);
+            this.syncDue.removeInt(original);
+            BlessingLossNotifier.transfer(original, player);
             refreshAttributeModifiers(player, true, getActiveBlessing(player), BlessingHelper.isActive(player));
             syncBlessing(player);
             markPendingSync(player, 15);
+            reindex(player);
         }
         updateBlessingLight(player);
     }
@@ -231,6 +273,7 @@ public class BlessingEvents {
         refreshAttributeModifiers(player, true, getActiveBlessing(player), BlessingHelper.isActive(player));
         markPendingSync(player, 15);
         updateBlessingLight(player);
+        reindex(player);
     }
 
     @SubscribeEvent
@@ -451,27 +494,78 @@ public class BlessingEvents {
         player.getEntityData().setInteger(BlessingHelper.NBT_NINJA_DAMAGE_BOOST_TICK, player.ticksExisted);
     }
 
-    @SubscribeEvent
-    public void onPlayerTick(TickEvent.PlayerTickEvent event) {
-        if (event.phase != TickEvent.Phase.END) {
-            return;
+    /** Called by BlessingHelper when a player's blessing is set or cleared. */
+    static void onBlessingChanged(EntityPlayer player) {
+        BlessingEvents events = instance;
+        if (events != null && player != null && player.worldObj != null && !player.worldObj.isRemote) {
+            events.reindex(player);
         }
-        EntityPlayer player = event.player;
-        if (player == null || player.worldObj == null || player.worldObj.isRemote) {
-            return;
-        }
-        tryPendingSync(player);
-        BlessingLossNotifier.tick(player);
-        if (!ModConfig.blessingsEnabled) {
-            refreshAttributeModifiers(player, false, null, false);
-            clearNinjaDamageBoostIfExpired(player);
-            return;
-        }
+    }
 
-        String blessing = getActiveBlessing(player);
+    /**
+     * Applies the player's current blessing state and adds or removes them from the ticking index.
+     * Runs only at lifecycle transitions (login, clone, respawn, blessing change).
+     */
+    private void reindex(EntityPlayer player) {
+        // The only writer of the mirror: always re-read the stored blessing from NBT here.
+        String stored = BlessingHelper.getBlessing(player);
+        this.storedBlessings.put(player, stored);
+        String blessing = ModConfig.blessingsEnabled && stored != null && BlessingHelper.isBlessingEnabled(stored) ? stored : null;
+        boolean active = blessing != null && BlessingHelper.isActive(player);
+        refreshAttributeModifiers(player, false, blessing, active);
+        if (!"Ninja".equals(blessing)) {
+            NBTTagCompound data = ((EntityCustomDataAccessor) player).riftflux$getCustomEntityDataOrNull();
+            if (data != null && data.hasKey(BlessingHelper.NBT_NINJA_DAMAGE_BOOST_TICK)) {
+                clearNinjaDamageBoost(player);
+                data.removeTag(BlessingHelper.NBT_NINJA_DAMAGE_BOOST_TICK);
+            }
+        }
+        if (needsTicks(blessing, active)) {
+            this.tickingPlayers.add(player);
+        } else {
+            this.tickingPlayers.remove(player);
+        }
+    }
+
+    /**
+     * One handler for the whole server instead of a per-player tick: due syncs and loss notices are
+     * deadlines, and only players in the ticking index (Ninja, Diver, Inferno, active Berserker)
+     * run per-tick effects. Everyone else costs nothing.
+     */
+    @SubscribeEvent
+    public void onServerTick(TickEvent.ServerTickEvent event) {
+        if (event.phase != TickEvent.Phase.END
+                || this.tickingPlayers.isEmpty() && this.syncDue.isEmpty() && !BlessingLossNotifier.hasScheduled()) {
+            return;
+        }
+        int now = MinecraftServer.getServer().getTickCounter();
+        if (!this.syncDue.isEmpty()) {
+            this.runDueSyncs(now);
+        }
+        BlessingLossNotifier.runDue(now);
+        int count = this.tickingPlayers.size();
+        if (count == 0) {
+            return;
+        }
+        if (this.tickScratch.length < count) {
+            this.tickScratch = new EntityPlayer[Math.max(count, this.tickScratch.length * 2)];
+        }
+        // Copied first: a tick can remove its player from the index.
+        EntityPlayer[] players = this.tickScratch;
+        int i = 0;
+        for (EntityPlayer player : this.tickingPlayers) {
+            players[i++] = player;
+        }
+        for (i = 0; i < count; i++) {
+            this.tickBlessing(players[i]);
+            players[i] = null;
+        }
+    }
+
+    private void tickBlessing(EntityPlayer player) {
+        String blessing = ModConfig.blessingsEnabled ? getActiveBlessing(player) : null;
         if (blessing == null) {
-            refreshAttributeModifiers(player, false, null, false);
-            clearNinjaDamageBoostIfExpired(player);
+            this.reindex(player);
             return;
         }
 
@@ -479,16 +573,10 @@ public class BlessingEvents {
         int cooldown = BlessingHelper.getCooldown(player);
         int counter = BlessingHelper.getCounter(player);
         int timer = BlessingHelper.getTimer(player);
-        int ninjaCooldown = player.getEntityData().getInteger(BlessingHelper.NBT_NINJA_INVIS_COOLDOWN);
+        int ninjaCooldown = BlessingHelper.getNinjaCooldown(player);
 
-        if (cooldown > 0) {
-            cooldown--;
-        }
-        if (ninjaCooldown > 0) {
-            ninjaCooldown--;
-        }
-
-        timer = active ? timer + 1 : 0;
+        // Cooldowns and the active timer are stored as world ticks, so they advance without being rewritten.
+        timer = active ? Math.max(1, timer) : 0;
 
         if ("Berserker".equals(blessing) && active && timer % 40 == 0) {
             counter = Math.max(0, counter - 1);
@@ -496,7 +584,7 @@ public class BlessingEvents {
                 active = false;
                 cooldown = 1200;
                 timer = 0;
-                player.addChatComponentMessage(new ChatComponentText("You calm down."));
+                player.addChatComponentMessage(new net.minecraft.util.ChatComponentTranslation("text.riftflux.you_calm_down"));
             }
         }
 
@@ -530,11 +618,21 @@ public class BlessingEvents {
         BlessingHelper.setCooldown(player, cooldown);
         BlessingHelper.setCounter(player, counter);
         BlessingHelper.setTimer(player, timer);
-        int clampedNinjaCooldown = Math.max(0, ninjaCooldown);
-        if (!player.getEntityData().hasKey(BlessingHelper.NBT_NINJA_INVIS_COOLDOWN)
-                || player.getEntityData().getInteger(BlessingHelper.NBT_NINJA_INVIS_COOLDOWN) != clampedNinjaCooldown) {
-            player.getEntityData().setInteger(BlessingHelper.NBT_NINJA_INVIS_COOLDOWN, clampedNinjaCooldown);
+
+        // e.g. Berserker calming down: the player leaves the index until the next transition.
+        if (!needsTicks(blessing, active)) {
+            this.tickingPlayers.remove(player);
         }
+    }
+
+    /**
+     * Blessings with continuous per-tick effects: Ninja (sneak invisibility, boost expiry), Diver
+     * (air), Inferno (water damage) and an active Berserker (rage decay). 1.7.10 has no sneak,
+     * submersion or wetness events, so these stay periodic; every other blessing acts through events.
+     */
+    private static boolean needsTicks(String blessing, boolean active) {
+        return "Ninja".equals(blessing) || "Diver".equals(blessing) || "Inferno".equals(blessing)
+                || active && "Berserker".equals(blessing);
     }
 
     private void applyIncoming(EntityPlayer player, LivingHurtEvent event) {
@@ -646,7 +744,7 @@ public class BlessingEvents {
             return;
         }
         int cooldownTicks = Math.max(0, ModConfig.blessingNinjaInvisCooldownSeconds * 20);
-        player.getEntityData().setInteger(BlessingHelper.NBT_NINJA_INVIS_COOLDOWN, cooldownTicks);
+        BlessingHelper.setNinjaCooldown(player, cooldownTicks);
         if (player.isPotionActive(Potion.invisibility)) {
             player.removePotionEffect(Potion.invisibility.id);
         }
@@ -696,7 +794,7 @@ public class BlessingEvents {
             return false;
         }
         if (!player.isPotionActive(Potion.invisibility)) {
-            int ninjaCooldown = player.getEntityData().getInteger(BlessingHelper.NBT_NINJA_INVIS_COOLDOWN);
+            int ninjaCooldown = BlessingHelper.getNinjaCooldown(player);
             if (ninjaCooldown <= 0) {
                 addNinjaInvisibility(player);
             }
@@ -752,15 +850,6 @@ public class BlessingEvents {
             clearNinjaDamageBoost(player);
         }
         attributeStates.put(playerUuid, new BlessingAttributeState(enabled, blessing, active));
-    }
-
-    private void clearNinjaDamageBoostIfExpired(EntityPlayer player) {
-        NBTTagCompound data = player.getEntityData();
-        int boostTick = data.getInteger(BlessingHelper.NBT_NINJA_DAMAGE_BOOST_TICK);
-        if (boostTick > 0 && player.ticksExisted > boostTick) {
-            clearNinjaDamageBoost(player);
-            data.removeTag(BlessingHelper.NBT_NINJA_DAMAGE_BOOST_TICK);
-        }
     }
 
     private void clearDamageModifiers(EntityPlayer player) {
@@ -896,37 +985,33 @@ public class BlessingEvents {
         if (!(player instanceof EntityPlayerMP)) {
             return;
         }
-        NBTTagCompound tag = player.getEntityData();
-        tag.setBoolean(NBT_PENDING_SYNC, true);
-        tag.setInteger(NBT_PENDING_SYNC_DELAY, Math.max(0, delayTicks));
+        // Deadline on the server tick counter; nothing counts it down.
+        this.syncDue.put(player, MinecraftServer.getServer().getTickCounter() + Math.max(0, delayTicks));
     }
 
-    private void tryPendingSync(EntityPlayer player) {
-        if (!(player instanceof EntityPlayerMP)) {
-            return;
+    private void runDueSyncs(int now) {
+        ObjectIterator<Reference2IntMap.Entry<EntityPlayer>> iterator = this.syncDue.reference2IntEntrySet().fastIterator();
+        while (iterator.hasNext()) {
+            Reference2IntMap.Entry<EntityPlayer> entry = iterator.next();
+            if (entry.getIntValue() > now) {
+                continue;
+            }
+            EntityPlayer player = entry.getKey();
+            iterator.remove();
+            if (RFNetwork.CH != null && player instanceof EntityPlayerMP) {
+                RFNetwork.CH.sendTo(new MsgSyncBlessing(player), (EntityPlayerMP) player);
+            }
         }
-        if (RFNetwork.CH == null) {
-            return;
-        }
-        NBTTagCompound tag = player.getEntityData();
-        if (!tag.getBoolean(NBT_PENDING_SYNC)) {
-            return;
-        }
-        int delay = tag.getInteger(NBT_PENDING_SYNC_DELAY);
-        if (delay > 0) {
-            tag.setInteger(NBT_PENDING_SYNC_DELAY, delay - 1);
-            return;
-        }
-        RFNetwork.CH.sendTo(new MsgSyncBlessing(player), (EntityPlayerMP) player);
-        tag.removeTag(NBT_PENDING_SYNC);
-        tag.removeTag(NBT_PENDING_SYNC_DELAY);
     }
 
     private String getActiveBlessing(EntityPlayer player) {
         if (player == null) {
             return null;
         }
-        String blessing = BlessingHelper.getBlessing(player);
+        String blessing = player.worldObj != null && !player.worldObj.isRemote ? this.storedBlessings.get(player) : NOT_MIRRORED;
+        if (blessing == NOT_MIRRORED) {
+            blessing = BlessingHelper.getBlessing(player);
+        }
         if (blessing == null) {
             return null;
         }

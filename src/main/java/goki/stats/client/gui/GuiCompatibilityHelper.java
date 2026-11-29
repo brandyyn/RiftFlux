@@ -31,18 +31,18 @@ extends GuiScreen {
         int button = 0;
         int x = this.width / 2;
         int y = this.height / 2 - 45;
-        this.buttonList.add(new GuiExtendedButton(button, x - 120, y - 15 + 15 * button++, 240, 15, "Add item to Mining list", 0x333333));
-        this.buttonList.add(new GuiExtendedButton(button, x - 120, y - 15 + 15 * button++, 240, 15, "Add item to Digging list", 0x333333));
-        this.buttonList.add(new GuiExtendedButton(button, x - 120, y - 15 + 15 * button++, 240, 15, "Add item to Chopping list", 0x333333));
-        this.buttonList.add(new GuiExtendedButton(button, x - 120, y - 15 + 15 * button++, 240, 15, "Add item to Trimming list", 0x333333));
-        this.buttonList.add(new GuiExtendedButton(button, x - 120, y - 15 + 15 * button++, 240, 15, "Add item to Swordsmanship list", 0x333333));
-        this.buttonList.add(new GuiExtendedButton(button, x - 120, y - 15 + 15 * button++, 240, 15, "Add item to Bowmanship list", 0x333333));
+        this.buttonList.add(new GuiExtendedButton(button, x - 120, y - 15 + 15 * button++, 240, 15, "", 0x333333));
+        this.buttonList.add(new GuiExtendedButton(button, x - 120, y - 15 + 15 * button++, 240, 15, "", 0x333333));
+        this.buttonList.add(new GuiExtendedButton(button, x - 120, y - 15 + 15 * button++, 240, 15, "", 0x333333));
+        this.buttonList.add(new GuiExtendedButton(button, x - 120, y - 15 + 15 * button++, 240, 15, "", 0x333333));
+        this.buttonList.add(new GuiExtendedButton(button, x - 120, y - 15 + 15 * button++, 240, 15, "", 0x333333));
+        this.buttonList.add(new GuiExtendedButton(button, x - 120, y - 15 + 15 * button++, 240, 15, "", 0x333333));
         this.checkStatus();
     }
 
     public void drawScreen(int par1, int par2, float par3) {
         super.drawScreen(par1, par2, par3);
-        this.drawCenteredString(this.mc.fontRenderer, "This is CLIENT-SIDE. Copy the config to the server and /reloadGokiStats.", this.width / 2, 16, 0xFFFFFF);
+        this.drawCenteredString(this.mc.fontRenderer, net.minecraft.util.StatCollector.translateToLocal("text.riftflux.this_is_client_side_copy_the_config_to_the_serve"), this.width / 2, 16, 0xFFFFFF);
     }
 
     protected void actionPerformed(GuiButton button) {
@@ -59,11 +59,11 @@ extends GuiScreen {
         Reference.configuration.load();
         for (int i = 0; i < this.compatibleStats.length; ++i) {
             if (this.compatibleStats[i].isAffectedByStat(this.player.getHeldItem()) != 0) {
-                ((GuiExtendedButton)((Object)this.buttonList.get((int)i))).displayString = "Remove item from " + this.compatibleStats[i].name + " list.";
+                ((GuiExtendedButton)((Object)this.buttonList.get((int)i))).displayString = net.minecraft.util.StatCollector.translateToLocalFormatted("gui.gokistats.compat.remove_item", this.compatibleStats[i].getLocalizedName());
                 ((GuiExtendedButton)((Object)this.buttonList.get(i))).setBackgroundColor(0x339933);
                 continue;
             }
-            ((GuiExtendedButton)((Object)this.buttonList.get((int)i))).displayString = "Add item to " + this.compatibleStats[i].name + " list.";
+            ((GuiExtendedButton)((Object)this.buttonList.get((int)i))).displayString = net.minecraft.util.StatCollector.translateToLocalFormatted("gui.gokistats.compat.add_item", this.compatibleStats[i].getLocalizedName());
             ((GuiExtendedButton)((Object)this.buttonList.get(i))).setBackgroundColor(0x993333);
         }
     }

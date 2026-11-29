@@ -13,6 +13,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Random;
+import it.unimi.dsi.fastutil.ints.IntArrayList;
 import net.minecraft.block.Block;
 import net.minecraft.init.Blocks;
 import net.minecraft.world.ChunkPosition;
@@ -91,7 +92,8 @@ public class RitualGrid {
     }
 
     public List<Integer> pointsConnectedTo(int point) {
-        ArrayList<Integer> points = new ArrayList<Integer>();
+        // Retain the public List API; store indices without boxing on insertion.
+        IntArrayList points = new IntArrayList();
         for (Edge edge : this.edges) {
             if (!edge.hasPoint(point)) continue;
             points.add(edge.otherPoint(point));
@@ -100,7 +102,7 @@ public class RitualGrid {
     }
 
     public List<Integer> inhabitedPoints(World world) {
-        ArrayList<Integer> points = new ArrayList<Integer>();
+        IntArrayList points = new IntArrayList(8);
         for (int i = 0; i < 8; ++i) {
             ChunkPosition place = this.places[i];
             if (world.isAirBlock(place.chunkPosX, place.chunkPosY, place.chunkPosZ)) continue;
@@ -109,19 +111,26 @@ public class RitualGrid {
         return points;
     }
 
+    /** Counts current occupancy without allocating a list; block changes need no cached mirror. */
+    public int countInhabitedPoints(World world) {
+        int count = 0;
+        for (int i = 0; i < 8; i++) {
+            ChunkPosition place = this.places[i];
+            if (!world.isAirBlock(place.chunkPosX, place.chunkPosY, place.chunkPosZ)) count++;
+        }
+        return count;
+    }
+
     public boolean isGridStable(World world) {
-        if (this.edges.size() == 0) {
-            return false;
+        if (this.edges.isEmpty() || this.countInhabitedPoints(world) != 8) return false;
+        // With every point occupied, only an edge leaving the eight-point grid is unstable.
+        // Edges entirely outside the grid were ignored by the former adjacency-list check.
+        for (Edge edge : this.edges) {
+            boolean firstInside = edge.first >= 0 && edge.first < 8;
+            boolean secondInside = edge.second >= 0 && edge.second < 8;
+            if (firstInside != secondInside) return false;
         }
-        List<Integer> populated = this.inhabitedPoints(world);
-        for (int i : populated) {
-            List<Integer> links = this.pointsConnectedTo(i);
-            for (int j : links) {
-                if (populated.contains(j)) continue;
-                return false;
-            }
-        }
-        return populated.size() == 8;
+        return true;
     }
 
     public EdgeState getEdgeState(Edge edge, World world) {

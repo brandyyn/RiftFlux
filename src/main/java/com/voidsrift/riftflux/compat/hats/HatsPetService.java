@@ -17,6 +17,8 @@ import net.minecraft.util.MathHelper;
 
 /** Server-side Hats bridge for pet hat selection and persistence. */
 public final class HatsPetService {
+    /** Mod presence is fixed after loading; resolved once instead of a map lookup per call. */
+    private static final boolean HATS_LOADED = com.voidsrift.riftflux.util.ModPresence.isLoaded("Hats");
     public static final String PET_HAT_COLOUR_R = "RiftFluxHatsColourR";
     public static final String PET_HAT_COLOUR_G = "RiftFluxHatsColourG";
     public static final String PET_HAT_COLOUR_B = "RiftFluxHatsColourB";
@@ -27,7 +29,7 @@ public final class HatsPetService {
 
     public static void apply(EntityPlayerMP owner, UUID petUuid, String requestedHat, int colourR, int colourG,
                              int colourB, int alpha) {
-        if (!com.voidsrift.riftflux.util.ModPresence.isLoaded("Hats") || owner == null || petUuid == null) {
+        if (!HATS_LOADED || owner == null || petUuid == null) {
             return;
         }
         PetRosterData data = PetRosterData.get(owner.worldObj);
@@ -92,7 +94,7 @@ public final class HatsPetService {
 
     /** Sends saved colour values for loaded roster pets when the roster opens. */
     public static void syncLoadedPets(EntityPlayerMP owner) {
-        if (!com.voidsrift.riftflux.util.ModPresence.isLoaded("Hats") || owner == null || RFNetwork.CH == null) {
+        if (!HATS_LOADED || owner == null || RFNetwork.CH == null) {
             return;
         }
         PetRosterData data = PetRosterData.get(owner.worldObj);
@@ -104,7 +106,7 @@ public final class HatsPetService {
             if (pet == null || pet.isDead || pet.worldObj == null) {
                 continue;
             }
-            String hatName = pet.getEntityData().getString("Hats_hatInfo");
+            String hatName = storedHatName(pet);
             if (hatName == null || hatName.isEmpty()) {
                 continue;
             }
@@ -130,10 +132,10 @@ public final class HatsPetService {
      * leaving the live Hats cache empty.
      */
     public static void syncLoadedEntity(EntityLivingBase pet) {
-        if (!com.voidsrift.riftflux.util.ModPresence.isLoaded("Hats") || pet == null || pet.worldObj == null || RFNetwork.CH == null) {
+        if (!HATS_LOADED || pet == null || pet.worldObj == null || RFNetwork.CH == null) {
             return;
         }
-        String hatName = pet.getEntityData().getString("Hats_hatInfo");
+        String hatName = storedHatName(pet);
         MsgPetHatSync sync = new MsgPetHatSync(
                 pet.getEntityId(),
                 pet.dimension,
@@ -155,8 +157,15 @@ public final class HatsPetService {
         );
     }
 
+    /** Read without creating Forge data on pets that never wore a hat. */
+    private static String storedHatName(EntityLivingBase pet) {
+        net.minecraft.nbt.NBTTagCompound data = com.voidsrift.riftflux.pets.PetRosterService.peekForgeData(pet);
+        return data == null ? "" : data.getString("Hats_hatInfo");
+    }
+
     private static int getStoredColour(EntityLivingBase pet, String key) {
-        return pet.getEntityData().hasKey(key, 3) ? clampColour(pet.getEntityData().getInteger(key)) : 255;
+        net.minecraft.nbt.NBTTagCompound data = com.voidsrift.riftflux.pets.PetRosterService.peekForgeData(pet);
+        return data != null && data.hasKey(key, 3) ? clampColour(data.getInteger(key)) : 255;
     }
 
     private static int clampColour(int value) {

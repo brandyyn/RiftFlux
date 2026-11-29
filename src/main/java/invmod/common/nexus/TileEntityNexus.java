@@ -20,8 +20,8 @@ import invmod.common.util.ComparatorEntityDistance;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import java.util.Map;
 import it.unimi.dsi.fastutil.objects.Object2LongOpenHashMap;
+import it.unimi.dsi.fastutil.objects.Object2LongMap;
 
 import cpw.mods.fml.common.FMLCommonHandler;
 import net.minecraft.entity.Entity;
@@ -212,13 +212,13 @@ public class TileEntityNexus extends TileEntity implements INexusAccess, IInvent
 	}
 
 	public void debugStatus() {
-		for (Map.Entry entry : this.getBoundPlayers().entrySet()) {
-			EntityPlayerMP player = ((EntityPlayerMP) FMLCommonHandler.instance().getMinecraftServerInstance().getConfigurationManager().func_152612_a((String) entry.getKey()));
-			player.addChatComponentMessage(new ChatComponentText("Current Time: " + this.worldObj.getWorldTime()));
-			player.addChatComponentMessage(new ChatComponentText("Time to next: " + this.nextAttackTime));
-			player.addChatComponentMessage(new ChatComponentText("Days to attack: " + this.daysToAttack));
-			player.addChatComponentMessage(new ChatComponentText("Mobs left: " + this.mobsLeftInWave));
-			player.addChatComponentMessage(new ChatComponentText("Mode: " + this.mode));
+		for (String playerName : this.getBoundPlayers().keySet()) {
+			EntityPlayerMP player = ((EntityPlayerMP) FMLCommonHandler.instance().getMinecraftServerInstance().getConfigurationManager().func_152612_a(playerName));
+			player.addChatComponentMessage(new net.minecraft.util.ChatComponentTranslation("text.riftflux.current_time_s", this.worldObj.getWorldTime()));
+			player.addChatComponentMessage(new net.minecraft.util.ChatComponentTranslation("text.riftflux.time_to_next_s", this.nextAttackTime));
+			player.addChatComponentMessage(new net.minecraft.util.ChatComponentTranslation("text.riftflux.days_to_attack_s", this.daysToAttack));
+			player.addChatComponentMessage(new net.minecraft.util.ChatComponentTranslation("text.riftflux.mobs_left_s", this.mobsLeftInWave));
+			player.addChatComponentMessage(new net.minecraft.util.ChatComponentTranslation("text.riftflux.mode_s", this.mode));
 		}
 	}
 
@@ -479,7 +479,7 @@ public class TileEntityNexus extends TileEntity implements INexusAccess, IInvent
 		//added 0 to gettaglist, because it asked an int
 		nbttaglist = nbttagcompound.getTagList("boundPlayers",0);
 		for (int i = 0; i < nbttaglist.tagCount(); i++) {
-			this.boundPlayers.put(((NBTTagCompound) nbttaglist.getCompoundTagAt(i)).getString("name"), Long.valueOf(System.currentTimeMillis()));
+			this.boundPlayers.put(((NBTTagCompound) nbttaglist.getCompoundTagAt(i)).getString("name"), System.currentTimeMillis());
 			mod_Invasion.log("Added bound player: " + ((NBTTagCompound) nbttaglist.getCompoundTagAt(i)).getString("name"));
 		}
 
@@ -563,9 +563,9 @@ public class TileEntityNexus extends TileEntity implements INexusAccess, IInvent
 		nbttagcompound.setTag("Items", nbttaglist);
 
 		NBTTagList nbttaglist2 = new NBTTagList();
-		for (Map.Entry entry : this.boundPlayers.entrySet()) {
+		for (String playerName : this.boundPlayers.keySet()) {
 			NBTTagCompound nbttagcompound1 = new NBTTagCompound();
-			nbttagcompound1.setString("name", (String) entry.getKey());
+			nbttagcompound1.setString("name", playerName);
 			nbttaglist2.appendTag(nbttagcompound1);
 		}
 		nbttagcompound.setTag("boundPlayers", nbttaglist2);
@@ -1080,7 +1080,7 @@ public class TileEntityNexus extends TileEntity implements INexusAccess, IInvent
 
 	private void cleanupVoidWyrmEntities() {
 		List<Entity> linked = new ArrayList<Entity>();
-		for (Object obj : new ArrayList(this.worldObj.loadedEntityList)) {
+		for (Object obj : this.worldObj.loadedEntityList) {
 			if (obj instanceof EntityWormSegment
 					&& ((EntityWormSegment)obj).belongsToInvasionNexus(this.xCoord, this.yCoord, this.zCoord)) {
 				linked.add((Entity)obj);
@@ -1108,16 +1108,16 @@ public class TileEntityNexus extends TileEntity implements INexusAccess, IInvent
 	{
 		Object2LongOpenHashMap<String> boundPlayers=this.getBoundPlayers();
 		if (boundPlayers != null) {
-			for (Map.Entry entry : boundPlayers.entrySet())
+			for (String playerName : boundPlayers.keySet())
 	        {
 				try{
 		            //should have getPlayerForUsername at the end
-					EntityPlayerMP player=(EntityPlayerMP)FMLCommonHandler.instance().getMinecraftServerInstance().getConfigurationManager().func_152612_a((String) entry.getKey());
+					EntityPlayerMP player=(EntityPlayerMP)FMLCommonHandler.instance().getMinecraftServerInstance().getConfigurationManager().func_152612_a(playerName);
 					if(player!=null){
 						player.getEntityWorld().playSoundAtEntity((Entity)player,sound,1,1);
 					}
 				}catch(Exception name){
-					System.out.println("Problem while trying to play sound " + sound + " at player " + entry.getKey());
+					System.out.println("Problem while trying to play sound " + sound + " at player " + playerName);
 				}
 	        }
 		}
@@ -1416,9 +1416,9 @@ public class TileEntityNexus extends TileEntity implements INexusAccess, IInvent
 			mod_Invasion.sendMessageToPlayers(this.boundPlayers, EnumChatFormatting.DARK_RED, "invmod.message.nexus.destroyed");
 			stop(ModConfig.invasionDespawnMobsWhenNexusDestroyed);
 			long time = System.currentTimeMillis();
-			for (Map.Entry entry : this.boundPlayers.entrySet()) {
-				if (time - ((Long) entry.getValue()).longValue() < 300000L) {
-					EntityPlayer player = this.worldObj.getPlayerEntityByName((String) entry.getKey());
+			for (Object2LongMap.Entry<String> entry : this.boundPlayers.object2LongEntrySet()) {
+				if (time - entry.getLongValue() < 300000L) {
+					EntityPlayer player = this.worldObj.getPlayerEntityByName(entry.getKey());
 					if (player != null) {
 						player.getEntityWorld().playSoundAtEntity(player,"mob.enderdragon.end", 4, 1);
 						player.attackEntityFrom(DamageSource.magic, 500.0F);
@@ -1437,8 +1437,8 @@ public class TileEntityNexus extends TileEntity implements INexusAccess, IInvent
 
 	private void continuousNexusHurt() {
 		mod_Invasion.sendMessageToPlayers(this.getBoundPlayers(), EnumChatFormatting.DARK_RED, "invmod.message.nexus.severelydamaged");
-		for (Map.Entry entry : this.boundPlayers.entrySet()) {
-			EntityPlayer player = this.worldObj.getPlayerEntityByName((String) entry.getKey());
+		for (String playerName : this.boundPlayers.keySet()) {
+			EntityPlayer player = this.worldObj.getPlayerEntityByName(playerName);
 			player.getEntityWorld().playSoundAtEntity(player,"mob.enderdragon.end", 4, 1);
 		}
 		killAllMobs();

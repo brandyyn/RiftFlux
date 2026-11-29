@@ -9,7 +9,7 @@ import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.common.gameevent.TickEvent;
 import de.rinonline.korinrpg.Helper.NBT.RINPlayer2;
 import java.util.Collections;
-import java.util.IdentityHashMap;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -39,7 +39,9 @@ import rpgInventory.item.armor.ItemRpgInvArmor;
 public final class RogueDaggerLunge {
     // Rogue Bash is deliberately separate from the two-dagger Star-Rail dash:
     // it is a short, grounded burst followed by an area-impact slam.
-    private static final String DASH_USED = "RiftFluxRogueDashUsed";
+    /** Players whose air dash is spent until they land. Server thread only; replaces a per-tick NBT flag. */
+    private static final Set<EntityPlayer> DASH_USED_PLAYERS = Collections.newSetFromMap(
+            new WeakHashMap<EntityPlayer, Boolean>());
     private static final double ROGUE_BASH_SPEED = 0.9D;
     private static final int ROGUE_BASH_TICKS = 4;
     private static final double ROGUE_BASH_IMPACT_RADIUS = 1.35D;
@@ -67,6 +69,7 @@ public final class RogueDaggerLunge {
         if (!registered) {
             registered = true;
             FMLCommonHandler.instance().bus().register(new RogueDaggerLunge());
+            net.minecraftforge.common.MinecraftForge.EVENT_BUS.register(new LandingReset());
         }
     }
 
@@ -120,7 +123,11 @@ public final class RogueDaggerLunge {
             return true;
         }
 
-        if (dualDaggers && player.getEntityData().getBoolean(DASH_USED)) {
+        // A dash that never left the ground produces no fall event; recharge lazily here instead.
+        if (player.onGround && !DASH_USED_PLAYERS.isEmpty() && !hasPendingStarbeamChain(player)) {
+            DASH_USED_PLAYERS.remove(player);
+        }
+        if (dualDaggers && DASH_USED_PLAYERS.contains(player)) {
             return true;
         }
         boolean dashReady = !dualDaggers || hasDashResources(player);
@@ -133,7 +140,7 @@ public final class RogueDaggerLunge {
         }
 
         if (dualDaggers && dashReady) {
-            player.getEntityData().setBoolean(DASH_USED, true);
+            DASH_USED_PLAYERS.add(player);
             consumeDashResources(player);
         }
         if (rogueBash) {
@@ -576,7 +583,7 @@ public final class RogueDaggerLunge {
      */
     private static void applyStarbeamLaunch(EntityPlayer player,
             double fallbackX, double fallbackZ) {
-        player.getEntityData().setBoolean(DASH_USED, true);
+        DASH_USED_PLAYERS.add(player);
         Vec3 look = player.getLookVec();
         if (look == null || look.lengthVector() < 1.0E-4D) {
             look = Vec3.createVectorHelper(fallbackX, 0.0D, fallbackZ);
@@ -608,27 +615,40 @@ public final class RogueDaggerLunge {
         }
     }
 
+    /**
+     * ACTIVE is the lifecycle index of players mid-Bash (a 4-tick movement burst that has to be
+     * driven every tick). One server-tick handler walks only them; dash recharge is event-driven
+     * (LandingReset, plus the grounded check in tryStart). Server thread only.
+     */
     @SubscribeEvent
-    public void onPlayerTick(TickEvent.PlayerTickEvent event) {
-        if (event.player == null
-                || event.player.worldObj.isRemote) {
+    public void onServerTick(TickEvent.ServerTickEvent event) {
+        if (ACTIVE.isEmpty() || event.phase != TickEvent.Phase.START) {
             return;
         }
-        if (event.phase == TickEvent.Phase.END) {
-            // Upward launch velocity can precede the first movement update;
-            // stale onGround must not recharge a dash that is taking off.
-            BashState pendingBash = ACTIVE.get(event.player);
-            if (event.player.onGround && event.player.motionY <= 0.0D
-                    && (pendingBash == null || !pendingBash.chainStarbeam)) {
-                event.player.getEntityData().removeTag(DASH_USED);
+        int count = ACTIVE.size();
+        if (bashScratch.length < count) {
+            bashScratch = new EntityPlayer[Math.max(count, bashScratch.length * 2)];
+        }
+        // Copied first: finishing a Bash removes its player from ACTIVE.
+        int n = 0;
+        for (EntityPlayer player : ACTIVE.keySet()) {
+            bashScratch[n++] = player;
+        }
+        for (int i = 0; i < n; i++) {
+            EntityPlayer player = bashScratch[i];
+            bashScratch[i] = null;
+            BashState bash = ACTIVE.get(player);
+            if (bash != null && !player.isDead) {
+                tickBash(player, bash);
+            } else {
+                ACTIVE.remove(player);
             }
-            return;
         }
-        BashState bash = ACTIVE.get(event.player);
-        if (bash == null) {
-            return;
-        }
-        EntityPlayer player = event.player;
+    }
+
+    private static EntityPlayer[] bashScratch = new EntityPlayer[4];
+
+    private static void tickBash(EntityPlayer player, BashState bash) {
         if (bash.remainingTicks-- <= 0) {
             finishBash(player, bash);
             return;
@@ -761,13 +781,35 @@ public final class RogueDaggerLunge {
         private final boolean chainStarbeam;
         private int remainingTicks = ROGUE_BASH_TICKS;
         private final double knockbackMultiplier = ROGUE_BASH_KNOCKBACK_MULTIPLIER;
-        private final Set<Entity> hitEntities = Collections.newSetFromMap(
-                new IdentityHashMap<Entity, Boolean>());
+        private final ReferenceOpenHashSet<Entity> hitEntities = new ReferenceOpenHashSet<Entity>();
 
         private BashState(double forwardX, double forwardZ, boolean chainStarbeam) {
             this.forwardX = forwardX;
             this.forwardZ = forwardZ;
             this.chainStarbeam = chainStarbeam;
+        }
+    }
+
+    private static boolean hasPendingStarbeamChain(EntityPlayer player) {
+        BashState pending = ACTIVE.get(player);
+        return pending != null && pending.chainStarbeam;
+    }
+
+    /**
+     * Recharges the air dash when the player lands, instead of checking onGround every tick.
+     * A Bash that will chain into a Starbeam launch keeps the dash spent, as before.
+     */
+    public static final class LandingReset {
+        @SubscribeEvent
+        public void onFall(net.minecraftforge.event.entity.living.LivingFallEvent event) {
+            if (DASH_USED_PLAYERS.isEmpty() || !(event.entityLiving instanceof EntityPlayer)
+                    || event.entityLiving.worldObj.isRemote) {
+                return;
+            }
+            EntityPlayer player = (EntityPlayer) event.entityLiving;
+            if (!hasPendingStarbeamChain(player)) {
+                DASH_USED_PLAYERS.remove(player);
+            }
         }
     }
 }

@@ -306,6 +306,12 @@ public class WitchHouseWorldGenerator implements IWorldGenerator {
             if (block == null) {
                 continue;
             }
+            if (block == Blocks.enchanting_table && !ModConfig.witchHouseGenerateEnchantingTable) {
+                continue;
+            }
+            if (block == Blocks.brewing_stand && !ModConfig.witchHouseGenerateBrewingStand) {
+                continue;
+            }
 
             int worldX = centerX + entry.localX - TEMPLATE_CENTER_X;
             int worldY = originY + entry.localY;

@@ -7,6 +7,7 @@ import baubles.common.container.InventoryBaubles;
 import baubles.common.lib.PlayerHandler;
 import com.voidsrift.riftflux.ModConfig;
 import com.voidsrift.riftflux.client.GlTextureStateCompat;
+import com.voidsrift.riftflux.mixin.accessor.GuiContainerAccessor;
 import com.voidsrift.riftflux.mixin.accessor.GuiScreenAccessor;
 import cpw.mods.fml.common.Loader;
 import net.minecraft.client.Minecraft;
@@ -20,12 +21,14 @@ import net.minecraft.client.renderer.entity.RenderItem;
 import net.minecraft.client.renderer.texture.TextureMap;
 import net.minecraft.client.renderer.texture.TextureManager;
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.entity.player.InventoryPlayer;
 import net.minecraft.inventory.Slot;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.IIcon;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL13;
 
+import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -70,14 +73,90 @@ public final class BaublesAlwaysVisibleOverlay {
         if (isNeiRecipeGuiActive(minecraft)) {
             return false;
         }
-        if (gui.inventorySlots != null && gui.inventorySlots.inventorySlots != null) {
-            for (Object value : gui.inventorySlots.inventorySlots) {
+        // Only containers that expose the player's own inventory get the
+        // overlay, and never ones that already host real Baubles slots.
+        refreshSlotScan(gui);
+        if (scanHasBaubleSlot || !scanShowsPlayerInventory || coversOverlayArea(gui)) {
+            return false;
+        }
+        return neiRecipeGuiClass == null || !neiRecipeGuiClass.isAssignableFrom(gui.getClass());
+    }
+
+    /**
+     * True when the container exposes slots of the player's own inventory.
+     * Always-visible equipment overlays belong beside the player inventory
+     * only, not on map/terminal screens that merely extend GuiContainer.
+     */
+    public static boolean showsPlayerInventory(GuiContainer gui) {
+        refreshSlotScan(gui);
+        return scanShowsPlayerInventory;
+    }
+
+    /**
+     * Whether equipment slots (real or overlay) belong on this screen: the
+     * player inventory screen always, other containers only when they show
+     * the player's inventory and leave the screen-anchored slot row free.
+     * Also gates the real-slot installs in the GuiContainer mixins, so
+     * full-window screens such as Matter Overdrive's starmap get neither.
+     */
+    public static boolean fitsBesideGui(GuiContainer gui) {
+        return gui instanceof GuiInventory
+                || (showsPlayerInventory(gui) && !coversOverlayArea(gui));
+    }
+
+    // Slot-scan results for the screen being drawn. Overlays query them
+    // several times per frame; they only change when the screen, its slot
+    // list, or the Baubles slot layout changes. Weak so a closed screen is
+    // never retained.
+    private static WeakReference<GuiContainer> scanGui = new WeakReference<GuiContainer>(null);
+    private static int scanSlotListSize = -1;
+    private static int scanLayoutVersion = -1;
+    private static boolean scanHasBaubleSlot;
+    private static boolean scanShowsPlayerInventory;
+
+    private static void refreshSlotScan(GuiContainer gui) {
+        List slots = gui.inventorySlots == null ? null : gui.inventorySlots.inventorySlots;
+        int size = slots == null ? -1 : slots.size();
+        int layoutVersion = BaublesInventoryLayout.getSlotLayoutVersion();
+        if (scanGui.get() == gui && scanSlotListSize == size
+                && scanLayoutVersion == layoutVersion) {
+            return;
+        }
+        boolean hasBaubleSlot = false;
+        boolean showsPlayerInventory = false;
+        if (slots != null) {
+            for (Object value : slots) {
                 if (value instanceof RiftFluxBaubleSlot) {
-                    return false;
+                    hasBaubleSlot = true;
+                    break;
+                }
+                if (!showsPlayerInventory && value instanceof Slot
+                        && ((Slot) value).inventory instanceof InventoryPlayer) {
+                    showsPlayerInventory = true;
                 }
             }
         }
-        return neiRecipeGuiClass == null || !neiRecipeGuiClass.isAssignableFrom(gui.getClass());
+        scanGui = new WeakReference<GuiContainer>(gui);
+        scanSlotListSize = size;
+        scanLayoutVersion = layoutVersion;
+        scanHasBaubleSlot = hasBaubleSlot;
+        scanShowsPlayerInventory = showsPlayerInventory;
+    }
+
+    /**
+     * True when the GUI's own panel extends into the screen-anchored overlay
+     * row. Full-window screens (Matter Overdrive's starmap sets xSize/ySize
+     * to the screen size) still contain player slots, but have no free space
+     * below the panel, so the overlay would draw on top of their content.
+     */
+    public static boolean coversOverlayArea(GuiContainer gui) {
+        int slotCount = BaublesInventoryLayout.getSlotCount();
+        if (slotCount <= 0) {
+            return false;
+        }
+        GuiContainerAccessor accessor = (GuiContainerAccessor) (Object) gui;
+        int overlayTop = BaublesInventoryLayout.getSlotYOnScreen(gui.width, gui.height, 0, slotCount);
+        return accessor.getGuiTop() + accessor.getYSize() > overlayTop;
     }
 
     /** True while NEI is rendering a usage/recipe screen over another GUI. */

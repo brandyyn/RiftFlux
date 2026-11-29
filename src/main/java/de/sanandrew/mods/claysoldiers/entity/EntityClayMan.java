@@ -80,12 +80,17 @@ implements IDisruptable {
     public Triplet<Double, Double, Double> knockBack = Triplet.with(0.7, 0.7, 0.7);
     public boolean canMove = true;
     public boolean nexusSpawn = false;
+    // Kept concurrent on purpose: upgrade/effect callbacks run inside iterations of these maps and may add or
+    // remove entries on the same soldier, which ConcurrentHashMap tolerates and a FastUtil map would not.
     private final Map<ASoldierUpgrade, SoldierUpgradeInst> p_upgrades = new ConcurrentHashMap<ASoldierUpgrade, SoldierUpgradeInst>();
     private final Map<ASoldierEffect, SoldierEffectInst> p_effects = new ConcurrentHashMap<ASoldierEffect, SoldierEffectInst>();
     private final long[] p_upgradeRenderFlags = new long[2];
     private final long[] p_effectRenderFlags = new long[2];
     private Entity p_targetFollow = null;
     private Collection p_entitiesInRange;
+    private int p_entitiesInRangeTick;
+    /** Tick before which a failed chase/follow path is not searched again. */
+    private int p_nextPathRetryTick;
 
     public EntityClayMan(World world) {
         super(world);
@@ -378,17 +383,22 @@ implements IDisruptable {
             block35: {
                 block36: {
                     if (!this.hasPath()) {
-                        if (this.entityToAttack != null) {
-                            this.setPathToEntity(BugfixHelper.getPathEntityToEntity(this.worldObj, this, this.entityToAttack, 16.0f, true, false, false, true));
-                        } else if (this.p_targetFollow != null) {
-                            this.setPathToEntity(BugfixHelper.getPathEntityToEntity(this.worldObj, this, this.p_targetFollow, 16.0f, true, false, false, true));
+                        // A target or item the soldier cannot reach failed its path search every tick; wait 10 ticks
+                        // after a failure before searching again. Successful paths are followed as before.
+                        if (this.entityToAttack != null || this.p_targetFollow != null) {
+                            if (this.ticksExisted >= this.p_nextPathRetryTick) {
+                                Entity goal = this.entityToAttack != null ? this.entityToAttack : this.p_targetFollow;
+                                this.setPathToEntity(BugfixHelper.getPathEntityToEntity(this.worldObj, this, goal, 16.0f, true, false, false, true));
+                                if (!this.hasPath()) {
+                                    this.p_nextPathRetryTick = this.ticksExisted + 10;
+                                }
+                            }
                         } else if ((this.rand.nextInt(180) == 0 || this.rand.nextInt(120) == 0 || this.fleeingTick > 0) && this.entityAge < 100) {
                             this.updateWanderPath();
                         }
                     }
                     super.updateEntityActionState();
                     if (this.worldObj.isRemote) break block33;
-                    this.p_entitiesInRange = this.worldObj.getEntitiesWithinAABBExcludingEntity(this, this.getTargetArea());
                     if (this.entityToAttack != null) break block35;
                     if (this.rand.nextInt(4) == 0 || this.p_targetFollow != null) break block36;
                     Collection<EntityClayMan> claymen = this.getSoldiersInRange();
@@ -531,8 +541,21 @@ implements IDisruptable {
         return radiusMT.getValue();
     }
 
+    /**
+     * Entities in the soldier's look range, scanned at most once per tick and only when something asks (target and
+     * pickup searches, upgrades). It used to be scanned every tick for every soldier, including soldiers already
+     * fighting a target, whose scan nothing read.
+     */
+    private Collection entitiesInRange() {
+        if (this.p_entitiesInRange == null || this.p_entitiesInRangeTick != this.ticksExisted) {
+            this.p_entitiesInRange = this.worldObj.getEntitiesWithinAABBExcludingEntity(this, this.getTargetArea());
+            this.p_entitiesInRangeTick = this.ticksExisted;
+        }
+        return this.p_entitiesInRange;
+    }
+
     public Collection<EntityClayMan> getSoldiersInRange() {
-        return Collections2.transform((Collection)Collections2.filter((Collection)this.p_entitiesInRange, (Predicate)Predicates.instanceOf(EntityClayMan.class)), (Function)new Function<Object, EntityClayMan>(){
+        return Collections2.transform((Collection)Collections2.filter((Collection)this.entitiesInRange(), (Predicate)Predicates.instanceOf(EntityClayMan.class)), (Function)new Function<Object, EntityClayMan>(){
 
             public EntityClayMan apply(Object input) {
                 return (EntityClayMan)input;
@@ -541,7 +564,7 @@ implements IDisruptable {
     }
 
     public Collection<EntityItem> getItemsInRange() {
-        return Collections2.transform((Collection)Collections2.filter((Collection)this.p_entitiesInRange, (Predicate)Predicates.instanceOf(EntityItem.class)), (Function)new Function<Object, EntityItem>(){
+        return Collections2.transform((Collection)Collections2.filter((Collection)this.entitiesInRange(), (Predicate)Predicates.instanceOf(EntityItem.class)), (Function)new Function<Object, EntityItem>(){
 
             public EntityItem apply(Object input) {
                 return (EntityItem)input;
@@ -550,7 +573,7 @@ implements IDisruptable {
     }
 
     public Collection<IMount> getMountsInRange() {
-        return Collections2.transform((Collection)Collections2.filter((Collection)this.p_entitiesInRange, (Predicate)Predicates.instanceOf(IMount.class)), (Function)new Function<Object, IMount>(){
+        return Collections2.transform((Collection)Collections2.filter((Collection)this.entitiesInRange(), (Predicate)Predicates.instanceOf(IMount.class)), (Function)new Function<Object, IMount>(){
 
             public IMount apply(Object input) {
                 return (IMount)input;
@@ -577,11 +600,12 @@ implements IDisruptable {
             long dwValue;
             int renderStorageDw;
             long renderFlag;
-            for (Byte by : SoldierUpgrades.getRegisteredRenderIds()) {
+            for (it.unimi.dsi.fastutil.bytes.ByteIterator ids = SoldierUpgrades.getRegisteredRenderIdsPrimitive().iterator(); ids.hasNext();) {
+                byte by = ids.nextByte();
                 renderFlag = 1L << by % 64;
                 renderStorageDw = by / 64;
                 dwValue = this.p_upgradeRenderFlags[renderStorageDw];
-                ASoldierUpgrade upgrade = SoldierUpgrades.getUpgrade(by.byteValue());
+                ASoldierUpgrade upgrade = SoldierUpgrades.getUpgrade(by);
                 if ((dwValue & renderFlag) == renderFlag) {
                     if (this.p_upgrades.containsKey(upgrade)) continue;
                     this.p_upgrades.put(upgrade, new SoldierUpgradeInst(upgrade));
@@ -589,7 +613,8 @@ implements IDisruptable {
                 }
                 this.p_upgrades.remove(upgrade);
             }
-            for (byte by : SoldierEffects.getRegisteredRenderIds()) {
+            for (it.unimi.dsi.fastutil.bytes.ByteIterator ids = SoldierEffects.getRegisteredRenderIdsPrimitive().iterator(); ids.hasNext();) {
+                byte by = ids.nextByte();
                 renderFlag = 1L << by % 64;
                 renderStorageDw = by / 64;
                 dwValue = this.p_effectRenderFlags[renderStorageDw];
@@ -788,7 +813,7 @@ implements IDisruptable {
         double d = entity.posX - this.posX;
         double d1 = entity.posZ - this.posZ;
         try {
-            ISoldierProjectile<? extends EntityThrowable> projectile = projClass.getConstructor(World.class, EntityLivingBase.class).newInstance(this.worldObj, this);
+            ISoldierProjectile<? extends EntityThrowable> projectile = com.voidsrift.riftflux.compat.ClayProjectileFactories.soldier(projClass, this.worldObj, this);
             projectile.initProjectile(entity, homing, this.getClayTeam());
             EntityThrowable throwable = projectile.getProjectileEntity();
             throwable.posY += 0.1;
@@ -799,7 +824,7 @@ implements IDisruptable {
             this.attackTime = 30;
             this.hasAttacked = true;
         }
-        catch (IllegalAccessException | InstantiationException | NoSuchMethodException | InvocationTargetException e) {
+        catch (NoSuchMethodException | InvocationTargetException e) {
             FMLLog.log((String)"ClaySoldiers", (Level)Level.ERROR, (String)"%1$s cannot be instantiated! %1$s is not thrown to target!", (Object[])new Object[]{projClass.getName()});
             e.printStackTrace();
         }

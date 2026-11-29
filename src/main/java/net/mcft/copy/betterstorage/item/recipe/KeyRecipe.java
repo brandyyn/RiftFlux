@@ -1,9 +1,8 @@
 package net.mcft.copy.betterstorage.item.recipe;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
+import it.unimi.dsi.fastutil.chars.Char2ObjectOpenHashMap;
 
 import net.mcft.copy.betterstorage.content.BetterStorageItems;
 import net.mcft.copy.betterstorage.item.ItemBetterStorage;
@@ -72,7 +71,7 @@ public class KeyRecipe extends ComboRecipe {
 		int width = 0;
 		int height = 0;
 		List<String> recipeStrings = new ArrayList<String>();
-		Map<Character, ItemStack> itemMap = new HashMap<Character, ItemStack>();
+		Char2ObjectOpenHashMap<ItemStack> itemMap = new Char2ObjectOpenHashMap<ItemStack>();
 		char lastChar = ' ';
 		for (Object obj : recipe) {
 			if (obj instanceof String) {

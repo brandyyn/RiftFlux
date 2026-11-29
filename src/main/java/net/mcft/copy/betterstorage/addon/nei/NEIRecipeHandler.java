@@ -31,7 +31,7 @@ public class NEIRecipeHandler extends TemplateRecipeHandler {
 	private final Minecraft mc = Minecraft.getMinecraft();
 	
 	@Override
-	public String getRecipeName() { return "Crafting Station"; }
+	public String getRecipeName() { return net.minecraft.util.StatCollector.translateToLocal("nei.betterstorage.crafting_station"); }
 	
 	@Override
 	public String getOverlayIdentifier() { return Constants.modId + ".craftingStation"; }

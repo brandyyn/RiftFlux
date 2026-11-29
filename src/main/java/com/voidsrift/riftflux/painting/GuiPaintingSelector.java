@@ -97,8 +97,8 @@ public class GuiPaintingSelector extends GuiScreen {
         int centerX = this.width / 2;
 
         this.buttonList.clear();
-        this.buttonRandom = new GuiButton(3, centerX - 136, buttonY, 120, 20, "Use Random");
-        this.buttonDone = new GuiButton(0, centerX + 20, buttonY, 120, 20, "Done");
+        this.buttonRandom = new GuiButton(3, centerX - 136, buttonY, 120, 20, net.minecraft.util.StatCollector.translateToLocal("text.riftflux.use_random"));
+        this.buttonDone = new GuiButton(0, centerX + 20, buttonY, 120, 20, net.minecraft.util.StatCollector.translateToLocal("text.riftflux.done_2"));
 
         this.buttonList.add(this.buttonRandom);
         this.buttonList.add(this.buttonDone);
@@ -279,7 +279,7 @@ public class GuiPaintingSelector extends GuiScreen {
     public void drawScreen(int mouseX, int mouseY, float partialTicks) {
         drawDefaultBackground();
 
-        drawCenteredString(this.fontRendererObj, "Painting Selector", this.width / 2, 21, 0xFFFFFF);
+        drawCenteredString(this.fontRendererObj, net.minecraft.util.StatCollector.translateToLocal("text.riftflux.painting_selector"), this.width / 2, 21, 0xFFFFFF);
         String selectedText = this.selectedMotive == null ? "Selected: Random" : "Selected: " + this.selectedMotive;
         drawCenteredString(this.fontRendererObj, selectedText, this.width / 2, getSelectedTextY(), 0xCFCFCF);
         if (this.searchField != null) {

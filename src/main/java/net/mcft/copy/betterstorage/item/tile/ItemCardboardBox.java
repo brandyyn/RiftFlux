@@ -95,7 +95,7 @@ public class ItemCardboardBox extends ItemBlock implements IContainerItem, IDyea
 		int count = 0;
 		for (int i = limit; i < items.size(); i++)
 			count += items.get(i).stackSize;
-		list.add(count + " more item" + ((count > 1) ? "s" : "") + " ...");
+		list.add(net.minecraft.util.StatCollector.translateToLocalFormatted(count > 1 ? "text.riftflux.more_items" : "text.riftflux.more_item", count));
 	}
 	
 	// IContainerItem implementation

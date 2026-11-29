@@ -35,6 +35,8 @@ import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL13;
 
 public final class GuiPetRoster extends GuiScreen {
+    /** Mod presence is fixed after loading; resolved once instead of a map lookup per call. */
+    private static final boolean HATS_LOADED = com.voidsrift.riftflux.util.ModPresence.isLoaded("Hats");
     private static final ResourceLocation BOOK = new ResourceLocation(Constants.MODID, "textures/gui/pets/book_spread.png");
     private static final ResourceLocation POSITION_ICON = new ResourceLocation(Constants.MODID, "textures/gui/pets/pos_icon.png");
     private static final ResourceLocation HOME_ICON = new ResourceLocation(Constants.MODID, "textures/gui/pets/home_icon.png");
@@ -142,7 +144,7 @@ public final class GuiPetRoster extends GuiScreen {
         }
         if (button.id == 5) {
             PetRosterEntry hatPet = getSelected();
-            if (com.voidsrift.riftflux.util.ModPresence.isLoaded("Hats")
+            if (HATS_LOADED
                     && hatPet != null && this.hatButton != null && this.hatButton.enabled) {
                 HatsPetGuiCompat.openForPet(hatPet.petUuid, this.previewEntity, this.previewSourceEntity);
             }
@@ -339,7 +341,7 @@ public final class GuiPetRoster extends GuiScreen {
     }
 
     private void drawSelectedPet(int left, int top, int mouseX, int mouseY, float partialTicks) {
-        this.fontRendererObj.drawString("Roam Radius:", left + 155, top + 153, 0x4B2517);
+        this.fontRendererObj.drawString(net.minecraft.util.StatCollector.translateToLocal("text.riftflux.roam_radius"), left + 155, top + 153, 0x4B2517);
         PetRosterEntry entry = getSelected();
         if (entry == null) {
             return;
@@ -371,7 +373,7 @@ public final class GuiPetRoster extends GuiScreen {
                             guiPitch,
                             this.previewEntity
                     );
-                    if (com.voidsrift.riftflux.util.ModPresence.isLoaded("Hats")) {
+                    if (HATS_LOADED) {
                         HatsPreviewCompat.renderPreviewHat(
                                 this.previewSourceEntity,
                                 this.previewEntity,
@@ -426,7 +428,7 @@ public final class GuiPetRoster extends GuiScreen {
         updateTeleportCooldownState();
         if (this.modeButton != null) {
             this.modeButton.enabled = hasPet;
-            this.modeButton.displayString = hasPet ? "Mode: " + displayMode(entry.mode) : "Mode";
+            this.modeButton.displayString = hasPet ? net.minecraft.util.StatCollector.translateToLocalFormatted("gui.riftflux.pet_roster.mode_value", displayMode(entry.mode)) : net.minecraft.util.StatCollector.translateToLocal("gui.riftflux.pet_roster.mode");
         }
         if (this.radiusField != null) {
             this.radiusField.setEnabled(hasPet);
@@ -440,7 +442,7 @@ public final class GuiPetRoster extends GuiScreen {
         this.previewEntity = createPreview(entry);
         if (this.hatButton != null) {
             // Do not load the optional Hats bridge at all on clients without Hats.
-            this.hatButton.visible = com.voidsrift.riftflux.util.ModPresence.isLoaded("Hats");
+            this.hatButton.visible = HATS_LOADED;
             this.hatButton.enabled = hasPet && this.previewEntity != null;
         }
         if (hasPet && ClientPetRoster.getPreview(entry.petUuid) == null
@@ -601,7 +603,7 @@ public final class GuiPetRoster extends GuiScreen {
 
     private void drawHatButtonTooltip(int left, int top, int mouseX, int mouseY) {
         if (this.hatButton == null || !this.hatButton.visible
-                || !com.voidsrift.riftflux.util.ModPresence.isLoaded("Hats")
+                || !HATS_LOADED
                 || !isInside(mouseX, mouseY, this.hatButton.xPosition, this.hatButton.yPosition,
                 this.hatButton.width, this.hatButton.height)) {
             return;
@@ -855,12 +857,12 @@ public final class GuiPetRoster extends GuiScreen {
     private static String displayMode(PetBehaviorMode mode) {
         switch (mode) {
             case SITTING:
-                return "Sitting";
+                return net.minecraft.util.StatCollector.translateToLocal("gui.riftflux.pet_roster.mode.sitting");
             case WANDERING:
-                return "Wandering";
+                return net.minecraft.util.StatCollector.translateToLocal("gui.riftflux.pet_roster.mode.wandering");
             case FOLLOWING:
             default:
-                return "Following";
+                return net.minecraft.util.StatCollector.translateToLocal("gui.riftflux.pet_roster.mode.following");
         }
     }
 
@@ -930,7 +932,7 @@ public final class GuiPetRoster extends GuiScreen {
             if (!this.visible) {
                 return;
             }
-            if (!com.voidsrift.riftflux.util.ModPresence.isLoaded("Hats")) {
+            if (!HATS_LOADED) {
                 return;
             }
             boolean hovered = this.enabled

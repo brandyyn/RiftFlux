@@ -9,6 +9,7 @@ import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.passive.EntityVillager;
 import net.minecraft.entity.player.EntityPlayerMP;
+import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.world.World;
 
 /** Persistent server state and entity-ID client tracking for revived ghost pets. */
@@ -26,7 +27,7 @@ public final class GhostPetState {
     }
 
     public static void rollForRevival(EntityLivingBase entity, World world) {
-        entity.getEntityData().removeTag(ENTITY_DATA_TAG);
+        removeTag(entity, ENTITY_DATA_TAG);
         if (entity instanceof EntityVillager) {
             return;
         }
@@ -40,7 +41,9 @@ public final class GhostPetState {
         if (entity == null) {
             return false;
         }
-        if (entity.getEntityData().getBoolean(ENTITY_DATA_TAG)) {
+        // Peeked: checked for any rendered or dying mob, and most never have Forge data.
+        NBTTagCompound data = PetRosterService.peekForgeData(entity);
+        if (data != null && data.getBoolean(ENTITY_DATA_TAG)) {
             return true;
         }
         return entity.worldObj != null
@@ -52,8 +55,9 @@ public final class GhostPetState {
         if (entity == null) {
             return -1;
         }
-        if (entity.getEntityData().hasKey(GLOW_COLOR_TAG, 3)) {
-            return entity.getEntityData().getInteger(GLOW_COLOR_TAG);
+        NBTTagCompound data = PetRosterService.peekForgeData(entity);
+        if (data != null && data.hasKey(GLOW_COLOR_TAG, 3)) {
+            return data.getInteger(GLOW_COLOR_TAG);
         }
         return entity.worldObj != null && entity.worldObj.isRemote
                 ? CLIENT_GHOST_COLORS.get(entity.getEntityId())
@@ -62,15 +66,23 @@ public final class GhostPetState {
 
     public static void setGlowColor(EntityLivingBase entity, int runeMetadata) {
         if (runeMetadata < 0) {
-            entity.getEntityData().removeTag(GLOW_COLOR_TAG);
+            removeTag(entity, GLOW_COLOR_TAG);
         } else {
             entity.getEntityData().setInteger(GLOW_COLOR_TAG, runeMetadata);
         }
     }
 
     public static void removeGhost(EntityLivingBase entity) {
-        entity.getEntityData().removeTag(ENTITY_DATA_TAG);
-        entity.getEntityData().removeTag(GLOW_COLOR_TAG);
+        removeTag(entity, ENTITY_DATA_TAG);
+        removeTag(entity, GLOW_COLOR_TAG);
+    }
+
+    /** Removes a tag without creating Forge data on an entity that has none. */
+    private static void removeTag(EntityLivingBase entity, String tag) {
+        NBTTagCompound data = PetRosterService.peekForgeData(entity);
+        if (data != null) {
+            data.removeTag(tag);
+        }
     }
 
     public static void syncTo(EntityLivingBase entity, EntityPlayerMP player) {
@@ -98,6 +110,16 @@ public final class GhostPetState {
             CLIENT_GHOST_ENTITY_IDS.remove(entityId);
             CLIENT_GHOST_COLORS.remove(entityId);
         }
+    }
+
+    /** Client: whether the entity with this id was last synced as a ghost (any entity, not only living ones). */
+    public static boolean isClientGhost(int entityId) {
+        return CLIENT_GHOST_ENTITY_IDS.contains(entityId);
+    }
+
+    /** Client: the glint rune colour last synced for this id, or -1. */
+    public static int getClientGlowColor(int entityId) {
+        return CLIENT_GHOST_COLORS.get(entityId);
     }
 
     public static void clearClientTracking() {

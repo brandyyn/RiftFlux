@@ -5,6 +5,7 @@ import cpw.mods.fml.common.event.FMLInitializationEvent;
 import cpw.mods.fml.common.event.FMLPostInitializationEvent;
 import cpw.mods.fml.common.event.FMLPreInitializationEvent;
 import cpw.mods.fml.relauncher.Side;
+import cpw.mods.fml.relauncher.SideOnly;
 import net.minecraft.creativetab.CreativeTabs;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.crafting.CraftingManager;
@@ -64,8 +65,13 @@ public class Core {
 
     private static CommonProxy createProxy() {
         if (FMLCommonHandler.instance().getSide() == Side.CLIENT) {
-            return new ClientProxy();
+            return createClientProxy();
         }
         return new CommonProxy();
+    }
+
+    @SideOnly(Side.CLIENT)
+    private static CommonProxy createClientProxy() {
+        return new ClientProxy();
     }
 }

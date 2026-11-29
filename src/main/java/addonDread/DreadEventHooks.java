@@ -37,6 +37,7 @@ import rpgInventory.RpgInventoryMod;
 import rpgInventory.gui.rpginv.PlayerRpgInventory;
 
 public class DreadEventHooks implements com.voidsrift.riftflux.util.PlayerTicks.Ticker {
+    // Public integration boundary retains concurrent map semantics and its existing boxed descriptor.
     public static Map<String, Integer> CustomPotionList = new ConcurrentHashMap<String, Integer>();
 
     @SubscribeEvent

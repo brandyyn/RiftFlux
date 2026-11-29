@@ -140,6 +140,8 @@ public final class LegendGear {
     public static Block blockPedestalTech;
     public static Block blockChained;
     public static Block blockGrindNode;
+    /** Glint Rune coloured Starbeam Rails, indexed by rune metadata; null when disabled. */
+    public static final Block[] glintStarRails = new Block[16];
     public static Block blockStarstone;
     public static Block blockSkybeam;
 

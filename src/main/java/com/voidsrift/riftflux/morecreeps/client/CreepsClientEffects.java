@@ -17,12 +17,15 @@ import com.voidsrift.riftflux.morecreeps.sound.CreepsSounds;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.audio.ISound;
+import net.minecraft.client.audio.PositionedSound;
 import net.minecraft.client.particle.EntityBreakingFX;
 import net.minecraft.client.particle.EntityFX;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.Item;
 import net.minecraft.util.MathHelper;
+import net.minecraft.util.ResourceLocation;
 import net.minecraft.util.Vec3;
 import net.minecraft.world.World;
 
@@ -178,6 +181,20 @@ public final class CreepsClientEffects {
         EntityPlayer player = Minecraft.getMinecraft().thePlayer;
         if (player != null) {
             player.playSound(sound, volume, pitch);
+        }
+    }
+
+    /** Plays a sound with no position, like a UI sound, so it is heard in full wherever the player ends up. */
+    public static void playSoundUnpositioned(String sound, float volume, float pitch) {
+        Minecraft.getMinecraft().getSoundHandler().playSound(new UnpositionedSound(new ResourceLocation(sound), volume, pitch));
+    }
+
+    private static final class UnpositionedSound extends PositionedSound {
+        UnpositionedSound(ResourceLocation location, float volume, float pitch) {
+            super(location);
+            this.volume = volume;
+            this.field_147663_c = pitch;
+            this.field_147666_i = ISound.AttenuationType.NONE;
         }
     }
 

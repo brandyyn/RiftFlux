@@ -50,6 +50,7 @@ public final class DiversityContent {
             return;
         }
         postInitialized = true;
+        CavernLiquids.resolve();
         MODULE.postInit(event);
     }
 }

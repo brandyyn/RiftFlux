@@ -61,8 +61,8 @@ extends WEItem {
         int type = normalizeArrowType(stack == null ? 0 : stack.getItemDamage());
         float speedPercent = (getSpeedMultiplier(type) - 1.0F) * 100.0F;
         int damageBonus = getDamageBonus(type);
-        list.add(EnumChatFormatting.GRAY + "Arrow Speed: " + (speedPercent <= 0.0F ? "Normal" : "+" + formatPercent(speedPercent) + "%"));
-        list.add(EnumChatFormatting.GRAY + "Arrow Damage: " + (damageBonus <= 0 ? "Normal" : "+" + damageBonus));
+        list.add(net.minecraft.util.StatCollector.translateToLocalFormatted("text.riftflux.sarrow_speed_s", EnumChatFormatting.GRAY, (speedPercent <= 0.0F ? "Normal" : "+" + formatPercent(speedPercent) + "%")));
+        list.add(net.minecraft.util.StatCollector.translateToLocalFormatted("text.riftflux.sarrow_damage_s", EnumChatFormatting.GRAY, (damageBonus <= 0 ? "Normal" : "+" + damageBonus)));
     }
 
     @SideOnly(value=Side.CLIENT)

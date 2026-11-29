@@ -76,6 +76,16 @@ public final class LookCustomizationScreen extends GuiScreen {
         this.loadLocalFile(file);
     }
 
+    /** Opens the editor with a skin chosen from the kill-trophy collection. */
+    public LookCustomizationScreen(boolean offhand, String url, boolean slimArms, byte[] skinBytes) {
+        this(offhand);
+        this.customSkin = true;
+        this.smallArms = slimArms;
+        this.skinBytes = skinBytes == null ? null : skinBytes.clone();
+        this.enteredUrl = this.skinBytes == null && url != null ? url : "";
+        this.localSkinFile = null;
+    }
+
     private boolean loadLocalFile(File file) {
         if (file == null || !file.isFile()) {
             return false;
@@ -140,16 +150,18 @@ public final class LookCustomizationScreen extends GuiScreen {
         int buttonStep = 25;
         this.buttonList.add(new GuiButton(1, buttonLeft, buttonTop, 140, 20,
                 StatCollector.translateToLocal("gui.locallooks.select_file")));
-        this.buttonList.add(new GuiButton(0, buttonLeft, buttonTop + buttonStep, 140, 20,
+        this.buttonList.add(new GuiButton(5, buttonLeft, buttonTop + buttonStep, 140, 20,
+                StatCollector.translateToLocal("gui.locallooks.trophies")));
+        this.buttonList.add(new GuiButton(0, buttonLeft, buttonTop + buttonStep * 2, 140, 20,
                 StatCollector.translateToLocal("gui.locallooks.refresh")));
-        this.buttonList.add(new GuiButton(2, buttonLeft, buttonTop + buttonStep * 2, 140, 20,
+        this.buttonList.add(new GuiButton(2, buttonLeft, buttonTop + buttonStep * 3, 140, 20,
                 StatCollector.translateToLocal("gui.locallooks.toggle_arms")));
-        this.buttonList.add(new GuiButton(3, buttonLeft, buttonTop + buttonStep * 3, 140, 20,
+        this.buttonList.add(new GuiButton(3, buttonLeft, buttonTop + buttonStep * 4, 140, 20,
                 StatCollector.translateToLocal("gui.locallooks.reset")));
-        this.buttonList.add(new GuiButton(4, buttonLeft, buttonTop + buttonStep * 4, 140, 20,
+        this.buttonList.add(new GuiButton(4, buttonLeft, buttonTop + buttonStep * 5, 140, 20,
                 StatCollector.translateToLocal("gui.done")));
         this.updateButtonState();
-        if (this.customSkin && this.skinBytes != null) {
+        if (this.customSkin && (this.skinBytes != null || this.enteredUrl.length() > 0)) {
             // The selected-file constructor runs before GuiScreen assigns mc.
             // Apply the byte-backed preview once the screen is fully initialized.
             this.applyPreview();
@@ -226,6 +238,8 @@ public final class LookCustomizationScreen extends GuiScreen {
             }
         } else if (button.id == 1) {
             this.mc.displayGuiScreen(new LocalSkinSelectionScreen(this.offhand));
+        } else if (button.id == 5) {
+            this.mc.displayGuiScreen(new TrophySkinScreen(this.offhand));
         } else if (button.id == 2) {
             this.smallArms = !this.smallArms;
             this.applyPreview();

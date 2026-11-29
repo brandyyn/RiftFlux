@@ -6,6 +6,7 @@ public enum EnumTrap implements IBlockEnum {
    NIGHT_STONE("tile.trap.night.name"),
    THUNDER_STONE("tile.trap.thunder.name");
 
+   private static final EnumTrap[] BY_ID = values();
    private String name;
 
    private EnumTrap(String name) {
@@ -17,6 +18,6 @@ public enum EnumTrap implements IBlockEnum {
    }
 
    public static EnumTrap getById(byte id) {
-      return id < values().length ? values()[id] : NIGHT_STONE;
+      return id < BY_ID.length ? BY_ID[id] : NIGHT_STONE;
    }
 }

@@ -20,34 +20,34 @@ public class InvasionCommand extends CommandBase {
 						if(startWave > 0) {
 							mod_Invasion.getFocusNexus().debugStartInvasion(startWave);
 						} else {
-							sender.addChatMessage(new ChatComponentText("There are no waves before the first wave.").setChatStyle(new ChatStyle().setColor(EnumChatFormatting.RED)));
+							sender.addChatMessage(new net.minecraft.util.ChatComponentTranslation("text.riftflux.there_are_no_waves_before_the_first_wave").setChatStyle(new ChatStyle().setColor(EnumChatFormatting.RED)));
 						}
 					}
 				}
 			} else if (args[0].equalsIgnoreCase("end") || args[0].equalsIgnoreCase("stop")) {
 				if (mod_Invasion.getActiveNexus() != null) {
 					mod_Invasion.getActiveNexus().emergencyStop();
-					mod_Invasion.broadcastToAll(EnumChatFormatting.RED, username + " has ended the invasion!");
+					mod_Invasion.broadcastTranslationToAll(EnumChatFormatting.RED, "text.riftflux.invasion.ended_by", username);
 				} else {
-					sender.addChatMessage(new ChatComponentText("There is no invasion to end.").setChatStyle(new ChatStyle().setColor(EnumChatFormatting.RED)));
+					sender.addChatMessage(new net.minecraft.util.ChatComponentTranslation("text.riftflux.there_is_no_invasion_to_end").setChatStyle(new ChatStyle().setColor(EnumChatFormatting.RED)));
 				}
 			} else if (args[0].equalsIgnoreCase("wave") || args[0].equalsIgnoreCase("skip")) {
 				if (args.length != 2) {
-					sender.addChatMessage(new ChatComponentText("Usage: /invasion wave <number>").setChatStyle(new ChatStyle().setColor(EnumChatFormatting.RED)));
+					sender.addChatMessage(new net.minecraft.util.ChatComponentTranslation("text.riftflux.usage_invasion_wave_number").setChatStyle(new ChatStyle().setColor(EnumChatFormatting.RED)));
 				} else if (mod_Invasion.getActiveNexus() == null) {
-					sender.addChatMessage(new ChatComponentText("There is no active invasion.").setChatStyle(new ChatStyle().setColor(EnumChatFormatting.RED)));
+					sender.addChatMessage(new net.minecraft.util.ChatComponentTranslation("text.riftflux.there_is_no_active_invasion").setChatStyle(new ChatStyle().setColor(EnumChatFormatting.RED)));
 				} else {
 					try {
 						int wave = Integer.parseInt(args[1]);
 						if (wave < 1) {
-							sender.addChatMessage(new ChatComponentText("Wave number must be at least 1.").setChatStyle(new ChatStyle().setColor(EnumChatFormatting.RED)));
+							sender.addChatMessage(new net.minecraft.util.ChatComponentTranslation("text.riftflux.wave_number_must_be_at_least_1").setChatStyle(new ChatStyle().setColor(EnumChatFormatting.RED)));
 						} else if (mod_Invasion.getActiveNexus().skipToWave(wave)) {
-							sender.addChatMessage(new ChatComponentText("Skipped the invasion to wave " + EnumChatFormatting.DARK_GREEN + wave + ".").setChatStyle(new ChatStyle().setColor(EnumChatFormatting.GREEN)));
+							sender.addChatMessage(new net.minecraft.util.ChatComponentTranslation("text.riftflux.skipped_the_invasion_to_wave_s_s", EnumChatFormatting.DARK_GREEN, wave).setChatStyle(new ChatStyle().setColor(EnumChatFormatting.GREEN)));
 						} else {
-							sender.addChatMessage(new ChatComponentText("The invasion is not currently spawning waves.").setChatStyle(new ChatStyle().setColor(EnumChatFormatting.RED)));
+							sender.addChatMessage(new net.minecraft.util.ChatComponentTranslation("text.riftflux.the_invasion_is_not_currently_spawning_waves").setChatStyle(new ChatStyle().setColor(EnumChatFormatting.RED)));
 						}
 					} catch (NumberFormatException e) {
-						sender.addChatMessage(new ChatComponentText("Wave number must be a whole number.").setChatStyle(new ChatStyle().setColor(EnumChatFormatting.RED)));
+						sender.addChatMessage(new net.minecraft.util.ChatComponentTranslation("text.riftflux.wave_number_must_be_a_whole_number").setChatStyle(new ChatStyle().setColor(EnumChatFormatting.RED)));
 					}
 				}
 			} else if (args[0].equalsIgnoreCase("range")) {
@@ -56,15 +56,15 @@ public class InvasionCommand extends CommandBase {
 					if (mod_Invasion.getFocusNexus() != null) {
 						if ((radius >= 32) && (radius <= 128)) {
 							if (mod_Invasion.getFocusNexus().setSpawnRadius(radius)) {
-								sender.addChatMessage(new ChatComponentText("Set Nexus range to " + EnumChatFormatting.DARK_GREEN + radius).setChatStyle(new ChatStyle().setColor(EnumChatFormatting.GREEN)));
+								sender.addChatMessage(new net.minecraft.util.ChatComponentTranslation("text.riftflux.set_nexus_range_to_s_s", EnumChatFormatting.DARK_GREEN, radius).setChatStyle(new ChatStyle().setColor(EnumChatFormatting.GREEN)));
 							} else {
-								sender.addChatMessage(new ChatComponentText("Can't change range while Nexus is active.").setChatStyle(new ChatStyle().setColor(EnumChatFormatting.RED)));
+								sender.addChatMessage(new net.minecraft.util.ChatComponentTranslation("text.riftflux.can_t_change_range_while_nexus_is_active").setChatStyle(new ChatStyle().setColor(EnumChatFormatting.RED)));
 							}
 						} else {
-							sender.addChatMessage(new ChatComponentText("Range must be between 32 and 128.").setChatStyle(new ChatStyle().setColor(EnumChatFormatting.RED)));
+							sender.addChatMessage(new net.minecraft.util.ChatComponentTranslation("text.riftflux.range_must_be_between_32_and_128").setChatStyle(new ChatStyle().setColor(EnumChatFormatting.RED)));
 						}
 					} else {
-						sender.addChatMessage(new ChatComponentText("Right-click the Nexus first to set target for commands.").setChatStyle(new ChatStyle().setColor(EnumChatFormatting.GOLD)));
+						sender.addChatMessage(new net.minecraft.util.ChatComponentTranslation("text.riftflux.right_click_the_nexus_first_to_set_target_for_co").setChatStyle(new ChatStyle().setColor(EnumChatFormatting.GOLD)));
 					}
 				}
 			} else if (args[0].equalsIgnoreCase("spawnertest")) {
@@ -122,9 +122,9 @@ public class InvasionCommand extends CommandBase {
 					mod_Invasion.getFocusNexus().createBolt(x, y, z, time);
 				}
 			} else if (args[0].equalsIgnoreCase("status")) {
-				sender.addChatMessage(new ChatComponentText("Nexus status: " + EnumChatFormatting.DARK_GREEN + mod_Invasion.getFocusNexus().isActive()).setChatStyle(new ChatStyle().setColor(EnumChatFormatting.GREEN)));
+				sender.addChatMessage(new net.minecraft.util.ChatComponentTranslation("text.riftflux.nexus_status_s_s", EnumChatFormatting.DARK_GREEN, mod_Invasion.getFocusNexus().isActive()).setChatStyle(new ChatStyle().setColor(EnumChatFormatting.GREEN)));
 			}else{
-				sender.addChatMessage(new ChatComponentText("Command not recognized, use /invasion help for a list of all available commands").setChatStyle(new ChatStyle().setColor(EnumChatFormatting.RED)));
+				sender.addChatMessage(new net.minecraft.util.ChatComponentTranslation("text.riftflux.command_not_recognized_use_invasion_help_for_a_l").setChatStyle(new ChatStyle().setColor(EnumChatFormatting.RED)));
 			}
 				
 		} else {
@@ -141,11 +141,11 @@ public class InvasionCommand extends CommandBase {
 	}
 	
 	public static void sendCommandHelp(ICommandSender sender) {
-		sender.addChatMessage(new ChatComponentText("--- Showing Invasion help page 1 of 1 ---").setChatStyle(new ChatStyle().setColor(EnumChatFormatting.DARK_GREEN)));
-		sender.addChatMessage(new ChatComponentText("/invasion begin x" + EnumChatFormatting.GRAY + " - start a wave").setChatStyle(new ChatStyle().setColor(EnumChatFormatting.GREEN)));
-		sender.addChatMessage(new ChatComponentText("/invasion end" + EnumChatFormatting.GRAY + " - end the current invasion").setChatStyle(new ChatStyle().setColor(EnumChatFormatting.GREEN)));
-		sender.addChatMessage(new ChatComponentText("/invasion wave x" + EnumChatFormatting.GRAY + " - skip the active invasion to a wave").setChatStyle(new ChatStyle().setColor(EnumChatFormatting.GREEN)));
-		sender.addChatMessage(new ChatComponentText("/invasion range x" + EnumChatFormatting.GRAY + " - set the spawn range").setChatStyle(new ChatStyle().setColor(EnumChatFormatting.GREEN)));
+		sender.addChatMessage(new net.minecraft.util.ChatComponentTranslation("text.riftflux.showing_invasion_help_page_1_of_1").setChatStyle(new ChatStyle().setColor(EnumChatFormatting.DARK_GREEN)));
+		sender.addChatMessage(new net.minecraft.util.ChatComponentTranslation("text.riftflux.invasion_begin_x_s_start_a_wave", EnumChatFormatting.GRAY).setChatStyle(new ChatStyle().setColor(EnumChatFormatting.GREEN)));
+		sender.addChatMessage(new net.minecraft.util.ChatComponentTranslation("text.riftflux.invasion_end_s_end_the_current_invasion", EnumChatFormatting.GRAY).setChatStyle(new ChatStyle().setColor(EnumChatFormatting.GREEN)));
+		sender.addChatMessage(new net.minecraft.util.ChatComponentTranslation("text.riftflux.invasion_wave_x_s_skip_the_active_invasion_to_a", EnumChatFormatting.GRAY).setChatStyle(new ChatStyle().setColor(EnumChatFormatting.GREEN)));
+		sender.addChatMessage(new net.minecraft.util.ChatComponentTranslation("text.riftflux.invasion_range_x_s_set_the_spawn_range", EnumChatFormatting.GRAY).setChatStyle(new ChatStyle().setColor(EnumChatFormatting.GREEN)));
 	}
 	
 }

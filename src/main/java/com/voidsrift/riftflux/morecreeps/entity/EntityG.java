@@ -5,7 +5,6 @@ import com.voidsrift.riftflux.morecreeps.sound.CreepsSounds;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EnumCreatureType;
 import net.minecraft.entity.ai.EntityAIAttackOnCollide;
-import net.minecraft.entity.ai.EntityAIBreakDoor;
 import net.minecraft.entity.ai.EntityAIHurtByTarget;
 import net.minecraft.entity.ai.EntityAILookIdle;
 import net.minecraft.entity.ai.EntityAIMoveTowardsRestriction;
@@ -81,10 +80,7 @@ public class EntityG extends EntityCreepBase implements IMob, IEntityCanChangeSi
     protected void initEntityAI() {
         clearAITasks();
 
-        getNavigator().setBreakDoors(true);
-
         tasks.addTask(1, new EntityAISwimming(this));
-        tasks.addTask(2, new EntityAIBreakDoor(this));
         tasks.addTask(3, new EntityAIAttackOnCollide(this, 1.0D, true));
         tasks.addTask(4, new EntityAIMoveTowardsRestriction(this, 0.5D));
         tasks.addTask(5, new EntityAIWander(this, 1.0D));

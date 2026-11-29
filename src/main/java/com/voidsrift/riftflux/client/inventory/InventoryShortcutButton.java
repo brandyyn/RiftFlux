@@ -9,6 +9,8 @@ import net.minecraft.util.ResourceLocation;
 import org.lwjgl.opengl.GL11;
 
 final class InventoryShortcutButton extends GuiButton {
+    /** Mod presence is fixed after loading; resolved once instead of a map lookup per call. */
+    private static final boolean HATS_LOADED = com.voidsrift.riftflux.util.ModPresence.isLoaded("Hats");
     static final int SIZE = 8;
     static final int PET_ROSTER_SIZE = 16;
 
@@ -37,7 +39,9 @@ final class InventoryShortcutButton extends GuiButton {
     }
 
     private static int getSize(Shortcut shortcut) {
-        return shortcut == Shortcut.PET_ROSTER ? PET_ROSTER_SIZE : SIZE;
+        return shortcut == Shortcut.PET_ROSTER
+                ? Math.max(1, Math.round(PET_ROSTER_SIZE * ModConfig.inventoryPetRosterIconScale))
+                : SIZE;
     }
 
     boolean isHovered(int mouseX, int mouseY) {
@@ -73,7 +77,7 @@ final class InventoryShortcutButton extends GuiButton {
     }
 
     private boolean isAvailable() {
-        return this.shortcut != Shortcut.HATS || ModPresence.isLoaded("Hats");
+        return this.shortcut != Shortcut.HATS || HATS_LOADED;
     }
 
     private void drawIcon() {

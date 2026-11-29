@@ -39,7 +39,6 @@ public final class CelestialFogEventServerEvents {
     private static final int WEATHER_EVENT_SALT = 0x3E9C1A71;
     private static final int FALLING_STARS_NIGHT_EVENT_SALT = 0x6F4A9D13;
     private static final long UPDATE_INTERVAL_TICKS = 20L;
-    private static final long RESYNC_INTERVAL_TICKS = 200L;
 
     private static final Int2ObjectOpenHashMap<DimensionState> states = new Int2ObjectOpenHashMap<DimensionState>();
 
@@ -209,7 +208,6 @@ public final class CelestialFogEventServerEvents {
         int dimensionId = getDimensionId(world);
         DimensionState state = getState(world);
         boolean changed = updateState(world, state);
-        long totalTime = world.getTotalWorldTime();
 
         if (target != null) {
             RFNetwork.CH.sendTo(new MsgSyncCelestialFogEvents(
@@ -221,8 +219,9 @@ public final class CelestialFogEventServerEvents {
             return;
         }
 
-        if (force || changed || totalTime - state.lastSyncTick >= RESYNC_INTERVAL_TICKS) {
-            state.lastSyncTick = totalTime;
+        // Reliable packets plus login/respawn/dimension hooks cover consumers;
+        // unchanged event state does not need periodic rebroadcasting.
+        if (force || changed) {
             RFNetwork.CH.sendToDimension(
                     new MsgSyncCelestialFogEvents(
                             dimensionId, state.dayFog, state.nightFog, state.weatherFog,
@@ -273,7 +272,6 @@ public final class CelestialFogEventServerEvents {
         applyOverride(state, event, value, getDimensionId(world));
         savePersistentOverrides(world, state);
         updateState(world, state);
-        state.lastSyncTick = world.getTotalWorldTime();
         syncDimension(world, state);
     }
 
@@ -313,7 +311,6 @@ public final class CelestialFogEventServerEvents {
         }
         savePersistentOverrides(world, state);
         updateState(world, state);
-        state.lastSyncTick = world.getTotalWorldTime();
         syncDimension(world, state);
     }
 
@@ -337,7 +334,6 @@ public final class CelestialFogEventServerEvents {
         }
         savePersistentOverrides(world, state);
         updateState(world, state);
-        state.lastSyncTick = world.getTotalWorldTime();
         syncDimension(world, state);
     }
 
@@ -358,7 +354,6 @@ public final class CelestialFogEventServerEvents {
         }
         savePersistentOverrides(world, state);
         updateState(world, state);
-        state.lastSyncTick = world.getTotalWorldTime();
         syncDimension(world, state);
     }
 
@@ -384,7 +379,6 @@ public final class CelestialFogEventServerEvents {
         com.voidsrift.riftflux.mist.CelestialSpawnEvents.clearEventOverrides(getDimensionId(world));
         savePersistentOverrides(world, state);
         updateState(world, state);
-        state.lastSyncTick = world.getTotalWorldTime();
         syncDimension(world, state);
     }
 
@@ -528,6 +522,27 @@ public final class CelestialFogEventServerEvents {
                 com.voidsrift.riftflux.mist.MistConfig.dayChance);
         boolean nightMist = mistAllowed && isTimedEventEnabled(world, 12000, 24000, 0x4D158,
                 com.voidsrift.riftflux.mist.MistConfig.nightChance);
+        CelestialEventExclusions.Group[] exclusions = CelestialEventExclusions.groups();
+        if (exclusions.length > 0) {
+            // Applied to natural rolls; mist/star overrides below still force their event on,
+            // and command-forced fog is never suppressed.
+            boolean fogForced = state.fogOverride >= 0 || state.dayFogOverride >= 0
+                    || state.nightFogOverride >= 0 || state.weatherFogOverride >= 0;
+            boolean[] a = SCRATCH_ACTIVE;
+            a[0] = dayFog;
+            a[1] = nightFog;
+            a[2] = weatherFog;
+            a[3] = dayMist;
+            a[4] = nightMist;
+            a[5] = starShower;
+            applyExclusions(world, exclusions, fogForced);
+            dayFog = a[0];
+            nightFog = a[1];
+            weatherFog = a[2];
+            dayMist = a[3];
+            nightMist = a[4];
+            starShower = a[5];
+        }
         if (state.mistOverride >= 0) {
             dayMist = state.mistOverride == 1;
             nightMist = state.mistOverride == 1;
@@ -562,6 +577,93 @@ public final class CelestialFogEventServerEvents {
         state.weatherFog = weatherFog;
         state.starShower = starShower;
         return changed;
+    }
+
+    /** Server-thread scratch: dayFog, nightFog, weatherFog, dayMist, nightMist, starShower. */
+    private static final boolean[] SCRATCH_ACTIVE = new boolean[6];
+
+    private static void applyExclusions(World world, CelestialEventExclusions.Group[] groups, boolean fogForced) {
+        String sunTexture = null;
+        String moonTexture = null;
+        boolean celestialResolved = false;
+        for (CelestialEventExclusions.Group group : groups) {
+            int[] tokens = group.tokens;
+            int winner = -1;
+            // Sun/moon events are computed client-side from the shared seed and cannot be suppressed,
+            // so an active one always wins its group; otherwise the first listed active event wins.
+            for (int pass = 0; pass < 2 && winner < 0; pass++) {
+                boolean celestialPass = pass == 0;
+                for (int i = 0; i < tokens.length; i++) {
+                    int token = tokens[i];
+                    if (CelestialEventExclusions.isCelestial(token) != celestialPass) continue;
+                    boolean active;
+                    if (celestialPass) {
+                        if (!celestialResolved) {
+                            sunTexture = com.voidsrift.riftflux.mist.CelestialSpawnEvents.getActiveSunEventTexture(world);
+                            moonTexture = com.voidsrift.riftflux.mist.CelestialSpawnEvents.getActiveMoonEventTexture(world);
+                            celestialResolved = true;
+                        }
+                        active = isCelestialActive(token, group.textures[i], sunTexture, moonTexture);
+                    } else {
+                        active = isNaturalActive(token);
+                    }
+                    if (active) {
+                        winner = i;
+                        break;
+                    }
+                }
+            }
+            if (winner < 0) continue;
+            for (int i = 0; i < tokens.length; i++) {
+                if (i != winner) suppress(tokens[i], fogForced);
+            }
+        }
+    }
+
+    private static boolean isCelestialActive(int token, String texture, String sunTexture, String moonTexture) {
+        switch (token) {
+            case CelestialEventExclusions.SUN_EVENT: return sunTexture != null;
+            case CelestialEventExclusions.MOON_EVENT: return moonTexture != null;
+            case CelestialEventExclusions.NAMED_SUN: return texture.equalsIgnoreCase(sunTexture);
+            case CelestialEventExclusions.NAMED_MOON: return texture.equalsIgnoreCase(moonTexture);
+            default: return false;
+        }
+    }
+
+    private static boolean isNaturalActive(int token) {
+        boolean[] a = SCRATCH_ACTIVE;
+        switch (token) {
+            case CelestialEventExclusions.FOG: return a[0] || a[1] || a[2];
+            case CelestialEventExclusions.DAY_FOG: return a[0];
+            case CelestialEventExclusions.NIGHT_FOG: return a[1];
+            case CelestialEventExclusions.WEATHER_FOG: return a[2];
+            case CelestialEventExclusions.MIST: return a[3] || a[4];
+            case CelestialEventExclusions.DAY_MIST: return a[3];
+            case CelestialEventExclusions.NIGHT_MIST: return a[4];
+            case CelestialEventExclusions.STAR_SHOWER: return a[5];
+            default: return false;
+        }
+    }
+
+    private static void suppress(int token, boolean fogForced) {
+        boolean[] a = SCRATCH_ACTIVE;
+        switch (token) {
+            case CelestialEventExclusions.FOG:
+                if (!fogForced) {
+                    a[0] = false;
+                    a[1] = false;
+                    a[2] = false;
+                }
+                break;
+            case CelestialEventExclusions.DAY_FOG: if (!fogForced) a[0] = false; break;
+            case CelestialEventExclusions.NIGHT_FOG: if (!fogForced) a[1] = false; break;
+            case CelestialEventExclusions.WEATHER_FOG: if (!fogForced) a[2] = false; break;
+            case CelestialEventExclusions.MIST: a[3] = false; a[4] = false; break;
+            case CelestialEventExclusions.DAY_MIST: a[3] = false; break;
+            case CelestialEventExclusions.NIGHT_MIST: a[4] = false; break;
+            case CelestialEventExclusions.STAR_SHOWER: a[5] = false; break;
+            default: break; // Sun/moon events are client-computed and never suppressed.
+        }
     }
 
     private static boolean updateWeatherEvent(World world, DimensionState state) {
@@ -689,7 +791,6 @@ public final class CelestialFogEventServerEvents {
         private byte moonOverride = -1;
         private String sunTextureOverride;
         private String moonTextureOverride;
-        private long lastSyncTick = Long.MIN_VALUE / 2L;
     }
 
     private static boolean isEventActive(World world, DimensionState state, ManualEvent event) {

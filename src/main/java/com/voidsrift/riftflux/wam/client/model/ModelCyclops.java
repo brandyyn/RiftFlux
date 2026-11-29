@@ -1,10 +1,13 @@
 package com.voidsrift.riftflux.wam.client.model;
 
 import com.voidsrift.riftflux.wam.entity.EntityCyclops;
+import com.voidsrift.riftflux.mixin.accessor.ModelBoxAccessor;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import net.minecraft.client.model.ModelBase;
+import net.minecraft.client.model.ModelBox;
 import net.minecraft.client.model.ModelRenderer;
+import net.minecraft.client.model.TexturedQuad;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.util.MathHelper;
@@ -429,6 +432,18 @@ extends ModelBase {
         this.Shape33.addChild(this.Shape26);
         this.Shape33.addChild(this.Shape27);
         this.Shape33.addChild(this.Shape28);
+        retainToothFace(this.Shape37);
+        retainToothFace(this.Shape38);
+        retainToothFace(this.Shape39);
+        retainToothFace(this.Shape40);
+    }
+
+    private static void retainToothFace(ModelRenderer tooth) {
+        // Zero-depth boxes put differently textured front and back faces on the
+        // same plane. Keep the front face; RenderLiving renders it with culling disabled.
+        ModelBoxAccessor box = (ModelBoxAccessor) (ModelBox) tooth.cubeList.get(0);
+        TexturedQuad front = box.riftflux$getQuadList()[4];
+        box.riftflux$setQuadList(new TexturedQuad[]{front});
     }
 
     public void render(Entity var1, float var2, float var3, float var4, float var5, float var6, float var7) {        this.setRotationAngles(var2, var3, var4, var5, var6, var7, var1);

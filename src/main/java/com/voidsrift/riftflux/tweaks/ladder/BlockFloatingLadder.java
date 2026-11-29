@@ -1,10 +1,16 @@
 package com.voidsrift.riftflux.tweaks.ladder;
 
+import com.voidsrift.riftflux.ModConfig;
+import com.voidsrift.riftflux.riftflux;
 import com.voidsrift.riftflux.tweaks.ladder.client.RFRenderIds;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockLadder;
-import net.minecraft.init.Blocks;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.EntityLivingBase;
+import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.Item;
+import net.minecraft.util.AxisAlignedBB;
+import net.minecraft.world.IBlockAccess;
 import net.minecraft.world.World;
 
 import java.util.Random;
@@ -24,14 +30,14 @@ public class BlockFloatingLadder extends BlockLadder {
         setBlockName("riftflux.floating_ladder");
         setBlockTextureName("minecraft:ladder");
 
-        // We don't want it to show up as a separate block in creative tabs.
-        setCreativeTab(null);
+        // Separate mode exposes the item used to extend a ladder column.
+        setCreativeTab(net.minecraft.creativetab.CreativeTabs.tabDecorations);
     }
 
     @Override
     public boolean canPlaceBlockAt(World world, int x, int y, int z) {
-        // Only allow if there is a ladder above (vanilla or floating ladder).
-        return world.getBlock(x, y + 1, z) instanceof BlockLadder;
+        // In separate mode placement is handled by the column extension event.
+        return !ModConfig.extendLaddersDownward && world.getBlock(x, y + 1, z) instanceof BlockLadder;
     }
 
     @Override
@@ -46,7 +52,7 @@ public class BlockFloatingLadder extends BlockLadder {
 
     @Override
     public Item getItemDropped(int meta, Random rand, int fortune) {
-        return Item.getItemFromBlock(Blocks.ladder);
+        return Item.getItemFromBlock(this);
     }
 
     @Override
@@ -59,7 +65,66 @@ public class BlockFloatingLadder extends BlockLadder {
         return super.getRenderType();
     }
 
-    // IMPORTANT: We intentionally do NOT override any bounds/collision methods.
-    // BlockFloatingLadder extends BlockLadder; by inheriting BlockLadder's bounds/collision behavior,
-    // the Hanging Ladder's physical/selection hitbox exactly matches vanilla ladders.
+    @Override
+    public void setBlockBoundsBasedOnState(IBlockAccess world, int x, int y, int z) {
+        HangingLadderShape shape = HangingLadderShape.forMetadata(world.getBlockMetadata(x, y, z));
+        if (!usesThinCollision() || shape == null) {
+            super.setBlockBoundsBasedOnState(world, x, y, z);
+            return;
+        }
+        setBlockBounds((float) shape.minX, 0.0F, (float) shape.minZ,
+                (float) shape.maxX, 1.0F, (float) shape.maxZ);
+    }
+
+    @Override
+    public AxisAlignedBB getCollisionBoundingBoxFromPool(World world, int x, int y, int z) {
+        if (!usesThinCollision()) {
+            return super.getCollisionBoundingBoxFromPool(world, x, y, z);
+        }
+        return contactCollision(world, x, y, z);
+    }
+
+    public static boolean usesThinCollision() {
+        return ModConfig.enableHangingLadders && (ModConfig.thinLadderCollision || ModConfig.ladderContactClimbing);
+    }
+
+    public static AxisAlignedBB contactCollision(IBlockAccess world, int x, int y, int z) {
+        HangingLadderShape shape = HangingLadderShape.forMetadata(world.getBlockMetadata(x, y, z));
+        return shape == null ? null : AxisAlignedBB.getBoundingBox(
+                x + shape.minX, y, z + shape.minZ, x + shape.maxX, y + 1.0D, z + shape.maxZ);
+    }
+
+    @Override
+    public boolean isLadder(IBlockAccess world, int x, int y, int z, EntityLivingBase entity) {
+        if (!ModConfig.enableHangingLadders || !ModConfig.ladderContactClimbing) {
+            return super.isLadder(world, x, y, z, entity);
+        }
+        return isMobInContact(world, x, y, z, entity);
+    }
+
+    public static boolean isMobInContact(IBlockAccess world, int x, int y, int z, EntityLivingBase entity) {
+        // Players use block-owned contact movement instead of vanilla's whole-cell
+        // ladder clamp and collision-triggered ascent. Other mobs retain ladder AI.
+        if (entity instanceof EntityPlayer) return false;
+        HangingLadderShape shape = HangingLadderShape.forMetadata(world.getBlockMetadata(x, y, z));
+        return shape != null && entity != null && shape.touches(entity.boundingBox, x, y, z);
+    }
+
+    @Override
+    public void onEntityCollidedWithBlock(World world, int x, int y, int z, Entity entity) {
+        if (ModConfig.enableHangingLadders && ModConfig.ladderContactClimbing) handleContact(world, x, y, z, entity);
+    }
+
+    public static void handleContact(World world, int x, int y, int z, Entity entity) {
+        if (!(entity instanceof EntityPlayer)) return;
+        EntityPlayer player = (EntityPlayer) entity;
+        if (player.ridingEntity != null || player.noClip || player.capabilities.isFlying || player.isDead) return;
+        int metadata = world.getBlockMetadata(x, y, z);
+        HangingLadderShape shape = HangingLadderShape.forMetadata(metadata);
+        if (shape == null || !shape.touches(player.boundingBox, x, y, z)) return;
+        player.fallDistance = 0.0F;
+        if (world.isRemote) {
+            riftflux.proxy.onHangingLadderContact(player, x, y, z, metadata);
+        }
+    }
 }

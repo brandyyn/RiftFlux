@@ -18,6 +18,8 @@ public final class ModBlocks {
     public static Block[] glowCarpets = new Block[GLOW_CARPET_VARIANTS];
     public static int glowCarpetRenderId = -1;
     public static Block voidFlux;
+    /** Indexed by Glint Rune metadata; null entries when coloured torches are disabled. */
+    public static final BlockGlintTorch[] glintTorches = new BlockGlintTorch[16];
 
     private ModBlocks() {
     }
@@ -48,6 +50,23 @@ public final class ModBlocks {
                 .setCreativeTab(CreativeTabs.tabBlock);
         voidFlux.setHarvestLevel("pickaxe", 3);
         GameRegistry.registerBlock(voidFlux, "void_flux");
+
+        if (com.voidsrift.riftflux.ModConfig.glintRuneColoredTorches) {
+            for (int i = 0; i < glintTorches.length; i++) {
+                glintTorches[i] = new BlockGlintTorch(i);
+                GameRegistry.registerBlock(glintTorches[i], "glint_torch_" + i);
+            }
+        }
+    }
+
+    /** Eight torches around a Glint Rune make eight torches of that colour. Runs after the rune item exists. */
+    public static void registerGlintTorchRecipes() {
+        for (int i = 0; i < glintTorches.length; i++) {
+            if (glintTorches[i] != null) {
+                GameRegistry.addRecipe(new net.minecraft.item.ItemStack(glintTorches[i], 8), "TTT", "TRT", "TTT",
+                        'T', Blocks.torch, 'R', new net.minecraft.item.ItemStack(com.voidsrift.riftflux.vortex.item.ModItems.glintRune, 1, i));
+            }
+        }
     }
 
     public static Block getRandomGlowCarpetVariant(Random rand) {

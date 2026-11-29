@@ -50,10 +50,10 @@ public class TileEntityCardboardBox extends TileEntityContainer {
 	}
 
 	@Override
-	public void updateEntity() {
-		super.updateEntity();
-
-		if ((lidAngle > 0.0F) && (prevLidAngle == 0.0F))
+	public void onContainerOpened() {
+		boolean firstPlayer = (getPlayersUsing() == 0);
+		super.onContainerOpened();
+		if (firstPlayer && !worldObj.isRemote)
 			worldObj.playSoundEffect(xCoord + 0.5D, yCoord + 0.5D, zCoord + 0.5D,
 					"riftflux:cardboard_open", 0.5F, worldObj.rand.nextFloat() * 0.1F + 0.9F);
 	}
@@ -79,18 +79,21 @@ public class TileEntityCardboardBox extends TileEntityContainer {
 	@Override
 	public void onBlockDestroyed() {
 		if (!canPickUp() || destroyed) return;
+		destroyed = true;
 		boolean empty = StackUtils.isEmpty(contents);
 		if (!empty) {
 			uses--;
 			if (!canPickUp()) {
-				destroyed = true;
 				dropContents();
 				return;
 			}
 		}
 		ItemStack stack = getItemDropped();
-		if (!empty)
+		if (!empty) {
 			StackUtils.setStackContents(stack, contents);
+			// The packed item now owns these contents, not the removed tile or its GUI.
+			java.util.Arrays.fill(contents, null);
+		}
 		onItemDropped(stack);
 		// Don't drop an empty cardboard box in creative.
 		if (!empty || !brokenInCreative)

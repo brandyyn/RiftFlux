@@ -3,10 +3,6 @@ package net.nmccoy.legendgear.legacy.blocks;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import java.util.ArrayList;
-import java.util.HashSet;
-import java.util.HashMap;
-import java.util.Map;
-import java.util.Set;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockContainer;
 import net.minecraft.block.material.Material;
@@ -30,9 +26,6 @@ import net.nmccoy.legendgear.legacy.CommonProxy;
 import net.nmccoy.legendgear.legacy.LegendGear;
 
 public class BlockJar extends BlockContainer {
-    private static final Map<String, ItemStack> SILK_DROPS = new HashMap<String, ItemStack>();
-    private static final Set<String> SUPPRESSED_CONTENT_DROPS = new HashSet<String>();
-
     @SideOnly(Side.CLIENT)
     private IIcon topIcon;
     @SideOnly(Side.CLIENT)
@@ -108,9 +101,7 @@ public class BlockJar extends BlockContainer {
 
     @Override
     public void breakBlock(World world, int x, int y, int z, Block block, int meta) {
-        String key = this.harvestKey(world, x, y, z);
-        boolean suppressContents = SUPPRESSED_CONTENT_DROPS.remove(key);
-        if (!world.isRemote && !suppressContents) {
+        if (!world.isRemote) {
             TileEntityJar tile = this.getJar(world, x, y, z);
             if (tile != null && tile.contents != null) {
                 ItemStack dropStack = tile.extractItems(tile.getStoredItemCount());
@@ -137,21 +128,9 @@ public class BlockJar extends BlockContainer {
 
     @Override
     public boolean removedByPlayer(World world, EntityPlayer player, int x, int y, int z, boolean willHarvest) {
-        if (world != null && player != null && EnchantmentHelper.getSilkTouchModifier(player)) {
-            TileEntityJar tile = this.getJar(world, x, y, z);
-            if (tile != null) {
-                ItemStack drop = tile.createJarDrop(new ItemStack(this));
-                if (drop != null) {
-                    SILK_DROPS.put(this.harvestKey(world, x, y, z), drop);
-                }
-            }
-            String key = this.harvestKey(world, x, y, z);
-            SUPPRESSED_CONTENT_DROPS.add(key);
-            if (!world.setBlockToAir(x, y, z)) {
-                SUPPRESSED_CONTENT_DROPS.remove(key);
-                SILK_DROPS.remove(key);
-                return false;
-            }
+        if (willHarvest && player != null && EnchantmentHelper.getSilkTouchModifier(player)) {
+            // Forge calls harvestBlock next. Keep the actual tile until it can transfer
+            // its contents; no detached drop can survive a world/coordinate reuse.
             return true;
         }
         return super.removedByPlayer(world, player, x, y, z, willHarvest);
@@ -163,9 +142,13 @@ public class BlockJar extends BlockContainer {
             return;
         }
 
-        ItemStack silkDrop = SILK_DROPS.remove(this.harvestKey(world, x, y, z));
-        if (silkDrop != null) {
-            this.dropBlockAsItem(world, x, y, z, silkDrop);
+        if (player != null && EnchantmentHelper.getSilkTouchModifier(player)) {
+            if (world.getBlock(x, y, z) != this) return;
+            TileEntityJar tile = this.getJar(world, x, y, z);
+            if (tile != null) {
+                ItemStack silkDrop = this.removePackedJar(world, x, y, z, tile);
+                if (silkDrop != null) this.dropBlockAsItem(world, x, y, z, silkDrop);
+            }
             return;
         }
 
@@ -240,15 +223,8 @@ public class BlockJar extends BlockContainer {
     }
 
     private boolean pickupJar(World world, int x, int y, int z, EntityPlayer player, TileEntityJar tile) {
-        ItemStack jarStack = tile.createJarDrop(new ItemStack(this));
+        ItemStack jarStack = this.removePackedJar(world, x, y, z, tile);
         if (jarStack == null) {
-            return false;
-        }
-
-        String key = this.harvestKey(world, x, y, z);
-        SUPPRESSED_CONTENT_DROPS.add(key);
-        if (!world.setBlockToAir(x, y, z)) {
-            SUPPRESSED_CONTENT_DROPS.remove(key);
             return false;
         }
 
@@ -265,9 +241,17 @@ public class BlockJar extends BlockContainer {
         return tile instanceof TileEntityJar ? (TileEntityJar) tile : null;
     }
 
-    private String harvestKey(World world, int x, int y, int z) {
-        int dimension = world != null && world.provider != null ? world.provider.dimensionId : 0;
-        return dimension + ":" + x + ":" + y + ":" + z;
+    private ItemStack removePackedJar(World world, int x, int y, int z, TileEntityJar tile) {
+        ItemStack drop = tile.createJarDrop(this.createStackedBlock(0));
+        if (drop == null) return null;
+        // Claim before breakBlock/spawn callbacks. Restore only if removal failed.
+        tile.clearContents();
+        if (!world.setBlockToAir(x, y, z)) {
+            tile.loadFromJarItem(drop);
+            tile.markDirty();
+            return null;
+        }
+        return drop;
     }
 
     private void syncPlayerInventory(EntityPlayer player) {

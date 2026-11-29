@@ -29,6 +29,8 @@ import net.nmccoy.legendgear.legacy.LegendGear;
         @Optional.Interface(iface = "baubles.api.expanded.IBaubleExpanded", modid = "Baubles")
 })
 public class ItemHeadband extends ItemArmor implements IBaubleExpanded, IBauble {
+    /** Mod presence is fixed after loading; resolved once instead of a map lookup per call. */
+    private static final boolean BAUBLES_LOADED = com.voidsrift.riftflux.util.ModPresence.isLoaded("Baubles");
     public ItemHeadband(int par1) {
         super(LegendGear.armorHeadband, 0, 0);
         this.setUnlocalizedName("itemHeadband");
@@ -107,7 +109,7 @@ public class ItemHeadband extends ItemArmor implements IBaubleExpanded, IBauble 
                 && headslot.getItem() == LegendGear.itemHeadband
                 && (LegendGear.headbandOfValorDamageBonusWithArmor || ItemHeadband.isNaked(ep))) {
             poweredHeadband = headslot;
-        } else if (LegendGear.headbandOfValorHeadBaubleDamageBonus && com.voidsrift.riftflux.util.ModPresence.isLoaded("Baubles")) {
+        } else if (LegendGear.headbandOfValorHeadBaubleDamageBonus && BAUBLES_LOADED) {
             baubleSlot = this.findHeadBaubleSlot(ep);
             poweredHeadband = baubleSlot >= 0 ? this.getBaubleStack(ep, baubleSlot) : null;
             fromBaubleSlot = poweredHeadband != null;

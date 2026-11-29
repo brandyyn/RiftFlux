@@ -17,8 +17,10 @@ public class ThaumcraftWarpSyncCompat {
     private static final Logger LOGGER = LogManager.getLogger("RiftFluxThaumcraft");
     private static final long STALE_ENTRY_MS = 30L * 60L * 1000L;
     private static final int MAX_EARLY_WARP_LOG_ENTRIES = 2048;
+    // Concurrent conditional removal must not discard another thread's refreshed timestamp.
     private static final ConcurrentHashMap<UUID, Long> PENDING_WARP_SYNC =
             new ConcurrentHashMap<UUID, Long>();
+    // putIfAbsent and conditional removal require atomic concurrent map operations.
     private static final ConcurrentHashMap<String, Long> LOGGED_EARLY_WARP_RESEARCH =
             new ConcurrentHashMap<String, Long>();
 

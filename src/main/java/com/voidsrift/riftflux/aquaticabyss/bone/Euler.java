@@ -38,6 +38,24 @@ public class Euler {
         this.z += angle.z;
     }
 
+    /**
+     * Unit direction of this rotation into {@code out} (x, y, z): {@link #rotateVector} without the length and without
+     * allocating, for code that runs every tick or frame.
+     */
+    public void direction(double[] out) {
+        float conv = (float)Math.PI / 180.0F;
+        float yawOffset = (float)Math.PI / 2.0F;
+        float xSin = MathHelper.sin(x * conv);
+        float xCos = MathHelper.cos(x * conv);
+        float ySin = MathHelper.sin(y * conv + yawOffset);
+        float yCos = MathHelper.cos(y * conv + yawOffset);
+        float zSin = MathHelper.sin(z * conv);
+        float zCos = MathHelper.cos(z * conv);
+        out[0] = xCos * yCos;
+        out[1] = xCos * ySin * zSin - zCos * xSin;
+        out[2] = xSin * zSin + xCos * zCos * ySin;
+    }
+
     public Vec3 rotateVector(float length) {
         if (length == 0.0F) {
             return Vec3.createVectorHelper(0.0D, 0.0D, 0.0D);

@@ -35,6 +35,9 @@ public class CommonProxy {
     public void addFlareParticle(World world, double x, double y, double z, double vx, double vy, double vz, float scale) {
     }
 
+    public void addSparkleParticle(World world, double x, double y, double z, double vx, double vy, double vz, float scale, int rgb) {
+    }
+
     public void addSparkleParticle(World world, double x, double y, double z, double vx, double vy, double vz, float scale) {
     }
 

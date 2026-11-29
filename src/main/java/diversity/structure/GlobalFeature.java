@@ -33,6 +33,8 @@ extends StructureComponent {
     protected int scatteredFeatureSizeY;
     protected int scatteredFeatureSizeZ;
     protected int field_74936_d = -1;
+    /** Populate passes still expected for this cave; -1 until the first pass. Not persisted: a reload only delays release. */
+    private int pendingCaveBuilds = -1;
 
     public GlobalFeature() {
     }
@@ -93,6 +95,21 @@ extends StructureComponent {
     public boolean addComponentParts(World world, Random random, StructureBoundingBox structureBoundingBox) {
         this.build(world, random, structureBoundingBox);
         return true;
+    }
+
+    /**
+     * Counts one populate pass and reports whether it was the last one covering this component.
+     * Populate areas are 16x16 cells offset by 8 blocks, so the pass count is the number of
+     * such cells the bounding box overlaps. Caves keep their voxel model until then, instead of
+     * regenerating the full model for every chunk they span.
+     */
+    protected final boolean finishCaveChunk() {
+        if (this.pendingCaveBuilds < 0) {
+            int cellsX = ((this.boundingBox.maxX - 8) >> 4) - ((this.boundingBox.minX - 8) >> 4) + 1;
+            int cellsZ = ((this.boundingBox.maxZ - 8) >> 4) - ((this.boundingBox.minZ - 8) >> 4) + 1;
+            this.pendingCaveBuilds = cellsX * cellsZ;
+        }
+        return --this.pendingCaveBuilds <= 0;
     }
 
     protected abstract boolean build(World var1, Random var2, StructureBoundingBox var3);

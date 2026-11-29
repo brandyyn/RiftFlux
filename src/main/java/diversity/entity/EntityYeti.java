@@ -136,9 +136,12 @@ implements IEntityAdditionalSpawnData {
         if (this.getAttackTimer() < 20.0f) {
             this.setAttackTimer(this.getAttackTimer() + 1.0f);
         }
+        // Food and enemy searches scan an 8-block box and path to the result; once every 10 ticks (staggered per
+        // yeti) is plenty for a wandering mob and avoids doing both every tick.
+        boolean scan = (this.ticksExisted + this.getEntityId()) % 10 == 0;
         if (this.getHungryAmount() > 2500.0f && this.entityToAttack == null && this.eatingTimer <= 0) {
-            EntityItem item = this.findItemsOnGround(this.foodItems);
-            EntityPlayer player = this.findPlayerWithItems(this.foodItems);
+            EntityItem item = scan ? this.findItemsOnGround(this.foodItems) : null;
+            EntityPlayer player = scan ? this.findPlayerWithItems(this.foodItems) : null;
             if (item != null) {
                 PathEntity pathToItem = this.worldObj.getPathEntityToEntity((Entity)this, (Entity)item, 16.0f, true, false, false, true);
                 this.setPathToEntity(pathToItem);
@@ -162,9 +165,9 @@ implements IEntityAdditionalSpawnData {
                 }
             }
         } else {
-            this.followAndDefendPal();
+            this.followAndDefendPal(scan);
         }
-        if (this.entityToAttack == null) {
+        if (scan && this.entityToAttack == null) {
             this.findEnemyToAttack();
         }
         if (this.getHungryAmount() < 5000.0f) {
@@ -215,6 +218,11 @@ implements IEntityAdditionalSpawnData {
     }
 
     public void followAndDefendPal() {
+        this.followAndDefendPal(true);
+    }
+
+    /** Following re-plans its path on the yeti's staggered scan ticks, or at once when it has no path. */
+    private void followAndDefendPal(boolean replan) {
         EntityPlayer player = this.worldObj.getClosestPlayerToEntity((Entity)this, 12.0);
         if (player != null && player.getUniqueID().toString().equals(this.getOwnerUUID())) {
             if (player.getLastAttacker() != null) {
@@ -222,8 +230,10 @@ implements IEntityAdditionalSpawnData {
             } else if (player.getAITarget() != null) {
                 this.entityToAttack = player.getAITarget();
             } else if ((double)this.getDistanceToEntity((Entity)player) >= 3.5) {
-                PathEntity pathToPlayer = this.worldObj.getPathEntityToEntity((Entity)this, (Entity)player, 12.0f, true, false, false, true);
-                this.setPathToEntity(pathToPlayer);
+                if (replan || !this.hasPath()) {
+                    PathEntity pathToPlayer = this.worldObj.getPathEntityToEntity((Entity)this, (Entity)player, 12.0f, true, false, false, true);
+                    this.setPathToEntity(pathToPlayer);
+                }
             } else {
                 this.setPathToEntity(null);
             }

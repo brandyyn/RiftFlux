@@ -59,8 +59,8 @@ extends GuiScreen {
     private GuiTextField textfield;
     public int xSizeOfTexture = 181;
     public int ySizeOfTexture = 166;
-    public String petStats = "Stats :";
-    public String info = "Additional Info";
+    public String petStats = net.minecraft.util.StatCollector.translateToLocal("gui.rpginventory.pet.stats");
+    public String info = net.minecraft.util.StatCollector.translateToLocal("gui.rpginventory.pet.additional_info");
     public short petAtk;
     public short currentHP;
     public short totalHP;
@@ -68,7 +68,6 @@ extends GuiScreen {
     public String levelInfo;
     public short PetLevel;
     public String PetName;
-    public String Name = "Name";
     public short playerLevel;
     private short rotationCounter = 0;
     private short petcandyConsumed = 0;
@@ -99,13 +98,13 @@ extends GuiScreen {
         }
         if (guibutton.id == 4) {
             if (this.playerLevel < this.PetLevel / 2 + 1 && this.PetLevel < 200) {
-                this.levelInfo = "You need " + (MathHelper.floor_float((float)(this.PetLevel / 2)) + 1) + " levels to level your pet.";
+                this.levelInfo = net.minecraft.util.StatCollector.translateToLocalFormatted("gui.rpginventory.pet.need_levels", MathHelper.floor_float((float)(this.PetLevel / 2)) + 1);
             } else if (this.PetLevel >= 200) {
                 this.PetLevel = (short)200;
-                this.levelInfo = "Pet has reached maximum level.";
+                this.levelInfo = net.minecraft.util.StatCollector.translateToLocal("gui.rpginventory.pet.max_level");
             } else if (this.playerLevel >= this.PetLevel / 2 + 1) {
                 this.playerLevel = (short)(this.playerLevel - (MathHelper.floor_float((float)((float)this.PetLevel / 2.0f)) + 1));
-                this.levelInfo = "Added 1 pet Level. Cost: " + (MathHelper.floor_float((float)((float)this.PetLevel / 2.0f)) + 1) + " player levels. " + "Your current level : " + this.playerLevel;
+                this.levelInfo = net.minecraft.util.StatCollector.translateToLocalFormatted("gui.rpginventory.pet.level_added", MathHelper.floor_float((float)((float)this.PetLevel / 2.0f)) + 1, this.playerLevel);
                 this.PetLevel = (short)(this.PetLevel + 1);
                 this.currentHP = this.totalHP = (short)(this.petType == 1 ? 15 + MathHelper.floor_float((float)((float)this.PetLevel / 2.5f)) : (this.petType == 2 ? 18 + MathHelper.floor_float((float)((float)this.PetLevel / 2.2f)) : 20 + MathHelper.floor_float((float)((float)this.PetLevel / 2.0f))));
                 this.petLevelsAdded = (short)(this.petLevelsAdded + 1);
@@ -134,11 +133,11 @@ extends GuiScreen {
             this.textfield.drawTextBox();
         }
         super.drawScreen(i, j, f);
-        this.drawString(this.fontRendererObj, this.Name + ": " + this.PetName, this.width / 2 - 20, this.height / 2 - 79, 0xFFFFFF);
+        this.drawString(this.fontRendererObj, net.minecraft.util.StatCollector.translateToLocalFormatted("gui.rpginventory.pet.name", this.PetName), this.width / 2 - 20, this.height / 2 - 79, 0xFFFFFF);
         this.drawString(this.fontRendererObj, this.petStats, this.width / 2 - 85, this.height / 2 - 10, 65535);
-        this.drawString(this.fontRendererObj, "Lvl : " + this.PetLevel, this.width / 2 - 80, this.height / 2, 0xFFFFFF);
-        this.drawString(this.fontRendererObj, "Atk : " + this.petAtk, this.width / 2 - 80, this.height / 2 + 10, 0xFFFFFF);
-        this.drawString(this.fontRendererObj, "HP : " + this.currentHP + "/" + this.totalHP, this.width / 2 - 80, this.height / 2 + 20, 0xFFFFFF);
+        this.drawString(this.fontRendererObj, net.minecraft.util.StatCollector.translateToLocalFormatted("text.riftflux.lvl_s", this.PetLevel), this.width / 2 - 80, this.height / 2, 0xFFFFFF);
+        this.drawString(this.fontRendererObj, net.minecraft.util.StatCollector.translateToLocalFormatted("text.riftflux.atk_s", this.petAtk), this.width / 2 - 80, this.height / 2 + 10, 0xFFFFFF);
+        this.drawString(this.fontRendererObj, net.minecraft.util.StatCollector.translateToLocalFormatted("text.riftflux.hp_s_s", this.currentHP, this.totalHP), this.width / 2 - 80, this.height / 2 + 20, 0xFFFFFF);
         this.drawString(this.fontRendererObj, this.info, this.width / 2 - 85, this.height / 2 + 45, 0xFF00FF);
         this.fontRendererObj.drawSplitString(this.saddle, this.width / 2 - 80 + 1, this.height / 2 + 55 + 1, this.xSizeOfTexture - 9, 0x444444);
         this.fontRendererObj.drawSplitString(this.saddle, this.width / 2 - 80, this.height / 2 + 55, this.xSizeOfTexture - 10, 0xFFFFFF);
@@ -146,7 +145,7 @@ extends GuiScreen {
         this.fontRendererObj.drawSplitString(this.levelInfo, this.width / 2 + 95, this.height / 2 + 65, this.width - (this.width / 2 + 95), 0xFFFFFF);
         if (this.PetLevel >= 200) {
             this.PetLevel = (short)200;
-            this.drawString(this.fontRendererObj, "Maxed out.", this.width / 2 - 30, this.height / 2, 65280);
+            this.drawString(this.fontRendererObj, net.minecraft.util.StatCollector.translateToLocal("text.riftflux.maxed_out"), this.width / 2 - 30, this.height / 2, 65280);
         }
         GL11.glPushMatrix();
         GL11.glTranslatef((float)(this.width / 2 - 52), (float)(this.height / 2 - 23), (float)40.0f);
@@ -176,10 +175,10 @@ extends GuiScreen {
         int posX = (this.width - this.xSizeOfTexture) / 2;
         int posY = (this.height - this.ySizeOfTexture) / 2;
         this.buttonList.clear();
-        this.buttonList.add(new GuiButton(1, posX + 70, posY + 36, 40, 20, "Submit"));
-        this.buttonList.add(new GuiButton(2, posX + 182, posY, 30, 20, "Close"));
-        this.buttonList.add(new GuiButton(3, posX + 182, posY + 22, 30, 20, "Back"));
-        this.buttonList.add(new GuiButton(4, posX + 182, posY + 120, 40, 20, "Imbue"));
+        this.buttonList.add(new GuiButton(1, posX + 70, posY + 36, 40, 20, net.minecraft.util.StatCollector.translateToLocal("text.riftflux.submit")));
+        this.buttonList.add(new GuiButton(2, posX + 182, posY, 30, 20, net.minecraft.util.StatCollector.translateToLocal("text.riftflux.close")));
+        this.buttonList.add(new GuiButton(3, posX + 182, posY + 22, 30, 20, net.minecraft.util.StatCollector.translateToLocal("text.riftflux.back")));
+        this.buttonList.add(new GuiButton(4, posX + 182, posY + 120, 40, 20, net.minecraft.util.StatCollector.translateToLocal("text.riftflux.imbue")));
         NBTTagCompound tags = this.petCrystal.getTagCompound();
         if (tags == null) {
             this.petCrystal.setTagCompound(new NBTTagCompound());
@@ -227,16 +226,16 @@ extends GuiScreen {
         if (this.PetName == null || this.PetName.isEmpty()) {
             this.PetName = this.petCrystal.getDisplayName();
         }
-        this.saddle = this.PetLevel >= 50 ? (tags.hasKey("isSaddled") ? (tags.getBoolean("isSaddled") ? this.PetName + " is saddled." : this.PetName + " is not saddled.") : this.PetName + " is not saddled.") : this.PetName + " needs lv50 to be ridden.";
+        this.saddle = this.PetLevel >= 50 ? (tags.hasKey("isSaddled") ? (tags.getBoolean("isSaddled") ? net.minecraft.util.StatCollector.translateToLocalFormatted("gui.rpginventory.pet.saddled", this.PetName) : net.minecraft.util.StatCollector.translateToLocalFormatted("gui.rpginventory.pet.not_saddled", this.PetName)) : net.minecraft.util.StatCollector.translateToLocalFormatted("gui.rpginventory.pet.not_saddled", this.PetName)) : net.minecraft.util.StatCollector.translateToLocalFormatted("gui.rpginventory.pet.needs_level_50", this.PetName);
         this.textfield = new GuiTextField(this.fontRendererObj, posX + 70, posY + 14, 100, 20);
         this.textfield.setText(this.PetName);
         this.textfield.setMaxStringLength(32);
         this.playerLevel = (short)Minecraft.getMinecraft().thePlayer.experienceLevel;
-        this.levelInfo = "Imbue to next level : " + (this.PetLevel / 2 + 1) + " Player Levels";
+        this.levelInfo = net.minecraft.util.StatCollector.translateToLocalFormatted("gui.rpginventory.pet.imbue_cost", this.PetLevel / 2 + 1);
         this.clazz = this.petType == 1 ? BoarPet.class : (this.petType == 2 ? SpiderPet.class : (this.petType == 3 ? ChickenPet.class : BullPet.class));
         this.ren = (RenderLiving)RenderManager.instance.getEntityClassRenderObject(this.clazz);
         try {
-            this.fake = (EntityLiving)this.clazz.getConstructor(World.class).newInstance(this.p.worldObj);
+            this.fake = this.petType == 1 ? new BoarPet(this.p.worldObj) : this.petType == 2 ? new SpiderPet(this.p.worldObj) : this.petType == 3 ? new ChickenPet(this.p.worldObj) : new BullPet(this.p.worldObj);
         }
         catch (Throwable ex) {
             Logger.getLogger(PetGui.class.getName()).log(Level.SEVERE, null, ex);

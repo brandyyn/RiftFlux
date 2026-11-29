@@ -125,6 +125,7 @@ public enum EnumMemorials implements IBlockEnum {
    STOCKS("block.memorial.stocks", Resources.MEMORIAL_STOCKS, (ResourceLocation)null),
    BURNING_STAKE("block.memorial.burning_stake", Resources.BURNING_STAKE, (ResourceLocation)null);
 
+   private static final EnumMemorials[] BY_ID = values();
    private String name;
    private ResourceLocation texture;
    private ResourceLocation pedestalTexture;
@@ -148,6 +149,6 @@ public enum EnumMemorials implements IBlockEnum {
    }
 
    public static EnumMemorials getByID(int id) {
-      return id < values().length ? values()[id] : STONE_CROSS;
+      return id < BY_ID.length ? BY_ID[id] : STONE_CROSS;
    }
 }

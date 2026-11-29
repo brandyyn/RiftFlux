@@ -64,6 +64,6 @@ extends Item {
     }
 
     public void addInformation(ItemStack stack, EntityPlayer player, List list, boolean p4) {
-        list.add(EnumChatFormatting.ITALIC + "Once used blocks all damage at the cost of one Soul Heart");
+        list.add(net.minecraft.util.StatCollector.translateToLocalFormatted("text.riftflux.sonce_used_blocks_all_damage_at_the_cost_of_one", EnumChatFormatting.ITALIC));
     }
 }

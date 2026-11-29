@@ -30,7 +30,7 @@ extends Stat {
 
     @Override
     public String getAppliedDescriptionString(EntityPlayer player) {
-        return Helper.trimDecimals(this.getBonus(this.getPlayerStatLevel(player)) * 100.0f, 1) + "% chance to instantly kill enemies with less than " + healthLimit + " health.";
+        return net.minecraft.util.StatCollector.translateToLocalFormatted("stat.gokistats.reaper.description", Helper.trimDecimals(this.getBonus(this.getPlayerStatLevel(player)) * 100.0f, 1), healthLimit);
     }
 
     @Override

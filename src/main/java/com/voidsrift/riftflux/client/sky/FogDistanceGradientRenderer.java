@@ -57,7 +57,7 @@ public class FogDistanceGradientRenderer {
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public void onRenderWorldLast(RenderWorldLastEvent event) {
-        if (!ModConfig.celestialFogDistanceGradient
+        if (!ModConfig.enablePostProcessMasks || !ModConfig.celestialFogDistanceGradient
                 || ModConfig.celestialFogDistanceGradientStrengthPercent <= 0.0F
                 || shaderFailed) {
             return;

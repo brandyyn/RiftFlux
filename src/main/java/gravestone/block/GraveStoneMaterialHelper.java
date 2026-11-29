@@ -17,6 +17,8 @@ public final class GraveStoneMaterialHelper {
    public static final String MATERIAL_TAG = "GraveMaterial";
    private static final ItemStack[] DEFAULT_GRAVE_MATERIALS = createGraveMaterials();
    private static final ItemStack[] DEFAULT_MEMORIAL_MATERIALS = createMemorialMaterials();
+   private static final int[][] GRAVE_SHAPE_VARIANTS = createShapeVariants(EnumGraves.values());
+   private static final int[][] MEMORIAL_SHAPE_VARIANTS = createShapeVariants(EnumMemorials.values());
 
    private GraveStoneMaterialHelper() {
    }
@@ -112,10 +114,9 @@ public final class GraveStoneMaterialHelper {
       if (shape == null || material == null) {
          return shape;
       }
-      for (EnumGraves candidate : EnumGraves.values()) {
-         if (sameShape(candidate.name(), shape.name())
-                 && sameMaterial(material, DEFAULT_GRAVE_MATERIALS[candidate.ordinal()])) {
-            return candidate;
+      for (int candidate : GRAVE_SHAPE_VARIANTS[shape.ordinal()]) {
+         if (sameMaterial(material, DEFAULT_GRAVE_MATERIALS[candidate])) {
+            return EnumGraves.getByID(candidate);
          }
       }
       return shape;
@@ -125,10 +126,9 @@ public final class GraveStoneMaterialHelper {
       if (shape == null || material == null) {
          return shape;
       }
-      for (EnumMemorials candidate : EnumMemorials.values()) {
-         if (sameShape(candidate.name(), shape.name())
-                 && sameMaterial(material, DEFAULT_MEMORIAL_MATERIALS[candidate.ordinal()])) {
-            return candidate;
+      for (int candidate : MEMORIAL_SHAPE_VARIANTS[shape.ordinal()]) {
+         if (sameMaterial(material, DEFAULT_MEMORIAL_MATERIALS[candidate])) {
+            return EnumMemorials.getByID(candidate);
          }
       }
       return shape;
@@ -160,8 +160,33 @@ public final class GraveStoneMaterialHelper {
               && first.getItemDamage() == second.getItemDamage();
    }
 
-   private static boolean sameShape(String first, String second) {
-      return stripMaterialPrefix(first).equals(stripMaterialPrefix(second));
+   private static int[][] createShapeVariants(Enum<?>[] types) {
+      String[] shapes = new String[types.length];
+      int[][] variants = new int[types.length][];
+      for (int i = 0; i < types.length; ++i) {
+         shapes[i] = stripMaterialPrefix(types[i].name());
+      }
+      for (int i = 0; i < types.length; ++i) {
+         for (int previous = 0; previous < i; ++previous) {
+            if (shapes[i].equals(shapes[previous])) {
+               variants[i] = variants[previous];
+               break;
+            }
+         }
+         if (variants[i] != null) continue;
+         int count = 0;
+         for (String shape : shapes) {
+            if (shapes[i].equals(shape)) ++count;
+         }
+         int[] candidates = new int[count];
+         int next = 0;
+         // Preserve enum order so ambiguous materials choose the same variant.
+         for (int candidate = 0; candidate < types.length; ++candidate) {
+            if (shapes[i].equals(shapes[candidate])) candidates[next++] = candidate;
+         }
+         variants[i] = candidates;
+      }
+      return variants;
    }
 
    private static String stripMaterialPrefix(String name) {

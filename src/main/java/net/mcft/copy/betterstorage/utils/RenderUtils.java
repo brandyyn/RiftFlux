@@ -21,6 +21,23 @@ import cpw.mods.fml.relauncher.SideOnly;
 
 @SideOnly(Side.CLIENT)
 public final class RenderUtils {
+	/**
+	 * Armour-texture path to location, for renderers that bind a texture named by a String every frame.
+	 * Bounded: keys are the fixed texture paths returned by getArmorTexture for the backpack types.
+	 * Client render thread only.
+	 */
+	private static final java.util.HashMap<String, net.minecraft.util.ResourceLocation> TEXTURE_LOCATIONS =
+			new java.util.HashMap<String, net.minecraft.util.ResourceLocation>();
+
+	public static net.minecraft.util.ResourceLocation textureLocation(String path) {
+		net.minecraft.util.ResourceLocation location = TEXTURE_LOCATIONS.get(path);
+		if (location == null) {
+			location = new net.minecraft.util.ResourceLocation(path);
+			TEXTURE_LOCATIONS.put(path, location);
+		}
+		return location;
+	}
+
 	
 	private static final ResourceLocation glint = new ResourceLocation("textures/misc/enchanted_item_glint.png");
 	

@@ -38,6 +38,10 @@ public final class ClientStarryBlockState {
                 : chunkTints.get(CoordinatePacker.pack(x, y, z));
     }
 
+    public static boolean hasSparkleBlocks() {
+        return sparkleState.hasBlocks;
+    }
+
     public static boolean containsSparkle(int dimension, int x, int y, int z) {
         Long2ObjectOpenHashMap<HashSet3D> chunks = sparkleState.blocks.get(dimension);
         if (chunks == null) return false;
@@ -316,6 +320,7 @@ public final class ClientStarryBlockState {
                 new Int2ObjectOpenHashMap<Long2ObjectOpenHashMap<Long2IntOpenHashMap>>()
         );
 
+        final boolean hasBlocks;
         final Int2ObjectOpenHashMap<Long2ObjectOpenHashMap<HashSet3D>> blocks;
         final Int2ObjectOpenHashMap<Long2ObjectOpenHashMap<Long2IntOpenHashMap>> tints;
 
@@ -323,6 +328,7 @@ public final class ClientStarryBlockState {
                 Int2ObjectOpenHashMap<Long2ObjectOpenHashMap<HashSet3D>> blocks,
                 Int2ObjectOpenHashMap<Long2ObjectOpenHashMap<Long2IntOpenHashMap>> tints
         ) {
+            this.hasBlocks = !blocks.isEmpty();
             this.blocks = blocks;
             this.tints = tints;
         }

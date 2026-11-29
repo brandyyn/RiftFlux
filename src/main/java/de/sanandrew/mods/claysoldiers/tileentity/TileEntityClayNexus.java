@@ -127,7 +127,7 @@ implements IInventory {
                     double deltaX = target.posX - (double)this.xCoord + 0.5;
                     double deltaZ = target.posZ - (double)this.zCoord + 0.5;
                     try {
-                        ISoldierProjectile<? extends EntityThrowable> projectile = this.p_tempThrowableCls.getConstructor(World.class, Double.TYPE, Double.TYPE, Double.TYPE).newInstance(this.worldObj, Float.valueOf((float)this.xCoord + 0.5f), Float.valueOf((float)this.yCoord + 0.875f), Float.valueOf((float)this.zCoord + 0.5f));
+                        ISoldierProjectile<? extends EntityThrowable> projectile = com.voidsrift.riftflux.compat.ClayProjectileFactories.nexus(this.p_tempThrowableCls, this.worldObj, (double) ((float) this.xCoord + 0.5f), (double) ((float) this.yCoord + 0.875f), (double) ((float) this.zCoord + 0.5f));
                         projectile.initProjectile(target, true, this.p_tempClayTeam.getTeamName());
                         EntityThrowable throwable = projectile.getProjectileEntity();
                         double d2 = target.posY + (double)target.getEyeHeight() - 0.10000000298023223 - throwable.posY;
@@ -135,7 +135,7 @@ implements IInventory {
                         this.worldObj.spawnEntityInWorld(throwable);
                         throwable.setThrowableHeading(deltaX, d2 + (double)f1, deltaZ, 0.6f, 12.0f);
                     }
-                    catch (IllegalAccessException | InstantiationException | NoSuchMethodException | InvocationTargetException e) {
+                    catch (NoSuchMethodException | InvocationTargetException e) {
                         FMLLog.log((String)"ClaySoldiers", (Level)Level.ERROR, (String)"%1$s cannot be instantiated! %1$s is not thrown to target!", (Object[])new Object[]{this.p_tempThrowableCls.getName()});
                         e.printStackTrace();
                     }

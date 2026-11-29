@@ -94,7 +94,7 @@ extends TileEntity {
         }
         this.worldObj.playSoundEffect((double)this.xCoord + 0.5, (double)this.yCoord + 0.5, (double)this.zCoord + 0.5, "legendgear:fork", 0.5f, 1.0f);
         if (!this.dirty) {
-            int edgeNumber = this.grid.inhabitedPoints(this.worldObj).size();
+            int edgeNumber = this.grid.countInhabitedPoints(this.worldObj);
             if (edgeNumber < 8) {
                 this.worldObj.playSoundEffect((double)this.xCoord + 0.5, (double)this.yCoord + 0.5, (double)this.zCoord + 0.5, "legendgear:chime." + this.grid.offsets[edgeNumber], 1.0f, 0.5f);
             }
@@ -160,7 +160,7 @@ extends TileEntity {
             }
         } else if (this.awakeTicks == 0 && !this.worldObj.isRemote) {
             // Wake-up work runs once, on the first active tick, not on every tick while idle.
-            if (this.grid.inhabitedPoints(this.worldObj).size() != 0) {
+            if (this.grid.countInhabitedPoints(this.worldObj) != 0) {
                 this.dirty = true;
             }
             this.worldObj.markBlockForUpdate(this.xCoord, this.yCoord, this.zCoord);
@@ -197,7 +197,7 @@ extends TileEntity {
         if (placed && this.awakeTicks > 1) {
             this.doPlacement(pointChanged);
         }
-        int blockCount = this.grid.inhabitedPoints(this.worldObj).size();
+        int blockCount = this.grid.countInhabitedPoints(this.worldObj);
         if (this.stable && !this.dirty) {
             this.worldObj.playSoundEffect((double)this.xCoord + 0.5, (double)this.yCoord + 0.5, (double)this.zCoord + 0.5, "legendgear:ritualReady", 1.0f, 1.0f);
         }
@@ -256,7 +256,7 @@ extends TileEntity {
         float z = (float)this.grid.places[point].chunkPosZ + 0.5f;
         if (!this.dirty) {
             this.pulseStartTime[point] = this.worldObj.getTotalWorldTime();
-            int edgeNumber = this.grid.inhabitedPoints(this.worldObj).size() - 1;
+            int edgeNumber = this.grid.countInhabitedPoints(this.worldObj) - 1;
             this.worldObj.playSoundEffect((double)x + 0.5, (double)y + 0.5, (double)z + 0.5, "legendgear:chime." + this.grid.offsets[edgeNumber], 0.5f, 1.0f);
             int destination = this.grid.makeEdgeFrom(point, edgeNumber);
             this.pulseStartTime[destination] = this.worldObj.getTotalWorldTime() + (long)PULSE_SEPARATION;
@@ -297,14 +297,11 @@ extends TileEntity {
         if (this.grid == null) {
             return;
         }
-        ArrayList<Integer> edgeList = new ArrayList<Integer>();
+        int[] edgeInts = new int[this.grid.edges.size() * 2];
+        int index = 0;
         for (Edge edge : this.grid.edges) {
-            edgeList.add(edge.first);
-            edgeList.add(edge.second);
-        }
-        int[] edgeInts = new int[edgeList.size()];
-        for (int i = 0; i < edgeInts.length; ++i) {
-            edgeInts[i] = (Integer)edgeList.get(i);
+            edgeInts[index++] = edge.first;
+            edgeInts[index++] = edge.second;
         }
         tag.setIntArray("edges", edgeInts);
     }

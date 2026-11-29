@@ -76,8 +76,9 @@ public final class GraveStoneDeathInventory {
       }
 
       NBTTagList keptItems = original.getEntityData().getCompoundTag(DATA_KEY).getTagList(ITEMS_KEY, 10);
-      for(int i = 0; i < keptItems.tagCount(); ++i) {
-         NBTTagCompound entry = keptItems.getCompoundTagAt(i);
+      while (keptItems.tagCount() > 0) {
+         // Equipment callbacks can re-enter restoration. Claim each entry once.
+         NBTTagCompound entry = (NBTTagCompound) keptItems.removeTag(0);
          ItemStack stack = ItemStack.loadItemStackFromNBT(entry.getCompoundTag("Stack"));
          if (stack == null) {
             continue;

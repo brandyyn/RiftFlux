@@ -10,6 +10,7 @@
  */
 package diversity.structure;
 
+
 import diversity.cavegen.DwarvenCaveGenerator;
 import diversity.structure.GlobalFeature;
 import diversity.utils.EnumCubeType;
@@ -52,8 +53,7 @@ extends GlobalFeature {
             this.scaffoldingPoint.add(sphereCenter.get(index));
         }
         this.blocks = caveGen.getCavePoints(sphereCenter, caveRandom);
-        caveGen.generateBlockType(caveRandom, this.blocks, 15);
-        this.blocks.mutateTable();
+        caveGen.generateBlockType(caveRandom, this.blocks, 15);
         this.startPoint = sphereCenter.get(0);
         int maxX = this.startPoint.x;
         int minX = this.startPoint.x;
@@ -61,29 +61,12 @@ extends GlobalFeature {
         int minY = this.startPoint.y;
         int maxZ = this.startPoint.z;
         int minZ = this.startPoint.z;
-        for (Integer y : this.blocks.descendingKeySet()) {
-            for (Integer x : this.blocks.rowKeySet(y)) {
-                for (Integer z : this.blocks.columnKeySet(y, x)) {
-                    if (x < minX) {
-                        minX = x;
-                    }
-                    if (x > maxX) {
-                        maxX = x;
-                    }
-                    if (y < minY) {
-                        minY = y;
-                    }
-                    if (y > maxY) {
-                        maxY = y;
-                    }
-                    if (z < minZ) {
-                        minZ = z;
-                    }
-                    if (z <= maxZ) continue;
-                    maxZ = z;
-                }
-            }
-        }
+        minX = Math.min(minX, this.blocks.minX());
+        maxX = Math.max(maxX, this.blocks.maxX());
+        minY = Math.min(minY, this.blocks.minY());
+        maxY = Math.max(maxY, this.blocks.maxY());
+        minZ = Math.min(minZ, this.blocks.minZ());
+        maxZ = Math.max(maxZ, this.blocks.maxZ());
         this.boundingBox = new StructureBoundingBox(minX, minY, minZ, maxX, maxY, maxZ);
         CaveVoxelCache.put(this, this.blocks);
         this.blocks = new Table3d();
@@ -114,6 +97,9 @@ extends GlobalFeature {
         }
         this.loadCave();
         this.generateCaveBlocks(world, random, structureBoundingBox);
+        if (this.finishCaveChunk()) {
+            CaveVoxelCache.remove(this);
+        }
         this.blocks = new Table3d();
         return true;
     }
@@ -124,45 +110,41 @@ extends GlobalFeature {
     }
 
     private void generateCaveBlocks(World world, Random random, StructureBoundingBox structureBoundingBox) {
-        for (Integer x : this.blocks.mutation.rowKeySet()) {
-            for (Integer z : this.blocks.mutation.row(x).keySet()) {
-                if (!structureBoundingBox.isVecInside(x.intValue(), 20, z.intValue())) continue;
-                for (Integer y : this.blocks.mutation.get(x, z).keySet()) {
+        for (int x = Math.max(structureBoundingBox.minX, this.blocks.minX()); x <= Math.min(structureBoundingBox.maxX, this.blocks.maxX()); ++x) {
+            for (int z = Math.max(structureBoundingBox.minZ, this.blocks.minZ()); z <= Math.min(structureBoundingBox.maxZ, this.blocks.maxZ()); ++z) {
+                for (int y = this.blocks.minY(); y <= this.blocks.maxY(); ++y) {
                     if (!this.blocks.containsKey(x, y, z)) continue;
                     if (this.blocks.get(x, y, z).equals((Object)EnumCubeType.AIR)) {
-                        world.setBlock(x.intValue(), y.intValue(), z.intValue(), Blocks.air);
+                        world.setBlock(x, y, z, Blocks.air);
                         continue;
                     }
                     if (!this.blocks.get(x, y, z).equals((Object)EnumCubeType.WATER)) continue;
-                    world.setBlock(x.intValue(), y.intValue(), z.intValue(), Blocks.water);
+                    world.setBlock(x, y, z, Blocks.water);
                 }
             }
         }
-        for (Integer x : this.blocks.mutation.rowKeySet()) {
-            for (Integer z : this.blocks.mutation.row(x).keySet()) {
-                if (!structureBoundingBox.isVecInside(x.intValue(), 20, z.intValue())) continue;
-                for (Integer y : this.blocks.mutation.get(x, z).keySet()) {
+        for (int x = Math.max(structureBoundingBox.minX, this.blocks.minX()); x <= Math.min(structureBoundingBox.maxX, this.blocks.maxX()); ++x) {
+            for (int z = Math.max(structureBoundingBox.minZ, this.blocks.minZ()); z <= Math.min(structureBoundingBox.maxZ, this.blocks.maxZ()); ++z) {
+                for (int y = this.blocks.minY(); y <= this.blocks.maxY(); ++y) {
                     if (!this.blocks.containsKey(x, y, z)) continue;
                     if (this.blocks.get(x, y, z).equals((Object)EnumCubeType.ROOF)) {
-                        world.setBlock(x.intValue(), y.intValue(), z.intValue(), Blocks.stone);
+                        world.setBlock(x, y, z, Blocks.stone);
                     } else if (this.blocks.get(x, y, z).equals((Object)EnumCubeType.WALL)) {
-                        world.setBlock(x.intValue(), y.intValue(), z.intValue(), Blocks.stone);
+                        world.setBlock(x, y, z, Blocks.stone);
                     } else if (this.blocks.get(x, y, z).equals((Object)EnumCubeType.GROUND)) {
-                        world.setBlock(x.intValue(), y.intValue(), z.intValue(), Blocks.stone);
+                        world.setBlock(x, y, z, Blocks.stone);
                     } else if (this.blocks.get(x, y, z).equals((Object)EnumCubeType.UNDERGROUND)) {
-                        world.setBlock(x.intValue(), y.intValue(), z.intValue(), Blocks.stone);
+                        world.setBlock(x, y, z, Blocks.stone);
                     } else if (this.blocks.get(x, y, z).equals((Object)EnumCubeType.ORE)) {
                         if (y < 30) {
-                            world.setBlock(x.intValue(), y.intValue(), z.intValue(), Blocks.gold_ore);
+                            world.setBlock(x, y, z, Blocks.gold_ore);
                         } else {
-                            world.setBlock(x.intValue(), y.intValue(), z.intValue(), Blocks.iron_ore);
+                            world.setBlock(x, y, z, Blocks.iron_ore);
                         }
-                    }
-                    this.blocks.remove(x, y, z);
+                    }
                 }
             }
-        }
-        this.blocks.compactMutation();
+        }
     }
 
     private void rebuildCave() {
@@ -175,15 +157,15 @@ extends GlobalFeature {
             }
         }
         this.blocks = caveGen.getCavePoints(sphereCenter, caveRandom);
-        caveGen.generateBlockType(caveRandom, this.blocks, 15);
-        this.blocks.mutateTable();
+        caveGen.generateBlockType(caveRandom, this.blocks, 15);
         this.startPoint = sphereCenter.get(0);
     }
 
     private void loadCave() {
-        Table3d cached = CaveVoxelCache.take(this);
+        Table3d cached = CaveVoxelCache.get(this);
         if (cached == null) {
             this.rebuildCave();
+            CaveVoxelCache.put(this, this.blocks);
         } else {
             this.blocks = cached;
         }

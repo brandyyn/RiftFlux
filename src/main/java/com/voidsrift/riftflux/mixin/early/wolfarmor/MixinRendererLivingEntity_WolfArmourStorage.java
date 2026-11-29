@@ -28,7 +28,9 @@ public abstract class MixinRendererLivingEntity_WolfArmourStorage {
             float partialTicks,
             CallbackInfo ci
     ) {
-        riftflux$wolfArmorPartialTicks = partialTicks;
+        if (entity instanceof WolfArmorCarrier) {
+            riftflux$wolfArmorPartialTicks = partialTicks;
+        }
     }
 
     @Inject(

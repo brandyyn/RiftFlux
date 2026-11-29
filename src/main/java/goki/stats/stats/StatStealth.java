@@ -41,7 +41,7 @@ extends StatLeaper {
         float reapBonus = Helper.trimDecimals(this.getSecondaryBonus(player), 1);
         float reap = Stat.STAT_REAPER.getBonus(player) * 100.0f;
         float newReap = Helper.trimDecimals(reap + reap * reapBonus / 100.0f, 1);
-        return "Move " + speed + "% faster and reap " + reapBonus + "% more often (" + newReap + "%) when sneaking.";
+        return net.minecraft.util.StatCollector.translateToLocalFormatted("stat.gokistats.stealth.description", speed, reapBonus, newReap);
     }
 }
 

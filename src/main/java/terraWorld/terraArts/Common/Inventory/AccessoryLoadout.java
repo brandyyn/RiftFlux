@@ -41,6 +41,7 @@ public final class AccessoryLoadout {
     /** Individual Ankh variants; ANKH_CLEANSE remains the shared capability bit. */
     public static final long ANKH_CHARM = 1L << 26;
     public static final long ANKH_SHIELD = 1L << 27;
+    public static final long REGEN = 1L << 28;
 
     private ItemStack[] artifacts = new ItemStack[0];
     private long effects;
@@ -81,7 +82,8 @@ public final class AccessoryLoadout {
             if (item instanceof ItemArtifact_Ankh || item instanceof ItemArtifact_AnkhShield) effects |= ANKH_CLEANSE;
             if (item instanceof ItemArtifact_Ankh) effects |= ANKH_CHARM;
             if (item instanceof ItemArtifact_AnkhShield) effects |= ANKH_SHIELD;
-            if (item instanceof ItemArtifact_AnkhShield || item instanceof ItemArtifact_ObsidianShield) effects |= FIRE_CLEANSE;
+            if (item instanceof ItemArtifact_AnkhShield || item instanceof ItemArtifact_ObsidianShield
+                    || item instanceof ItemArtifact_ObsidianSkull || item instanceof ItemArtifact_ObsidianHorseshoe) effects |= FIRE_CLEANSE;
             if (item instanceof ItemArtifact_WaterWalkers || item instanceof ItemArtifact_LavaWalkers) effects |= WATER_WALK;
             if (item instanceof ItemArtifact_LavaWalkers) effects |= LAVA_WALK;
             if (item instanceof ItemArtifact_DivingGear || item instanceof ItemArtifact_JellyfishDivingGear
@@ -93,6 +95,7 @@ public final class AccessoryLoadout {
             if (item instanceof ItemArtifact_Flippers || item instanceof ItemArtifact_DivingGear
                     || item instanceof ItemArtifact_JellyfishDivingGear || item instanceof ItemArtifact_ArcticDivingGear) effects |= SWIM;
             if (item instanceof ItemArtifact_MagmaStone) effects |= MAGMA_STONE;
+            if (item instanceof ItemArtifact_BandOfRegen) effects |= REGEN;
             if (item instanceof ItemArtifact_StarVeil) effects |= STAR_VEIL;
             if (item instanceof ItemArtifact_SunStone) effects |= SUN_STONE;
             if (item instanceof ItemArtifact_MoonStone) effects |= MOON_STONE;

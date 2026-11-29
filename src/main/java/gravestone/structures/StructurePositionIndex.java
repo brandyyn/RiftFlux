@@ -58,6 +58,10 @@ public final class StructurePositionIndex {
    public void clear() {
       this.dimensions.clear();
    }
+
+   public void clear(int dimensionId) {
+      this.dimensions.remove(dimensionId);
+   }
    private static final class Position {
       private final int x;
       private final int z;

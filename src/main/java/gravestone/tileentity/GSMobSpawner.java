@@ -53,7 +53,7 @@ public class GSMobSpawner extends GSSpawner {
    }
 
    private boolean isBossSpawner() {
-      return BlockGSSpawner.BOSS_SPAWNERS.contains((byte)this.getSpawnerType().ordinal());
+      return BlockGSSpawner.getBossSpawnersPrimitive().contains((byte)this.getSpawnerType().ordinal());
    }
 
    private EnumSpawner getSpawnerType() {

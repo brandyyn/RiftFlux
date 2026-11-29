@@ -1,6 +1,9 @@
 package com.voidsrift.riftflux.blessings;
 
 import com.voidsrift.riftflux.ModConfig;
+import com.voidsrift.riftflux.vortex.lib.helper.GlintRuneColors;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.particle.EntityPortalFX;
 import com.voidsrift.riftflux.net.MsgSyncBlessing;
 import com.voidsrift.riftflux.net.RFNetwork;
 import net.minecraft.block.Block;
@@ -186,16 +189,27 @@ public class BlockBlessingPillar extends BlockContainer {
         if (meta < 2) {
             return;
         }
+        TileEntity te = world.getTileEntity(x, y, z);
+        int rgb = te instanceof TileEntityBlessingPillar
+                ? GlintRuneColors.getRgb(((TileEntityBlessingPillar) te).getGlint()) : -1;
         for (int i = 0; i < 2; i++) {
-            world.spawnParticle(
-                    "portal",
-                    x + rand.nextDouble(),
-                    y + rand.nextDouble() * 2.0,
-                    z + rand.nextDouble(),
-                    (rand.nextDouble() - 0.5) * 2.0,
-                    -rand.nextDouble(),
-                    (rand.nextDouble() - 0.5) * 2.0
-            );
+            double px = x + rand.nextDouble();
+            double py = y + rand.nextDouble() * 2.0;
+            double pz = z + rand.nextDouble();
+            double vx = (rand.nextDouble() - 0.5) * 2.0;
+            double vy = -rand.nextDouble();
+            double vz = (rand.nextDouble() - 0.5) * 2.0;
+            if (rgb < 0) {
+                world.spawnParticle("portal", px, py, pz, vx, vy, vz);
+            } else {
+                // Same particle as "portal", keeping its random brightness but using the rune hue.
+                EntityPortalFX fx = new EntityPortalFX(world, px, py, pz, vx, vy, vz);
+                float shade = rand.nextFloat() * 0.6F + 0.4F;
+                fx.setRBGColorF(shade * ((rgb >> 16 & 255) / 255.0F),
+                        shade * ((rgb >> 8 & 255) / 255.0F),
+                        shade * ((rgb & 255) / 255.0F));
+                Minecraft.getMinecraft().effectRenderer.addEffect(fx);
+            }
         }
     }
 

@@ -8,6 +8,7 @@ import net.minecraftforge.client.IItemRenderer.ItemRenderType;
 import net.minecraftforge.client.IItemRenderer.ItemRendererHelper;
 
 public class ItemGSCandleRenderer implements IItemRenderer {
+   private final TileEntityGSCandle tileEntity = new TileEntityGSCandle();
    public boolean handleRenderType(ItemStack item, ItemRenderType type) {
       return true;
    }
@@ -19,6 +20,6 @@ public class ItemGSCandleRenderer implements IItemRenderer {
    public void renderItem(ItemRenderType type, ItemStack item, Object... data) {
       // Dropped items rotate about the origin; the tile renderer uses block coordinates.
       double offset = type == ItemRenderType.ENTITY ? -0.5D : 0.0D;
-      TileEntityRendererDispatcher.instance.renderTileEntityAt(new TileEntityGSCandle(), offset, offset, offset, 0.0F);
+      TileEntityRendererDispatcher.instance.renderTileEntityAt(tileEntity, offset, offset, offset, 0.0F);
    }
 }

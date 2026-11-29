@@ -19,11 +19,6 @@ import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 
 @EventBusSubscriber
 public final class PetKnockdownCarryEvents {
-    /** Ticks after pickup before a throw: a held right-click repeats every 4 ticks and would throw the pet straight away. */
-    public static final int THROW_GRACE_TICKS = 10;
-    /** Grace for the throw request the client sends once per fresh right-click (no repeats to guard against). */
-    public static final int PRESS_THROW_GRACE_TICKS = 2;
-
     private PetKnockdownCarryEvents() {
     }
 
@@ -43,9 +38,9 @@ public final class PetKnockdownCarryEvents {
         EntityLivingBase carried = getCarriedKnockedDownMob(player);
         if (carried != null) {
             // Throwing, like picking up, needs an empty hand unless petKnockdownCarryRequiresEmptyHand is off.
-            // The grace stops the repeating clicks of a held right-click from throwing a pet just picked up.
-            if (getCarryTicks(player) > THROW_GRACE_TICKS && PetKnockdownCarry.handAllowsCarry(player)) {
-                throwCarriedMob(player, carried);
+            // A carried pet is not clickable (see canBeCollidedWith), so only another entity can be hit here. Consume
+            // the click so it does not interact with that entity; the throw comes from MsgBombCarryUse.
+            if (PetKnockdownCarry.handAllowsCarry(player)) {
                 event.setCanceled(true);
             }
             return;
@@ -69,7 +64,6 @@ public final class PetKnockdownCarryEvents {
         PetKnockdownCarry.markCarried(target);
         target.mountEntity(player);
         PetKnockdownCarry.updateCarriedPosition(target, player);
-        player.getEntityData().setInteger(PetKnockdownCarry.PLAYER_CARRY_TICKS_TAG, 0);
         player.worldObj.playSoundAtEntity(player, "legendgear:lift", 0.2F, 1.2F);
         player.swingItem();
         syncAttachment(player, target, player);
@@ -90,11 +84,12 @@ public final class PetKnockdownCarryEvents {
         EntityLivingBase carried = getCarriedKnockedDownMob(player);
         // Throwing needs an empty hand unless petKnockdownCarryRequiresEmptyHand is off. With an item, right-clicking the air reached this throw through the item-use
         // packet, and pets thrown that way froze in mid-air on the client until a relog.
-        if (carried == null || getCarryTicks(player) <= THROW_GRACE_TICKS || !PetKnockdownCarry.handAllowsCarry(player)) {
+        if (carried == null || !PetKnockdownCarry.handAllowsCarry(player)) {
             return;
         }
 
-        throwCarriedMob(player, carried);
+        // The throw comes from MsgBombCarryUse, sent once per press. Item-use packets repeat while the button is held
+        // and would throw a just-lifted pet; here they are only consumed so the held item is not used while carrying.
         event.setCanceled(true);
     }
 
@@ -121,14 +116,6 @@ public final class PetKnockdownCarryEvents {
         if (!ModConfig.enablePetKnockdownPickupAndThrow || !PetKnockdown.isKnockedDown(carried)) {
             PetKnockdownCarry.clearState(carried);
             syncAttachment(player, carried, null);
-            return;
-        }
-
-        if (!player.worldObj.isRemote) {
-            player.getEntityData().setInteger(
-                    PetKnockdownCarry.PLAYER_CARRY_TICKS_TAG,
-                    getCarryTicks(player) + 1
-            );
         }
     }
 
@@ -141,10 +128,6 @@ public final class PetKnockdownCarryEvents {
         // Same gate as MsgBombCarryUse: the mount relation and knockdown, not the carry-state tag.
         return PetKnockdown.isKnockedDown(entity)
                 && !net.nmccoy.legendgear.legacy.items.ItemTitanBand.isTitanBandPassenger(player, entity) ? entity : null;
-    }
-
-    private static int getCarryTicks(EntityPlayer player) {
-        return player.getEntityData().getInteger(PetKnockdownCarry.PLAYER_CARRY_TICKS_TAG);
     }
 
     public static void throwCarriedMob(EntityPlayer player, EntityLivingBase entity) {
@@ -163,7 +146,6 @@ public final class PetKnockdownCarryEvents {
         entity.isAirBorne = true;
         entity.velocityChanged = true;
 
-        player.getEntityData().setInteger(PetKnockdownCarry.PLAYER_CARRY_TICKS_TAG, 0);
         player.worldObj.playSoundAtEntity(
                 player,
                 "random.bow",

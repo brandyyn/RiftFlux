@@ -46,6 +46,7 @@ public abstract class MixinEntityRenderer_PostProcessBeforeHud {
             PetKnockdownTimeoutRenderer.renderDeferred();
         }
 
+        PostProcessRenderer.renderCompactBeforeHand(partialTicks);
         boolean customHandRendered = ForgeHooksClient.renderFirstPersonHand(renderGlobal, partialTicks, renderPass);
         if (customHandRendered) {
             riftflux$renderPostProcessAfterHand(partialTicks);

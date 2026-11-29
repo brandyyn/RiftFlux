@@ -69,7 +69,7 @@ public class ItemSootJar extends Item {
     @Override
     @SideOnly(Side.CLIENT)
     public void addInformation(ItemStack stack, EntityPlayer player, List tooltip, boolean advanced) {
-        tooltip.add("Sprites: " + getStoredSpriteCount(stack) + "/" + MAX_CAPACITY);
+        tooltip.add(net.minecraft.util.StatCollector.translateToLocalFormatted("text.riftflux.sprites_s_s", getStoredSpriteCount(stack), MAX_CAPACITY));
     }
 
     public static ItemStack createFilledJar(EntitySootSprite sprite) {

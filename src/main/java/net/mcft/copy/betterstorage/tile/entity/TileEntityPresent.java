@@ -89,8 +89,7 @@ public class TileEntityPresent extends TileEntityCardboardBox {
 			if ((nameTag != null) && !player.getCommandSenderName().equalsIgnoreCase(nameTag)) {
 				breakPause = 40;
 				if (!worldObj.isRemote)
-					((EntityPlayerMP)player).addChatMessage(new ChatComponentText(
-							EnumChatFormatting.YELLOW + "This present is for " + nameTag + ", not you!"));
+					((EntityPlayerMP)player).addChatMessage(new net.minecraft.util.ChatComponentTranslation("text.riftflux.sthis_present_is_for_s_not_you", EnumChatFormatting.YELLOW, nameTag));
 				return false;
 			}
 			if ((breakProgress += 20) > 100)
@@ -136,8 +135,7 @@ public class TileEntityPresent extends TileEntityCardboardBox {
 				return true;
 			} else {
 				if (!worldObj.isRemote)
-					((EntityPlayerMP)player).addChatMessage(new ChatComponentText(
-							EnumChatFormatting.YELLOW + "The nametag doesn't seem to contain a valid username."));
+					((EntityPlayerMP)player).addChatMessage(new net.minecraft.util.ChatComponentTranslation("text.riftflux.sthe_nametag_doesn_t_seem_to_contain_a_valid_use", EnumChatFormatting.YELLOW));
 				return false;
 			}
 		} else return false;

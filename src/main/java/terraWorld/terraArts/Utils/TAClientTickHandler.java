@@ -14,6 +14,8 @@ import terraWorld.terraArts.Network.TAPacketIMSG;
 public final class TAClientTickHandler {
     private boolean jumpDown;
     private boolean wasGrounded = true;
+    /** Last held-flight state reported to the server. */
+    private boolean flightHeld;
     private net.minecraft.world.World lastWorld;
 
     @SubscribeEvent
@@ -24,6 +26,7 @@ public final class TAClientTickHandler {
         if (minecraft.theWorld == null || player == null) {
             TAUtils.clearClientInventory();
             lastWorld = null;
+            flightHeld = false;
             jumpDown = false;
             wasGrounded = true;
             return;
@@ -35,18 +38,34 @@ public final class TAClientTickHandler {
         if (lastWorld != minecraft.theWorld) {
             TAUtils.clearClientInventory();
             lastWorld = minecraft.theWorld;
+            flightHeld = false;
             jumpDown = false;
             wasGrounded = true;
         }
         terraWorld.terraArts.Common.Inventory.InventoryArtifacts inventory = TAUtils.getInventory(player);
-        TAUtils.updateInnateEffects(player, inventory.getLoadout());
+        if (inventory.getLoadout().artifactCount() == 0) {
+            // Nothing equipped: no accessory state can change.  Release any
+            // held flight once so the server stops lifting.
+            setFlightHeld(false);
+            jumpDown = minecraft.currentScreen == null && isKeyDown(minecraft.gameSettings.keyBindJump);
+            return;
+        }
+        // Fluid-walking collision is resolved by the client's own movement, so
+        // the local allowance timer must advance here as well as on the server.
+        TAPlayerTickHandler.updateFluidWalkingTimers(player, inventory);
+        // Vanilla decrements air on both sides; mirroring the diving reserve
+        // keeps the client bubble meter from fighting the server value.
+        TAPlayerTickHandler.updateBreathing(player, inventory);
+        // Mirror the lava protection pool so the HUD can show it without a packet;
+        // the server copy remains authoritative for damage.
+        TAPlayerTickHandler.updateLavaCharm(player, inventory);
         boolean grounded = player.onGround || player.isInWater() || player.isOnLadder();
         if (grounded) {
-            TAUtils.resetGroundState(player);
+            TAUtils.resetGroundState(player, inventory);
             wasGrounded = true;
         }
         if (inventory.getLoadout().has(terraWorld.terraArts.Common.Inventory.AccessoryLoadout.HERMES_SPEED)) {
-            TAUtils.updateHermesSpeed(player);
+            TAUtils.updateHermesSpeed(player, inventory);
         }
         TAPlayerTickHandler.updateSwimming(player, inventory);
         TAPlayerTickHandler.updateIceSkates(player, inventory);
@@ -55,6 +74,7 @@ public final class TAClientTickHandler {
         }
         if (minecraft.currentScreen != null) {
             jumpDown = false;
+            setFlightHeld(false);
             return;
         }
 
@@ -70,12 +90,22 @@ public final class TAClientTickHandler {
                 RFNetwork.CH.sendToServer(new TAPacketIMSG(TAPacketIMSG.DOUBLE_JUMP));
             }
         }
-        if (currentJump && !player.onGround && TAUtils.applyHeldFlight(player)) {
-            RFNetwork.CH.sendToServer(new TAPacketIMSG(TAPacketIMSG.HOLD_FLIGHT));
-            ClientProxy.spawnFlightFeedback(player);
-        }
+        boolean flying = currentJump && !player.onGround && TAUtils.applyHeldFlight(player);
+        setFlightHeld(flying);
+        if (flying) ClientProxy.spawnFlightFeedback(player);
         jumpDown = currentJump;
         if (!grounded) wasGrounded = false;
+    }
+
+    /**
+     * Flight is reported on its edges only; the server repeats the lift each
+     * tick while held.  Sending a packet every flying tick was 20 packets a
+     * second per player for a single boolean.
+     */
+    private void setFlightHeld(boolean held) {
+        if (held == flightHeld) return;
+        flightHeld = held;
+        RFNetwork.CH.sendToServer(new TAPacketIMSG(held ? TAPacketIMSG.HOLD_FLIGHT : TAPacketIMSG.RELEASE_FLIGHT));
     }
 
     private static boolean isKeyDown(KeyBinding binding) {

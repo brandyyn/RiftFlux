@@ -1,5 +1,6 @@
 package com.voidsrift.riftflux.mixin.early;
 
+import com.llamalad7.mixinextras.injector.v2.WrapWithCondition;
 import com.voidsrift.riftflux.ModConfig;
 import com.voidsrift.riftflux.dualhotbar.HotbarSelectorRenderer;
 import net.minecraftforge.client.GuiIngameForge;
@@ -7,7 +8,6 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(value = GuiIngameForge.class, remap = false)
@@ -26,14 +26,15 @@ public abstract class MixinGuiIngame_HotbarSelectorTexture {
         HotbarSelectorRenderer.clearScheduled();
     }
 
-    @Redirect(
+    @WrapWithCondition(
             method = "renderHotbar",
             at = @At(
                     value = "INVOKE",
-                    target = "Lnet/minecraftforge/client/GuiIngameForge;func_73729_b(IIIIII)V"
-            )
+                    target = "Lnet/minecraftforge/client/GuiIngameForge;drawTexturedModalRect(IIIIII)V",
+                    remap = true
+            ), require = 2, expect = 2, allow = 2
     )
-    private void riftflux$replaceVanillaHotbarSelector(
+    private boolean riftflux$replaceVanillaHotbarSelector(
             GuiIngameForge instance, int x, int y, int u, int v, int w, int h) {
         if (u == 0 && v == 22) {
             riftflux$selectorX = x;
@@ -43,9 +44,9 @@ public abstract class MixinGuiIngame_HotbarSelectorTexture {
                 HotbarSelectorRenderer.draw(riftflux$selectorX, riftflux$selectorY);
                 riftflux$hasSelector = false;
             }
-            return;
+            return false;
         }
-        instance.drawTexturedModalRect(x, y, u, v, w, h);
+        return true;
     }
 
     @Inject(method = "renderHotbar", at = @At("RETURN"))
@@ -57,9 +58,8 @@ public abstract class MixinGuiIngame_HotbarSelectorTexture {
         riftflux$hasSelector = false;
     }
 
-    @Inject(method = "renderGameOverlay(FZII)V", at = @At("RETURN"), remap = true)
-    private void riftflux$drawSelectorAboveHudText(float partialTicks, boolean hasScreen,
-                                                   int mouseX, int mouseY, CallbackInfo ci) {
+    @Inject(method = "renderChat", at = @At("HEAD"))
+    private void riftflux$drawSelectorBeforeChat(int width, int height, CallbackInfo ci) {
         if (ModConfig.hotbarSelectorAboveItemText) {
             HotbarSelectorRenderer.drawScheduled();
         } else {

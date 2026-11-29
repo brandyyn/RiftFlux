@@ -12,8 +12,8 @@ import net.minecraft.network.NetworkManager;
  * packets sooner, without moving packet handlers off the main client thread.
  * Vanilla packet handlers mutate the client world, entities, chunks, containers,
  * and GUI state, so asynchronous draining is not safe here. This class does not
- * create, duplicate, or modify packets. The vanilla method may flush packets
- * already queued by vanilla or another mod, but it does not change reach, damage,
+ * create, duplicate, or modify packets. It applies only queued incoming packets;
+ * vanilla owns outbound flushing and network maintenance. It does not change reach, damage,
  * or server hit registration.
  */
 public final class ClientPacketDrainEvents {
@@ -57,6 +57,6 @@ public final class ClientPacketDrainEvents {
         }
 
         // Must stay on the client thread: vanilla packet handlers mutate live client state.
-        networkManager.processReceivedPackets();
+        ((ReceivedPacketDrain) networkManager).riftflux$drainReceivedPackets();
     }
 }

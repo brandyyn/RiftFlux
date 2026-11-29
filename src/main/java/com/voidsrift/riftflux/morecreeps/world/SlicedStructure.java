@@ -346,7 +346,7 @@ public abstract class SlicedStructure {
         public void writeToNBT(NBTTagCompound tag) {
             for (Map.Entry<String, Long2ObjectOpenHashMap<Plan>> entry : plans.entrySet()) {
                 NBTTagList list = new NBTTagList();
-                ObjectIterator<Long2ObjectMap.Entry<Plan>> iterator = entry.getValue().long2ObjectEntrySet().iterator();
+                ObjectIterator<Long2ObjectMap.Entry<Plan>> iterator = entry.getValue().long2ObjectEntrySet().fastIterator();
                 while (iterator.hasNext()) {
                     list.appendTag(iterator.next().getValue().write());
                 }

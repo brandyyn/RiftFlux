@@ -35,7 +35,7 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.util.IIcon;
 import net.minecraft.world.World;
 import net.minecraftforge.common.ForgeHooks;
-import net.minecraftforge.event.entity.player.EntityItemPickupEvent;
+import cpw.mods.fml.common.gameevent.PlayerEvent.ItemPickupEvent;
 import net.nmccoy.legendgear.LegendGear2;
 
 public class EmeraldShard
@@ -70,24 +70,24 @@ extends Item {
     }
 
     @SubscribeEvent
-    public void makeEmeraldCollectionSounds(EntityItemPickupEvent event) {
-        ItemStack stack = event.item.getEntityItem();
+    public void makeEmeraldCollectionSounds(ItemPickupEvent event) {
+        // This notification follows the actual transfer; sound listeners must not insert items.
+        ItemStack stack = event.pickedUp.getEntityItem();
         Item item = stack.getItem();
         if (item != this && item != Items.emerald) {
             return;
         }
-        boolean success = event.entityPlayer.inventory.addItemStackToInventory(stack);
-        if (success) {
+        if (!event.player.worldObj.isRemote) {
             if (item == this) {
-                if (stack.getItemDamage() == 0 && !event.entityPlayer.worldObj.isRemote) {
-                    event.entityPlayer.worldObj.playSoundAtEntity((Entity)event.entityPlayer, "legendgear:moneysmall", LegendGear2.CONFIG_PICKUP_SOUND_VOLUME, 1.0f);
+                if (stack.getItemDamage() == 0) {
+                    event.player.worldObj.playSoundAtEntity((Entity)event.player, "legendgear:moneysmall", LegendGear2.CONFIG_PICKUP_SOUND_VOLUME, 1.0f);
                 }
-                if (stack.getItemDamage() == 1 && !event.entityPlayer.worldObj.isRemote) {
-                    event.entityPlayer.worldObj.playSoundAtEntity((Entity)event.entityPlayer, "legendgear:moneymid", LegendGear2.CONFIG_PICKUP_SOUND_VOLUME, 1.0f);
+                if (stack.getItemDamage() == 1) {
+                    event.player.worldObj.playSoundAtEntity((Entity)event.player, "legendgear:moneymid", LegendGear2.CONFIG_PICKUP_SOUND_VOLUME, 1.0f);
                 }
             }
-            if (item == Items.emerald && !event.entityPlayer.worldObj.isRemote) {
-                event.entityPlayer.worldObj.playSoundAtEntity((Entity)event.entityPlayer, "legendgear:moneybig", LegendGear2.CONFIG_PICKUP_SOUND_VOLUME, 1.0f);
+            if (item == Items.emerald) {
+                event.player.worldObj.playSoundAtEntity((Entity)event.player, "legendgear:moneybig", LegendGear2.CONFIG_PICKUP_SOUND_VOLUME, 1.0f);
             }
         }
     }

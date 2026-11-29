@@ -121,7 +121,7 @@ public final class TntIgnitionEvents {
             return;
         }
 
-        String tooltip = EnumChatFormatting.GRAY + "Defuses explosives";
+        String tooltip = EnumChatFormatting.GRAY + net.minecraft.util.StatCollector.translateToLocal("tooltip.riftflux.shears_defuse");
         if (!event.toolTip.contains(tooltip)) {
             event.toolTip.add(tooltip);
         }

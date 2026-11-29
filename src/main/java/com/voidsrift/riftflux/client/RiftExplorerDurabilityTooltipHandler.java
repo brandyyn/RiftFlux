@@ -9,11 +9,8 @@ import net.minecraft.util.StringUtils;
 import net.minecraftforge.event.entity.player.ItemTooltipEvent;
 
 import java.util.List;
-import java.util.regex.Pattern;
 
 public class RiftExplorerDurabilityTooltipHandler {
-    private static final Pattern DURABILITY_PATTERN =
-            Pattern.compile("(?i)^durability\\s*[:ï¼š]\\s*\\d+\\s*/\\s*\\d+\\s*$");
 
     @SubscribeEvent
     public void onTooltip(ItemTooltipEvent event) {
@@ -42,15 +39,14 @@ public class RiftExplorerDurabilityTooltipHandler {
                 if (!(lineObj instanceof String)) {
                     continue;
                 }
-                String line = stripFormatting((String) lineObj).trim();
-                if (DURABILITY_PATTERN.matcher(line).matches()) {
+                if (UniversalDurabilityTooltipHandler.isDurabilityLine((String) lineObj)) {
                     return;
                 }
             }
         }
 
         int remaining = Math.max(0, max - stack.getItemDamage());
-        event.toolTip.add(EnumChatFormatting.GRAY + "Durability: " + remaining + "/" + max);
+        event.toolTip.add(net.minecraft.util.StatCollector.translateToLocalFormatted("text.riftflux.sdurability_s_s", EnumChatFormatting.GRAY, remaining, max));
     }
 
     private static boolean isRiftExplorerItem(ItemStack stack) {
@@ -75,10 +71,4 @@ public class RiftExplorerDurabilityTooltipHandler {
         return tag != null && tag.hasKey("InfiTool");
     }
 
-    private static String stripFormatting(String text) {
-        if (text == null) {
-            return "";
-        }
-        return StringUtils.stripControlCodes(text);
-    }
 }

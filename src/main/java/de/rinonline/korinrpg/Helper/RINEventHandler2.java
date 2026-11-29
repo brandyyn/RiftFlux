@@ -59,8 +59,15 @@ public class RINEventHandler2 implements com.voidsrift.riftflux.util.PlayerTicks
 
     @SubscribeEvent
     public void onJoinWorld(EntityJoinWorldEvent event) {
-        if (event.entity instanceof EntityPlayerMP && RINPlayer2.get((EntityPlayer)event.entity) == null) {
-            RINPlayer2.register((EntityPlayer)event.entity);
+        if (event.entity instanceof EntityPlayerMP) {
+            EntityPlayer player = (EntityPlayer) event.entity;
+            RINPlayer2 props = RINPlayer2.get(player);
+            if (props == null) {
+                RINPlayer2.register(player);
+            } else {
+                // Dimension change: the client rebuilt its player, so its stamina copy is back to defaults.
+                props.forceResync();
+            }
         }
     }
 
@@ -68,6 +75,11 @@ public class RINEventHandler2 implements com.voidsrift.riftflux.util.PlayerTicks
     public void onClonePlayer(net.minecraftforge.event.entity.player.PlayerEvent.Clone event) {
         RINPlayer2.get(event.entityPlayer).copy(RINPlayer2.get(event.original));
         SuperPacketDispatcher.sendTo(new SyncNewPlayerPropsMessage(event.entityPlayer), (EntityPlayerMP)event.entityPlayer);
+        if (!event.wasDeath && event.entityPlayer instanceof EntityPlayerMP) {
+            // A non-death clone is the End exit portal, which fires no dimension-change event; drain after the
+            // copy so the new player keeps the drained bar.
+            TeleportStaminaDrain.onPortalTravel((EntityPlayerMP) event.entityPlayer);
+        }
     }
 
     public void onLivingUpdate(EntityPlayer eventPlayer) {

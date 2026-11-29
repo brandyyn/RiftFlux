@@ -10,8 +10,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 /** Queues server packet work onto the logical server tick thread. */
 public final class ServerPacketScheduler {
-    private static final ConcurrentLinkedQueue<PendingAction> PENDING =
-            new ConcurrentLinkedQueue<PendingAction>();
+    private static final ConcurrentLinkedQueue<Runnable> PENDING = new ConcurrentLinkedQueue<>();
     private static final AtomicInteger PENDING_COUNT = new AtomicInteger();
     private static final TickHandler TICK_HANDLER = new TickHandler();
     private static boolean bootstrapped;
@@ -59,35 +58,40 @@ public final class ServerPacketScheduler {
             }
             return;
         }
-        PENDING.offer(new PendingAction(action, onDiscard));
+        PENDING.offer(onDiscard == null ? action : new PendingAction(action, onDiscard));
     }
 
     public static synchronized void clear() {
         accepting = false;
-        PendingAction pending;
+        Runnable pending;
         while ((pending = PENDING.poll()) != null) {
             PENDING_COUNT.decrementAndGet();
-            pending.discard();
+            if (pending instanceof PendingAction) {
+                ((PendingAction) pending).onDiscard.run();
+            }
         }
     }
 
     private static void drain() {
+        if (PENDING.isEmpty()) {
+            return;
+        }
         int maxActions = Math.max(1, ModConfig.serverPacketSchedulerMaxActionsPerTick);
         long budgetNanos = Math.max(1L, ModConfig.serverPacketSchedulerMaxMillisecondsPerTick)
                 * 1_000_000L;
         long deadline = System.nanoTime() + budgetNanos;
         int processed = 0;
-        PendingAction pending;
+        Runnable pending;
         while (processed < maxActions
                 && System.nanoTime() - deadline < 0L
                 && (pending = PENDING.poll()) != null) {
             PENDING_COUNT.decrementAndGet();
-            pending.action.run();
+            pending.run();
             processed++;
         }
     }
 
-    private static final class PendingAction {
+    private static final class PendingAction implements Runnable {
         private final Runnable action;
         private final Runnable onDiscard;
 
@@ -96,10 +100,9 @@ public final class ServerPacketScheduler {
             this.onDiscard = onDiscard;
         }
 
-        private void discard() {
-            if (this.onDiscard != null) {
-                this.onDiscard.run();
-            }
+        @Override
+        public void run() {
+            this.action.run();
         }
     }
 

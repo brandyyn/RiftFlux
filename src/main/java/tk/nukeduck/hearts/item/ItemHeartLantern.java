@@ -69,8 +69,8 @@ extends ItemBlock16 {
 
     @SideOnly(value=Side.CLIENT)
     public void addInformation(ItemStack stack, EntityPlayer player, List tooltip, boolean advanced) {
-        tooltip.add(EnumChatFormatting.GRAY + "Right-click to heal half a heart when charged.");
-        tooltip.add(EnumChatFormatting.GRAY + "Slowly recharges on its own over time.");
-        tooltip.add(EnumChatFormatting.GRAY + "Emits a glowing aura");
+        tooltip.add(net.minecraft.util.StatCollector.translateToLocalFormatted("text.riftflux.sright_click_to_heal_half_a_heart_when_charged", EnumChatFormatting.GRAY));
+        tooltip.add(net.minecraft.util.StatCollector.translateToLocalFormatted("text.riftflux.sslowly_recharges_on_its_own_over_time", EnumChatFormatting.GRAY));
+        tooltip.add(net.minecraft.util.StatCollector.translateToLocalFormatted("text.riftflux.semits_a_glowing_aura", EnumChatFormatting.GRAY));
     }
 }

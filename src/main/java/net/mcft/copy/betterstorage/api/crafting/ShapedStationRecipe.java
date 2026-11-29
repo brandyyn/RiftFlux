@@ -1,10 +1,9 @@
 package net.mcft.copy.betterstorage.api.crafting;
 
 import java.util.Arrays;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
-import java.util.Map.Entry;
+import it.unimi.dsi.fastutil.chars.Char2ObjectMap;
+import it.unimi.dsi.fastutil.chars.Char2ObjectOpenHashMap;
 
 import net.minecraft.item.ItemStack;
 import cpw.mods.fml.relauncher.Side;
@@ -41,7 +40,8 @@ public class ShapedStationRecipe implements IStationRecipe {
 		mirrored = ((input[0] instanceof Boolean) ? (Boolean)input[0] : false);
 		
 		int inputIndex = (input[0] instanceof Boolean) ? 1 : 0;
-		Map<Character, IRecipeInput> inputMap = new HashMap<Character, IRecipeInput>();
+		int patternStart = inputIndex;
+		Char2ObjectOpenHashMap<IRecipeInput> inputMap = new Char2ObjectOpenHashMap<IRecipeInput>();
 		
 		
 		while ((inputIndex < input.length) && (input[inputIndex] instanceof String)) {
@@ -75,16 +75,16 @@ public class ShapedStationRecipe implements IStationRecipe {
 			inputMap.put(chr, mapping);
 		}
 		
-		for (Entry<Character, IRecipeInput> entry : inputMap.entrySet())
-			if ((entry.getKey() != ' ') && (entry.getValue() == null))
-				throw new IllegalArgumentException("No mapping for character '" + entry.getKey() + "'.");
+		for (Char2ObjectMap.Entry<IRecipeInput> entry : inputMap.char2ObjectEntrySet())
+			if ((entry.getCharKey() != ' ') && (entry.getValue() == null))
+				throw new IllegalArgumentException("No mapping for character '" + entry.getCharKey() + "'.");
 		
 		recipeInput = new IRecipeInput[width * height];
 		recipeOutput = output;
 		
 		for (int x = 0; x < width; x++)
 			for (int y = 0; y < height; y++)
-				recipeInput[x + y * width] = inputMap.get(((String)input[y]).charAt(x));
+				recipeInput[x + y * width] = inputMap.get(((String)input[patternStart + y]).charAt(x));
 		
 		recipeWidth = width;
 		recipeHeight = height;

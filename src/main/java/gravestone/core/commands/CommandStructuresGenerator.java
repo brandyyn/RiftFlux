@@ -17,7 +17,7 @@ public class CommandStructuresGenerator extends CommandBase {
    }
 
    public String getCommandUsage(ICommandSender icommandsender) {
-      return "/" + this.getCommandName() + " <structure name> <x coordinate> <z coordinate>";
+      return "commands.gravestone.structures.usage";
    }
 
    public void processCommand(ICommandSender icommandsender, String[] commandStr) {

@@ -6,6 +6,7 @@ import mcp.mobius.waila.api.IWailaConfigHandler;
 import mcp.mobius.waila.api.IWailaDataAccessor;
 import mcp.mobius.waila.api.IWailaDataProvider;
 import net.minecraft.entity.player.EntityPlayerMP;
+import net.minecraft.init.Items;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.tileentity.TileEntity;
@@ -16,11 +17,13 @@ public final class BookPileWailaProvider implements IWailaDataProvider {
     public ItemStack getWailaStack(IWailaDataAccessor accessor, IWailaConfigHandler config) {
         TileEntity tile = accessor == null ? null : accessor.getTileEntity();
         if (!(tile instanceof TileEntityBookPile)) {
-            return null;
+            // The block update can arrive before the tile's book contents.
+            // Keep Waila on a valid item icon until the description packet arrives.
+            return new ItemStack(Items.book);
         }
         TileEntityBookPile pile = (TileEntityBookPile)tile;
         ItemStack top = pile.getBook(pile.getBookCount() - 1);
-        return top == null ? null : top.copy();
+        return top == null ? new ItemStack(Items.book) : top.copy();
     }
 
     @Override

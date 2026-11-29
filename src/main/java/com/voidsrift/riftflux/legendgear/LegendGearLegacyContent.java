@@ -494,6 +494,11 @@ public final class LegendGearLegacyContent {
         LegendGear.blockPedestalTech = registerBlock(new BlockSwordPedestalTechnical(0), ItemBlock.class, "blockPedestalTechnical");
         LegendGear.blockChained = registerBlock(new BlockChained(0), ItemBlockChained.class, "blockChained");
         LegendGear.blockGrindNode = registerBlock(new BlockGrindNode(0), ItemBlock.class, "starRail");
+        if (ModConfig.glintRuneStarbeamNodes) {
+            for (int i = 0; i < LegendGear.glintStarRails.length; i++) {
+                LegendGear.glintStarRails[i] = registerBlock(new BlockGrindNode(0, i), ItemBlock.class, "glint_star_rail_" + i);
+            }
+        }
         LegendGear.blockSkybeam = registerBlock(new BlockSkybeam(0), ItemBlock.class, "blockSkybeam");
 
         GameRegistry.registerTileEntity(TileEntityJar.class, Constants.MODID + ":tileEntityJar");
@@ -740,6 +745,15 @@ public final class LegendGearLegacyContent {
                 'g', LegendGear.itemStardust,
                 'd', Items.diamond,
                 'i', Items.gold_ingot);
+
+        // Eight rails around a Glint Rune make eight rails of that colour.
+        for (int i = 0; i < LegendGear.glintStarRails.length; i++) {
+            if (LegendGear.glintStarRails[i] != null && com.voidsrift.riftflux.vortex.item.ModItems.glintRune != null) {
+                GameRegistry.addRecipe(new ItemStack(LegendGear.glintStarRails[i], 8), "RRR", "RgR", "RRR",
+                        'R', LegendGear.blockGrindNode,
+                        'g', new ItemStack(com.voidsrift.riftflux.vortex.item.ModItems.glintRune, 1, i));
+            }
+        }
     }
 
     private static void registerEventHandlers() {
@@ -755,9 +769,9 @@ public final class LegendGearLegacyContent {
         JumpNoticeHandler jumpNotice = new JumpNoticeHandler();
         MinecraftForge.EVENT_BUS.register(jumpNotice);
         com.voidsrift.riftflux.util.PlayerTicks.register(jumpNotice);
-        if (LegendGear.enchantmentSoulTether != null) {
-            MinecraftForge.EVENT_BUS.register(LegendGear.enchantmentSoulTether);
-            FMLCommonHandler.instance().bus().register(LegendGear.enchantmentSoulTether);
+        if (ModConfig.legendGearSoulTetherEnabled) {
+            // both the legacy enchantment and the ritual flag
+            MinecraftForge.EVENT_BUS.register(new SoulTether());
         }
         MinecraftForge.EVENT_BUS.register(LegendGear.itemHeadband);
         MinecraftForge.EVENT_BUS.register(LegendGear.enderMedallion);

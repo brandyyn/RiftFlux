@@ -13,9 +13,9 @@ import org.lwjgl.opengl.GL11;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.ModifyArgs;
+import com.llamalad7.mixinextras.sugar.Local;
+import org.spongepowered.asm.mixin.injection.ModifyArg;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
-import org.spongepowered.asm.mixin.injection.invoke.arg.Args;
 
 /** Mirror the ordinary held-item coordinate system, not the model or the sheathed-item renderer. */
 @Mixin(targets = "mods.battlegear2.client.utils.BattlegearRenderHelper", remap = false)
@@ -43,12 +43,11 @@ public abstract class MixinBattlegearRenderHelper_ThirdPersonOffhand {
                 -arm.rotationPointZ * 0.0625F);
     }
 
-    @ModifyArgs(method = METHOD, at = @At(value = "INVOKE",
+    // @ModifyArg (not @ModifyArgs, which boxes every argument per call): runs for every player's offhand each frame.
+    @ModifyArg(method = METHOD, index = 0, at = @At(value = "INVOKE",
             target = "Lorg/lwjgl/opengl/GL11;glTranslatef(FFF)V", ordinal = 0))
-    private static void riftflux$mirrorGripX(Args args, EntityPlayer player, ModelBiped model, float frame) {
-        if (riftflux$isOrdinaryOffhand(player)) {
-            args.set(0, -(Float) args.get(0));
-        }
+    private static float riftflux$mirrorGripX(float x, @Local(argsOnly = true) EntityPlayer player) {
+        return riftflux$isOrdinaryOffhand(player) ? -x : x;
     }
 
     @WrapOperation(method = METHOD, at = @At(value = "INVOKE",

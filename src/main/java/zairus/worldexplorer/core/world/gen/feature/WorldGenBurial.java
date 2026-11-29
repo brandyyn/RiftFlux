@@ -53,7 +53,7 @@ implements IWorldGenerator {
                     world.setBlock(x + 1, y, z, (Block)Blocks.chest, 0, 2);
                     TileEntityChest tileentitychest = (TileEntityChest)world.getTileEntity(x, y, z);
                     if (tileentitychest != null) {
-                        tileentitychest.func_145976_a("Explorer's Tomb");
+                        tileentitychest.func_145976_a(net.minecraft.util.StatCollector.translateToLocal("container.worldexplorer.explorers_tomb"));
                         for (int ic = 0; ic < tileentitychest.getSizeInventory(); ++ic) {
                             int loot = random.nextInt(100);
                             if (loot > 80) {

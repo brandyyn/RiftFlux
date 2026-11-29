@@ -1,5 +1,8 @@
 package com.voidsrift.riftflux.mixin.early;
 
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+
 import com.voidsrift.riftflux.client.photomode.IsometricPhotoModeController;
 import com.voidsrift.riftflux.client.photomode.AngelicaPhotoModeCompat;
 import net.minecraft.client.Minecraft;
@@ -114,7 +117,7 @@ public abstract class MixinEntityRenderer_IsometricPhotoMode {
         }
     }
 
-    @Redirect(
+    @WrapOperation(
             method = "renderWorld(FJ)V",
             at = @At(
                     value = "INVOKE",
@@ -122,8 +125,9 @@ public abstract class MixinEntityRenderer_IsometricPhotoMode {
             ),
             require = 0
     )
-    private void riftflux$renderLitParticlesFromPhotoCamera(EffectRenderer effectRenderer, Entity entity, float partialTicks) {
-        effectRenderer.renderLitParticles(this.riftflux$getPhotoViewEntity(entity), partialTicks);
+    private void riftflux$renderLitParticlesFromPhotoCamera(EffectRenderer effectRenderer, Entity entity,
+            float partialTicks, Operation<Void> original) {
+        original.call(effectRenderer, this.riftflux$getPhotoViewEntity(entity), partialTicks);
     }
 
     /**
@@ -223,8 +227,28 @@ public abstract class MixinEntityRenderer_IsometricPhotoMode {
         }
     }
 
-    @Inject(method = "addRainParticles", at = @At("HEAD"), cancellable = true, require = 0)
-    private void riftflux$hideRainSplashParticlesInPhotoMode(CallbackInfo ci) {
+    // Wrapped at the call site: Angelica 2.2.46 spawns its own splashes from a HEAD inject on
+    // addRainParticles that can run before a HEAD cancel here. Photo-mode precipitation covers
+    // the whole grid, so camera-local splashes are skipped.
+    // require = 0: some packs replace or remove this call site in updateRenderer (crash
+    // "Scanned 0 target(s)"); the HEAD cancel below still covers vanilla splashes there.
+    @WrapOperation(
+            method = "updateRenderer",
+            at = @At(
+                    value = "INVOKE",
+                    target = "Lnet/minecraft/client/renderer/EntityRenderer;addRainParticles()V"
+            ),
+            require = 0
+    )
+    private void riftflux$hideRainSplashParticlesInPhotoMode(EntityRenderer renderer, Operation<Void> original) {
+        if (!IsometricPhotoModeController.instance().isActive()) {
+            original.call(renderer);
+        }
+    }
+
+    // Covers callers of addRainParticles whose call site the wrap above cannot reach.
+    @Inject(method = "addRainParticles", at = @At("HEAD"), cancellable = true)
+    private void riftflux$cancelRainSplashParticlesInPhotoMode(CallbackInfo ci) {
         if (IsometricPhotoModeController.instance().isActive()) {
             ci.cancel();
         }

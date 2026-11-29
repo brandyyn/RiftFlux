@@ -3,11 +3,12 @@ package com.voidsrift.riftflux.mixin.early.baubles;
 import baubles.common.container.SlotBauble;
 import com.voidsrift.riftflux.ModConfig;
 import com.voidsrift.riftflux.baubles.BaublesSlotBackgroundRenderer;
+import baubles.common.container.InventoryBaubles;
+import com.voidsrift.riftflux.baubles.BaubleDuplicateRule;
 import com.voidsrift.riftflux.baubles.BaublesAlwaysVisibleOverlay;
 import com.voidsrift.riftflux.baubles.BaublesInventoryBridge;
 import com.voidsrift.riftflux.baubles.BaublesInventoryLayout;
 import com.voidsrift.riftflux.baubles.BaubleSlotDisplayNames;
-import com.voidsrift.riftflux.baubles.BaubleSlotCompatibility;
 import com.voidsrift.riftflux.baubles.CreativeBaubleSlotResolver;
 import com.voidsrift.riftflux.baubles.RiftFluxBaubleSlot;
 import com.voidsrift.riftflux.client.CreativeInventoryClickBridge;
@@ -21,6 +22,7 @@ import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.inventory.Slot;
 import net.minecraft.inventory.Container;
 import net.minecraft.item.ItemStack;
+import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.util.StatCollector;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
@@ -60,7 +62,8 @@ public abstract class MixinGuiContainer_BaublesSlotClickBounds {
     @Inject(method = "initGui", at = @At("RETURN"))
     private void rf$attachBaubleSlotsToContainer(CallbackInfo ci) {
         GuiContainer gui = (GuiContainer) (Object) this;
-        if (gui instanceof GuiContainerCreative || gui.inventorySlots == null) {
+        if (gui instanceof GuiContainerCreative || gui.inventorySlots == null
+                || !BaublesAlwaysVisibleOverlay.fitsBesideGui(gui)) {
             return;
         }
         EntityPlayer player = Minecraft.getMinecraft().thePlayer;
@@ -79,8 +82,9 @@ public abstract class MixinGuiContainer_BaublesSlotClickBounds {
             EntityPlayer player = Minecraft.getMinecraft().thePlayer;
             if (player != null && gui.inventorySlots != null) {
                 int layoutVersion = BaublesInventoryLayout.getSlotLayoutVersion();
-                if (rf$baubleAttachedContainer != gui.inventorySlots
-                        || rf$baubleAttachedLayoutVersion != layoutVersion) {
+                if ((rf$baubleAttachedContainer != gui.inventorySlots
+                        || rf$baubleAttachedLayoutVersion != layoutVersion)
+                        && BaublesAlwaysVisibleOverlay.fitsBesideGui(gui)) {
                     BaublesInventoryBridge.install(gui.inventorySlots, player);
                     rf$baubleAttachedContainer = gui.inventorySlots;
                     rf$baubleAttachedLayoutVersion = layoutVersion;
@@ -208,9 +212,16 @@ public abstract class MixinGuiContainer_BaublesSlotClickBounds {
         if (player != null) {
             ItemStack cursorStack = player.inventory.getItemStack();
             if (cursorStack != null && cursorStack.stackSize > 0) {
-                boolean fits = BaubleSlotCompatibility.isItemValidForSlot(cursorStack, player, slotType);
-                lines.add(StatCollector.translateToLocal(
-                        fits ? "tooltip.fitsInSlot" : "tooltip.doesNotFitInSlot"));
+                if (BaubleDuplicateRule.isBlocked(
+                        (InventoryBaubles) slot.inventory, slot.getBaubleIndex(), cursorStack)) {
+                    lines.add(EnumChatFormatting.RED
+                            + StatCollector.translateToLocal("tooltip.riftflux.baubles.alreadyEquipped")
+                            + EnumChatFormatting.RESET);
+                } else {
+                    boolean fits = slot.isItemValid(cursorStack);
+                    lines.add(StatCollector.translateToLocal(
+                            fits ? "tooltip.fitsInSlot" : "tooltip.doesNotFitInSlot"));
+                }
             }
         }
 
@@ -491,8 +502,10 @@ public abstract class MixinGuiContainer_BaublesSlotClickBounds {
 
     @Unique
     private void rf$layoutAttachedBaubleSlots(GuiContainer gui) {
+        // GuiInventory is included: this runs right after a rebind in the same
+        // draw, after GuiInventory's own HEAD relayout has already happened,
+        // so new slots must not render a frame at container defaults.
         if (gui instanceof GuiContainerCreative
-                || gui instanceof net.minecraft.client.gui.inventory.GuiInventory
                 || gui.inventorySlots == null || gui.inventorySlots.inventorySlots == null) {
             return;
         }

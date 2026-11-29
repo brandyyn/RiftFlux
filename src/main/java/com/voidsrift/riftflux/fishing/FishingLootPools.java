@@ -9,9 +9,13 @@ import java.util.Map;
 import java.util.Random;
 import net.minecraft.block.Block;
 import net.minecraft.enchantment.EnchantmentHelper;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.EntityList;
+import net.minecraft.entity.EntityLiving;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
+import net.minecraft.util.MathHelper;
 import net.minecraft.world.World;
 import net.minecraftforge.common.FishingHooks;
 import net.minecraftforge.fluids.Fluid;
@@ -27,11 +31,13 @@ public final class FishingLootPools {
     private static final int FISH = 0;
     private static final int ITEM = 1;
     private static final int VANILLA = 2;
+    private static final int ENTITY = 3;
     private static final int ADD = 0;
     private static final int STRICT = 1;
     private static final int ANY_DIMENSION = Integer.MIN_VALUE;
 
     private static final RollResult NO_MATCH = new RollResult(false, null);
+    private static final RollResult HANDLED_EMPTY = new RollResult(true, null);
     private static Entry[] entries = new Entry[0];
     private static Map<String, String> poolDisplayKeys = new HashMap<String, String>();
 
@@ -150,29 +156,23 @@ public final class FishingLootPools {
         }
 
         if (bestStrictSpecificity >= 0 && strictWeight > 0) {
-            return new RollResult(
-                    true,
-                    chooseStrict(world, player, random, dimensionId, liquid, liquidMetadata, fluid, selectedPool, bestStrictSpecificity, strictWeight)
-            );
+            return chooseStrict(world, player, random, dimensionId, liquid, liquidMetadata, fluid, selectedPool, bestStrictSpecificity, strictWeight);
         }
         if (additiveWeight <= 0) {
             return NO_MATCH;
         }
 
-        return new RollResult(
-                true,
-                chooseAdditive(
-                        world,
-                        player,
-                        random,
-                        excludedFishIndex,
-                        dimensionId,
-                        liquid,
-                        liquidMetadata,
-                        fluid,
-                        selectedPool,
-                        additiveWeight
-                )
+        return chooseAdditive(
+                world,
+                player,
+                random,
+                excludedFishIndex,
+                dimensionId,
+                liquid,
+                liquidMetadata,
+                fluid,
+                selectedPool,
+                additiveWeight
         );
     }
 
@@ -182,7 +182,7 @@ public final class FishingLootPools {
         return result.isHandled() ? result.getReward() : null;
     }
 
-    private static ItemStack chooseStrict(
+    private static RollResult chooseStrict(
             World world,
             EntityPlayer player,
             Random random,
@@ -202,14 +202,14 @@ public final class FishingLootPools {
                 continue;
             }
             if (roll < entry.weight) {
-                return entry.createReward(player, random);
+                return entry.createResult(player, random);
             }
             roll -= entry.weight;
         }
-        return null;
+        return HANDLED_EMPTY;
     }
 
-    private static ItemStack chooseAdditive(
+    private static RollResult chooseAdditive(
             World world,
             EntityPlayer player,
             Random random,
@@ -228,16 +228,16 @@ public final class FishingLootPools {
         int vanillaWeight = getVanillaWeight(catalogWeight);
         int totalWeight = addWeight(addWeight(catalogWeight, vanillaWeight), additiveWeight);
         if (totalWeight <= 0) {
-            return null;
+            return HANDLED_EMPTY;
         }
 
         int roll = random.nextInt(totalWeight);
         if (roll < catalogWeight) {
-            return createCatalogReward(random, excludedFishIndex);
+            return new RollResult(true, createCatalogReward(random, excludedFishIndex));
         }
         roll -= catalogWeight;
         if (roll < vanillaWeight) {
-            return createVanillaReward(player, random);
+            return new RollResult(true, createVanillaReward(player, random));
         }
         roll -= vanillaWeight;
 
@@ -247,11 +247,11 @@ public final class FishingLootPools {
                 continue;
             }
             if (roll < entry.weight) {
-                return entry.createReward(player, random);
+                return entry.createResult(player, random);
             }
             roll -= entry.weight;
         }
-        return null;
+        return HANDLED_EMPTY;
     }
 
     private static ItemStack createCatalogReward(Random random, int excludedFishIndex) {
@@ -303,10 +303,67 @@ public final class FishingLootPools {
     public static final class RollResult {
         private final boolean handled;
         private final ItemStack reward;
+        private final Entry entityEntry;
+        private final int entityCount;
 
         private RollResult(boolean handled, ItemStack reward) {
+            this(handled, reward, null, 0);
+        }
+
+        private RollResult(boolean handled, ItemStack reward, Entry entityEntry, int entityCount) {
             this.handled = handled;
             this.reward = reward;
+            this.entityEntry = entityEntry;
+            this.entityCount = entityCount;
+        }
+
+        /** Wraps a non-pool reward, such as a catalog fish or Forge loot fallback. */
+        public static RollResult item(ItemStack reward) {
+            return new RollResult(true, reward);
+        }
+
+        /** Registered name of the caught entity type, or null when this roll caught no entity. */
+        public String getEntityName() {
+            return this.entityEntry == null ? null : this.entityEntry.entityName;
+        }
+
+        /**
+         * Spawns caught entities at the hook and flings them toward the player
+         * along the same reel-in arc as items. Returns how many spawned.
+         */
+        public int spawnEntities(EntityPlayer player, double x, double y, double z) {
+            if (this.entityEntry == null || player == null || player.worldObj == null) {
+                return 0;
+            }
+            World world = player.worldObj;
+            // Every entity in this catch shares one launch arc.
+            double distanceX = player.posX - x;
+            double distanceY = player.posY - y;
+            double distanceZ = player.posZ - z;
+            double distance = MathHelper.sqrt_double(
+                    distanceX * distanceX + distanceY * distanceY + distanceZ * distanceZ);
+            double motionX = distanceX * 0.1D;
+            double motionY = distanceY * 0.1D + MathHelper.sqrt_double(distance) * 0.08D;
+            double motionZ = distanceZ * 0.1D;
+            int spawned = 0;
+            for (int index = 0; index < this.entityCount; index++) {
+                Entity entity = this.entityEntry.createEntity(world);
+                if (entity == null) {
+                    break;
+                }
+                entity.setLocationAndAngles(x, y, z, world.rand.nextFloat() * 360.0F, 0.0F);
+                if (entity instanceof EntityLiving) {
+                    // Same initialisation as a natural spawn: equipment, variants, riders.
+                    ((EntityLiving) entity).onSpawnWithEgg(null);
+                }
+                entity.motionX = motionX;
+                entity.motionY = motionY;
+                entity.motionZ = motionZ;
+                if (world.spawnEntityInWorld(entity)) {
+                    spawned++;
+                }
+            }
+            return spawned;
         }
 
         public boolean isHandled() {
@@ -329,6 +386,10 @@ public final class FishingLootPools {
         private final int fishIndex;
         private final Item item;
         private final int itemMetadata;
+        /** Exact registered entity name, resolved while parsing (post-init). */
+        private final String entityName;
+        /** Optional NBT for item rows, parsed once; each reward gets a copy. */
+        private final net.minecraft.nbt.NBTTagCompound itemTag;
         private final int weight;
         private final int minimumCount;
         private final int maximumCount;
@@ -345,10 +406,13 @@ public final class FishingLootPools {
                 int fishIndex,
                 Item item,
                 int itemMetadata,
+                String entityName,
+                net.minecraft.nbt.NBTTagCompound itemTag,
                 int weight,
                 int minimumCount,
                 int maximumCount
         ) {
+            this.itemTag = itemTag;
             this.poolId = poolId;
             this.dimensionId = dimensionId;
             this.liquid = liquid;
@@ -359,6 +423,7 @@ public final class FishingLootPools {
             this.fishIndex = fishIndex;
             this.item = item;
             this.itemMetadata = itemMetadata;
+            this.entityName = entityName;
             this.weight = weight;
             this.minimumCount = minimumCount;
             this.maximumCount = maximumCount;
@@ -371,7 +436,13 @@ public final class FishingLootPools {
             if (definition == null || definition.trim().isEmpty()) {
                 return null;
             }
-            String[] fields = definition.split("\\|", -1);
+            // NBT is removed first so '|' or '@' inside it cannot split the row.
+            com.voidsrift.riftflux.util.ConfigItemNbt.Entry nbtEntry =
+                    com.voidsrift.riftflux.util.ConfigItemNbt.extract(definition, "fishing LootPools");
+            if (nbtEntry == null) {
+                return null;
+            }
+            String[] fields = nbtEntry.text.split("\\|", -1);
             int mode = STRICT;
             int dimensionIndex = 0;
             int liquidIndex = 1;
@@ -476,6 +547,7 @@ public final class FishingLootPools {
             int fishIndex = -1;
             Item item = null;
             int itemMetadata = 0;
+            String entityName = null;
             String value = fields[valueIndex].trim();
             if (type == FISH) {
                 fishIndex = FishingCatalog.indexOfId(value);
@@ -490,6 +562,13 @@ public final class FishingLootPools {
                 }
                 item = itemSelector.item;
                 itemMetadata = itemSelector.metadata;
+            } else if (type == ENTITY) {
+                entityName = resolveEntityName(value);
+                if (entityName == null) {
+                    FMLLog.warning("[RiftFlux] Fishing loot pool entity not found (use the /summon name): %s",
+                            definition);
+                    return null;
+                }
             }
 
             return new Entry(
@@ -503,6 +582,8 @@ public final class FishingLootPools {
                     fishIndex,
                     item,
                     itemMetadata,
+                    entityName,
+                    nbtEntry.tag,
                     weight,
                     minimumCount,
                     maximumCount
@@ -525,6 +606,7 @@ public final class FishingLootPools {
             if (type.equals("fish")) return FISH;
             if (type.equals("item")) return ITEM;
             if (type.equals("vanilla")) return VANILLA;
+            if (type.equals("entity") || type.equals("mob")) return ENTITY;
             return -1;
         }
 
@@ -596,21 +678,55 @@ public final class FishingLootPools {
                     || this.fluid != null && this.fluid == fluid);
         }
 
-        private ItemStack createReward(EntityPlayer player, Random random) {
+        private RollResult createResult(EntityPlayer player, Random random) {
             int count = this.minimumCount;
             if (this.maximumCount > this.minimumCount) {
                 count += random.nextInt(this.maximumCount - this.minimumCount + 1);
             }
+            if (this.type == ENTITY) {
+                return new RollResult(true, null, this, count);
+            }
             if (this.type == FISH) {
                 if (FishingContent.toontownFish == null) {
-                    return null;
+                    return HANDLED_EMPTY;
                 }
-                return new ItemStack(FishingContent.toontownFish, count, this.fishIndex);
+                return new RollResult(true, new ItemStack(FishingContent.toontownFish, count, this.fishIndex));
             }
             if (this.type == ITEM) {
-                return new ItemStack(this.item, Math.min(count, this.item.getItemStackLimit()), this.itemMetadata);
+                return new RollResult(true, com.voidsrift.riftflux.util.ConfigItemNbt.apply(
+                        new ItemStack(this.item, Math.min(count, this.item.getItemStackLimit()), this.itemMetadata),
+                        this.itemTag));
             }
-            return createVanillaReward(player, random);
+            return new RollResult(true, createVanillaReward(player, random));
+        }
+
+        private Entity createEntity(World world) {
+            return EntityList.createEntityByName(this.entityName, world);
+        }
+
+        /**
+         * Accepts the /summon name in any letter case, with or without a
+         * minecraft: prefix (Zombie, zombie, minecraft:zombie), and returns the
+         * exact registered name, or null when no entity has that name.
+         */
+        private static String resolveEntityName(String value) {
+            String wanted = value;
+            if (wanted.regionMatches(true, 0, "minecraft:", 0, 10)) {
+                wanted = wanted.substring(10);
+            }
+            if (wanted.isEmpty()) {
+                return null;
+            }
+            Map<?, ?> registered = EntityList.stringToClassMapping;
+            if (registered.containsKey(wanted)) {
+                return wanted;
+            }
+            for (Object key : registered.keySet()) {
+                if (key instanceof String && ((String) key).equalsIgnoreCase(wanted)) {
+                    return (String) key;
+                }
+            }
+            return null;
         }
     }
 

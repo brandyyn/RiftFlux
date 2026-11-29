@@ -48,14 +48,14 @@ extends LGItem {
         super.addInformation(stack, p_77624_2_, list, p_77624_4_);
         int damage = stack.getItemDamage();
         if (damage >= OrbTypes.values().length) {
-            list.add(EnumChatFormatting.RED + "Something has gone horribly wrong.");
+            list.add(net.minecraft.util.StatCollector.translateToLocalFormatted("text.riftflux.ssomething_has_gone_horribly_wrong", EnumChatFormatting.RED));
         } else {
             OrbTypes type = OrbTypes.values()[damage];
             if (type.craftIngredient) {
-                list.add("Usable in crafting");
+                list.add(net.minecraft.util.StatCollector.translateToLocal("text.riftflux.usable_in_crafting"));
             }
             if (type.canBeThrown) {
-                list.add("Throwable");
+                list.add(net.minecraft.util.StatCollector.translateToLocal("text.riftflux.throwable"));
             }
         }
     }

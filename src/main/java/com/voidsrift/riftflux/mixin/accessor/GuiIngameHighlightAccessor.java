@@ -5,7 +5,7 @@ import net.minecraft.item.ItemStack;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.gen.Accessor;
 
-/** Accesses vanilla held-item highlight state without reflective hot-path writes. */
+/** Accesses vanilla held-item highlight and record/overlay message state without reflection. */
 @Mixin(GuiIngame.class)
 public interface GuiIngameHighlightAccessor {
     @Accessor("highlightingItemStack")
@@ -16,4 +16,10 @@ public interface GuiIngameHighlightAccessor {
 
     @Accessor("remainingHighlightTicks")
     void riftflux$setRemainingHighlightTicks(int ticks);
+
+    @Accessor("recordPlaying")
+    String riftflux$getRecordPlaying();
+
+    @Accessor("recordPlayingUpFor")
+    int riftflux$getRecordPlayingUpFor();
 }

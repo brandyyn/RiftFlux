@@ -4,6 +4,7 @@ import baubles.api.expanded.BaubleExpandedSlots;
 import baubles.common.container.InventoryBaubles;
 import baubles.common.lib.PlayerHandler;
 import com.voidsrift.riftflux.ModConfig;
+import com.voidsrift.riftflux.baubles.BaubleDuplicateRule;
 import com.voidsrift.riftflux.baubles.BaubleSlotRegistry;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.Item;
@@ -178,6 +179,15 @@ public final class RpgInventoryBaubleBridge {
             }
         }
         return null;
+    }
+
+    /** Applies the shared duplicate-Bauble rule to a canonical RPGInventory slot. */
+    public static boolean isDuplicateBlocked(EntityPlayer player, int rpgSlot, ItemStack stack) {
+        int baubleIndex = getBaubleIndex(rpgSlot);
+        if (baubleIndex < 0) {
+            return false;
+        }
+        return BaubleDuplicateRule.isBlocked(getBaubles(player), baubleIndex, stack);
     }
 
     public static void setStack(EntityPlayer player, int rpgSlot, ItemStack stack) {

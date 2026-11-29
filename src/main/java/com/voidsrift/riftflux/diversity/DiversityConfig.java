@@ -23,6 +23,7 @@ public final class DiversityConfig {
 
     public static boolean enableDiversity;
     public static boolean structuresAvoidWater;
+    public static int glowshroomCaveAttempts;
     public static boolean removeVanillaSpawnEgg;
     public static int tickUntilRandomVillagerBecomesChief;
     public static int aztecSpecialDartChance;
@@ -114,6 +115,15 @@ public final class DiversityConfig {
                 true,
                 "Prevents Diversity surface structures from generating over physical water blocks. Disable to skip the bounded block-surface checks; biome filters remain active. Requires restart."
         );
+        glowshroomCaveAttempts = config.getInt(
+                "GLOWSHROOM_CAVE_ATTEMPTS",
+                CATEGORY,
+                6,
+                0,
+                64,
+                "Erebus glowshroom placement attempts per chunk overlapping a mushroom cave, on fungal floor with air above. Needs The Erebus. 0 disables. Surface glowshrooms are configured separately in the erebus glowshrooms category. Requires restart."
+        );
+        CavernLiquids.sync(config);
         syncStructureDimensions(config);
 
         syncGenerationRate(config, "MAXDISTANCEBETWEENVILLAGES");

@@ -2,11 +2,9 @@ package makamys.satchels.gui;
 
 import com.voidsrift.riftflux.client.GlTextureStateCompat;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 
-import org.apache.commons.lang3.tuple.Pair;
+import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
 import org.lwjgl.opengl.GL11;
 
 import makamys.satchels.ConfigSatchels;
@@ -30,7 +28,7 @@ public class GuiSatchelsInventory extends GuiInventory {
     private int originalXSize, originalYSize;
     private int baseYSize;
     private int extendedYSize;
-    Map<GuiButton, Pair<Integer, Integer>> originalButtonPositions = new HashMap<>();
+    private final Object2IntOpenHashMap<GuiButton> originalButtonYPositions = new Object2IntOpenHashMap<>();
 
     private boolean lastHasSatchel;
     private boolean lastHasRucksack;
@@ -218,16 +216,15 @@ public class GuiSatchelsInventory extends GuiInventory {
         for(int i = 0; i < this.buttonList.size(); i++) {
             GuiButton button = (GuiButton)this.buttonList.get(i);
             int supposedTop = (this.height - this.originalYSize) / 2;
-            button.yPosition = getOriginalButtonPosition(button).getRight() + (guiTop - supposedTop);
+            button.yPosition = getOriginalButtonYPosition(button) + (guiTop - supposedTop);
         }
     }
     
-    private Pair<Integer, Integer> getOriginalButtonPosition(GuiButton button) {
-        Pair<Integer, Integer> originalPos = originalButtonPositions.get(button);
-        if(originalPos == null) {
-            originalButtonPositions.put(button, (originalPos = Pair.of(button.xPosition, button.yPosition)));
+    private int getOriginalButtonYPosition(GuiButton button) {
+        if (!originalButtonYPositions.containsKey(button)) {
+            originalButtonYPositions.put(button, button.yPosition);
         }
-        return originalPos;
+        return originalButtonYPositions.getInt(button);
     }
 
     private ResourceLocation getSidebarTexture() {

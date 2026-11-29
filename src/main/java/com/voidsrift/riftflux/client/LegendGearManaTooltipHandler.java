@@ -34,13 +34,13 @@ public class LegendGearManaTooltipHandler {
         }
 
         if (item == TerrariaContent.whoopieCushion) {
-            this.addNumericTooltip(event.toolTip, "Mana Cost", ModConfig.whoopieCushionLegendGearManaCost);
+            this.addManaCostTooltip(event.toolTip, ModConfig.whoopieCushionLegendGearManaCost);
         }
 
         if (item instanceof ItemIceRod
                 && (!(item instanceof ItemBubbleBlower) || ItemBubbleBlower.hasStasis(stack))
                 && ((ItemIceRod) item).isLegendGearManaEnabled()) {
-            this.addNumericTooltip(event.toolTip, "Mana Cost", ((ItemIceRod) item).getConfiguredLegendGearManaCost());
+            this.addManaCostTooltip(event.toolTip, ((ItemIceRod) item).getConfiguredLegendGearManaCost());
         }
 
         if (item == ModItems.poptart) {
@@ -67,7 +67,7 @@ public class LegendGearManaTooltipHandler {
             if (event.entityPlayer != null) {
                 manaCost = RpgInventoryMod.modifyLegendGearManaCost(event.entityPlayer, manaCost);
             }
-            this.addNumericTooltip(event.toolTip, "Mana Cost", manaCost);
+            this.addManaCostTooltip(event.toolTip, manaCost);
             this.orderManaCostLinesBeforeDurability(event.toolTip);
             return;
         }
@@ -79,21 +79,27 @@ public class LegendGearManaTooltipHandler {
         this.orderManaCostLinesBeforeDurability(event.toolTip);
     }
 
-    private void addNumericTooltip(List tooltip, String label, float value) {
+    private void addManaCostTooltip(List tooltip, float value) {
         float clamped = Math.max(0.0F, value);
         if (clamped <= 0.0F) {
             return;
         }
 
-        String prefix = label + ":";
-        if (hasTooltipPrefix(tooltip, prefix)) {
+        if (hasManaCostLine(tooltip)) {
             return;
         }
 
-        EnumChatFormatting color = "Mana Cost".equalsIgnoreCase(label)
-                ? EnumChatFormatting.AQUA
-                : EnumChatFormatting.GRAY;
-        this.addBeforeDurability(tooltip, color + prefix + " " + this.formatMana(clamped));
+        this.addBeforeDurability(tooltip, EnumChatFormatting.AQUA + net.minecraft.util.StatCollector.translateToLocalFormatted(
+                "tooltip.riftflux.mana_cost", this.formatMana(clamped)));
+    }
+
+    private static boolean hasManaCostLine(List tooltip) {
+        for (Object lineObj : tooltip) {
+            if (lineObj instanceof String && isManaCostLine((String) lineObj)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private void addManaRestoreTooltip(List tooltip, float value) {
@@ -102,16 +108,19 @@ public class LegendGearManaTooltipHandler {
             return;
         }
 
-        String line = "Restores " + this.formatMana(clamped) + " Mana";
-        if (hasTooltipPrefix(tooltip, "Restores")) {
-            return;
+        String line = net.minecraft.util.StatCollector.translateToLocalFormatted("text.riftflux.srestores_s_mana", EnumChatFormatting.AQUA, this.formatMana(clamped));
+        if (!tooltip.contains(line)) {
+            tooltip.add(line);
         }
+    }
 
-        tooltip.add(EnumChatFormatting.AQUA + line);
+    // Keep optional LegendGear initialization lazy, as it was before this cache.
+    private static final class RingTypes {
+        private static final MagicRing.RingType[] VALUES = MagicRing.RingType.values();
     }
 
     private void addMagicRingManaTooltip(List tooltip, ItemStack stack) {
-        MagicRing.RingType[] ringTypes = MagicRing.RingType.values();
+        MagicRing.RingType[] ringTypes = RingTypes.VALUES;
         int meta = stack == null ? 0 : stack.getItemDamage();
         if (meta < 0 || meta >= ringTypes.length) {
             return;
@@ -120,25 +129,25 @@ public class LegendGearManaTooltipHandler {
         MagicRing.RingType ringType = ringTypes[meta];
         switch (ringType) {
             case SPEED_RING:
-                this.addUniqueLine(tooltip, "Mana Cost: " + this.formatMana(MagicRing.SPRINT_RING_COST) + "/tick while sprinting");
+                this.addUniqueLine(tooltip, net.minecraft.util.StatCollector.translateToLocalFormatted("tooltip.riftflux.mana_cost.sprint_ring_cost", this.formatMana(MagicRing.SPRINT_RING_COST)));
                 break;
             case CONVECTION_RING:
-                this.addUniqueLine(tooltip, "Mana Cost: " + this.formatMana(MagicRing.CONVECTION_RING_COST) + "/tick in lava");
+                this.addUniqueLine(tooltip, net.minecraft.util.StatCollector.translateToLocalFormatted("tooltip.riftflux.mana_cost.convection_ring_cost", this.formatMana(MagicRing.CONVECTION_RING_COST)));
                 break;
             case SOFT_FALL_RING:
-                this.addUniqueLine(tooltip, "Mana Cost: " + this.formatMana(MagicRing.FALL_RING_COST) + " per excess fall block");
+                this.addUniqueLine(tooltip, net.minecraft.util.StatCollector.translateToLocalFormatted("tooltip.riftflux.mana_cost.fall_ring_cost", this.formatMana(MagicRing.FALL_RING_COST)));
                 break;
             case COLDFEET_RING:
-                this.addUniqueLine(tooltip, "Mana Cost: " + this.formatMana(MagicRing.COLDFEET_RING_COST) + " per frozen water block");
+                this.addUniqueLine(tooltip, net.minecraft.util.StatCollector.translateToLocalFormatted("tooltip.riftflux.mana_cost.coldfeet_ring_cost", this.formatMana(MagicRing.COLDFEET_RING_COST)));
                 break;
             case THIEF_RING:
-                this.addUniqueLine(tooltip, "Mana Cost: " + this.formatMana(MagicRing.THIEF_RING_COST) + "/tick while sneaking");
+                this.addUniqueLine(tooltip, net.minecraft.util.StatCollector.translateToLocalFormatted("tooltip.riftflux.mana_cost.thief_ring_cost", this.formatMana(MagicRing.THIEF_RING_COST)));
                 break;
             case WARRIOR_RING:
-                this.addUniqueLine(tooltip, "Mana Cost: " + this.formatMana(MagicRing.WARRIOR_MANA_COST) + " per boosted hit");
+                this.addUniqueLine(tooltip, net.minecraft.util.StatCollector.translateToLocalFormatted("tooltip.riftflux.mana_cost.warrior_mana_cost", this.formatMana(MagicRing.WARRIOR_MANA_COST)));
                 break;
             case PHOENIX_RING:
-                this.addUniqueLine(tooltip, "Mana Cost: equals absorbed fire damage");
+                this.addUniqueLine(tooltip, net.minecraft.util.StatCollector.translateToLocal("tooltip.riftflux.mana_cost.phoenix_ring"));
                 break;
             default:
                 break;
@@ -154,14 +163,12 @@ public class LegendGearManaTooltipHandler {
             if (!(lineObj instanceof String)) {
                 continue;
             }
-            if (target.equals(this.normalizeTooltip((String) lineObj))) {
+            if (matchesNormalized((String) lineObj, target, false)) {
                 return;
             }
         }
-        EnumChatFormatting color = target.startsWith("mana cost:")
-                ? EnumChatFormatting.AQUA
-                : EnumChatFormatting.GRAY;
-        this.addBeforeDurability(tooltip, color + message);
+        // Only magic ring mana cost lines use this helper.
+        this.addBeforeDurability(tooltip, EnumChatFormatting.AQUA + message);
     }
 
     private static void addBeforeDurability(List tooltip, String line) {
@@ -205,14 +212,11 @@ public class LegendGearManaTooltipHandler {
     private static boolean isManaCostLine(String text) {
         int length = text.length();
         int i = skipWhitespaceAndFormatting(text, 0, length);
-        String label = "mana cost";
-        for (int j = 0; j < label.length(); j++) {
-            if (i >= length || Character.toLowerCase(text.charAt(i)) != label.charAt(j)) {
-                return false;
-            }
-            i++;
+        String label = net.minecraft.util.StatCollector.translateToLocal("tooltip.riftflux.mana_cost.label");
+        if (!text.regionMatches(true, i, label, 0, label.length())) {
+            return false;
         }
-        i = skipWhitespaceAndFormatting(text, i, length);
+        i = skipWhitespaceAndFormatting(text, i + label.length(), length);
         return i < length && (text.charAt(i) == ':' || text.charAt(i) == '\uFF1A');
     }
 
@@ -267,23 +271,6 @@ public class LegendGearManaTooltipHandler {
         return i;
     }
 
-    private static boolean hasTooltipPrefix(List tooltip, String prefix) {
-        if (tooltip == null || prefix == null || prefix.isEmpty()) {
-            return false;
-        }
-        String normalizedPrefix = normalizeTooltip(prefix);
-        for (Object lineObj : tooltip) {
-            if (!(lineObj instanceof String)) {
-                continue;
-            }
-            String normalized = normalizeTooltip((String) lineObj);
-            if (normalized.startsWith(normalizedPrefix)) {
-                return true;
-            }
-        }
-        return false;
-    }
-
     private String formatMana(float value) {
         String formatted = String.format(Locale.ROOT, "%.2f", Math.max(0.0F, value));
         int end = formatted.length();
@@ -294,6 +281,39 @@ public class LegendGearManaTooltipHandler {
             end--;
         }
         return end > 0 ? formatted.substring(0, end) : "0";
+    }
+
+    /**
+     * Compares a raw tooltip line with an already-normalized string (see {@link #normalizeTooltip})
+     * without allocating: trims whitespace, skips formatting codes and lowercases per character.
+     * Tooltips rebuild every frame while hovered, so lines are never normalized into new strings.
+     */
+    private static boolean matchesNormalized(String line, String normalized, boolean prefixOnly) {
+        int start = 0;
+        int end = line.length();
+        while (start < end && Character.isWhitespace(line.charAt(start))) {
+            start++;
+        }
+        while (end > start && Character.isWhitespace(line.charAt(end - 1))) {
+            end--;
+        }
+        int j = 0;
+        int length = normalized.length();
+        for (int i = start; i < end; i++) {
+            char c = line.charAt(i);
+            if (c == (char) 0xA7 && i + 1 < end) { // section sign: formatting code
+                i++;
+                continue;
+            }
+            if (j >= length) {
+                return prefixOnly;
+            }
+            if (Character.toLowerCase(c) != normalized.charAt(j)) {
+                return false;
+            }
+            j++;
+        }
+        return j == length;
     }
 
     private static String normalizeTooltip(String value) {

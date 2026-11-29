@@ -29,6 +29,47 @@ public final class PostProcessDimensionSettings {
     public final float celestialBloomStrengthPercent;
     public final float celestialBloomThreshold;
     public final float celestialBloomRadiusPixels;
+    // Derived once per immutable settings object; consumed by all passes/programs.
+    final boolean colorGradeActive;
+    final float bloomResolutionScale;
+    final float uploadGamma;
+    final float gradeGain;
+    final float gradeBias;
+    final float gradeExponent;
+    final float gradeDeltaLn2;
+    final boolean fastGammaEligible;
+    final boolean fastGammaPolynomialEligible;
+    final float gammaPolynomialX;
+    final float gammaPolynomialY;
+    final float gammaPolynomialZ;
+    final float gammaPolynomialErrorBound;
+    final float bloomLogStrength;
+    final boolean linearGradeEligible;
+    final float gradeLinearScale;
+    final float gradeLinearLuma;
+    final float gradeLinearBias;
+    final float gradeShadowEdge;
+    final float gradeShadowInverseRange;
+    final float gradeShadowLumaRed;
+    final float gradeShadowLumaGreen;
+    final float gradeShadowLumaBlue;
+    final float gradeShadowLumaOffset;
+    final float uploadBrightness;
+    final float uploadContrast;
+    final float uploadExposure;
+    final float uploadSaturation;
+    final float uploadVibrancy;
+    final float uploadLuminosity;
+    final float uploadRedMultiplier;
+    final float uploadGreenMultiplier;
+    final float uploadBlueMultiplier;
+    final float uploadColorGradeShadowProtection;
+    final float uploadBloomStrength;
+    final float uploadBloomThreshold;
+    final float uploadBloomRadius;
+    final float uploadCelestialBloomStrength;
+    final float uploadCelestialBloomThreshold;
+    final float uploadCelestialBloomRadius;
 
     private PostProcessDimensionSettings(
             boolean enabled,
@@ -72,6 +113,89 @@ public final class PostProcessDimensionSettings {
         this.celestialBloomStrengthPercent = celestialBloomStrengthPercent;
         this.celestialBloomThreshold = celestialBloomThreshold;
         this.celestialBloomRadiusPixels = celestialBloomRadiusPixels;
+        this.uploadGamma = clamp01(gamma);
+        this.uploadBrightness = clamp(brightness, -1.0F, 1.0F);
+        this.uploadContrast = clamp(contrast, -1.0F, 1.0F);
+        this.uploadExposure = clamp(exposure, -1.0F, 1.0F);
+        this.uploadSaturation = clamp(saturationPercent / 100.0F, -1.0F, 1.0F);
+        this.uploadVibrancy = clamp(vibrancyPercent / 100.0F, -1.0F, 1.0F);
+        this.uploadLuminosity = clamp(luminosityPercent / 100.0F, -1.0F, 1.0F);
+        this.uploadRedMultiplier = clamp(redMultiplier, 0.0F, 3.0F);
+        this.uploadGreenMultiplier = clamp(greenMultiplier, 0.0F, 3.0F);
+        this.uploadBlueMultiplier = clamp(blueMultiplier, 0.0F, 3.0F);
+        // Fold the sequential brightness, contrast and exposure operations once per settings change.
+        this.gradeGain = (1.0F + uploadContrast) * (1.0F + uploadExposure);
+        this.gradeBias = (uploadBrightness * (1.0F + uploadContrast) - 0.5F * uploadContrast)
+                * (1.0F + uploadExposure);
+        this.gradeExponent = 1.5F - uploadGamma;
+        this.gradeDeltaLn2 = (gradeExponent - 1.0F) * 0.6931471805599453F;
+        // The second-order gamma remainder on [0,1] is below 0.000033 in this range.
+        // Bound subsequent amplification; other settings retain the exact power function.
+        float amplification = gradeGain * (1.0F + 1.8556F * Math.max(0.0F, uploadSaturation))
+                * (1.0F + 4.0F * Math.abs(uploadVibrancy))
+                * Math.max(uploadRedMultiplier, Math.max(uploadGreenMultiplier, uploadBlueMultiplier));
+        this.fastGammaEligible = uploadGamma >= 0.45F && uploadGamma <= 0.55F && amplification <= 24.0F;
+        // Cubics approximate x*ln(x) and x*ln(x)^2 with exact zero/unity endpoints.
+        // Bound both this approximation and the previous Taylor path before selecting it.
+        double delta = (double) gradeExponent - 1.0D;
+        double halfDeltaSquared = delta * delta * 0.5D;
+        double coefficientX = 1.0D - 2.280735763251118D * delta + 4.260420839948786D * halfDeltaSquared;
+        double coefficientY = 3.9086349542088623D * delta - 10.120355497225296D * halfDeltaSquared;
+        double coefficientZ = -1.6278991909577447D * delta + 5.85993465727651D * halfDeltaSquared;
+        this.gammaPolynomialX = (float) coefficientX;
+        this.gammaPolynomialY = (float) coefficientY;
+        this.gammaPolynomialZ = (float) coefficientZ;
+        double absoluteDelta = Math.abs(delta);
+        double remainder = absoluteDelta * absoluteDelta * absoluteDelta / 6.0D
+                * Math.exp(-3.0D) * Math.pow(3.0D / (1.0D - absoluteDelta), 3.0D);
+        double coefficientRounding = Math.abs(gammaPolynomialX - coefficientX)
+                + Math.abs(gammaPolynomialY - coefficientY) + Math.abs(gammaPolynomialZ - coefficientZ);
+        this.gammaPolynomialErrorBound = (float) (amplification * (absoluteDelta * 0.04571D
+                + halfDeltaSquared * 0.26103D + 2.0D * remainder + coefficientRounding + 0.000001D));
+        this.fastGammaPolynomialEligible = fastGammaEligible && gammaPolynomialErrorBound <= 0.003F;
+        this.uploadColorGradeShadowProtection = clamp01(shadowProtectionPercent / 100.0F);
+        // With vibrancy inactive, saturation and luminosity are linear transforms.
+        // Match the reference shader's epsilon before folding their coefficients.
+        this.linearGradeEligible = Math.abs(uploadVibrancy) <= 0.00001F;
+        float saturation = Math.abs(uploadSaturation) > 0.00001F ? uploadSaturation : 0.0F;
+        float luminosity = Math.abs(uploadLuminosity) > 0.00001F ? uploadLuminosity : 0.0F;
+        float luminosityScale = 1.0F - Math.abs(luminosity);
+        this.gradeLinearScale = gradeGain * (1.0F + saturation) * luminosityScale;
+        this.gradeLinearLuma = -gradeGain * saturation * luminosityScale;
+        this.gradeLinearBias = gradeBias * luminosityScale + Math.max(0.0F, luminosity);
+        this.gradeShadowEdge = uploadColorGradeShadowProtection * 0.35F;
+        this.gradeShadowInverseRange = 1.0F / (Math.max(uploadColorGradeShadowProtection, 0.001F)
+                - gradeShadowEdge);
+        this.gradeShadowLumaRed = 0.2126F * gradeShadowInverseRange;
+        this.gradeShadowLumaGreen = 0.7152F * gradeShadowInverseRange;
+        this.gradeShadowLumaBlue = 0.0722F * gradeShadowInverseRange;
+        this.gradeShadowLumaOffset = -gradeShadowEdge * gradeShadowInverseRange;
+        this.uploadBloomStrength = clamp01(bloomStrengthPercent / 100.0F);
+        this.bloomLogStrength = uploadBloomStrength > 0.0F
+                ? (float) (Math.log((double) uploadBloomStrength * 0.22D) / Math.log(2.0D)) : 0.0F;
+        this.uploadBloomThreshold = clamp01(bloomThreshold);
+        this.uploadBloomRadius = Math.max(0.25F, bloomRadiusPixels);
+        this.uploadCelestialBloomStrength = Math.max(0.0F, celestialBloomStrengthPercent / 100.0F);
+        this.uploadCelestialBloomThreshold = clamp01(celestialBloomThreshold / 100.0F);
+        this.uploadCelestialBloomRadius = Math.max(0.25F, celestialBloomRadiusPixels);
+        this.bloomResolutionScale = clamp(bloomResolutionPercent / 100.0F, 0.25F, 1.0F);
+        this.colorGradeActive = Math.abs(gamma - 0.5F) > 0.001F
+                || Math.abs(brightness) > 0.001F || Math.abs(contrast) > 0.001F
+                || Math.abs(exposure) > 0.001F || Math.abs(saturationPercent) > 0.001F
+                || Math.abs(vibrancyPercent) > 0.001F || Math.abs(luminosityPercent) > 0.001F
+                || Math.abs(redMultiplier - 1.0F) > 0.001F
+                || Math.abs(greenMultiplier - 1.0F) > 0.001F
+                || Math.abs(blueMultiplier - 1.0F) > 0.001F;
+    }
+
+    private static float clamp(float value, float min, float max) {
+        if (value < min) return min;
+        if (value > max) return max;
+        return value;
+    }
+
+    private static float clamp01(float value) {
+        return clamp(value, 0.0F, 1.0F);
     }
 
     public static PostProcessDimensionSettings fromGlobal() {

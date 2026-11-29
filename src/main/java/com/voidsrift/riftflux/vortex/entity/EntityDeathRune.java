@@ -55,7 +55,7 @@ public class EntityDeathRune extends Entity implements IInventory {
             this.playerUuid = UUID.fromString(this.playerID);
          }
 
-         if (player.isEntityAlive() && player.getPersistentID().equals(this.playerUuid)) {
+         if (!this.isDead && player.isEntityAlive() && player.getPersistentID().equals(this.playerUuid)) {
             this.restockPlayer(player);
          }
       }
@@ -66,29 +66,29 @@ public class EntityDeathRune extends Entity implements IInventory {
       int i;
       ItemStack stack;
       for(i = 0; i < 40; ++i) {
-         stack = this.getStackInSlot(i);
+         stack = this.getStackInSlotOnClosing(i);
          if (stack != null) {
             if (player.inventory.getStackInSlot(i) == null) {
-               player.inventory.setInventorySlotContents(i, stack.copy());
-            } else if (!player.inventory.addItemStackToInventory(stack.copy())) {
-               player.entityDropItem(stack.copy(), 0.0F);
+               player.inventory.setInventorySlotContents(i, stack);
+            } else {
+               player.inventory.addItemStackToInventory(stack);
+               if (stack.stackSize > 0) player.entityDropItem(stack, 0.0F);
             }
 
-            this.setInventorySlotContents(i, (ItemStack)null);
          }
       }
 
       for(i = 40; i < 44; ++i) {
-         stack = this.getStackInSlot(i);
+         stack = this.getStackInSlotOnClosing(i);
          if (stack != null) {
             if (BaublesApi.getBaubles(player).getStackInSlot(i - 40) == null) {
-               BaublesApi.getBaubles(player).setInventorySlotContents(i - 40, stack.copy());
-            } else if (!player.inventory.addItemStackToInventory(stack.copy())) {
-               player.entityDropItem(stack.copy(), 0.0F);
+               BaublesApi.getBaubles(player).setInventorySlotContents(i - 40, stack);
+            } else {
+               player.inventory.addItemStackToInventory(stack);
+               if (stack.stackSize > 0) player.entityDropItem(stack, 0.0F);
             }
          }
 
-         this.setInventorySlotContents(i, (ItemStack)null);
       }
 
       this.worldObj.playSoundAtEntity(this, "riftflux:craftstart", 1.0F, 1.0F);
@@ -108,6 +108,7 @@ public class EntityDeathRune extends Entity implements IInventory {
    }
 
    public ItemStack decrStackSize(int slot, int amount) {
+      if (amount <= 0) return null;
       ItemStack stack = this.getStackInSlot(slot);
       if (stack != null) {
          if (stack.stackSize > amount) {
@@ -121,7 +122,9 @@ public class EntityDeathRune extends Entity implements IInventory {
    }
 
    public ItemStack getStackInSlotOnClosing(int slot) {
-      return this.getStackInSlot(slot);
+      ItemStack stack = this.getStackInSlot(slot);
+      this.setInventorySlotContents(slot, null);
+      return stack;
    }
 
    public void setInventorySlotContents(int slot, ItemStack stack) {

@@ -216,7 +216,12 @@ public class EntityNonSwimmer extends EntityCreepBase {
         Entity attacker = source.getEntity();
         if (attacker instanceof EntityPlayer) {
             motionY = 0.25D;
-            if (amount <= 1.0F) {
+            // 1.2.5 zeroed a 1-damage hit, i.e. a punch with anything that is not a weapon, so players can knock him to
+            // shore. In 1.7.10 a punch can deal more than 1 (critical hits, stat or attribute bonuses), so the held item
+            // decides: no item, or one without an attack damage modifier, is a punch.
+            ItemStack held = ((EntityPlayer) attacker).getHeldItem();
+            if (held == null || held.getAttributeModifiers()
+                    .get(SharedMonsterAttributes.attackDamage.getAttributeUnlocalizedName()).isEmpty()) {
                 amount = 0.0F;
             }
         }

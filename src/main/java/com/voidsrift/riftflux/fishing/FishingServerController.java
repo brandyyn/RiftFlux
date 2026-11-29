@@ -1016,11 +1016,8 @@ public final class FishingServerController {
             FishingRodCompatibility.RodProfile profile,
             ItemStack rodStack
     ) {
-        FishingWaterRules.configure(ModConfig.fishingWaterBlocks);
-        FishingCatalog.configure(ModConfig.fishingFish, ModConfig.fishingRarityColors);
-        FishingLootPools.configure(ModConfig.fishingLootPools, ModConfig.fishingLootPoolNames);
-        FishingEventRules.configure(ModConfig.fishingEventRules);
-
+        // Fishing rules are parsed once at startup (FishingContent); a session
+        // build reads them from memory instead of re-parsing every config list.
         int searchRadius = effectiveSearchRadius(profile);
         int eventMask = FishingEventRules.getActiveEventMask(player.worldObj);
         String sunEventTexture = CelestialSpawnEvents.getActiveSunEventTexture(player.worldObj);
@@ -1613,8 +1610,21 @@ public final class FishingServerController {
                 session.moonEventTexture
         );
         ArrayList<ItemStack> displayRewards = new ArrayList<ItemStack>(rewardRolls);
+        // One slot per roll at most; parallel arrays avoid boxing the counts.
+        String[] entityNames = new String[rewardRolls];
+        int[] entityCounts = new int[rewardRolls];
+        int entityRows = 0;
         for (int roll = 0; roll < rewardRolls; roll++) {
-            ItemStack reward = rollReward(player, session, target.spot, random);
+            FishingLootPools.RollResult result = rollReward(player, session, target.spot, random);
+            // Entity rewards come out of the water along the item arc and are
+            // named in the catch message.
+            int spawned = result.spawnEntities(player, catchX, catchY, catchZ);
+            if (spawned > 0) {
+                entityNames[entityRows] = result.getEntityName();
+                entityCounts[entityRows] = spawned;
+                entityRows++;
+            }
+            ItemStack reward = result.getReward();
             if (reward == null) {
                 continue;
             }
@@ -1623,8 +1633,13 @@ public final class FishingServerController {
             spawnCaughtItem(player, reward, catchX, catchY, catchZ);
             displayRewards.add(displayReward);
         }
-        if (!displayRewards.isEmpty()) {
-            sendCatch(player, displayRewards.toArray(new ItemStack[displayRewards.size()]));
+        if (!displayRewards.isEmpty() || entityRows > 0) {
+            sendCatch(
+                    player,
+                    displayRewards.toArray(new ItemStack[displayRewards.size()]),
+                    java.util.Arrays.copyOf(entityNames, entityRows),
+                    java.util.Arrays.copyOf(entityCounts, entityRows)
+            );
         }
         syncActiveState(player, session);
     }
@@ -1658,7 +1673,7 @@ public final class FishingServerController {
         player.worldObj.spawnEntityInWorld(item);
     }
 
-    private static ItemStack rollReward(
+    private static FishingLootPools.RollResult rollReward(
             EntityPlayer player,
             Session session,
             FishingSpot caughtSpot,
@@ -1674,13 +1689,13 @@ public final class FishingServerController {
         );
         if (poolResult.isHandled()) {
             updateLastFishIndex(session, poolResult.getReward());
-            return poolResult.getReward();
+            return poolResult;
         }
 
         FishingRodCompatibility.RodProfile.LootMode lootMode = session.profile.getLootMode();
         if (lootMode == FishingRodCompatibility.RodProfile.LootMode.CATALOG) {
             // Catalog mode never consults the global Forge fishing table.
-            return chooseCatalogFish(session, random);
+            return FishingLootPools.RollResult.item(chooseCatalogFish(session, random));
         }
 
         boolean rollForgeLoot = lootMode == FishingRodCompatibility.RodProfile.LootMode.FORGE
@@ -1688,11 +1703,11 @@ public final class FishingServerController {
         if (rollForgeLoot) {
             ItemStack vanillaReward = rollVanillaLoot(player, random);
             if (vanillaReward != null || lootMode == FishingRodCompatibility.RodProfile.LootMode.FORGE) {
-                return vanillaReward;
+                return FishingLootPools.RollResult.item(vanillaReward);
             }
         }
 
-        return chooseCatalogFish(session, random);
+        return FishingLootPools.RollResult.item(chooseCatalogFish(session, random));
     }
 
     private static ItemStack chooseCatalogFish(Session session, Random random) {
@@ -2022,9 +2037,17 @@ public final class FishingServerController {
         }
     }
 
-    private static void sendCatch(EntityPlayer player, ItemStack[] caughtStacks) {
+    private static void sendCatch(
+            EntityPlayer player,
+            ItemStack[] caughtStacks,
+            String[] entityNames,
+            int[] entityCounts
+    ) {
         if (RFNetwork.CH != null && player instanceof EntityPlayerMP) {
-            RFNetwork.CH.sendTo(new MsgFishingCatch(caughtStacks), (EntityPlayerMP) player);
+            RFNetwork.CH.sendTo(
+                    new MsgFishingCatch(caughtStacks, entityNames, entityCounts),
+                    (EntityPlayerMP) player
+            );
         }
     }
 

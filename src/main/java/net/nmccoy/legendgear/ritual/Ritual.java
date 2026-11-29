@@ -147,10 +147,10 @@ public abstract class Ritual {
             }
             EntityLiving summoned = null;
             try {
-                summoned = this.creatureClass.getConstructor(World.class).newInstance(location.getWorldObj());
+                summoned = com.voidsrift.riftflux.util.CachedConstructors.create(this.creatureClass, location.getWorldObj());
             }
             catch (Exception ex) {
-                throw new RuntimeException(ex.getMessage());
+                throw new IllegalStateException("Cannot summon " + this.creatureClass.getName(), ex);
             }
             if (summoned == null) {
                 return false;

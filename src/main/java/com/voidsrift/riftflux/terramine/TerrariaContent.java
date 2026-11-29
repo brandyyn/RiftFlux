@@ -200,6 +200,7 @@ public final class TerrariaContent {
         GameRegistry.registerWorldGenerator(new TerraPlantWorldGenerator(), 0);
     }
 
+    @cpw.mods.fml.relauncher.SideOnly(cpw.mods.fml.relauncher.Side.CLIENT)
     public static void initClient() {
         if (clientInited) {
             return;
@@ -362,6 +363,7 @@ public final class TerrariaContent {
         RiftFluxEntityRegistry.registerModEntity(EntityDestroyerLaser.class, "DestroyerLaser", riftflux.instance, 96, 10, true);
     }
 
+    @cpw.mods.fml.relauncher.SideOnly(cpw.mods.fml.relauncher.Side.CLIENT)
     private static void registerDestroyerRenderers() {
         if (destroyerRenderersRegistered) {
             return;

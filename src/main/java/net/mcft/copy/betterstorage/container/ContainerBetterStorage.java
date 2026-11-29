@@ -100,6 +100,8 @@ public class ContainerBetterStorage extends Container {
 	
 	@Override
 	public ItemStack transferStackInSlot(EntityPlayer player, int slotId) {
+		if (!canInteractWith(player) || slotId < 0 || slotId >= inventorySlots.size()
+				|| !getSlot(slotId).canTakeStack(player)) return null;
 		ItemStack stack = null;
 		Slot slot = (Slot)inventorySlots.get(slotId);
 		
@@ -176,6 +178,7 @@ public class ContainerBetterStorage extends Container {
 	
 	@Override
 	public ItemStack slotClick(int slotId, int button, int special, EntityPlayer player) {
+		if (!canInteractWith(player)) return null;
 		Slot slot = null;
 		if ((slotId >= 0) && (slotId < inventorySlots.size()))
 			slot = (Slot)inventorySlots.get(slotId);

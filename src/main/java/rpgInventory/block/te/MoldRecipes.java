@@ -24,6 +24,18 @@ public final class MoldRecipes {
         public ItemStack getIngredient() { return ingredient.copy(); }
         public ItemStack getCatalyst() { return catalyst.copy(); }
         public ItemStack getOutput() { return output.copy(); }
+        public int getMoldCount() { return mold.stackSize; }
+        public int getIngredientCount() { return ingredient.stackSize; }
+        public int getCatalystCount() { return catalyst.stackSize; }
+
+        /** Checks the immutable recipe template without copying its output NBT. */
+        public boolean canFitOutput(ItemStack existing, int inventoryLimit) {
+            int limit = Math.min(inventoryLimit, output.getMaxStackSize());
+            if (existing == null) return output.stackSize > 0 && output.stackSize <= limit;
+            return existing.isItemEqual(output) && ItemStack.areItemStackTagsEqual(existing, output)
+                    && output.stackSize > 0
+                    && output.stackSize <= Math.min(limit, existing.getMaxStackSize()) - existing.stackSize;
+        }
     }
 
     private static final List<Recipe> RECIPES = new ArrayList<Recipe>();
@@ -49,9 +61,9 @@ public final class MoldRecipes {
 
     public static Recipe find(ItemStack ingredient, ItemStack mold, ItemStack catalyst) {
         for (Recipe recipe : RECIPES) {
-            if (matches(recipe.ingredient, ingredient)
-                    && matches(recipe.mold, mold)
-                    && matches(recipe.catalyst, catalyst)) {
+            if (matchesAmount(recipe.ingredient, ingredient)
+                    && matchesAmount(recipe.mold, mold)
+                    && matchesAmount(recipe.catalyst, catalyst)) {
                 return recipe;
             }
         }
@@ -103,8 +115,13 @@ public final class MoldRecipes {
     private static boolean matches(ItemStack expected, ItemStack actual) {
         return expected != null
                 && actual != null
+                && actual.stackSize > 0
                 && expected.getItem() == actual.getItem()
                 && (expected.getItemDamage() == OreDictionary.WILDCARD_VALUE
                         || expected.getItemDamage() == actual.getItemDamage());
+    }
+
+    private static boolean matchesAmount(ItemStack expected, ItemStack actual) {
+        return matches(expected, actual) && expected.stackSize > 0 && actual.stackSize >= expected.stackSize;
     }
 }

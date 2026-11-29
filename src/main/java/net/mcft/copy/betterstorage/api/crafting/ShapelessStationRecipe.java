@@ -68,11 +68,14 @@ public class ShapelessStationRecipe implements IStationRecipe {
 			ItemStack item = input[i];
 			if (item == null) continue;
 			Iterator<IRecipeInput> iter = checklist.iterator();
-			while (iter.hasNext())
-				if ((requiredInput[i] = iter.next()).matches(item)) {
+			while (iter.hasNext()) {
+				IRecipeInput required = iter.next();
+				if (required.matches(item) && item.stackSize >= required.getAmount()) {
+					requiredInput[i] = required;
 					iter.remove();
 					continue inputLoop;
 				}
+			}
 			return null;
 		}
 		if (!checklist.isEmpty()) return null;

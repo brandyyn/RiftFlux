@@ -49,7 +49,7 @@ public abstract class MixinEntityRenderer_BlackNightFog {
     private void riftflux$applyFinalFogOverride(float partialTicks, CallbackInfo ci) {
         WorldClient world = this.mc == null ? null : this.mc.theWorld;
         if (this.mc != null && !this.cloudFog) {
-            float[] mistColor = com.voidsrift.riftflux.mist.MistRenderer.color(world, this.mc.renderViewEntity,
+            float[] mistColor = com.voidsrift.riftflux.mist.MistRenderer.fogColor(world, this.mc.renderViewEntity,
                     partialTicks, this.fogColorRed, this.fogColorGreen, this.fogColorBlue);
             if (mistColor != null) {
                 this.fogColorRed = mistColor[0];
@@ -155,13 +155,15 @@ public abstract class MixinEntityRenderer_BlackNightFog {
     )
     private void riftflux$applyFogClearColor(float red, float green, float blue, float alpha, float partialTicks) {
         if (this.mc != null && !this.cloudFog) {
-            float[] mistColor = com.voidsrift.riftflux.mist.MistRenderer.color(
-                    this.mc.theWorld, this.mc.renderViewEntity, partialTicks, red, green, blue);
-            if (mistColor != null) {
+            if (com.voidsrift.riftflux.mist.MistRenderer.density(
+                    this.mc.theWorld, this.mc.renderViewEntity, partialTicks) > 0.0F) {
                 // The clear buffer is the farthest part of the same atmosphere. Keeping
                 // vanilla's dark night clear color here made the entire Mist event black
                 // before the wall and terrain fog could contribute.
-                GL11.glClearColor(mistColor[0], mistColor[1], mistColor[2], alpha);
+                // The preceding injection already faded these fields once. Invocation
+                // operands may have been loaded before it; use the fields, without
+                // feeding the faded colour back through MistRenderer.color().
+                GL11.glClearColor(this.fogColorRed, this.fogColorGreen, this.fogColorBlue, alpha);
                 return;
             }
         }

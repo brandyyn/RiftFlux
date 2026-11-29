@@ -17,7 +17,7 @@ import net.minecraft.launchwrapper.LaunchClassLoader;
  * <p>Salamander must not also be installed separately: both jars would define the same mod id and classes.
  */
 public final class EmbeddedSalamander {
-    private static final String SALAMANDER_COREMOD = "org.fentanylsolutions.salamander.core.EarlyMixinLoader";
+    private static final String SALAMANDER_COREMOD = "industries.angelic.salamander.core.EarlyMixinLoader";
 
     private static boolean registered;
 

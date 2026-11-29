@@ -233,31 +233,31 @@ public class Boomerang extends WEItem {
         float enderPercent = this.getModifierPercent(stack, WEItem.ImprovementType.ENDER);
         float unbreakingPercent = this.getModifierPercent(stack, WEItem.ImprovementType.UNBREAKING);
         if (impactPercent > 0.0f) {
-            list.add("Impact Modifier +" + this.formatPercentValue(impactPercent) + "%");
+            list.add(net.minecraft.util.StatCollector.translateToLocalFormatted("text.riftflux.impact_modifier_s", this.formatPercentValue(impactPercent)));
         }
         if (capacityBonusStacks > 0) {
-            list.add("Capacity Modifier +" + capacityBonusStacks + " " + this.stackWord(capacityBonusStacks));
+            list.add(net.minecraft.util.StatCollector.translateToLocalFormatted("text.riftflux.capacity_modifier_s_s", capacityBonusStacks, this.stackWord(capacityBonusStacks)));
         }
         if (powerPercent > 0.0f) {
-            list.add("Power Modifier +" + this.formatPercentValue(powerPercent) + "%");
+            list.add(net.minecraft.util.StatCollector.translateToLocalFormatted("text.riftflux.power_modifier_s", this.formatPercentValue(powerPercent)));
         }
         if (reachPercent > 0.0f) {
-            list.add("Reach Modifier +" + this.formatPercentValue(reachPercent) + "%");
+            list.add(net.minecraft.util.StatCollector.translateToLocalFormatted("text.riftflux.reach_modifier_s", this.formatPercentValue(reachPercent)));
         }
         if (enderPercent > 0.0f) {
-            list.add("Ender Modifier +" + this.formatPercentValue(enderPercent) + "%");
+            list.add(net.minecraft.util.StatCollector.translateToLocalFormatted("text.riftflux.ender_modifier_s", this.formatPercentValue(enderPercent)));
         }
         if (unbreakingPercent > 0.0f) {
-            list.add("Unbreaking Modifier +" + this.formatPercentValue(unbreakingPercent) + "%");
+            list.add(net.minecraft.util.StatCollector.translateToLocalFormatted("text.riftflux.unbreaking_modifier_s", this.formatPercentValue(unbreakingPercent)));
         }
         if (this.hasStarInfusedBonus(stack) && this.isStarInfusionEnabled()) {
-            list.add("Star-Infused");
+            list.add(net.minecraft.util.StatCollector.translateToLocal("text.riftflux.star_infused"));
             if (this.hasStarInfusedSlotBonusConfig()) {
                 int bonus = this.getConfiguredStarInfusedBonusModifierTypes();
-                list.add("+" + bonus + " Modifier " + this.slotWord(bonus));
+                list.add(net.minecraft.util.StatCollector.translateToLocalFormatted("text.riftflux.s_modifier_s", bonus, this.slotWord(bonus)));
             }
             if (this.hasStarInfusedPercentBoostConfig()) {
-                list.add("+" + this.formatPercentValue(this.getConfiguredStarInfusedBonusPercent()) + "% Modifiers");
+                list.add(net.minecraft.util.StatCollector.translateToLocalFormatted("text.riftflux.s_modifiers", this.formatPercentValue(this.getConfiguredStarInfusedBonusPercent())));
             }
         }
     }

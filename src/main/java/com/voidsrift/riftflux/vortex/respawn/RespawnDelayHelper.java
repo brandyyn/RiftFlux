@@ -3,15 +3,18 @@ package com.voidsrift.riftflux.vortex.respawn;
 import com.voidsrift.riftflux.ModConfig;
 import com.voidsrift.riftflux.net.MsgSyncRespawnDelay;
 import com.voidsrift.riftflux.net.RFNetwork;
-import cpw.mods.fml.common.gameevent.TickEvent;
+import it.unimi.dsi.fastutil.objects.ObjectIterator;
+import it.unimi.dsi.fastutil.objects.Reference2IntMap;
+import it.unimi.dsi.fastutil.objects.Reference2IntOpenHashMap;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.server.MinecraftServer;
 
 public final class RespawnDelayHelper {
     public static final String NBT_RESPAWN_UNLOCK_AT = "RiftFluxRespawnUnlockAt";
-    private static final String NBT_PENDING_SYNC = "RiftFluxRespawnDelayPendingSync";
-    private static final String NBT_PENDING_SYNC_DELAY = "RiftFluxRespawnDelayPendingSyncDelay";
+    /** Delayed syncs as the server tick each is due (deadline; server thread only). */
+    private static final Reference2IntOpenHashMap<EntityPlayer> SYNC_DUE = new Reference2IntOpenHashMap<EntityPlayer>();
 
     private RespawnDelayHelper() {
     }
@@ -76,45 +79,38 @@ public final class RespawnDelayHelper {
     }
 
     public static void markPendingSync(EntityPlayer player, int delayTicks) {
-        if (!(player instanceof EntityPlayerMP)) {
+        if (!(player instanceof EntityPlayerMP) || !isEnabled()) {
+            // Handlers that drain this queue are registered only when the delay is enabled.
             return;
         }
-        NBTTagCompound data = player.getEntityData();
-        data.setBoolean(NBT_PENDING_SYNC, true);
-        data.setInteger(NBT_PENDING_SYNC_DELAY, Math.max(0, delayTicks));
+        SYNC_DUE.put(player, MinecraftServer.getServer().getTickCounter() + Math.max(0, delayTicks));
     }
 
-    public static void tickPendingSync(TickEvent.PlayerTickEvent event) {
-        if (event == null || event.phase != TickEvent.Phase.END) {
+    /** Sends due syncs; called once per server tick and returns at once when nothing is pending. */
+    public static void runDueSyncs() {
+        if (SYNC_DUE.isEmpty()) {
             return;
         }
-        EntityPlayer player = event.player;
-        if (!(player instanceof EntityPlayerMP) || player.worldObj == null || player.worldObj.isRemote || RFNetwork.CH == null) {
-            return;
+        int now = MinecraftServer.getServer().getTickCounter();
+        ObjectIterator<Reference2IntMap.Entry<EntityPlayer>> iterator = SYNC_DUE.reference2IntEntrySet().fastIterator();
+        while (iterator.hasNext()) {
+            Reference2IntMap.Entry<EntityPlayer> entry = iterator.next();
+            if (entry.getIntValue() <= now) {
+                EntityPlayer player = entry.getKey();
+                iterator.remove();
+                sync(player);
+            }
         }
-
-        NBTTagCompound data = player.getEntityData();
-        if (!data.getBoolean(NBT_PENDING_SYNC)) {
-            return;
-        }
-
-        int delay = data.getInteger(NBT_PENDING_SYNC_DELAY);
-        if (delay > 0) {
-            data.setInteger(NBT_PENDING_SYNC_DELAY, delay - 1);
-            return;
-        }
-
-        sync(player);
-        clearPendingSync(player);
     }
 
     private static void clearPendingSync(EntityPlayer player) {
-        if (player == null) {
-            return;
+        if (player != null) {
+            SYNC_DUE.removeInt(player);
         }
-        NBTTagCompound data = player.getEntityData();
-        data.removeTag(NBT_PENDING_SYNC);
-        data.removeTag(NBT_PENDING_SYNC_DELAY);
+    }
+
+    public static void onLogout(EntityPlayer player) {
+        clearPendingSync(player);
     }
 
     private static long getUnlockAtMs(EntityPlayer player) {

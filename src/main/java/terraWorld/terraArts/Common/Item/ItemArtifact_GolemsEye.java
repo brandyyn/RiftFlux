@@ -1,33 +1,20 @@
-/*
- * Decompiled with CFR 0.152.
- * 
- * Could not load the following classes:
- *  DummyCore.Utils.MathUtils
- *  net.minecraft.entity.EntityLivingBase
- *  net.minecraft.entity.player.EntityPlayer
- *  net.minecraft.item.ItemStack
- */
 package terraWorld.terraArts.Common.Item;
 
-import java.util.Random;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
-import terraWorld.terraArts.Common.Item.ItemArtifact;
-import terraWorld.terraArts.Network.TAPacketHandler;
+import net.minecraft.world.WorldServer;
 
-public class ItemArtifact_GolemsEye
-extends ItemArtifact {
+public class ItemArtifact_GolemsEye extends ItemArtifact {
     @Override
-    public float setDamageOnAttack(ItemStack par1ItemStack, EntityPlayer p, EntityLivingBase base, float am) {
-        if (p.worldObj.rand.nextFloat() < 0.3f) {
-            for (int i = 0; i < 20; ++i) {
-                base.worldObj.spawnParticle("magicCrit", base.posX + (p.getRNG().nextFloat() - 0.5F),
-                        base.posY + 1.0D + (p.getRNG().nextFloat() - 0.5F),
-                        base.posZ + (p.getRNG().nextFloat() - 0.5F), 0.0D, 0.0D, 0.0D);
-            }
-            am *= 2.0f;
+    public float setDamageOnAttack(ItemStack stack, EntityPlayer player, EntityLivingBase target, float amount) {
+        if (player.worldObj.rand.nextFloat() >= 0.3F) return amount;
+        // This runs on the server, where World#spawnParticle does nothing.
+        // One particle packet carries the whole 20-particle burst to clients.
+        if (target.worldObj instanceof WorldServer) {
+            ((WorldServer) target.worldObj).func_147487_a("magicCrit",
+                    target.posX, target.posY + 1.0D, target.posZ, 20, 0.25D, 0.25D, 0.25D, 0.0D);
         }
-        return am;
+        return amount * 2.0F;
     }
 }

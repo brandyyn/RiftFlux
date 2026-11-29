@@ -47,6 +47,17 @@ public class ContainerRucksack extends ContainerPlayer {
       this.onCraftMatrixChanged(this.craftMatrix);
    }
 
+   @Override
+   public boolean canInteractWith(EntityPlayer player) {
+      return player == this.player && this.inventoryRucksack.isUseableByPlayer(player);
+   }
+
+   @Override
+   public ItemStack slotClick(int slot, int button, int mode, EntityPlayer player) {
+      if (!this.canInteractWith(player)) return null;
+      return super.slotClick(slot, button, mode, player);
+   }
+
    public void detectAndSendChanges() {
       boolean changed = false;
 

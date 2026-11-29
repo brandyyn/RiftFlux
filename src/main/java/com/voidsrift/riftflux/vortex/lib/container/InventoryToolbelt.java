@@ -31,6 +31,7 @@ public class InventoryToolbelt implements IInventory {
    }
 
    public ItemStack decrStackSize(int slot, int amount) {
+      if (amount <= 0) return null;
       ItemStack stack = this.getStackInSlot(slot);
       if (stack != null) {
          if (stack.stackSize > amount) {
@@ -45,7 +46,9 @@ public class InventoryToolbelt implements IInventory {
    }
 
    public ItemStack getStackInSlotOnClosing(int slot) {
-      return this.getStackInSlot(slot);
+      ItemStack stack = this.getStackInSlot(slot);
+      if (stack != null) this.setInventorySlotContents(slot, null);
+      return stack;
    }
 
    public void setInventorySlotContents(int slot, ItemStack stack) {
@@ -79,8 +82,9 @@ public class InventoryToolbelt implements IInventory {
       this.writeToNBT(this.toolbelt.getTagCompound());
    }
 
-   public boolean isUseableByPlayer(EntityPlayer p_70300_1_) {
-      return true;
+   public boolean isUseableByPlayer(EntityPlayer player) {
+      return !player.isDead && this.toolbelt.stackSize > 0
+            && player.getHeldItem() == this.toolbelt;
    }
 
    public void openInventory() {
@@ -104,6 +108,7 @@ public class InventoryToolbelt implements IInventory {
    }
 
    public void readFromNBT(NBTTagCompound compound) {
+      java.util.Arrays.fill(this.inventory, null);
       NBTTagList items = compound.getTagList("Toolbelt", 10);
 
       for(int i = 0; i < items.tagCount(); ++i) {

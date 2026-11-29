@@ -115,6 +115,10 @@ public class NEIRiftFluxConfig implements IConfigureNEI {
     @Override
     @Optional.Method(modid = "NotEnoughItems")
     public void loadConfig() {
+        if (cpw.mods.fml.common.Loader.isModLoaded("structurelib")
+                && cpw.mods.fml.common.Loader.isModLoaded("blockrenderer6343")) {
+            com.voidsrift.riftflux.nei.structures.StructurePreviews.register();
+        }
         try {
             API.addSearchProvider(new ModuleSearchProvider());
             FMLLog.info("[RiftFlux] NEI module-name search provider registered.");

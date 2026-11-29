@@ -16,6 +16,7 @@ public abstract class MixinBlockMushroom_IgnoreLight {
             at = @At(value = "INVOKE", target = "Lnet/minecraft/world/World;getFullBlockLightValue(III)I")
     )
     private int riftflux$ignoreLight(World world, int x, int y, int z) {
-        return ModConfig.mushroomsIgnoreLight ? 0 : world.getFullBlockLightValue(x, y, z);
+        // Natural spreading may keep the light rule (MushroomsSpreadUseNaturalRules).
+        return com.voidsrift.riftflux.plants.MushroomSpread.ignoreLight() ? 0 : world.getFullBlockLightValue(x, y, z);
     }
 }

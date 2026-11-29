@@ -38,6 +38,7 @@ public class ModConfig {
     private static final String MOB_SPAWNING_CATEGORY = "mobspawning";
     private static final String MOB_SPAWNER_CATEGORY = "mob spawners";
     private static final String POST_PROCESSING_CATEGORY = "post processing";
+    private static final String RENDER_RESOLUTION_CATEGORY = "render resolution";
     private static final String CLAY_SOLDIERS_CATEGORY = "claysoldiers";
     private static final String SMALL_PLATE_PRESSER_CATEGORY = "smallplatepresser";
     private static final String LOOT_CATEGORY = "loot";
@@ -57,6 +58,7 @@ public class ModConfig {
     private static final String EARTHWORKS_WORLD_CATEGORY = "Earthworks.world";
     private static final String FERRETS_CATEGORY = "Ferrets";
     private static final String ISOMETRIC_PHOTO_MODE_CATEGORY = "Isometric Photo Mode";
+    private static final String FREELOOK_CATEGORY = "Freelook";
     private static final String CHRONOS_CATEGORY = "chronos";
     private static final String DIMENSION_TRANSITIONS_CATEGORY = "dimension transitions";
     private static final String SERVERSIDE_OPTIMIZATIONS_CATEGORY = "serverside optimizations";
@@ -71,7 +73,7 @@ public class ModConfig {
             "riftflux.Cyclops|77|1|0",
             "riftflux.FlowerMan|330|1-2|0|forest,magical,river|Flower Forest,Forest,wheatfield",
             "riftflux.EnderTroll|150|1|0|forest,coniferous|wheatfield",
-            "riftflux.Jaxx|150|1|0|forest,coniferous|wheatfield",
+            "riftflux.Jaxx|150|1|0||wheatfield||night",
             "riftflux.BlackWidow|450|1-2|0|forest,coniferous|wheatfield",
             "riftflux.PumpkinZombie|450|3-5|0||wheatfield",
             "riftflux.PumpkinSkeleton|450|2-4|0||wheatfield",
@@ -319,15 +321,40 @@ public class ModConfig {
     public static boolean replaceWindowIcon;
     public static String windowIconPath;
     public static boolean disableEntityShadows;
+    public static boolean cacheEmptyPotionEffects;
     public static boolean disableItemShadows;
     public static boolean armourersWorkshopDisableWardrobeDisplaySettingsTab;
     public static boolean disableVanillaHorizon;
     public static boolean keepMountWhenTeleporting;
     public static boolean mushroomsIgnoreLight;
+    public static boolean mushroomsSpreadUseNaturalRules;
+    public static int mushroomSpreadDensityLimit;
+    public static int brownMushroomSpreadChance;
+    public static int redMushroomSpreadChance;
+    public static int blueMushroomSpreadChance;
+    public static int phosMushroomSpreadChance;
+    public static int mushroomNaturalGrowthChance;
+    public static boolean mushroomNaturalGrowthRequiresSky;
+    public static boolean throwableFireCharges;
+    public static int fireChargeThrowCooldownTicks;
+    public static int fireChargeMaxStackSize;
+    public static float ghastFireballBlockResistanceMultiplier;
     public static boolean spidersNoFallDamage;
     public static boolean slimesNoFallDamage;
     public static boolean slimesSwim;
     public static boolean slimesNoDrown;
+    public static boolean drowningBubbles;
+    public static int drowningBubblesAirPercent;
+    /** Air (out of vanilla's 300) at or below which drowning bubbles appear, derived from drowningBubblesAirPercent. */
+    public static int drowningBubblesMaxAir;
+    public static boolean drowningSounds;
+    public static boolean drowningVision;
+    public static int drowningVisionAirPercent;
+    /** Air (out of vanilla's 300) below which drowning vision starts closing in, from drowningVisionAirPercent. */
+    public static int drowningVisionStartAir;
+    /** Client ticks below the start air until drowning vision reaches full darkness. */
+    public static int drowningVisionFadeTicks;
+    public static float drowningVisionMaxDarkness;
     public static boolean alwaysEatWhenFull;
     public static boolean milkDoesNotClearPotionEffects;
     public static int potionMaxStackSize;
@@ -339,6 +366,7 @@ public class ModConfig {
     public static int dimensionTransitionSafeSearchVerticalDepth;
     public static int dimensionTransitionCooldownTicks;
     public static int dimensionTransitionFailedSearchRetryTicks;
+    public static boolean dimensionTransitionShowFailureMessages;
     public static boolean dimensionTransitionFallbackToWorldSpawn;
     public static String[] dimensionTransitionRoutes;
     public static String[] dimensionTransitionRequiredInventoryItems;
@@ -358,6 +386,7 @@ public class ModConfig {
 
 
     public static boolean playerOnlyHurtSound;
+    public static boolean disableChickenClucking;
     public static double playerOnlyHurtSoundOofChance;
     public static boolean otherPlayersOOF;
     public static boolean hasShader;
@@ -376,11 +405,31 @@ public class ModConfig {
     public static boolean disableGeoStrataCrystalSpikeFullbright;
     public static boolean disableGeoStrataArcticSpiresFreezing;
     public static boolean disableDragonAPILogging;
-    public static boolean disableDragonAPIUpdateChecks;
     public static boolean fixBuildCraftNEIEmptyOreInputs;
     public static boolean playDragonAPIStartupJingle;
     public static boolean optimizeDragonAPIParticleRenderLoop;
+    public static boolean optimizeDragonAPICustomParticleInstancing;
+    public static boolean fixChocolateQuestPlayerInfoResetRace;
+    public static boolean optimizeAetherJumpStateAccess;
+    public static boolean optimizeChocolateQuestStamina;
+    public static boolean fixChromaticraftBallLightningBatchFlush;
+    public static boolean fixChromaticraftPylonDepthOcclusion;
+    public static boolean fixDragonAPIAngelicaTileBatching;
+    public static boolean deferParticlesUntilAfterClouds;
     public static boolean restoreEntityPushingPlayer;
+    public static boolean optimizedEntityCollisions;
+    public static boolean clientPushingLocalPlayerOnly;
+    public static boolean restingEntities;
+    public static String[] restingEntitiesExcluded;
+    public static int restingEntitiesRetryTicks;
+    public static boolean restingEntitiesQuietTracking;
+    public static boolean skipUnwatchedEntityPackets;
+    public static boolean restingCarts;
+    public static int mobLootPickupInterval;
+    public static boolean cacheMobGriefingRule;
+    public static boolean optimizedEntitySounds;
+    public static boolean optimizedPlayerQueries;
+    public static boolean optimizedTrackerChunkWatch;
     public static boolean playerStomping;
     public static boolean playerStompingOnlyPlayers;
     public static float playerStompingDamageMultiplier;
@@ -392,6 +441,11 @@ public class ModConfig {
     public static boolean optimizeDragonAPIParticleRenderFastPaths;
     public static boolean limitDragonAPIParticleRenderDistance;
     public static boolean optimizeChromatiCraftRenderEventFastPaths;
+    public static boolean optimizeChromatiCraftAbilityReads;
+    public static boolean optimizeChromatiCraftHudElementDispatch;
+    public static boolean chromatiCraftHudOverlaysAtCacheRate;
+    public static boolean optimizeLambdaLibAuxGuiDispatch;
+    public static boolean optimizeSignPictureChatRebuild;
     public static boolean optimizeChromatiCraftWorldShaderDispatch;
     public static boolean optimizeChromatiCraftCliffsChunkGeneration;
     public static boolean removeChromatiCraftItemSuffix;
@@ -420,6 +474,8 @@ public class ModConfig {
     public static boolean fixChocolateQuestDivideByZero;
     public static boolean hideChocolateQuestGeneratingStructureOverlay;
     public static boolean thaumcraftOnlyWarpResearchRequiresMinigame;
+    public static boolean thaumcraftSkinPortThaumometerCompat;
+    public static boolean thaumcraftAlternateThaumometerHoldingPose;
     public static boolean thaumcraftCrucibleExplodesWhenOverflowBlocked;
     public static int thaumcraftCrucibleOverflowCheckRadius;
     public static boolean thaumcraftDisableCrucibleDuplication;
@@ -534,13 +590,14 @@ public class ModConfig {
     public static boolean enableItemPickupStar;
     public static boolean itemPickupStarOnStackIncrease; // highlight simple count increases too?
     public static boolean itemPickupStarClearHeldItem;
-    public static boolean itemPickupStarClearOnLeaveInventory;
     public static boolean itemPickupStarClearOnInventoryClose;
     public static boolean itemPickupStarShowHotbarHud;
     public static boolean enableHotbarSelectorTexture;
     public static boolean hotbarSelectorAboveItemText;
     public static boolean enableHeldItemTooltipRarityColor;
     public static boolean alwaysShowHeldItemTooltip;
+    public static boolean showHungerWhileRiding;
+    public static boolean showExperienceWhileRidingHorse;
     public static boolean enableFenceTextureModule;
     public static boolean disableFencePumpkinConnections;
     public static boolean dualHotbarShowMountedHealth;
@@ -550,6 +607,7 @@ public class ModConfig {
     public static boolean centerCrosshair;
     public static boolean disableUnderwaterOverlay;
     public static boolean fixUnderwaterMobDarkening;
+    public static boolean fixLateStartingSoundsCutOff;
     public static boolean enablePostProcessing;
     public static boolean enablePostProcessMultipliedExposure;
     public static boolean enableAngelicaFullscreenQuadVbo;
@@ -578,23 +636,60 @@ public class ModConfig {
     public static float postProcessBloomStrengthPercent;
     public static float postProcessBloomThreshold;
     public static boolean postProcessMistBloomHaloFix;
+    public static boolean enablePostProcessMasks;
     public static boolean disableEntityBloom;
     public static float postProcessBloomRadiusPixels;
     public static float postProcessBloomResolutionPercent;
     public static boolean enablePostProcessWorldBloomCache;
+    public static boolean enablePostProcessWorldBloomPreblur;
+    public static float postProcessWorldBloomPreblurResolutionPercent;
+    private static float postProcessWorldBloomPreblurResolutionScale;
+    public static boolean enablePostProcessCelestialBloomPreblur;
+    public static float postProcessWorldBloomFilterResolutionPercent;
+    public static float postProcessCelestialBloomFilterResolutionPercent;
+    public static boolean enablePostProcessCompactPipeline;
+    public static boolean enablePostProcessDirectSceneBorrowing;
+    public static boolean enablePostProcessFastGamma;
+    public static boolean enablePostProcessConstantGrading;
+    public static boolean enablePostProcessLinearGrading;
+    public static boolean enablePostProcessOptimizedTransfers;
+    public static boolean enablePostProcessDirectPresentation;
+    public static boolean enableRenderResolution;
+    public static int renderResolutionWidth;
+    public static int renderResolutionHeight;
+    /** 0 = integer, 1 = nearest, 2 = linear (RenderResolutionScaling). */
+    public static int renderResolutionScaling;
+    public static int postProcessCompactDiagnosticStage;
+    public static String postProcessBenchmarkWorld;
+    public static boolean logPostProcessGpuTimings;
     public static boolean enablePostProcessCelestialBloomCache;
     public static boolean postProcessCelestialBloomAfterAtmosphere;
     public static boolean enablePostProcessCelestialAtmosphereMask;
+    public static boolean enablePostProcessAngelicaSkyCapture;
+    // Resolved once by the early mixin capability check; this is not a user setting.
+    public static boolean angelicaSkyCaptureCompatible;
+    public static boolean enablePostProcessSharedDrawScope;
+    public static int postProcessExperimentalPerformanceMode;
+    public static boolean enablePostProcessNeutralCelestialDiscard;
     public static boolean postProcessCelestialAtmosphereMaskAllDay;
     public static boolean postProcessBloomCacheHighPrecision;
+    public static boolean postProcessBloomPixelCenterFastPath;
+    public static boolean postProcessBloomFiveTapFilter;
+    public static boolean postProcessEntityBloomDepthMask;
     public static boolean postProcessBloomCacheUsePackedFormat;
+    public static boolean postProcessBloomCacheUseFloatFormat;
     public static boolean enablePostProcessPersistentRenderTarget;
+    public static boolean enablePostProcessAdditiveComposition;
+    public static boolean enablePostProcessElideEmptyCelestialComposition;
+    public static boolean enablePostProcessPrunedShaderResources;
     public static boolean postProcessBloomAffectsHeldItem;
     public static float postProcessCelestialBloomStrengthPercent;
     public static float postProcessCelestialBloomThreshold;
     public static float postProcessCelestialBloomRadiusPixels;
     public static int postProcessCelestialBloomStartTime;
     public static int postProcessCelestialBloomEndTime;
+    public static int postProcessCelestialBloomFadeInTicks;
+    public static int postProcessCelestialBloomFadeOutTicks;
     public static int postProcessCelestialAtmosphereMaskStartTime;
     public static int postProcessCelestialAtmosphereMaskEndTime;
     public static int postProcessMultipliedExposureStartTime;
@@ -627,6 +722,7 @@ public class ModConfig {
     public static int celestialCloudFadeInDuration;
     public static float celestialCloudMinimumOpacityPercent;
     public static boolean celestialFogMatchesSky;
+    public static boolean celestialFogPostProcessMatching;
     public static boolean celestialBetaStyleFogBiomeTint;
     public static boolean celestialBetaStyleFogBiomeTintWeatherEvent;
     public static boolean celestialFogChanceEventsUseSkyMatchingFog;
@@ -634,6 +730,7 @@ public class ModConfig {
     public static float celestialBetaStyleFogBiomeTintDayEventChancePercent;
     public static float celestialBetaStyleFogBiomeTintNightEventChancePercent;
     public static float celestialFallingStarsNightEventChancePercent;
+    public static String[] celestialEventExclusionGroups;
     public static boolean celestialFallingStarsAllowMagicPowderConversion;
     public static int celestialFallingStarsGroupMin;
     public static int celestialFallingStarsGroupMax;
@@ -669,6 +766,8 @@ public class ModConfig {
     public static float betaStarsSizeMultiplier;
     public static boolean betaStarsRandomPatternEveryNight;
     public static boolean betaStarsRandomBlink;
+    public static boolean enableAngelicaStarBuffers;
+    public static boolean enableAngelicaSharedFogState;
     public static float betaStarsTwinkleSpeedMultiplier;
     public static int betaStarsSunsetFadeStartTick;
     public static int betaStarsSunsetFadeEndTick;
@@ -700,6 +799,12 @@ public class ModConfig {
     public static boolean dssEnabled;
     public static double dssMaxSprintingTimeSeconds;
     public static double dssOverchargeRegenTimeSeconds;
+    /** Percent of the full stamina bar drained by a portal, dimension change or long-range teleport. */
+    public static double dssTeleportStaminaDrainPercent;
+    /** Percent of the full stamina bar drained by ender-style teleports (EnderTeleportEvent: ender pearls etc.). */
+    public static double dssEnderTeleportStaminaDrainPercent;
+    /** Minimum same-dimension relocation, in blocks, that counts as a teleport. */
+    public static double dssTeleportStaminaMinDistance;
     public static boolean dssEnableEnchantments;
     public static int dssEnchantmentMaxStaminaId;
     public static int dssEnchantmentStaminaRegenId;
@@ -825,6 +930,7 @@ public class ModConfig {
     public static boolean blessingsAnnounceFirstJoinBlessing;
     public static boolean blessingsAllowInfernoOnFirstJoin;
     public static boolean blessingsPillarGenEnabled;
+    public static boolean alienArtifactRandomGlintColors;
     public static int blessingsPillarGenChance;
     public static int[] blessingsPillarGenBlockedYRange;
     public static int alienArtifactMinYLevel;
@@ -868,12 +974,14 @@ public class ModConfig {
     public static int mobCapWaterCreature;
     public static int mobSpawnIntervalMonster;
     public static boolean mobSpawnHardCap;
+    public static boolean mobCapCountsSpawnListTypes;
     public static boolean mobSpawnPerPlayerCap;
     public static int mobSpawnMinPlayerDistance;
     public static boolean mobSpawnPlayerDistanceInChunks;
     public static int mobSpawnMinPlayerChunkDistance;
     public static int mobSpawnPlayerGroupRange;
     public static int mobSpawnerActivationCheckInterval;
+    public static boolean mobSpawnerDropsCageBlock;
     public static int mobSpawnerMaxNearbyMobs;
     public static int mobSpawnIntervalCreature;
     public static int mobSpawnIntervalAmbient;
@@ -889,7 +997,14 @@ public class ModConfig {
     public static boolean gliderStackable;
     public static boolean gliderUseItemInHand;
     public static boolean enableGliderHoldAltitude;
+    public static boolean gliderFireUpdraft;
+    public static int gliderUpdraftHeight;
+    public static double gliderUpdraftAcceleration;
+    public static double gliderUpdraftMaxRise;
+    public static boolean gliderExplosionBoost;
+    public static double gliderExplosionBoostStrength;
     public static boolean blockEtFuturumElytraWhileAvatarGliding;
+    public static boolean disableEtFuturumElytraFireworkBoost;
     public static boolean appaRequireTameToRide;
     public static boolean appaRestrictRideToOwner;
     public static boolean appaAllowMobPassengers;
@@ -989,6 +1104,7 @@ public class ModConfig {
     public static int wheatfieldBiomeId;
     public static int wheatfieldBiomeWeight;
     public static boolean wheatfieldAllowVillage;
+    public static boolean climateControlForgeBiomes = true;
     public static int wheatfieldTreeChunkChance;
     public static int wheatfieldPumpkinChunkChance;
     public static int wheatfieldBarleyFistDropChancePercent;
@@ -1015,6 +1131,15 @@ public class ModConfig {
     public static boolean configurableWaterLakeYLevels;
     public static int waterLakeMinY;
     public static int waterLakeMaxY;
+
+    // Erebus glowshrooms (standalone surface generation)
+    public static boolean enableErebusGlowshrooms;
+    public static int erebusGlowshroomChunkChance;
+    public static int erebusGlowshroomAttemptsPerChunk;
+    public static String[] erebusGlowshroomBiomeWhitelist;
+    public static String[] erebusGlowshroomBiomeBlacklist;
+    public static int[] erebusGlowshroomDimensionWhitelist;
+    public static int[] erebusGlowshroomDimensionBlacklist;
 
     // Lush tree caves
     public static boolean enableLushTreeCaves;
@@ -1097,6 +1222,9 @@ public class ModConfig {
     public static float offLawnBrightSunflowerSeedChance;
 
     // Pumpkin Pastures ports
+    public static boolean enableCarvablePumpkinsModule;
+    public static String[] pumpkinCarvingItems;
+    public static String[] pumpkinLightingItems;
     public static boolean enablePumpkinPasturesModule;
     public static float pumpkinPasturesCreeperExplosionStrength;
     public static float pumpkinPasturesCreeperDamageMultiplier;
@@ -1119,6 +1247,10 @@ public class ModConfig {
 
     // Embedded legacy module ports
     public static boolean enableGravestoneModule;
+    public static float curseSpawnerSpeedMultiplier;
+    public static int curseHostileMobCapBonus;
+    public static boolean curseBlackFog;
+    public static int curseFogDistance;
     public static boolean waterlogGravestones;
     public static boolean enableInvasionModule;
     public static boolean invasionIncrementalSpawnPointPreparation;
@@ -1274,6 +1406,8 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
     public static boolean satisforestryLizardDoggoDisableRandomItemFinding;
 
     public static boolean enableWitchHouseStructure;
+    public static boolean witchHouseGenerateEnchantingTable;
+    public static boolean witchHouseGenerateBrewingStand;
     public static int witchHouseChunkChance;
     public static int witchHouseMinDistanceBlocks;
     public static int witchHouseInsideMobCount;
@@ -1283,6 +1417,8 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
     public static String[] witchHouseChestLootEntries;
 
     // SpecialArmor integration
+    public static boolean slimeyEnchantmentEnabled;
+    public static int slimeyEnchantmentId;
     public static boolean specialArmorLootSlimeHelmet;
     public static boolean specialArmorLootDoubleJumpBoots;
     public static boolean specialArmorLootSkates;
@@ -1503,9 +1639,9 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
             };
             if (rpgInventoryMoldLootRarity > 0) {
                 for (String pool : rpgPools) {
-                    addRiftFluxLootEntry(entries, pool, "rpginventorymod:item.moldNeck", rpgInventoryMoldLootRarity, 1, 1);
-                    addRiftFluxLootEntry(entries, pool, "rpginventorymod:item.moldRing", rpgInventoryMoldLootRarity, 1, 1);
-                    addRiftFluxLootEntry(entries, pool, "rpginventorymod:item.moldGlove", rpgInventoryMoldLootRarity, 1, 1);
+                    addRiftFluxLootEntry(entries, pool, "riftflux:item.moldNeck", rpgInventoryMoldLootRarity, 1, 1);
+                    addRiftFluxLootEntry(entries, pool, "riftflux:item.moldRing", rpgInventoryMoldLootRarity, 1, 1);
+                    addRiftFluxLootEntry(entries, pool, "riftflux:item.moldGlove", rpgInventoryMoldLootRarity, 1, 1);
                 }
             }
             for (String pool : rpgPools) {
@@ -1520,7 +1656,7 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                     "strongholdCrossing"
             };
             for (String pool : rpgRarePools) {
-                addRiftFluxLootEntry(entries, pool, "rpginventorymod:item.petCandy", 1, 1, 1);
+                addRiftFluxLootEntry(entries, pool, "riftflux:item.petCandy", 1, 1, 1);
             }
         }
 
@@ -1682,6 +1818,7 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
     };
 
     // Chester module
+    public static boolean enableKimchiModule;
     public static boolean enableChesterModule;
     public static boolean enableChesterBaubleSlot;
     public static String[] baubleItemSlotMappings;
@@ -1689,6 +1826,7 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
     public static String[] customBaubleSlots;
     public static boolean baublesSlotsInInventoryEnabled;
     public static boolean baublesSlotsAlwaysVisible;
+    public static boolean baublesPreventDuplicates;
     public static int baublesSlotsColumns;
     public static int baublesSlotsRows;
     public static int baublesSlotsX;
@@ -1699,6 +1837,7 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
     public static int baublesSlotsBackgroundBlue;
     public static int baublesSlotsBackgroundOpacity;
     public static boolean battlegearSlotsInInventoryEnabled;
+    public static boolean battlegearBlacklistThaumometer;
     public static boolean battlegearHideInventoryTab;
     public static boolean battlegearSlotsAlwaysVisible;
     public static boolean battlegearInventoryArrowsEnabled;
@@ -1744,11 +1883,14 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
     public static float bookPileEnchantingPowerPerBook;
     public static boolean bookPileInstantPickup;
     public static boolean bookPileMagicFloatEnabled;
+    public static boolean bookPileBreakWhenUnsupported;
 
     // Toontown-style fishing module
     public static boolean enableFishingModule;
     public static boolean fishingRequireJellybeans;
     public static int fishingJellybeanLaceDurability;
+    public static boolean fishingJellybeanBlockSolidByDefault;
+    public static boolean explosionScreenShake;
     public static boolean fishingHideFromNEI;
     public static boolean fishingRetractOnGuiOpen;
     public static boolean fishingRemoveShadowOnCatch;
@@ -1790,6 +1932,112 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
     // Ferrets module
     public static boolean enableFerretsModule;
 
+    // NotEnoughPets module (parrots, crows, cat/dog/wolf/mooshroom variants)
+    public static boolean enableNotEnoughPetsModule;
+    public static boolean nepParrots;
+    public static boolean nepCrows;
+    public static int nepParrotSpawnWeight;
+    public static int nepParrotMaxGroup;
+    public static int nepCrowSpawnWeight;
+    public static int nepCrowMaxGroup;
+    public static String[] nepParrotTamingItems;
+    public static String[] nepParrotHealingItems;
+    public static float nepParrotHealDefault;
+    public static String[] nepCrowTamingItems;
+    public static String[] nepCrowHealingItems;
+    public static float nepCrowHealDefault;
+    public static boolean nepParrotCookiePoison;
+    public static boolean nepParrotCookieKills;
+    public static boolean nepShoulderPerching;
+    public static float nepShoulderDismountFallHeight;
+    public static boolean nepParrotMimicry;
+    public static int nepParrotImitatePercent;
+    public static int nepParrotAmbientPercent;
+    public static String[] nepParrotMimicSounds;
+    public static boolean nepParrotsDance;
+    public static String[] nepDisabledParrotVariants;
+    public static String[] nepDisabledCrowVariants;
+    public static boolean nepCatBreeds;
+    public static boolean nepDogBreeds;
+    public static boolean nepWildWolfColours;
+    public static int nepWildWolfNormalChance;
+    public static boolean nepTamedOcelotsBecomeRandomCat;
+    public static boolean nepTamedWolvesBecomeRandomDog;
+    public static String[] nepDisabledCatBreeds;
+    public static String[] nepDisabledDogBreeds;
+    public static String[] nepDisabledWolfColours;
+    public static String[] nepCatTamingItems;
+    public static String[] nepCatHealingItems;
+    public static float nepCatHealDefault;
+    public static String[] nepDogTamingItems;
+    public static String[] nepDogHealingItems;
+    public static float nepDogHealDefault;
+    public static int nepCatIdleSoundPercent;
+    public static int nepDogIdleSoundPercent;
+    public static boolean nepDogBreedScale;
+    public static boolean nepVillageStrays;
+    public static int[] nepStrayDimensions;
+    public static int nepVillageStrayCapCat;
+    public static int nepVillageStrayCapDog;
+    public static float nepStrayCatFraction;
+    public static int nepVillageStrayRatePercent;
+    public static boolean nepStrayCapFromVillageRadius;
+    public static boolean nepSwampHutCats;
+    public static String[] nepSwampHutCatNames;
+    public static boolean nepBrownMooshrooms;
+    public static int nepBrownMooshroomChance;
+    public static boolean nepCatCollars;
+    public static boolean nepCatSounds;
+    public static int nepNewbornOwnerCat;
+    public static int nepNewbornOwnerDog;
+    public static int nepNewbornOwnerBird;
+    public static boolean nepOcelotBehaviour;
+    public static boolean nepOcelotJungleSpawns;
+    public static int nepOcelotSpawnWeight;
+    public static int nepOcelotMaxGroup;
+    public static int nepOcelotKittenChance;
+    public static int nepOcelotKittenMin;
+    public static int nepOcelotKittenMax;
+    public static int nepCatKittenChance;
+    public static int nepCatKittenMin;
+    public static int nepCatKittenMax;
+    public static String[] nepOcelotPrey;
+    public static String[] nepCatPrey;
+    public static int nepOcelotHuntChance;
+    public static int nepCatHuntChance;
+    public static boolean nepOcelotWildBreeding;
+    public static boolean nepCatWildBreeding;
+    public static boolean nepOcelotRetaliate;
+    public static boolean nepCatRetaliate;
+
+    // Foxes module (ported from D-Mod)
+    public static boolean enableFoxesModule;
+    public static int foxSpawnWeight;
+    public static String[] foxBreedingItems;
+    public static String foxBreedingFallbackItem;
+    public static String[] foxTamingItems;
+    public static String[] foxMouthItems;
+    public static String[] foxRabbitEntities;
+    public static String foxAbilityMode;
+    public static float foxExpModifier;
+    public static boolean foxWolvesTargetFoxes;
+    public static boolean foxLootingFromWeapon;
+
+    // Battle Cats module
+    public static boolean enableBattleCatsModule;
+    public static float battleCatsTamedMaxHealth;
+    public static float battleCatsTamedAttackDamage;
+    public static boolean battleCatsNoBlockSitting;
+    public static boolean battleCatsPounce;
+
+    // Bundles module (ported from D-Mod)
+    public static boolean enableBundlesModule;
+    public static String[] bundleCraftingItems;
+    public static String bundleCraftingFallbackItem;
+    public static String[] bundleItemBlacklist;
+    public static boolean bundleCompactTooltip;
+    public static boolean bundleBarColor;
+
     // Ghibli module
     public static boolean enableDucklingModule;
     public static boolean ghibliStarCandyRecipeEnabled;
@@ -1818,6 +2066,9 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
     /** Client-only: overlay armor state on the LegendGear mana icons. */
     public static boolean legendGearManaArmorOverlayEnabled;
     public static boolean enableLocalLooksModule;
+    public static boolean localLooksKillTrophies;
+    public static int localLooksKillTrophyLimit;
+    public static boolean localLooksKillTrophyLostOnDeath;
     public static String legendGearStardustRemovalItem;
     public static int legendGearMagicProtectionId;
     public static int legendGearSpellReachId;
@@ -2092,6 +2343,7 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
     public static int pickupNotifyMaxEntries; // e.g. 50
 
     public static boolean enableSafeEntityTick;
+    public static boolean compactEndlessIdsFireData;
     public static boolean safeEntityTickLog;
     public static int     safeEntityTickSkipTicks;
     public static int     safeEntityTickMaxErrorsBeforeRemove;
@@ -2178,9 +2430,12 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
     public static boolean inventoryPetRosterIconHideWhenEmpty;
     public static int inventoryPetRosterIconX;
     public static int inventoryPetRosterIconY;
+    public static float inventoryPetRosterIconScale;
     public static int inventoryPetRosterTextX;
     public static int inventoryPetRosterTextY;
     public static boolean enableIsometricPhotoMode;
+    public static boolean enableFreelook;
+    public static boolean freelookHideCrosshair;
     public static boolean disableMipmapping;
     public static boolean isometricPhotoModeEscapeExits;
     public static boolean isometricPhotoModeAllowZoomThroughBlocks;
@@ -2208,6 +2463,20 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
     public static boolean allowPlantsOnAnyBlock;
     public static boolean allowPumpkinsOnAnyBlock;
     public static boolean allowSugarcaneOnAnyBlock;
+    public static String[] sugarcaneGenerationBiomeWhitelist;
+    public static String[] sugarcaneGenerationBiomeBlacklist;
+    public static boolean preventDragonBlockDestruction;
+    public static boolean magicPowderLocksBabyAge;
+    public static boolean magicPowderInvisibleItemFrames;
+    public static final String CONDITIONAL_DROPS_CATEGORY = "conditional drops";
+    private static final String[] DEFAULT_CONDITIONAL_DROP_RULES = new String[]{
+            "Enderman|chylex.hee.entity.mob.EntityMobEnderman|chylex.hee.entity.mob.EntityMobAngryEnderman"
+                    + "|chylex.hee.entity.mob.EntityMobBabyEnderman|chylex.hee.entity.mob.EntityMobHomelandEnderman"
+                    + " -> minecraft:ender_pearl; mode=only"
+                    + "; killer=astrotibs.villagenames.prismarine.guardian.entity.monster.EntityGuardian"
+    };
+    public static boolean enableConditionalDrops;
+    public static String[] conditionalDropRules;
     public static boolean allowSugarcaneInWater;
     public static boolean sugarcaneGeneratesOnRiverFloors;
     public static int sugarcaneRiverFloorRarity;
@@ -2230,6 +2499,8 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
     public static String[] modernTorchRenderingBlacklist;
     public static String[] modernTorchRenderingWhitelist;
     public static boolean asyncWorldSelection;
+    public static boolean asyncNeiWorldSaveReload;
+    public static boolean asyncServerUtilitiesBackupScan;
     public static boolean saveWorldBeforeWindowClose;
     public static boolean preventBlockBreakingResetOnHeldItemChange;
     public static float movementSpeedFovFactorMax;
@@ -2243,6 +2514,8 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
     public static boolean invincibleOwnedAllMobs;
 
     public static boolean invincibleRideableEntities;
+    public static boolean rideableDamageTransfersToRider;
+    public static float rideableDamageTransferMultiplier;
     public static boolean dismountMobsWhenAttackedByPlayer;
     public static String[] playerAttackDismountMobBlacklist;
 
@@ -2291,6 +2564,7 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
     public static boolean allowPetRosterRenaming;
     public static boolean notifyOwnerWhenPetDies;
     public static String[] petRosterWhitelist;
+    public static boolean petRosterInstilledLoyalty;
     public static String[] petRosterBlacklist;
     public static boolean showEntityNameTagBackground;
     public static boolean enablePetOwnerMeleeProtection;
@@ -2306,6 +2580,7 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
     public static boolean disableTintedSugarcane;
 
     public static boolean enableNetherrackTweak;
+    public static boolean allowOwnerPlacedNetherrackDrops;
     public static int netherliciousBigNetherTopY;
     public static boolean enableDoorAirPlacement;
     public static boolean protectCircuitryFromWater;
@@ -2335,14 +2610,12 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
     public static int experiencePercentage;
     public static boolean experienceScalingEnabled;
     public static String[] experienceSourcePercentages;
-    public static boolean restrictedMobDropsEnabled;
     public static int itemLifespanExplosion;
     public static int itemLifespanTnt;
     public static int itemLifespanCreeper;
     public static String armorWeightAppliesTo;
     public static int droppedItemDetailDistance;
     public static double blockHardnessMultiplier;
-    public static String[] restrictedMobDrops;
     public static int itemLifespanGround;
     public static int itemLifespanMobDeath;
     public static int itemLifespanPlayerDeath;
@@ -2352,9 +2625,29 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
     public static boolean lessObviousSilverfish;
 
     // Hanging ladders (place ladders downward by right-clicking an existing ladder with a ladder item)
+    public static boolean enableLaddersModule;
     public static boolean enableHangingLadders;
+    public static boolean extendLaddersDownward, laddersOnAnySurface, doubleSidedLadders, ladderContactClimbing;
+    public static boolean ladderJumpClimb, ladderSneakHold, thinLadderCollision, clampLadderDescent;
+    public static boolean render3DLadders;
+    public static float ladderThickness = 1.0F;
+    public static boolean useVanillaHangingLadders;
+    public static boolean enableFasterLadders;
+    public static boolean enableForwardLadderClimb;
     public static boolean floatingLaddersRequireSneak;
     public static int floatingLaddersMaxScan;
+
+    // Hanging vines: the ladder tweaks with separate settings, for BlockVine and modded subclasses.
+    public static boolean enableVinesModule;
+    public static boolean enableHangingVines;
+    public static boolean extendVinesDownward, vinesOnAnySurface, vineContactClimbing;
+    public static boolean vineJumpClimb, vineSneakHold, thinVineCollision, clampVineDescent;
+    public static boolean render3DVines;
+    public static float vineThickness = 1.0F;
+    public static boolean enableFasterVines;
+    public static boolean enableForwardVineClimb;
+    public static boolean hangingVinesRequireSneak;
+    public static int hangingVinesMaxScan;
 
     // parsed set of disabled potion IDs (e.g. 14 for invisibility)
     private static final IntOpenHashSet disabledPotionIdsSet = new IntOpenHashSet();
@@ -2394,6 +2687,10 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
     public static boolean placeableGunpowderSetsFireBelow;
     public static boolean placeableGunpowderEmitsRedstone;
     public static boolean placeableGunpowderIgnitesHbmBarrels;
+    public static boolean arrowsDetonateExplosives;
+    public static boolean flansBulletsDetonateExplosives;
+    public static boolean hbmBulletsDetonateExplosives;
+    public static boolean projectilesDetonateBombs;
     public static int butterflyKnifeDurability;
     public static float butterflyKnifeDamage;
     public static float butterflyKnifeBackstabDamage;
@@ -2421,10 +2718,13 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
     public static float poptartLegendGearManaRestore;
     public static int poptartDungeonLootWeight;
     public static boolean vortexGlintRuneDungeonLoot;
+    public static boolean glintRuneColoredTorches;
+    public static boolean glintRuneStarbeamNodes;
     public static boolean randomizeEnchantedGlintColors;
     public static boolean glintRuneOnUnenchantedItems;
     public static boolean translucentItemRuneGlint;
     public static int glintRuneAnvilCost;
+    public static float glintRuneIntensity;
     public static int starSparkleEnchantmentId;
     public static float starSparkleFallingStarChancePercent;
     public static float starSparkleExplosionRadius;
@@ -2568,6 +2868,8 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
     public static int terraArtsHermesChargeTicks;
     public static float terraArtsHermesSpeedMultiplier;
     public static boolean terraArtsRocketParticles;
+    public static boolean terraArtsLavaProtectionHud;
+    public static boolean terraArtsShieldsBlockExplosionKnockback;
     public static String[] terraArtsAnkhPotionWhitelist;
     public static String[] terraArtsAnkhPotionBlacklist;
     public static float terraArtsAnkhManaDrainPerTick;
@@ -2604,7 +2906,6 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
     public static int rpgInventoryArcherAbilityDurationSeconds;
     public static int rpgInventoryNecromancerAbilityDurationSeconds;
     public static int rpgInventoryPaladinAbilityDurationSeconds;
-    public static int rpgInventoryBeastmasterAbilityDurationSeconds;
     public static int rpgInventoryRogueAbilityDurationSeconds;
     public static float rpgInventoryRogueLungeDamage;
     public static float rpgInventoryRogueDaggerDualAttackDamageMultiplier;
@@ -2706,6 +3007,7 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
         return fallback;
     }
     public static boolean enableWolfArmourStorageModule;
+    public static int wolfArmourStorageArmorDurability = 720;
     public static String[] wolfArmourStoragePouchSlotItems;
     public static boolean wolfArmourStorageRenderArmor;
     public static boolean wolfArmourStorageRenderChest;
@@ -2713,6 +3015,10 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
     public static boolean wolfArmourStorageDisplayHealth;
     public static boolean claySoldiersUseOldHurtSound;
     public static boolean xaeroMinimapImmediateWaypointDelete;
+    public static boolean xaeroWorldMapThrottleVramQuery;
+    public static boolean optimizeNetherliciousFogColour;
+    public static boolean optimizeTragicMCAmuletTick;
+    public static boolean optimizeLightsabersLivingUpdate;
     public static float claySoldiersBaseHealth;
     public static float claySoldiersBaseDamage;
     public static double claySoldiersStatItemRange;
@@ -2742,13 +3048,13 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
     public static float itemDropVerticalSpreadMultiplier;
     public static double itemPickupRange;
     public static boolean multithreadedMobPathfindingEnabled;
+    public static boolean millenaireAsyncPathfindingEnabled;
+    public static boolean millenaireServerThreadWorldInfo;
     public static int multithreadedMobPathfindingThreads;
     public static int multithreadedMobPathfindingQueueSize;
     public static int multithreadedMobPathfindingMaxSubmissionsPerTick;
     public static int multithreadedMobPathfindingMaxSubmissionsPerDimensionPerTick;
     public static int multithreadedMobPathfindingMaxSnapshotBlocks;
-    public static int multithreadedMobPathfindingMaxSnapshotBlocksPerTick;
-    public static int multithreadedMobPathfindingMaxSnapshotMillisecondsPerTick;
     public static int multithreadedMobPathfindingMaxVisitedNodes;
     public static int multithreadedMobPathfindingNoPathBackoffTicks;
     public static boolean multithreadedMobDecisionPlanningEnabled;
@@ -2797,6 +3103,7 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
         try {
             config.load();
             syncConfig();
+            com.voidsrift.riftflux.pets.PetKnockdown.onConfigReloaded();
             return true;
         } catch (RuntimeException e) {
             return false;
@@ -3013,6 +3320,12 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 6000,
                 "Server ticks before retrying a route after a failed transition attempt, including a missing required item without a fallback or no safe destination. Prevents repeated expensive searches."
         );
+        dimensionTransitionShowFailureMessages = config.getBoolean(
+                "ShowFailureMessages",
+                DIMENSION_TRANSITIONS_CATEGORY,
+                true,
+                "Send a chat message when a transition attempt is cancelled (missing required item without a fallback, unregistered or unloaded destination, or no safe destination). The failed-attempt retry delay still applies when disabled."
+        );
         dimensionTransitionFallbackToWorldSpawn = config.getBoolean(
                 "FallbackToWorldSpawn",
                 DIMENSION_TRANSITIONS_CATEGORY,
@@ -3056,16 +3369,33 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
     }
 
     public static void syncConfig(){
+        com.voidsrift.riftflux.network.StartupNetworkConfig.load(config);
         com.voidsrift.riftflux.mist.MistConfig.load(config);
+        com.voidsrift.riftflux.goldgear.GoldGearConfig.load(config);
         syncServersideOptimizationsConfig();
         DiversityConfig.sync(config);
         com.voidsrift.riftflux.morecreeps.MoreCreepsConfig.sync(config);
         com.voidsrift.riftflux.aquaticabyss.AquaticAbyssConfig.sync(config);
+        com.voidsrift.riftflux.occultwhispers.OccultWhispersConfig.sync(config);
         com.voidsrift.riftflux.mobsizes.MobSizesConfig.sync(config);
         com.voidsrift.riftflux.waterbreath.WaterBreathConfig.sync(config);
         com.voidsrift.riftflux.waterbreath.SuffocationConfig.sync(config);
+        com.voidsrift.riftflux.waterbreath.PlayerAirConfig.sync(config);
+        com.voidsrift.riftflux.fuel.FuelConfig.sync(config);
+        com.voidsrift.riftflux.enchanting.EnchantingPowerConfig.sync(config);
+        com.voidsrift.riftflux.amethyst.AmethystConfig.sync(config);
         com.voidsrift.riftflux.enemies.EnemyScalingConfig.sync(config);
         com.voidsrift.riftflux.pigs.PigsConfig.sync(config);
+        com.voidsrift.riftflux.minecart.MinecartConfig.sync(config);
+        com.voidsrift.riftflux.leaves.LeafPassageConfig.sync(config);
+        com.voidsrift.riftflux.cardinal.CardinalBiomesConfig.sync(config);
+        com.voidsrift.riftflux.amplified.AmplifiedBiomesConfig.sync(config);
+        com.voidsrift.riftflux.starsofdeath.StarsOfDeathConfig.sync(config);
+        com.voidsrift.riftflux.deepresonance.DeepResonanceConfig.sync(config);
+        com.voidsrift.riftflux.campfire.CampfiresConfig.sync(config);
+        com.voidsrift.riftflux.respawnhistory.RespawnHistoryConfig.sync(config);
+        com.voidsrift.riftflux.wetbeds.WetBedsConfig.sync(config);
+        com.voidsrift.riftflux.drawncarts.DrawnCartsConfig.sync(config);
         syncDimensionTransitionConfig();
         DimensionTransitionConfig.rebuild();
         syncBetterStorageConfig();
@@ -3086,6 +3416,12 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 DISPLAY_CATEGORY,
                 true,
                 "Replace Minecraft's window icon before the native window is created. RiftFlux also takes priority over ITLT icon changes when enabled. Requires restart."
+        );
+        cacheEmptyPotionEffects = config.getBoolean(
+                "CacheEmptyPotionEffects",
+                DISPLAY_CATEGORY,
+                true,
+                "Cache potion metadata that produces no effects, avoiding repeated potion calculations during glint checks and other effect lookups. CustomPotionEffects NBT remains uncached. Does not change potion effects or glint appearance. Requires restart."
         );
         disableEntityShadows = config.getBoolean(
                 "DisableEntityShadows",
@@ -3125,11 +3461,150 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 true,
                 "If true, same-dimension teleports such as ender pearls and /tp move your mount with you and keep you mounted."
         );
+        showHungerWhileRiding = config.getBoolean(
+                "ShowHungerWhileRiding",
+                Configuration.CATEGORY_GENERAL,
+                true,
+                "If true, keeps the hunger bar visible while riding any entity, with or without DualHotbar. Mount health stacks above hunger. Requires restart."
+        );
+        config.get(Configuration.CATEGORY_GENERAL, "ShowHungerWhileRiding", true).setRequiresMcRestart(true);
+        showExperienceWhileRidingHorse = config.getBoolean(
+                "ShowExperienceWhileRidingHorse",
+                Configuration.CATEGORY_GENERAL,
+                true,
+                "If true, keeps the experience bar visible while riding a horse (vanilla or Mo'Creatures) and shows the horse jump bar only while the jump key is held. Works with DualHotbar layouts. Requires restart."
+        );
+        config.get(Configuration.CATEGORY_GENERAL, "ShowExperienceWhileRidingHorse", true).setRequiresMcRestart(true);
         mushroomsIgnoreLight = config.getBoolean(
                 "MushroomsIgnoreLight",
                 Configuration.CATEGORY_GENERAL,
                 true,
-                "If true, small mushrooms can be placed and stay on any block that sustains them regardless of light level."
+                "If true, small mushrooms (vanilla and Diversity blue/phosphorescent) can be placed and stay regardless of light level. "
+                        + "Which blocks they may sit on is controlled by AllowPlantsOnAnyBlock."
+        );
+        mushroomsSpreadUseNaturalRules = config.getBoolean(
+                "MushroomsSpreadUseNaturalRules",
+                Configuration.CATEGORY_GENERAL,
+                true,
+                "If true, mushrooms still spread only under their natural rules (dim light, below level 13, for vanilla and Diversity mushrooms) "
+                        + "even when MushroomsIgnoreLight lets placed mushrooms ignore light and sky. If false, they also spread anywhere."
+        );
+        mushroomSpreadDensityLimit = config.getInt(
+                "MushroomSpreadDensityLimit",
+                Configuration.CATEGORY_GENERAL,
+                5, 0, 243,
+                "A mushroom stops spreading once this many of the same mushroom are within 4 blocks (vanilla 5). "
+                        + "0 removes the limit and skips the neighbourhood scan entirely, the cheapest setting."
+        );
+        brownMushroomSpreadChance = config.getInt("BrownMushroomSpreadChance", Configuration.CATEGORY_GENERAL, 25, 0, 100000,
+                "Brown mushrooms spread on 1 in this many random ticks (vanilla 25). Higher is rarer and cheaper; 0 disables spreading.");
+        redMushroomSpreadChance = config.getInt("RedMushroomSpreadChance", Configuration.CATEGORY_GENERAL, 25, 0, 100000,
+                "Red mushrooms spread on 1 in this many random ticks (vanilla 25). Higher is rarer and cheaper; 0 disables spreading.");
+        blueMushroomSpreadChance = config.getInt("BlueMushroomSpreadChance", Configuration.CATEGORY_GENERAL, 25, 0, 100000,
+                "Diversity blue mushrooms spread on 1 in this many random ticks (original 25). Higher is rarer and cheaper; 0 disables spreading.");
+        phosMushroomSpreadChance = config.getInt("PhosphorescentMushroomSpreadChance", Configuration.CATEGORY_GENERAL, 100, 0, 100000,
+                "Diversity phosphorescent mushrooms spread on 1 in this many random ticks (original 100). Higher is rarer and cheaper; 0 disables spreading.");
+        mushroomNaturalGrowthChance = config.getInt("MushroomNaturalGrowthChance", Configuration.CATEGORY_GENERAL, 0, 0, 1000000,
+                "Small mushrooms (vanilla and Diversity) grow into huge mushrooms by themselves on 1 in this many random ticks, "
+                        + "as if bone-mealed. 0 disables natural growth (vanilla: bone meal only).");
+        mushroomNaturalGrowthRequiresSky = config.getBoolean("MushroomNaturalGrowthRequiresSky", Configuration.CATEGORY_GENERAL, true,
+                "If true, natural growth only happens where the mushroom can see the sky.");
+        throwableFireCharges = config.getBoolean("ThrowableFireCharges", Configuration.CATEGORY_GENERAL, true,
+                "If true, right-clicking a fire charge in the air shoots an explosive ghast fireball along your look direction. "
+                        + "Right-clicking a block still lights fire as usual. Requires restart.");
+        fireChargeThrowCooldownTicks = config.getInt("FireChargeThrowCooldownTicks", Configuration.CATEGORY_GENERAL, 20, 0, 1200,
+                "Ticks a player must wait between thrown fire charges (20 ticks = 1 second).");
+        fireChargeMaxStackSize = config.getInt("FireChargeMaxStackSize", Configuration.CATEGORY_GENERAL, 16, 1, 64,
+                "Maximum stack size of fire charges (vanilla: 64). Requires restart.");
+        ghastFireballBlockResistanceMultiplier = config.getFloat("GhastFireballBlockResistanceMultiplier", Configuration.CATEGORY_GENERAL, 0.2F, 0.0F, 1.0F,
+                "Multiplies the block blast resistance seen by ghast fireballs and thrown fire charges, letting them break stone "
+                        + "without a larger explosion radius. 1 = vanilla (cannot break stone). Requires restart.");
+        sugarcaneGenerationBiomeWhitelist = config.getStringList(
+                "SugarcaneGenerationBiomeWhitelist",
+                Configuration.CATEGORY_GENERAL,
+                new String[0],
+                "Biomes where sugar cane may generate naturally. Leave empty to allow every biome. "
+                        + "Entries may be biome IDs, exact names, name:<name>, or dictionary types such as type:RIVER. "
+                        + "The blacklist takes precedence. Does not affect player-planted cane. Requires restart."
+        );
+        sugarcaneGenerationBiomeBlacklist = config.getStringList(
+                "SugarcaneGenerationBiomeBlacklist",
+                Configuration.CATEGORY_GENERAL,
+                new String[]{"type:OCEAN"},
+                "Biomes where sugar cane must never generate naturally. Uses the same entry format as "
+                        + "SugarcaneGenerationBiomeWhitelist and takes precedence over it. Requires restart."
+        );
+        preventDragonBlockDestruction = config.getBoolean(
+                "PreventDragonBlockDestruction",
+                "tweaks",
+                true,
+                "If true, the vanilla Ender Dragon and the Hardcore Ender Expansion dragon never destroy blocks they fly through, "
+                        + "as if mobGriefing were off for them only. Requires restart."
+        );
+        magicPowderLocksBabyAge = config.getBoolean(
+                "MagicPowderLocksBabyAge",
+                "tweaks",
+                true,
+                "If true, sprinkling LegendGear Magic Powder on a baby animal keeps it a baby forever instead of growing it up. "
+                        + "Sprinkling it again unlocks it so it ages normally. Adults still turn into babies. Requires restart."
+        );
+        magicPowderInvisibleItemFrames = config.getBoolean(
+                "MagicPowderInvisibleItemFrames",
+                "tweaks",
+                true,
+                "If true, right-clicking an item frame with LegendGear Magic Powder makes the frame invisible while its item "
+                        + "still shows. Sprinkling it again makes the frame visible. Requires restart."
+        );
+        enableConditionalDrops = config.getBoolean(
+                "EnableConditionalDrops",
+                CONDITIONAL_DROPS_CATEGORY,
+                true,
+                "If true, ConditionalDropRules control mob drops based on what killed the mob. Requires restart."
+        );
+        conditionalDropRules = config.getStringList(
+                "ConditionalDropRules",
+                CONDITIONAL_DROPS_CATEGORY,
+                DEFAULT_CONDITIONAL_DROP_RULES,
+                "Controls mob drops: restrict drops to certain killers or death causes, remove normal drops, or add new ones.\n"
+                        + "One rule per line: <mobs> -> <item>; mode=<only|deny|add|replace|xp>; <conditions>; chance=<percent>\n"
+                        + "  mobs: entity registry names, simple class names or full class names separated by |. Each matches that exact class.\n"
+                        + "    Use * for every mob. Players are never affected, so their death inventories are untouched.\n"
+                        + "  item: modid:name, optionally *min-max (add only) and @meta. Use 'any' with only/deny/replace to match every drop,\n"
+                        + "    or ore:<name> to match every ore dictionary item with that name (not with add).\n"
+                        + "  mode=only: the item drops only when the condition matches, with chance% per stack.\n"
+                        + "  mode=deny: the item is removed when the condition matches, with chance% per stack.\n"
+                        + "  mode=add: the item is added when the condition matches, with chance%. looting=N adds up to N extra per Looting level.\n"
+                        + "  mode=replace: the item is swapped for into=modid:name[@meta] when the condition matches, keeping its stack size.\n"
+                        + "  mode=xp: use 'xp' as the item and multiplier=<number> (0 = no XP, 2 = double). Matching xp rules multiply together.\n"
+                        + "  name=<text> and lore=<line>|<line>: display name and lore for add/replace items. & colour codes work, e.g. &6Trophy.\n"
+                        + "  chance: 0-100, default 100.\n"
+                        + "Conditions (all optional; every condition present must match):\n"
+                        + "  killer: entity names separated by |, or the special values player and none.\n"
+                        + "  cause: explosion, fire, projectile, magic or an exact damage type such as lava, fall, drown or inWall, separated by |.\n"
+                        + "  hit=player: a player hit the mob recently, even if something else landed the final blow (vanilla rare-drop rule).\n"
+                        + "  baby=true|false: whether the mob is a baby.\n"
+                        + "  named=true|false: whether the mob has a name tag.\n"
+                        + "  spawned=spawner|natural: whether a mob spawner block spawned the mob. Only spawner mobs spawned\n"
+                        + "    after this rule is added are known; older ones count as natural.\n"
+                        + "  dim: dimension IDs separated by |, such as 0|-1.\n"
+                        + "  Values within one condition are OR. A rule with no conditions always matches, so rules double as a general mob drop config.\n"
+                        + "Order: deny and only are applied first, then the first matching replace. Rules run after other mods add their drops,\n"
+                        + "  and only/deny/replace also catch items a modded mob spawns straight into the world while dying.\n"                        + "Notes: add rules respect doMobLoot and also apply to babies and non-player kills unless a condition says otherwise.\n"
+                        + "  'any' with deny also removes armour and held items the mob was carrying.\n"
+                        + "Examples:\n"
+                        + "  Creeper -> minecraft:gunpowder*1-2; mode=add; cause=explosion; chance=50\n"
+                        + "  Zombie|Skeleton -> any; mode=deny; cause=explosion\n"
+                        + "  * -> minecraft:rotten_flesh; mode=deny\n"
+                        + "  * -> minecraft:emerald; mode=add; killer=player; chance=1\n"
+                        + "  Blaze -> minecraft:blaze_rod; mode=only; killer=player; chance=50\n"
+                        + "  Cow -> minecraft:beef; mode=replace; into=minecraft:cooked_beef; cause=fire\n"
+                        + "  Skeleton -> minecraft:bone*1; mode=add; hit=player; looting=2; dim=-1\n"
+                        + "  * -> any; mode=deny; baby=true\n"
+                        + "  * -> any; mode=deny; spawned=spawner; chance=50\n"
+                        + "  * -> xp; mode=xp; multiplier=0.25; spawned=spawner\n"
+                        + "  * -> any; mode=deny; named=true\n"
+                        + "  WitherBoss -> minecraft:skull@1; mode=add; name=&6Wither Trophy; lore=&7Slain by a hero\n"
+                        + "Unknown mobs, killers or items are ignored with a log warning and never widen a rule. Requires restart."
         );
         spidersNoFallDamage = config.getBoolean(
                 "SpidersNoFallDamage",
@@ -3154,6 +3629,70 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 Configuration.CATEGORY_GENERAL,
                 true,
                 "If true, slimes and magma cubes can breathe underwater and never drown."
+        );
+        drowningBubbles = config.getBoolean(
+                "DrowningBubbles",
+                Configuration.CATEGORY_GENERAL,
+                true,
+                "If true, players, pets, and monsters that are drowning (head underwater with no air left) breathe out "
+                        + "bubbles at their mouth. Client-side visual only. Requires a restart to enable or disable."
+        );
+        drowningBubblesAirPercent = config.getInt(
+                "DrowningBubblesAirPercent",
+                Configuration.CATEGORY_GENERAL,
+                33,
+                0,
+                100,
+                "Drowning bubbles start once an entity underwater has this percent of its air left or less. "
+                        + "0 = only while actually drowning (air bar empty), 100 = as soon as it starts losing air."
+        );
+        // Vanilla's full air bar is 300 for every entity. Capped at 299 because entities that breathe underwater
+        // (squid, Water Breathing) sit at a full 300 while submerged; only entities actually losing air go lower.
+        drowningBubblesMaxAir = Math.min(Math.round(drowningBubblesAirPercent * 3.0F), 299);
+        drowningSounds = config.getBoolean(
+                "DrowningSounds",
+                Configuration.CATEGORY_GENERAL,
+                true,
+                "If true, drowning players, pets, and monsters make gurgling bubble sounds. Client-side only. "
+                        + "Requires a restart to enable or disable."
+        );
+        drowningVision = config.getBoolean(
+                "DrowningVision",
+                Configuration.CATEGORY_GENERAL,
+                true,
+                "If true, darkness closes in from the screen edges as you run out of air underwater and fades "
+                        + "back out once you can breathe. The HUD stays visible. Client-side only. Requires a restart "
+                        + "to enable or disable."
+        );
+        drowningVisionAirPercent = config.getInt(
+                "DrowningVisionAirPercent",
+                Configuration.CATEGORY_GENERAL,
+                33,
+                0,
+                100,
+                "The darkness starts closing in once you have less than this percent of your air left. "
+                        + "0 = only once the air bar is empty, 100 = as soon as you start losing air."
+        );
+        // Vanilla's full air bar is 300; the overlay compares air < start, so 100% still excludes a full bar.
+        drowningVisionStartAir = Math.max(1, Math.round(drowningVisionAirPercent * 3.0F));
+        drowningVisionFadeTicks = Math.max(1, Math.round(20.0F * config.getFloat(
+                "DrowningVisionFadeSeconds",
+                Configuration.CATEGORY_GENERAL,
+                8.0F,
+                0.5F,
+                60.0F,
+                "Seconds after the darkness starts (see DrowningVisionAirPercent) for it to close in from the "
+                        + "screen edges to its maximum. At the default 33% you have about 5 seconds of air left, "
+                        + "then a full-health player drowns in about 10 more."
+        )));
+        drowningVisionMaxDarkness = config.getFloat(
+                "DrowningVisionMaxDarkness",
+                Configuration.CATEGORY_GENERAL,
+                0.9F,
+                0.0F,
+                1.0F,
+                "How dark your vision gets once the darkness has fully closed in. 0 = no darkening, "
+                        + "1 = completely black."
         );
         alwaysEatWhenFull = config.getBoolean(
                 "AlwaysEatWhenFull",
@@ -3291,7 +3830,7 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
         terraArtsChestNaturalTintColorWeights = getTerraArtsChestWeights(
                 "ChestNaturalTintColorWeights",
                 "Relative colour weights within ChestNaturalTintChancePercent, in rune order: white, orange, magenta, light blue, yellow, lime, pink, gray, light gray, cyan, purple, blue, brown, green, red, black. "
-                        + "Use 16 non-negative values; 0 excludes a colour. Values need not add to 100. Blank runes are excluded. Invalid or all-zero lists reset to equal weights.",
+                        + "Use 16 non-negative values; 0 excludes a colour. Values need not add to 100. Null runes are excluded. Invalid or all-zero lists reset to equal weights.",
                 new double[]{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1}
         );
         terraArtsChestLockCompatibility = getTerraArtsChestLockCompatibility();
@@ -3386,6 +3925,14 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 "HermesSpeedMultiplier", TERRA_ARTS_ACCESSORIES_CATEGORY, 0.5F, 0.0F, 4.0F,
                 "Movement-speed multiplier granted by charged Hermes/Fluffy Boots."
         );
+        terraArtsShieldsBlockExplosionKnockback = config.getBoolean(
+                "ShieldsBlockExplosionKnockback", TERRA_ARTS_ACCESSORIES_CATEGORY, true,
+                "If true, Cobalt/Obsidian/Ankh Shields also cancel explosion knockback, which vanilla applies regardless of knockback resistance. Requires restart."
+        );
+        terraArtsLavaProtectionHud = config.getBoolean(
+                "LavaProtectionHud", TERRA_ARTS_ACCESSORIES_CATEGORY, true,
+                "Show remaining Lava Charm/Lava Waders protection in the experience-bar slot while it is below full."
+        );
         terraArtsRocketParticles = config.getBoolean(
                 "RocketParticles", TERRA_ARTS_ACCESSORIES_CATEGORY, true,
                 "Render one lightweight rocket/fluffy-boots particle every other flight tick."
@@ -3404,9 +3951,9 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
         );
         terraArtsAnkhManaDrainPerTick = config.getFloat(
                 "AnkhManaDrainPerTick", TERRA_ARTS_ACCESSORIES_CATEGORY, 0.05F, 0.0F, 20.0F,
-                "LegendGear mana fatigue drained per server tick while the Ankh Charm blocks a negative potion. "
+                "LegendGear mana fatigue drained per server tick while the Ankh Charm or Ankh Shield blocks a negative potion. "
                         + "0.05 drains a full 20-point mana pool in 400 ticks (20 seconds); passive LegendGear recharge is paused while this fee is active. "
-                        + "Ankh Shield never drains mana."
+                        + "Creative players are not charged. An empty pool disables both Ankhs until it fully recharges."
         );
         enableEarthworksModule = config.getBoolean(
                 "EnableModule", EARTHWORKS_CATEGORY, true,
@@ -3826,10 +4373,6 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 "PaladinSetAbilityDurationSeconds", RPG_INVENTORY_CATEGORY, 7, 0, 3600,
                 "Cooldown duration after activating the Paladin set ability. 0 disables the cooldown."
         );
-        rpgInventoryBeastmasterAbilityDurationSeconds = config.getInt(
-                "BeastmasterSetAbilityDurationSeconds", RPG_INVENTORY_CATEGORY, 0, 0, 3600,
-                "Cooldown duration after activating the Beastmaster set ability. 0 disables the cooldown."
-        );
         rpgInventoryRogueAbilityDurationSeconds = config.getInt(
                 "RogueSetAbilityDurationSeconds", RPG_INVENTORY_CATEGORY, 5, 0, 3600,
                 "Cooldown duration after activating the Rogue set ability. 0 disables the cooldown."
@@ -3881,6 +4424,11 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 true,
                 "Enables RiftFlux's native Wolf Armor and Storage module. Requires restart."
         );
+        wolfArmourStorageArmorDurability = config.getInt(
+                "ArmourDurability", WOLF_ARMOUR_STORAGE_CATEGORY, 720, 1, 1000000,
+                "Durability of all wolf armour. Armour fully absorbs eligible hits, including the hit that breaks it. "
+                        + "Drowning, suffocation, starvation, magic, wither, thorns and void damage bypass it. Requires restart."
+        );
         wolfArmourStoragePouchSlotItems = config.getStringList(
                 "PouchSlotItems",
                 WOLF_ARMOUR_STORAGE_CATEGORY,
@@ -3904,7 +4452,7 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 "DisplayArmorInGui",
                 WOLF_ARMOUR_STORAGE_CATEGORY,
                 true,
-                "Display wolf armor value in the wolf inventory GUI."
+                "Display remaining wolf armour durability in the wolf inventory GUI."
         );
         wolfArmourStorageDisplayHealth = config.getBoolean(
                 "DisplayHealthInGui",
@@ -4037,6 +4585,12 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
         );
 
         hasSound = config.getBoolean("SoundEffect","general",true,"Toggles progression's sound effects");
+        disableChickenClucking = config.getBoolean(
+                "DisableChickenClucking",
+                "general",
+                true,
+                "If true, chickens no longer make ambient clucking sounds. Hurt, death, step, and egg-laying sounds remain unchanged. Requires restart."
+        );
 
         playerOnlyHurtSound = config.getBoolean("PlayerOnlyHurtSound","general",true,"Uses RiftFlux's custom hurt sound, this uses the original OOF hurt sound but was made so that modded mobs and player hurt sound are separated.");
         playerOnlyHurtSoundOofChance = config.getFloat(
@@ -4139,12 +4693,7 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 "If true, BuildCraft Compat's NEI recipe handlers skip recipes with an ore dictionary input that has no items, instead of crashing NEI usage lookups. Requires restart."
         );
 
-        disableDragonAPIUpdateChecks = config.getBoolean(
-                "DisableDragonAPIUpdateChecks",
-                "dragonapi",
-                true,
-                "If true, prevents DragonAPI from checking online mod versions and showing its related update or version verification notifications. Requires restart."
-        );
+
 
         playDragonAPIStartupJingle = config.getBoolean(
                 "PlayDragonAPIStartupJingle",
@@ -4158,6 +4707,109 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 "general",
                 true,
                 "If true, restores vanilla entities pushing the player while leaving broader entity-collision optimizations enabled for other entities. Requires restart."
+        );
+        optimizedEntityCollisions = config.getBoolean(
+                "OptimizedEntityCollisions",
+                "general",
+                true,
+                "If true, entity pushing and movement collision use one optimized pass: nearby-entity searches only return entities that can push or block, "
+                        + "and mobs that have not moved and touch nothing skip their pushing search. RestoreEntityPushingPlayer is folded into the same pass. "
+                        + "The only gameplay difference is that the first tick of contact with a standing mob applies one push instead of two. "
+                        + "Set false for the vanilla collision code. Requires restart."
+        );
+        clientPushingLocalPlayerOnly = config.getBoolean(
+                "ClientPushingLocalPlayerOnly",
+                "general",
+                true,
+                "Client-side, needs OptimizedEntityCollisions: only your own player runs the pushing pass on your client. "
+                        + "The server already decides where mobs are, so client-side pushes on them were overwritten and only cost CPU (and caused slight jitter in crowds). "
+                        + "Mobs still push each other and you normally. Requires restart."
+        );
+        restingEntities = config.getBoolean(
+                "RestingEntities",
+                "general",
+                true,
+                "If true, a mob that has stopped on the ground skips its movement physics and water/lava scans until something changes: "
+                        + "it is pushed, hit, knocked back, teleported, jumps, starts walking, changes size, mounts or is mounted, or any block near it changes. "
+                        + "Mobs touching blocks that react to contact (portals, webs, cacti, pressure plates, modded blocks), on ladders, in water or lava never rest. "
+                        + "Players never rest. If a mob misbehaves, add it to RestingEntitiesExcluded or set this to false. Requires restart."
+        );
+        restingEntitiesExcluded = config.getStringList(
+                "RestingEntitiesExcluded",
+                "general",
+                new String[0],
+                "Entity IDs (as used by /summon, e.g. Zombie or modid.EntityName) that never rest, including their subclasses. Unknown IDs are logged and ignored. Requires restart."
+        );
+        restingEntitiesRetryTicks = config.getInt(
+                "RestingEntitiesRetryTicks",
+                "general",
+                40,
+                1,
+                1200,
+                "Ticks a stopped mob waits before checking again whether it can rest, after it could not (standing in a web, on a ladder, next to a portal, etc.). "
+                        + "Higher values cost less; the mob simply runs normal physics until then."
+        );
+        restingEntitiesQuietTracking = config.getBoolean(
+                "RestingEntitiesQuietTracking",
+                "general",
+                true,
+                "Server-side, needs RestingEntities: vanilla resends every entity's position to every watching player every 3 seconds even when it has not moved. "
+                        + "Resting mobs skip that resend while their sent position is still exact. Rotation, head, velocity and the 20-second full position resync still go out. Requires restart."
+        );
+        restingCarts = config.getBoolean(
+                "RestingCarts",
+                "general",
+                true,
+                "Server-side: an empty minecart that has stopped skips its rail physics and nearby-cart search until it is pushed, hit, mounted, moved, "
+                        + "or a block near it changes (rail powered, rail removed). Detector rails, activator rails, portals, chunk loading and other mods' cart events keep working. "
+                        + "Also: every cart's per-tick collision search now only returns other carts (the only entities it acts on), with this option on or off. "
+                        + "RestingEntitiesExcluded and RestingEntitiesRetryTicks apply to carts too. Requires restart."
+        );
+        mobLootPickupInterval = config.getInt(
+                "MobLootPickupInterval",
+                "general",
+                20,
+                1,
+                200,
+                "Server-side: ticks between a loot-picking mob's searches for nearby items (vanilla searches every tick). "
+                        + "A mob next to a dropped item picks it up at most this many ticks later. 1 = vanilla (the optimization is then not loaded). Requires restart."
+        );
+        optimizedEntitySounds = config.getBoolean(
+                "OptimizedEntitySounds",
+                "general",
+                true,
+                "Server-side: entity sounds (idle, hurt, death, steps) are sent only to players already tracking the entity instead of checking "
+                        + "every online player, and sounds from entities nobody tracks are not sent at all. Sounds louder than the entity's tracking range "
+                        + "and players' own sounds use the vanilla path. Requires restart."
+        );
+        cacheMobGriefingRule = config.getBoolean(
+                "CacheMobGriefingRule",
+                "general",
+                true,
+                "Remembers the mobGriefing game rule instead of looking it up by name and parsing its text on every check "
+                        + "(loot pickup, creepers, endermen, withers, zombies breaking doors and many modded mobs). "
+                        + "Refreshed whenever any game rule is set, so /gamerule changes apply immediately. Requires restart."
+        );
+        skipUnwatchedEntityPackets = config.getBoolean(
+                "SkipUnwatchedEntityPackets",
+                "general",
+                true,
+                "Server-side: entities that no player is watching (chunk-loaded areas, spawn chunks) still had movement packets built every update and then thrown away. "
+                        + "Those packets are no longer built; tracking state is still kept up to date. Requires restart."
+        );
+        optimizedPlayerQueries = config.getBoolean(
+                "OptimizedPlayerQueries",
+                "general",
+                true,
+                "If true, every \"players in this area\" search (mob look/avoid AI, spawners, many mods) reads the world's player list instead of scanning every entity in the nearby chunks. "
+                        + "Same results, including ServerUtilities vanish, Et Futurum spectators and Ars Magica ethereal players. Requires restart."
+        );
+        optimizedTrackerChunkWatch = config.getBoolean(
+                "OptimizedTrackerChunkWatch",
+                "general",
+                true,
+                "Server-side: when a chunk is sent to a player, only the entities in that chunk are checked for tracking, instead of every tracked entity in the dimension. "
+                        + "Same result as vanilla; large saving on servers with many entities and moving players. Requires restart."
         );
 
         playerStomping = config.getBoolean(
@@ -4245,11 +4897,93 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 "If true, walks DragonAPI's particle lists by index instead of using fail-fast iterators or allocating per-frame snapshots. This avoids ConcurrentModificationException if a particle list changes during rendering and shows new particles on the next frame. Also reuses per-pass camera and render-distance values. Requires restart."
         );
 
+        optimizeDragonAPICustomParticleInstancing = config.getBoolean(
+                "OptimizeDragonAPICustomParticleInstancing", "dragonapi", true,
+                "Use Angelica's particle instancer for DragonAPI custom-engine groups whose particles have supported direct descriptors. "
+                        + "Retains each group's texture, fog, lighting, blend, depth and frustum rules. Groups containing unsupported custom geometry use their original renderer. "
+                        + "Requires compatible Angelica and restart; vanilla/Beddium retain their ordinary rendering."
+        );
+        fixDragonAPIAngelicaTileBatching = config.getBoolean(
+                "FixAngelicaTileBatching", "dragonapi", false,
+                "Observe TESR model-batch eligibility around DragonAPI's replacement tile-render event call, which bypasses Angelica's ordinary dispatcher hook. "
+                        + "Preserves event cancellation and callbacks; never forces an incompatible renderer SAFE. "
+                        + "Opt-in: the tested scene showed no presentation-throughput benefit despite lower nest CPU cost. Requires compatible Angelica and restart."
+        );
+        fixChromaticraftPylonDepthOcclusion = config.getBoolean(
+                "FixPylonDepthOcclusion", "chromaticraft", true,
+                "Omit the six fully transparent terrain faces of crystal pylons (metadata 0), which can still write depth and cut a cube-shaped hole in their TESR glow. "
+                        + "Keeps the original glow, particles, light, interaction and other pylon-block metadata. "
+                        + "Disable if a resource pack deliberately gives the shared transparent icon visible artwork. Requires restart."
+        );
+        fixChromaticraftBallLightningBatchFlush = config.getBoolean(
+                "FixBallLightningBatchFlush", "chromaticraft", true,
+                "Draw unfogged ball lightning after Angelica flushes entity models, before tile rendering. "
+                        + "Preserves the original glow and fog behavior without flushing the model batch per lightning. "
+                        + "GUI and shader-pack rendering retain their original path. Requires compatible Angelica and restart."
+        );
+        optimizeAetherJumpStateAccess = config.getBoolean(
+                "OptimizeJumpStateAccess", "aether", true,
+                "Read Aether Legacy's player jump state through a vanilla field accessor instead of repeating reflective field-name lookup every player update. "
+                        + "Preserves the same isJumping field and tick timing. Requires restart."
+        );
+        optimizeChocolateQuestStamina = config.getBoolean(
+                "OptimizeStamina", "chocolatequest", true,
+                "Recover CQ stamina on demand instead of touching player info and armor every player tick. "
+                        + "Idle HUDs skip stamina lookups until CQ consumes stamina. No inventory scans; original costs and 0.075-per-tick recovery remain. "
+                        + "Recovery uses the armor limit at the next read; equipment changes while unused are not replayed historically. Requires restart."
+        );
+        fixChocolateQuestPlayerInfoResetRace = config.getBoolean(
+                "FixPlayerInfoResetRace", "chocolatequest", true,
+                "Serialize Chocolate Quest player-info lookup/creation with its static world-unload reset. "
+                        + "Prevents an integrated-server dimension unload from replacing data during a client stamina lookup. Requires restart."
+        );
+        deferParticlesUntilAfterClouds = config.getBoolean(
+                "DeferParticlesUntilAfterClouds", "rendering", false,
+                "Draw ordinary and lit particles after the final clouds/mist boundary. False keeps their original render positions and avoids the deferred state scope; "
+                        + "clouds/mist may cover foreground particles. Does not disable particles, cloud rendering, weather ordering or the separate falling-star boundary. "
+                        + "The full particle-render cost is not deferral overhead."
+        );
+
         optimizeChromatiCraftRenderEventFastPaths = config.getBoolean(
                 "OptimizeChromatiCraftRenderEventFastPaths",
                 "chromaticraft",
                 true,
                 "If true, adds common-path short-circuits to ChromatiCraft's DragonAPI block, entity, and tile render listeners. This keeps the DragonAPI callbacks intact for ChromatiCraft while skipping most work when none of ChromatiCraft's special render features are active. Requires restart."
+        );
+
+        optimizeChromatiCraftAbilityReads = config.getBoolean(
+                "OptimizeChromatiCraftAbilityReads",
+                "chromaticraft",
+                true,
+                "If true, ability enabled/presence queries return false for absent ability data without creating empty entity or child NBT compounds. Existing ability data is read live; no ability state is cached. Requires restart."
+        );
+
+        optimizeChromatiCraftHudElementDispatch = config.getBoolean(
+                "OptimizeChromatiCraftHudElementDispatch",
+                "chromaticraft",
+                true,
+                "If true, ChromatiCraft's HUD overlay handler skips overlay elements it never draws on (everything except helmet, crosshairs and health) instead of pushing and popping all GL attributes for each of them. Requires restart."
+        );
+
+        chromatiCraftHudOverlaysAtCacheRate = config.getBoolean(
+                "ChromatiCraftHudOverlaysAtCacheRate",
+                "chromaticraft",
+                true,
+                "If true and Angelica's HUD caching is active, ChromatiCraft's HUD overlays (element pie, ability status, tile and progress overlays, flare messages) are drawn into Angelica's HUD cache and update at the HUD cache rate instead of every frame. Has no effect without Angelica or with HUD caching off. Requires restart."
+        );
+
+        optimizeLambdaLibAuxGuiDispatch = config.getBoolean(
+                "OptimizeLambdaLibAuxGuiDispatch",
+                "lambdalib",
+                true,
+                "If true, LambdaLib's HUD panel handler (AcademyCraft) only runs for the experience-bar overlay element it draws on, instead of rewriting GL state for every HUD overlay event. Requires restart."
+        );
+
+        optimizeSignPictureChatRebuild = config.getBoolean(
+                "OptimizeSignPictureChatRebuild",
+                "signpicture",
+                true,
+                "If true, rebuilds SignPicture's chat lists with append-and-reverse instead of repeated ArrayList front insertion. Preserves grouping, image availability checks and line order without caching mutable chat state. Requires restart."
         );
 
         optimizeChromatiCraftWorldShaderDispatch = config.getBoolean(
@@ -4374,6 +5108,12 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 "If true, completely disables ThermalDynamics facades/covers (creative tab, discovery scan, recipe, listings, and new placement) without modifying existing world data."
         );
 
+        thaumcraftSkinPortThaumometerCompat = config.getBoolean(
+                "SkinPortThaumometerCompat", "thaumcraft", true,
+                "Render the thaumometer with SkinPort's correct left and right hands and sleeve layers. Requires restart.");
+        thaumcraftAlternateThaumometerHoldingPose = config.getBoolean(
+                "Alternate Thaumometer holding pose", "thaumcraft", false,
+                "Use the alternate holding pose with the corrected left hand and original right-hand orientation. False corrects both hands. Requires SkinPortThaumometerCompat.");
         thaumcraftOnlyWarpResearchRequiresMinigame = config.getBoolean(
                 "OnlyWarpResearchRequiresMinigame",
                 "thaumcraft",
@@ -4410,13 +5150,13 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 "EerieBiomeHeavyDarkFog",
                 "thaumcraft",
                 true,
-                "If true, entering Thaumcraft's Eerie biome slowly darkens the sky to grey and fades in heavy, close dark fog."
+                "If true, entering Thaumcraft's Eerie biome slowly darkens the sky to grey and fades in heavy, close dark fog. Requires restart."
         );
         thaumcraftTaintedLandHeavyDarkFog = config.getBoolean(
                 "TaintedLandHeavyDarkFog",
                 "thaumcraft",
                 true,
-                "If true, entering Thaumcraft's Tainted Land slowly darkens the sky and fades in very thick, close dark fog."
+                "If true, entering Thaumcraft's Tainted Land slowly darkens the sky and fades in very thick, close dark fog. Requires restart."
         );
         thaumcraftEerieBiomeFogThicknessPercent = config.getFloat(
                 "EerieBiomeFogThicknessPercent",
@@ -4482,10 +5222,11 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 "Launch entities standing on top when a chest opens.");
 
         chestLaunchHorizontal = (float) config.get("chest launching", "ChestLaunchHorizontal", 5,
-                "Horizontal push strength when a chest opens. (no bounds)").getDouble(5);
+                "Horizontal push when a chest opens, as a player's starting speed in blocks per tick. Items get a matching push so players, mobs and items land the same distance away. Capped at 3.9, the most the velocity packet can send to players.").getDouble(5);
 
         chestLaunchUpward = (float) config.get("chest launching", "ChestLaunchUpward", 1,
-                "Upward boost when a chest opens. (no bounds)").getDouble(1);
+                "Upward boost when a chest opens, as a player's starting speed in blocks per tick. Capped at 3.9.").getDouble(1);
+        com.voidsrift.riftflux.server.ChestLaunchProfile.configure(chestLaunchHorizontal, chestLaunchUpward);
 
         enableFullExplosionDrops = config.getBoolean(
                 "EnableFullExplosionDrops", "general", true,
@@ -4819,10 +5560,6 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 "If true, items currently held in your hand (selected hotbar slot) immediately lose the pickup star."
         );
 
-        itemPickupStarClearOnLeaveInventory = config.getBoolean(
-                "ItemPickupStarClearOnLeaveInventory", "general", true,
-                "If true, pickup stars are removed as soon as items leave your inventory (moved to other containers or dropped)."
-        );
 
         itemPickupStarClearOnInventoryClose = config.getBoolean(
                 "ItemPickupStarClearOnInventoryClose", "general", false,
@@ -4900,6 +5637,13 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 "If true, hides the underwater distortion overlay while submerged."
         );
 
+        fixLateStartingSoundsCutOff = config.getBoolean(
+                "FixLateStartingSoundsCutOff",
+                "client",
+                true,
+                "If true, a sound that the sound engine is slow to start (world load, many sounds at once) is no longer removed after one second, which cut it off a moment after it began. Requires restart."
+        );
+
         fixUnderwaterMobDarkening = config.getBoolean(
                 "FixUnderwaterMobDarkening",
                 "client",
@@ -4923,7 +5667,7 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 "EnableAngelicaFullscreenQuadVbo",
                 POST_PROCESSING_CATEGORY,
                 true,
-                "If true and Angelica is loaded, post-processing fullscreen quads use Angelica's tracked VBO/client-array path. If the backend is unavailable, RiftFlux falls back to the compatible immediate-mode path."
+                "If true and Angelica is loaded, post-processing uses a tracked fullscreen triangle on GL 3.3 or newer, or the tracked VBO/client-array path on older GL. Otherwise it uses the compatible immediate-mode path. All paths preserve the configured bloom filter and rendering resolution."
         );
         postProcessConfigHotSwap = config.getBoolean(
                 "EnablePostProcessingConfigHotSwap",
@@ -5091,6 +5835,12 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 1.0F,
                 "Brightness threshold where bloom starts. Lower values bloom more of the scene; higher values restrict bloom to brighter pixels."
         );
+        enablePostProcessMasks = config.getBoolean(
+                "EnablePostProcessMasks",
+                POST_PROCESSING_CATEGORY,
+                true,
+                "Master switch for spatial post-processing masks. False disables celestial sky/fog coverage masks, the celestial fog distance gradient overlay, entity bloom exclusion, cloud star depth masking, mist bloom masking, and the near-surface bloom boost, regardless of their individual settings. Unmasked celestial bloom renders immediately after the sky, before terrain, even if PostProcessCelestialBloomAfterAtmosphere is true, so terrain cannot become its emission source. Colour grading and brightness-based bloom extraction/filtering remain enabled; to remove bloom blur as well, set PostProcessBloomStrengthPercent to 0. Applies both inside and outside photo mode."
+        );
         postProcessMistBloomHaloFix = config.getBoolean(
                 "PostProcessMistBloomHaloFix",
                 POST_PROCESSING_CATEGORY,
@@ -5100,7 +5850,7 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
         disableEntityBloom = config.getBoolean(
                 "DisableEntityBloom",
                 POST_PROCESSING_CATEGORY,
-                true,
+                false,
                 "If true, excludes visible depth-writing entity surfaces (including mobs, players, and dropped items) from normal world bloom in all weather. Terrain, sky bloom, colour grading, and dedicated depthless glow sprites such as LegendGear stars remain unchanged. If false, entity surfaces can produce bloom normally."
         );
         postProcessBloomRadiusPixels = config.getFloat(
@@ -5119,6 +5869,76 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 100.0F,
                 "Internal bloom buffer resolution, in percent of screen resolution. 100 preserves current bloom rendering; lower values reduce bloom GPU cost and soften/reduce detail. Requires EnablePostProcessingConfigHotSwap for live changes."
         );
+        logPostProcessGpuTimings = config.getBoolean("LogPostProcessGpuTimings", POST_PROCESSING_CATEGORY, false,
+                "Diagnostic only: asynchronously samples one in seventeen post-processing draws and color/depth snapshots and logs GPU times every two seconds. The odd interval samples both entity passes while reducing diagnostic overhead. Never reads results from a pending query. Disabled by default; enable temporarily for a performance capture. Measures individual GPU operations, not CPU work or total frame time. Requires GPU timestamp query support.");
+        enablePostProcessWorldBloomPreblur = config.getBoolean(
+                "EnablePostProcessWorldBloomPreblur", POST_PROCESSING_CATEGORY, false,
+                "Opt-in world-bloom optimization. Extracts and applies the existing blur kernel in a half-resolution buffer, then composites once per output pixel. Keeps the configured screen-space radius, thresholds, strength, mask calculations and transfer curve; sky/star bloom keeps its existing resolution and route. Very small world highlights may differ. Existing lower BloomResolutionPercent values still apply. Requires an in-game comparison; false keeps the original full-output-resolution blur route."
+        );
+        postProcessWorldBloomPreblurResolutionPercent = config.getFloat(
+                "PostProcessWorldBloomPreblurResolutionPercent", POST_PROCESSING_CATEGORY, 50.0F, 25.0F, 100.0F,
+                "World-only preblur buffer size as a percentage of each screen dimension. Used only with EnablePostProcessWorldBloomPreblur. "
+                        + "Preserves the configured screen-pixel bloom radius. Lower values reduce GPU work and fine emission detail; celestial bloom keeps its own resolution."
+        );
+        postProcessWorldBloomPreblurResolutionScale = postProcessWorldBloomPreblurResolutionPercent * 0.01F;
+        postProcessWorldBloomFilterResolutionPercent = config.getFloat(
+                "PostProcessWorldBloomFilterResolutionPercent", POST_PROCESSING_CATEGORY, 50.0F, 25.0F, 100.0F,
+                "World bloom blur resolution, as a percentage of each screen dimension. Below 100, extraction, masks, radius, thresholds and strength stay at full resolution, "
+                        + "but the thirteen-tap blur runs in a smaller buffer that is sampled once per screen pixel. The default 50 is visually indistinguishable from 100 in side-by-side captures "
+                        + "(halos are fractionally softer) and removes most of the blur's GPU cost. 100 restores the reference route that blurs every screen pixel. Lower than 50 gives no further measured gain. "
+                        + "Ignored when EnablePostProcessWorldBloomPreblur is enabled.");
+        postProcessCelestialBloomFilterResolutionPercent = config.getFloat(
+                "PostProcessCelestialBloomFilterResolutionPercent", POST_PROCESSING_CATEGORY, 50.0F, 25.0F, 100.0F,
+                "Sky and star bloom blur resolution, as a percentage of each screen dimension. Below 100, extraction and the atmosphere receiver stay at full resolution, "
+                        + "but the thirteen-tap blur runs in a smaller buffer that is sampled once per screen pixel. The default 50 is visually indistinguishable from 100 in side-by-side captures "
+                        + "(star halos are fractionally softer) and removes most of the blur's GPU cost. 100 restores the reference route. "
+                        + "Ignored when EnablePostProcessCelestialBloomPreblur is enabled.");
+
+        enablePostProcessCelestialBloomPreblur = config.getBoolean(
+                "EnablePostProcessCelestialBloomPreblur", POST_PROCESSING_CATEGORY, false,
+                "Opt-in low-cost sky bloom. Extracts and filters celestial bloom at half resolution (or the lower BloomResolutionPercent), then samples the filtered result once per output pixel. Retains the configured screen-space radius, strength and full-resolution atmosphere receiver mask. Small star halos and fog boundaries can differ; compare in-game before choosing. False retains the existing sky filter. Supports live updates when EnablePostProcessingConfigHotSwap is enabled."
+        );
+        enablePostProcessCompactPipeline = config.getBoolean(
+                "EnablePostProcessCompactPipeline", POST_PROCESSING_CATEGORY, false,
+                "Opt-in minimum-cost renderer: one quarter-resolution global bloom extraction/filter and one combined bloom/colour-grade presentation. Honors PostProcessBloomFiveTapFilter; false keeps the reference thirteen-tap kernel. Omits entity exclusion, depth/proximity masks, separate celestial bloom and cloud-star reconstruction. Preserves colour grading after bloom; small highlights and celestial/fog appearance can differ. When held-item bloom is disabled, presents before the hand so it retains normal renderer shading without world halos showing through. False restores the reference pipeline. Other feature settings are retained, not overwritten. Stereo and unsupported shader/framebuffer capabilities use the reference renderer. Requires an in-game comparison."
+        );
+        postProcessCompactDiagnosticStage = config.getInt(
+                "PostProcessCompactDiagnosticStage", POST_PROCESSING_CATEGORY, 0, 0, 4,
+                "Diagnostic only; requires the compact pipeline and an otherwise active post-processing effect. 0 renders normally; 1 copies without grading or bloom; 2 adds grading only; 3 adds bloom only. 4 arms one automatic benchmark per launch: off, copy, grade, bloom, normal, off, each with 5 seconds warmup and 30 seconds measurement. Waits for ten stable seconds before starting. Focus, GUI, camera or window changes discard the attempt, restore settings and automatically wait to restart. World unload/disconnect ends the run. Logs whole-frame FPS and frame-time percentiles, then restores the original in-memory settings. Does not freeze time or weather; baseline drift must be checked. Does not save config. Other effect settings are retained. Stage 4 requires a restart; stages 0-3 follow EnablePostProcessingConfigHotSwap."
+        );
+        enablePostProcessDirectSceneBorrowing = config.getBoolean("EnablePostProcessDirectSceneBorrowing", POST_PROCESSING_CATEGORY, false,
+                "Opt-in compact direct-presentation optimization: renders the scene in Minecraft's existing matching main target instead of a separate RiftFlux world target. Requires EnablePostProcessDirectPresentation and retains Angelica's presentation state transitions. False keeps the RiftFlux scene target. Compare appearance and performance on your renderer before enabling.");
+        enablePostProcessFastGamma = config.getBoolean("EnablePostProcessFastGamma", POST_PROCESSING_CATEGORY, false,
+                "Opt-in compact composition optimization: uses a bounded gamma approximation near neutral gamma (0.45-0.55), with exact powers outside that range or at strongly amplified grading settings. Refreshes bloom every frame, including camera movement. Small output rounding differences are possible. False retains exact gamma powers.");
+        enablePostProcessConstantGrading = config.getBoolean("EnablePostProcessConstantGrading", POST_PROCESSING_CATEGORY, false,
+                "Opt-in compact composition optimization: compiles immutable colour-grading inputs into each linked shader. Retains the grading operations, bloom shape, resolution and per-frame refresh. Replaces only the affected program when dimension, configuration or photo-mode settings change; does no per-frame source generation. Driver constant folding can change rare rounded output channels. False retains uniform inputs. Does not change the reference non-compact pipeline.");
+        enablePostProcessLinearGrading = config.getBoolean("EnablePostProcessLinearGrading", POST_PROCESSING_CATEGORY, true,
+                "Precomputes the linear colour transforms and shadow-mask constants when vibrancy is inactive. Retains the configured gamma, brightness, contrast, exposure, saturation, luminosity, RGB multipliers and shadow protection; only floating-point reassociation can change rare rounded output channels. Active vibrancy uses the existing grading path. False retains the sequential shader transforms. Does not change bloom resolution, filter, strength or refresh rate.");
+        enablePostProcessOptimizedTransfers = config.getBoolean("EnablePostProcessOptimizedTransfers", POST_PROCESSING_CATEGORY, true,
+                "Optimizes compact composition on every frame: folds bloom strength into the existing colour conversion and precomputes more shadow-mask arithmetic. With EnablePostProcessFastGamma, eligible grading settings use a cubic whose amplified error bound is below one 8-bit RGB level; other settings retain the previous gamma path. Retains bloom shape, strength, resolution, filter and refresh rate. False retains the previous transfer calculations.");
+        enablePostProcessDirectPresentation = config.getBoolean("EnablePostProcessDirectPresentation", POST_PROCESSING_CATEGORY, false,
+                "Opt-in Angelica compact-renderer optimization: presents the combined effects directly to the window before the hand/HUD, and skips only the later redundant presentation draw while retaining Angelica's state handling. Retains the RiftFlux world scene target unless EnablePostProcessDirectSceneBorrowing is enabled. Keeps normal screenshot capture on the visible window. Requires Angelica, a matching full-size main framebuffer, non-stereo rendering and no vanilla/Iris shader group; otherwise uses the existing renderer. Requires restart and in-game validation; false retains the existing presentation route.");
+        enableRenderResolution = config.getBoolean("EnableRenderResolution", RENDER_RESOLUTION_CATEGORY, false,
+                "Render the world (terrain, entities, held item and every post-processing effect) at a lower internal resolution, "
+                        + "then upscale it to the window (see RenderResolutionScaling). The window size, HUD and menus stay at "
+                        + "full resolution. Raises FPS and gives a retro look. Not applied while a shader pack is active or when the "
+                        + "window is already no larger than the render resolution. false = render at the window size. Requires restart.");
+        renderResolutionWidth = config.getInt("RenderResolutionWidth", RENDER_RESOLUTION_CATEGORY, 1280, 16, 16384,
+                "Maximum internal render width in pixels. The window's aspect ratio is kept: the world is scaled down until it "
+                        + "fits within RenderResolutionWidth x RenderResolutionHeight.");
+        renderResolutionHeight = config.getInt("RenderResolutionHeight", RENDER_RESOLUTION_CATEGORY, 720, 16, 16384,
+                "Maximum internal render height in pixels. See RenderResolutionWidth.");
+        String scaling = config.getString("RenderResolutionScaling", RENDER_RESOLUTION_CATEGORY, "integer",
+                "How the reduced world image is scaled to the window. integer = whole-number pixel scale (2x, 3x, ...) "
+                        + "closest to RenderResolutionWidth x RenderResolutionHeight, so every pixel is the same size and "
+                        + "nothing shimmers; the actual resolution can differ from the configured one (a 1920x1080 window "
+                        + "renders at 960x540, 2560x1440 at 1280x720). nearest = exactly the configured size with sharp "
+                        + "pixels; at non-whole scales pixels have uneven sizes and shimmer while moving. linear = exactly "
+                        + "the configured size, smoothly filtered (soft, no shimmer).",
+                new String[] {"integer", "nearest", "linear"}).trim();
+        renderResolutionScaling = "linear".equalsIgnoreCase(scaling) ? 2 : "nearest".equalsIgnoreCase(scaling) ? 1 : 0;
+        postProcessBenchmarkWorld = config.getString("PostProcessBenchmarkWorld", POST_PROCESSING_CATEGORY, "",
+                "Diagnostic only, stage 4: exact existing singleplayer save-folder name to open automatically from the main menu. Empty waits for manual world selection. Never creates a world. Used once per launch; no effect during normal rendering.").trim();
         enablePostProcessWorldBloomCache = config.getBoolean(
                 "EnablePostProcessWorldBloomCache",
                 POST_PROCESSING_CATEGORY,
@@ -5143,6 +5963,22 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 true,
                 "If true, uses the captured sky color and radial fog-aware mask for deferred celestial bloom. At geometry depth, celestial bloom uses only sky background color, even when this mask is off."
         );
+        enablePostProcessAngelicaSkyCapture = config.getBoolean(
+                "EnablePostProcessAngelicaSkyCapture", POST_PROCESSING_CATEGORY, false,
+                "WIP: captures the celestial sky in a second colour attachment while Angelica draws it, avoiding the later sky image copy. Retains bloom, mask, resolution and grading. Requires a compatible Angelica fixed-function renderer; custom provider skies, shader packs, photo mode and unsupported paths use ordinary capture. Multi-layer resource-pack skies (MCPatcher) write every layer twice and measured slower than the ordinary copy. Disabled by default; restart required."
+        );
+        postProcessExperimentalPerformanceMode = config.getInt(
+                "PostProcessExperimentalPerformanceMode", POST_PROCESSING_CATEGORY, 0, 0, 2,
+                "WIP performance test mode. 0 retains your configured renderer. 1 tests full-resolution world/atmosphere pass fusion on supported Angelica paths, allowing small RGB rounding differences. 2 tests quarter-resolution five-tap bloom and bounded fast gamma while retaining the atmosphere mask; entities may bloom instead of requiring exclusion depth captures. Mode 2 changes fine glow detail and takes precedence over the compact pipeline. Unsupported fusion paths use the ordinary renderer. Photo mode always uses your normal settings. Does not rewrite individual settings; 0 restores them."
+        );
+        enablePostProcessSharedDrawScope = config.getBoolean(
+                "EnablePostProcessSharedDrawScope", POST_PROCESSING_CATEGORY, true,
+                "Shares graphics attribute setup across consecutive owned bloom extraction and composition draws. Preserves the mask, filter, colour precision and ordering. Final window presentation retains its separate scope so window draw-buffer state is restored correctly."
+        );
+        enablePostProcessNeutralCelestialDiscard = config.getBoolean(
+                "EnablePostProcessNeutralCelestialDiscard", POST_PROCESSING_CATEGORY, true,
+                "Skips framebuffer writes for exactly zero celestial-bloom contributions only after the immediately preceding owned world-bloom draw has established the same pixels' alpha. Preserves the atmosphere mask, filter, faint emission, hand opacity and colour precision. Uses Angelica's tracked logic-operation state; other renderers retain ordinary writes. Does not skip game frames or reuse old bloom."
+        );
         postProcessCelestialAtmosphereMaskAllDay = config.getBoolean(
                 "PostProcessCelestialAtmosphereMaskAllDay",
                 POST_PROCESSING_CATEGORY,
@@ -5155,11 +5991,60 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 true,
                 "If true, bloom caches prefer a 16-bit-per-channel texture to minimize interpolation and banding differences. Automatically falls back to RGBA8 if unsupported."
         );
+        postProcessBloomPixelCenterFastPath = config.getBoolean(
+                "PostProcessBloomPixelCenterFastPath",
+                POST_PROCESSING_CATEGORY,
+                true,
+                "If true, matching-resolution bloom caches extract each source pixel once instead of interpolating four bright-pass samples. "
+                        + "Only applies when cache and source dimensions match; downsampled caches keep the existing interpolation. "
+                        + "Intended to preserve bloom appearance, but small floating-point differences may be visible. Disable to compare with the original path."
+        );
+        postProcessBloomFiveTapFilter = config.getBoolean(
+                "PostProcessBloomFiveTapFilter",
+                POST_PROCESSING_CATEGORY,
+                false,
+                "If true, uses five bloom filter samples instead of thirteen, preserving total weight and spatial variance. "
+                        + "Keeps the same bright-pass thresholds, depth exclusions and atmosphere masks, but changes the halo shape. "
+                        + "False retains the original filter. Supports live changes through post-processing config hot-swap."
+        );
+        postProcessEntityBloomDepthMask = config.getBoolean(
+                "PostProcessEntityBloomDepthMask",
+                POST_PROCESSING_CATEGORY,
+                true,
+                "Precompute entity-only bloom exclusion depths using the persistent world depth texture. "
+                        + "Removes after-entity depth copies and halves exclusion texture reads while preserving later occluders. "
+                        + "Requires the persistent render target and renderable R32F textures; otherwise uses the original snapshots. "
+                        + "Set false to compare with the original entity bloom exclusion path. "
+                        + "This selects the exclusion implementation; DisableEntityBloom controls whether exclusion is enabled."
+        );
         postProcessBloomCacheUsePackedFormat = config.getBoolean(
                 "PostProcessBloomCacheUsePackedFormat",
                 POST_PROCESSING_CATEGORY,
                 false,
                 "If true, bloom caches use RGB10_A2 to halve cache memory and bandwidth versus RGBA16. This may slightly change bloom appearance on some GPUs. Takes precedence over PostProcessBloomCacheHighPrecision and falls back automatically if unsupported."
+        );
+        postProcessBloomCacheUseFloatFormat = config.getBoolean(
+                "PostProcessBloomCacheUseFloatFormat", POST_PROCESSING_CATEGORY, false,
+                "Use R11F_G11F_B10F bloom caches to halve memory and bandwidth versus RGBA16. "
+                        + "Retains the resolution, filter and masks, with small floating-point rounding differences. "
+                        + "Takes precedence over PostProcessBloomCacheUsePackedFormat and PostProcessBloomCacheHighPrecision. "
+                        + "Unsupported contexts retain the configured packed or high-precision format."
+        );
+        enablePostProcessAdditiveComposition = config.getBoolean(
+                "EnablePostProcessAdditiveComposition", POST_PROCESSING_CATEGORY, true,
+                "Add cached bloom directly into an owned colour target when no colour grading is required. "
+                        + "Preserves the bloom filter, strength and masks while avoiding a scene-texture read and colour-target swap. "
+                        + "Disable to compare with the original composition path."
+        );
+        enablePostProcessElideEmptyCelestialComposition = config.getBoolean(
+                "EnablePostProcessElideEmptyCelestialComposition", POST_PROCESSING_CATEGORY, true,
+                "Skip an empty celestial composition immediately after world bloom already performed the same alpha write. "
+                        + "Uses Angelica's tracked logic-op state; other renderer paths retain the ordinary composition. "
+                        + "Preserves active celestial bloom and does not reuse pixels across frames."
+        );
+        enablePostProcessPrunedShaderResources = config.getBoolean(
+                "EnablePostProcessPrunedShaderResources", POST_PROCESSING_CATEGORY, true,
+                "Generate pass-specific shader functions and resources so Vulkan does not bind unreachable samplers or upload unused uniforms. Preserves shader calculations and bloom quality."
         );
         enablePostProcessPersistentRenderTarget = config.getBoolean(
                 "EnablePostProcessPersistentRenderTarget",
@@ -5203,7 +6088,7 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 12500,
                 0,
                 23999,
-                "World time tick when sky-only bloom starts. No sky bloom is applied before this time unless the window wraps past midnight."
+                "World time tick when the star-bloom schedule starts. PostProcessCelestialBloomFadeInTicks controls its fade-in. Equal start and end times disable this time gate; star visibility still applies. Other celestial emission also depends on its threshold."
         );
         postProcessCelestialBloomEndTime = config.getInt(
                 "PostProcessCelestialBloomEndTime",
@@ -5211,7 +6096,23 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 21500,
                 0,
                 23999,
-                "World time tick when sky-only bloom ends. No sky bloom is applied after this time unless the window wraps past midnight."
+                "World time tick when the star-bloom schedule ends. Its fade-out begins PostProcessCelestialBloomFadeOutTicks earlier, limited to half the active window. Equal start and end times disable this time gate; a window may wrap past midnight."
+        );
+        postProcessCelestialBloomFadeInTicks = config.getInt(
+                "PostProcessCelestialBloomFadeInTicks",
+                POST_PROCESSING_CATEGORY,
+                1500,
+                0,
+                24000,
+                "Star-bloom fade-in duration in world ticks, limited to half the active window. 0 switches on immediately at the start. Equal start and end times bypass both fades."
+        );
+        postProcessCelestialBloomFadeOutTicks = config.getInt(
+                "PostProcessCelestialBloomFadeOutTicks",
+                POST_PROCESSING_CATEGORY,
+                1500,
+                0,
+                24000,
+                "Star-bloom fade-out duration in world ticks, limited to half the active window. 0 switches off immediately after the end. For an end of 22000 and a fade beginning at 20000, use 2000. Equal start and end times bypass both fades."
         );
         postProcessCelestialAtmosphereMaskStartTime = config.getInt(
                 "PostProcessCelestialAtmosphereMaskStartTime",
@@ -5659,7 +6560,7 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
         inventoryPetRosterIconX = config.getInt(
                 "PetRosterIconX",
                 "Inventory Shortcuts",
-                46,
+                51,
                 Integer.MIN_VALUE,
                 Integer.MAX_VALUE,
                 "Pet Roster icon X offset from the middle of the screen."
@@ -5667,10 +6568,18 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
         inventoryPetRosterIconY = config.getInt(
                 "PetRosterIconY",
                 "Inventory Shortcuts",
-                -8,
+                -78,
                 Integer.MIN_VALUE,
                 Integer.MAX_VALUE,
                 "Pet Roster icon Y offset from the middle of the screen."
+        );
+        inventoryPetRosterIconScale = config.getFloat(
+                "PetRosterIconScale",
+                "Inventory Shortcuts",
+                1.0F,
+                0.25F,
+                4.0F,
+                "Size multiplier for the Pet Roster book icon in the inventory. The icon grows from its top-left corner (PetRosterIconX/Y)."
         );
         inventoryPetRosterTextX = config.getInt(
                 "PetRosterTextX",
@@ -5687,6 +6596,20 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 Integer.MIN_VALUE,
                 Integer.MAX_VALUE,
                 "Pet Roster hover text Y offset from the icon's top-left corner."
+        );
+
+        enableFreelook = config.getBoolean(
+                "EnableFreelook",
+                FREELOOK_CATEGORY,
+                true,
+                "Master toggle for freelook. In third person, holding the Freelook key (default Left Alt) orbits the camera around the player without turning the player. When false, the keybind is not registered and the mixin is not loaded."
+        );
+
+        freelookHideCrosshair = config.getBoolean(
+                "FreelookHideCrosshair",
+                FREELOOK_CATEGORY,
+                true,
+                "If true, the crosshair is hidden while freelook is active."
         );
 
         enableIsometricPhotoMode = config.getBoolean(
@@ -6072,6 +6995,12 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 true,
                 "If true, normal overworld-style fog starts from the exact final sky tint, including biome, weather, and sunrise/sunset colors, then applies configured fog desaturation and darkness."
         );
+        celestialFogPostProcessMatching = config.getBoolean(
+                "CelestialFogPostProcessMatching",
+                "celestial",
+                false,
+                "[WIP] Experimental automatic displayed-colour fog matching for CelestialFogMatchesSky. Disabled by default; leave disabled for the atmosphere-mask appearance. Uses the current world sky, time, weather and per-dimension post-processing settings; applies fog desaturation/darkness after the sky transfer. Calculates changed colours on a bounded background worker. When a current result is ready, renders celestial bloom before terrain instead of projecting it through the atmosphere mask. Retains the existing path while preparing or in unsupported compact/preblur/uncached, mist or replacement-sky paths. Does not change underwater/lava or beta-style fog. RGB8/clipping and neighbouring bloom limit exact matches."
+        );
         celestialBetaStyleFogBiomeTint = config.getBoolean(
                 "CelestialBetaStyleFogBiomeTint",
                 "celestial",
@@ -6121,6 +7050,17 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 0.0F,
                 100.0F,
                 "Server-side chance per Minecraft night for a LegendGear falling-star shower. During an active shower, falling stars continue spawning throughout the night. Requires the LegendGear module and a dimension with a sky."
+        );
+        celestialEventExclusionGroups = config.getStringList(
+                "CelestialEventExclusionGroups",
+                "celestial",
+                new String[0],
+                "Groups of events that may not happen at the same time, one comma-separated group per line, for example mist,star_shower or sunspiked,mist,fog. "
+                        + "Names: fog, day_fog, night_fog, weather_fog, mist, day_mist, night_mist, star_shower, sun_event, moon_event, "
+                        + "or any name from CelestialSunEventNames / CelestialMoonEventNames such as sunspiked. "
+                        + "The first active event listed in a group wins and the others are suppressed. Sun and moon events always win their group "
+                        + "because clients compute them from the shared seed. Commands (/riftflux event) still force events on. "
+                        + "Unknown names are ignored. Empty = all events may overlap."
         );
         celestialFallingStarsAllowMagicPowderConversion = config.getBoolean(
                 "CelestialFallingStarsAllowMagicPowderConversion",
@@ -6356,11 +7296,23 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 true,
                 "If true, RiftFlux beta stars use a different deterministic star pattern each Minecraft night."
         );
+        enableAngelicaStarBuffers = config.getBoolean(
+                "EnableAngelicaStarBuffers", "celestial", false,
+                "Opt-in star buffer optimization. Keeps the original CPU twinkle calculation and Angelica's fixed-function pipeline; uploads positions only when the star pattern changes and updates packed vertex colours only when their bytes change. No custom star shader. Uses the original renderer without Angelica, during display-list compilation, when another shader owns the draw, and during very faint fades where stars must be omitted. Requires an in-game appearance comparison before enabling by default."
+        );
         betaStarsRandomBlink = config.getBoolean(
                 "BetaStarsTwinkle",
                 "celestial",
                 true,
                 "If true, RiftFlux beta stars use subtle per-star randomized twinkling."
+        );
+        enableAngelicaSharedFogState = config.getBoolean(
+                "EnableAngelicaSharedFogState",
+                "celestial",
+                true,
+                "If true, Angelica reads the fog color and range already computed by vanilla/RiftFlux setupFog, "
+                        + "instead of recomputing them for each terrain fog getter. Updates follow each fog setup stage, "
+                        + "including clouds, fluids and photo-mode transitions. False restores the older getter overrides. Requires restart."
         );
         betaStarsTwinkleSpeedMultiplier = config.getFloat(
                 "BetaStarsTwinkleSpeedMultiplier",
@@ -6569,6 +7521,40 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 22.5,
                 "Time to recover after stamina reaches 0% (1.0 = 1s)."
         ).getDouble(22.5);
+
+        dssTeleportStaminaDrainPercent = config.get(
+                "Darwin Sprinting System",
+                "TeleportStaminaDrainPercent",
+                100.0,
+                "Percent of the full stamina bar drained when a player teleports: portals, dimension changes, "
+                        + "waystones, rifts, teleport commands and any other server-side relocation of at least "
+                        + "TeleportStaminaMinDistance blocks. Reaching an empty bar starts the normal recovery "
+                        + "lockout. 0 disables. Creative players are never drained.",
+                0.0,
+                100.0
+        ).getDouble(100.0);
+
+        dssEnderTeleportStaminaDrainPercent = config.get(
+                "Darwin Sprinting System",
+                "EnderTeleportStaminaDrainPercent",
+                100.0,
+                "Percent of the full stamina bar drained by ender-style teleports (ender pearls and any item or "
+                        + "ability that fires Forge's EnderTeleportEvent). Overrides TeleportStaminaDrainPercent "
+                        + "for those teleports. 0 disables.",
+                0.0,
+                100.0
+        ).getDouble(100.0);
+
+        dssTeleportStaminaMinDistance = config.get(
+                "Darwin Sprinting System",
+                "TeleportStaminaMinDistance",
+                16.0,
+                "Minimum distance in blocks a same-dimension relocation must cover to count as a teleport for "
+                        + "TeleportStaminaDrainPercent. Keeps server position corrections, mounting, dismounting "
+                        + "and short hops from draining stamina. Dimension changes always count.",
+                0.0,
+                Double.MAX_VALUE
+        ).getDouble(16.0);
 
         dssEnableEnchantments = config.getBoolean(
                 "EnableEnchantments",
@@ -7297,6 +8283,13 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 "If true, blessing pillars generate in the overworld."
         );
 
+        alienArtifactRandomGlintColors = config.getBoolean(
+                "AlienArtifactRandomGlintColors",
+                "Blessings",
+                true,
+                "If true, newly generated Alien Artifacts pick a random highlight colour (the original purple or any of the 16 Glint Rune colours). Glint Runes recolour them either way; a null rune restores purple."
+        );
+
         blessingsPillarGenChance = config.getInt(
                 "BlessingsPillarGenChance",
                 "Blessings",
@@ -7543,7 +8536,7 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 "Whitelist",
                 MOB_SPAWNING_CATEGORY,
                 DEFAULT_MOB_SPAWN_WHITELIST,
-                "Natural mob spawn whitelist. RiftFlux mobs only spawn naturally when listed here; vanilla/other mod mobs listed here have their natural biome spawn entries overwritten per mob.\n"
+                "Natural mob spawn whitelist. RiftFlux mobs without module spawn defaults only spawn naturally when listed here. A whitelist row replaces that mob's module defaults or existing biome spawn entries.\n"
                         + "Format: mobname|spawnweight|min-max group size|dimension ids|biome types|biome names or ids|events|spawn ticks|min Y|max Y|despawn after event|weather|star colours|moon phases\n"
                         + "Rows add mobs to the natural spawn pool alongside each biome's own mobs; they do not remove other mobs (only WhitelistOnlyBiomes does that).\n"
                         + "The special mob name invasion:night_mobs adds Invasion's natural night mobs (requires Invasion night-spawns-enabled).\n"
@@ -7617,6 +8610,11 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
         mobSpawnPlayerGroupRange = config.getInt("MobSpawnPlayerGroupRange", MOB_SPAWNING_CATEGORY, 3, 0, 8,
                 "With MobSpawnPerPlayerCap, players within this many chunks of each other share one mob cap, since their 17x17-chunk spawn areas "
                         + "mostly overlap. Grouped players cost the same as one player during spawning. 0 = only players in the same chunk share. Requires restart.");
+        mobCapCountsSpawnListTypes = config.getBoolean("MobCapCountsSpawnListTypes", MOB_SPAWNING_CATEGORY, true,
+                "If true, every mob counts toward the mob cap of each creature type it spawns as (its biome spawn list entries), as well as "
+                        + "the vanilla type of its base class. Vanilla only counts EntityAnimal subclasses toward the creature cap, so mobs registered "
+                        + "as creatures that are not animals (More Creeps mandogs and many others) spawn without any cap and pile up. Mobs that override "
+                        + "isCreatureType keep their own answer. False = vanilla counting. Requires restart.");
         mobSpawnHardCap = config.getBoolean("MobSpawnHardCap", MOB_SPAWNING_CATEGORY, true,
                 "If true, a natural spawn pass stops once it has spawned enough mobs to reach that type's mob cap. "
                         + "Vanilla checks the cap only before the pass, so one pass can overshoot it many times over, especially water mobs in oceans. Requires restart.");
@@ -7641,6 +8639,13 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 "Ticks between each mob spawner's check for a player within its activation range (vanilla checks every tick on client and server, "
                         + "looping over every player). Spawners wake up or go idle up to this many ticks later. Checks are staggered between spawners. "
                         + "1 = vanilla. Requires restart."
+        );
+        mobSpawnerDropsCageBlock = config.getBoolean(
+                "DropCageBlock",
+                MOB_SPAWNER_CATEGORY,
+                true,
+                "Breaking a mob spawner with a pickaxe drops a Monster Cage. Empty cages are decorative. "
+                        + "When Kimchi is enabled, his owner can capture and release him using a cage. Requires restart."
         );
         mobSpawnerMaxNearbyMobs = config.getInt(
                 "MaxNearbyMobs",
@@ -7718,12 +8723,64 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 true,
                 "If true, holding the jump key while gliding prevents downward motion and consumes stamina at sprint rate. Works best with DSS enabled."
         );
+        gliderFireUpdraft = config.getBoolean(
+                "GliderFireUpdraft",
+                "avatar",
+                true,
+                "If true, gliding above fire or a lit campfire rides a rising thermal that lifts the player upwards. "
+                        + "Solid blocks between the player and the fire block the updraft. Hold sneak to dive through it."
+        );
+        gliderUpdraftHeight = config.getInt(
+                "GliderUpdraftHeight",
+                "avatar",
+                16,
+                1,
+                64,
+                "How many blocks above a fire or lit campfire the glider updraft reaches. Lift fades towards the top."
+        );
+        gliderUpdraftAcceleration = config.getFloat(
+                "GliderUpdraftAcceleration",
+                "avatar",
+                0.12f,
+                0.0f,
+                1.0f,
+                "Upward motion added per tick while gliding through a fire updraft (at full strength, right above the fire)."
+        );
+        gliderUpdraftMaxRise = config.getFloat(
+                "GliderUpdraftMaxRise",
+                "avatar",
+                0.6f,
+                0.0f,
+                3.0f,
+                "Maximum upward speed (blocks per tick) a fire updraft can push a glider to."
+        );
+        gliderExplosionBoost = config.getBoolean(
+                "GliderExplosionBoost",
+                "avatar",
+                true,
+                "If true, explosions near a gliding player launch them upwards. Requires restart."
+        );
+        gliderExplosionBoostStrength = config.getFloat(
+                "GliderExplosionBoostStrength",
+                "avatar",
+                1.2f,
+                0.0f,
+                5.0f,
+                "Upward speed (blocks per tick) given to a glider at the centre of an explosion. Fades with distance."
+        );
 
         blockEtFuturumElytraWhileAvatarGliding = config.getBoolean(
                 "BlockEtFuturumElytraWhileAvatarGliding",
                 "avatar",
                 true,
                 "If true, Et Futurum Requiem Elytra cannot be activated while Avatar glider mode is active."
+        );
+
+        disableEtFuturumElytraFireworkBoost = config.getBoolean(
+                "DisableElytraFireworkBoost",
+                "etfuturum",
+                false,
+                "If true, using a firework rocket while flying with an Et Futurum Requiem Elytra no longer boosts the player. Requires restart."
         );
 
         appaRequireTameToRide = config.getBoolean(
@@ -8525,6 +9582,26 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 "locallooks",
                 true,
                 "If true, crouch-right-clicking the LegendGear Magic Mirror opens the LocalLooks per-server skin editor while normal right-click teleportation remains enabled."
+        );
+        localLooksKillTrophies = config.getBoolean(
+                "KillTrophies",
+                "locallooks",
+                true,
+                "If true, killing another player adds their current skin to your Magic Mirror trophy collection. Collections are stored in the server world, so each server keeps its own."
+        );
+        localLooksKillTrophyLimit = config.getInt(
+                "KillTrophyLimit",
+                "locallooks",
+                32,
+                1,
+                256,
+                "Maximum skins kept in each player's trophy collection. Killing the same player again refreshes their entry; the oldest entry is dropped when full."
+        );
+        localLooksKillTrophyLostOnDeath = config.getBoolean(
+                "KillTrophyLostOnDeath",
+                "locallooks",
+                true,
+                "If true, being killed by a player removes that player's skin from your trophy collection."
         );
 
         legendGearEnableLegacyLegendGear = config.getBoolean(
@@ -10080,6 +11157,17 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 "If true, villages may generate in the Wheatfield biome."
         );
 
+        climateControlForgeBiomes = config.getBoolean(
+                "AddForgeBiomes",
+                "climatecontrol",
+                true,
+                "Climate Control ignores Forge's biome lists, so mod biomes registered the standard Forge way (Wheatfield, "
+                        + "Hot Springs, Salt Marsh, ...) never generate in Climate Control worlds. If true, every biome in "
+                        + "Forge's Overworld biome lists that Climate Control does not already generate is added to it, "
+                        + "using the biome's Forge weight as incidence. Only affects worlds created while this is on; the "
+                        + "choice is saved in the world. Requires restart."
+        );
+
         wheatfieldTreeChunkChance = config.getInt(
                 "TreeChunkChance",
                 "wheatfield",
@@ -10483,6 +11571,59 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 "lush tree caves",
                 new String[0],
                 "Dimension IDs where lush tree caves must never generate. Takes precedence over DimensionWhitelist. Requires restart."
+        ));
+
+        enableErebusGlowshrooms = config.getBoolean(
+                "Enabled",
+                "erebus glowshrooms",
+                true,
+                "Places single Erebus glowshrooms on the surface during world generation. Does nothing unless The Erebus is installed. Requires restart."
+        );
+
+        erebusGlowshroomChunkChance = config.getInt(
+                "ChunkChance",
+                "erebus glowshrooms",
+                12,
+                1,
+                1000,
+                "One in this many chunks attempts glowshrooms. 1 tries every chunk. Requires restart."
+        );
+
+        erebusGlowshroomAttemptsPerChunk = config.getInt(
+                "AttemptsPerChunk",
+                "erebus glowshrooms",
+                1,
+                1,
+                64,
+                "Placement attempts in a chunk that passes ChunkChance. Each attempt picks one column and places on the first grass-type ground (grass, modded grass, mycelium) under leaves and plants, never under water. Requires restart."
+        );
+
+        erebusGlowshroomBiomeWhitelist = config.getStringList(
+                "BiomeWhitelist",
+                "erebus glowshrooms",
+                new String[]{"type:LUSH", "type:PLAINS", "type:FOREST", "type:SWAMP", "type:MUSHROOM", "type:JUNGLE"},
+                "Biomes where glowshrooms may generate. Leave empty to allow every biome in allowed dimensions. Entries may be biome IDs, exact names, name:<name>, or dictionary types such as type:FOREST. Requires restart."
+        );
+
+        erebusGlowshroomBiomeBlacklist = config.getStringList(
+                "BiomeBlacklist",
+                "erebus glowshrooms",
+                new String[]{"type:SANDY", "type:DRY", "type:BEACH"},
+                "Biomes where glowshrooms must never generate. Same format as BiomeWhitelist; blacklist takes precedence. Requires restart."
+        );
+
+        erebusGlowshroomDimensionWhitelist = ConfigResolver.parseIntegerList(config.getStringList(
+                "DimensionWhitelist",
+                "erebus glowshrooms",
+                new String[]{"0"},
+                "Dimension IDs where glowshrooms may generate. Leave empty to allow every dimension. Default: 0 (Overworld). Requires restart."
+        ));
+
+        erebusGlowshroomDimensionBlacklist = ConfigResolver.parseIntegerList(config.getStringList(
+                "DimensionBlacklist",
+                "erebus glowshrooms",
+                new String[0],
+                "Dimension IDs where glowshrooms must never generate. Takes precedence over DimensionWhitelist. Requires restart."
         ));
 
         enableWitchesAndMoreModule = config.getBoolean(
@@ -10889,6 +12030,16 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 "Chance that planting a Sunflower Seed creates a Bright Sunflower. 0.10 = 10%; remaining chance creates a Sunflower Bush."
         );
 
+        enableCarvablePumpkinsModule = config.getBoolean(
+                "EnableCarvablePumpkinsModule", "Carvable Pumpkins", true,
+                "Enable carving directly on vanilla pumpkins, including naturally generated pumpkins and stem-grown pumpkins. No separate pumpkin block or item is registered. Vanilla jack-o'-lanterns remain separate. Requires restart.");
+        pumpkinCarvingItems = config.getStringList(
+                "CarvingItems", "Carvable Pumpkins", new String[] {"gravestone:Chisel", "minecraft:shears", "chisel:chisel", "chisel:diamondChisel", "chisel:obsidianChisel", "chisel:netherStarChisel"},
+                "Items that open the clicked horizontal face editor. Defaults include the Gravestone chisel, shears, and Chisel carving tools. Format: modid:item or modid:item@metadata; @* matches all metadata. gravestone:Chisel resolves the integrated Gravestone chisel. Unknown entries are ignored. The first change in an editing session uses one durability point; subsequent live edits do not. Requires restart.");
+        pumpkinLightingItems = config.getStringList(
+                "LightingItems", "Carvable Pumpkins", new String[] {"minecraft:glowstone_dust", "minecraft:glowstone", "minecraft:torch"},
+                "Right-click a carved pumpkin with one of these items to light it (light level 15). One item is consumed outside creative mode. Same syntax as CarvingItems. Glint runes tint lit carvings; a blank rune restores their normal colour. Requires restart.");
+
         enablePumpkinPasturesModule = config.getBoolean(
                 "EnablePumpkinPasturesModule",
                 "pumpkinpastures",
@@ -10958,6 +12109,34 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 "xaerominimap",
                 true,
                 "Delete selected Xaero's Minimap waypoints immediately when Delete is used. When false, Xaero's normal two-step temporary/confirm behavior is retained. Requires restart."
+        );
+
+        xaeroWorldMapThrottleVramQuery = config.getBoolean(
+                "ThrottleVramQuery",
+                "xaeroworldmap",
+                true,
+                "Query free GPU memory for Xaero's World Map at most once per second instead of every frame. The query is a synchronous driver call on the render thread. When false, Xaero's per-frame query is retained. Requires restart."
+        );
+
+        optimizeNetherliciousFogColour = config.getBoolean(
+                "OptimizeFogColour",
+                "netherlicious",
+                true,
+                "If true, Netherlicious' per-frame biome-blended fog colour is only computed in hell (Nether) worlds, where its biomes generate. Outside them it sampled every biome in the blend radius each frame without changing anything. Requires restart."
+        );
+
+        optimizeLightsabersLivingUpdate = config.getBoolean(
+                "OptimizeLivingUpdate",
+                "lightsabers",
+                true,
+                "If true, the Lightsabers living-update handler skips its stun/speed modifier work for entities with no Lightsabers status effects and neither modifier applied (it parsed two UUIDs and built two modifiers for every mob every tick). Requires restart."
+        );
+
+        optimizeTragicMCAmuletTick = config.getBoolean(
+                "OptimizeAmuletTick",
+                "tragicmc",
+                true,
+                "If true, TragicMC's per-tick amulet update only sends the amulet inventory to the player when it changed (it was sent every tick), and removes amulet attribute modifiers by UUID instead of copying every attribute's modifier set each tick. Requires restart."
         );
 
         enableGokiStatsModule = config.getBoolean(
@@ -11742,6 +12921,19 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 "If true, witch houses may generate in Wheatfield biomes."
         );
 
+        witchHouseGenerateEnchantingTable = config.getBoolean(
+                "WitchHouseGenerateEnchantingTable",
+                "witchesandmore",
+                false,
+                "If true, newly generated Wheatfield witch houses include an enchanting table."
+        );
+        witchHouseGenerateBrewingStand = config.getBoolean(
+                "WitchHouseGenerateBrewingStand",
+                "witchesandmore",
+                false,
+                "If true, newly generated Wheatfield witch houses include a brewing stand."
+        );
+
         witchHouseChunkChance = config.getInt(
                 "WitchHouseChunkChance",
                 "witchesandmore",
@@ -11809,6 +13001,19 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                         "Format per entry: modid:item*count@meta|chance\n" +
                         "Examples: riftflux:as_shield_patchwork|15  or  minecraft:gold_ingot*3|0.25\n" +
                         "Chance values above 1 are treated as percentages."
+        );
+
+        slimeyEnchantmentEnabled = config.getBoolean(
+                "EnableSlimeyEnchantment",
+                "specialarmor",
+                true,
+                "Enable Slimey for helmets and boots. Requires restart."
+        );
+        slimeyEnchantmentId = getEnchantmentId(
+                "SlimeyEnchantmentId",
+                "specialarmor",
+                115,
+                "Numeric ID for the Slimey enchantment. Must be unused by another enchantment."
         );
 
         specialArmorLootSlimeHelmet = config.getBoolean(
@@ -11915,6 +13120,13 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 "Master switch for integrated furniture content."
         );
 
+        enableKimchiModule = config.getBoolean(
+                "EnableKimchiModule",
+                "kimchi",
+                false,
+                "Enable Kimchi and his creative spawn egg. Requires a restart."
+        );
+
         enableChesterModule = config.getBoolean(
                 "EnableChesterModule",
                 "chester",
@@ -11989,6 +13201,16 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 "Show all assigned Baubles Expanded slots directly in the normal player inventory. "
                         + "The slots remain usable there; disabling this restores the normal vanilla inventory layout. Requires restart."
         );
+        baublesPreventDuplicates = config.getBoolean(
+                "PreventDuplicateBaubles",
+                "baubles",
+                true,
+                "Prevent equipping a Bauble when the same Bauble is already equipped in any slot. "
+                        + "Items with metadata variants count by item and metadata, so two different Thaumcraft rings may be worn together, "
+                        + "but not two of the same ring. Damage, charge, enchantments, and names do not make items different. "
+                        + "Already-equipped duplicates are not removed."
+        );
+
         baublesSlotsAlwaysVisible = config.getBoolean(
                 "AlwaysShowSlotsInGui",
                 "baubles",
@@ -12069,6 +13291,9 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 "Opacity percentage (0-100) for the Baubles slot background."
         );
 
+        battlegearBlacklistThaumometer = config.getBoolean(
+                "BlacklistThaumometer", "battlegear", true,
+                "Prevent thaumometers from being inserted into either Battlegear weapon slot. Requires restart.");
         battlegearSlotsInInventoryEnabled = config.getBoolean(
                 "ShowSlotsInPlayerInventory",
                 "battlegear",
@@ -12080,7 +13305,7 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 "HideInventoryTab",
                 "battlegear",
                 true,
-                "Hide Battlegear's separate inventory tab when its weapon slots are shown beside the Baubles panel. Requires restart."
+                "Hide all Battlegear inventory buttons and tabs, including Sigil, when its weapon slots are shown beside the Baubles panel. Requires restart."
         );
         battlegearSlotsAlwaysVisible = config.getBoolean(
                 "AlwaysShowSlotsInGui",
@@ -12376,6 +13601,13 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 "Immediately try to pick up books removed from a pile. When disabled, removed books appear as item drops."
         );
 
+        bookPileBreakWhenUnsupported = config.getBoolean(
+                "BookPileBreakWhenUnsupported",
+                "supplementaries",
+                true,
+                "Break normal book piles and drop their books when the block beneath them is removed. Floating book piles never require support."
+        );
+
         bookPileMagicFloatEnabled = config.getBoolean(
                 "BookPileMagicFloatEnabled",
                 "supplementaries",
@@ -12415,6 +13647,20 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 0,
                 32767,
                 "Server-side maximum durability for Jellybean Lace. 0 means infinite durability. Finite values spend one durability point per cast, including casts that latch onto mobs. Requires restart."
+        );
+        fishingJellybeanBlockSolidByDefault = config.getBoolean(
+                "JellybeanBlockSolidByDefault",
+                "fishing",
+                false,
+                "If false, placed Jellybean Blocks are soft like a ball pit (entities sink in, no fall damage, sneak to sink through) and Magic Powder makes them solid. "
+                        + "If true, placed Jellybean Blocks are solid and Magic Powder makes them soft. Changing this flips existing blocks too. "
+                        + "Magic Powder conversion also requires the shared Magic Powder block conversion option."
+        );
+        explosionScreenShake = config.getBoolean(
+                "ExplosionScreenShake",
+                "screenshake",
+                true,
+                "Client-side: shake the camera when an explosion happens within 50 blocks. Larger and closer explosions shake harder. Requires restart."
         );
         fishingHideFromNEI = config.getBoolean(
                 "HideFromNEI",
@@ -12584,7 +13830,7 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 "LootPools",
                 "fishing",
                 DEFAULT_FISHING_LOOT_POOLS,
-                "Optional named loot pools. Preferred format: poolId|mode|dimension|liquid|type|value|weight|min count|max count. poolId must match a LootPoolNames ID. mode add appends entries to that pool's normal fish/vanilla pool; mode strict, replace, or override makes that pool use only the most-specific matching strict entries. Legacy rows without poolId remain in the standard pool: mode|dimension|liquid|type|value|weight|min count|max count, or dimension|liquid|type|value|weight|min count|max count. Use * for any dimension/liquid. Liquid is a block ID[@metadata] or fluid:<Forge fluid id>. type is fish, item, or vanilla. Counts are item stack counts, not fish size or ounces. Examples: exquisite|add|0|fluid:water|fish|dog_fish|5|1|1 and dream|strict|7|fluid:oil|item|minecraft:coal|1|1|1."
+                "Optional named loot pools. Preferred format: poolId|mode|dimension|liquid|type|value|weight|min count|max count. poolId must match a LootPoolNames ID. mode add appends entries to that pool's normal fish/vanilla pool; mode strict, replace, or override makes that pool use only the most-specific matching strict entries. Legacy rows without poolId remain in the standard pool: mode|dimension|liquid|type|value|weight|min count|max count, or dimension|liquid|type|value|weight|min count|max count. Use * for any dimension/liquid. Liquid is a block ID[@metadata] or fluid:<Forge fluid id>. type is fish, item, vanilla, or entity. For entity, value is the name /summon uses, in any letter case and with or without minecraft: (Zombie, zombie, minecraft:zombie, or a mod's entity such as TwilightForest.Hydra). Counts are how many spawn; caught entities fly out of the water toward the player and are named in the catch message. Several entity rows in one pool give different mobs, each as common as its weight. Unknown entity names log a warning once and then catch nothing. Bosses that expect their own summoning setup may misbehave, so test them first. For other types, counts are item stack counts, not fish size or ounces. Examples: exquisite|add|0|fluid:water|fish|dog_fish|5|1|1 and dream|strict|7|fluid:oil|item|minecraft:coal|1|1|1."
         );
         fishingLootPoolNames = config.getStringList(
                 "LootPoolNames",
@@ -12596,7 +13842,7 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 "RodRules",
                 "fishing",
                 DEFAULT_FISHING_ROD_RULES,
-                "Per-rod settings use item|jellybeans|min cast|max cast|selector ticks|shadow radius|shadow count|loot mode|loot pool|max hooks|multi-hook threshold|multi-hook jellybeans|secondary range reduction percent|hook texture. Threshold is normalized 0.0-1.0: 0.75 means the cast must release at 75% or farther into the red half. A rod below its threshold casts one hook and uses the normal jellybean cost; at/above it, it casts max hooks and uses the multi-hook jellybean cost. The secondary range reduction applies equally to each extra hook (15 means every extra hook is 15% shorter than the main hook). Hook texture is a client resource location such as riftflux:textures/entity/fishing_hook_jellybean.png; global, default, or empty keeps vanilla's hook texture. Example: riftflux:jellybean_lace|1|global|global|global|global|global|global|global|2|0.75|2|15|riftflux:textures/entity/fishing_hook_jellybean.png. The optional * row applies to every ItemFishingRod, including vanilla; if no * row exists, ordinary rods keep their native fishing behavior. Global values can be kept with the word global. Jellybeans accepts a fixed count (1) or a multiplier such as x2. loot mode is mixed, catalog, or forge. The loot pool must match a LootPoolNames ID. Explicit rows can opt in compatible non-vanilla rods; standard rods must expose a normal EntityFishHook."
+                "Per-rod settings use item|jellybeans|min cast|max cast|selector ticks|shadow radius|shadow count|loot mode|loot pool|max hooks|multi-hook threshold|multi-hook jellybeans|secondary range reduction percent|hook texture. Threshold is normalized 0.0-1.0: 0.75 means the cast must release at 75% or farther into the red half. A rod below its threshold casts one hook and uses the normal jellybean cost; at/above it, it casts max hooks and uses the multi-hook jellybean cost. The secondary range reduction applies equally to each extra hook (15 means every extra hook is 15% shorter than the main hook). Hook texture is a client resource location such as riftflux:textures/entity/fishing_hook_jellybean.png; global, default, or empty keeps vanilla's hook texture. Example: riftflux:jellybean_lace|1|global|global|global|global|global|global|global|2|0.75|2|15|riftflux:textures/entity/fishing_hook_jellybean.png. The optional * row applies to every ItemFishingRod, including vanilla; if no * row exists, ordinary rods keep their native fishing behavior. Global values can be kept with the word global. Jellybeans accepts a fixed count (1) or a multiplier such as x2. Loot mode is the fallback catch source, used only when the rod's loot pool has no LootPools row matching the current dimension and liquid: mixed = RiftFlux fish, with VanillaLootChancePercent chance of vanilla/Forge fishing loot instead; catalog = RiftFlux fish only; forge = vanilla/Forge fishing loot only (including loot other mods add to it). Matching LootPools rows always decide the catch instead of loot mode. The loot pool must match a LootPoolNames ID. Explicit rows can opt in compatible non-vanilla rods; standard rods must expose a normal EntityFishHook."
         );
         fishingRodBlacklist = config.getStringList(
                 "BlacklistedRods",
@@ -12663,7 +13909,6 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 true,
                 "Enables RiftFlux's native Ferrets module. Requires restart."
         );
-
         ferretSplayedLoafLegs = config.getBoolean(
                 "SplayedLoafLegs",
                 FERRETS_CATEGORY,
@@ -12676,6 +13921,172 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 FERRETS_CATEGORY,
                 true,
                 "If true, ferrets never take fall damage."
+        );
+
+        enableFoxesModule = config.getBoolean(
+                "EnableModule",
+                "foxes",
+                true,
+                "Enables the Foxes module (ported from D-Mod): 1.16 foxes that spawn in coniferous biomes, can be bred and tamed, and join the pet roster (sit, follow, wander, ghosts). Requires restart."
+        );
+
+        foxSpawnWeight = config.getInt(
+                "SpawnWeight",
+                "foxes",
+                8,
+                0,
+                100,
+                "Natural spawn weight of foxes (groups of 2-4) in coniferous biomes and their mutated variants. 0 disables natural spawning. Requires restart."
+        );
+
+        foxBreedingItems = config.getStringList(
+                "BreedingItems",
+                "foxes",
+                new String[]{"etfuturum:sweet_berries"},
+                "Items that put two foxes in love. A fox bred by a player trusts that player (and the other parent's breeder): the first one becomes its owner. Format: modid:item[@meta] or ore:name; @* matches any metadata, an ore name may use * as a wildcard."
+        );
+
+        foxBreedingFallbackItem = config.getString(
+                "BreedingFallbackItem",
+                "foxes",
+                "minecraft:wheat",
+                "Breeding item used when none of BreedingItems exists in the pack (for example without Et Futurum Requiem)."
+        );
+
+        foxTamingItems = config.getStringList(
+                "TamingItems",
+                "foxes",
+                new String[]{"minecraft:bone|33"},
+                "Items that tame a wild adult fox when fed to it; each one fed rolls its chance (hearts on success, smoke on a miss). Wild foxes flee from players who are not sneaking. A tamed fox trusts its owner as a bred fox does and joins the pet roster. Format: modid:item[@meta]|chance or ore:name|chance, chance in percent (33) or as a fraction 0-1. Keep these different from BreedingItems; taming is checked first."
+        );
+
+        foxMouthItems = config.getStringList(
+                "MouthItems",
+                "foxes",
+                new String[]{"minecraft:emerald|5", "minecraft:egg|15", "etfuturum:rabbit_foot|10", "etfuturum:rabbit_hide|10",
+                        "minecraft:wheat|20", "minecraft:leather|20", "minecraft:feather|20"},
+                "Items a naturally spawned fox may carry in its mouth (20% of foxes), with relative weights. Format: modid:item[@meta]|weight. Unknown items are skipped."
+        );
+
+        foxRabbitEntities = config.getStringList(
+                "RabbitEntities",
+                "foxes",
+                new String[]{"etfuturum.rabbit"},
+                "Entities foxes hunt like chickens (entity ID or class name)."
+        );
+
+        foxAbilityMode = config.getString(
+                "AbilityMode",
+                "foxes",
+                "NORMAL",
+                "NORMAL: foxes unlock abilities as they gain experience from kills. UNLOCK_ALL: every ability from the start. UNLOCK_NONE: no abilities. Changing this does not change a fox's stored experience.",
+                new String[]{"NORMAL", "UNLOCK_ALL", "UNLOCK_NONE"}
+        );
+
+        foxExpModifier = config.getFloat(
+                "ExperienceModifier",
+                "foxes",
+                1.0F,
+                0.0F,
+                1000.0F,
+                "Multiplier for the experience foxes earn from kills."
+        );
+
+        foxWolvesTargetFoxes = config.getBoolean(
+                "WolvesTargetFoxes",
+                "foxes",
+                true,
+                "If true, untamed wolves hunt foxes. Requires restart."
+        );
+
+        foxLootingFromWeapon = config.getBoolean(
+                "LootingFromWeapon",
+                "foxes",
+                true,
+                "If true, a fox's kills use its looting level (from a held Looting weapon, or its intrinsic looting ability) like a player's. Requires restart."
+        );
+
+        enableBattleCatsModule = config.getBoolean(
+                "EnableModule",
+                "battlecats",
+                true,
+                "Enables Battle Cats: tamed ocelots fight like tamed wolves (they defend their owner, attack what the owner attacks and fight back), with more health. Roster sit, follow and wander apply to them like other tameable pets. Requires restart."
+        );
+
+        battleCatsTamedMaxHealth = config.getFloat(
+                "TamedMaxHealth",
+                "battlecats",
+                20.0F,
+                1.0F,
+                1024.0F,
+                "Max health of a tamed cat (vanilla 10, a tamed wolf has 20). Wild ocelots keep 10."
+        );
+
+        battleCatsTamedAttackDamage = config.getFloat(
+                "TamedAttackDamage",
+                "battlecats",
+                4.0F,
+                0.0F,
+                1024.0F,
+                "Damage of a tamed cat's attack (vanilla ocelots deal 3, tamed wolves 4). Wild ocelots keep 3."
+        );
+
+        battleCatsPounce = config.getBoolean(
+                "Pounce",
+                "battlecats",
+                true,
+                "If true, ocelots and cats (wild or tamed) pounce on what they hunt or fight: they crouch, then leap at a target 2.5-6 blocks away and strike once if they reach it, with a 3-5 second cooldown. Requires restart."
+        );
+
+        battleCatsNoBlockSitting = config.getBoolean(
+                "NoBlockSitting",
+                "battlecats",
+                true,
+                "If true, tamed cats no longer walk off to sit on chests, furnaces and beds, which pulls them out of the pet roster's follow, sit and wander modes. Wild ocelots are unaffected. Requires restart."
+        );
+
+        loadNotEnoughPetsConfig(config);
+
+        enableBundlesModule = config.getBoolean(
+                "EnableModule",
+                "bundles",
+                true,
+                "Enables the Bundles module (ported from D-Mod): the 1.17 bundle, which holds a mix of items up to one stack's worth. Right-click with or on it in an inventory to fill or empty it; use it to drop its contents. Requires restart."
+        );
+
+        bundleCraftingItems = config.getStringList(
+                "CraftingItems",
+                "bundles",
+                new String[]{"etfuturum:rabbit_hide"},
+                "Items used for the bundle body in its recipe (string on the top corners). Each one adds a recipe. Format: modid:item. Requires restart."
+        );
+
+        bundleCraftingFallbackItem = config.getString(
+                "CraftingFallbackItem",
+                "bundles",
+                "minecraft:leather",
+                "Bundle body item used when none of CraftingItems exists in the pack. Requires restart."
+        );
+
+        bundleItemBlacklist = config.getStringList(
+                "ItemBlacklist",
+                "bundles",
+                new String[]{"etfuturum:shulker_box", "riftflux:satchel", "riftflux:pouch", "riftflux:pouch_upgrade", "riftflux:rucksack"},
+                "Items that cannot be put in bundles" + RucksackConfigHelper.CONFIG_DESCRIPTION_SUFFIX
+        );
+
+        bundleCompactTooltip = config.getBoolean(
+                "CompactTooltip",
+                "bundles",
+                false,
+                "Remove the extra spacing between rows in the NEI bundle contents tooltip."
+        );
+
+        bundleBarColor = config.getBoolean(
+                "FillBarColor",
+                "bundles",
+                true,
+                "Draw the bundle's fill bar in blue instead of the durability colours. Requires restart."
         );
 
         enableDucklingModule = config.getBoolean(
@@ -13083,21 +14494,23 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 "Enable",
                 "dualhotbar",
                 true,
-                "Enable DualHotbar."
+                "Enable DualHotbar. Requires restart."
         );
+        config.get("dualhotbar", "Enable", true).setRequiresMcRestart(true);
 
         dualHotbarEnablePickBlockImplementation = config.getBoolean(
                 "Enable Pick Block Implementation",
                 "dualhotbar",
                 true,
-                "If true, RiftFlux replaces vanilla pick block behavior to support DualHotbar slot swapping. Disable this to leave pick block behavior vanilla."
+                "If true, RiftFlux replaces vanilla pick block behavior to support DualHotbar slot swapping. Disable this to leave pick block behavior vanilla. Requires restart."
         );
+        config.get("dualhotbar", "Enable Pick Block Implementation", true).setRequiresMcRestart(true);
 
         dualHotbarLongHotbar = config.getBoolean(
                 "Long Hotbar",
                 "dualhotbar",
                 false,
-                "If enabled, it will render all 18 slots in one row (not available for 3 hotbar rows)."
+                "If enabled with two hotbar rows configured, render all 18 slots in one row."
         );
 
         dualHotbarDoubleTap = config.getBoolean(
@@ -13129,8 +14542,9 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 2,
                 1,
                 2,
-                "How many hotbar rows (9 slots each)."
+                "How many hotbar rows (9 slots each). Requires restart."
         );
+        config.get("dualhotbar", "Number of Hotbars", 2).setRequiresMcRestart(true);
 
         dualHotbarHeldItemTooltipAboveBars = config.getBoolean(
                 "HeldItemTooltipAboveBars",
@@ -13285,6 +14699,11 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 "Max number of pickup notifications kept on-screen at once."
         );
 
+        compactEndlessIdsFireData = config.get("general", "CompactEndlessIDsFireData", true,
+                        "When EndlessIDs is present, store fire spread and flammability using Forge''s per-block data "
+                                + "instead of allocating fire tables for every possible block ID. Requires restart.")
+                .getBoolean(true);
+
         enableSafeEntityTick = config.get("general", "EnableSafeEntityTick", false,
                         "Defensive opt-in: catch NullPointerExceptions from entity ticks and temporarily skip those entities. " +
                                 "Disabled by default because it wraps every server entity tick.")
@@ -13318,8 +14737,8 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 true,
                 "Reduce apparent hit/interaction delay by applying already-received server packets at client-tick and render-tick boundaries. "
                         + "This can make hurt, knockback, block, inventory, chunk, and other server updates appear sooner. It does not create, duplicate, "
-                        + "or modify packets, reach, damage, server hit registration, or server TPS, but it may flush packets already queued by vanilla or "
-                        + "another mod slightly sooner. Packet handlers remain on the client thread. Disable if large packet bursts cause render stutter."
+                        + "or modify packets, reach, damage, server hit registration, or server TPS. Outbound flushing and network maintenance stay on vanilla ticks; "
+                        + "only queued incoming packets are applied early on the client thread. Disable if large packet bursts cause render stutter."
         );
 
         enableDroppedItemRenderTweaks = config.get("client", "EnableDroppedItemRenderTweaks", true,
@@ -13543,7 +14962,19 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 "AsyncWorldSelection",
                 "client",
                 true,
-                "If true, the singleplayer world selection screen opens immediately and refreshes the save list on a daemon background loader."
+                "If true, preload the save list on a daemon background loader when client startup finishes. The singleplayer world selection screen opens immediately with cached results and refreshes them in the background."
+        );
+        asyncNeiWorldSaveReload = config.getBoolean(
+                "AsyncNeiWorldSaveReload",
+                "client",
+                true,
+                "Testing. Requires AsyncWorldSelection and NotEnoughItems. If true, NEI's save reload when the singleplayer world selection screen opens no longer parses every level.dat on the client thread; its cleanup of saves/NEI/local data for missing worlds runs on the world selection loader instead."
+        );
+        asyncServerUtilitiesBackupScan = config.getBoolean(
+                "AsyncServerUtilitiesBackupScan",
+                "client",
+                true,
+                "Testing. Requires ServerUtilities. If true, ServerUtilities' scan of every backup archive for its world selection Restore button runs on a background thread instead of blocking the client thread. The Restore button enables once the scan finishes."
         );
         saveWorldBeforeWindowClose = config.getBoolean(
                 "SaveWorldBeforeWindowClose",
@@ -13606,6 +15037,25 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 "general",
                 true,
                 "If true, any entity currently being ridden by a player is completely invincible."
+        );
+
+        rideableDamageTransfersToRider = config.getBoolean(
+                "rideableDamageTransfersToRider",
+                "general",
+                true,
+                "If true, damage dealt to an entity being ridden by a player is redirected to the rider instead. " +
+                        "The mount takes no damage; the rider is hurt through normal damage handling, so the rider's " +
+                        "invulnerability frames, armor, and potions still apply. Damage the rider deals to their own mount is " +
+                        "simply cancelled. Independent of invincibleRideableEntities."
+        );
+
+        rideableDamageTransferMultiplier = config.getFloat(
+                "rideableDamageTransferMultiplier",
+                "general",
+                0.66F,
+                0.0F,
+                100.0F,
+                "Multiplier applied to damage redirected to the rider by rideableDamageTransfersToRider (0.66 = 66%)."
         );
 
         dismountMobsWhenAttackedByPlayer = config.getBoolean(
@@ -14107,6 +15557,13 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 "If true, Netherrack ONLY drops when you're in the Nether."
         );
 
+        allowOwnerPlacedNetherrackDrops = config.getBoolean(
+                "allowOwnerPlacedNetherrackDrops",
+                "general",
+                true,
+                "If true (and enableNetherrackTweak is on), Netherrack you placed yourself outside the Nether drops when you mine it. Other players' or naturally generated Netherrack still drops nothing."
+        );
+
         netherliciousBigNetherTopY = config.getInt(
                 "BigNetherTopY",
                 "netherlicious",
@@ -14119,7 +15576,7 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
         enableDoorAirPlacement = config.getBoolean(
                 "enableDoorAirPlacement",
                 "general",
-                false,
+                true,
                 "If true, doors can be placed without a solid block below and will not break if their support is removed, this allows you to place doors ontop of things like stairs."
         );
 
@@ -14388,19 +15845,6 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 "Multiplier on how long every block takes to mine by hand or tool. 2 = twice as long. Applied after other mining speed changes, so it stacks with them. "
                         + "Blocks that break instantly stay instant. 1 = vanilla."
         );
-        restrictedMobDropsEnabled = config.getBoolean(
-                "restrictedMobDropsEnabled",
-                "tweaks",
-                true,
-                "Toggle for restrictedMobDrops. If false, mob drops are never filtered. Requires restart."
-        );
-        restrictedMobDrops = config.getStringList(
-                "restrictedMobDrops",
-                "tweaks",
-                new String[0],
-                "Items removed from mob death drops when restrictedMobDropsEnabled is true; players' drops are never touched. Format: modid:item, modid:item@meta, or ore:name. "
-                        + "Covers drops from vanilla and modded mobs, including mobs that spawn their drops directly into the world during death. Requires restart."
-        );
         itemLifespanGround = config.getInt(
                 "itemLifespanGround",
                 "tweaks",
@@ -14502,28 +15946,98 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
         );
 
         // --- Hanging ladders & ladder movement tweaks ---
-        enableHangingLadders = config.getBoolean(
-                "enableHangingLadders",
-                "tweaks",
-                false,
-                "Enables Hanging Ladders, extend a ladder downward by right-clicking an existing ladder with another ladder also enables holding jump to climb ladders. [WIP]"
+        enableLaddersModule = config.getBoolean("EnableLaddersModule", "ladders", true,
+                "Enables this module. Requires restart.");
+        render3DLadders = config.getBoolean("Render3DLadders", "ladders", false,
+                "Draw ladders as textured 3D shapes. Requires restart.") && enableLaddersModule;
+        ladderThickness = config.getFloat("LadderThickness", "ladders", 1.0F, 0.25F, 4.0F,
+                "Depth of 3D ladders in texture pixels.");
+        enableHangingLadders = config.getBoolean("enableHangingLadders", "ladders", true,
+                "Enables the hanging ladder gameplay tweaks in this section. Requires restart.") && enableLaddersModule;
+
+        useVanillaHangingLadders = config.getBoolean(
+                "useVanillaHangingLadders", "ladders", true,
+                "Use vanilla ladders for downward extension, thin contact climbing and placement on non-air side faces. Removes the separate Hanging Ladder block and item. Enable only in worlds that do not use the separate block. Requires restart."
+        );
+
+        extendLaddersDownward = config.getBoolean("extendLaddersDownward", "ladders", true,
+                "Right-click with the matching ladder item to extend a ladder column downward.");
+        laddersOnAnySurface = config.getBoolean("laddersOnAnySurface", "ladders", true,
+                "In vanilla mode, allow ladders on non-air side faces, excluding ladders.");
+        doubleSidedLadders = config.getBoolean("doubleSidedLadders", "ladders", true,
+                "Draw both faces of flat hanging ladders or flat vanilla ladders in vanilla mode.");
+        ladderContactClimbing = config.getBoolean("ladderContactClimbing", "ladders", true,
+                "Use contact-based climbing without vanilla's whole-block movement clamp. Uses thin collision to detect contact on all sides.");
+        thinLadderCollision = config.getBoolean("thinLadderCollision", "ladders", true,
+                "Use the inset solid ladder slab even when contact climbing is disabled.");
+        ladderJumpClimb = config.getBoolean("ladderJumpClimb", "ladders", true,
+                "With contact climbing, hold the jump key to ascend.");
+        ladderSneakHold = config.getBoolean("ladderSneakHold", "ladders", true,
+                "With contact climbing, hold sneak to stop vertical movement.");
+        clampLadderDescent = config.getBoolean("clampLadderDescent", "ladders", false,
+                "With contact climbing, cap descent at the vanilla ladder speed.");
+
+        enableFasterLadders = config.getBoolean(
+                "enableFasterLadders",
+                "ladders",
+                true,
+                "With contact climbing enabled, looking upward increases hanging-ladder climb speed, scaled by pitch. Applies to jump and movement into the ladder."
+        );
+
+        enableForwardLadderClimb = config.getBoolean(
+                "enableForwardLadderClimb",
+                "ladders",
+                true,
+                "With contact climbing enabled, movement input into a hanging ladder climbs it from either side. Moving parallel to the ladder does not climb."
         );
 
         floatingLaddersRequireSneak = config.getBoolean(
                 "floatingLaddersRequireSneak",
-                "tweaks",
+                "ladders",
                 false,
                 "If true, you must be sneaking while right-clicking the ladder to extend it downward."
         );
 
         floatingLaddersMaxScan = config.getInt(
                 "floatingLaddersMaxScan",
-                "tweaks",
+                "ladders",
                 256,
                 0,
                 256,
                 "Maximum number of ladder blocks to scan downward when finding the bottom of a ladder column."
         );
+
+        // --- Hanging vines & vine movement tweaks (vanilla vines and modded BlockVine subclasses) ---
+        enableVinesModule = config.getBoolean("EnableVinesModule", "vines", true,
+                "Enables this module. Applies to vanilla vines and modded vines that extend the vanilla vine block. Requires restart.");
+        render3DVines = config.getBoolean("Render3DVines", "vines", false,
+                "Draw vines as textured 3D shapes. Requires restart.") && enableVinesModule;
+        vineThickness = config.getFloat("VineThickness", "vines", 1.0F, 0.25F, 4.0F,
+                "Depth of 3D vines in texture pixels.");
+        enableHangingVines = config.getBoolean("enableHangingVines", "vines", true,
+                "Enables the hanging vine gameplay tweaks in this section. Requires restart.") && enableVinesModule;
+        extendVinesDownward = config.getBoolean("extendVinesDownward", "vines", true,
+                "Right-click a vine with the same vine item to extend its column downward, copying the bottom vine's faces.");
+        vinesOnAnySurface = config.getBoolean("vinesOnAnySurface", "vines", true,
+                "Allow vines on non-air side faces, excluding vines. Natural vine spreading still requires full blocks.");
+        vineContactClimbing = config.getBoolean("vineContactClimbing", "vines", true,
+                "Use contact-based climbing without vanilla's whole-block movement clamp. Uses thin collision on each vine face to detect contact on all sides. Ceiling-only vines keep vanilla climbing.");
+        thinVineCollision = config.getBoolean("thinVineCollision", "vines", true,
+                "Give each vine face an inset solid slab even when contact climbing is disabled.");
+        vineJumpClimb = config.getBoolean("vineJumpClimb", "vines", true,
+                "With contact climbing, hold the jump key to ascend.");
+        vineSneakHold = config.getBoolean("vineSneakHold", "vines", true,
+                "With contact climbing, hold sneak to stop vertical movement.");
+        clampVineDescent = config.getBoolean("clampVineDescent", "vines", false,
+                "With contact climbing, cap descent at the vanilla ladder speed.");
+        enableFasterVines = config.getBoolean("enableFasterVines", "vines", true,
+                "With contact climbing enabled, looking upward increases vine climb speed, scaled by pitch. Applies to jump and movement into the vine.");
+        enableForwardVineClimb = config.getBoolean("enableForwardVineClimb", "vines", true,
+                "With contact climbing enabled, movement input into a vine face climbs it from either side. Moving parallel to the face does not climb.");
+        hangingVinesRequireSneak = config.getBoolean("hangingVinesRequireSneak", "vines", false,
+                "If true, you must be sneaking while right-clicking the vine to extend it downward.");
+        hangingVinesMaxScan = config.getInt("hangingVinesMaxScan", "vines", 256, 0, 256,
+                "Maximum number of vine blocks to scan downward when finding the bottom of a vine column.");
 
         // disable specific potions on players
         disableSpecificPotions = config.getBoolean(
@@ -14681,15 +16195,20 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 "petRosterWhitelist",
                 "pets",
                 new String[0],
-                "Optional Pet Roster entity whitelist. When this list contains entries, only matching pets appear in the Pet Roster. Empty keeps the normal owned-pet roster behavior.\n" +
-                        "Use registered entity ids such as Wolf or riftflux.Bison. Matching is case-insensitive."
+                "Additional entity types whose existing player ownership is recognized by the Pet Roster. Normal supported pets remain included. This does not tame or claim mobs.\n" +
+                        "Use registered entity ids. Matching is case-insensitive; restart to change. Additional mobs must expose getOwnerUUID, getOwnerUuid, getOwnerId, getOwnerName, or getOwner returning a UUID, player, or owner string."
+        );
+
+        petRosterInstilledLoyalty = config.getBoolean(
+                "petRosterInstilledLoyalty", "pets", true,
+                "Recognize mobs owned through Thaumic Horizons Instilled Loyalty as pets. Requires Pet Roster; restart to change."
         );
 
         petRosterBlacklist = config.getStringList(
                 "petRosterBlacklist",
                 "pets",
-                new String[0],
-                "Pet Roster entity blacklist. Matching pets remain tracked but never appear in the Pet Roster. Blacklist takes priority over the whitelist.\n" +
+                new String[]{"magianaturalis.ferocious_revenant"},
+                "Pet Roster entity blacklist. Matching entities are excluded from pet tracking, the roster, pet death messages, and pet graves. Blacklist takes priority over the whitelist.\n" +
                         "Use registered entity ids such as Wolf or riftflux.Bison. Matching is case-insensitive."
         );
 
@@ -14763,6 +16282,34 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 "placeable_gunpowder",
                 true,
                 "If true, ignited placeable gunpowder directly ignites adjacent HBM NTM explosive barrels, which normally only react to fire."
+        );
+
+        arrowsDetonateExplosives = config.getBoolean(
+                "ArrowsDetonateExplosives",
+                "projectile_detonation",
+                true,
+                "If true, any arrow instantly detonates TNT, HBM NTM explosive blocks (including barrels) it hits, and bomb flowers it flies through."
+        );
+
+        flansBulletsDetonateExplosives = config.getBoolean(
+                "FlansBulletsDetonateExplosives",
+                "projectile_detonation",
+                true,
+                "If true, Flan's Mod bullets instantly detonate TNT, HBM NTM explosive blocks (including barrels) they hit, and bomb flowers they fly through."
+        );
+
+        hbmBulletsDetonateExplosives = config.getBoolean(
+                "HbmBulletsDetonateExplosives",
+                "projectile_detonation",
+                true,
+                "If true, HBM NTM bullets instantly detonate TNT, bomb flowers, and every HBM NTM explosive block (including barrels) they hit."
+        );
+
+        projectilesDetonateBombs = config.getBoolean(
+                "ProjectilesDetonateBombs",
+                "projectile_detonation",
+                true,
+                "If true, arrows and gun bullets that hit a LegendGear bomb (such as one popped from a bomb flower) detonate it instantly."
         );
 
         butterflyKnifeDurability = config.getInt(
@@ -14973,6 +16520,20 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 "If true, all Glint Rune colors can appear in dungeon chests."
         );
 
+        glintRuneColoredTorches = config.getBoolean(
+                "glintRuneColoredTorches",
+                "vortex",
+                true,
+                "If true, using a Glint Rune on a placed torch colours its flame. A null rune restores a normal torch. Coloured torches drop normal torches. Restart required."
+        );
+
+        glintRuneStarbeamNodes = config.getBoolean(
+                "glintRuneStarbeamNodes",
+                "vortex",
+                true,
+                "If true, Glint Runes colour legacy Starbeam Rails and placed star pieces. Coloured nodes only connect to nodes of the same colour; uncoloured nodes only connect to uncoloured ones."
+        );
+
         randomizeEnchantedGlintColors = config.getBoolean(
                 "randomizeEnchantedGlintColors",
                 "vortex",
@@ -14984,11 +16545,15 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 "translucentItemRuneGlint",
                 "vortex",
                 true,
-                "Use the original texture and additive item glint without reverse-subtractive darkening. Applies to inventory, held and dropped items; vanilla glint and armour glints are unchanged. False restores the old additive/subtractive method."
+                "Use rune-coloured enchantment glints with a neutral copy of the resource pack's glint pattern, eliminating purple texture bias. Preserve vanilla/Angelica/Beddium animation, blending, batching and depth handling. False restores the old additive/subtractive method. Ordinary and armour glints are unchanged. Restart required."
+        );
+        glintRuneIntensity = config.getFloat(
+                "glintRuneIntensity", "vortex", 1.5F, 0.25F, 2.5F,
+                "Coloured item glint strength multiplier. Rune brightness is preserved, not normalised. Only applies when translucentItemRuneGlint is true. Restart required."
         );
         glintRuneAnvilCost = config.getInt(
                 "glintRuneAnvilCost", "vortex", 15, 1, 39,
-                "Experience levels charged to apply a Glint Rune in an anvil, including blank runes. Consumes one rune. Range 1-39 keeps the result below vanilla's Too Expensive limit."
+                "Experience levels charged to apply a Glint Rune in an anvil, including null runes. Consumes one rune. Range 1-39 keeps the result below vanilla's Too Expensive limit."
         );
         glintRuneOnUnenchantedItems = config.getBoolean(
                 "glintRuneOnUnenchantedItems",
@@ -15158,7 +16723,7 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
         int despawnInterval = config.getInt(
                 "MobDespawnCheckInterval",
                 SERVERSIDE_OPTIMIZATIONS_CATEGORY,
-                16,
+                32,
                 1,
                 32,
                 "Only used with OptimizeMobDespawning. Ticks between each mob's despawn check (vanilla checks every tick). "
@@ -15316,6 +16881,20 @@ mobDespawnProtectMaxChunks = config.getInt(                "MobDespawnProtectMax
         );
         threadedPathfinding.setRequiresMcRestart(true);
         multithreadedMobPathfindingEnabled = threadedPathfinding.getBoolean(true);
+        Property millenairePathfinding = config.get(
+                "millenaire", "EnableRiftFluxAsyncPathfinding", true,
+                "Use RiftFlux's loaded-chunk snapshot pathfinding for Millénaire villagers. Requires "
+                        + "EnableMultithreadedMobPathfinding and a restart."
+        );
+        millenairePathfinding.setRequiresMcRestart(true);
+        millenaireAsyncPathfindingEnabled = millenairePathfinding.getBoolean(true);
+        net.minecraftforge.common.config.Property millenaireWorldInfo = config.get(
+                SERVERSIDE_OPTIMIZATIONS_CATEGORY, "MillenaireServerThreadWorldInfo", true,
+                "Run scheduled Millenaire village-map chunk scans on the server thread. Prevents live-world reads "
+                        + "and shared map writes from a newly created background thread. Scan work contributes to "
+                        + "server tick time. Requires restart.");
+        millenaireWorldInfo.setRequiresMcRestart(true);
+        millenaireServerThreadWorldInfo = millenaireWorldInfo.getBoolean(true);
         multithreadedMobPathfindingThreads = config.getInt(
                 "MultithreadedMobPathfindingThreads",
                 SERVERSIDE_OPTIMIZATIONS_CATEGORY,
@@ -15355,24 +16934,6 @@ mobDespawnProtectMaxChunks = config.getInt(                "MobDespawnProtectMax
                 4096,
                 1048576,
                 "Largest immutable collision snapshot accepted. Larger searches fall back to vanilla pathfinding."
-        );
-        multithreadedMobPathfindingMaxSnapshotBlocksPerTick = config.getInt(
-                "MultithreadedMobPathfindingMaxSnapshotBlocksPerTick",
-                SERVERSIDE_OPTIMIZATIONS_CATEGORY,
-                524288,
-                4096,
-                8388608,
-                "Legacy path-only snapshot budget retained for existing config files. "
-                        + "AsyncOptimizationMaxSnapshotUnitsPerTick is now the shared budget for every planner."
-        );
-        multithreadedMobPathfindingMaxSnapshotMillisecondsPerTick = config.getInt(
-                "MultithreadedMobPathfindingMaxSnapshotMillisecondsPerTick",
-                SERVERSIDE_OPTIMIZATIONS_CATEGORY,
-                2,
-                1,
-                20,
-                "Legacy path-only snapshot wall-time budget retained for existing config files. "
-                        + "Snapshot admission now uses the shared weighted coordinator budget."
         );
         multithreadedMobPathfindingMaxVisitedNodes = config.getInt(
                 "MultithreadedMobPathfindingMaxVisitedNodes",
@@ -15529,8 +17090,8 @@ mobDespawnProtectMaxChunks = config.getInt(                "MobDespawnProtectMax
                 SERVERSIDE_OPTIMIZATIONS_CATEGORY,
                 "EnablePersistentChunkCache",
                 true,
-                "Cache Forge's persistent-chunk view between ticket changes. Force/unforce ticket events invalidate it, "
-                        + "and the cache refreshes after each world tick so dynamic Forge tickets remain authoritative. Requires restart."
+                "Use one direct lookup of Forge's authoritative persistent-chunk view. "
+                        + "Avoids a redundant world cache and periodic refresh. Requires restart."
         );
         persistentChunkCache.setRequiresMcRestart(true);
         persistentChunkCacheEnabled = persistentChunkCache.getBoolean(true);
@@ -15880,6 +17441,14 @@ mobDespawnProtectMaxChunks = config.getInt(                "MobDespawnProtectMax
     /** Registers Gravestone properties during RiftFlux's primary config pass so comments are always serialized. */
     private static void registerGravestoneConfigSchema() {
         final String category = "gravestone";
+        curseSpawnerSpeedMultiplier = config.getFloat("CurseSpawnerSpeedMultiplier", category, 1.5F, 1.0F, 10.0F,
+                "Speeds up active mob spawner countdowns within 16 blocks of a cursed player. Does not stack or bypass spawner limits. 1.0 disables the boost.");
+        curseHostileMobCapBonus = config.getInt("CurseHostileMobCapBonus", category, 40, 0, 1000,
+                "Extra natural hostile mob capacity per cursed player spawn area. Requires MobSpawnPerPlayerCap. Players grouped into one area share one bonus. 0 disables it.");
+        curseBlackFog = config.getBoolean("CurseBlackFog", category, true,
+                "Shows black fog around the local player while cursed. Mist, blindness, and submerged fog keep their own rendering.");
+        curseFogDistance = config.getInt("CurseFogDistance", category, 14, 2, 128,
+                "Distance in blocks at which Curse fog becomes opaque. Lower values make it thicker. Requires CurseBlackFog.");
 
         config.get(category, "GenerateCatacombs", true, "Enable or disable catacombs generation.");
         config.get(category, "MaximumCatacombsGenerationHeight", 75, "Maximum ground height at which catacombs are allowed to generate.");
@@ -15912,6 +17481,11 @@ mobDespawnProtectMaxChunks = config.getInt(                "MobDespawnProtectMax
         config.get(category, "ChiselItems", new String[]{"riftflux:Chisel"}, "Items accepted as chisels in all Gravestone crafting recipes. Use modid:item or modid:item:metadata. Remove riftflux:Chisel to disable the built-in chisel in recipes.");
 
         config.get(category, "CanPlaceGravesEveryWhere", true, "Allows gravestones to be placed on any type of surface.");
+        config.get(category, "DeathGravesReplaceFoliage", true, "Allow death graves to replace foliage such as tall grass and Wheatfield barley when the block marks itself replaceable. Does not affect manual placement or world generation.");
+        config.getInt("DeathGraveSearchRadius", category, 7, 0, gravestone.config.GraveStoneConfig.MAX_DEATH_GRAVE_SEARCH_RADIUS,
+                "Horizontal search radius in blocks for death graves. Each layer searches a square centered on the death position. 0 searches only the death column.");
+        config.getInt("DeathGraveSearchDepth", category, 7, 0, 64,
+                "Local vertical search distance in blocks for death graves. Search this many layers down first, then the same distance up, before trying fallback placement.");
         config.get(category, "WaterlogGravestones", true, "Allow gravestones to be liquid-logged with water, lava, Hotspring Water, and modded Forge fluids. Requires restart.");
         config.get(category, "EnablePlayerDeathGraves", true, "Enable this module's player-death graves and inventory capture. Disable when another grave mod handles player deaths; all other Gravestone content remains enabled.");
         config.get(category, "EnableXaeroMinimapGraveWaypoints", true, "Make Xaero's Minimap death waypoint use the exact location where the player's gravestone was placed. Disable to retain Xaero's normal death-location waypoint behavior.");
@@ -17365,6 +18939,10 @@ mobDespawnProtectMaxChunks = config.getInt(                "MobDespawnProtectMax
                 || containsInt(postProcessDimensionWhitelist, dimensionId);
     }
 
+    public static float getPostProcessWorldBloomPreblurResolutionScale() {
+        return postProcessWorldBloomPreblurResolutionScale;
+    }
+
     public static PostProcessDimensionSettings getPostProcessSettings(int dimensionId) {
         PostProcessDimensionSettings settings = postProcessDimensionOverrides == null
                 ? null
@@ -17456,6 +19034,185 @@ mobDespawnProtectMaxChunks = config.getInt(                "MobDespawnProtectMax
 
     private static String normalizeConfigName(String value) {
         return value == null ? "" : value.trim().toLowerCase(Locale.ROOT).replace("_", "").replace("-", "").replace(" ", "");
+    }
+
+    private static final String NEP_CATEGORY = "notenoughpets";
+
+    /**
+     * NotEnoughPets features (parrots, crows, shoulder perching, cat/dog/wolf/mooshroom variants, village strays),
+     * built on the vanilla entities and RiftFlux systems instead of NotEnoughPets' replacement entities.
+     */
+    private static void loadNotEnoughPetsConfig(Configuration config) {
+        String c = NEP_CATEGORY;
+        enableNotEnoughPetsModule = config.getBoolean("EnableModule", c, true,
+                "Enables the NotEnoughPets module: parrots and crows (tameable, shoulder perching, pet roster), extra random cat, dog and wolf textures on the vanilla ocelot and wolf, brown mooshrooms, village stray cats and dogs and swamp hut black cats. Remove the separate NotEnoughPets mod when using this. Requires restart.");
+
+        nepParrots = config.getBoolean("EnableParrots", c, true, "Adds parrots. Requires restart.");
+        nepCrows = config.getBoolean("EnableCrows", c, true, "Adds crows (parrot model with crow textures and sounds). Requires restart.");
+        nepParrotSpawnWeight = config.getInt("ParrotSpawnWeight", c, 10, 0, 1000,
+                "Natural spawn weight of parrots in every jungle-type biome (Forge JUNGLE biome tag), through the RiftFlux mob spawning system. A MobSpawning whitelist row for the parrot replaces this default. 0 disables natural spawning. Requires restart.");
+        nepParrotMaxGroup = config.getInt("ParrotMaxGroup", c, 2, 1, 16, "Largest natural parrot group. Requires restart.");
+        nepCrowSpawnWeight = config.getInt("CrowSpawnWeight", c, 8, 0, 1000,
+                "Natural spawn weight of crows in forests and snowy coniferous biomes (never jungles), through the RiftFlux mob spawning system. A MobSpawning whitelist row for the crow replaces this default. 0 disables natural spawning. Requires restart.");
+        nepCrowMaxGroup = config.getInt("CrowMaxGroup", c, 3, 1, 16, "Largest natural crow group. Requires restart.");
+
+        String itemFormat = " Format: modid:item[@meta]|value or ore:name|value; @* matches any metadata, an ore name may use * as a wildcard.";
+        String healFormat = " Value is the health restored; leave it out to use the food's own value (or the default amount for non-food items). Empty list: no healing food.";
+        nepParrotTamingItems = config.getStringList("ParrotTamingItems", c,
+                new String[]{"minecraft:wheat_seeds|10", "minecraft:pumpkin_seeds|10", "minecraft:melon_seeds|10",
+                        "etfuturum:beetroot_seeds|10", "ore:seedBeetroot|10", "ore:listAllseed|10"},
+                "Items that may tame a wild parrot, with the chance per item fed in percent (10) or as a fraction 0-1. Tamed parrots breed with the same items." + itemFormat);
+        nepParrotHealingItems = config.getStringList("ParrotHealingItems", c,
+                new String[]{"minecraft:wheat_seeds", "minecraft:pumpkin_seeds", "minecraft:melon_seeds",
+                        "etfuturum:beetroot_seeds", "ore:seedBeetroot", "ore:listAllseed"},
+                "Items that heal a tamed parrot." + healFormat + itemFormat);
+        nepParrotHealDefault = config.getFloat("ParrotHealDefaultAmount", c, 1.0F, 0.0F, 100.0F,
+                "Health a parrot healing item restores when its entry has no value and it is not food.");
+        nepCrowTamingItems = config.getStringList("CrowTamingItems", c, new String[]{"minecraft:cookie|10"},
+                "Items that may tame a wild crow, with the chance per item fed in percent (10) or as a fraction 0-1. Tamed crows breed with the same items." + itemFormat);
+        nepCrowHealingItems = config.getStringList("CrowHealingItems", c, new String[]{"minecraft:cookie"},
+                "Items that heal a tamed crow." + healFormat + itemFormat);
+        nepCrowHealDefault = config.getFloat("CrowHealDefaultAmount", c, 1.0F, 0.0F, 100.0F,
+                "Health a crow healing item restores when its entry has no value and it is not food.");
+        nepParrotCookiePoison = config.getBoolean("ParrotCookiePoison", c, true,
+                "Feeding a cookie to a parrot poisons it (crows eat cookies safely).");
+        nepParrotCookieKills = config.getBoolean("ParrotCookieKills", c, false,
+                "If true, a cookie kills a parrot outright instead of only poisoning it. Needs ParrotCookiePoison.");
+        nepShoulderPerching = config.getBoolean("ShoulderPerching", c, true,
+                "Tamed parrots and crows following their owner land on the owner's shoulders when they bump into them. They hop off when the owner falls, swims, rides, flies, takes damage or dies. Requires restart.");
+        nepShoulderDismountFallHeight = config.getFloat("ShoulderDismountFallHeight", c, 1.1F, 0.0F, 64.0F,
+                "Fall distance in blocks at which perched birds hop off.");
+        nepParrotMimicry = config.getBoolean("ParrotMimicry", c, true,
+                "Parrots now and then imitate a nearby mob from ParrotMimicSounds.");
+        nepParrotImitatePercent = config.getInt("ParrotImitatePercent", c, 100, 0, 100,
+                "How often parrots imitate, as a percentage of the 1.12 rate.");
+        nepParrotAmbientPercent = config.getInt("TamedParrotAmbientPercent", c, 100, 0, 100,
+                "How often tamed parrots and crows make their idle sound, as a percentage of the normal rate.");
+        nepParrotMimicSounds = config.getStringList("ParrotMimicSounds", c, new String[]{
+                "net.minecraft.entity.monster.EntityBlaze|mob.blaze.breathe|1.8",
+                "net.minecraft.entity.monster.EntityCaveSpider|mob.spider.say|1.8",
+                "net.minecraft.entity.monster.EntityCreeper|creeper.primed|1.8",
+                "net.minecraft.entity.boss.EntityDragon|mob.enderdragon.growl|1.8",
+                "net.minecraft.entity.monster.EntityEnderman|mob.endermen.idle|1.7",
+                "net.minecraft.entity.monster.EntityGhast|mob.ghast.moan|1.8",
+                "net.minecraft.entity.monster.EntityMagmaCube|mob.magmacube.big|1.8",
+                "net.minecraft.entity.monster.EntityPigZombie|mob.zombiepig.zpig|1.8",
+                "net.minecraft.entity.monster.EntitySilverfish|mob.silverfish.say|1.8",
+                "net.minecraft.entity.monster.EntitySkeleton|mob.skeleton.say|1.7",
+                "net.minecraft.entity.monster.EntitySlime|mob.slime.big|1.8",
+                "net.minecraft.entity.monster.EntitySpider|mob.spider.say|1.8",
+                "net.minecraft.entity.boss.EntityWither|mob.wither.idle|1.8",
+                "net.minecraft.entity.monster.EntityZombie|mob.zombie.say|1.8"},
+                "Mobs parrots imitate. Format: entity ID or class name|sound|pitch. Subclasses of a listed class are imitated with its sound. Unknown entities are skipped.");
+        nepParrotsDance = config.getBoolean("ParrotsDance", c, true,
+                "Parrots within 3.5 blocks of a playing jukebox dance. Requires restart.");
+        nepDisabledParrotVariants = config.getStringList("DisabledParrotVariants", c, new String[0],
+                "Parrot variants never given to new parrots: red_blue, blue, green, yellow_blue, grey, african_grey, black, dusky, galah, golden, rainbow, rosy_faced, white. Existing parrots keep theirs.");
+        nepDisabledCrowVariants = config.getStringList("DisabledCrowVariants", c, new String[0],
+                "Crow variants never given to new crows: red_blue, blue, green, yellow_blue, grey. Existing crows keep theirs.");
+
+        nepCatBreeds = config.getBoolean("EnableCatBreeds", c, true,
+                "Ocelots and cats use the extra cat textures (stray, swamp hut and tamed cats). Requires restart.");
+        nepDogBreeds = config.getBoolean("EnableDogBreeds", c, true,
+                "Wolves use the extra wolf colours and dog breed textures (village strays). Requires restart.");
+        nepWildWolfColours = config.getBoolean("WildWolfColours", c, true,
+                "Naturally spawned wolves get a random wolf colour (ashen, black, chestnut, rusty, snowy, spotted, striped, woods or the normal pale wolf).");
+        nepWildWolfNormalChance = config.getInt("WildWolfNormalColourChance", c, 50, 0, 100,
+                "Percent of naturally spawned wolves that keep the normal pale wolf colour; the rest get a random enabled colour.");
+        nepTamedOcelotsBecomeRandomCat = config.getBoolean("TamedOcelotsBecomeRandomCat", c, false,
+                "If true, taming a wild ocelot turns it into a random cat breed (like vanilla). If false it stays an ocelot; cat breeds come from village strays and swamp huts.");
+        nepTamedWolvesBecomeRandomDog = config.getBoolean("TamedWolvesBecomeRandomDog", c, false,
+                "If true, taming a wild wolf turns it into a random dog breed. If false it keeps its wolf colour.");
+        nepDisabledCatBreeds = config.getStringList("DisabledCatBreeds", c, new String[0],
+                "Cat breeds never given to new cats: tuxedo, red_tabby, siamese, british_shorthair, calico, persian, ragdoll, white, jellie, black, brown_tabby, gray_tabby, juno, willie, lily, boo, winslow, blitzkrieg, princess, cocoa. Existing cats keep theirs.");
+        nepDisabledDogBreeds = config.getStringList("DisabledDogBreeds", c, new String[0],
+                "Dog breeds never given to new dogs: blocco, white_terrier, red_shiba_inu, beagle, pug, border_collie, boston_terrier, st_bernard, golden_retriever, siberian_husky, black_mountain_feist. Existing dogs keep theirs.");
+        nepDisabledWolfColours = config.getStringList("DisabledWolfColours", c, new String[0],
+                "Wolf colours never given to new wolves: rusty, chestnut, ashen, black, snowy, spotted, striped, woods. Existing wolves keep theirs.");
+        nepCatTamingItems = config.getStringList("CatTamingItems", c, new String[]{"minecraft:fish@*|33"},
+                "Items that may tame a wild ocelot or stray cat within 3 blocks, with the chance per item fed in percent or as a fraction 0-1. Replaces the vanilla raw fish taming." + itemFormat);
+        nepCatHealingItems = config.getStringList("CatHealingItems", c,
+                new String[]{"minecraft:fish@0", "ore:codRaw", "ore:salmonRaw", "ore:listAllfishraw"},
+                "Items that heal a tamed cat." + healFormat + itemFormat);
+        nepCatHealDefault = config.getFloat("CatHealDefaultAmount", c, 2.0F, 0.0F, 100.0F,
+                "Health a cat healing item restores when its entry has no value and it is not food.");
+        nepDogTamingItems = config.getStringList("DogTamingItems", c, new String[]{"minecraft:bone|33"},
+                "Items that may tame a wild wolf or stray dog, with the chance per item fed in percent or as a fraction 0-1. Replaces the vanilla bone taming." + itemFormat);
+        nepDogHealingItems = config.getStringList("DogHealingItems", c, new String[]{"minecraft:beef", "ore:listAllmeatraw"},
+                "Items that heal a tamed dog or wolf, in addition to vanilla wolf food." + healFormat + itemFormat);
+        nepDogHealDefault = config.getFloat("DogHealDefaultAmount", c, 3.0F, 0.0F, 100.0F,
+                "Health a dog healing item restores when its entry has no value and it is not food.");
+        nepCatIdleSoundPercent = config.getInt("TamedCatIdleSoundPercent", c, 25, 0, 100,
+                "How often tamed cats meow and purr, as a percentage of the vanilla rate.");
+        nepDogIdleSoundPercent = config.getInt("TamedDogIdleSoundPercent", c, 50, 0, 100,
+                "How often tamed dogs and wolves pant, bark and whine, as a percentage of the vanilla rate.");
+        nepCatCollars = config.getBoolean("CatCollars", c, true,
+                "Tamed cats wear a collar (red by default) that their owner can dye with any dye, like a wolf's. Needs EnableCatBreeds. Requires restart.");
+        nepCatSounds = config.getBoolean("CatSounds", c, true,
+                "Cats use NotEnoughPets sounds: strays meow, wild cats beg while following someone holding fish, ocelots have their own calls, and cats munch when fed. Needs EnableCatBreeds. Requires restart.");
+        String newborn = " 0: the baby is born wild. 1: it belongs to its parent's owner (vanilla). 2: it belongs to the player who bred the parents, or the parent's owner when nobody did.";
+        nepNewbornOwnerCat = config.getInt("NewbornOwnerCat", c, 2, 0, 2, "Who owns a kitten born to tamed cats." + newborn);
+        nepNewbornOwnerDog = config.getInt("NewbornOwnerDog", c, 2, 0, 2, "Who owns a puppy born to tamed dogs or wolves." + newborn);
+        nepNewbornOwnerBird = config.getInt("NewbornOwnerBird", c, 2, 0, 2, "Who owns a chick born to tamed parrots or crows." + newborn);
+
+        // Ocelots are plain wild ocelots; cats are ocelots wearing a cat breed (stray cats). Tamed ones never hunt.
+        nepOcelotBehaviour = config.getBoolean("OcelotBehaviour", c, true,
+                "Master switch for the ocelot and stray cat options below (kittens, prey, wild breeding, fighting back). Off keeps vanilla ocelot behaviour with no added hooks. Requires restart.");
+        nepOcelotJungleSpawns = config.getBoolean("OcelotJungleSpawns", c, true,
+                "Ocelots spawn in every Forge JUNGLE biome (modded jungles too) instead of only vanilla jungles, through the RiftFlux spawn system. A MobSpawning whitelist row for ocelots replaces this. Requires restart.");
+        nepOcelotSpawnWeight = config.getInt("OcelotSpawnWeight", c, 2, 0, 100, "Spawn weight of ocelots in jungle biomes (vanilla 2). Requires restart.");
+        nepOcelotMaxGroup = config.getInt("OcelotMaxGroup", c, 1, 1, 8, "Largest group of adult ocelots spawned together (vanilla 1). Requires restart.");
+        nepOcelotKittenChance = config.getInt("OcelotKittenChance", c, 11, 0, 100,
+                "Percent chance a newly spawned wild ocelot comes with kittens (vanilla: 14 percent, always 2). Needs OcelotBehaviour.");
+        nepOcelotKittenMin = config.getInt("OcelotKittenMin", c, 1, 1, 8, "Fewest kittens a wild ocelot spawns with. Needs OcelotBehaviour.");
+        nepOcelotKittenMax = config.getInt("OcelotKittenMax", c, 3, 1, 8, "Most kittens a wild ocelot spawns with. Needs OcelotBehaviour.");
+        nepCatKittenChance = config.getInt("StrayCatKittenChance", c, 11, 0, 100,
+                "Percent chance a newly spawned stray cat (village stray, spawn egg) comes with kittens of its breed. Needs OcelotBehaviour.");
+        nepCatKittenMin = config.getInt("StrayCatKittenMin", c, 1, 1, 8, "Fewest kittens a stray cat spawns with. Needs OcelotBehaviour.");
+        nepCatKittenMax = config.getInt("StrayCatKittenMax", c, 3, 1, 8, "Most kittens a stray cat spawns with. Needs OcelotBehaviour.");
+        String[] defaultPrey = new String[]{"Chicken", "com.wildmobsmod.entity.passive.mouse.EntityMouse",
+                "drzhark.mocreatures.entity.animal.MoCEntityMouse"};
+        String preyHelp = " Entries are entity names (Chicken), class simple names or full class names; subclasses of a listed class count. Unknown names match nothing. Empty: they hunt nothing. Needs OcelotBehaviour. Requires restart.";
+        nepOcelotPrey = config.getStringList("OcelotPrey", c, defaultPrey, "Mobs wild ocelots hunt (vanilla: chickens)." + preyHelp);
+        nepCatPrey = config.getStringList("StrayCatPrey", c, defaultPrey, "Mobs untamed stray cats hunt." + preyHelp);
+        nepOcelotHuntChance = config.getInt("OcelotHuntChance", c, 500, 1, 10000,
+                "A wild ocelot looks for prey on average once every this many ticks (vanilla 750 for chickens). Needs OcelotBehaviour.");
+        nepCatHuntChance = config.getInt("StrayCatHuntChance", c, 500, 1, 10000,
+                "An untamed stray cat looks for prey on average once every this many ticks. Needs OcelotBehaviour.");
+        nepOcelotWildBreeding = config.getBoolean("OcelotWildBreeding", c, false,
+                "Wild ocelots can breed with each other when both are in love. Off: only tamed ones breed (vanilla). Needs OcelotBehaviour.");
+        nepCatWildBreeding = config.getBoolean("StrayCatWildBreeding", c, false,
+                "Untamed stray cats can breed with each other when both are in love. Off: only tamed ones breed (vanilla). Needs OcelotBehaviour.");
+        nepOcelotRetaliate = config.getBoolean("OcelotFightBack", c, true,
+                "A wild ocelot that is attacked fights back (pouncing with Battle Cats' Pounce) instead of fleeing, until it loses track of the attacker. They never start fights with players. Needs OcelotBehaviour. Requires restart.");
+        nepCatRetaliate = config.getBoolean("StrayCatFightBack", c, true,
+                "An untamed stray cat that is attacked fights back the same way. Needs OcelotBehaviour. Requires restart.");
+        nepDogBreedScale = config.getBoolean("DogBreedScale", c, true,
+                "Dog breeds render at their breed size (pugs are small, St. Bernards large). Visual only. Requires restart.");
+
+        nepVillageStrays = config.getBoolean("VillageStrays", c, true,
+                "Villages slowly gain untamed stray cats and dogs of random breeds, which can be tamed with CatTamingItems and DogTamingItems. Requires restart.");
+        nepStrayDimensions = config.get(c, "StrayDimensions", new int[]{0}, "Dimensions whose villages gain strays.").getIntList();
+        nepVillageStrayCapCat = config.getInt("VillageStrayCapCat", c, 10, 0, 100,
+                "Most stray cats a village holds; the village's size also limits it.");
+        nepVillageStrayCapDog = config.getInt("VillageStrayCapDog", c, 10, 0, 100,
+                "Most stray dogs a village holds; the village's size also limits it.");
+        nepStrayCatFraction = config.getFloat("VillageStrayCatFraction", c, 0.75F, 0.0F, 1.0F,
+                "Share of village strays that are cats; the rest are dogs.");
+        nepVillageStrayRatePercent = config.getInt("VillageStrayRatePercent", c, 50, 0, 100,
+                "Every 1.5 seconds each village below its stray limits tries to add a stray this percent of the time.");
+        nepStrayCapFromVillageRadius = config.getBoolean("StrayCapFromVillageRadius", c, true,
+                "Limit strays by village area (one per 500 square blocks) instead of by villagers and doors. Use true with mods that replace villagers.");
+        nepSwampHutCats = config.getBoolean("SwampHutCats", c, true,
+                "A black cat spawns in each newly generated swamp hut, next to the witch. Requires restart.");
+        nepSwampHutCatNames = config.getStringList("SwampHutCatNames", c, new String[]{
+                "Salem", "Midnight", "Shadow", "Onyx", "Jinx", "Nyx", "Hex", "Binx", "Soot", "Smudge",
+                "Licorice", "Pepper", "Ebony", "Phantom", "Raven", "Spooky", "Mystic", "Cinder", "Morticia", "Grimalkin"},
+                "Names given to swamp hut black cats, picked at random. Empty: unnamed.");
+        nepBrownMooshrooms = config.getBoolean("BrownMooshrooms", c, true,
+                "Some mooshrooms are brown: brown texture, brown mushrooms on their back and brown mushrooms when sheared. Calves take after a random parent. Requires restart.");
+        nepBrownMooshroomChance = config.getInt("BrownMooshroomChance", c, 25, 0, 100,
+                "Percent of newly spawned mooshrooms that are brown.");
     }
 
     public static boolean isPostProcessingActive() {

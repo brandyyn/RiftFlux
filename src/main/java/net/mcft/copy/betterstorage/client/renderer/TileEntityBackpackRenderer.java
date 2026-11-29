@@ -59,7 +59,7 @@ public class TileEntityBackpackRenderer extends TileEntitySpecialRenderer {
 			int renderPasses = item.getRenderPasses(0);
 			for (int pass = 0; pass < renderPasses; pass++) {
 				String type = ((pass == 0) ? null : "overlay");
-				bindTexture(new ResourceLocation(item.getArmorTexture(stack, null, 0, type)));
+				bindTexture(RenderUtils.textureLocation(item.getArmorTexture(stack, null, 0, type)));
 				RenderUtils.setColorFromInt(item.getColorFromItemStack(stack, pass));
 				backpackModel.renderAll();
 			}

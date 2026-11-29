@@ -128,6 +128,8 @@ public class TileEntityPedestalRender extends TileEntitySpecialRenderer {
 	}
 
 	private static boolean isTooltipPreviewRender() {
+        // HUD/GUI previews only draw outside the world pass; skip the per-draw stack capture inside it.
+        if (com.voidsrift.riftflux.client.WorldRenderPass.isActive()) return false;
 		StackTraceElement[] stack = Thread.currentThread().getStackTrace();
 		for (int i = 0; i < stack.length; i++) {
 			String className = stack[i].getClassName();

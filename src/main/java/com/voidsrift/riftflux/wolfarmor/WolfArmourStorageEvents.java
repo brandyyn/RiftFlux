@@ -16,6 +16,7 @@ import net.minecraft.entity.passive.EntityWolf;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.init.Blocks;
 import net.minecraft.item.ItemStack;
+import net.minecraft.inventory.IInventory;
 import net.minecraftforge.event.entity.living.LivingDropsEvent;
 import net.minecraftforge.event.entity.player.EntityInteractEvent;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
@@ -41,7 +42,7 @@ public final class WolfArmourStorageEvents {
         }
 
         if (PetKnockdown.isKnockedDown(wolf)) {
-            if (!player.isSneaking()) {
+            if (!player.isSneaking() || held != null) {
                 return;
             }
 
@@ -71,6 +72,9 @@ public final class WolfArmourStorageEvents {
         }
 
         WolfArmorCarrier carrier = (WolfArmorCarrier) wolf;
+        if (held != null && !(held.getItem() instanceof ItemWolfArmor)) {
+            return;
+        }
         event.setCanceled(true);
         if (wolf.worldObj.isRemote) {
             return;
@@ -95,7 +99,9 @@ public final class WolfArmourStorageEvents {
             return;
         }
 
-        openInventory(player, wolf);
+        if (held == null) {
+            openInventory(player, wolf);
+        }
     }
 
     private static void openInventory(EntityPlayer player, EntityWolf wolf) {
@@ -144,9 +150,13 @@ public final class WolfArmourStorageEvents {
         }
 
         WolfArmorCarrier carrier = (WolfArmorCarrier) event.entityLiving;
-        int slots = carrier.wolfarmor$getInventory().getSizeInventory();
+        IInventory inventory = carrier.wolfarmor$getInventoryIfPresent();
+        if (inventory == null) {
+            return;
+        }
+        int slots = inventory.getSizeInventory();
         for (int slot = 0; slot < slots; ++slot) {
-            ItemStack stack = carrier.wolfarmor$getInventory().getStackInSlot(slot);
+            ItemStack stack = inventory.getStackInSlot(slot);
             if (stack == null) {
                 continue;
             }
@@ -157,7 +167,7 @@ public final class WolfArmourStorageEvents {
                     event.entityLiving.posZ,
                     stack.copy()
             ));
-            carrier.wolfarmor$getInventory().setInventorySlotContents(slot, null);
+            inventory.setInventorySlotContents(slot, null);
         }
     }
 }

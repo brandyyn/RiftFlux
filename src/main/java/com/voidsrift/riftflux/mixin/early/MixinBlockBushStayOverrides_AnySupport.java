@@ -37,7 +37,7 @@ public abstract class MixinBlockBushStayOverrides_AnySupport {
 
         // Keep the mushroom light rule unless its separate option is enabled.
         if (((Object) this) instanceof BlockMushroom
-                && !ModConfig.mushroomsIgnoreLight
+                && !com.voidsrift.riftflux.plants.MushroomSpread.ignoreLight()
                 && world.getFullBlockLightValue(x, y, z) >= 13) {
             return;
         }

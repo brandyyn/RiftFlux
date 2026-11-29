@@ -277,11 +277,7 @@ public class GuiEventHandler {
         int seconds = (int) Math.ceil(remainingMs / 1000.0D);
         String suffix = translateOrDefault("gui.riftflux.respawn_delay_suffix", "s");
         String text;
-        try {
-            text = StatCollector.translateToLocalFormatted("gui.riftflux.respawn_delay", Integer.valueOf(seconds), suffix);
-        } catch (Exception ignored) {
-            text = "Respawn available in " + seconds + suffix;
-        }
+        text = StatCollector.translateToLocalFormatted("gui.riftflux.respawn_delay", Integer.valueOf(seconds), suffix);
 
         int textWidth = mc.fontRenderer.getStringWidth(text);
         int x = (event.gui.width - textWidth) / 2;

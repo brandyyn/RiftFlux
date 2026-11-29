@@ -13,7 +13,8 @@ final class AsyncOptimizationCoordinator {
     static final int SOOT = 2;
     static final int INVASION = 3;
     static final int TARGET = 4;
-    private static final int KIND_COUNT = 5;
+    private static final int EXTERNAL_PATH = 5;
+    private static final int KIND_COUNT = 6;
 
     private static int drainCursor;
 
@@ -41,10 +42,10 @@ final class AsyncOptimizationCoordinator {
             return;
         }
 
-        AsyncOptimizationExecutor.beginResultDrain();
         int emptyKinds = 0;
         while (AsyncOptimizationExecutor.resultBudgetOpen()) {
-            int kind = drainCursor++ % KIND_COUNT;
+            int kind = drainCursor;
+            drainCursor = kind + 1 == KIND_COUNT ? 0 : kind + 1;
             boolean available;
             switch (kind) {
                 case PATHFINDING:
@@ -66,6 +67,11 @@ final class AsyncOptimizationCoordinator {
                 case TARGET:
                     available = ModConfig.multithreadedMobTargetSelectionEnabled
                             && AsyncMobDecisionPlanning.drainOneCompleted(TARGET);
+                    break;
+                case EXTERNAL_PATH:
+                    available = ModConfig.millenaireAsyncPathfindingEnabled
+                            && ModConfig.multithreadedMobPathfindingEnabled
+                            && AsyncMobPathfinding.drainOneExternalPath();
                     break;
                 default:
                     available = false;

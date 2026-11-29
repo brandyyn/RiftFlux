@@ -11,7 +11,13 @@ public enum EnumHangedMobs {
    WITCH,
    ZOMBIE_PIGMAN;
 
+   private static final EnumHangedMobs[] BY_ID = values();
+
    public static EnumHangedMobs getByID(int id) {
-      return id < values().length ? values()[id] : NONE;
+      return id < BY_ID.length ? BY_ID[id] : NONE;
+   }
+
+   public static EnumHangedMobs getRandom(java.util.Random random) {
+      return BY_ID[random.nextInt(BY_ID.length)];
    }
 }

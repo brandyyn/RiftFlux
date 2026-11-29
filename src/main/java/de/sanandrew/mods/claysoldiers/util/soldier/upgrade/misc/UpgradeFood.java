@@ -22,7 +22,7 @@ import org.apache.commons.lang3.mutable.MutableFloat;
 
 public class UpgradeFood
 extends AUpgradeMisc {
-    private static List<ItemFood> s_excludedFood = new ArrayList<ItemFood>();
+    private static final java.util.Set<ItemFood> s_excludedFood = new it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet<ItemFood>();
 
     public static boolean isFoodExcluded(ItemFood food) {
         return s_excludedFood.contains(food);

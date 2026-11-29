@@ -1,6 +1,7 @@
 package com.voidsrift.riftflux.pets;
 
 import com.voidsrift.riftflux.ModConfig;
+import com.voidsrift.riftflux.kimchi.EntityKimchi;
 import com.voidsrift.riftflux.avatar.appa.EntityBison;
 import com.voidsrift.riftflux.avatar.appa.EntityFamiliar;
 import com.voidsrift.riftflux.net.MsgPetTeleportEffect;
@@ -79,6 +80,13 @@ public final class PetRosterService {
                     entity.getEntityData().getLong(BEASTMASTER_OWNER_LEAST_TAG)
             );
         }
+        PetLoyalty loyalty = getLoyalty(entity);
+        if (loyalty != null && loyalty.riftflux$hasLoyalty()) {
+            return loyalty.riftflux$getLoyaltyOwnerUuid();
+        }
+        if (CritterPetOwnership.LOADED && CritterPetOwnership.isCritter(entity)) {
+            return CritterPetOwnership.owner(entity);
+        }
         if (entity instanceof EntityHorse) {
             String horseOwnerId = ((EntityHorse) entity).func_152119_ch();
             if (horseOwnerId != null && !horseOwnerId.isEmpty()) {
@@ -94,7 +102,7 @@ public final class PetRosterService {
             return null;
         }
         if (!(entity instanceof IEntityOwnable)) {
-            return null;
+            return entity == null ? null : ConfiguredPetOwnership.owner(entity);
         }
         IEntityOwnable ownable = (IEntityOwnable) entity;
         Entity owner = ownable.getOwner();
@@ -112,6 +120,25 @@ public final class PetRosterService {
                     ? null
                     : entity.worldObj.getPlayerEntityByName(ownerId);
             return namedOwner == null ? null : namedOwner.getUniqueID();
+        }
+    }
+
+    public static PetLoyalty getLoyalty(EntityLivingBase entity) {
+        return ModConfig.petRosterInstilledLoyalty && entity instanceof PetRosterRuntime
+                ? ((PetRosterRuntime) entity).riftflux$getLoyalty() : null;
+    }
+
+    public static UUID resolveOwnerId(EntityLivingBase entity, String id) {
+        if (id == null || id.isEmpty()) return null;
+        try {
+            return UUID.fromString(id);
+        } catch (IllegalArgumentException name) {
+            EntityPlayer player = entity.worldObj == null ? null : entity.worldObj.getPlayerEntityByName(id);
+            if (player != null) return player.getUniqueID();
+            MinecraftServer server = MinecraftServer.getServer();
+            if (server == null || entity.worldObj == null || entity.worldObj.isRemote) return null;
+            com.mojang.authlib.GameProfile profile = server.func_152358_ax().func_152655_a(id);
+            return profile == null ? null : profile.getId();
         }
     }
 
@@ -141,14 +168,31 @@ public final class PetRosterService {
         return entity instanceof EntityTameable
                 || entity instanceof EntityHorse
                 || entity instanceof EntityFamiliar
-                || entity instanceof IEntityOwnable;
+                || entity instanceof IEntityOwnable
+                || (CritterPetOwnership.LOADED && CritterPetOwnership.isCritter(entity));
     }
 
     public static boolean isPotentiallyOwnedPet(EntityLivingBase entity) {
         // Known types cover normal pets without touching EntityData. The tag
         // fallback is only for Beastmaster's arbitrary modded creatures.
-        return isKnownOwnedPetType(entity)
-                || (entity != null && hasBeastmasterTameTag(entity));
+        return (isKnownOwnedPetType(entity)
+                || (entity != null && hasBeastmasterTameTag(entity))
+                || (getLoyalty(entity) != null && getLoyalty(entity).riftflux$hasLoyalty())
+                || ConfiguredPetOwnership.supports(entity)) && !isTrackingExcluded(entity);
+    }
+
+    private static boolean isTrackingExcluded(EntityLivingBase entity) {
+        String[] excluded = ModConfig.petRosterBlacklist;
+        if (entity == null || excluded == null || excluded.length == 0) {
+            return false;
+        }
+        String id = EntityList.getEntityString(entity);
+        for (String excludedId : excluded) {
+            if (excludedId != null && !excludedId.isEmpty() && excludedId.equalsIgnoreCase(id)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** Queues a join/load candidate when ownership data was not ready yet. */
@@ -181,6 +225,11 @@ public final class PetRosterService {
         if (entity == null) {
             return false;
         }
+        PetLoyalty loyalty = getLoyalty(entity);
+        if (loyalty != null && loyalty.riftflux$hasLoyalty()) return true;
+        if (CritterPetOwnership.LOADED && CritterPetOwnership.isCritter(entity)) {
+            return CritterPetOwnership.hasOwner(entity);
+        }
         if (entity instanceof EntityTameable) {
             return ((EntityTameable) entity).isTamed()
                     || hasBeastmasterTameTag(entity);
@@ -192,7 +241,7 @@ public final class PetRosterService {
         if (entity instanceof IEntityOwnable || entity instanceof EntityFamiliar) {
             return true;
         }
-        return hasBeastmasterTameTag(entity);
+        return hasBeastmasterTameTag(entity) || ConfiguredPetOwnership.supports(entity);
     }
 
     public static boolean isOwnedBy(EntityLivingBase entity, EntityPlayer player) {
@@ -235,7 +284,8 @@ public final class PetRosterService {
     }
 
     public static boolean isVisibleInRoster(PetRosterEntry entry) {
-        if (entry == null || matchesRosterFilter(entry, ModConfig.petRosterBlacklist)) {
+        if (entry == null || (entry.instilledLoyaltyOnly && !ModConfig.petRosterInstilledLoyalty)
+                || matchesRosterFilter(entry, ModConfig.petRosterBlacklist)) {
             return false;
         }
         // A disabled More Creeps creature stays saved in the world but is refused whenever it loads, so its entry is
@@ -245,8 +295,7 @@ public final class PetRosterService {
                         (Class<?>) EntityList.stringToClassMapping.get(entry.entitySnapshot.getString("id")))) {
             return false;
         }
-        return !hasRosterFilterEntries(ModConfig.petRosterWhitelist)
-                || matchesRosterFilter(entry, ModConfig.petRosterWhitelist);
+        return true;
     }
 
     private static boolean matchesRosterFilter(PetRosterEntry entry, String[] configuredIds) {
@@ -264,23 +313,20 @@ public final class PetRosterService {
         return false;
     }
 
-    private static boolean hasRosterFilterEntries(String[] configuredIds) {
-        if (configuredIds != null) {
-            for (String configuredId : configuredIds) {
-                if (configuredId != null && !configuredId.isEmpty()) {
-                    return true;
-                }
-            }
-        }
-        return false;
-    }
-
     public static boolean hasMode(EntityLivingBase entity, PetBehaviorMode mode) {
         if (entity == null || mode == null || entity.worldObj == null) {
             return false;
         }
         PetRosterEntry entry = getOrLoadRuntimeEntry(entity);
         return entry != null && entry.mode == mode;
+    }
+
+    /**
+     * How far a following pet lets its owner get before it heads back: the pet's roam radius, as the vanilla
+     * follow-owner AI uses for tameables (MixinEntityAIFollowOwner_PetBehavior). Every following pet uses this.
+     */
+    public static double getFollowStartDistance(PetRosterEntry entry) {
+        return Math.max(1.0D, Math.min(64.0D, (double) entry.wanderRadius));
     }
 
     /** Returns the follow-owner emergency teleport distance for this pet. */
@@ -294,7 +340,7 @@ public final class PetRosterService {
         if (entry == null || entry.mode != PetBehaviorMode.FOLLOWING) {
             return defaultDistance;
         }
-        return Math.max(1.0D, Math.min(64.0D, (double) entry.wanderRadius));
+        return getFollowStartDistance(entry);
     }
 
     public static boolean allowsOwnerRecall(EntityBison appa) {
@@ -334,6 +380,7 @@ public final class PetRosterService {
             PetHealth.apply(entity);
             if (entity instanceof net.minecraft.entity.EntityLiving) {
                 EntityAIRosterSit.install((net.minecraft.entity.EntityLiving) entity);
+                EntityAIFetchFrisbee.install((net.minecraft.entity.EntityLiving) entity);
             }
         }
         UUID ownerUuid = getOwnerUuid(entity);
@@ -374,6 +421,15 @@ public final class PetRosterService {
         boolean ownerChanged = !ownerUuid.equals(entry.ownerUuid);
         entry.ownerUuid = ownerUuid;
         boolean changed = updateEntryFromEntity(entry, entity);
+        PetLoyalty loyalty = getLoyalty(entity);
+        boolean loyaltyOnly = loyalty != null && loyalty.riftflux$hasLoyalty()
+                && !hasBeastmasterTameTag(entity)
+                && !(entity instanceof EntityFamiliar)
+                && !(entity instanceof EntityTameable && ((EntityTameable) entity).isTamed())
+                && !(entity instanceof EntityHorse && ((EntityHorse) entity).isTame())
+                && !(entity instanceof IEntityOwnable && !(entity instanceof EntityTameable));
+        changed |= entry.instilledLoyaltyOnly != loyaltyOnly;
+        entry.instilledLoyaltyOnly = loyaltyOnly;
         if (created || captureSnapshot) {
             captureEntitySnapshot(entry, entity);
         }
@@ -484,6 +540,8 @@ public final class PetRosterService {
             }
             PetRosterData data = PetRosterData.get(entity.worldObj);
             entry = data == null ? null : data.get(entity.getUniqueID());
+            if (entry != null && entry.instilledLoyaltyOnly && !ModConfig.petRosterInstilledLoyalty) return null;
+            if (entry != null && isTrackingExcluded(entity)) return null;
             bindRuntime(entity, entry);
         }
         return entry;
@@ -739,6 +797,16 @@ public final class PetRosterService {
                 : (NBTTagCompound) entry.entitySnapshot.copy();
     }
 
+    /** The cage owns the entity data until release. Keep roster settings, but invalidate recall data. */
+    public static void suspendStoredPet(EntityLivingBase entity) {
+        PetRosterEntry entry = getOrLoadRuntimeEntry(entity);
+        if (entry != null) {
+            entry.entitySnapshot = new NBTTagCompound();
+            PetRosterData.get(entity.worldObj).put(entry);
+        }
+        releaseLoadedPet(entity);
+    }
+
     public static void removeDeadPet(EntityLivingBase entity) {
         if (entity == null || entity.worldObj == null || entity.worldObj.isRemote) {
             return;
@@ -748,7 +816,7 @@ public final class PetRosterService {
         if (entry == null && data != null) {
             entry = data.get(entity.getUniqueID());
         }
-        if (ModConfig.notifyOwnerWhenPetDies && entry != null) {
+        if (ModConfig.notifyOwnerWhenPetDies && entry != null && !isTrackingExcluded(entity)) {
             notifyOwnerOfPetDeath(entry, entity);
         }
         if (data != null) {
@@ -784,10 +852,7 @@ public final class PetRosterService {
         int deathX = MathHelper.floor_double(entity.posX);
         int deathY = MathHelper.floor_double(entity.boundingBox == null ? entity.posY : entity.boundingBox.minY);
         int deathZ = MathHelper.floor_double(entity.posZ);
-        owner.addChatMessage(new ChatComponentText(
-                entry.name + " died at " + deathX + ", " + deathY + ", " + deathZ
-                        + " (dimension " + entity.dimension + ")."
-        ));
+        owner.addChatMessage(new net.minecraft.util.ChatComponentTranslation("text.riftflux.s_died_at_s_s_s_dimension_s", entry.name, deathX, deathY, deathZ, entity.dimension));
     }
 
     /** Sends a newly discovered tame to an online owner without waiting for relog. */
@@ -833,7 +898,7 @@ public final class PetRosterService {
         if (data != null) {
             data.put(entry);
         }
-        player.addChatMessage(new ChatComponentText(entry.name + " is now " + modeName(mode) + "."));
+        player.addChatMessage(new net.minecraft.util.ChatComponentTranslation("text.riftflux.s_is_now_s", entry.name, modeName(mode)));
     }
 
     public static void setWanderRadius(EntityPlayerMP player, PetRosterEntry entry, int radius) {
@@ -1076,7 +1141,7 @@ public final class PetRosterService {
     }
 
     private static void notifyUnconscious(EntityPlayerMP player, PetRosterEntry entry) {
-        player.addChatMessage(new ChatComponentText(entry.name + " is unconscious!"));
+        player.addChatMessage(new net.minecraft.util.ChatComponentTranslation("text.riftflux.s_is_unconscious", entry.name));
     }
 
     public static void tickBehavior(EntityLivingBase entity, PetRosterEntry entry) {
@@ -1114,6 +1179,10 @@ public final class PetRosterService {
             entry.lastPathRequestTick = Long.MIN_VALUE;
         }
 
+        if (entity instanceof ISelfSteeringPet) {
+            // It follows, sits and wanders on its own (see ISelfSteeringPet).
+            return;
+        }
         if (entity instanceof EntityBison && entity.riddenByEntity instanceof EntityPlayer) {
             if (entry.mode != PetBehaviorMode.FOLLOWING) {
                 entry.mode = PetBehaviorMode.FOLLOWING;
@@ -1148,8 +1217,9 @@ public final class PetRosterService {
             }
             EntityLiving living = (EntityLiving) entity;
             EntityPlayer owner = getCachedOwner(entity, entry);
+            double followDistance = getFollowStartDistance(entry);
             if (owner != null
-                    && entity.getDistanceSqToEntity(owner) > 36.0D
+                    && entity.getDistanceSqToEntity(owner) > followDistance * followDistance
                     && shouldRequestPath(entry, living, owner.posX, owner.posY, owner.posZ, false)) {
                 living.getNavigator().tryMoveToEntityLiving(owner, 1.0D);
             }
@@ -1162,7 +1232,8 @@ public final class PetRosterService {
         if (entry.mode == PetBehaviorMode.FOLLOWING && entity instanceof EntityTameable) {
             return;
         }
-        if (entry.mode != PetBehaviorMode.WANDERING || entity.dimension != entry.roamDimension) {
+        if (entry.mode != PetBehaviorMode.WANDERING || entity.dimension != entry.roamDimension
+                || entity instanceof EntityKimchi) {
             return;
         }
         double roamX = (double) entry.roamX + 0.5D;
@@ -1407,7 +1478,18 @@ public final class PetRosterService {
         entry.invalidatePersistedSnapshot();
     }
 
+    /** True while {@link #applyMode} sets a pet's sit command; any other sit change to a tamed pet is ignored. */
+    private static boolean applyingMode;
+
+    public static boolean isApplyingMode() {
+        return applyingMode;
+    }
+
     public static void applyMode(EntityLivingBase entity, PetBehaviorMode mode) {
+        PetLoyalty loyalty = getLoyalty(entity);
+        if (loyalty != null && loyalty.riftflux$hasLoyalty()) {
+            loyalty.riftflux$setLoyaltySitting(mode == PetBehaviorMode.SITTING);
+        }
         if (entity instanceof EntityCreature && mode != PetBehaviorMode.FOLLOWING) {
             ((EntityCreature) entity).setTarget(null);
             ((EntityCreature) entity).getNavigator().clearPathEntity();
@@ -1415,7 +1497,12 @@ public final class PetRosterService {
         if (entity instanceof EntityTameable) {
             EntityTameable tameable = (EntityTameable) entity;
             boolean sitting = mode == PetBehaviorMode.SITTING;
-            tameable.func_70907_r().setSitting(sitting);
+            applyingMode = true;
+            try {
+                tameable.func_70907_r().setSitting(sitting);
+            } finally {
+                applyingMode = false;
+            }
             tameable.setSitting(sitting);
         }
         if (mode == PetBehaviorMode.SITTING && entity instanceof EntityLiving) {
@@ -1424,7 +1511,9 @@ public final class PetRosterService {
     }
 
     public static boolean owns(EntityPlayer player, PetRosterEntry entry) {
-        return player != null && entry != null && player.getUniqueID().equals(entry.ownerUuid);
+        return player != null && entry != null
+                && (!entry.instilledLoyaltyOnly || ModConfig.petRosterInstilledLoyalty)
+                && player.getUniqueID().equals(entry.ownerUuid);
     }
 
     public static EntityLivingBase findEntity(PetRosterEntry entry, boolean loadRecordedChunk) {
@@ -1449,7 +1538,11 @@ public final class PetRosterService {
         WorldServer recordedWorld = server.worldServerForDimension(entry.dimension);
         if (loadRecordedChunk && recordedWorld != null) {
             recordedWorld.getChunkFromChunkCoords(entry.x >> 4, entry.z >> 4);
-            EntityLivingBase found = findLoadedEntity(recordedWorld, entry.petUuid);
+            // Loading the chunk can bind the pet through EntityJoinWorldEvent.
+            EntityLivingBase found = findCachedEntity(entry.petUuid);
+            if (found == null || found.worldObj != recordedWorld) {
+                found = findLoadedEntity(recordedWorld, entry.petUuid);
+            }
             bindRuntime(found, entry);
             return found;
         }
@@ -1516,7 +1609,7 @@ public final class PetRosterService {
         }
         List loaded = world.loadedEntityList;
         for (Object object : loaded) {
-            if (object instanceof EntityLivingBase && uuid.equals(((Entity) object).getUniqueID())) {
+            if (object instanceof EntityLivingBase && !((Entity) object).isDead && uuid.equals(((Entity) object).getUniqueID())) {
                 return (EntityLivingBase) object;
             }
         }
@@ -1813,6 +1906,10 @@ public final class PetRosterService {
     }
 
     private static PetBehaviorMode resolveInitialMode(EntityLivingBase entity) {
+        PetLoyalty loyalty = getLoyalty(entity);
+        if (loyalty != null && loyalty.riftflux$hasLoyalty() && loyalty.riftflux$isLoyaltySitting()) {
+            return PetBehaviorMode.SITTING;
+        }
         return entity instanceof EntityTameable && ((EntityTameable) entity).isSitting()
                 ? PetBehaviorMode.SITTING
                 : PetBehaviorMode.FOLLOWING;

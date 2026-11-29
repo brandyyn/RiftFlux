@@ -176,11 +176,11 @@ public boolean hitEntity(ItemStack stack, net.minecraft.entity.EntityLivingBase 
    }
 
    public void addInformation(ItemStack stack, EntityPlayer player, List list, boolean p_77624_4_) {
-      list.add("Backstabs while sneaking, Right click to flip");
+      list.add(net.minecraft.util.StatCollector.translateToLocal("text.riftflux.backstabs_while_sneaking_right_click_to_flip"));
       if (com.voidsrift.riftflux.ModConfig.butterflyKnifeFlickParry) {
-         list.add("Flick at the moment of impact to parry");
+         list.add(net.minecraft.util.StatCollector.translateToLocal("text.riftflux.flick_at_the_moment_of_impact_to_parry"));
       }
-      list.add("Flipping after a successful hit gives a configurable boost");
+      list.add(net.minecraft.util.StatCollector.translateToLocal("text.riftflux.flipping_after_a_successful_hit_gives_a_configur"));
       if (com.voidsrift.riftflux.ModConfig.butterflyKnifeShowBackstabCounter) {
          int count = getBackstabCount(stack);
          String label = com.voidsrift.riftflux.ModConfig.butterflyKnifeBackstabCounterLabel;

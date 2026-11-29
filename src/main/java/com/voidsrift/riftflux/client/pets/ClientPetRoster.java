@@ -25,11 +25,11 @@ public final class ClientPetRoster {
     }
 
     public static void apply(NBTTagCompound payload) {
-        List<PetRosterEntry> updated = new ArrayList<PetRosterEntry>();
+        NBTTagList list = payload == null ? null : payload.getTagList("Pets", 10);
+        List<PetRosterEntry> updated = new ArrayList<PetRosterEntry>(list == null ? 0 : list.tagCount());
         if (payload != null) {
             requiresOcarina = payload.getBoolean("RequiresOcarina");
             allowRenaming = payload.getBoolean("AllowRenaming");
-            NBTTagList list = payload.getTagList("Pets", 10);
             for (int i = 0; i < list.tagCount(); ++i) {
                 PetRosterEntry entry = PetRosterEntry.readFromNBT(list.getCompoundTagAt(i));
                 if (entry != null) {
@@ -49,7 +49,11 @@ public final class ClientPetRoster {
         if (updatedEntry == null) {
             return;
         }
-        List<PetRosterEntry> updated = new ArrayList<PetRosterEntry>(pets);
+        List<PetRosterEntry> current = pets;
+        List<PetRosterEntry> updated = new ArrayList<PetRosterEntry>(current.size() + 1);
+        for (int i = 0; i < current.size(); ++i) {
+            updated.add(current.get(i));
+        }
         boolean replaced = false;
         for (int i = 0; i < updated.size(); ++i) {
             if (updatedEntry.petUuid.equals(updated.get(i).petUuid)) {

@@ -62,7 +62,10 @@ public final class AsgardShieldContent {
     private static Item.ToolMaterial toolBiomass;
 
     private static final Object2IntOpenHashMap<String> SHIELD_COLORS = new Object2IntOpenHashMap<String>();
-    private static final Map<Item, Item> GILDED_VARIANTS = new HashMap<Item, Item>();
+    // Identity collections; GILDED_ITEMS makes the "is gilded" check one lookup instead of a scan of map values.
+    private static final Map<Item, Item> GILDED_VARIANTS = new it.unimi.dsi.fastutil.objects.Reference2ObjectOpenHashMap<Item, Item>();
+    private static final it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet<Item> GILDED_ITEMS =
+            new it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet<Item>();
 
     private static boolean preInited;
     private static boolean initialized;
@@ -132,7 +135,7 @@ public final class AsgardShieldContent {
     }
 
     static boolean isGildedShield(Item item) {
-        return item != null && GILDED_VARIANTS.containsValue(item);
+        return item != null && GILDED_ITEMS.contains(item);
     }
 
     private static void refreshShieldColors() {
@@ -356,6 +359,8 @@ public final class AsgardShieldContent {
         GILDED_VARIANTS.put(asgardShieldPatchwork, asgardShieldPatchworkGilded);
         GILDED_VARIANTS.put(asgardShieldLivingmetal, asgardShieldLivingmetalGilded);
         GILDED_VARIANTS.put(asgardShieldBiomass, asgardShieldBiomassGilded);
+        GILDED_ITEMS.clear();
+        GILDED_ITEMS.addAll(GILDED_VARIANTS.values());
     }
 
     private static void registerBackhandCompat() {

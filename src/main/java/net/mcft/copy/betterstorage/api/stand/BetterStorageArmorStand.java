@@ -9,9 +9,9 @@ import java.util.Map;
 public final class BetterStorageArmorStand {
 	
 	private static final Map<EnumArmorStandRegion, List<ArmorStandEquipHandler>> handlersByPriority =
-			new HashMap<EnumArmorStandRegion, List<ArmorStandEquipHandler>>();
+			new java.util.EnumMap<EnumArmorStandRegion, List<ArmorStandEquipHandler>>(EnumArmorStandRegion.class);
 	private static final Map<EnumArmorStandRegion, Map<String, ArmorStandEquipHandler>> handlersById =
-			new HashMap<EnumArmorStandRegion, Map<String, ArmorStandEquipHandler>>();
+			new java.util.EnumMap<EnumArmorStandRegion, Map<String, ArmorStandEquipHandler>>(EnumArmorStandRegion.class);
 	
 	private static final List<IArmorStandRenderHandler> renderHandlers =
 			new ArrayList<IArmorStandRenderHandler>();

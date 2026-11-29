@@ -83,6 +83,11 @@ implements IStat {
         this.name = "Dummy Stat";
     }
 
+    /** Display name from the lang file; {@link #name} stays the config identifier. */
+    public String getLocalizedName() {
+        return net.minecraft.util.StatCollector.translateToLocal("stat.gokistats." + this.key + ".name");
+    }
+
     public Stat(int id, String key, String name, int limit) {
         this.imageID = id;
         this.limit = limit;

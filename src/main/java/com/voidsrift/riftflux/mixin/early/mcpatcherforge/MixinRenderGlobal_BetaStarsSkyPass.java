@@ -28,7 +28,8 @@ public abstract class MixinRenderGlobal_BetaStarsSkyPass {
 
     @Redirect(
             method = "renderSky(F)V",
-            at = @At(value = "INVOKE", target = "Lorg/lwjgl/opengl/GL11;glCallList(I)V", remap = false)
+            // Ordinal 1 is the star list; the top/lower sky lists (0, 2, 3) belong to the sunrise tint.
+            at = @At(value = "INVOKE", target = "Lorg/lwjgl/opengl/GL11;glCallList(I)V", ordinal = 1, remap = false)
     )
     private void riftflux$renderDynamicBetaStars(int listId) {
         if (listId != starGLCallList) {

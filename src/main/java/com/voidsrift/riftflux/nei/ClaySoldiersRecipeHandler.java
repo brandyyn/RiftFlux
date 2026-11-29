@@ -1,6 +1,8 @@
 package com.voidsrift.riftflux.nei;
 
 import codechicken.nei.PositionedStack;
+import de.sanandrew.mods.claysoldiers.crafting.RecipeSoldiers;
+import de.sanandrew.mods.claysoldiers.util.RegistryRecipes;
 import codechicken.nei.recipe.TemplateRecipeHandler;
 import net.minecraft.init.Blocks;
 import net.minecraft.init.Items;
@@ -8,8 +10,6 @@ import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraftforge.oredict.OreDictionary;
 
-import java.lang.reflect.Field;
-import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -18,7 +18,7 @@ import java.util.List;
  * NEI handler for Clay Soldiers
  *
  * Clay Soldiers contains several dynamic recipes (team/material dependent) which often don't show up in NEI.
- * This handler generates "display recipes" for NEI and uses reflection to avoid a hard dependency on Clay Soldiers.
+ * This handler generates display recipes using the integrated Clay Soldiers APIs.
  */
 public class ClaySoldiersRecipeHandler extends TemplateRecipeHandler {
 
@@ -30,7 +30,7 @@ public class ClaySoldiersRecipeHandler extends TemplateRecipeHandler {
 
     @Override
     public String getRecipeName() {
-        return "Clay Soldiers";
+        return net.minecraft.util.StatCollector.translateToLocal("nei.riftflux.clay_soldiers");
     }
 
     @Override
@@ -79,7 +79,7 @@ public class ClaySoldiersRecipeHandler extends TemplateRecipeHandler {
         // other upgrade NBT. We match by team name (not full NBT) so pressing R on a specific
         // colored doll shows the correct recipe even if it has extra tags.
         String wantTeam = getTeamNameForStack(result);
-        Item dollSoldier = registryItem("dollSoldier");
+        Item dollSoldier = de.sanandrew.mods.claysoldiers.util.RegistryItems.dollSoldier;
 
         // Always show the base Clay Soldiers recipe (Soul Sand + Clay Block -> 4x clay soldiers)
         // even when pressing R on a specific dyed/team-colored doll.
@@ -176,47 +176,47 @@ public void loadUsageRecipes(String inputId, Object... ingredients) {
         List<CachedRecipe> out = new ArrayList<CachedRecipe>();
 
         add(out, buildShapeless(
-                setTeamForItem("clay", stack(registryItem("dollSoldier"), 4, 0)),
+                setTeamForItem("clay", stack(de.sanandrew.mods.claysoldiers.util.RegistryItems.dollSoldier, 4, 0)),
                 stack(Blocks.clay, 1, 0),
                 stack(Blocks.soul_sand, 1, 0)
         ));
 
-        add(out, buildShapeless(stack(registryItem("shearBlade"), 2, 0),
+        add(out, buildShapeless(stack(de.sanandrew.mods.claysoldiers.util.RegistryItems.shearBlade, 2, 0),
                 stack(Items.shears, 1, 0)));
 
         add(out, buildShapeless(stack(Items.shears, 1, 0),
-                stack(registryItem("shearBlade"), 1, OreDictionary.WILDCARD_VALUE),
-                stack(registryItem("shearBlade"), 1, OreDictionary.WILDCARD_VALUE)));
+                stack(de.sanandrew.mods.claysoldiers.util.RegistryItems.shearBlade, 1, OreDictionary.WILDCARD_VALUE),
+                stack(de.sanandrew.mods.claysoldiers.util.RegistryItems.shearBlade, 1, OreDictionary.WILDCARD_VALUE)));
 
-        add(out, buildShaped(stack(registryItem("disruptor"), 1, 0),
+        add(out, buildShaped(stack(de.sanandrew.mods.claysoldiers.util.RegistryItems.disruptor, 1, 0),
                 new ItemStack[]{
                         stack(Blocks.clay, 1, 0), stack(Items.stick, 1, 0), stack(Blocks.clay, 1, 0),
                         stack(Blocks.clay, 1, 0), stack(Items.redstone, 1, 0), stack(Blocks.clay, 1, 0),
                         null, null, null
                 }));
 
-        add(out, buildShaped(stack(registryItem("disruptorHardened"), 1, 0),
+        add(out, buildShaped(stack(de.sanandrew.mods.claysoldiers.util.RegistryItems.disruptorHardened, 1, 0),
                 new ItemStack[]{
                         stack(Blocks.hardened_clay, 1, OreDictionary.WILDCARD_VALUE), stack(Items.stick, 1, 0), stack(Blocks.hardened_clay, 1, OreDictionary.WILDCARD_VALUE),
                         stack(Blocks.hardened_clay, 1, OreDictionary.WILDCARD_VALUE), stack(Items.redstone, 1, 0), stack(Blocks.hardened_clay, 1, OreDictionary.WILDCARD_VALUE),
                         null, null, null
                 }));
 
-        add(out, buildShaped(stack(registryItem("statDisplay"), 1, 0),
+        add(out, buildShaped(stack(de.sanandrew.mods.claysoldiers.util.RegistryItems.statDisplay, 1, 0),
                 new ItemStack[]{
                         stack(Blocks.clay, 1, 0), stack(Blocks.glass, 1, 0), stack(Blocks.clay, 1, 0),
                         stack(Blocks.clay, 1, 0), stack(Items.redstone, 1, 0), stack(Blocks.clay, 1, 0),
                         null, null, null
                 }));
 
-        add(out, buildShaped(stack(registryItem("statDisplay"), 1, 0),
+        add(out, buildShaped(stack(de.sanandrew.mods.claysoldiers.util.RegistryItems.statDisplay, 1, 0),
                 new ItemStack[]{
                         stack(Blocks.clay, 1, 0), stack(Blocks.stained_glass, 1, OreDictionary.WILDCARD_VALUE), stack(Blocks.clay, 1, 0),
                         stack(Blocks.clay, 1, 0), stack(Items.redstone, 1, 0), stack(Blocks.clay, 1, 0),
                         null, null, null
                 }));
 
-        add(out, buildShaped(stack(registryBlock("clayNexus"), 1, 0),
+        add(out, buildShaped(stack(de.sanandrew.mods.claysoldiers.util.RegistryBlocks.clayNexus, 1, 0),
                 new ItemStack[]{
                         stack(Items.clay_ball, 1, 0), stack(Items.diamond, 1, 0), stack(Items.clay_ball, 1, 0),
                         stack(Blocks.soul_sand, 1, 0), stack(Blocks.obsidian, 1, 0), stack(Blocks.soul_sand, 1, 0),
@@ -249,7 +249,7 @@ public void loadUsageRecipes(String inputId, Object... ingredients) {
     }
 
     private void addSoldierDyeRecipes(List<CachedRecipe> out) {
-        Item dollSoldier = registryItem("dollSoldier");
+        Item dollSoldier = de.sanandrew.mods.claysoldiers.util.RegistryItems.dollSoldier;
 
         if (dollSoldier == null) return;
 
@@ -267,10 +267,10 @@ public void loadUsageRecipes(String inputId, Object... ingredients) {
     }
 
     private void addBunnyRecipes(List<CachedRecipe> out) {
-    Item bunny = registryItem("dollBunnyMount");
+    Item bunny = de.sanandrew.mods.claysoldiers.util.RegistryItems.dollBunnyMount;
     if (bunny == null) return;
 
-    Object recipe = newInstance("de.sanandrew.mods.claysoldiers.crafting.RecipeBunnies");
+    Object recipe = new de.sanandrew.mods.claysoldiers.crafting.RecipeBunnies();
     if (recipe == null) return;
 
     for (int meta = 0; meta < 16; meta++) {
@@ -290,10 +290,10 @@ public void loadUsageRecipes(String inputId, Object... ingredients) {
 }
 
     private void addGeckoRecipes(List<CachedRecipe> out) {
-    Item gecko = registryItem("dollGeckoMount");
+    Item gecko = de.sanandrew.mods.claysoldiers.util.RegistryItems.dollGeckoMount;
     if (gecko == null) return;
 
-    Object recipe = newInstance("de.sanandrew.mods.claysoldiers.crafting.RecipeGeckos");
+    Object recipe = new de.sanandrew.mods.claysoldiers.crafting.RecipeGeckos();
     if (recipe == null) return;
 
     for (int metaA = 0; metaA <= 5; metaA++) {
@@ -316,14 +316,14 @@ public void loadUsageRecipes(String inputId, Object... ingredients) {
 }
 
     private void addHorseRecipes(List<CachedRecipe> out) {
-    Item horse = registryItem("dollHorseMount");
+    Item horse = de.sanandrew.mods.claysoldiers.util.RegistryItems.dollHorseMount;
     if (horse == null) return;
 
-    Object recipe = newInstance("de.sanandrew.mods.claysoldiers.crafting.RecipeHorses");
+    Object recipe = new de.sanandrew.mods.claysoldiers.crafting.RecipeHorses();
     if (recipe == null) return;
 
-    List<Object> types = getEnumValues("de.sanandrew.mods.claysoldiers.util.mount.EnumHorseType", "VALUES");
-    if (types.isEmpty()) return;
+    de.sanandrew.mods.claysoldiers.util.mount.EnumHorseType[] types = de.sanandrew.mods.claysoldiers.util.mount.EnumHorseType.VALUES;
+    if (types.length == 0) return;
 
     for (Object type : types) {
         ItemStack typeItem = getEnumTypeItemStack(type);
@@ -356,14 +356,14 @@ public void loadUsageRecipes(String inputId, Object... ingredients) {
 }
 
     private void addTurtleRecipes(List<CachedRecipe> out) {
-    Item turtle = registryItem("dollTurtleMount");
+    Item turtle = de.sanandrew.mods.claysoldiers.util.RegistryItems.dollTurtleMount;
     if (turtle == null) return;
 
-    Object recipe = newInstance("de.sanandrew.mods.claysoldiers.crafting.RecipeTurtles");
+    Object recipe = new de.sanandrew.mods.claysoldiers.crafting.RecipeTurtles();
     if (recipe == null) return;
 
-    List<Object> types = getEnumValues("de.sanandrew.mods.claysoldiers.util.mount.EnumTurtleType", "VALUES");
-    if (types.isEmpty()) return;
+    de.sanandrew.mods.claysoldiers.util.mount.EnumTurtleType[] types = de.sanandrew.mods.claysoldiers.util.mount.EnumTurtleType.VALUES;
+    if (types.length == 0) return;
 
     for (Object type : types) {
         ItemStack typeItem = getEnumTypeItemStack(type);
@@ -402,36 +402,14 @@ private static net.minecraft.inventory.InventoryCrafting makeInv(ItemStack[] gri
 }
 
 private static ItemStack simulateCraftingResult(Object recipe, ItemStack[] grid9) {
-    if (recipe == null) return null;
-    try {
-        Method mGet = recipe.getClass().getMethod("func_77572_b", net.minecraft.inventory.InventoryCrafting.class);
-        return (ItemStack) mGet.invoke(recipe, makeInv(grid9));
-    } catch (Throwable ignored) {
-    }
-    try {
-        // Deobf name in dev
-        Method mGet = recipe.getClass().getMethod("getCraftingResult", net.minecraft.inventory.InventoryCrafting.class);
-        return (ItemStack) mGet.invoke(recipe, makeInv(grid9));
-    } catch (Throwable ignored) {
-    }
-    return null;
+    return recipe instanceof net.minecraft.item.crafting.IRecipe
+            ? ((net.minecraft.item.crafting.IRecipe) recipe).getCraftingResult(makeInv(grid9)) : null;
 }
 
 private static boolean simulateMatches(Object recipe, ItemStack[] grid9) {
-    if (recipe == null) return false;
-    try {
-        Method m = recipe.getClass().getMethod("func_77569_a", net.minecraft.inventory.InventoryCrafting.class, net.minecraft.world.World.class);
-        return (Boolean) m.invoke(recipe, makeInv(grid9), null);
-    } catch (Throwable ignored) {
-    }
-    try {
-        Method m = recipe.getClass().getMethod("matches", net.minecraft.inventory.InventoryCrafting.class, net.minecraft.world.World.class);
-        return (Boolean) m.invoke(recipe, makeInv(grid9), null);
-    } catch (Throwable ignored) {
-    }
-    return false;
+    return recipe instanceof net.minecraft.item.crafting.IRecipe
+            && ((net.minecraft.item.crafting.IRecipe) recipe).matches(makeInv(grid9), null);
 }
-
 private static class DummyContainer extends net.minecraft.inventory.Container {
     @Override
     public boolean canInteractWith(net.minecraft.entity.player.EntityPlayer player) {
@@ -440,52 +418,14 @@ private static class DummyContainer extends net.minecraft.inventory.Container {
 }
 
 
-private static Object newInstance(String className) {
-    try {
-        Class<?> c = Class.forName(className);
-        return c.newInstance();
-    } catch (Throwable ignored) {
-        return null;
-    }
-}
-
 // -----------------------------
-    // Reflection helpers
+    // Integrated recipe helpers
     // -----------------------------
 
     private static boolean isClaySoldiersPresent() {
-        if (!com.voidsrift.riftflux.ModConfig.enableClaySoldiersModule) {
-            return false;
-        }
-        try {
-            Class.forName("de.sanandrew.mods.claysoldiers.util.RegistryItems");
-            return true;
-        } catch (Throwable t) {
-            return false;
-        }
+        return com.voidsrift.riftflux.ModConfig.enableClaySoldiersModule;
     }
 
-    private static Item registryItem(String fieldName) {
-        try {
-            Class<?> c = Class.forName("de.sanandrew.mods.claysoldiers.util.RegistryItems");
-            Field f = c.getField(fieldName);
-            Object v = f.get(null);
-            return (v instanceof Item) ? (Item) v : null;
-        } catch (Throwable t) {
-            return null;
-        }
-    }
-
-    private static net.minecraft.block.Block registryBlock(String fieldName) {
-        try {
-            Class<?> c = Class.forName("de.sanandrew.mods.claysoldiers.util.RegistryBlocks");
-            Field f = c.getField(fieldName);
-            Object v = f.get(null);
-            return (v instanceof net.minecraft.block.Block) ? (net.minecraft.block.Block) v : null;
-        } catch (Throwable t) {
-            return null;
-        }
-    }
 
     private static ItemStack stack(Object itemOrBlock, int size, int meta) {
         if (itemOrBlock == null) return null;
@@ -499,32 +439,13 @@ private static Object newInstance(String className) {
     }
 
     private static ItemStack setTeamForItem(String team, ItemStack stack) {
-        if (stack == null || team == null) return stack;
-        try {
-            Class<?> c = Class.forName("de.sanandrew.mods.claysoldiers.item.ItemClayManDoll");
-            Method m = c.getMethod("setTeamForItem", String.class, ItemStack.class);
-            Object r = m.invoke(null, team, stack);
-            return (r instanceof ItemStack) ? (ItemStack) r : stack;
-        } catch (Throwable t) {
-            return stack;
-        }
+        return stack == null || team == null ? stack : de.sanandrew.mods.claysoldiers.item.ItemClayManDoll.setTeamForItem(team, stack);
     }
-
     private static String teamNameForMaterial(ItemStack material) {
         if (material == null) return null;
-        try {
-            Class<?> cTeam = Class.forName("de.sanandrew.mods.claysoldiers.util.soldier.ClaymanTeam");
-            Method getTeam = cTeam.getMethod("getTeam", ItemStack.class);
-            Object team = getTeam.invoke(null, material);
-            if (team == null) return null;
-            Method getTeamName = team.getClass().getMethod("getTeamName");
-            Object name = getTeamName.invoke(team);
-            return name != null ? name.toString() : null;
-        } catch (Throwable t) {
-            return null;
-        }
+        de.sanandrew.mods.claysoldiers.util.soldier.ClaymanTeam team = de.sanandrew.mods.claysoldiers.util.soldier.ClaymanTeam.getTeam(material);
+        return team == null ? null : team.getTeamName();
     }
-
     private static String getTeamNameForStack(ItemStack stack) {
         if (stack == null) {
             return null;
@@ -546,90 +467,12 @@ private static Object newInstance(String className) {
         return teamNameForMaterial(stack);
     }
 
-    private static int getBunnyWoolMeta(ItemStack wool) {
-        try {
-            Class<?> c = Class.forName("de.sanandrew.mods.claysoldiers.util.mount.EnumBunnyType");
-            Method m = c.getMethod("getTypeFromItem", ItemStack.class);
-            Object type = m.invoke(null, wool);
-            if (type == null) return -1;
-            Field f = type.getClass().getField("woolMeta");
-            return f.getInt(type);
-        } catch (Throwable t) {
-            return -1;
-        }
-    }
 
-    private static int getGeckoTypeOrdinal(ItemStack sapOne, ItemStack sapTwo) {
-        try {
-            Class<?> c = Class.forName("de.sanandrew.mods.claysoldiers.util.mount.EnumGeckoType");
-            Method m = c.getMethod("getTypeFromItem", ItemStack.class, ItemStack.class);
-            Object type = m.invoke(null, sapOne, sapTwo);
-            if (type == null) return -1;
-            if (type instanceof Enum) {
-                return ((Enum<?>) type).ordinal();
-            }
-            Method ord = type.getClass().getMethod("ordinal");
-            Object o = ord.invoke(type);
-            return (o instanceof Integer) ? ((Integer) o).intValue() : -1;
-        } catch (Throwable t) {
-            return -1;
-        }
-    }
-
-    private static List<Object> getEnumValues(String enumClassName, String valuesFieldName) {
-        try {
-            Class<?> c = Class.forName(enumClassName);
-            Field f = c.getField(valuesFieldName);
-            Object arr = f.get(null);
-            if (arr instanceof Object[]) {
-                Object[] a = (Object[]) arr;
-                List<Object> list = new ArrayList<Object>(a.length);
-                Collections.addAll(list, a);
-                return list;
-            }
-        } catch (Throwable ignored) {
-        }
-        return Collections.emptyList();
-    }
-
-    private static ItemStack getEnumTypeItemStack(Object enumConst) {
-        if (enumConst == null) return null;
-        try {
-            Field f = enumConst.getClass().getField("item");
-            Object v = f.get(enumConst);
-            if (v instanceof ItemStack) {
-                return (ItemStack) v;
-            }
-        } catch (Throwable ignored) {
-        }
+    private static ItemStack getEnumTypeItemStack(Object type) {
+        if (type instanceof de.sanandrew.mods.claysoldiers.util.mount.EnumHorseType) return ((de.sanandrew.mods.claysoldiers.util.mount.EnumHorseType) type).item;
+        if (type instanceof de.sanandrew.mods.claysoldiers.util.mount.EnumTurtleType) return ((de.sanandrew.mods.claysoldiers.util.mount.EnumTurtleType) type).item;
         return null;
     }
-
-    private static ItemStack setHorseType(ItemStack stack, Object enumHorseType, boolean pegasus) {
-        if (stack == null || enumHorseType == null) return stack;
-        try {
-            Class<?> c = Class.forName("de.sanandrew.mods.claysoldiers.item.ItemHorseDoll");
-            // signature: setType(ItemStack, EnumHorseType, boolean)
-            Method m = c.getMethod("setType", ItemStack.class, enumHorseType.getClass(), boolean.class);
-            m.invoke(null, stack, enumHorseType, Boolean.valueOf(pegasus));
-            return stack;
-        } catch (Throwable t) {
-            return null;
-        }
-    }
-
-    private static ItemStack setTurtleType(ItemStack stack, Object enumTurtleType) {
-        if (stack == null || enumTurtleType == null) return stack;
-        try {
-            Class<?> c = Class.forName("de.sanandrew.mods.claysoldiers.item.ItemTurtleDoll");
-            Method m = c.getMethod("setType", ItemStack.class, enumTurtleType.getClass());
-            m.invoke(null, stack, enumTurtleType);
-            return stack;
-        } catch (Throwable t) {
-            return null;
-        }
-    }
-
     private static List<ItemStack> expandDollMaterials() {
     // Prefer the real material list from Clay Soldiers' RegistryRecipes.recipeSoldiers (if available),
     // so we only show recipes that actually exist in the installed Clay Soldiers build.
@@ -645,24 +488,7 @@ private static Object newInstance(String className) {
     return mats;
 }
 
-@SuppressWarnings("unchecked")
-private static List<ItemStack> getRecipeSoldierMaterials() {
-    try {
-        Class<?> cReg = Class.forName("de.sanandrew.mods.claysoldiers.util.RegistryRecipes");
-        Field fRecipe = cReg.getField("recipeSoldiers");
-        Object recipe = fRecipe.get(null);
-        if (recipe == null) return Collections.emptyList();
-
-        Field fMats = recipe.getClass().getDeclaredField("p_dollMaterials");
-        fMats.setAccessible(true);
-        Object v = fMats.get(recipe);
-        if (v instanceof List) {
-            return (List<ItemStack>) v;
-        }
-    } catch (Throwable ignored) {
-    }
-    return Collections.emptyList();
-}
+private static List<ItemStack> getRecipeSoldierMaterials() {    RecipeSoldiers recipe = RegistryRecipes.recipeSoldiers;    return recipe == null ? Collections.<ItemStack>emptyList() : recipe.getDollMaterials();}
 
 private static List<ItemStack> expandWildcardMaterials(List<ItemStack> raw) {
     List<ItemStack> out = new ArrayList<ItemStack>();

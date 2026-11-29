@@ -69,6 +69,10 @@ public final class BattlegearInventoryBridge {
         }
     }
 
+    public static boolean isWeaponSlot(Object slot) {
+        return slot instanceof WeaponSlot;
+    }
+
     public static boolean isBattlegearIndex(int index) {
         return index >= IInventoryPlayerBattle.OFFSET
                 && index < IInventoryPlayerBattle.OFFSET + SLOT_COUNT;

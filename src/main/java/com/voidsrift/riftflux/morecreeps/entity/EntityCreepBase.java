@@ -833,16 +833,20 @@ public class EntityCreepBase extends EntityCreature implements IEntitySyncData, 
 
         updateArmSwingProgress();
 
-        if (getBrightness(1.0F) > 0.5F) {
-            entityAge += 2;
-        }
-
         if (unmountTimer > 0) {
             unmountTimer--;
         }
 
-        if (shouldBurnInDay() && worldObj.isDaytime() && !worldObj.isRemote && !isChild()) {
-            float brightness = getBrightness(1.0F);
+        // Light ageing only feeds the server's despawn timer, and the daylight burn reuses the same reading.
+        if (worldObj.isRemote) {
+            return;
+        }
+        float brightness = getBrightness(1.0F);
+        if (brightness > 0.5F) {
+            entityAge += 2;
+        }
+
+        if (shouldBurnInDay() && !isChild() && worldObj.isDaytime()) {
             if (brightness > 0.5F
                     && rand.nextFloat() * 30.0F < (brightness - 0.4F) * 2.0F
                     && worldObj.canBlockSeeTheSky(
@@ -871,7 +875,7 @@ public class EntityCreepBase extends EntityCreature implements IEntitySyncData, 
         }
 
         if (!worldObj.isRemote) {
-            if (getCreatureType() == EnumCreatureType.monster && worldObj.difficultySetting == EnumDifficulty.PEACEFUL) {
+            if (worldObj.difficultySetting == EnumDifficulty.PEACEFUL && getCreatureType() == EnumCreatureType.monster) {
                 setDead();
             }
             if (syncDirty) {

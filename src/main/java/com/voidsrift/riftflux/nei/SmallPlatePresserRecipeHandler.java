@@ -24,12 +24,12 @@ public class SmallPlatePresserRecipeHandler extends TemplateRecipeHandler {
 
     @Override
     public String getRecipeName() {
-        return "Small Plate Presser";
+        return net.minecraft.util.StatCollector.translateToLocal("nei.riftflux.small_plate_presser");
     }
 
     @Override
     public String getRecipeTabName() {
-        return "Small Plate Presser";
+        return net.minecraft.util.StatCollector.translateToLocal("nei.riftflux.small_plate_presser");
     }
 
     @Override

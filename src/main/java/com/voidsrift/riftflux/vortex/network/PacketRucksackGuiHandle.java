@@ -5,12 +5,10 @@ import cpw.mods.fml.common.network.simpleimpl.IMessage;
 import cpw.mods.fml.common.network.simpleimpl.IMessageHandler;
 import cpw.mods.fml.common.network.simpleimpl.MessageContext;
 import io.netty.buffer.ByteBuf;
-import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.world.World;
-import net.minecraftforge.common.DimensionManager;
 import com.voidsrift.riftflux.riftflux;
 import com.voidsrift.riftflux.vortex.item.ModItems;
 import com.voidsrift.riftflux.vortex.lib.container.ContainerRucksack;
@@ -54,16 +52,12 @@ public class PacketRucksackGuiHandle implements IMessage, IMessageHandler<Packet
       ServerPacketScheduler.enqueue(new Runnable() {
          @Override
          public void run() {
-            World world = DimensionManager.getWorld(dimension);
-            if (world == null || sender == null
-                  || (sender.getEntityId() != playerId)) {
+            if (sender == null || !sender.isEntityAlive() || sender.getEntityId() != playerId
+                  || sender.worldObj.provider.dimensionId != dimension) {
                return;
             }
-            Entity entity = world.getEntityByID(playerId);
-            if (!(entity instanceof EntityPlayer)) {
-               return;
-            }
-            EntityPlayer player = (EntityPlayer)entity;
+            EntityPlayer player = sender;
+            World world = sender.worldObj;
             if (open) {
                ItemStack armor = com.voidsrift.riftflux.vortex.item.ItemRucksack.getEquippedRucksack(player);
                if (armor != null && armor.getItem() == ModItems.rucksack) {

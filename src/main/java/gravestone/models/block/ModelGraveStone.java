@@ -14,7 +14,17 @@ import org.lwjgl.opengl.GL14;
 
 @SideOnly(Side.CLIENT)
 public abstract class ModelGraveStone extends ModelBase {
+   private static final float GLINT_INFLATE = 1.004F;
    public abstract void renderAll();
+
+   /**
+    * Writes the same geometry as renderAll into a cached mesh, mirroring its renderAll transforms exactly (see
+    * GraveMeshEmitter). Only the grave shapes the grave renderer meshes implement it; memorial models render
+    * immediately and never reach this.
+    */
+   public void emitAll(gravestone.renderer.GraveMeshEmitter emitter) {
+      throw new UnsupportedOperationException(getClass().getName() + " has no mesh geometry");
+   }
 
    protected void setRotation(ModelRenderer model, float x, float y, float z) {
       model.rotateAngleX = x;
@@ -64,9 +74,10 @@ public abstract class ModelGraveStone extends ModelBase {
       GL11.glEnable(3042);
       GL11.glDepthMask(true);
       GL11.glBlendFunc(768, 1);
-      if (color != null && color.subtractive) {
-         GL14.glBlendEquation(GL14.GL_FUNC_REVERSE_SUBTRACT);
-      }
+      // Drawn on a 0.4% larger copy of the model so the glint never shares depth with the base pass: coplanar
+      // redraws z-fight once Angelica batches and CPU-transforms the parts.
+      GL11.glPushMatrix();
+      GL11.glScalef(GLINT_INFLATE, GLINT_INFLATE, GLINT_INFLATE);
       GL11.glMatrixMode(GL11.GL_TEXTURE);
       GL11.glPushMatrix();
 
@@ -93,6 +104,7 @@ public abstract class ModelGraveStone extends ModelBase {
       GL11.glMatrixMode(GL11.GL_TEXTURE);
       GL11.glPopMatrix();
       GL11.glMatrixMode(GL11.GL_MODELVIEW);
+      GL11.glPopMatrix();
       setEnabled(GL11.GL_LIGHTING, lightingEnabled);
       setEnabled(GL11.GL_BLEND, blendEnabled);
       GL11.glDepthMask(depthMask);

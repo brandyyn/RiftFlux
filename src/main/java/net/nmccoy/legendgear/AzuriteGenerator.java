@@ -85,6 +85,8 @@ implements IWorldGenerator {
             return;
         }
         if (world.provider.dimensionId == 0) {
+            // 60 probe reads, all inside this chunk: one chunk lookup instead of one per block.
+            com.voidsrift.riftflux.util.ChunkBlockReader reader = new com.voidsrift.riftflux.util.ChunkBlockReader(world);
             for (int i = 0; i < 1; ++i) {
                 Block b;
                 Block a;
@@ -101,8 +103,8 @@ implements IWorldGenerator {
                 for (localZ = 0; localZ < 15; ++localZ) {
                     x = localX + chunkX * 16;
                     z = localZ + chunkZ * 16;
-                    a = world.getBlock(x, y, z);
-                    b = world.getBlock(x, y, z + 1);
+                    a = reader.get(x, y, z);
+                    b = reader.get(x, y, z + 1);
                     if (a == Blocks.stone && b == Blocks.air) {
                         this.generateOres(random, world, x, y, z, ForgeDirection.SOUTH);
                     }
@@ -114,8 +116,8 @@ implements IWorldGenerator {
                 for (localX = 0; localX < 15; ++localX) {
                     x = localX + chunkX * 16;
                     z = localZ + chunkZ * 16;
-                    a = world.getBlock(x, y, z);
-                    b = world.getBlock(x + 1, y, z);
+                    a = reader.get(x, y, z);
+                    b = reader.get(x + 1, y, z);
                     if (a == Blocks.stone && b == Blocks.air) {
                         this.generateOres(random, world, x, y, z, ForgeDirection.EAST);
                     }

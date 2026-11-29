@@ -67,7 +67,9 @@ public class Archery implements IWEAddonMod {
         GameRegistry.addShapedRecipe(new ItemStack(WEArcheryItems.blowpipe), " h ", "scs", "scs", 'h', new ItemStack(WEArcheryItems.specialarrow, 1, 0), 's', Items.string, 'c', Items.reeds);
         GameRegistry.addShapedRecipe(new ItemStack(WEArcheryItems.dart, 6, 0), " n ", " h ", " f ", 'n', WorldExplorerItems.needle, 'h', new ItemStack(WEArcheryItems.specialarrow, 1, 0), 'f', Items.feather);
         GameRegistry.addRecipe(new RecipeRiftExplorerDartInfusion());
-        GameRegistry.addRecipe(new DartInfusionDisplayRecipe());
+        if (cpw.mods.fml.common.FMLCommonHandler.instance().getSide() == cpw.mods.fml.relauncher.Side.CLIENT) {
+            registerDartDisplayRecipe();
+        }
         GameRegistry.addShapedRecipe(new ItemStack(WEArcheryItems.longbow_handle), "stt", "tl ", "stt", 's', Items.string, 't', Items.stick, 'l', Items.leather);
         GameRegistry.addShapedRecipe(new ItemStack(WEArcheryItems.longbow_string), " ss", " ss", " ss", 's', Items.string);
         GameRegistry.addShapedRecipe(new ItemStack(WEArcheryItems.longbow), "hs", 'h', WEArcheryItems.longbow_handle, 's', WEArcheryItems.longbow_string);
@@ -79,6 +81,11 @@ public class Archery implements IWEAddonMod {
                 GameRegistry.addShapelessRecipe(new ItemStack(WEArcheryItems.specialarrow, 2, 0), Items.stick, Items.stick);
             }
         }
+    }
+
+    @cpw.mods.fml.relauncher.SideOnly(cpw.mods.fml.relauncher.Side.CLIENT)
+    private static void registerDartDisplayRecipe() {
+        GameRegistry.addRecipe(new DartInfusionDisplayRecipe());
     }
 
     @Override

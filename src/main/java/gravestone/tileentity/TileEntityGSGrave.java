@@ -15,6 +15,12 @@ import net.minecraft.tileentity.TileEntity;
 import net.minecraft.entity.player.EntityPlayer;
 
 public abstract class TileEntityGSGrave extends TileEntity {
+    /** Nothing to tick: keeps every placed block of this type off the world tick list. */
+    @Override
+    public boolean canUpdate() {
+        return false;
+    }
+
    protected GraveInventory inventory;
    protected GSGraveStoneDeathText gSDeathText;
    protected boolean isEditable = true;
@@ -22,6 +28,16 @@ public abstract class TileEntityGSGrave extends TileEntity {
    protected int customGlint = -1;
    protected byte graveType = 0;
    protected ItemStack graveMaterial;
+   // Client render cache: the resolved model texture for the current type, material and texture
+   // generation. Cleared by every setter or NBT read that changes those inputs; never saved.
+   public Object renderTexture;
+   public int renderTextureGeneration = -1;
+   // Client mesh cache inputs: bumped with every render input change above, plus sword, flower and ferret changes in
+   // TileEntityGSGraveStone. The cached mesh records the version, brightness and facing it was built from.
+   public int renderMeshVersion;
+   public int meshBuiltVersion = -1;
+   public int meshBuiltBrightness = -1;
+   public int meshBuiltMeta = -1;
    protected int age = -1;
    protected String ownerName = "";
    protected String ownerUuid = "";
@@ -32,6 +48,8 @@ public abstract class TileEntityGSGrave extends TileEntity {
 
    public void setGraveType(byte graveType) {
       this.graveType = graveType;
+      this.renderTextureGeneration = -1;
+      ++this.renderMeshVersion;
    }
 
    public byte getGraveTypeNum() {
@@ -44,11 +62,15 @@ public abstract class TileEntityGSGrave extends TileEntity {
 
    public void setGraveMaterial(ItemStack material) {
       this.graveMaterial = material == null ? null : material.copy();
+      this.renderTextureGeneration = -1;
+      ++this.renderMeshVersion;
       this.markDirty();
    }
 
    protected void readType(NBTTagCompound nbtTag) {
       this.graveType = nbtTag.getByte("GraveType");
+      this.renderTextureGeneration = -1;
+      ++this.renderMeshVersion;
    }
 
    protected void saveType(NBTTagCompound nbtTag) {
@@ -169,6 +191,8 @@ public abstract class TileEntityGSGrave extends TileEntity {
 
    public void readFromNBT(NBTTagCompound nbtTag) {
       super.readFromNBT(nbtTag);
+      this.renderTextureGeneration = -1;
+      ++this.renderMeshVersion;
       if (nbtTag.hasKey("Enchanted")) {
          this.isEnchanted = nbtTag.getBoolean("Enchanted");
       }

@@ -47,9 +47,9 @@ extends ItemRpgSword {
             stack.setTagCompound(this.baseNBT());
         }
         if ((nbt = stack.getTagCompound()).getBoolean("ReCharging")) {
-            list.add("Recharging");
+            list.add(net.minecraft.util.StatCollector.translateToLocal("text.riftflux.recharging"));
         }
-        list.add("Overflow: " + Math.floor(nbt.getFloat("EnergyCharge")) + "/" + this.maxUse);
+        list.add(net.minecraft.util.StatCollector.translateToLocalFormatted("text.riftflux.overflow_s_s", Math.floor(nbt.getFloat("EnergyCharge")), this.maxUse));
     }
 
     public NBTTagCompound baseNBT() {

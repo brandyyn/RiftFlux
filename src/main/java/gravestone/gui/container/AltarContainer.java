@@ -33,13 +33,14 @@ public class AltarContainer extends Container {
    }
 
    public ItemStack transferStackInSlot(EntityPlayer player, int slot) {
+      if (!this.canInteractWith(player) || slot < 0 || slot >= this.inventorySlots.size()) return null;
       ItemStack stack = null;
       Slot slotObject = (Slot)this.inventorySlots.get(slot);
       if (slotObject != null && slotObject.getHasStack()) {
          ItemStack stackInSlot = slotObject.getStack();
          stack = stackInSlot.copy();
          if (slot == 0) {
-            if (!this.mergeItemStack(stackInSlot, 0, this.inventorySlots.size(), true)) {
+            if (!this.mergeItemStack(stackInSlot, 1, this.inventorySlots.size(), true)) {
                return null;
             }
          } else {
@@ -75,6 +76,10 @@ public class AltarContainer extends Container {
       }
 
       return stack;
+   }
+
+   public boolean isBoundTo(TileEntityGSAltar altar) {
+      return this.tileEntity == altar;
    }
 
    public int getResurrectionLevel() {

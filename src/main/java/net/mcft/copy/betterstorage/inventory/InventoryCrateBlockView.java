@@ -78,6 +78,7 @@ public class InventoryCrateBlockView extends InventoryBetterStorage implements I
 	
 	@Override
 	public ItemStack decrStackSize(int slot, int amount) {
+		if (amount <= 0) return null;
 		ItemStack stack = getStackInSlot(slot);
 		if (stack == null) return null;
 		amount = Math.min(amount, stack.stackSize);
@@ -89,6 +90,11 @@ public class InventoryCrateBlockView extends InventoryBetterStorage implements I
 		return result;
 	}
 	
+	@Override
+	public ItemStack getStackInSlotOnClosing(int slot) {
+		return decrStackSize(slot, Integer.MAX_VALUE);
+	}
+
 	@Override
 	public void markDirty() {
 		for (int i = 0; i < numStacksStored; i++)

@@ -5,6 +5,7 @@ import com.voidsrift.riftflux.optimization.AsyncMobDecisionPlanning;
 import com.gtnewhorizon.gtnhlib.datastructs.space.HashMap2D;
 import com.gtnewhorizon.gtnhlib.datastructs.space.HashMap3D;
 import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
+import it.unimi.dsi.fastutil.longs.Long2ObjectMaps;
 import it.unimi.dsi.fastutil.objects.ObjectIterator;
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;
@@ -29,6 +30,11 @@ public final class SootSpriteTargetCache {
     private static final WeakHashMap<World, WorldCache> CACHES = new WeakHashMap<World, WorldCache>();
 
     private SootSpriteTargetCache() {
+    }
+
+    /** Remembered AI targets may outlive their chunks; validation must not load them again. */
+    static TileEntity getLoadedTile(World world, int x, int y, int z) {
+        return world.blockExists(x, y, z) ? world.getTileEntity(x, y, z) : null;
     }
 
     static EntityItem findNearestItem(EntitySootSprite sprite, double horizontalRange, double verticalRange) {
@@ -422,6 +428,10 @@ public final class SootSpriteTargetCache {
         }
 
         private List<TilePos> getInventoryChunk(World world, int chunkX, int chunkZ, long now) {
+            // Cached coordinates can survive an unload until expiry; reject the whole chunk before visiting them.
+            if (!world.getChunkProvider().chunkExists(chunkX, chunkZ)) {
+                return EMPTY_TILE_POSITIONS;
+            }
             TimedList<TilePos> cached = this.inventoryChunks.get(chunkX, chunkZ);
             if (cached == null || now - cached.tick > INVENTORY_CHUNK_CACHE_TICKS) {
                 cached = new TimedList<TilePos>(now, this.collectInventoryTiles(world, chunkX, chunkZ));
@@ -483,7 +493,7 @@ public final class SootSpriteTargetCache {
 
         private static <T> void pruneTimedLists(Long2ObjectMap<TimedList<T>> scans, long now, int maxAge) {
             ObjectIterator<Long2ObjectMap.Entry<TimedList<T>>> iterator =
-                    scans.long2ObjectEntrySet().iterator();
+                    Long2ObjectMaps.fastIterator(scans);
             while (iterator.hasNext()) {
                 Long2ObjectMap.Entry<TimedList<T>> entry = iterator.next();
                 if (now - entry.getValue().tick > maxAge) {
@@ -497,7 +507,7 @@ public final class SootSpriteTargetCache {
                 long oldestKey = 0L;
                 long oldestTick = Long.MAX_VALUE;
                 boolean found = false;
-                for (Long2ObjectMap.Entry<TimedItemRefs> entry : scans.long2ObjectEntrySet()) {
+                for (Long2ObjectMap.Entry<TimedItemRefs> entry : Long2ObjectMaps.fastIterable(scans)) {
                     if (entry.getValue().tick < oldestTick) {
                         oldestTick = entry.getValue().tick;
                         oldestKey = entry.getLongKey();
@@ -516,7 +526,7 @@ public final class SootSpriteTargetCache {
                 long oldestKey = 0L;
                 long oldestTick = Long.MAX_VALUE;
                 boolean found = false;
-                for (Long2ObjectMap.Entry<TimedList<T>> entry : scans.long2ObjectEntrySet()) {
+                for (Long2ObjectMap.Entry<TimedList<T>> entry : Long2ObjectMaps.fastIterable(scans)) {
                     if (entry.getValue().tick < oldestTick) {
                         oldestTick = entry.getValue().tick;
                         oldestKey = entry.getLongKey();
@@ -549,7 +559,7 @@ public final class SootSpriteTargetCache {
         }
 
         private TileEntity getTile(World world) {
-            return world.getTileEntity(this.x, this.y, this.z);
+            return getLoadedTile(world, this.x, this.y, this.z);
         }
     }
 

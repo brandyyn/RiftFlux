@@ -622,9 +622,9 @@ public class InventoryUtil
         if (merchantRecipeList == null || merchantRecipeList.isEmpty())
         	return false;
         
-        //field_70473_e used to work in 1.6.4
-        //field_147041_z works in 1.7.2
-    	int currentRecipeIndex = ZyinHUDUtil.GetFieldByReflection(GuiMerchant.class, guiMerchant, "currentRecipeIndex","field_70473_e","field_147041_z");
+        int currentRecipeIndex = ((com.voidsrift.riftflux.mixin.accessor.GuiMerchantAccessor) guiMerchant).riftflux$getCurrentRecipeIndex();
+        // Recipes can change while the merchant GUI remains open.
+        if (currentRecipeIndex < 0 || currentRecipeIndex >= merchantRecipeList.size()) return false;
         MerchantRecipe merchantRecipe = (MerchantRecipe)merchantRecipeList.get(currentRecipeIndex);
         
         ItemStack buyingItemStack1 = merchantRecipe.getItemToBuy();

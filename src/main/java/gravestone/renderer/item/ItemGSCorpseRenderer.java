@@ -33,6 +33,13 @@ public class ItemGSCorpseRenderer implements IItemRenderer {
       PREVIEWS.clear();
    }
 
+   @SubscribeEvent
+   public void onWorldUnload(net.minecraftforge.event.world.WorldEvent.Unload event) {
+      // A corpse stack can survive dimension changes, keeping its weak NBT key
+      // alive. Release the preview entities and their old world immediately.
+      if (event.world.isRemote) PREVIEWS.clear();
+   }
+
    public boolean handleRenderType(ItemStack item, ItemRenderType type) {
       return item != null && item.getItem() == GSItem.corpse;
    }
@@ -64,14 +71,14 @@ public class ItemGSCorpseRenderer implements IItemRenderer {
       setPreviewRotation(entity, type == ItemRenderType.EQUIPPED_FIRST_PERSON ? 180.0F : 0.0F);
 
       float scale = PetPreviewRenderHelper.getNormalizedWorldScale(entity);
-      int previousActiveTexture = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
+      int previousActiveTexture = gravestone.renderer.GraveRenderState.integer(GL13.GL_ACTIVE_TEXTURE);
       int previousClientActiveTexture = GlTextureStateCompat.clientActiveTexture();
-      int previousTexture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
-      int previousMatrixMode = GL11.glGetInteger(GL11.GL_MATRIX_MODE);
+      int previousTexture = gravestone.renderer.GraveRenderState.integer(GL11.GL_TEXTURE_BINDING_2D);
+      int previousMatrixMode = gravestone.renderer.GraveRenderState.integer(GL11.GL_MATRIX_MODE);
       float previousBrightnessX = OpenGlHelper.lastBrightnessX;
       float previousBrightnessY = OpenGlHelper.lastBrightnessY;
       GlTextureStateCompat.activate(OpenGlHelper.defaultTexUnit);
-      int previousDefaultTexture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+      int previousDefaultTexture = gravestone.renderer.GraveRenderState.integer(GL11.GL_TEXTURE_BINDING_2D);
       GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
       GL11.glMatrixMode(GL11.GL_MODELVIEW);
       GL11.glPushMatrix();

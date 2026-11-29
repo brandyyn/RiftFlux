@@ -5,7 +5,6 @@ import com.voidsrift.riftflux.morecreeps.sound.CreepsSounds;
 import com.voidsrift.riftflux.morecreeps.util.EffectHelper;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.ai.EntityAIAttackOnCollide;
-import net.minecraft.entity.ai.EntityAIBreakDoor;
 import net.minecraft.entity.ai.EntityAIHurtByTarget;
 import net.minecraft.entity.ai.EntityAILookIdle;
 import net.minecraft.entity.ai.EntityAIMoveTowardsRestriction;
@@ -22,7 +21,6 @@ import net.minecraft.world.World;
 import net.minecraft.world.WorldServer;
 
 
-import java.util.List;
 
 /**
  * Frisbee-fetching man-dog. The fetch game only moves the dog, so it runs on the server; none of its state is
@@ -33,7 +31,9 @@ public class EntityManDog extends EntityCreepBaseOwnable {
     private int tamedFood;
     private boolean chase;
     private boolean fetch;
-    private int frisbeeTime;
+    /** 1.2.5 waited 20 ticks after a chase before looking for the next frisbee; kept as a deadline. */
+    private static final int CHASE_COOLDOWN_TICKS = 20;
+    private long chaseCooldownUntil;
     private int frisbeeEnt;
     private int attempts;
     private boolean frisbeeHold;
@@ -59,10 +59,7 @@ public class EntityManDog extends EntityCreepBaseOwnable {
     protected void initEntityAI() {
         clearAITasks();
 
-        getNavigator().setBreakDoors(true);
-
         tasks.addTask(1, new EntityAISwimming(this));
-        tasks.addTask(2, new EntityAIBreakDoor(this));
         tasks.addTask(3, new EntityAIAttackOnCollide(this, 1.0D, true));
         tasks.addTask(4, new EntityAIMoveTowardsRestriction(this, 0.5D));
         tasks.addTask(5, new EntityAIWander(this, 1.0D));
@@ -98,6 +95,12 @@ public class EntityManDog extends EntityCreepBaseOwnable {
                 setFetch(false);
 
                 setFrisbeeEntity(null);
+
+                // Called off while carrying it: put the frisbee down rather than lose it.
+                if (getFrisbeeHold() && !worldObj.isRemote) {
+                    dropItem(CreepsItems.frisbee, 1);
+                    setFrisbeeHold(false);
+                }
             }
         } else if (itemStack.getItem() == Items.bone) {
             // 1.2.5: a bone heals the Man Dog fully.
@@ -193,12 +196,18 @@ public class EntityManDog extends EntityCreepBaseOwnable {
         fetch = value;
     }
 
-    public int getFrisbeeTime() {
-        return frisbeeTime;
-    }
-
-    protected void setFrisbeeTime(int value) {
-        frisbeeTime = value;
+    /**
+     * Called by {@link com.voidsrift.riftflux.pets.EntityAIFetchFrisbee#onThrown} when a frisbee is thrown nearby. 1.2.5 scanned 25 blocks around every
+     * tamed Man Dog each tick for frisbees; the throw is the only moment one appears, so it starts the chase instead.
+     */
+    public void startChase(EntityFrisbee frisbee) {
+        if (!isTamed() || getChase() || getFetch() || worldObj.getTotalWorldTime() < chaseCooldownUntil) {
+            return;
+        }
+        faceEntity(frisbee, 360.0F, 0.0F);
+        setFrisbeeEntity(frisbee);
+        setChase(true);
+        setAttempts(0);
     }
 
     public Entity getFrisbeeEntity() {
@@ -225,8 +234,14 @@ public class EntityManDog extends EntityCreepBaseOwnable {
         return frisbeeHold;
     }
 
+    /** The carried frisbee is also the held item, which vanilla syncs to clients for the mouth render. */
     protected void setFrisbeeHold(boolean value) {
         frisbeeHold = value;
+        if (!worldObj.isRemote) {
+            setCurrentItemOrArmor(0, value ? new ItemStack(CreepsItems.frisbee) : null);
+            // A Man Dog killed while carrying it always drops it.
+            setEquipmentDropChance(0, 2.0F);
+        }
     }
 
     @Override
@@ -270,31 +285,13 @@ public class EntityManDog extends EntityCreepBaseOwnable {
             return;
         }
 
-        setFrisbeeTime(getFrisbeeTime() + 1);
-
-        if (getFrisbeeTime() >= 20 && !isDead && !getChase() && !getFetch()) {
-            List<?> entities = worldObj.getEntitiesWithinAABBExcludingEntity(this, boundingBox.expand(25.0D, 25.0D, 25.0D));
-            for (int i = 0; i < entities.size(); i++) {
-                Entity entity = (Entity) entities.get(i);
-                if (entity instanceof EntityFrisbee) {
-                    faceEntity(entity, 360.0F, 0.0F);
-
-                    setFrisbeeEntity(entity);
-
-                    setChase(true);
-
-                    setAttempts(0);
-                }
-            }
-        }
-
         Entity frisbeeEntity = getFrisbeeEntity();
 
         if (getChase()) {
             if (frisbeeEntity == null || frisbeeEntity.isDead) {
                 setChase(false);
 
-                setFrisbeeTime(0);
+                chaseCooldownUntil = worldObj.getTotalWorldTime() + CHASE_COOLDOWN_TICKS;
             } else {
                 if (Math.abs(posY - frisbeeEntity.posY) < 2.0D) {
                     faceEntity(frisbeeEntity, 360.0F, 0.0F);
@@ -364,7 +361,7 @@ public class EntityManDog extends EntityCreepBaseOwnable {
                     if (getAttempts() > 100) {
                         setChase(false);
 
-                        setFrisbeeTime(0);
+                        chaseCooldownUntil = worldObj.getTotalWorldTime() + CHASE_COOLDOWN_TICKS;
 
                         setFrisbeeEntity(null);
 
@@ -393,6 +390,7 @@ public class EntityManDog extends EntityCreepBaseOwnable {
 
                     if (getFrisbeeHold()) {
                         dropItem(CreepsItems.frisbee, 1);
+                        setFrisbeeHold(false);
                     }
 
                     setChase(false);

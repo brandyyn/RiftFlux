@@ -15,6 +15,7 @@ import terraWorld.terraArts.Utils.TAUtils;
 public final class InventoryArtifacts {
     private final EntityPlayer player;
     private final AccessoryLoadout loadout = new AccessoryLoadout();
+    private final TAPlayerState state = new TAPlayerState();
     private boolean dirty = true;
 
     public InventoryArtifacts(EntityPlayer player) {
@@ -35,6 +36,10 @@ public final class InventoryArtifacts {
             }
         }
         return loadout;
+    }
+
+    public TAPlayerState state() {
+        return state;
     }
 
     public void invalidate() {

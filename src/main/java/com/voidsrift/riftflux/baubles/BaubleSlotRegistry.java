@@ -21,6 +21,8 @@ public final class BaubleSlotRegistry {
             UNKNOWN, "ring", "amulet", "belt", "universal", "head", "body", "charm",
             "cape", "shield", "quiver", "gauntlet", "earring", "wings"
     ));
+    /** Type -> index in REGISTERED_TYPES (-1 when absent): one hash lookup for contains/indexOf. */
+    private static final it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap<String> REGISTERED_INDEX = indexOf(REGISTERED_TYPES);
     private static final List<String> ASSIGNED_SLOTS = new ArrayList<String>();
 
     static {
@@ -35,11 +37,22 @@ public final class BaubleSlotRegistry {
     private BaubleSlotRegistry() {
     }
 
+    private static it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap<String> indexOf(List<String> types) {
+        it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap<String> index =
+                new it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap<String>(types.size() * 2);
+        index.defaultReturnValue(-1);
+        for (int i = 0; i < types.size(); i++) {
+            index.put(types.get(i), i);
+        }
+        return index;
+    }
+
     public static synchronized boolean tryRegisterType(String type) {
         if (type == null || type.length() == 0 || UNKNOWN.equals(type)) {
             return false;
         }
-        if (!REGISTERED_TYPES.contains(type)) {
+        if (!REGISTERED_INDEX.containsKey(type)) {
+            REGISTERED_INDEX.put(type, REGISTERED_TYPES.size());
             REGISTERED_TYPES.add(type);
         }
         return true;
@@ -56,7 +69,7 @@ public final class BaubleSlotRegistry {
     }
 
     public static synchronized boolean tryUnassignSlotsDownToMaximum(String type, int maximum) {
-        if (maximum < 0 || !REGISTERED_TYPES.contains(type)) {
+        if (maximum < 0 || !REGISTERED_INDEX.containsKey(type)) {
             return false;
         }
         while (count(type) > maximum) {
@@ -110,7 +123,7 @@ public final class BaubleSlotRegistry {
     }
 
     public static synchronized boolean isTypeRegistered(String type) {
-        return REGISTERED_TYPES.contains(type);
+        return REGISTERED_INDEX.containsKey(type);
     }
 
     public static synchronized int slotsCurrentlyUsed() {
@@ -132,7 +145,7 @@ public final class BaubleSlotRegistry {
     }
 
     public static synchronized int getIndexOfTypeInRegisteredTypes(String type) {
-        return REGISTERED_TYPES.indexOf(type);
+        return REGISTERED_INDEX.getInt(type);
     }
 
     public static synchronized ArrayList<String> getCurrentlyRegisteredTypes() {

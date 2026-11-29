@@ -41,12 +41,24 @@ public final class RiftFluxWailaCompat {
         registrar.registerBodyProvider(CLAY_JAR_PROVIDER, TileEntityJar.class);
         registrar.registerNBTProvider(CLAY_JAR_PROVIDER, TileEntityJar.class);
         registrar.registerStackProvider(BOOK_PILE_PROVIDER, BlockBookPile.class);
+        if (com.voidsrift.riftflux.ModConfig.enableCarvablePumpkinsModule) {
+            registrar.registerStackProvider(new PumpkinWailaProvider(), net.minecraft.block.BlockPumpkin.class);
+        }
         registrar.registerStackProvider(HEART_PROVIDER, BlockHeartCrystal.class);
         registrar.registerStackProvider(HEART_PROVIDER, BlockLantern.class);
         if (FMLLaunchHandler.side() == Side.CLIENT) {
             registrar.registerStackProvider(new StarryOverlayWailaProvider(), net.minecraft.block.Block.class);
         }
         registrar.registerStackProvider(TERRA_MINE_CHEST_PROVIDER, BlockTerraMineChest.class);
+        if (com.voidsrift.riftflux.deepresonance.DeepResonanceContent.isEnabled()) {
+            DeepResonanceWailaProvider dr = new DeepResonanceWailaProvider();
+            for (Class<?> tile : new Class<?>[] {com.voidsrift.riftflux.deepresonance.tile.TileCrystal.class,
+                    com.voidsrift.riftflux.deepresonance.generator.TileGenerator.class,
+                    com.voidsrift.riftflux.deepresonance.tile.TileTank.class}) {
+                registrar.registerBodyProvider(dr, tile);
+                registrar.registerNBTProvider(dr, tile);
+            }
+        }
         registrar.registerNBTProvider(HEART_PROVIDER, TileEntityHeartCrystal.class);
         registrar.registerNBTProvider(HEART_PROVIDER, TileEntityHeartLantern.class);
         registrar.registerNBTProvider(TERRA_MINE_CHEST_PROVIDER, TileEntityTerraMineWoodChest.class);

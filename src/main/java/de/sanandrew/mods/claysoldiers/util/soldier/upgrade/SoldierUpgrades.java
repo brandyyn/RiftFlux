@@ -10,7 +10,6 @@ package de.sanandrew.mods.claysoldiers.util.soldier.upgrade;
 
 import com.google.common.collect.Maps;
 import cpw.mods.fml.common.FMLLog;
-import de.sanandrew.core.manpack.util.javatuples.Pair;
 import de.sanandrew.mods.claysoldiers.util.RegistryItems;
 import de.sanandrew.mods.claysoldiers.util.soldier.upgrade.ASoldierUpgrade;
 import de.sanandrew.mods.claysoldiers.util.soldier.upgrade.behavior.UpgradeFermSpiderEye;
@@ -76,6 +75,8 @@ import java.util.Map;
 import java.util.Set;
 import it.unimi.dsi.fastutil.bytes.Byte2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.objects.Object2ByteOpenHashMap;
+import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
+import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import net.minecraft.init.Blocks;
 import net.minecraft.init.Items;
 import net.minecraft.item.Item;
@@ -140,7 +141,8 @@ public final class SoldierUpgrades {
     public static final String UPG_GHAST_TEAR = "ghasttear";
     private static final Map<String, ASoldierUpgrade> NAME_TO_UPGRADE_MAP_ = Maps.newHashMap();
     private static final Map<ASoldierUpgrade, String> UPGRADE_TO_NAME_MAP_ = Maps.newHashMap();
-    private static final Map<Pair<Item, Integer>, ASoldierUpgrade> ITEM_TO_UPGRADE_MAP_ = Maps.newHashMap();
+    private static final Object2ObjectOpenHashMap<Item, Int2ObjectOpenHashMap<ASoldierUpgrade>> ITEM_TO_UPGRADE_MAP_ =
+            new Object2ObjectOpenHashMap<Item, Int2ObjectOpenHashMap<ASoldierUpgrade>>();
     private static final Object2ByteOpenHashMap<ASoldierUpgrade> UPGRADE_TO_RENDER_ID_MAP_ =
             new Object2ByteOpenHashMap<ASoldierUpgrade>();
     private static final Byte2ObjectOpenHashMap<ASoldierUpgrade> RENDER_ID_TO_UPGRADE_MAP_ =
@@ -164,7 +166,12 @@ public final class SoldierUpgrades {
         UPGRADE_TO_NAME_MAP_.put(instance, name);
         for (ItemStack upgradeItem : items) {
             if (upgradeItem == null) continue;
-            ITEM_TO_UPGRADE_MAP_.put(Pair.with(upgradeItem.getItem(), upgradeItem.getItemDamage()), instance);
+            Int2ObjectOpenHashMap<ASoldierUpgrade> metadata = ITEM_TO_UPGRADE_MAP_.get(upgradeItem.getItem());
+            if (metadata == null) {
+                metadata = new Int2ObjectOpenHashMap<ASoldierUpgrade>();
+                ITEM_TO_UPGRADE_MAP_.put(upgradeItem.getItem(), metadata);
+            }
+            metadata.put(upgradeItem.getItemDamage(), instance);
         }
         if (clientRenderId >= 0) {
             if (clientRenderId > 127) {
@@ -188,14 +195,11 @@ public final class SoldierUpgrades {
 
     public static ASoldierUpgrade getUpgrade(ItemStack item) {
         if (item != null) {
-            Pair<Item, Integer> itemData = Pair.with(item.getItem(), (int)Short.MAX_VALUE);
-            if (ITEM_TO_UPGRADE_MAP_.containsKey(itemData)) {
-                return ITEM_TO_UPGRADE_MAP_.get(itemData);
-            }
-            itemData = Pair.with(item.getItem(), item.getItemDamage());
-            if (ITEM_TO_UPGRADE_MAP_.containsKey(itemData)) {
-                return ITEM_TO_UPGRADE_MAP_.get(itemData);
-            }
+            Int2ObjectOpenHashMap<ASoldierUpgrade> metadata = ITEM_TO_UPGRADE_MAP_.get(item.getItem());
+            if (metadata == null) return null;
+            // Preserve wildcard priority, including an explicitly registered null upgrade.
+            return metadata.containsKey(Short.MAX_VALUE)
+                    ? metadata.get(Short.MAX_VALUE) : metadata.get(item.getItemDamage());
         }
         return null;
     }
@@ -212,6 +216,11 @@ public final class SoldierUpgrades {
     }
 
     public static Set<Byte> getRegisteredRenderIds() {
+        // Preserve the public Set descriptor for external addon callers.
+        return getRegisteredRenderIdsPrimitive();
+    }
+
+    public static it.unimi.dsi.fastutil.bytes.ByteSet getRegisteredRenderIdsPrimitive() {
         return RENDER_ID_TO_UPGRADE_MAP_.keySet();
     }
 

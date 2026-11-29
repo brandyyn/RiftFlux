@@ -10,7 +10,6 @@ import net.minecraft.client.model.ModelRenderer;
 import net.minecraft.util.MathHelper;
 import net.minecraft.util.ResourceLocation;
 import org.lwjgl.opengl.GL11;
-import org.lwjgl.opengl.GL14;
 
 @SideOnly(Side.CLIENT)
 public class ModelCreeperStatueMemorial extends ModelMemorial {
@@ -97,7 +96,6 @@ public class ModelCreeperStatueMemorial extends ModelMemorial {
       int depthFunc = GL11.glGetInteger(GL11.GL_DEPTH_FUNC);
       int blendSource = GL11.glGetInteger(GL11.GL_BLEND_SRC);
       int blendDestination = GL11.glGetInteger(GL11.GL_BLEND_DST);
-      int blendEquation = GL11.glGetInteger(GL14.GL_BLEND_EQUATION);
       float scale = 1.2F;
       float f4 = 0.5F;
       GL11.glTranslated(0.0D, -0.5D, 0.0D);
@@ -124,7 +122,6 @@ public class ModelCreeperStatueMemorial extends ModelMemorial {
       GL11.glDepthMask(depthMask);
       GL11.glDepthFunc(depthFunc);
       GL11.glBlendFunc(blendSource, blendDestination);
-      GL14.glBlendEquation(blendEquation);
       GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
       GL11.glTranslated(0.0D, -0.19D, 0.0D);
    }

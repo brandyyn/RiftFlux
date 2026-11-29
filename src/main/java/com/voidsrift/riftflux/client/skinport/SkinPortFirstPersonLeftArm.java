@@ -11,11 +11,18 @@ import java.util.Map;
 import java.util.WeakHashMap;
 
 /**
- * Builds a first-person-only left arm whose geometry exactly matches
- * SkinPort's model while its texture faces are turned 180 degrees around Y.
- * This keeps Battlegear's proven placement and does not mirror the skin.
+ * First-person arm helpers for SkinPort models.
+ *
+ * <p>The left hand is never a remapped mesh. Callers draw the real left arm
+ * under the right hand's matrix followed by an X reflection; with the pose
+ * mirrored too, that is the exact mirror image of the right hand, so every
+ * face shows its own left-arm texture with its own orientation.</p>
+ *
+ * <p>The thaumometer's right hand uses a copy turned 180 degrees about the
+ * arm's long axis so the outer face points at the camera in its grip.</p>
  */
 public final class SkinPortFirstPersonLeftArm {
+    // Weak keys preserve the lifetime of the source player model.
     private static final Map<ModelRenderer, ModelRenderer> MODELS =
             new WeakHashMap<ModelRenderer, ModelRenderer>();
 
@@ -26,10 +33,29 @@ public final class SkinPortFirstPersonLeftArm {
         ModelRenderer copy = MODELS.get(source);
         if (copy == null) {
             copy = copyTree(model, source);
+            if (com.voidsrift.riftflux.ModConfig.skinPortRenderArmBackfaces) {
+                // Copies are distinct ModelRenderer objects. Register their
+                // sleeve tree too so Angelica draws it inside the cull scope
+                // instead of batching it until after culling is restored.
+                SkinPortBackfaceRenderState.registerArmPartTree(copy);
+            }
             MODELS.put(source, copy);
         }
         syncTree(source, copy);
         return copy;
+    }
+
+    /** Poses the left arm as the reflection of the right arm across the model's X = 0 plane. */
+    public static void mirrorPose(ModelRenderer right, ModelRenderer left) {
+        left.rotationPointX = -right.rotationPointX;
+        left.rotationPointY = right.rotationPointY;
+        left.rotationPointZ = right.rotationPointZ;
+        left.rotateAngleX = right.rotateAngleX;
+        left.rotateAngleY = -right.rotateAngleY;
+        left.rotateAngleZ = -right.rotateAngleZ;
+        left.offsetX = -right.offsetX;
+        left.offsetY = right.offsetY;
+        left.offsetZ = right.offsetZ;
     }
 
     private static ModelRenderer copyTree(ModelBase model, ModelRenderer source) {
@@ -70,6 +96,7 @@ public final class SkinPortFirstPersonLeftArm {
 
         TexturedQuad[] turnedQuads = new TexturedQuad[sourceQuads.length];
         for (int quadIndex = 0; quadIndex < sourceQuads.length; quadIndex++) {
+            boolean endCap = quadIndex == 2 || quadIndex == 3;
             PositionTextureVertex[] vertices = sourceQuads[quadIndex].vertexPositions;
             float minU = Float.POSITIVE_INFINITY;
             float maxU = Float.NEGATIVE_INFINITY;
@@ -81,7 +108,6 @@ public final class SkinPortFirstPersonLeftArm {
                 minV = Math.min(minV, vertex.texturePositionY);
                 maxV = Math.max(maxV, vertex.texturePositionY);
             }
-            boolean endCap = quadIndex == 2 || quadIndex == 3;
             PositionTextureVertex[] turnedVertices = new PositionTextureVertex[vertices.length];
             for (int vertexIndex = 0; vertexIndex < vertices.length; vertexIndex++) {
                 PositionTextureVertex vertex = vertices[vertexIndex];
@@ -89,7 +115,7 @@ public final class SkinPortFirstPersonLeftArm {
                         minX + maxX - (float) vertex.vector3D.xCoord,
                         (float) vertex.vector3D.yCoord,
                         minZ + maxZ - (float) vertex.vector3D.zCoord,
-                        minU + maxU - vertex.texturePositionX,
+                        endCap ? minU + maxU - vertex.texturePositionX : vertex.texturePositionX,
                         endCap ? minV + maxV - vertex.texturePositionY : vertex.texturePositionY);
             }
             turnedQuads[quadIndex] = new TexturedQuad(turnedVertices);

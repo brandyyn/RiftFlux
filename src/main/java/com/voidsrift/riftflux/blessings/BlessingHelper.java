@@ -13,10 +13,10 @@ import java.util.Random;
 public final class BlessingHelper {
     public static final String NBT_BLESSING = "Blessing";
     public static final String NBT_BLESSING_ACTIVE = "BlessingActive";
-    public static final String NBT_BLESSING_COOLDOWN = "BlessingCooldown";
+    public static final String NBT_BLESSING_COOLDOWN = "BlessingCooldownEnd";
     public static final String NBT_BLESSING_COUNTER = "BlessingCounter";
-    public static final String NBT_BLESSING_TIMER = "BlessingTimer";
-    public static final String NBT_NINJA_INVIS_COOLDOWN = "BlessingNinjaInvisCooldown";
+    public static final String NBT_BLESSING_TIMER = "BlessingActiveSince";
+    public static final String NBT_NINJA_INVIS_COOLDOWN = "BlessingNinjaInvisCooldownEnd";
     public static final String NBT_NINJA_DAMAGE_BOOST_TICK = "BlessingNinjaDamageBoostTick";
     public static final String NBT_BLESSING_PILLAR_X = "BlessingPillarX";
     public static final String NBT_BLESSING_PILLAR_Y = "BlessingPillarY";
@@ -115,6 +115,8 @@ public final class BlessingHelper {
         if (persisted != null) {
             persisted.setString(NBT_BLESSING, blessing);
         }
+        // After both copies are written: the in-memory mirror re-reads them.
+        BlessingEvents.onBlessingChanged(player);
     }
 
     public static void clearBlessing(EntityPlayer player) {
@@ -126,6 +128,8 @@ public final class BlessingHelper {
         if (persisted != null) {
             persisted.removeTag(NBT_BLESSING);
         }
+        // After both copies are removed, or the mirror would fall back to the persisted copy and keep the old blessing.
+        BlessingEvents.onBlessingChanged(player);
     }
 
     public static void resetBlessingState(EntityPlayer player) {
@@ -213,21 +217,47 @@ public final class BlessingHelper {
         }
     }
 
+    /** Remaining blessing cooldown. Stored as the world tick it ends, so nothing counts it down. */
     public static int getCooldown(EntityPlayer player) {
-        if (player == null) {
-            return 0;
-        }
-        return player.getEntityData().getInteger(NBT_BLESSING_COOLDOWN);
+        return remainingTicks(player, NBT_BLESSING_COOLDOWN);
     }
 
     public static void setCooldown(EntityPlayer player, int ticks) {
+        setDeadline(player, NBT_BLESSING_COOLDOWN, ticks);
+    }
+
+    /** Remaining Ninja invisibility cooldown, stored as the world tick it ends. */
+    public static int getNinjaCooldown(EntityPlayer player) {
+        return remainingTicks(player, NBT_NINJA_INVIS_COOLDOWN);
+    }
+
+    public static void setNinjaCooldown(EntityPlayer player, int ticks) {
+        setDeadline(player, NBT_NINJA_INVIS_COOLDOWN, ticks);
+    }
+
+    private static int remainingTicks(EntityPlayer player, String key) {
+        if (player == null) {
+            return 0;
+        }
+        long remaining = player.getEntityData().getLong(key) - player.worldObj.getTotalWorldTime();
+        return remaining > 0L ? (int) Math.min(Integer.MAX_VALUE, remaining) : 0;
+    }
+
+    /** Stores now + ticks; 0 clears it. Rewriting the same remaining time leaves the stored tick unchanged. */
+    private static void setDeadline(EntityPlayer player, String key, int ticks) {
         if (player == null) {
             return;
         }
-        int value = Math.max(0, ticks);
         NBTTagCompound tag = player.getEntityData();
-        if (!tag.hasKey(NBT_BLESSING_COOLDOWN) || tag.getInteger(NBT_BLESSING_COOLDOWN) != value) {
-            tag.setInteger(NBT_BLESSING_COOLDOWN, value);
+        if (ticks <= 0) {
+            if (tag.hasKey(key)) {
+                tag.removeTag(key);
+            }
+            return;
+        }
+        long end = player.worldObj.getTotalWorldTime() + ticks;
+        if (tag.getLong(key) != end) {
+            tag.setLong(key, end);
         }
     }
 
@@ -249,21 +279,29 @@ public final class BlessingHelper {
         }
     }
 
+    /**
+     * Ticks the blessing has been active, counting the tick it started as 1. Stored as the start tick, so it is
+     * written once when the blessing activates instead of every tick.
+     */
     public static int getTimer(EntityPlayer player) {
-        if (player == null) {
+        if (player == null || !player.getEntityData().hasKey(NBT_BLESSING_TIMER)) {
             return 0;
         }
-        return player.getEntityData().getInteger(NBT_BLESSING_TIMER);
+        return (int) (player.worldObj.getTotalWorldTime() - player.getEntityData().getLong(NBT_BLESSING_TIMER) + 1L);
     }
 
+    /** 0 stops the timer; a positive value starts it if it is not already running (a running timer keeps its start). */
     public static void setTimer(EntityPlayer player, int timer) {
         if (player == null) {
             return;
         }
-        int value = Math.max(0, timer);
         NBTTagCompound tag = player.getEntityData();
-        if (!tag.hasKey(NBT_BLESSING_TIMER) || tag.getInteger(NBT_BLESSING_TIMER) != value) {
-            tag.setInteger(NBT_BLESSING_TIMER, value);
+        if (timer <= 0) {
+            if (tag.hasKey(NBT_BLESSING_TIMER)) {
+                tag.removeTag(NBT_BLESSING_TIMER);
+            }
+        } else if (!tag.hasKey(NBT_BLESSING_TIMER)) {
+            tag.setLong(NBT_BLESSING_TIMER, player.worldObj.getTotalWorldTime() - timer + 1L);
         }
     }
 
@@ -275,17 +313,8 @@ public final class BlessingHelper {
         if (!tag.hasKey(NBT_BLESSING_ACTIVE)) {
             tag.setBoolean(NBT_BLESSING_ACTIVE, false);
         }
-        if (!tag.hasKey(NBT_BLESSING_COOLDOWN)) {
-            tag.setInteger(NBT_BLESSING_COOLDOWN, 0);
-        }
         if (!tag.hasKey(NBT_BLESSING_COUNTER)) {
             tag.setInteger(NBT_BLESSING_COUNTER, 0);
-        }
-        if (!tag.hasKey(NBT_BLESSING_TIMER)) {
-            tag.setInteger(NBT_BLESSING_TIMER, 0);
-        }
-        if (!tag.hasKey(NBT_NINJA_INVIS_COOLDOWN)) {
-            tag.setInteger(NBT_NINJA_INVIS_COOLDOWN, 0);
         }
     }
 
@@ -450,11 +479,7 @@ public final class BlessingHelper {
         }
         String localizedName = getDisplayName(blessing);
         String key = "blessing.riftflux.title";
-        String translated = StatCollector.translateToLocalFormatted(key, localizedName);
-        if (translated == null || translated.isEmpty() || key.equals(translated)) {
-            return "Blessing of the " + localizedName;
-        }
-        return translated;
+        return StatCollector.translateToLocalFormatted(key, localizedName);
     }
 
     public static String getDescription(String blessing) {

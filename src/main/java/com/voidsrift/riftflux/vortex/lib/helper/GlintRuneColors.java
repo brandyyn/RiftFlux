@@ -31,14 +31,40 @@ public final class GlintRuneColors {
     };
 
     /**
-     * Input colours for the custom enchanted-item glint renderer. A few of
-     * these are complementary because that renderer uses reverse-subtractive
-     * blending. They must never be used as a compatibility tint.
+     * Input colours for the custom enchanted-item glint renderer. All are additive
+     * tints (see the dark-rune note below). They must never be used as a compatibility tint.
      */
     private static final float[][] GLINT_COLORS = createGlintColors();
-    private static final boolean[] GLINT_SUBTRACTIVE = createGlintSubtractive();
+
+    /**
+     * Bright, saturated version of each rune colour for glowing things (torch flames, crystals, beams). The dye
+     * colours above are muted and read as dark on emissive surfaces; black is a deep void violet so it still glows.
+     */
+    private static final int[] VIVID_RGB = {
+            0xFFFFFF, // white
+            0xFF8A1F, // orange
+            0xFF4FE8, // magenta
+            0x5FD3FF, // light blue
+            0xFFEB3B, // yellow
+            0x7DFF3A, // lime
+            0xFF8FC8, // pink
+            0x9AA0A8, // gray
+            0xD8DCE0, // light gray
+            0x1FE6E0, // cyan
+            0xA64BFF, // purple
+            0x3D6BFF, // blue
+            0xC07A3A, // brown
+            0x2FD94A, // green
+            0xFF2A2A, // red
+            0x6A3AB0  // black (void violet)
+    };
 
     private GlintRuneColors() {
+    }
+
+    /** Bright colour for glowing uses; -1 for the blank rune. */
+    public static int getVividRgb(int metadata) {
+        return isColoredRune(metadata) ? VIVID_RGB[metadata] : -1;
     }
 
     public static boolean isColoredRune(int metadata) {
@@ -97,9 +123,6 @@ public final class GlintRuneColors {
                 | Math.round(getGlintBlue(metadata) * 255.0F);
     }
 
-    public static boolean isSubtractiveGlint(int metadata) {
-        return isColoredRune(metadata) && GLINT_SUBTRACTIVE[metadata];
-    }
 
     private static int[] createSemanticColors() {
         int[] colors = new int[RUNE_COUNT];
@@ -129,25 +152,17 @@ public final class GlintRuneColors {
             colors[metadata][1] = green / 255.0F;
             colors[metadata][2] = blue / 255.0F;
         }
-        // These renderer inputs compensate for GL_FUNC_REVERSE_SUBTRACT and
-        // are intentionally kept out of getRgb()/getFlameRgb().
-        set(colors, 7, 0.36F, 0.36F, 0.36F);
-        set(colors, 8, 0.36F, 0.36F, 0.36F);
-        set(colors, 11, 0.72F, 0.39F, 0.02F);
-        set(colors, 12, 0.35F, 0.48F, 0.57F);
-        set(colors, 13, 0.54F, 0.22F, 0.57F);
-        set(colors, 15, 0.52F, 0.52F, 0.52F);
+        // Dark runes follow Quark: every glint is additive, and dark colours are dim
+        // tints rather than a reverse-subtract blend. Values are Quark's per-rune glint
+        // texture averages relative to its white glint. One blend state for every rune
+        // keeps glints inside Angelica's model batch. Kept out of getRgb()/getFlameRgb().
+        set(colors, 7, 0.34F, 0.40F, 0.42F);
+        set(colors, 8, 0.52F, 0.55F, 0.59F);
+        set(colors, 11, 0.14F, 0.11F, 1.00F);
+        set(colors, 12, 0.39F, 0.25F, 0.00F);
+        set(colors, 13, 0.00F, 0.46F, 0.00F);
+        set(colors, 15, 0.18F, 0.15F, 0.22F);
         return colors;
-    }
-
-    private static boolean[] createGlintSubtractive() {
-        boolean[] subtractive = new boolean[RUNE_COUNT];
-        subtractive[7] = true;
-        subtractive[11] = true;
-        subtractive[12] = true;
-        subtractive[13] = true;
-        subtractive[15] = true;
-        return subtractive;
     }
 
     private static void set(float[][] colors, int metadata, float red, float green, float blue) {

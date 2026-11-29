@@ -31,7 +31,7 @@ extends DamageSourceProtectionStat {
     @Override
     public String getAppliedDescriptionString(EntityPlayer player) {
         float height = Helper.getFallResistance((EntityLivingBase)player) + Helper.trimDecimals(this.getSecondaryBonus(this.getPlayerStatLevel(player)), 1);
-        return "Take " + Helper.trimDecimals(this.getBonus(this.getPlayerStatLevel(player)) * 100.0f, 1) + "% less damage from falling more than " + height + " blocks.";
+        return net.minecraft.util.StatCollector.translateToLocalFormatted("stat.gokistats.feather_fall.description", Helper.trimDecimals(this.getBonus(this.getPlayerStatLevel(player)) * 100.0f, 1), height);
     }
 
     @Override

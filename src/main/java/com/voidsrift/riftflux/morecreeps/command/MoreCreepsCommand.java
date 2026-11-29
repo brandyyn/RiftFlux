@@ -26,7 +26,7 @@ import java.util.List;
  * player looks at instead of trusting the client's crosshair target.
  */
 public final class MoreCreepsCommand {
-    public static final String USAGE = "/riftflux mocreeps <levelup|summonpyramid|summoncastle>";
+    public static final String USAGE = "commands.riftflux.mocreeps.usage";
     private static final String[] SUBCOMMANDS = new String[]{"levelup", "summonpyramid", "summoncastle"};
     /** How far in front of the player a summoned structure starts, in blocks. */
     private static final int SUMMON_DISTANCE = 6;
@@ -49,7 +49,7 @@ public final class MoreCreepsCommand {
 
     public static void process(ICommandSender sender, String[] args) {
         if (!MoreCreepsContent.isEnabled()) {
-            sender.addChatMessage(new ChatComponentText("More Creeps is disabled in the RiftFlux config."));
+            sender.addChatMessage(new net.minecraft.util.ChatComponentTranslation("text.riftflux.more_creeps_is_disabled_in_the_riftflux_config"));
             return;
         }
         if (args == null || args.length != 1) {
@@ -75,7 +75,7 @@ public final class MoreCreepsCommand {
             throw new CommandException("commands.generic.permission");
         }
         if (!(sender instanceof EntityPlayer)) {
-            sender.addChatMessage(new ChatComponentText("Only players can summon a " + name + "."));
+            sender.addChatMessage(new net.minecraft.util.ChatComponentTranslation("text.riftflux.only_players_can_summon_a_s", name));
             return;
         }
         EntityPlayer player = (EntityPlayer) sender;
@@ -87,10 +87,9 @@ public final class MoreCreepsCommand {
         int x = MathHelper.floor_double(player.posX - Math.sin(yaw) * SUMMON_DISTANCE);
         int z = MathHelper.floor_double(player.posZ + Math.cos(yaw) * SUMMON_DISTANCE);
         if (structure.generateNow(player.worldObj, x, z, player.worldObj.rand.nextLong(), force)) {
-            sender.addChatMessage(new ChatComponentText("Summoned a " + name + " at " + x + ", " + z + "."));
+            sender.addChatMessage(new net.minecraft.util.ChatComponentTranslation("text.riftflux.summoned_a_s_at_s_s", name, x, z));
         } else {
-            sender.addChatMessage(new ChatComponentText("No " + name + " here: the ground in front of you is unsuitable "
-                    + "(water or too low/high). Try another spot."));
+            sender.addChatMessage(new net.minecraft.util.ChatComponentTranslation("text.riftflux.no_s_here_the_ground_in_front_of_you_is_unsuitab", name));
         }
     }
 
@@ -100,7 +99,7 @@ public final class MoreCreepsCommand {
             throw new CommandException("commands.generic.permission");
         }
         if (!(sender instanceof EntityPlayer)) {
-            sender.addChatMessage(new ChatComponentText("Only players can level up a creature."));
+            sender.addChatMessage(new net.minecraft.util.ChatComponentTranslation("text.riftflux.only_players_can_level_up_a_creature"));
             return;
         }
 
@@ -111,18 +110,17 @@ public final class MoreCreepsCommand {
 
         Entity target = findLookedAtEntity(player, REACH);
         if (!(target instanceof EntityCreepBaseOwnable)) {
-            sender.addChatMessage(new ChatComponentText("Look at a tamed More Creeps creature within "
-                    + (int) REACH + " blocks."));
+            sender.addChatMessage(new net.minecraft.util.ChatComponentTranslation("text.riftflux.look_at_a_tamed_more_creeps_creature_within_s_bl", (int) REACH));
             return;
         }
 
         EntityCreepBaseOwnable creep = (EntityCreepBaseOwnable) target;
         if (!creep.isTamed() || !creep.isPlayerOwner(player)) {
-            sender.addChatMessage(new ChatComponentText("You can only level up a creature you have tamed."));
+            sender.addChatMessage(new net.minecraft.util.ChatComponentTranslation("text.riftflux.you_can_only_level_up_a_creature_you_have_tamed"));
             return;
         }
         if (creep.getLevel() >= creep.getMaxLevel()) {
-            sender.addChatMessage(new ChatComponentText(creep.getCommandSenderName() + " is already at the maximum level."));
+            sender.addChatMessage(new net.minecraft.util.ChatComponentTranslation("text.riftflux.s_is_already_at_the_maximum_level", creep.getCommandSenderName()));
             return;
         }
 

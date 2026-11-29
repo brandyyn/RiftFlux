@@ -33,6 +33,9 @@ public final class RiftFluxBaubleSlot extends SlotBauble {
         // wildcard and cannot distinguish the gem_charm/charm families.
         if (stack != null && stack.getItem() instanceof IBauble) {
             InventoryBaubles baubles = (InventoryBaubles) inventory;
+            if (BaubleDuplicateRule.isBlocked(baubles, baubleIndex, stack)) {
+                return false;
+            }
             EntityLivingBase player = baubles.player == null ? null : baubles.player.get();
             return BaubleSlotCompatibility.isItemValidForSlot(stack, player, riftFluxSlotType);
         }

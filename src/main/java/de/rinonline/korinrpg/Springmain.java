@@ -62,7 +62,10 @@ public class Springmain {
         ensureInitialized();
         RINEventHandler2 events = new RINEventHandler2();
         MinecraftForge.EVENT_BUS.register((Object)events);
-        com.voidsrift.riftflux.util.PlayerTicks.register(events);
+        // No per-player dispatch: the server updates only players in StaminaTracker's active index, and
+        // the client only its own bar (StaminaClientTicker, registered in postInit).
+        de.rinonline.korinrpg.Helper.StaminaTracker.register();
+        de.rinonline.korinrpg.Helper.TeleportStaminaDrain.register();
         SuperPacketDispatcher.registerPackets();
     }
 
@@ -70,6 +73,7 @@ public class Springmain {
         ensureInitialized();
         if (FMLCommonHandler.instance().getEffectiveSide().isClient()) {
             MinecraftForge.EVENT_BUS.register((Object)new InterfaceGUI2(Minecraft.getMinecraft()));
+            cpw.mods.fml.common.FMLCommonHandler.instance().bus().register(new de.rinonline.korinrpg.Helper.StaminaClientTicker());
         }
     }
 

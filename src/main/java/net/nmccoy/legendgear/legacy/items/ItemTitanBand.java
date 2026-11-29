@@ -88,8 +88,8 @@ public class ItemTitanBand extends Item implements IMana, PlayerTicks.Ticker {
     @SideOnly(Side.CLIENT)
     @SuppressWarnings({"rawtypes", "unchecked"})
     public void addInformation(ItemStack stack, EntityPlayer player, List tooltip, boolean advanced) {
-        tooltip.add("Right-click living mobs to lift them overhead.");
-        tooltip.add("Right-click again to throw your passenger.");
+        tooltip.add(net.minecraft.util.StatCollector.translateToLocal("text.riftflux.right_click_living_mobs_to_lift_them_overhead"));
+        tooltip.add(net.minecraft.util.StatCollector.translateToLocal("text.riftflux.right_click_again_to_throw_your_passenger"));
     }
 
     @SubscribeEvent
@@ -154,9 +154,11 @@ public class ItemTitanBand extends Item implements IMana, PlayerTicks.Ticker {
         }
 
         if (player.riddenByEntity == null) {
-            // Cleared once when the carry ends, not rewritten on every player every tick.
-            NBTTagCompound data = player.getEntityData();
-            if (data.getBoolean(TITAN_LIFT_TAG) || data.getInteger(CARRYING_TIME_TAG) != 0) {
+            // Cleared once when the carry ends, not rewritten on every player every tick. Nullable read: most
+            // players never carried anything and must not get an empty compound created here.
+            NBTTagCompound data = ((com.voidsrift.riftflux.mixin.accessor.EntityCustomDataAccessor) player)
+                    .riftflux$getCustomEntityDataOrNull();
+            if (data != null && (data.getBoolean(TITAN_LIFT_TAG) || data.getInteger(CARRYING_TIME_TAG) != 0)) {
                 data.setBoolean(TITAN_LIFT_TAG, false);
                 data.setInteger(CARRYING_TIME_TAG, 0);
             }

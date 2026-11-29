@@ -13,7 +13,6 @@ import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.init.Items;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
-import net.minecraft.util.ChatComponentText;
 import net.minecraft.util.DamageSource;
 import net.minecraft.util.MathHelper;
 import net.minecraft.util.ResourceLocation;
@@ -86,7 +85,7 @@ public class EntityDestroyerHead extends EntityDestroyerBase implements IBossDis
         this.waypointZ = this.spawnZ - 30 + this.rand.nextInt(60);
         this.aggroCooldown = 60;
         if (!this.worldObj.isRemote) {
-            this.broadcast("You feel vibrations from deep below...");
+            this.broadcast("text.riftflux.destroyer.vibrations");
         }
         return super.onSpawnWithEgg(data);
     }
@@ -111,7 +110,7 @@ public class EntityDestroyerHead extends EntityDestroyerBase implements IBossDis
             if (!this.invasionBoss && this.shouldDespawnForNoPlayers()) {
                 int despawnDelay = Math.max(0, ModConfig.destroyerDespawnNoPlayerDelaySeconds) * 20;
                 if (despawnDelay <= 0 || ++this.noPlayerDespawnTicks >= despawnDelay) {
-                    this.broadcast("The Destroyer burrows away.");
+                    this.broadcast("text.riftflux.destroyer.burrows_away");
                     this.killSegments();
                     this.setDead();
                     return;
@@ -121,7 +120,7 @@ public class EntityDestroyerHead extends EntityDestroyerBase implements IBossDis
             }
 
             if (this.aggroCooldown == 21) {
-                this.broadcast("The Destroyer has awoken!");
+                this.broadcast("text.riftflux.destroyer.awoken");
             }
 
             EntityLivingBase candidate = this.findDestroyerTarget();
@@ -641,10 +640,10 @@ public class EntityDestroyerHead extends EntityDestroyerBase implements IBossDis
         return this.findNearestPlayerIncludingCreative(radius) == null;
     }
 
-    private void broadcast(String message) {
+    private void broadcast(String langKey) {
         for (Object obj : this.worldObj.playerEntities) {
             if (obj instanceof EntityPlayer) {
-                ((EntityPlayer) obj).addChatMessage(new ChatComponentText(message));
+                ((EntityPlayer) obj).addChatMessage(new net.minecraft.util.ChatComponentTranslation(langKey));
             }
         }
     }

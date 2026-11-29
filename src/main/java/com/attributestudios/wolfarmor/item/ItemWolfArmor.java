@@ -1,6 +1,7 @@
 package com.attributestudios.wolfarmor.item;
 
 import com.attributestudios.wolfarmor.WolfArmorMod;
+import com.voidsrift.riftflux.ModConfig;
 import com.attributestudios.wolfarmor.entity.passive.WolfArmorCarrier;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
@@ -18,6 +19,8 @@ import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.util.EnumFacing;
 import net.minecraft.util.IIcon;
+import net.minecraft.util.EnumChatFormatting;
+import net.minecraft.util.StatCollector;
 
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
@@ -43,8 +46,6 @@ public class ItemWolfArmor extends Item {
 
     private final WolfArmorMaterial material;
 
-    @SideOnly(Side.CLIENT)
-    private static final String TEXTURE_LEATHER_ARMOR_OVERLAY = "leather_wolf_armor_overlay";
     @SideOnly(Side.CLIENT)
     private IIcon overlayIcon;
 
@@ -83,20 +84,33 @@ public class ItemWolfArmor extends Item {
     {
         super.registerIcons(register);
 
-        if(this.material == WolfArmorMaterial.CLOTH)
+        if(this.material.getHasOverlay())
         {
-            this.overlayIcon = register.registerIcon(WolfArmorMod.MOD_ID + ":" + TEXTURE_LEATHER_ARMOR_OVERLAY);
+            this.overlayIcon = register.registerIcon(
+                    WolfArmorMod.MOD_ID + ":" + this.material.getItemTextureName() + "_overlay"
+            );
         }
     }
 
     /**
      * Used to determine whether or not multiple render passes are required for this item
-     * @return True if the material is CLOTH
+     * @return True if the material has a separate overlay texture
      */
     @Override
     @SideOnly(Side.CLIENT)
     public boolean requiresMultipleRenderPasses() {
-        return this.material == WolfArmorMaterial.CLOTH;
+        return this.material.getHasOverlay();
+    }
+
+    @Override
+    @SideOnly(Side.CLIENT)
+    public void addInformation(ItemStack stack, net.minecraft.entity.player.EntityPlayer player,
+                               List tooltip, boolean advanced) {
+        super.addInformation(stack, player, tooltip, advanced);
+        if (this.material.hasArmoredDoggoModel()) {
+            tooltip.add(EnumChatFormatting.GRAY
+                    + StatCollector.translateToLocal("tooltip.wolfarmor.dogArmor.dyeable"));
+        }
     }
 
     /**
@@ -173,7 +187,8 @@ public class ItemWolfArmor extends Item {
     @Override
     @SideOnly(Side.CLIENT)
     public int getColorFromItemStack(@Nullable ItemStack stack, int renderPass) {
-        if(renderPass > 0) {
+        int dyedPass = this.material.hasArmoredDoggoModel() ? 1 : 0;
+        if(renderPass != dyedPass) {
             return -1;
         }
         else {
@@ -322,38 +337,44 @@ public class ItemWolfArmor extends Item {
     public enum WolfArmorMaterial {
         //region Fields
 
-        CLOTH("leather", 80, 6, 15, true, 0xA06540, true),
-        CHAINMAIL("chain", 240, 12, 12, false, 0xFFFFFF, false),
-        IRON("iron", 240, 15, 9, false, 0xFFFFFF, false),
-        GOLD("gold", 112, 12, 25, false, 0xFFFFFF, false),
-        DIAMOND("diamond", 528, 20, 10, false, 0xFFFFFF, false);
+        CLOTH("leather", "leather_wolf_armor", 6, 15, true, 0xA06540, true, -1),
+        CHAINMAIL("chain", "chain_wolf_armor", 12, 12, false, 0xFFFFFF, false, -1),
+        IRON("iron", "iron_wolf_armor", 15, 9, false, 0xFFFFFF, false, -1),
+        GOLD("gold", "gold_wolf_armor", 12, 25, false, 0xFFFFFF, false, -1),
+        DIAMOND("diamond", "diamond_wolf_armor", 20, 10, false, 0xFFFFFF, false, -1),
+        RAIJIN("raijin_dog_armor", "raijin_dog_armor", 11, 10, true, 0xFFFFFF, true, 0),
+        HOLY("holy_dog_armor", "holy_dog_armor", 11, 10, true, 0xFFFFFF, true, 1),
+        QUETZAL("quetzal_dog_armor", "quetzal_dog_armor", 11, 10, true, 0xFFFFFF, true, 2);
 
         private final String name;
+        private final String itemTextureName;
         private final int defaultColor;
-        private final int durability;
         private final int damageReductionAmount;
         private final int enchantability;
         private final boolean isDyeable;
         private final boolean hasOverlay;
+        private final int armoredDoggoModelIndex;
 
         //endregion Fields
 
         //region Constructors
 
         WolfArmorMaterial(@Nonnull String name,
-                          int durability,
+                          @Nonnull String itemTextureName,
                           int damageReductionAmount,
                           int enchantability,
                           boolean isDyeable,
                           int defaultColor,
-                          boolean hasOverlay) {
+                          boolean hasOverlay,
+                          int armoredDoggoModelIndex) {
             this.name = name;
-            this.durability = durability;
+            this.itemTextureName = itemTextureName;
             this.damageReductionAmount = damageReductionAmount;
             this.enchantability = enchantability;
             this.isDyeable = isDyeable;
             this.defaultColor = defaultColor;
             this.hasOverlay = hasOverlay;
+            this.armoredDoggoModelIndex = armoredDoggoModelIndex;
         }
 
         //endregion Constructors
@@ -368,7 +389,7 @@ public class ItemWolfArmor extends Item {
          * @return The durability
          */
         public int getDurability() {
-            return this.durability;
+            return ModConfig.wolfArmourStorageArmorDurability;
         }
 
         /**
@@ -404,6 +425,19 @@ public class ItemWolfArmor extends Item {
          */
         public boolean getHasOverlay() {
             return this.hasOverlay;
+        }
+
+        @Nonnull
+        public String getItemTextureName() {
+            return this.itemTextureName;
+        }
+
+        public boolean hasArmoredDoggoModel() {
+            return this.armoredDoggoModelIndex >= 0;
+        }
+
+        public int getArmoredDoggoModelIndex() {
+            return this.armoredDoggoModelIndex;
         }
 
         /**
@@ -448,6 +482,10 @@ public class ItemWolfArmor extends Item {
                     return Items.gold_ingot;
                 case DIAMOND:
                     return Items.diamond;
+                case RAIJIN:
+                case HOLY:
+                case QUETZAL:
+                    return Items.leather;
             }
 
             return null;

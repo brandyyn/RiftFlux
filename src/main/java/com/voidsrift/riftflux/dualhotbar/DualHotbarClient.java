@@ -11,18 +11,20 @@ public final class DualHotbarClient {
     }
 
     public static void init() {
+        if (!DualHotbarConfig.enable) {
+            return;
+        }
         RenderHandler renderHandler = new RenderHandler();
-        InventoryChangeHandler inventoryChangeHandler = new InventoryChangeHandler();
-
-        inventoryChangeHandler.selectKey = new KeyBinding(
+        DualHotbarInput.selectKey = new KeyBinding(
                 "Hold + Number for second hotbar",
                 Keyboard.KEY_NONE,
                 "RiftFlux"
         );
-        ClientRegistry.registerKeyBinding(inventoryChangeHandler.selectKey);
+        ClientRegistry.registerKeyBinding(DualHotbarInput.selectKey);
 
         MinecraftForge.EVENT_BUS.register(renderHandler);
-        FMLCommonHandler.instance().bus().register(inventoryChangeHandler);
-        FMLCommonHandler.instance().bus().register(new DualHotbarClientEvents());
+        DualHotbarClientEvents events = new DualHotbarClientEvents();
+        FMLCommonHandler.instance().bus().register(events);
+        MinecraftForge.EVENT_BUS.register(events);
     }
 }

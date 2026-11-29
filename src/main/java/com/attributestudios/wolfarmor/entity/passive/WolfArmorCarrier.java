@@ -7,7 +7,13 @@ import net.minecraft.item.ItemStack;
 public interface WolfArmorCarrier {
     IInventory wolfarmor$getInventory();
 
+    IInventory wolfarmor$getInventoryIfPresent();
+
     boolean wolfarmor$hasChest();
+
+    boolean wolfarmor$hasPouch(int index);
+
+    int wolfarmor$getArmorColor();
 
     ItemStack wolfarmor$getArmor();
 

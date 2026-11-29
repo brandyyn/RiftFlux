@@ -17,7 +17,7 @@ public class CursePotion extends Potion {
    }
 
    public String getName() {
-      return "Curse";
+      return "potion.gravestone.curse";
    }
 
    @SideOnly(Side.CLIENT)

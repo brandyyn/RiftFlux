@@ -3,6 +3,7 @@ package com.voidsrift.riftflux.mixin.early.baubles;
 import baubles.api.IBauble;
 import baubles.api.expanded.BaubleExpandedSlots;
 import baubles.common.container.InventoryBaubles;
+import com.voidsrift.riftflux.baubles.BaubleDuplicateRule;
 import com.voidsrift.riftflux.baubles.BaubleSlotCompatibility;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.inventory.Slot;
@@ -34,7 +35,8 @@ public abstract class MixinSlotBauble_UniversalSlotOnly {
         // slotNumber is the container-wide index. SlotBauble's slot index is
         // the canonical Baubles inventory index used by BaubleExpandedSlots.
         String slotType = BaubleExpandedSlots.getSlotType(slot.getSlotIndex());
-        cir.setReturnValue(BaubleSlotCompatibility.isItemValidForSlot(stack, player, slotType));
+        cir.setReturnValue(!BaubleDuplicateRule.isBlocked(baubles, slot.getSlotIndex(), stack)
+                && BaubleSlotCompatibility.isItemValidForSlot(stack, player, slotType));
     }
 
     @ModifyConstant(

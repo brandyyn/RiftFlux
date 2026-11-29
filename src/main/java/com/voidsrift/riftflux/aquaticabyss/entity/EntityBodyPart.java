@@ -12,7 +12,6 @@ import net.minecraft.util.DamageSource;
 import net.minecraft.util.MathHelper;
 import net.minecraft.world.World;
 
-import java.util.List;
 
 /**
  * Invisible hitbox for one segment of an {@link EntityComplexCreature} (1.1.1 {@code BodyPart}). Players hit the
@@ -82,6 +81,16 @@ public class EntityBodyPart extends Entity implements IEntityAdditionalSpawnData
         return false;
     }
 
+    /**
+     * Parts are invisible hitboxes (RenderBodyPart draws nothing): the world renderer skips them before its frustum
+     * test instead of checking and "drawing" every part every frame.
+     */
+    @Override
+    @cpw.mods.fml.relauncher.SideOnly(cpw.mods.fml.relauncher.Side.CLIENT)
+    public boolean isInRangeToRender3d(double x, double y, double z) {
+        return false;
+    }
+
     /** Shows the creature's name (e.g. in WAILA and death messages) rather than a generic part name. */
     @Override
     public String getCommandSenderName() {
@@ -90,8 +99,15 @@ public class EntityBodyPart extends Entity implements IEntityAdditionalSpawnData
 
     @Override
     public void onUpdate() {
-        boolean wasInWater = isWaterAt(boundingBox.minY);
-        super.onUpdate();
+        // No vanilla entity tick: the creature repositions its parts every tick, so the water-movement, lava, fire and
+        // portal scans it ran per part, on both sides, did nothing useful. Only the bookkeeping vanilla needs remains.
+        prevPosX = posX;
+        prevPosY = posY;
+        prevPosZ = posZ;
+        ++ticksExisted;
+        if (posY < -64.0D) {
+            kill();
+        }
 
         if (base == null && baseId != -1) {
             Entity entity = worldObj.getEntityByID(baseId);
@@ -116,11 +132,16 @@ public class EntityBodyPart extends Entity implements IEntityAdditionalSpawnData
             }
         }
 
-        collideWithNearbyEntities();
+        if (!worldObj.isRemote) {
+            return;
+        }
+        // Client: splash particles when the part enters or leaves water (the server has nothing to show).
+        boolean wasInWater = prevInWater;
+        boolean inWaterNow = isWaterAt(boundingBox.minY);
         --inWaterTick;
-        if (isWaterAt(boundingBox.minY)) {
+        if (inWaterNow) {
             inWaterTick = 20;
-            if (!prevInWater) {
+            if (!wasInWater) {
                 for (int i = 0; i < 12; ++i) {
                     float x = (width * 0.4F + rand.nextFloat() * 0.6F) * (rand.nextBoolean() ? 1 : -1);
                     float z = (width * 0.4F + rand.nextFloat() * 0.6F) * (rand.nextBoolean() ? 1 : -1);
@@ -136,28 +157,28 @@ public class EntityBodyPart extends Entity implements IEntityAdditionalSpawnData
                 AquaticAbyssContent.particles.splash(this, posX + x, boundingBox.minY + y, posZ + z);
             }
         }
-        prevInWater = wasInWater;
+        prevInWater = inWaterNow;
     }
 
     private boolean isWaterAt(double y) {
         return worldObj.getBlock((int)posX, (int)y, (int)posZ).getMaterial() == Material.water;
     }
 
-    protected void collideWithNearbyEntities() {
-        if (base == null) {
-            return;
+    /** Whether {@code entity} belongs to the same creature as this part (the creature or one of its parts). */
+    boolean isSameCreature(Entity entity) {
+        return entity == base || entity instanceof EntityBodyPart && ((EntityBodyPart)entity).base == base;
+    }
+
+    /**
+     * This part touched {@code entity}: push it and let the creature react (bite, tail slap). The creature finds the
+     * touching entities for all its parts with one search (EntityComplexCreature#collidePartsWithEntities).
+     */
+    void collideWith(Entity entity) {
+        boolean pushed = entity.canBePushed();
+        if (pushed) {
+            entity.applyEntityCollision(this);
         }
-        List<?> list = worldObj.getEntitiesWithinAABBExcludingEntity(this, boundingBox.expand(0.2D, 0.0D, 0.2D));
-        for (int i = 0; i < list.size(); ++i) {
-            Entity entity = (Entity)list.get(i);
-            if (entity != base && (!(entity instanceof EntityBodyPart) || ((EntityBodyPart)entity).base != base)) {
-                boolean pushed = entity.canBePushed();
-                if (pushed) {
-                    entity.applyEntityCollision(this);
-                }
-                base.collideWithEntity(this, entity, pushed);
-            }
-        }
+        base.collideWithEntity(this, entity, pushed);
     }
 
     @Override

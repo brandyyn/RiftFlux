@@ -83,8 +83,9 @@ public class ItemBucketSlime extends ItemBetterStorage {
 		Handler handler = getHandler(id);
 		String name = StackUtils.get(stack, (String)null, "Slime", "name");
 		if ((name != null) || advancedTooltips) 
-			list.add("Contains: " + ((name != null) ? ("\"" + name + "\"" +
-			                                           (advancedTooltips ? " (" + id + ")" : "")) : id));
+			list.add(name == null ? net.minecraft.util.StatCollector.translateToLocalFormatted("text.riftflux.contains_s", id)
+					: advancedTooltips ? net.minecraft.util.StatCollector.translateToLocalFormatted("text.riftflux.contains_named_id", name, id)
+					: net.minecraft.util.StatCollector.translateToLocalFormatted("text.riftflux.contains_named", name));
 		
 		NBTTagList effectList = (NBTTagList)StackUtils.getTag(stack, "Effects");
 		if ((effectList != null) && (handler != null)) {

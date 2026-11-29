@@ -78,7 +78,7 @@ public class ServerHandler {
     private final WorldGenerator vineMushroom = new WorldGenBlueVine();
     private final WorldGenerator fungusGen = new WorldGenFungus(1, 1);
     private static final Map<World, HashSet2D> pendingMushroomChunks = new WeakHashMap<World, HashSet2D>();
-    private static final Map<Block, Item> buckets = new HashMap<Block, Item>();
+    private static final Map<Block, Item> buckets = new it.unimi.dsi.fastutil.objects.Reference2ObjectOpenHashMap<Block, Item>();
 
     @SubscribeEvent
     public void OnInitMapGen(InitMapGenEvent event) {
@@ -115,11 +115,17 @@ public class ServerHandler {
 
     @SubscribeEvent
     public void OnSpawnEntity(LivingSpawnEvent.CheckSpawn event) {
+        // Runs for every spawn attempt: Diversity caves, dens and worshippers only exist in enabled dimensions.
+        if (!com.voidsrift.riftflux.diversity.DiversityConfig.isStructureDimensionAllowed(event.world.provider.dimensionId)) {
+            return;
+        }
         int x = net.minecraft.util.MathHelper.floor_double(event.x);
         int y = net.minecraft.util.MathHelper.floor_double(event.y);
         int z = net.minecraft.util.MathHelper.floor_double(event.z);
         Block floorBlock = Blocks.air;
-        for (int tempY = Math.min(255, y); tempY >= 0; --tempY) {
+        // Spawn positions sit on their floor; a short scan finds it without walking air columns to bedrock.
+        int lowestY = Math.max(0, y - 4);
+        for (int tempY = Math.min(255, y); tempY >= lowestY; --tempY) {
             Block candidate = event.world.getBlock(x, tempY, z);
             if (candidate == Blocks.air || candidate instanceof BlockFalling) {
                 continue;
@@ -187,15 +193,20 @@ public class ServerHandler {
                             event.world.setBlock(x, y + 1, z, EnumBlock.blue_mushroom.block);
                         }
                     }
+                    if (diversity.world.GlowshroomGeneration.cavesActive()) {
+                        diversity.world.GlowshroomGeneration.decorateCave(event.world, event.rand, event.chunkX, event.chunkZ);
+                    }
                     return;
                 }
+                // ~7.7k positions x up to 7 reads per mushroom-biome chunk: read through the current chunk.
+                com.voidsrift.riftflux.util.ChunkBlockReader reader = new com.voidsrift.riftflux.util.ChunkBlockReader(event.world);
                 for (int tempX = 8; tempX < 24; ++tempX) {
                     for (int tempZ = 8; tempZ < 24; ++tempZ) {
                         int tempY;
                         int x2 = event.chunkX + tempX;
                         int z2 = event.chunkZ + tempZ;
                         for (tempY = 30; tempY < 60; ++tempY) {
-                            if (!event.world.getBlock(x2, tempY, z2).getMaterial().equals(Material.air) || !event.world.getBlock(x2, tempY - 1, z2).getMaterial().equals(Material.air) || !event.world.getBlock(x2, tempY + 1, z2).getMaterial().equals(Material.air) || !event.world.getBlock(x2 + 1, tempY, z2).equals(Blocks.stone) && !event.world.getBlock(x2 - 1, tempY, z2).equals(Blocks.stone) && !event.world.getBlock(x2, tempY, z2 + 1).equals(Blocks.stone) && !event.world.getBlock(x2, tempY, z2 - 1).equals(Blocks.stone) || event.rand.nextInt(40) != 0) continue;
+                            if (!reader.get(x2, tempY, z2).getMaterial().equals(Material.air) || !reader.get(x2, tempY - 1, z2).getMaterial().equals(Material.air) || !reader.get(x2, tempY + 1, z2).getMaterial().equals(Material.air) || !reader.get(x2 + 1, tempY, z2).equals(Blocks.stone) && !reader.get(x2 - 1, tempY, z2).equals(Blocks.stone) && !reader.get(x2, tempY, z2 + 1).equals(Blocks.stone) && !reader.get(x2, tempY, z2 - 1).equals(Blocks.stone) || event.rand.nextInt(40) != 0) continue;
                             int startDirection = event.rand.nextInt(4);
                             for (int directionOffset = 0; directionOffset < 4; ++directionOffset) {
                                 int direction = (startDirection + directionOffset) & 3;
@@ -203,7 +214,7 @@ public class ServerHandler {
                                 int targetZ = z2 + (direction == 2 ? -1 : direction == 3 ? 1 : 0);
                                 if (targetX < event.chunkX + 8 || targetX >= event.chunkX + 24
                                         || targetZ < event.chunkZ + 8 || targetZ >= event.chunkZ + 24
-                                        || event.world.getBlock(targetX, tempY, targetZ).getMaterial() != Material.rock) {
+                                        || reader.get(targetX, tempY, targetZ).getMaterial() != Material.rock) {
                                     continue;
                                 }
                                 this.fungusGen.generate(event.world, event.rand, targetX, tempY, targetZ);
@@ -212,7 +223,7 @@ public class ServerHandler {
                         }
                         if (event.rand.nextInt(5) != 0) continue;
                         for (tempY = 30; tempY < 60; ++tempY) {
-                            if (!event.world.getBlock(x2, tempY, z2).equals(Blocks.air) || !event.world.getBlock(x2, tempY + 1, z2).getMaterial().equals(Material.rock)) continue;
+                            if (!reader.get(x2, tempY, z2).equals(Blocks.air) || !reader.get(x2, tempY + 1, z2).getMaterial().equals(Material.rock)) continue;
                             this.vineMushroom.generate(event.world, event.rand, x2, tempY, z2);
                         }
                     }

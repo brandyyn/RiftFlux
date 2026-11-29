@@ -13,6 +13,7 @@ import cpw.mods.fml.relauncher.SideOnly;
 import java.io.File;
 import java.nio.ByteBuffer;
 import java.nio.FloatBuffer;
+import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.OpenGlHelper;
 import net.minecraftforge.client.MinecraftForgeClient;
@@ -31,11 +32,14 @@ public final class PostProcessRenderer {
     private static final File CONFIG_FILE = new File("config/riftflux.cfg");
     private static final PostProcessRenderer INSTANCE = new PostProcessRenderer();
     private static final boolean ANGELICA_LOADED = com.voidsrift.riftflux.util.ModPresence.isLoaded("angelica");
-    private static final int GL_FRAMEBUFFER_BINDING = 36006;
+    private static final boolean EXPERIMENTAL_SKY_MRT = ANGELICA_LOADED && ModConfig.angelicaSkyCaptureCompatible
+            && (ModConfig.enablePostProcessAngelicaSkyCapture || Boolean.getBoolean("riftflux.experimental.skyMrt"));
     private static final int GL_COLOR_ATTACHMENT0 = 36064;
     private static final int GL_FRAMEBUFFER_COMPLETE = 36053;
+    private static final int GL_DEPTH_STENCIL_ATTACHMENT = 33306;
     private static final int GL_RGBA16_INTERNAL_FORMAT = 32859;
     private static final int GL_RGB10_A2_INTERNAL_FORMAT = 32857;
+    private static final int GL_R11F_G11F_B10F_INTERNAL_FORMAT = 35898;
     private static final int GL_UNSIGNED_INT_2_10_10_10_REV = 33640;
     private static final int BLOOM_TEXTURE_UNIT_INDEX = 1;
     private static final int BLOOM_TEXTURE_UNIT = GL13.GL_TEXTURE0 + BLOOM_TEXTURE_UNIT_INDEX;
@@ -47,40 +51,73 @@ public final class PostProcessRenderer {
     private static final int CLOUD_DEPTH_TEXTURE_UNIT = GL13.GL_TEXTURE0 + 5;
 
     private int sceneTexture = -1;
+    private final WorldBloomFilterTarget diffuseSky = new WorldBloomFilterTarget();
+    private boolean diffuseSkyValid, diffuseFogEligible, diffuseFogApplied, diffuseFogPass, diffuseCloudBound;
+    private int previousDiffuseCloudTexture;
+    private float sourceFogRed, sourceFogGreen, sourceFogBlue, diffuseFogDesaturation, diffuseFogDarkness;
     private int celestialSkyTexture = -1;
     private int celestialSkyWidth = -1;
     private int celestialSkyHeight = -1;
     private boolean cloudStarBackgroundBound;
+    private float[] cloudStarSkyBackground;
     private int previousCloudSceneTexture;
     private int previousCloudDepthTexture;
     private int cloudBeforeDepthTexture = -1;
     private int cloudAfterDepthTexture = -1;
     private int cloudDepthWidth = -1;
     private int cloudDepthHeight = -1;
+    private boolean cloudDepthStencil;
     private boolean cloudStarDepthValid;
     private final int[] entityDepthTextures = new int[]{-1, -1, -1, -1};
     private final boolean[] entityDepthValid = new boolean[2];
     private int entityDepthWidth;
     private int entityDepthHeight;
+    private boolean entityDepthStencil;
+    private boolean entityDepthCompact;
+    private boolean entityDepthCompactUnsupported;
+    private int entityMaskFramebuffer = -1;
+    private boolean entityMaskRendering;
     private int entityCapturePass = -1;
+    private int pendingEntityCapturePass = -1;
+    private int worldFrameTiming = -1;
+    private boolean compactPassActive;
+    private boolean compactBloomReady;
+    private boolean compactFrameActive;
     private int bloomTexture = -1;
     private int bloomFramebuffer = -1;
+    private boolean bloomFramebufferValidationAttempted;
+    private boolean bloomFramebufferValid;
+    private final WorldBloomFilterTarget worldBloomFilterTarget = new WorldBloomFilterTarget();
+    private final WorldBloomFilterTarget worldBloomExtractionTarget = new WorldBloomFilterTarget();
+    private final WorldBloomFilterTarget celestialBloomFilterTarget = new WorldBloomFilterTarget();
+    private final WorldBloomFilterTarget celestialBloomExtractionTarget = new WorldBloomFilterTarget();
+    private boolean worldBloomFilterPassActive;
+    private boolean worldBloomPrefilteredReady;
+    private boolean gpuProfilerUsed;
     private int fullscreenQuadBuffer = -1;
     private boolean fullscreenQuadInitAttempted;
     private int worldFramebuffer = -1;
+    private int worldCompositeFramebuffer = -1;
+    private final int[] worldFramebuffers = new int[]{-1, -1};
+    private final int[] worldCompositeFramebuffers = new int[]{-1, -1};
     private final int[] worldColorTextures = new int[]{-1, -1};
     private int worldDepthTexture = -1;
     private int worldTextureWidth = -1;
     private int worldTextureHeight = -1;
+    private boolean worldDepthStencil;
+    private boolean worldTargetsCompact;
+    private boolean sceneDepthStencil;
     private int worldColorIndex;
+    private boolean additiveCompositionActive;
+    private boolean emptyCelestialCompositionActive;
     private int originalFramebuffer;
-    private int originalReadBuffer;
-    private int originalDrawBuffer;
+    private int originalReadFramebuffer;
     private int activeRenderSceneTexture = -1;
     private int activeRenderDepthTexture = -1;
     private boolean persistentWorldRenderActive;
     private boolean persistentWorldPresented;
     private boolean persistentWorldBloomApplied;
+    private int worldBloomDrawSerial;
     private boolean bloomAppliedBeforeExcludedOverlays;
     private boolean persistentWorldFailed;
     private int depthTexture = -1;
@@ -88,92 +125,15 @@ public final class PostProcessRenderer {
     private int textureHeight = -1;
     private int bloomTextureWidth = -1;
     private int bloomTextureHeight = -1;
-    private boolean bloomTextureHighPrecision;
-    private boolean bloomTexturePacked;
+    private int bloomTextureFormat;
+    private boolean bloomFloatSupportChecked;
+    private boolean bloomFloatUnsupported;
     private boolean bloomHighPrecisionUnsupported;
     private boolean bloomPackedUnsupported;
+    private final PostProcessPassState passState = new PostProcessPassState();
     private int shaderProgram = -1;
-    private int uniformScene = -1;
-    private int uniformCelestialSky = -1;
-    private int uniformCelestialBackground = -1;
-    private int uniformCloudBeforeDepth = -1;
-    private int uniformCloudAfterDepth = -1;
-    private int uniformCloudStarsVisible = -1;
-    private int uniformBloomTexture = -1;
-    private int uniformDepth = -1;
-    private int uniformNearPlane = -1;
-    private int uniformFarPlane = -1;
-    private int uniformProjectionScaleX = -1;
-    private int uniformProjectionScaleY = -1;
-    private int uniformProjectionOffsetX = -1;
-    private int uniformProjectionOffsetY = -1;
-    private int uniformProjectionValid = -1;
-    private int uniformFogStart = -1;
-    private int uniformFogEnd = -1;
-    private int uniformFogValid = -1;
-    private int uniformMistFog = -1;
-    private int uniformMistFogSquared = -1;
-    private int uniformMistBloomHaloFix = -1;
-    private int uniformEntityBefore0 = -1;
-    private int uniformEntityAfter0 = -1;
-    private int uniformEntityBefore1 = -1;
-    private int uniformEntityAfter1 = -1;
-    private int uniformEntityMaskValid = -1;
-    private int uniformTexelSize = -1;
-    private int uniformSceneTexelSize = -1;
-    private int uniformGamma = -1;
-    private int uniformBrightness = -1;
-    private int uniformContrast = -1;
-    private int uniformExposure = -1;
-    private int uniformSaturation = -1;
-    private int uniformVibrancy = -1;
-    private int uniformLuminosity = -1;
-    private int uniformRedMultiplier = -1;
-    private int uniformGreenMultiplier = -1;
-    private int uniformBlueMultiplier = -1;
-    private int uniformColorGradeShadowProtection = -1;
-    private int uniformBloomStrength = -1;
-    private int uniformBloomThreshold = -1;
-    private int uniformBloomRadius = -1;
-    private int uniformCelestialBloomStrength = -1;
-    private int uniformCelestialBloomThreshold = -1;
-    private int uniformCelestialBloomRadius = -1;
-    private int uniformSkyStarBrightness = -1;
-    private int uniformSkyStarOnlyGate = -1;
-    private int uniformCelestialAtmosphereOnly = -1;
-    private int uniformCelestialFogMask = -1;
-    private int uniformApplyColorGrade = -1;
-    private int uniformApplyBloom = -1;
-    private int uniformCelestialOnly = -1;
-    private int uniformBloomPass = -1;
-    private int uniformUseBloomTexture = -1;
-    private boolean samplerUniformsUploaded;
-    private int cachedUniformWidth = -1;
-    private int cachedUniformHeight = -1;
-    private float cachedGamma = Float.NaN;
-    private float cachedBrightness = Float.NaN;
-    private float cachedContrast = Float.NaN;
-    private float cachedExposure = Float.NaN;
-    private float cachedSaturation = Float.NaN;
-    private float cachedVibrancy = Float.NaN;
-    private float cachedLuminosity = Float.NaN;
-    private float cachedRedMultiplier = Float.NaN;
-    private float cachedGreenMultiplier = Float.NaN;
-    private float cachedBlueMultiplier = Float.NaN;
-    private float cachedColorGradeShadowProtection = Float.NaN;
-    private float cachedBloomStrength = Float.NaN;
-    private float cachedBloomThreshold = Float.NaN;
-    private float cachedBloomRadius = Float.NaN;
-    private float cachedCelestialBloomStrength = Float.NaN;
-    private float cachedCelestialBloomThreshold = Float.NaN;
-    private float cachedCelestialBloomRadius = Float.NaN;
-    private float cachedSkyStarBrightness = Float.NaN;
-    private float cachedSkyStarOnlyGate = Float.NaN;
-    private float cachedApplyColorGrade = Float.NaN;
-    private float cachedApplyBloom = Float.NaN;
-    private float cachedCelestialOnly = Float.NaN;
-    private float cachedUseBloomTexture = Float.NaN;
-    private float cachedBloomPass = Float.NaN;
+    // Keys contain only bounded render-pass flags; values own no World or Entity references.
+    private final Int2ObjectOpenHashMap<PostProcessProgram> passPrograms = new Int2ObjectOpenHashMap<PostProcessProgram>(16);
     private long lastConfigCheckMillis;
     private long lastConfigModified = CONFIG_FILE.lastModified();
     private boolean shaderFailed;
@@ -185,6 +145,57 @@ public final class PostProcessRenderer {
     private boolean loggedHookReached;
     private boolean loggedFirstRender;
     private boolean lifecycleRegistered;
+    // Immutable dimension settings are shared by every consumer within this world frame.
+    private PostProcessDimensionSettings frameSettings;
+    private int experimentalPerformanceMode;
+    private boolean fusionResourcesUsed;
+    private boolean fusionPassActive;
+    private float[] automaticSkyMatchedFogColor;
+    private boolean automaticFogMatchingUsed;
+
+    /** Immutable for this world frame; null means the existing atmosphere path retains ownership. */
+    public static float[] getAutomaticSkyMatchedFogColor() {
+        return ModConfig.celestialFogPostProcessMatching && ModConfig.enablePostProcessing
+                ? INSTANCE.automaticSkyMatchedFogColor : null;
+    }
+
+    private float[] prepareAutomaticSkyMatchedFog(Minecraft mc, float partialTicks) {
+        if (!ModConfig.celestialFogPostProcessMatching || !ModConfig.enablePostProcessing
+                || shaderFailed || mc == null || mc.theWorld == null || frameSettings == null
+                || !frameSettings.enabled || mc.gameSettings.anaglyph
+                || !frameSettings.colorGradeActive && frameSettings.uploadBloomStrength <= 0
+                || com.voidsrift.riftflux.client.photomode.IsometricPhotoModeController.instance().isActive()
+                || !ModConfig.isPostProcessingDimensionAllowed(mc.theWorld.provider.dimensionId)
+                || !SunriseSkyTintHelper.shouldMatchFogToSky(mc.theWorld)
+                || mc.theWorld.provider.getSkyRenderer() != null
+                || MistRenderer.shouldSuppressDistanceGradient(partialTicks)
+                || ModConfig.enablePostProcessCompactPipeline || ModConfig.enablePostProcessWorldBloomPreblur
+                || ModConfig.enablePostProcessCelestialBloomPreblur
+                || frameSettings.uploadBloomStrength > 0 && (!ModConfig.enablePostProcessWorldBloomCache
+                        || frameSettings.uploadCelestialBloomStrength > 0 && !ModConfig.enablePostProcessCelestialBloomCache
+                        || bloomTextureFormat == 0)) return null;
+        if (!(mc.renderViewEntity instanceof net.minecraft.entity.EntityLivingBase)) return null;
+        net.minecraft.entity.EntityLivingBase view = (net.minecraft.entity.EntityLivingBase) mc.renderViewEntity;
+        net.minecraft.block.Block block = net.minecraft.client.renderer.ActiveRenderInfo.getBlockAtEntityViewpoint(mc.theWorld, view, partialTicks);
+        net.minecraft.block.material.Material material = block == null ? net.minecraft.block.material.Material.air : block.getMaterial();
+        if (material == net.minecraft.block.material.Material.water || material == net.minecraft.block.material.Material.lava
+                || view.isPotionActive(net.minecraft.potion.Potion.blindness)) return null;
+        float[] sky = SunriseSkyTintHelper.resolveSkyTintedColor(mc.theWorld, mc, partialTicks);
+        if (sky == null) return null;
+        boolean celestial = frameSettings.uploadBloomStrength > 0 && frameSettings.uploadCelestialBloomStrength > 0
+                && ModConfig.isPostProcessCelestialBloomDimensionAllowed(mc.theWorld.provider.dimensionId);
+        float star = resolveSkyStarBrightness(mc, partialTicks);
+        float visibility = smoothstep(clamp01((star - .04F) / .18F)) * computeStarOnlyGate(mc, partialTicks);
+        int passes = celestial ? ModConfig.enablePostProcessMultipliedExposure
+                && isMultipliedExposureTimeActive(mc, partialTicks) ? 2 : 1 : 0;
+        automaticFogMatchingUsed = true;
+        return PostProcessFogColorMatcher.request(frameSettings, sky, visibility,
+                SunriseSkyTintHelper.shouldForceFullSunriseTint(mc.theWorld, partialTicks) ? 0
+                        : SunriseSkyTintHelper.getConfiguredFogDesaturationAmount(mc.theWorld, partialTicks),
+                SunriseSkyTintHelper.getConfiguredFogDarknessAmount(mc.theWorld, partialTicks), passes,
+                ModConfig.enablePostProcessLinearGrading, bloomTextureFormat == 0 ? GL11.GL_RGBA8 : bloomTextureFormat,
+                mc.theWorld.getTotalWorldTime());
+    }
     private final FloatBuffer projectionMatrix = BufferUtils.createFloatBuffer(16);
     private float projectionNear;
     private float projectionFar;
@@ -198,11 +209,18 @@ public final class PostProcessRenderer {
     private float fogEnd;
     private boolean fogValid;
     private boolean deferredCelestialBloomPending;
+    private boolean deferredCelestialEmissionEmpty;
     private boolean deferredCelestialBloomPassActive;
+    private boolean celestialNeutralDiscardActive;
     // HBM's chainloader can invoke RenderGlobal.renderSky() inside its own pass.
     private int deferredSkyRendererDepth;
     // The outer RenderGlobal return hook follows HBM's renderer return hook.
     private boolean completedDeferredSkyRenderer;
+    // Snapshot at the frame boundary so a config reload cannot split extraction and presentation modes.
+    private int compactDiagnosticStage;
+
+    // Shutdown consumes resource ownership before Angelica destroys its graphics device.
+    private boolean resourcesReleasedForShutdown;
 
     private PostProcessRenderer() {
     }
@@ -210,7 +228,9 @@ public final class PostProcessRenderer {
     public static void bootstrap() {
         if (!INSTANCE.lifecycleRegistered) {
             INSTANCE.lifecycleRegistered = true;
+            PostProcessPresentation.initialize();
             MinecraftForge.EVENT_BUS.register(INSTANCE);
+            if (ModConfig.postProcessCompactDiagnosticStage == 4) PostProcessBenchmark.register();
         }
     }
 
@@ -227,60 +247,137 @@ public final class PostProcessRenderer {
     }
 
     public static void beginWorldRender(float partialTicks) {
+        INSTANCE.refreshConfigIfChanged();
+        INSTANCE.experimentalPerformanceMode = ModConfig.postProcessExperimentalPerformanceMode > 0
+                && ModConfig.enablePostProcessing
+                && !com.voidsrift.riftflux.client.photomode.IsometricPhotoModeController.instance().isActive()
+                ? ModConfig.postProcessExperimentalPerformanceMode : 0;
+        if (INSTANCE.fusionResourcesUsed) {
+            PostProcessPassFusion.ready = false;
+            if (INSTANCE.experimentalPerformanceMode != 1) {
+                PostProcessPassFusion.release();
+                INSTANCE.fusionResourcesUsed = false;
+            }
+        }
+        Minecraft mc = Minecraft.getMinecraft();
+        INSTANCE.frameSettings = mc == null || mc.theWorld == null ? null
+                : ModConfig.getPostProcessSettings(mc.theWorld.provider.dimensionId);
+        // Experimental transfers need their own calibration; retain the ordinary atmosphere route.
+        INSTANCE.automaticSkyMatchedFogColor = INSTANCE.experimentalPerformanceMode == 0
+                ? INSTANCE.prepareAutomaticSkyMatchedFog(mc, partialTicks) : null;
+        INSTANCE.compactDiagnosticStage = ModConfig.postProcessCompactDiagnosticStage;
+        INSTANCE.compactFrameActive = INSTANCE.experimentalPerformanceMode != 2
+                && ModConfig.enablePostProcessCompactPipeline && ModConfig.enablePostProcessing
+                && mc != null && mc.theWorld != null && !mc.gameSettings.anaglyph
+                && ModConfig.isPostProcessingActiveForDimension(mc.theWorld.provider.dimensionId)
+                && OpenGlHelper.framebufferSupported && GLContext.getCapabilities().OpenGL20;
+        if (!INSTANCE.persistentWorldRenderActive) INSTANCE.persistentWorldPresented = false;
+        INSTANCE.compactBloomReady = false;
+        INSTANCE.worldBloomPrefilteredReady = false;
+        INSTANCE.worldFrameTiming = -1;
+        if (ModConfig.logPostProcessGpuTimings) {
+            INSTANCE.gpuProfilerUsed = true;
+            INSTANCE.worldFrameTiming = PostProcessGpuProfiler.begin(10);
+        }
         INSTANCE.entityDepthValid[0] = false;
         INSTANCE.entityDepthValid[1] = false;
         INSTANCE.entityCapturePass = -1;
-        if (!ModConfig.disableEntityBloom && INSTANCE.entityDepthTextures[0] > 0) {
+        INSTANCE.pendingEntityCapturePass = -1;
+        if ((INSTANCE.experimentalPerformanceMode == 2 || INSTANCE.compactFrameActive
+                || !ModConfig.enablePostProcessMasks || !ModConfig.disableEntityBloom)
+                && INSTANCE.entityDepthTextures[0] > 0) {
             INSTANCE.releaseEntityDepthTextures();
         }
         INSTANCE.bloomAppliedBeforeExcludedOverlays = false;
         INSTANCE.deferredCelestialBloomPending = false;
+        INSTANCE.deferredCelestialEmissionEmpty = false;
         INSTANCE.cloudStarDepthValid = false;
         INSTANCE.deferredSkyRendererDepth = 0;
         INSTANCE.completedDeferredSkyRenderer = false;
         INSTANCE.beginPersistentWorldRender(partialTicks);
     }
 
-    public static void beginEntityBloomCapture() {
+    /** Arm the pass without allocating or copying depth until an entity actually draws. */
+    public static void prepareEntityBloomCapture() {
         INSTANCE.entityCapturePass = -1;
+        INSTANCE.pendingEntityCapturePass = -1;
+        // Lowest-cost mode allows entity emission instead of capturing depth solely to exclude it.
+        if (INSTANCE.experimentalPerformanceMode == 2 || INSTANCE.compactFrameActive || !ModConfig.enablePostProcessMasks
+                || !ModConfig.disableEntityBloom || !ModConfig.enablePostProcessing) return;
         Minecraft mc = Minecraft.getMinecraft();
         int pass = MinecraftForgeClient.getRenderPass();
         // Entity passes outside renderWorld, display-list compilation, and disabled
         // post-processing have no bloom source to exclude.
-        if (!ModConfig.disableEntityBloom || !ModConfig.enablePostProcessing || pass < 0 || pass > 1
+        if (pass < 0 || pass > 1
                 || isDisplayListRecording() || mc.theWorld == null
                 || !ModConfig.isPostProcessingDimensionAllowed(mc.theWorld.provider.dimensionId)
                 || !INSTANCE.currentSettings().enabled || INSTANCE.shaderFailed
                 || !GLContext.getCapabilities().OpenGL20 || !INSTANCE.isBloomActive(true, false)) return;
+        INSTANCE.pendingEntityCapturePass = pass;
+    }
+
+    public static void beginEntityBloomCapture() {
+        int pass = INSTANCE.pendingEntityCapturePass;
+        if (pass < 0) return;
+        INSTANCE.pendingEntityCapturePass = -1;
+        Minecraft mc = Minecraft.getMinecraft();
         INSTANCE.ensureEntityDepthTextures(mc.displayWidth, mc.displayHeight);
-        INSTANCE.copyDepthTexture(INSTANCE.entityDepthTextures[pass * 2], mc.displayWidth, mc.displayHeight);
+        INSTANCE.copyDepthTexture(INSTANCE.entityDepthTextures[INSTANCE.entityDepthCompact ? 0 : pass * 2],
+                mc.displayWidth, mc.displayHeight);
         INSTANCE.entityCapturePass = pass;
     }
 
     public static void endEntityBloomCapture() {
         int pass = INSTANCE.entityCapturePass;
+        if (ModConfig.logPostProcessGpuTimings && (pass >= 0 || INSTANCE.pendingEntityCapturePass >= 0)) {
+            PostProcessGpuProfiler.noteEntityPass(pass >= 0);
+        }
+        INSTANCE.pendingEntityCapturePass = -1;
         if (pass < 0) return;
-        INSTANCE.copyDepthTexture(INSTANCE.entityDepthTextures[pass * 2 + 1],
-                INSTANCE.entityDepthWidth, INSTANCE.entityDepthHeight);
+        // Consume ownership before the draw: exceptional exits must not replay a capture.
+        INSTANCE.entityCapturePass = -1;
+        if (INSTANCE.entityDepthCompact) {
+            INSTANCE.renderEntityDepthMask(pass);
+        } else {
+            INSTANCE.copyDepthTexture(INSTANCE.entityDepthTextures[pass * 2 + 1],
+                    INSTANCE.entityDepthWidth, INSTANCE.entityDepthHeight);
+        }
         INSTANCE.entityDepthValid[pass] = true;
+    }
+
+    public static void cancelEntityBloomCapture() {
+        INSTANCE.pendingEntityCapturePass = -1;
         INSTANCE.entityCapturePass = -1;
     }
 
     private void ensureEntityDepthTextures(int width, int height) {
-        if (entityDepthWidth == width && entityDepthHeight == height) return;
+        boolean stencil = persistentWorldRenderActive && worldDepthStencil;
+        boolean compact = ModConfig.postProcessEntityBloomDepthMask && persistentWorldRenderActive
+                && !entityDepthCompactUnsupported
+                && (GLContext.getCapabilities().OpenGL30
+                    || (GLContext.getCapabilities().GL_ARB_texture_rg && GLContext.getCapabilities().GL_ARB_texture_float));
+        if (entityDepthWidth == width && entityDepthHeight == height && entityDepthCompact == compact
+                && entityDepthStencil == stencil) return;
         releaseEntityDepthTextures();
+        entityDepthCompact = compact;
+        entityDepthStencil = stencil;
         int activeTexture = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
         int texture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
         try {
             for (int i = 0; i < entityDepthTextures.length; i++) {
+                if (compact && i == 2) continue; // Both entity passes reuse the same before-depth scratch texture.
                 entityDepthTextures[i] = GL11.glGenTextures();
                 GlTextureStateCompat.bind(entityDepthTextures[i]);
                 GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_NEAREST);
                 GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_NEAREST);
                 GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S, GL12.GL_CLAMP_TO_EDGE);
                 GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, GL12.GL_CLAMP_TO_EDGE);
-                GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, 33190, width, height, 0,
-                        GL11.GL_DEPTH_COMPONENT, GL11.GL_UNSIGNED_INT, (ByteBuffer) null);
+                if (compact && (i & 1) != 0) {
+                    GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, 33326 /* R32F */, width, height, 0,
+                            6403 /* RED */, GL11.GL_FLOAT, (ByteBuffer) null);
+                } else {
+                    allocateDepthTexture(width, height, stencil);
+                }
             }
             entityDepthWidth = width;
             entityDepthHeight = height;
@@ -288,22 +385,103 @@ public final class PostProcessRenderer {
             GlTextureStateCompat.activate(activeTexture);
             GlTextureStateCompat.restore(texture);
         }
+        if (compact) {
+            int framebuffer = GlTextureStateCompat.drawFramebuffer();
+            int readFramebuffer = GlTextureStateCompat.readFramebuffer();
+            int status;
+            try {
+                entityMaskFramebuffer = OpenGlHelper.func_153165_e();
+                OpenGlHelper.func_153171_g(OpenGlHelper.field_153198_e, entityMaskFramebuffer);
+                OpenGlHelper.func_153188_a(OpenGlHelper.field_153198_e, GL_COLOR_ATTACHMENT0,
+                        GL11.GL_TEXTURE_2D, entityDepthTextures[1], 0);
+                GL11.glReadBuffer(GL_COLOR_ATTACHMENT0);
+                GL11.glDrawBuffer(GL_COLOR_ATTACHMENT0);
+                status = OpenGlHelper.func_153167_i(OpenGlHelper.field_153198_e);
+            } finally {
+                OpenGlHelper.func_153171_g(OpenGlHelper.field_153198_e, framebuffer);
+                if (readFramebuffer != framebuffer) org.lwjgl.opengl.GL30.glBindFramebuffer(org.lwjgl.opengl.GL30.GL_READ_FRAMEBUFFER, readFramebuffer);
+            }
+            if (status != GL_FRAMEBUFFER_COMPLETE) {
+                // Float texture support does not guarantee this format is renderable on every driver.
+                entityDepthCompactUnsupported = true;
+                FMLLog.warning("[RiftFlux] R32F entity bloom mask is not renderable; retaining depth snapshots.");
+                ensureEntityDepthTextures(width, height);
+            }
+        }
+    }
+
+    private void renderEntityDepthMask(int pass) {
+        int framebuffer = GlTextureStateCompat.drawFramebuffer();
+        int readFramebuffer = GlTextureStateCompat.readFramebuffer();
+        int previousDepth = activeRenderDepthTexture;
+        int previousScene = activeRenderSceneTexture;
+        try {
+            OpenGlHelper.func_153171_g(OpenGlHelper.field_153198_e, entityMaskFramebuffer);
+            OpenGlHelper.func_153188_a(OpenGlHelper.field_153198_e, GL_COLOR_ATTACHMENT0,
+                    GL11.GL_TEXTURE_2D, entityDepthTextures[pass * 2 + 1], 0);
+            // The private mask FBO selects COLOR_ATTACHMENT0 once when it is created.
+            activeRenderDepthTexture = worldDepthTexture;
+            activeRenderSceneTexture = worldColorTextures[worldColorIndex];
+            entityMaskRendering = true;
+            // The output FBO has no depth attachment: sampling worldDepthTexture cannot feed back into it.
+            renderFullscreen(getShaderProgram(), entityDepthWidth, entityDepthHeight, 0.0F,
+                    false, true, false, false, false);
+        } finally {
+            entityMaskRendering = false;
+            activeRenderDepthTexture = previousDepth;
+            activeRenderSceneTexture = previousScene;
+            OpenGlHelper.func_153171_g(OpenGlHelper.field_153198_e, framebuffer);
+            // Buffer selections belong to their FBOs; only the mask FBO's selections changed.
+            // Retain a caller's separate read target as well as its draw target.
+            if (readFramebuffer != framebuffer) org.lwjgl.opengl.GL30.glBindFramebuffer(org.lwjgl.opengl.GL30.GL_READ_FRAMEBUFFER, readFramebuffer);
+        }
     }
 
     private void releaseEntityDepthTextures() {
+        if (entityMaskFramebuffer > 0) {
+            OpenGlHelper.func_153174_h(entityMaskFramebuffer);
+            entityMaskFramebuffer = -1;
+        }
         for (int i = 0; i < entityDepthTextures.length; i++) {
             if (entityDepthTextures[i] > 0) GL11.glDeleteTextures(entityDepthTextures[i]);
             entityDepthTextures[i] = -1;
         }
         entityDepthWidth = entityDepthHeight = 0;
         entityDepthValid[0] = entityDepthValid[1] = false;
+        entityDepthCompact = false;
     }
 
     public static void finishWorldRender(float partialTicks) {
-        INSTANCE.finishPersistentWorldRender(partialTicks);
+        int timing = INSTANCE.worldFrameTiming;
+        INSTANCE.worldFrameTiming = -1;
+        try {
+            INSTANCE.finishPersistentWorldRender(partialTicks);
+        } finally {
+            try { if (timing >= 0) PostProcessGpuProfiler.end(timing); } finally {
+                INSTANCE.compactFrameActive = false;
+                INSTANCE.frameSettings = null;
+            }
+        }
     }
 
-    public static void captureWorldFogRange(float start, float end) {
+    /** Angelica's fixed-function setup must retain the world target already selected at renderWorld HEAD. */
+    public static boolean retainWorldTargetForPipeline(net.minecraft.client.shader.Framebuffer framebuffer,
+                                                       boolean viewport) {
+        if (!INSTANCE.persistentWorldRenderActive) return false;
+        int target = INSTANCE.compactFrameActive ? INSTANCE.compactSceneFramebuffer() : INSTANCE.worldFramebuffer;
+        if (framebuffer.framebufferObject != INSTANCE.originalFramebuffer
+                || framebuffer.framebufferWidth != INSTANCE.worldTextureWidth
+                || framebuffer.framebufferHeight != INSTANCE.worldTextureHeight
+                || GlTextureStateCompat.drawFramebuffer() != target) return false;
+        // Preserve bindFramebuffer's viewport side effect, and leave the pipeline's program reset intact.
+        if (viewport) GL11.glViewport(0, 0, framebuffer.framebufferWidth, framebuffer.framebufferHeight);
+        return true;
+    }
+
+    public static void captureWorldFogRange(float start, float end, float red, float green, float blue) {
+        INSTANCE.sourceFogRed = red;
+        INSTANCE.sourceFogGreen = green;
+        INSTANCE.sourceFogBlue = blue;
         INSTANCE.fogStart = start;
         INSTANCE.fogEnd = end;
         INSTANCE.fogValid = !Float.isNaN(start) && !Float.isInfinite(start)
@@ -315,32 +493,71 @@ public final class PostProcessRenderer {
         if (persistentWorldRenderActive) {
             finishPersistentWorldRender(partialTicks);
         }
+        // A special fog branch (water, lava, blindness, cloud or Mist) can omit the
+        // ordinary linear range capture. Never use the previous frame's range there.
+        fogValid = false;
+        diffuseSkyValid = diffuseFogEligible = diffuseFogApplied = false;
+        if (EXPERIMENTAL_SKY_MRT) AngelicaSkyMrt.reset();
+        PostProcessPresentation.beginWorld();
         if (isDisplayListRecording()) {
             return;
         }
-        refreshConfigIfChanged();
         Minecraft mc = Minecraft.getMinecraft();
         if (!ModConfig.enablePostProcessPersistentRenderTarget || persistentWorldFailed
                 || mc == null || mc.theWorld == null
                 || mc.displayWidth <= 0 || mc.displayHeight <= 0 || mc.gameSettings.anaglyph
                 || !ModConfig.isPostProcessingActiveForDimension(mc.theWorld.provider.dimensionId)
+                || !shouldRender(true, true, false)
                 || !OpenGlHelper.framebufferSupported
-                || MinecraftForgeClient.getStencilBits() != 0 || !GLContext.getCapabilities().OpenGL20) {
+                || !GLContext.getCapabilities().OpenGL20
+                // Packed depth/stencil preserves other mods' stencil rendering on our world target.
+                || (MinecraftForgeClient.getStencilBits() != 0 && !GLContext.getCapabilities().OpenGL30
+                        && !GLContext.getCapabilities().GL_EXT_packed_depth_stencil)) {
             return;
         }
-        if (getShaderProgram() <= 0 || !ensurePersistentWorldFramebuffer(mc.displayWidth, mc.displayHeight)) {
+        if (getShaderProgram() <= 0) return;
+        if (compactFrameActive && ModConfig.enablePostProcessDirectSceneBorrowing
+                && PostProcessPresentation.prepare(mc, true)) {
+            originalFramebuffer = PostProcessPresentation.framebuffer();
+            originalReadFramebuffer = originalFramebuffer;
+            persistentWorldPresented = false;
+            persistentWorldBloomApplied = false;
+            persistentWorldRenderActive = true;
+            return;
+        }
+        if (!ensurePersistentWorldFramebuffer(mc.displayWidth, mc.displayHeight)) {
             return;
         }
 
-        originalFramebuffer = GL11.glGetInteger(GL_FRAMEBUFFER_BINDING);
-        originalReadBuffer = GL11.glGetInteger(GL11.GL_READ_BUFFER);
-        originalDrawBuffer = GL11.glGetInteger(GL11.GL_DRAW_BUFFER);
+        originalFramebuffer = GlTextureStateCompat.drawFramebuffer();
+        originalReadFramebuffer = GlTextureStateCompat.readFramebuffer();
+        // The non-borrowing route retains its own scene/depth attachments.
+        PostProcessPresentation.prepare(mc);
         worldColorIndex = 0;
         persistentWorldPresented = false;
         persistentWorldBloomApplied = false;
         bindPersistentWorldTarget(worldColorIndex);
         GL11.glViewport(0, 0, mc.displayWidth, mc.displayHeight);
         persistentWorldRenderActive = true;
+        if (EXPERIMENTAL_SKY_MRT && AngelicaSkyMrt.enabled
+                && !compactFrameActive && !com.voidsrift.riftflux.client.photomode.IsometricPhotoModeController.instance().isActive()
+                && mc.theWorld.provider.getSkyRenderer() == null
+                && ModConfig.enablePostProcessMasks && ModConfig.postProcessCelestialBloomAfterAtmosphere
+                && isCelestialAtmosphereMaskActive(mc, partialTicks)
+                && currentSettings().bloomStrengthPercent > 0.0F
+                && currentSettings().celestialBloomStrengthPercent > 0.0F
+                && !MistRenderer.shouldSuppressDistanceGradient(partialTicks)
+                && !hasEmptyCachedCelestialEmission(mc, partialTicks)) {
+            ensureCelestialSky(mc.displayWidth, mc.displayHeight);
+            worldFramebuffer = AngelicaSkyMrt.begin(worldFramebuffer, celestialSkyTexture,
+                    worldColorTextures[worldColorIndex], worldDepthTexture, worldDepthStencil,
+                    mc.displayWidth, mc.displayHeight);
+        }
+        if (!loggedFirstRender) {
+            loggedFirstRender = true;
+            FMLLog.info("[RiftFlux] Post processing using persistent world target (%s).",
+                    worldDepthStencil ? "D24S8 depth/stencil" : "D24 depth");
+        }
     }
 
     private void finishPersistentWorldRender(float partialTicks) {
@@ -349,6 +566,10 @@ public final class PostProcessRenderer {
         }
         PostProcessDimensionSettings settings = currentSettings();
         try {
+            if (compactFrameActive && !persistentWorldPresented) {
+                renderCompactFinal(partialTicks);
+                return;
+            }
             if (!persistentWorldPresented) {
                 if (!settings.bloomAffectsHeldItem && !persistentWorldBloomApplied) {
                     renderPersistentWorldPass(partialTicks, false, true, false, false);
@@ -358,7 +579,11 @@ public final class PostProcessRenderer {
                 }
             }
         } finally {
-            if (persistentWorldRenderActive) {
+            if (EXPERIMENTAL_SKY_MRT) {
+                AngelicaSkyMrt.end();
+                worldFramebuffer = worldFramebuffers[worldColorIndex];
+            }
+            if (persistentWorldRenderActive && !(persistentWorldPresented && PostProcessPresentation.active())) {
                 restoreOriginalFramebuffer();
             }
             persistentWorldRenderActive = false;
@@ -369,11 +594,16 @@ public final class PostProcessRenderer {
     }
 
     public static void renderSkyBloomAfterSky(float partialTicks) {
-        INSTANCE.refreshConfigIfChanged();
+        if (EXPERIMENTAL_SKY_MRT) {
+            AngelicaSkyMrt.end();
+            if (INSTANCE.persistentWorldRenderActive) {
+                INSTANCE.worldFramebuffer = INSTANCE.worldFramebuffers[INSTANCE.worldColorIndex];
+            }
+        }
+        if (INSTANCE.compactFrameActive) return;
+        if (INSTANCE.frameSettings == null) INSTANCE.refreshConfigIfChanged();
         Minecraft mc = Minecraft.getMinecraft();
-        PostProcessDimensionSettings settings = mc == null || mc.theWorld == null
-                ? ModConfig.getPostProcessSettings(0)
-                : ModConfig.getPostProcessSettings(mc.theWorld.provider.dimensionId);
+        PostProcessDimensionSettings settings = INSTANCE.currentSettings();
         if (mc == null || mc.theWorld == null || !ModConfig.enablePostProcessing || INSTANCE.shaderFailed
                 || !ModConfig.isPostProcessingDimensionAllowed(mc.theWorld.provider.dimensionId)
                 || !settings.enabled
@@ -384,24 +614,29 @@ public final class PostProcessRenderer {
         }
         // The atmosphere mask has its own schedule (including AllDay). The
         // star-emission schedule must not prevent its deferred pass from running.
-        boolean atmosphereMaskActive = ModConfig.postProcessCelestialBloomAfterAtmosphere
+        boolean atmosphereMaskActive = INSTANCE.automaticSkyMatchedFogColor == null && ModConfig.postProcessCelestialBloomAfterAtmosphere
                 && isCelestialAtmosphereMaskActive(mc, partialTicks);
         if (settings.celestialBloomThreshold <= 0.0F
                 && INSTANCE.computeStarOnlyGate(mc, partialTicks) <= 0.0F
                 && !atmosphereMaskActive) {
             return;
         }
-        // Inside the ceiling, bloom the sky before mist can occlude it. Above
-        // the ceiling, retain the normal deferred atmosphere mask: global event
-        // suppression removes its night sky coverage over distant clouds.
-        if (ModConfig.postProcessCelestialBloomAfterAtmosphere
+        // Without spatial masks, the source must still contain only the sky.
+        // Deferring until after terrain would classify bright terrain as stars,
+        // especially at night when the star-only gate opens. Render before terrain
+        // instead of reintroducing a depth mask while the master switch is off.
+        // With masks enabled, preserve the atmosphere pass above the mist ceiling.
+        if (INSTANCE.automaticSkyMatchedFogColor == null && ModConfig.enablePostProcessMasks && ModConfig.postProcessCelestialBloomAfterAtmosphere
                 && !MistRenderer.shouldSuppressDistanceGradient(partialTicks)) {
             // Capture the emission source before translucent clouds change its color.
             // Display-list compilation cannot capture the framebuffer for a rendered frame.
             if (isDisplayListRecording() || mc.displayWidth <= 0 || mc.displayHeight <= 0) {
                 return;
             }
-            INSTANCE.captureCelestialSky(mc.displayWidth, mc.displayHeight);
+            INSTANCE.deferredCelestialEmissionEmpty = INSTANCE.hasEmptyCachedCelestialEmission(mc, partialTicks);
+            if (atmosphereMaskActive && !INSTANCE.deferredCelestialEmissionEmpty) {
+                INSTANCE.captureCelestialSky(mc.displayWidth, mc.displayHeight);
+            }
             INSTANCE.deferredCelestialBloomPending = true;
             return;
         }
@@ -413,12 +648,20 @@ public final class PostProcessRenderer {
         }
     }
 
-    private void renderDeferredCelestialBloom(float partialTicks) {
+    private void renderDeferredCelestialBloom(float partialTicks, boolean alphaEstablished) {
+        if (compactFrameActive) {
+            deferredCelestialBloomPending = false;
+            return;
+        }
         if (!deferredCelestialBloomPending) {
             return;
         }
         deferredCelestialBloomPending = false;
+        // A hot reload can disable masks after a sky pass was queued. Its sky-only
+        // source is no longer available here; the next frame renders it at the sky stage.
+        if (!ModConfig.enablePostProcessMasks) return;
         deferredCelestialBloomPassActive = true;
+        celestialNeutralDiscardActive = alphaEstablished;
         try {
             renderFrame(partialTicks, false, true, true, "after atmosphere");
             Minecraft mc = Minecraft.getMinecraft();
@@ -429,6 +672,8 @@ public final class PostProcessRenderer {
             }
         } finally {
             deferredCelestialBloomPassActive = false;
+            celestialNeutralDiscardActive = false;
+            deferredCelestialEmissionEmpty = false;
         }
     }
 
@@ -463,20 +708,58 @@ public final class PostProcessRenderer {
     }
 
     public static void renderWorldBloomBeforeHand(float partialTicks) {
-        if (!bloomAffectsHeldItemForCurrentDimension()) {
-            INSTANCE.renderFrame(partialTicks, false, true, false, "before held item");
+        if (INSTANCE.compactFrameActive) {
+            if (!bloomAffectsHeldItemForCurrentDimension()) INSTANCE.prepareCompactBloom(partialTicks);
+            return;
         }
-        INSTANCE.renderDeferredCelestialBloom(partialTicks);
+        boolean alphaEstablished = false;
+        if (!bloomAffectsHeldItemForCurrentDimension()) {
+            int previousDraw = INSTANCE.worldBloomDrawSerial;
+            INSTANCE.renderFrame(partialTicks, false, true, false, "before held item");
+            boolean elideEmpty = ModConfig.enablePostProcessElideEmptyCelestialComposition
+                    && INSTANCE.deferredCelestialEmissionEmpty;
+            boolean discardNeutral = ModConfig.enablePostProcessNeutralCelestialDiscard
+                    && ModConfig.enablePostProcessAdditiveComposition && INSTANCE.persistentWorldRenderActive;
+            boolean neutralWrite = (elideEmpty || discardNeutral)
+                    && previousDraw != INSTANCE.worldBloomDrawSerial && INSTANCE.deferredCelestialBloomPending
+                    && GlTextureStateCompat.neutralAdditivePreservesColor();
+            if (elideEmpty && neutralWrite) {
+                // These calls are adjacent: no game renderer changes colour masks, scissor or
+                // pixels between world bloom and this neutral additive draw. World bloom has
+                // already written alpha one wherever the same caller state permits an alpha
+                // write; elsewhere both leave alpha alone. Consume only this redundant draw.
+                INSTANCE.deferredCelestialBloomPending = false;
+                INSTANCE.deferredCelestialEmissionEmpty = false;
+                return;
+            }
+            // The two owned passes have identical fullscreen coverage, scissor and colour
+            // masks, with no intervening game draw. Alpha-enabled pixels now contain one;
+            // alpha-disabled pixels would not be changed by the following neutral write.
+            alphaEstablished = discardNeutral && neutralWrite;
+        }
+        INSTANCE.renderDeferredCelestialBloom(partialTicks, alphaEstablished);
     }
 
     public static boolean bloomAffectsHeldItemForCurrentDimension() {
+        if (INSTANCE.frameSettings != null) return INSTANCE.frameSettings.bloomAffectsHeldItem;
         Minecraft mc = Minecraft.getMinecraft();
         return (mc == null || mc.theWorld == null)
                 ? ModConfig.postProcessBloomAffectsHeldItem
                 : ModConfig.getPostProcessSettings(mc.theWorld.provider.dimensionId).bloomAffectsHeldItem;
     }
 
+    public static void renderCompactBeforeHand(float partialTicks) {
+        if (INSTANCE.compactFrameActive && !bloomAffectsHeldItemForCurrentDimension()) {
+            // Present the opaque world before either Forge or vanilla draws the hand.
+            // Otherwise cached world highlights are added over the hand, revealing their
+            // silhouettes through it. This keeps the compact route free of hand masks
+            // and depth copies; excluded hands retain their ordinary renderer shading.
+            INSTANCE.renderCompactFinal(partialTicks);
+        }
+    }
+
     public static boolean shouldDeferBloomExcludedWorldOverlays() {
+        if (!ModConfig.enablePostProcessing || INSTANCE.shaderFailed) return false;
         Minecraft mc = Minecraft.getMinecraft();
         PostProcessDimensionSettings settings = mc == null || mc.theWorld == null
                 ? null
@@ -484,14 +767,18 @@ public final class PostProcessRenderer {
         return mc != null
                 && mc.theWorld != null
                 && !isDisplayListRecording()
-                && ModConfig.enablePostProcessing
                 && settings.enabled
                 && settings.bloomStrengthPercent > 0.0F
-                && ModConfig.isPostProcessingDimensionAllowed(mc.theWorld.provider.dimensionId)
-                && !INSTANCE.shaderFailed;
+                && ModConfig.isPostProcessingDimensionAllowed(mc.theWorld.provider.dimensionId);
     }
 
     public static void prepareBloomExcludedWorldOverlays(float partialTicks) {
+        if (INSTANCE.compactFrameActive) {
+            if (bloomAffectsHeldItemForCurrentDimension()) {
+                INSTANCE.prepareCompactBloom(partialTicks);
+            }
+            return;
+        }
         if (bloomAffectsHeldItemForCurrentDimension() && shouldDeferBloomExcludedWorldOverlays()) {
             INSTANCE.renderFrame(partialTicks, false, true, false, "before bloom-excluded world overlays");
             INSTANCE.bloomAppliedBeforeExcludedOverlays = true;
@@ -499,11 +786,122 @@ public final class PostProcessRenderer {
     }
 
     public static void renderBeforeHud(float partialTicks) {
-        INSTANCE.renderDeferredCelestialBloom(partialTicks);
+        if (INSTANCE.compactFrameActive) {
+            INSTANCE.renderCompactFinal(partialTicks);
+            return;
+        }
+        INSTANCE.renderDeferredCelestialBloom(partialTicks, false);
         boolean applyBloom = bloomAffectsHeldItemForCurrentDimension()
                 && !INSTANCE.bloomAppliedBeforeExcludedOverlays;
         INSTANCE.renderFrame(partialTicks, true, applyBloom, false, "before GUI overlay", false, true);
         INSTANCE.bloomAppliedBeforeExcludedOverlays = false;
+    }
+
+    private void prepareCompactBloom(float partialTicks) {
+        // Copy-only and grade-only diagnostics must omit extraction/filter draws as well as composition.
+        if (compactDiagnosticStage == 1 || compactDiagnosticStage == 2) return;
+        if (compactBloomReady || isDisplayListRecording() || !shouldRender(false, true, false)) return;
+        Minecraft mc = Minecraft.getMinecraft();
+        if (mc == null || mc.theWorld == null || mc.displayWidth <= 0 || mc.displayHeight <= 0
+                || !ModConfig.isPostProcessingDimensionAllowed(mc.theWorld.provider.dimensionId)
+                || !GLContext.getCapabilities().OpenGL20 || !OpenGlHelper.framebufferSupported) return;
+        int oldScene = activeRenderSceneTexture;
+        int oldDepth = activeRenderDepthTexture;
+        boolean oldCompactPass = compactPassActive;
+        boolean scopeEntered = false;
+        compactPassActive = true;
+        try {
+            passState.begin();
+            scopeEntered = true;
+            if (persistentWorldRenderActive) {
+                activeRenderSceneTexture = compactSceneTexture();
+            } else {
+                ensureSceneTexture(mc.displayWidth, mc.displayHeight);
+                copySceneTexture(mc.displayWidth, mc.displayHeight);
+                activeRenderSceneTexture = -1;
+            }
+            activeRenderDepthTexture = -1;
+            worldBloomPrefilteredReady = false;
+            // The compact path allocates only its extraction/filter targets. Format
+            // negotiation happens there; no unused ordinary bloom cache is needed.
+            renderCachedBloom(partialTicks, false, true, false);
+            compactBloomReady = true;
+        } finally {
+            try { if (scopeEntered) passState.end(); } finally {
+                compactPassActive = oldCompactPass;
+                activeRenderSceneTexture = oldScene;
+                activeRenderDepthTexture = oldDepth;
+            }
+        }
+    }
+
+    private void renderCompactFinal(float partialTicks) {
+        if (persistentWorldPresented || isDisplayListRecording() || !shouldRender(true, true, false)) return;
+        Minecraft mc = Minecraft.getMinecraft();
+        if (mc == null || mc.theWorld == null || mc.displayWidth <= 0 || mc.displayHeight <= 0
+                || !ModConfig.isPostProcessingDimensionAllowed(mc.theWorld.provider.dimensionId)
+                || !GLContext.getCapabilities().OpenGL20 || !OpenGlHelper.framebufferSupported) return;
+        if (persistentWorldRenderActive && GlTextureStateCompat.drawFramebuffer() != compactSceneFramebuffer()) {
+            // The same foreign-render-target boundary as the reference renderer.
+            persistentWorldFailed = true;
+            restoreOriginalFramebuffer();
+            PostProcessPresentation.cancel();
+            persistentWorldRenderActive = false;
+            compactBloomReady = false;
+            warnPersistentWorldFailure("another renderer changed framebuffer ownership during compact renderWorld");
+        }
+        boolean bloom = compactDiagnosticStage != 1 && compactDiagnosticStage != 2
+                && isBloomActive(true, false);
+        if (bloom) prepareCompactBloom(partialTicks);
+        int oldScene = activeRenderSceneTexture;
+        int oldDepth = activeRenderDepthTexture;
+        boolean oldCompactPass = compactPassActive;
+        boolean scopeEntered = false;
+        boolean completed = false;
+        compactPassActive = true;
+        try {
+            passState.begin();
+            scopeEntered = true;
+            if (persistentWorldRenderActive) {
+                activeRenderSceneTexture = compactSceneTexture();
+                if (PostProcessPresentation.active()) PostProcessPresentation.bindWindow();
+                else restoreOriginalFramebuffer();
+            } else {
+                ensureSceneTexture(mc.displayWidth, mc.displayHeight);
+                copySceneTexture(mc.displayWidth, mc.displayHeight);
+                activeRenderSceneTexture = -1;
+            }
+            activeRenderDepthTexture = -1;
+            worldBloomPrefilteredReady = bloom && compactBloomReady;
+            renderFullscreen(getShaderProgram(), mc.displayWidth, mc.displayHeight, partialTicks,
+                    compactDiagnosticStage != 1 && compactDiagnosticStage != 3 && isColorGradeActive(true),
+                    bloom, false, bloom, false);
+            if (PostProcessPresentation.active()) PostProcessPresentation.presented();
+            completed = true;
+            // Also prevents a second presentation if multiple hand hooks notify the same frame.
+            persistentWorldPresented = true;
+            // Presentation already restored the caller target. Consume that ownership here;
+            // the renderWorld return boundary must not bind it again.
+            persistentWorldRenderActive = false;
+        } finally {
+            try { if (scopeEntered) passState.end(); } finally {
+                if (!completed && PostProcessPresentation.active()) {
+                    restoreOriginalFramebuffer();
+                    PostProcessPresentation.cancel();
+                }
+                compactPassActive = oldCompactPass;
+                activeRenderSceneTexture = oldScene;
+                activeRenderDepthTexture = oldDepth;
+            }
+        }
+    }
+
+    private int compactSceneTexture() {
+        return PostProcessPresentation.borrowedScene() ? PostProcessPresentation.texture() : worldColorTextures[worldColorIndex];
+    }
+
+    private int compactSceneFramebuffer() {
+        return PostProcessPresentation.borrowedScene() ? PostProcessPresentation.framebuffer() : worldFramebuffer;
     }
 
     private void renderFrame(float partialTicks, boolean applyColorGrade, boolean applyBloom, boolean celestialOnly, String stageName) {
@@ -523,7 +921,7 @@ public final class PostProcessRenderer {
             FMLLog.info("[RiftFlux] Post processing hook reached world frame %s.", stageName);
         }
 
-        if (!configRefreshed) {
+        if (!configRefreshed && frameSettings == null) {
             refreshConfigIfChanged();
         }
         if (!ModConfig.isPostProcessingDimensionAllowed(mc.theWorld.provider.dimensionId)) {
@@ -554,25 +952,41 @@ public final class PostProcessRenderer {
             return;
         }
 
+        if (celestialOnly && deferredCelestialBloomPassActive && deferredCelestialEmissionEmpty) {
+            // Ownership may have been lost during an earlier world-bloom pass. Retain the
+            // alpha operation without attempting to read the deliberately omitted sky image.
+            renderEmptyCelestialComposition(program, mc.displayWidth, mc.displayHeight, partialTicks);
+            return;
+        }
         ensureSceneTexture(mc.displayWidth, mc.displayHeight);
         copySceneTexture(mc.displayWidth, mc.displayHeight);
         boolean bloomActive = isBloomActive(applyBloom, celestialOnly);
         boolean cacheEnabled = celestialOnly
                 ? ModConfig.enablePostProcessCelestialBloomCache
                 : ModConfig.enablePostProcessWorldBloomCache;
-        boolean cacheRequested = bloomActive && (cacheEnabled || getBloomResolutionScale() < 0.9999F);
-        boolean needsDepth = bloomActive && (!celestialOnly || deferredCelestialBloomPassActive);
+        boolean preblur = usePreblur(celestialOnly);
+        boolean cacheRequested = bloomActive && (preblur || cacheEnabled || getBloomResolutionScale() < 0.9999F);
+        boolean needsDepth = ModConfig.enablePostProcessMasks && bloomActive
+                && (!celestialOnly || deferredCelestialBloomPassActive);
         if (needsDepth) {
             copyDepthTexture(mc.displayWidth, mc.displayHeight);
         }
-        boolean cachedBloom = cacheRequested && ensureBloomFramebuffer(mc.displayWidth, mc.displayHeight);
-        if (cachedBloom) {
-            renderBloomPass(partialTicks, celestialOnly);
-        }
-        renderFullscreen(program, mc.displayWidth, mc.displayHeight, partialTicks, applyColorGrade, applyBloom, celestialOnly, cachedBloom, false);
-        if (!loggedFirstRender) {
-            loggedFirstRender = true;
-            FMLLog.info("[RiftFlux] Post processing rendered first frame %s.", stageName);
+        passState.begin();
+        try {
+            worldBloomPrefilteredReady = false;
+            boolean cachedBloom = cacheRequested && (preblur ? OpenGlHelper.framebufferSupported
+                    : ensureBloomFramebuffer(mc.displayWidth, mc.displayHeight));
+            if (cachedBloom) {
+                renderCachedBloom(partialTicks, celestialOnly, preblur, false);
+            }
+            renderFullscreen(program, mc.displayWidth, mc.displayHeight, partialTicks,
+                    isColorGradeActive(applyColorGrade), bloomActive, celestialOnly, cachedBloom, false);
+            if (!loggedFirstRender) {
+                loggedFirstRender = true;
+                FMLLog.info("[RiftFlux] Post processing rendered first frame %s.", stageName);
+            }
+        } finally {
+            passState.end();
         }
     }
 
@@ -603,6 +1017,7 @@ public final class PostProcessRenderer {
     }
 
     private PostProcessDimensionSettings currentSettings() {
+        if (frameSettings != null) return frameSettings;
         Minecraft mc = Minecraft.getMinecraft();
         return mc == null || mc.theWorld == null
                 ? ModConfig.getPostProcessSettings(0)
@@ -610,47 +1025,83 @@ public final class PostProcessRenderer {
     }
 
     private boolean shouldRender(boolean applyColorGrade, boolean applyBloom, boolean celestialOnly) {
+        if (!ModConfig.enablePostProcessing || shaderFailed) return false;
         PostProcessDimensionSettings settings = currentSettings();
-        if (!ModConfig.enablePostProcessing || !settings.enabled || shaderFailed) {
-            return false;
-        }
-        return isColorGradeActive(applyColorGrade) || isBloomActive(applyBloom, celestialOnly);
+        return settings.enabled && ((applyColorGrade && settings.colorGradeActive)
+                || (applyBloom && settings.bloomStrengthPercent > 0.0F
+                    && (!celestialOnly || settings.celestialBloomStrengthPercent > 0.0F)));
     }
 
     private boolean isColorGradeActive(boolean applyColorGrade) {
-        PostProcessDimensionSettings settings = currentSettings();
-        return applyColorGrade
-                && (Math.abs(settings.gamma - 0.5F) > 0.001F
-                        || Math.abs(settings.brightness) > 0.001F
-                        || Math.abs(settings.contrast) > 0.001F
-                        || Math.abs(settings.exposure) > 0.001F
-                        || Math.abs(settings.saturationPercent) > 0.001F
-                        || Math.abs(settings.vibrancyPercent) > 0.001F
-                        || Math.abs(settings.luminosityPercent) > 0.001F
-                        || Math.abs(settings.redMultiplier - 1.0F) > 0.001F
-                        || Math.abs(settings.greenMultiplier - 1.0F) > 0.001F
-                        || Math.abs(settings.blueMultiplier - 1.0F) > 0.001F);
+        return applyColorGrade && currentSettings().colorGradeActive;
     }
 
     private boolean isBloomActive(boolean applyBloom, boolean celestialOnly) {
+        if (!applyBloom) return false;
         PostProcessDimensionSettings settings = currentSettings();
-        return applyBloom && settings.bloomStrengthPercent > 0.0F
+        return settings.bloomStrengthPercent > 0.0F
                 && (!celestialOnly || settings.celestialBloomStrengthPercent > 0.0F);
     }
 
+    private float getPreblurResolutionScale(boolean celestialOnly) {
+        float limit = compactPassActive || experimentalPerformanceMode == 2 ? 0.25F : celestialOnly ? 0.5F
+                : ModConfig.getPostProcessWorldBloomPreblurResolutionScale();
+        return Math.min(limit, getBloomResolutionScale());
+    }
+
+    private boolean usePreblur(boolean celestialOnly) {
+        return experimentalPerformanceMode == 2 || (celestialOnly
+                ? ModConfig.enablePostProcessCelestialBloomPreblur : ModConfig.enablePostProcessWorldBloomPreblur);
+    }
+
+    private boolean useFiveTapFilter() {
+        return experimentalPerformanceMode == 2 || ModConfig.postProcessBloomFiveTapFilter;
+    }
+
     private float getBloomResolutionScale() {
-        return clamp(currentSettings().bloomResolutionPercent / 100.0F, 0.25F, 1.0F);
+        return currentSettings().bloomResolutionScale;
+    }
+
+    private boolean hasEmptyCachedCelestialEmission(Minecraft mc, float partialTicks) {
+        // At threshold zero, both shader emission terms are exactly zero when the star gate is zero.
+        // Atmosphere coverage only multiplies those terms; it cannot create emission. Keep the
+        // additive draw's alpha replacement, but omit its sky copy, extraction and filter reads.
+        return persistentWorldRenderActive && ModConfig.enablePostProcessAdditiveComposition
+                && (ModConfig.enablePostProcessCelestialBloomCache
+                    || ModConfig.enablePostProcessCelestialBloomPreblur || getBloomResolutionScale() < 0.9999F)
+                && currentSettings().celestialBloomThreshold <= 0.0F
+                && computeStarOnlyGate(mc, partialTicks) <= 0.0F;
+    }
+
+    private void renderEmptyCelestialComposition(int program, int width, int height, float partialTicks) {
+        try {
+            additiveCompositionActive = emptyCelestialCompositionActive = true;
+            renderFullscreen(program, width, height, partialTicks, false, true, true, false, false);
+        } finally {
+            additiveCompositionActive = emptyCelestialCompositionActive = false;
+        }
     }
 
     private void renderPersistentWorldPass(float partialTicks, boolean applyColorGrade, boolean applyBloom, boolean celestialOnly, boolean finalOutput) {
         if (persistentWorldPresented) {
             return;
         }
-        if (GL11.glGetInteger(GL_FRAMEBUFFER_BINDING) != worldFramebuffer) {
+        if (GlTextureStateCompat.drawFramebuffer() != worldFramebuffer) {
+            boolean emptyCelestial = celestialOnly && !applyColorGrade && !finalOutput
+                    && (deferredCelestialEmissionEmpty
+                        || hasEmptyCachedCelestialEmission(Minecraft.getMinecraft(), partialTicks));
             persistentWorldFailed = true;
             restoreOriginalFramebuffer();
             persistentWorldRenderActive = false;
             warnPersistentWorldFailure("another renderer changed framebuffer ownership during renderWorld");
+            if (emptyCelestial) {
+                // This source was deliberately not captured at the sky stage. The recovery target
+                // needs the same alpha replacement, never a read from that absent sky texture.
+                int program = getShaderProgram();
+                if (program <= 0) return;
+                renderEmptyCelestialComposition(program, worldTextureWidth, worldTextureHeight, partialTicks);
+                return;
+            }
             renderFrame(partialTicks, applyColorGrade, applyBloom, celestialOnly, "persistent fallback", true, finalOutput);
             return;
         }
@@ -670,41 +1121,104 @@ public final class PostProcessRenderer {
         boolean cacheEnabled = celestialOnly
                 ? ModConfig.enablePostProcessCelestialBloomCache
                 : ModConfig.enablePostProcessWorldBloomCache;
-        boolean cacheRequested = bloomActive && (cacheEnabled || getBloomResolutionScale() < 0.9999F);
-        boolean cachedBloom = cacheRequested && ensureBloomFramebuffer(worldTextureWidth, worldTextureHeight);
-        if (cachedBloom) {
-            renderBloomPass(partialTicks, celestialOnly);
-        }
-
-        int nextColorIndex = 1 - worldColorIndex;
-        if (finalOutput) {
-            restoreOriginalFramebuffer();
-        } else {
-            bindPersistentWorldTarget(nextColorIndex);
-            OpenGlHelper.func_153188_a(OpenGlHelper.field_153198_e, OpenGlHelper.field_153201_h, GL11.GL_TEXTURE_2D, 0, 0);
-        }
+        boolean preblur = usePreblur(celestialOnly);
+        boolean cacheRequested = bloomActive && (preblur || cacheEnabled || getBloomResolutionScale() < 0.9999F);
+        passState.begin();
+        boolean sharedDrawEntered = false;
         try {
-            renderFullscreen(program, worldTextureWidth, worldTextureHeight, partialTicks,
-                    colorGradeActive, bloomActive, celestialOnly, cachedBloom, false);
-        } finally {
-            if (!finalOutput) {
-                OpenGlHelper.func_153188_a(OpenGlHelper.field_153198_e, OpenGlHelper.field_153201_h, GL11.GL_TEXTURE_2D, worldDepthTexture, 0);
+            worldBloomPrefilteredReady = false;
+            boolean emptyCelestial = celestialOnly && bloomActive && !colorGradeActive && !finalOutput
+                    && hasEmptyCachedCelestialEmission(Minecraft.getMinecraft(), partialTicks);
+            boolean cachedBloom = emptyCelestial
+                    || cacheRequested && (preblur ? OpenGlHelper.framebufferSupported
+                        : ensureBloomFramebuffer(worldTextureWidth, worldTextureHeight));
+            // No game renderer runs between extraction and composition. Keep one attribute
+            // scope until the owning world target is rebound. Final presentation is excluded:
+            // its window draw-buffer state must never inherit a colour-attachment selection.
+            if (!finalOutput && cachedBloom && !emptyCelestial && ModConfig.enablePostProcessSharedDrawScope) {
+                passState.beginDraw();
+                sharedDrawEntered = true;
             }
-            activeRenderSceneTexture = -1;
-            activeRenderDepthTexture = -1;
-        }
-        if (finalOutput) {
-            persistentWorldPresented = true;
-        } else {
-            worldColorIndex = nextColorIndex;
-            if (!celestialOnly && bloomActive) {
-                persistentWorldBloomApplied = true;
+            if (cachedBloom && !emptyCelestial) {
+                renderCachedBloom(partialTicks, celestialOnly, preblur, true);
+            }
+
+            boolean fusion = experimentalPerformanceMode == 1 && ANGELICA_LOADED && useFullscreenTriangle()
+                    && !celestialOnly && !colorGradeActive && !finalOutput && cachedBloom && !preblur
+                    && deferredCelestialBloomPending && !deferredCelestialEmissionEmpty
+                    && isCelestialAtmosphereMaskActive(Minecraft.getMinecraft(), partialTicks)
+                    && ModConfig.enablePostProcessAdditiveComposition && ModConfig.enablePostProcessPrunedShaderResources
+                    && ModConfig.postProcessBloomPixelCenterFastPath && getBloomResolutionScale() == 1.0F
+                    && !ModConfig.enablePostProcessCelestialBloomPreblur && ModConfig.enablePostProcessCelestialBloomCache
+                    && !ModConfig.postProcessBloomFiveTapFilter && !ModConfig.starsKeepBrightnessThroughClouds
+                    && !ModConfig.enablePostProcessMultipliedExposure
+                    && Minecraft.getMinecraft().theWorld.provider.getSkyRenderer() == null
+                    && PostProcessPassFusion.supportsCallerState();
+            if (fusion) {
+                fusionResourcesUsed = true;
+                fusion = PostProcessPassFusion.prepare(worldTextureWidth, worldTextureHeight,
+                        bloomTextureFormat, bloomPixelType(bloomTextureFormat), worldColorTextures);
+            }
+            boolean additive = ModConfig.enablePostProcessAdditiveComposition && cachedBloom
+                    && !colorGradeActive && !finalOutput && !fusion;
+            int nextColorIndex = additive ? worldColorIndex : 1 - worldColorIndex;
+            if (finalOutput) {
+                if (PostProcessPresentation.active()) PostProcessPresentation.bindWindow();
+                else restoreOriginalFramebuffer();
+            } else {
+                // Celestial receivers sample depth, so keep composition on a depthless target.
+                // Additive composition retains the current colour image; ordinary composition
+                // reads scene colour and must ping-pong into the other image.
+                worldCompositeFramebuffer = worldCompositeFramebuffers[nextColorIndex];
+                OpenGlHelper.func_153171_g(OpenGlHelper.field_153198_e, worldCompositeFramebuffer);
+                if (fusion) PostProcessPassFusion.bind(nextColorIndex);
+            }
+            try {
+                additiveCompositionActive = additive;
+                emptyCelestialCompositionActive = emptyCelestial;
+                fusionPassActive = fusion;
+                if (fusion) deferredCelestialBloomPassActive = true;
+                renderFullscreen(program, worldTextureWidth, worldTextureHeight, partialTicks,
+                        colorGradeActive, bloomActive, celestialOnly, cachedBloom, false);
+                if (fusion) {
+                    PostProcessPassFusion.ready = true;
+                    PostProcessPassFusion.fused++;
+                }
+            } finally {
+                if (fusion) {
+                    deferredCelestialBloomPassActive = false;
+                }
+                fusionPassActive = false;
+                additiveCompositionActive = false;
+                emptyCelestialCompositionActive = false;
+                if (!finalOutput) {
+                    bindPersistentWorldTarget(nextColorIndex);
+                }
+            }
+            if (finalOutput) {
+                if (PostProcessPresentation.active()) PostProcessPresentation.presented();
+                persistentWorldPresented = true;
+            } else {
+                worldColorIndex = nextColorIndex;
+                if (!celestialOnly && bloomActive) {
+                    persistentWorldBloomApplied = true;
+                    worldBloomDrawSerial++;
+                }
+            }
+        } finally {
+            try {
+                try { if (sharedDrawEntered) passState.endDraw(); } finally { passState.end(); }
+            } finally {
+                activeRenderSceneTexture = -1;
+                activeRenderDepthTexture = -1;
             }
         }
     }
 
     private void releaseBloomCacheIfUnused() {
-        if (ModConfig.enablePostProcessWorldBloomCache || ModConfig.enablePostProcessCelestialBloomCache
+        if (experimentalPerformanceMode == 2
+                || ModConfig.enablePostProcessWorldBloomPreblur || ModConfig.enablePostProcessCelestialBloomPreblur
+                || ModConfig.enablePostProcessWorldBloomCache || ModConfig.enablePostProcessCelestialBloomCache
                 || getBloomResolutionScale() < 0.9999F) {
             return;
         }
@@ -712,6 +1226,13 @@ public final class PostProcessRenderer {
     }
 
     private void releaseBloomResources() {
+        worldBloomFilterTarget.release();
+        worldBloomExtractionTarget.release();
+        celestialBloomFilterTarget.release();
+        celestialBloomExtractionTarget.release();
+        worldBloomFilterPassActive = worldBloomPrefilteredReady = false;
+        bloomFramebufferValidationAttempted = false;
+        bloomFramebufferValid = false;
         if (bloomFramebuffer > 0) {
             OpenGlHelper.func_153174_h(bloomFramebuffer);
             bloomFramebuffer = -1;
@@ -722,14 +1243,39 @@ public final class PostProcessRenderer {
         }
         bloomTextureWidth = -1;
         bloomTextureHeight = -1;
-        bloomTextureHighPrecision = false;
-        bloomTexturePacked = false;
+        bloomTextureFormat = 0;
+    }
+
+    public static void releaseBeforeGraphicsShutdown() {
+        INSTANCE.releaseClientResources();
+        INSTANCE.resourcesReleasedForShutdown = true;
     }
 
     private void releaseClientResources() {
+        diffuseSky.release();
+        diffuseSkyValid = diffuseFogEligible = diffuseFogApplied = false;
+        experimentalPerformanceMode = 0;
+        // The later world-unload/disconnect events cannot issue GL calls after device teardown.
+        if (resourcesReleasedForShutdown) return;
+        frameSettings = null;
+        automaticSkyMatchedFogColor = null;
+        if (automaticFogMatchingUsed) {
+            PostProcessFogColorMatcher.clear();
+            automaticFogMatchingUsed = false;
+        }
+        if (EXPERIMENTAL_SKY_MRT) AngelicaSkyMrt.release();
+        PostProcessPresentation.release();
+        cancelEntityBloomCapture();
+        worldFrameTiming = -1;
+        compactBloomReady = compactPassActive = compactFrameActive = false;
+        celestialNeutralDiscardActive = false;
+        if (gpuProfilerUsed) { PostProcessGpuProfiler.release(); gpuProfilerUsed = false; }
+        releasePassPrograms();
+        if (ANGELICA_LOADED) AngelicaFullscreenTriangle.release();
         releaseEntityDepthTextures();
         if (vanillaCloudStarProgram > 0) GL20.glDeleteProgram(vanillaCloudStarProgram);
         vanillaCloudStarProgram = 0;
+        vanillaCloudStarUniforms = null;
         if (cloudBeforeDepthTexture > 0) GL11.glDeleteTextures(cloudBeforeDepthTexture);
         if (cloudAfterDepthTexture > 0) GL11.glDeleteTextures(cloudAfterDepthTexture);
         cloudBeforeDepthTexture = -1;
@@ -768,19 +1314,22 @@ public final class PostProcessRenderer {
     }
 
     private boolean ensurePersistentWorldFramebuffer(int width, int height) {
-        if (worldFramebuffer > 0 && worldTextureWidth == width && worldTextureHeight == height) {
+        boolean stencil = MinecraftForgeClient.getStencilBits() != 0;
+        if (worldFramebuffer > 0 && (compactFrameActive || worldCompositeFramebuffer > 0)
+                && worldTargetsCompact == compactFrameActive
+                && worldTextureWidth == width && worldTextureHeight == height && worldDepthStencil == stencil) {
             return true;
         }
         releasePersistentWorldFramebuffer();
 
-        int previousFramebuffer = GL11.glGetInteger(GL_FRAMEBUFFER_BINDING);
-        int previousReadBuffer = GL11.glGetInteger(GL11.GL_READ_BUFFER);
-        int previousDrawBuffer = GL11.glGetInteger(GL11.GL_DRAW_BUFFER);
+        int previousFramebuffer = GlTextureStateCompat.drawFramebuffer();
+        int previousReadFramebuffer = GlTextureStateCompat.readFramebuffer();
         worldTextureWidth = width;
         worldTextureHeight = height;
-        worldFramebuffer = OpenGlHelper.func_153165_e();
+        worldDepthStencil = stencil;
+        worldTargetsCompact = compactFrameActive;
         worldColorTextures[0] = createPersistentColorTexture(width, height);
-        worldColorTextures[1] = createPersistentColorTexture(width, height);
+        if (!worldTargetsCompact) worldColorTextures[1] = createPersistentColorTexture(width, height);
         worldDepthTexture = GL11.glGenTextures();
         int previousActiveTexture = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
         int previousTexture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
@@ -790,25 +1339,60 @@ public final class PostProcessRenderer {
             GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_NEAREST);
             GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S, GL12.GL_CLAMP_TO_EDGE);
             GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, GL12.GL_CLAMP_TO_EDGE);
-            GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, 33190, width, height, 0, GL11.GL_DEPTH_COMPONENT, GL11.GL_UNSIGNED_INT, (ByteBuffer) null);
+            allocateDepthTexture(width, height, stencil);
         } finally {
             GlTextureStateCompat.activate(previousActiveTexture);
             GlTextureStateCompat.restore(previousTexture);
         }
 
-        OpenGlHelper.func_153171_g(OpenGlHelper.field_153198_e, worldFramebuffer);
-        GL11.glReadBuffer(GL_COLOR_ATTACHMENT0);
-        GL11.glDrawBuffer(GL_COLOR_ATTACHMENT0);
-        OpenGlHelper.func_153188_a(OpenGlHelper.field_153198_e, OpenGlHelper.field_153200_g, GL11.GL_TEXTURE_2D, worldColorTextures[0], 0);
-        OpenGlHelper.func_153188_a(OpenGlHelper.field_153198_e, OpenGlHelper.field_153201_h, GL11.GL_TEXTURE_2D, worldDepthTexture, 0);
-        int status = OpenGlHelper.func_153167_i(OpenGlHelper.field_153198_e);
-        OpenGlHelper.func_153171_g(OpenGlHelper.field_153198_e, previousFramebuffer);
-        GL11.glReadBuffer(previousReadBuffer);
-        GL11.glDrawBuffer(previousDrawBuffer);
-        if (status != GL_FRAMEBUFFER_COMPLETE) {
+        int status = GL_FRAMEBUFFER_COMPLETE;
+        int compositeStatus = GL_FRAMEBUFFER_COMPLETE;
+        // Each color slot has immutable world and depthless-composite attachments.
+        // Binding a target then requires no attachment mutation or render-pass reconstruction.
+        for (int i = 0; i < (worldTargetsCompact ? 1 : worldColorTextures.length); i++) {
+            worldFramebuffers[i] = OpenGlHelper.func_153165_e();
+            OpenGlHelper.func_153171_g(OpenGlHelper.field_153198_e, worldFramebuffers[i]);
+            GL11.glReadBuffer(GL_COLOR_ATTACHMENT0);
+            GL11.glDrawBuffer(GL_COLOR_ATTACHMENT0);
+            OpenGlHelper.func_153188_a(OpenGlHelper.field_153198_e, GL_COLOR_ATTACHMENT0,
+                    GL11.GL_TEXTURE_2D, worldColorTextures[i], 0);
+            OpenGlHelper.func_153188_a(OpenGlHelper.field_153198_e,
+                    stencil ? GL_DEPTH_STENCIL_ATTACHMENT : OpenGlHelper.field_153201_h,
+                    GL11.GL_TEXTURE_2D, worldDepthTexture, 0);
+            int worldStatus = OpenGlHelper.func_153167_i(OpenGlHelper.field_153198_e);
+            if (worldStatus != GL_FRAMEBUFFER_COMPLETE) status = worldStatus;
+
+            if (worldTargetsCompact) continue; // Compact never ping-pongs or composites back into its source.
+            worldCompositeFramebuffers[i] = OpenGlHelper.func_153165_e();
+            OpenGlHelper.func_153171_g(OpenGlHelper.field_153198_e, worldCompositeFramebuffers[i]);
+            GL11.glReadBuffer(GL_COLOR_ATTACHMENT0);
+            GL11.glDrawBuffer(GL_COLOR_ATTACHMENT0);
+            OpenGlHelper.func_153188_a(OpenGlHelper.field_153198_e, GL_COLOR_ATTACHMENT0,
+                    GL11.GL_TEXTURE_2D, worldColorTextures[i], 0);
+            int colorStatus = OpenGlHelper.func_153167_i(OpenGlHelper.field_153198_e);
+            if (colorStatus != GL_FRAMEBUFFER_COMPLETE) compositeStatus = colorStatus;
+        }
+        worldFramebuffer = worldFramebuffers[0];
+        worldCompositeFramebuffer = worldCompositeFramebuffers[1];
+        if (stencil && status == GL_FRAMEBUFFER_COMPLETE) {
+            OpenGlHelper.func_153171_g(OpenGlHelper.field_153198_e, worldFramebuffer);
+            // Texture allocation leaves stencil undefined. Initialize once, retaining the caller's masks.
+            GL11.glPushAttrib(GL11.GL_STENCIL_BUFFER_BIT | GL11.GL_SCISSOR_BIT);
+            try {
+                GL11.glDisable(GL11.GL_SCISSOR_TEST);
+                GL11.glStencilMask(-1);
+                GL11.glClearStencil(0);
+                GL11.glClear(GL11.GL_STENCIL_BUFFER_BIT);
+            } finally {
+                GL11.glPopAttrib();
+            }
+        }
+        GlTextureStateCompat.restoreFramebuffers(previousFramebuffer, previousReadFramebuffer);
+        if (status != GL_FRAMEBUFFER_COMPLETE || compositeStatus != GL_FRAMEBUFFER_COMPLETE) {
             releasePersistentWorldFramebuffer();
             persistentWorldFailed = true;
-            warnPersistentWorldFailure("scene framebuffer is incomplete (status " + status + ")");
+            warnPersistentWorldFailure("scene/composite framebuffer is incomplete (status "
+                    + status + "/" + compositeStatus + ")");
             return false;
         }
         return true;
@@ -833,24 +1417,32 @@ public final class PostProcessRenderer {
     }
 
     private void bindPersistentWorldTarget(int colorIndex) {
+        worldFramebuffer = worldFramebuffers[colorIndex];
         OpenGlHelper.func_153171_g(OpenGlHelper.field_153198_e, worldFramebuffer);
-        GL11.glReadBuffer(GL_COLOR_ATTACHMENT0);
-        GL11.glDrawBuffer(GL_COLOR_ATTACHMENT0);
-        OpenGlHelper.func_153188_a(OpenGlHelper.field_153198_e, OpenGlHelper.field_153200_g, GL11.GL_TEXTURE_2D, worldColorTextures[colorIndex], 0);
-        OpenGlHelper.func_153188_a(OpenGlHelper.field_153198_e, OpenGlHelper.field_153201_h, GL11.GL_TEXTURE_2D, worldDepthTexture, 0);
     }
 
     private void restoreOriginalFramebuffer() {
-        OpenGlHelper.func_153171_g(OpenGlHelper.field_153198_e, originalFramebuffer);
-        GL11.glReadBuffer(originalReadBuffer);
-        GL11.glDrawBuffer(originalDrawBuffer);
+        GlTextureStateCompat.restoreFramebuffers(originalFramebuffer, originalReadFramebuffer);
     }
 
     private void releasePersistentWorldFramebuffer() {
-        if (worldFramebuffer > 0) {
-            OpenGlHelper.func_153174_h(worldFramebuffer);
-            worldFramebuffer = -1;
+        if (fusionResourcesUsed) {
+            PostProcessPassFusion.release();
+            fusionResourcesUsed = false;
         }
+        if (EXPERIMENTAL_SKY_MRT) AngelicaSkyMrt.releaseFramebuffer();
+        for (int i = 0; i < worldFramebuffers.length; i++) {
+            if (worldCompositeFramebuffers[i] > 0) {
+                OpenGlHelper.func_153174_h(worldCompositeFramebuffers[i]);
+                worldCompositeFramebuffers[i] = -1;
+            }
+            if (worldFramebuffers[i] > 0) {
+                OpenGlHelper.func_153174_h(worldFramebuffers[i]);
+                worldFramebuffers[i] = -1;
+            }
+        }
+        worldCompositeFramebuffer = -1;
+        worldFramebuffer = -1;
         for (int i = 0; i < worldColorTextures.length; ++i) {
             if (worldColorTextures[i] > 0) {
                 GL11.glDeleteTextures(worldColorTextures[i]);
@@ -873,7 +1465,8 @@ public final class PostProcessRenderer {
     }
 
     private void ensureSceneTexture(int width, int height) {
-        if (sceneTexture > 0 && textureWidth == width && textureHeight == height) {
+        boolean stencil = persistentWorldRenderActive && worldDepthStencil;
+        if (sceneTexture > 0 && textureWidth == width && textureHeight == height && sceneDepthStencil == stencil) {
             return;
         }
         if (sceneTexture > 0) {
@@ -885,6 +1478,7 @@ public final class PostProcessRenderer {
 
         textureWidth = width;
         textureHeight = height;
+        sceneDepthStencil = stencil;
         int previousActiveTexture = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
         int previousTexture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
         try {
@@ -902,7 +1496,7 @@ public final class PostProcessRenderer {
             GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_NEAREST);
             GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S, GL12.GL_CLAMP_TO_EDGE);
             GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, GL12.GL_CLAMP_TO_EDGE);
-            GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL11.GL_DEPTH_COMPONENT, width, height, 0, GL11.GL_DEPTH_COMPONENT, GL11.GL_FLOAT, (ByteBuffer) null);
+            allocateDepthTexture(width, height, stencil);
         } finally {
             GlTextureStateCompat.activate(previousActiveTexture);
             GlTextureStateCompat.restore(previousTexture);
@@ -910,55 +1504,78 @@ public final class PostProcessRenderer {
     }
 
     private boolean ensureBloomFramebuffer(int width, int height) {
+        return ensureBloomFramebuffer(width, height, getBloomResolutionScale());
+    }
+
+    private boolean ensureBloomFramebuffer(int width, int height, float scale) {
         if (!OpenGlHelper.framebufferSupported) {
             warnBloomCacheFailure("framebuffer objects are unavailable");
             return false;
         }
 
-        int scaledWidth = Math.max(1, Math.round(width * getBloomResolutionScale()));
-        int scaledHeight = Math.max(1, Math.round(height * getBloomResolutionScale()));
-        boolean packed = ModConfig.postProcessBloomCacheUsePackedFormat && !bloomPackedUnsupported;
-        boolean highPrecision = !packed && ModConfig.postProcessBloomCacheHighPrecision && !bloomHighPrecisionUnsupported;
-        if (bloomTexture <= 0 || bloomTextureWidth != scaledWidth || bloomTextureHeight != scaledHeight
-                || bloomTextureHighPrecision != highPrecision || bloomTexturePacked != packed) {
-            createBloomTexture(scaledWidth, scaledHeight, highPrecision, packed);
-        }
-        if (bloomFramebuffer <= 0) {
-            bloomFramebuffer = OpenGlHelper.func_153165_e();
-        }
-        if (bloomFramebuffer <= 0 || !attachAndValidateBloomFramebuffer()) {
-            if (packed) {
-                bloomPackedUnsupported = true;
-                highPrecision = ModConfig.postProcessBloomCacheHighPrecision && !bloomHighPrecisionUnsupported;
-                createBloomTexture(scaledWidth, scaledHeight, highPrecision, false);
-                if (bloomFramebuffer > 0 && attachAndValidateBloomFramebuffer()) {
-                    return true;
-                }
+        int scaledWidth = Math.max(1, Math.round(width * scale));
+        int scaledHeight = Math.max(1, Math.round(height * scale));
+        // Format negotiation happens only after allocation or a known framebuffer-format failure.
+        for (;;) {
+            int format = selectBloomFormat();
+            if (bloomTexture <= 0 || bloomTextureWidth != scaledWidth || bloomTextureHeight != scaledHeight
+                    || bloomTextureFormat != format) {
+                createBloomTexture(scaledWidth, scaledHeight, format);
             }
-            if (highPrecision) {
-                bloomHighPrecisionUnsupported = true;
-                createBloomTexture(scaledWidth, scaledHeight, false, false);
-                if (bloomFramebuffer > 0 && attachAndValidateBloomFramebuffer()) {
-                    return true;
-                }
+            if (bloomFramebuffer <= 0) {
+                bloomFramebuffer = OpenGlHelper.func_153165_e();
+                bloomFramebufferValidationAttempted = false;
             }
-            warnBloomCacheFailure("cache framebuffer is incomplete");
-            return false;
+            if (bloomFramebufferValidationAttempted) return bloomFramebufferValid;
+            if (bloomFramebuffer > 0 && attachAndValidateBloomFramebuffer()) return true;
+            if (!rejectBloomFormat(format)) {
+                warnBloomCacheFailure("cache framebuffer is incomplete");
+                return false;
+            }
         }
+    }
+
+    private int selectBloomFormat() {
+        if (ModConfig.postProcessBloomCacheUseFloatFormat) {
+            if (!bloomFloatSupportChecked) {
+                bloomFloatUnsupported = !(GLContext.getCapabilities().OpenGL30
+                        || GLContext.getCapabilities().GL_EXT_packed_float);
+                bloomFloatSupportChecked = true;
+            }
+            if (!bloomFloatUnsupported) return GL_R11F_G11F_B10F_INTERNAL_FORMAT;
+        }
+        if (ModConfig.postProcessBloomCacheUsePackedFormat && !bloomPackedUnsupported) return GL_RGB10_A2_INTERNAL_FORMAT;
+        return ModConfig.postProcessBloomCacheHighPrecision && !bloomHighPrecisionUnsupported
+                ? GL_RGBA16_INTERNAL_FORMAT : GL11.GL_RGBA8;
+    }
+
+    /** Called only for an incomplete owned framebuffer, never for arbitrary rendering failures. */
+    private boolean rejectBloomFormat(int format) {
+        if (format == GL_R11F_G11F_B10F_INTERNAL_FORMAT) bloomFloatUnsupported = true;
+        else if (format == GL_RGB10_A2_INTERNAL_FORMAT) bloomPackedUnsupported = true;
+        else if (format == GL_RGBA16_INTERNAL_FORMAT) bloomHighPrecisionUnsupported = true;
+        else return false;
         return true;
     }
 
-    private void createBloomTexture(int width, int height, boolean highPrecision, boolean packed) {
+    private static int bloomPixelType(int format) {
+        return format == GL_R11F_G11F_B10F_INTERNAL_FORMAT ? GL11.GL_FLOAT
+                : format == GL_RGB10_A2_INTERNAL_FORMAT ? GL_UNSIGNED_INT_2_10_10_10_REV
+                : format == GL_RGBA16_INTERNAL_FORMAT ? GL11.GL_UNSIGNED_SHORT : GL11.GL_UNSIGNED_BYTE;
+    }
+
+    private void createBloomTexture(int width, int height, int format) {
+        bloomFramebufferValidationAttempted = false;
+        bloomFramebufferValid = false;
         if (bloomTexture > 0) {
             GL11.glDeleteTextures(bloomTexture);
         }
 
         bloomTextureWidth = width;
         bloomTextureHeight = height;
-        bloomTextureHighPrecision = highPrecision;
-        bloomTexturePacked = packed;
-        int previousActiveTexture = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
-        int previousTexture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+        bloomTextureFormat = format;
+        int previousActiveTexture = GlTextureStateCompat.activeTexture();
+        int previousTexture = GlTextureStateCompat.bindingForUnit(previousActiveTexture);
         try {
             bloomTexture = GL11.glGenTextures();
             GlTextureStateCompat.bind(bloomTexture);
@@ -966,9 +1583,10 @@ public final class PostProcessRenderer {
             GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_LINEAR);
             GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S, GL12.GL_CLAMP_TO_EDGE);
             GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, GL12.GL_CLAMP_TO_EDGE);
-            int internalFormat = packed ? GL_RGB10_A2_INTERNAL_FORMAT : highPrecision ? GL_RGBA16_INTERNAL_FORMAT : GL11.GL_RGBA8;
-            int pixelType = packed ? GL_UNSIGNED_INT_2_10_10_10_REV : highPrecision ? GL11.GL_UNSIGNED_SHORT : GL11.GL_UNSIGNED_BYTE;
-            GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, internalFormat, width, height, 0, GL11.GL_RGBA, pixelType, (ByteBuffer) null);
+            // Bloom consumers read RGB only. Alpha replacement belongs to the composition draw.
+            GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, format, width, height, 0,
+                    format == GL_R11F_G11F_B10F_INTERNAL_FORMAT ? GL11.GL_RGB : GL11.GL_RGBA,
+                    bloomPixelType(format), (ByteBuffer) null);
         } finally {
             GlTextureStateCompat.activate(previousActiveTexture);
             GlTextureStateCompat.restore(previousTexture);
@@ -976,26 +1594,94 @@ public final class PostProcessRenderer {
     }
 
     private boolean attachAndValidateBloomFramebuffer() {
-        int previousFramebuffer = GL11.glGetInteger(GL_FRAMEBUFFER_BINDING);
-        int previousReadBuffer = GL11.glGetInteger(GL11.GL_READ_BUFFER);
-        int previousDrawBuffer = GL11.glGetInteger(GL11.GL_DRAW_BUFFER);
-        OpenGlHelper.func_153171_g(OpenGlHelper.field_153198_e, bloomFramebuffer);
-        GL11.glReadBuffer(GL_COLOR_ATTACHMENT0);
-        GL11.glDrawBuffer(GL_COLOR_ATTACHMENT0);
-        OpenGlHelper.func_153188_a(OpenGlHelper.field_153198_e, OpenGlHelper.field_153200_g, GL11.GL_TEXTURE_2D, bloomTexture, 0);
-        int status = OpenGlHelper.func_153167_i(OpenGlHelper.field_153198_e);
-        OpenGlHelper.func_153171_g(OpenGlHelper.field_153198_e, previousFramebuffer);
-        GL11.glReadBuffer(previousReadBuffer);
-        GL11.glDrawBuffer(previousDrawBuffer);
-        return status == GL_FRAMEBUFFER_COMPLETE;
+        int previousFramebuffer = GlTextureStateCompat.drawFramebuffer();
+        int previousReadFramebuffer = GlTextureStateCompat.readFramebuffer();
+        try {
+            OpenGlHelper.func_153171_g(OpenGlHelper.field_153198_e, bloomFramebuffer);
+            GL11.glReadBuffer(GL_COLOR_ATTACHMENT0);
+            GL11.glDrawBuffer(GL_COLOR_ATTACHMENT0);
+            OpenGlHelper.func_153188_a(OpenGlHelper.field_153198_e, OpenGlHelper.field_153200_g, GL11.GL_TEXTURE_2D, bloomTexture, 0);
+            bloomFramebufferValid = OpenGlHelper.func_153167_i(OpenGlHelper.field_153198_e) == GL_FRAMEBUFFER_COMPLETE;
+            bloomFramebufferValidationAttempted = true;
+            return bloomFramebufferValid;
+        } finally {
+            GlTextureStateCompat.restoreFramebuffers(previousFramebuffer, previousReadFramebuffer);
+        }
     }
 
     private void copySceneTexture(int width, int height) {
         copyColorTexture(sceneTexture, width, height);
     }
 
+    /** Called after the custom diffuse sky, before sun, moon and star geometry. */
+    public static void captureCustomSkyFogBackground(float partialTicks) {
+        PostProcessRenderer r = INSTANCE;
+        Minecraft mc = Minecraft.getMinecraft();
+        if (!ANGELICA_LOADED || !r.persistentWorldRenderActive || r.compactFrameActive || !ModConfig.enablePostProcessMasks
+                || !ModConfig.enablePostProcessCelestialAtmosphereMask || !ModConfig.enablePostProcessing
+                || mc == null || mc.theWorld == null || mc.renderViewEntity == null
+                || com.voidsrift.riftflux.client.photomode.IsometricPhotoModeController.instance().isActive()
+                || !isCelestialAtmosphereMaskActive(mc, partialTicks)
+                || GlTextureStateCompat.drawFramebuffer() != r.worldFramebuffer
+                || mc.theWorld.provider.getSkyRenderer() != null
+                || !AngelicaDiffuseSky.available()) return;
+        r.diffuseSky.ensure(mc.displayWidth, mc.displayHeight, GL11.GL_RGBA8, GL11.GL_UNSIGNED_BYTE);
+        r.copyColorTexture(r.diffuseSky.texture, mc.displayWidth, mc.displayHeight);
+        // Celestial extraction always needs the pack's diffuse layers as its background:
+        // screen/add-blended custom skies are not light sources and otherwise bloom whole.
+        // Only the fog repair depends on the ordinary sky-matched linear fog route.
+        r.diffuseSkyValid = true;
+        r.diffuseFogEligible = ModConfig.celestialFogMatchesSky && !ModConfig.celestialFogDistanceGradient
+                && SunriseSkyTintHelper.shouldMatchFogToSky(mc.theWorld)
+                && !mc.renderViewEntity.isInsideOfMaterial(net.minecraft.block.material.Material.water)
+                && !mc.renderViewEntity.isInsideOfMaterial(net.minecraft.block.material.Material.lava)
+                && !mc.renderViewEntity.isPotionActive(net.minecraft.potion.Potion.blindness)
+                && !MistRenderer.shouldSuppressDistanceGradient(partialTicks);
+    }
+
+    private static final class AngelicaDiffuseSky {
+        static boolean available() {
+            return com.prupe.mcpatcher.sky.SkyRenderer.active
+                    && !net.irisshaders.iris.api.v0.IrisApi.getInstance().isShaderPackInUse();
+        }
+    }
+
+    /** Correct opaque world fog before translucent clouds; never reconstruct it after the hand clears depth. */
+    public static void correctCustomSkyFogBeforeClouds(float partialTicks) {
+        PostProcessRenderer r = INSTANCE;
+        if (!r.diffuseFogEligible || r.diffuseFogApplied || !r.fogValid || !r.persistentWorldRenderActive
+                || GlTextureStateCompat.drawFramebuffer() != r.worldFramebuffer) return;
+        Minecraft mc = Minecraft.getMinecraft();
+        r.diffuseFogDesaturation = SunriseSkyTintHelper.shouldForceFullSunriseTint(mc.theWorld, partialTicks)
+                ? 0.0F : SunriseSkyTintHelper.getConfiguredFogDesaturationAmount(mc.theWorld, partialTicks);
+        r.diffuseFogDarkness = SunriseSkyTintHelper.getConfiguredFogDarknessAmount(mc.theWorld, partialTicks);
+        int oldScene = r.activeRenderSceneTexture, oldDepth = r.activeRenderDepthTexture;
+        int oldIndex = r.worldColorIndex, next = 1 - oldIndex;
+        r.activeRenderSceneTexture = r.worldColorTextures[oldIndex];
+        r.activeRenderDepthTexture = r.worldDepthTexture;
+        r.diffuseFogPass = true;
+        try {
+            OpenGlHelper.func_153171_g(OpenGlHelper.field_153198_e, r.worldCompositeFramebuffers[next]);
+            r.renderFullscreen(0, r.worldTextureWidth, r.worldTextureHeight, partialTicks, false, false, false, false, false);
+            r.worldColorIndex = next;
+            r.diffuseFogApplied = true;
+        } finally {
+            r.diffuseFogPass = false;
+            r.activeRenderSceneTexture = oldScene;
+            r.activeRenderDepthTexture = oldDepth;
+            r.bindPersistentWorldTarget(r.worldColorIndex);
+        }
+    }
+
     private void captureCelestialSky(int width, int height) {
+        if (EXPERIMENTAL_SKY_MRT && AngelicaSkyMrt.consume()) return;
+        ensureCelestialSky(width, height);
+        copyColorTexture(celestialSkyTexture, width, height);
+    }
+
+    private void ensureCelestialSky(int width, int height) {
         if (celestialSkyTexture <= 0 || celestialSkyWidth != width || celestialSkyHeight != height) {
+            if (EXPERIMENTAL_SKY_MRT) AngelicaSkyMrt.releaseFramebuffer();
             int previousActiveTexture = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
             int previousTexture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
             try {
@@ -1017,22 +1703,41 @@ public final class PostProcessRenderer {
                 GlTextureStateCompat.restore(previousTexture);
             }
         }
-        copyColorTexture(celestialSkyTexture, width, height);
     }
 
     private void copyColorTexture(int texture, int width, int height) {
-        int previousReadBuffer = GL11.glGetInteger(GL11.GL_READ_BUFFER);
-        int currentFramebuffer = GL11.glGetInteger(GL_FRAMEBUFFER_BINDING);
-        int previousActiveTexture = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
-        int previousTexture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+        int timing = -1;
+        if (ModConfig.logPostProcessGpuTimings) {
+            gpuProfilerUsed = true;
+            timing = PostProcessGpuProfiler.begin(7);
+        }
         try {
-            GlTextureStateCompat.bind(texture);
-            GL11.glReadBuffer(currentFramebuffer == 0 ? GL11.GL_BACK : GL_COLOR_ATTACHMENT0);
-            GL11.glCopyTexSubImage2D(GL11.GL_TEXTURE_2D, 0, 0, 0, 0, 0, width, height);
+            int currentFramebuffer = GlTextureStateCompat.readFramebuffer();
+            boolean ownedSource = persistentWorldRenderActive && currentFramebuffer == worldFramebuffer;
+            if (ownedSource
+                    && (GLContext.getCapabilities().OpenGL43 || GLContext.getCapabilities().GL_ARB_copy_image)) {
+                // Both textures are RGBA8 with matching dimensions. Copy the owned attachment directly;
+                // no sampler binding or caller read-buffer selection needs to change or be queried.
+                GlTextureStateCompat.copyImage2D(worldColorTextures[worldColorIndex], texture, width, height);
+                return;
+            }
+            // Owned targets select their only colour attachment when created. OpenGL 4.1/older
+            // drivers can copy from it without a synchronous query or a read-buffer mutation.
+            // A foreign target still needs its caller's selection preserved explicitly.
+            int previousReadBuffer = ownedSource ? GL_COLOR_ATTACHMENT0 : GL11.glGetInteger(GL11.GL_READ_BUFFER);
+            int previousActiveTexture = GlTextureStateCompat.activeTexture();
+            int previousTexture = GlTextureStateCompat.bindingForUnit(previousActiveTexture);
+            try {
+                GlTextureStateCompat.bind(texture);
+                if (!ownedSource) GL11.glReadBuffer(currentFramebuffer == 0 ? GL11.GL_BACK : GL_COLOR_ATTACHMENT0);
+                GL11.glCopyTexSubImage2D(GL11.GL_TEXTURE_2D, 0, 0, 0, 0, 0, width, height);
+            } finally {
+                if (!ownedSource) GL11.glReadBuffer(previousReadBuffer);
+                GlTextureStateCompat.activate(previousActiveTexture);
+                GlTextureStateCompat.bind(previousTexture);
+            }
         } finally {
-            GL11.glReadBuffer(previousReadBuffer);
-            GlTextureStateCompat.activate(previousActiveTexture);
-            GlTextureStateCompat.restore(previousTexture);
+            if (timing >= 0) PostProcessGpuProfiler.end(timing);
         }
     }
 
@@ -1041,19 +1746,36 @@ public final class PostProcessRenderer {
     }
 
     private void copyDepthTexture(int texture, int width, int height) {
-        int previousActiveTexture = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
-        int previousTexture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+        int timing = -1;
+        if (ModConfig.logPostProcessGpuTimings) {
+            gpuProfilerUsed = true;
+            timing = PostProcessGpuProfiler.begin(8);
+        }
         try {
-            GlTextureStateCompat.bind(texture);
-            GL11.glCopyTexSubImage2D(GL11.GL_TEXTURE_2D, 0, 0, 0, 0, 0, width, height);
+            if (persistentWorldRenderActive && GlTextureStateCompat.readFramebuffer() == worldFramebuffer
+                    && (GLContext.getCapabilities().OpenGL43 || GLContext.getCapabilities().GL_ARB_copy_image)) {
+                // Snapshot allocations use the same D24 or D24S8 format as the owned world depth image.
+                // Copy directly without binding a sampler or changing caller texture state.
+                GlTextureStateCompat.copyImage2D(worldDepthTexture, texture, width, height);
+                return;
+            }
+            int previousActiveTexture = GlTextureStateCompat.activeTexture();
+            int previousTexture = GlTextureStateCompat.bindingForUnit(previousActiveTexture);
+            try {
+                GlTextureStateCompat.bind(texture);
+                GL11.glCopyTexSubImage2D(GL11.GL_TEXTURE_2D, 0, 0, 0, 0, 0, width, height);
+            } finally {
+                GlTextureStateCompat.activate(previousActiveTexture);
+                GlTextureStateCompat.bind(previousTexture);
+            }
         } finally {
-            GlTextureStateCompat.activate(previousActiveTexture);
-            GlTextureStateCompat.restore(previousTexture);
+            if (timing >= 0) PostProcessGpuProfiler.end(timing);
         }
     }
 
     /** Vanilla clouds share the pre-cloud scene capture with the Angelica path. */
     private int vanillaCloudStarProgram;
+    private CloudStarUniforms vanillaCloudStarUniforms;
     private int vanillaCloudNesting;
     private int previousCloudProgram;
     private boolean vanillaCloudStarsActive;
@@ -1063,7 +1785,7 @@ public final class PostProcessRenderer {
         if (ANGELICA_LOADED) return;
         if (INSTANCE.vanillaCloudNesting++ != 0) return;
         Minecraft mc = Minecraft.getMinecraft();
-        if (!ModConfig.starsKeepBrightnessThroughClouds || mc.theWorld == null
+        if (!ModConfig.enablePostProcessMasks || !ModConfig.starsKeepBrightnessThroughClouds || mc.theWorld == null
                 || resolveSkyStarBrightness(mc, partialTicks) <= 0.001F
                 || MistRenderer.shouldSuppressDistanceGradient(partialTicks)) return;
         INSTANCE.previousCloudProgram = GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM);
@@ -1092,10 +1814,10 @@ public final class PostProcessRenderer {
                 throw new IllegalStateException("Vanilla cloud star shader failed: " + log);
             }
             INSTANCE.vanillaCloudStarProgram = program;
+            INSTANCE.vanillaCloudStarUniforms = new CloudStarUniforms(program);
         }
         GL20.glUseProgram(INSTANCE.vanillaCloudStarProgram);
-        GL20.glUniform1i(GL20.glGetUniformLocation(INSTANCE.vanillaCloudStarProgram, "u_Tex"), 0);
-        beginCloudStarBrightness(INSTANCE.vanillaCloudStarProgram, partialTicks);
+        beginCloudStarBrightness(INSTANCE.vanillaCloudStarUniforms, partialTicks);
         GL20.glUseProgram(INSTANCE.previousCloudProgram);
         INSTANCE.vanillaCloudStarsActive = true;
     }
@@ -1113,7 +1835,7 @@ public final class PostProcessRenderer {
         GL11.glPushAttrib(GL11.GL_COLOR_BUFFER_BIT | GL11.GL_DEPTH_BUFFER_BIT);
         try {
             GL20.glUseProgram(program);
-            GL20.glUniform1f(GL20.glGetUniformLocation(program, "u_AlphaRef"), alphaRef);
+            GL20.glUniform1f(INSTANCE.vanillaCloudStarUniforms.alphaRef, alphaRef);
             GL11.glEnable(GL11.GL_BLEND);
             OpenGlHelper.glBlendFunc(GL11.GL_ONE, GL11.GL_ONE, GL11.GL_ZERO, GL11.GL_ONE);
             GL11.glDepthMask(false);
@@ -1134,26 +1856,111 @@ public final class PostProcessRenderer {
         INSTANCE.vanillaCloudStarsActive = false;
     }
 
-    public static void beginCloudStarBrightness(int program, float partialTicks) {
+    /** Per-program cache. Angelica callers recreate it when program identity changes, not merely its GL handle. */
+    public static final class CloudStarUniforms {
+        private final int diffuseFog, diffuseSampler, diffuseSize, diffuseTreatment;
+        private int lastDiffuseEnabled = -1, diffuseWidth = -1, diffuseHeight = -1;
+        private float lastDiffuseDesaturation = Float.NaN, lastDiffuseDarkness = Float.NaN;
+        private final int keepBrightness;
+        private final int skyBackground;
+        private final int sceneSize;
+        private final int cloudScene;
+        private final int cloudDepth;
+        private final int vanillaTexture;
+        private final int alphaRef;
+        private int lastEnabled = -1;
+        private int width = -1;
+        private int height = -1;
+        private boolean samplersUploaded;
+
+        public CloudStarUniforms(int program) {
+            diffuseFog = GL20.glGetUniformLocation(program, "u_RiftFluxDiffuseFog");
+            diffuseSampler = GL20.glGetUniformLocation(program, "u_RiftFluxDiffuseSky");
+            diffuseSize = GL20.glGetUniformLocation(program, "u_RiftFluxDiffuseSize");
+            diffuseTreatment = GL20.glGetUniformLocation(program, "u_RiftFluxFogTreatment");
+            keepBrightness = GL20.glGetUniformLocation(program, "u_KeepStarBrightness");
+            skyBackground = GL20.glGetUniformLocation(program, "u_SkyBackground");
+            sceneSize = GL20.glGetUniformLocation(program, "u_SceneSize");
+            cloudScene = GL20.glGetUniformLocation(program, "u_CloudScene");
+            cloudDepth = GL20.glGetUniformLocation(program, "u_CloudDepth");
+            vanillaTexture = GL20.glGetUniformLocation(program, "u_Tex");
+            alphaRef = GL20.glGetUniformLocation(program, "u_AlphaRef");
+        }
+    }
+
+    public static void beginCloudStarBrightness(CloudStarUniforms uniforms, float partialTicks) {
         Minecraft mc = Minecraft.getMinecraft();
-        boolean enabled = ModConfig.starsKeepBrightnessThroughClouds && mc != null
+        boolean diffuse = INSTANCE.diffuseSkyValid && INSTANCE.diffuseFogApplied;
+        if (uniforms.diffuseFog >= 0) {
+            int diffuseEnabled = diffuse ? 1 : 0;
+            if (uniforms.lastDiffuseEnabled != diffuseEnabled) {
+                GL20.glUniform1i(uniforms.diffuseFog, diffuseEnabled);
+                GL20.glUniform1i(uniforms.diffuseSampler, diffuse ? 6 : 0);
+                uniforms.lastDiffuseEnabled = diffuseEnabled;
+            }
+            if (diffuse) {
+                if (uniforms.diffuseWidth != mc.displayWidth || uniforms.diffuseHeight != mc.displayHeight) {
+                    GL20.glUniform2f(uniforms.diffuseSize, mc.displayWidth, mc.displayHeight);
+                    uniforms.diffuseWidth = mc.displayWidth;
+                    uniforms.diffuseHeight = mc.displayHeight;
+                }
+                if (uniforms.lastDiffuseDesaturation != INSTANCE.diffuseFogDesaturation
+                        || uniforms.lastDiffuseDarkness != INSTANCE.diffuseFogDarkness) {
+                    GL20.glUniform2f(uniforms.diffuseTreatment, INSTANCE.diffuseFogDesaturation, INSTANCE.diffuseFogDarkness);
+                    uniforms.lastDiffuseDesaturation = INSTANCE.diffuseFogDesaturation;
+                    uniforms.lastDiffuseDarkness = INSTANCE.diffuseFogDarkness;
+                }
+                if (!INSTANCE.diffuseCloudBound) {
+                    int active = GlTextureStateCompat.activeTexture();
+                    INSTANCE.previousDiffuseCloudTexture = getTextureBinding(GL13.GL_TEXTURE0 + 6);
+                    GlTextureStateCompat.activate(GL13.GL_TEXTURE0 + 6);
+                    GlTextureStateCompat.bind(INSTANCE.diffuseSky.texture);
+                    GlTextureStateCompat.activate(active);
+                    INSTANCE.diffuseCloudBound = true;
+                }
+            }
+        }
+        boolean enabled = !INSTANCE.compactFrameActive && ModConfig.enablePostProcessMasks
+                && ModConfig.starsKeepBrightnessThroughClouds && mc != null
                 && mc.theWorld != null && mc.renderViewEntity != null
                 && mc.displayWidth > 0 && mc.displayHeight > 0
                 && resolveSkyStarBrightness(mc, partialTicks) > 0.001F
                 && !MistRenderer.shouldSuppressDistanceGradient(partialTicks);
-        GL20.glUniform1i(GL20.glGetUniformLocation(program, "u_KeepStarBrightness"), enabled ? 1 : 0);
+        int enabledValue = enabled ? 1 : 0;
+        if (uniforms.lastEnabled != enabledValue) {
+            GL20.glUniform1i(uniforms.keepBrightness, enabledValue);
+            uniforms.lastEnabled = enabledValue;
+        }
         if (!enabled) {
             return;
         }
-        INSTANCE.ensureSceneTexture(mc.displayWidth, mc.displayHeight);
-        INSTANCE.ensureCloudStarDepthTextures(mc.displayWidth, mc.displayHeight);
-        INSTANCE.copySceneTexture(mc.displayWidth, mc.displayHeight);
-        INSTANCE.copyDepthTexture(INSTANCE.cloudBeforeDepthTexture, mc.displayWidth, mc.displayHeight);
-        float[] background = SunriseSkyTintHelper.resolveSkyTintedColor(mc.theWorld, mc, partialTicks);
-        GL20.glUniform3f(GL20.glGetUniformLocation(program, "u_SkyBackground"), background[0], background[1], background[2]);
-        GL20.glUniform2f(GL20.glGetUniformLocation(program, "u_SceneSize"), mc.displayWidth, mc.displayHeight);
-        GL20.glUniform1i(GL20.glGetUniformLocation(program, "u_CloudScene"), 4);
-        GL20.glUniform1i(GL20.glGetUniformLocation(program, "u_CloudDepth"), 5);
+        // All Angelica layers share the background from before the first cloud draw.
+        // Recapturing per layer both copies the full screen and feeds earlier clouds back into the effect.
+        if (!INSTANCE.cloudStarBackgroundBound) {
+            INSTANCE.ensureSceneTexture(mc.displayWidth, mc.displayHeight);
+            INSTANCE.ensureCloudStarDepthTextures(mc.displayWidth, mc.displayHeight);
+            INSTANCE.copySceneTexture(mc.displayWidth, mc.displayHeight);
+            INSTANCE.copyDepthTexture(INSTANCE.cloudBeforeDepthTexture, mc.displayWidth, mc.displayHeight);
+        }
+        if (!INSTANCE.cloudStarBackgroundBound) {
+            INSTANCE.cloudStarSkyBackground = SunriseSkyTintHelper.resolveSkyTintedColor(mc.theWorld, mc, partialTicks);
+        }
+        float[] background = INSTANCE.cloudStarSkyBackground;
+        GL20.glUniform3f(uniforms.skyBackground, background[0], background[1], background[2]);
+        if (uniforms.width != mc.displayWidth || uniforms.height != mc.displayHeight) {
+            GL20.glUniform2f(uniforms.sceneSize, mc.displayWidth, mc.displayHeight);
+            uniforms.width = mc.displayWidth;
+            uniforms.height = mc.displayHeight;
+        }
+        if (!uniforms.samplersUploaded) {
+            GL20.glUniform1i(uniforms.cloudScene, 4);
+            GL20.glUniform1i(uniforms.cloudDepth, 5);
+            GL20.glUniform1i(uniforms.vanillaTexture, 0);
+            uniforms.samplersUploaded = true;
+        }
+        if (INSTANCE.cloudStarBackgroundBound) {
+            return;
+        }
         int activeTexture = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
         INSTANCE.previousCloudSceneTexture = getTextureBinding(CLOUD_SCENE_TEXTURE_UNIT);
         INSTANCE.previousCloudDepthTexture = getTextureBinding(CLOUD_DEPTH_TEXTURE_UNIT);
@@ -1166,6 +1973,12 @@ public final class PostProcessRenderer {
     }
 
     public static void finishCloudStarBrightness() {
+        if (INSTANCE.diffuseCloudBound) {
+            int active = GlTextureStateCompat.activeTexture();
+            restoreTextureBinding(GL13.GL_TEXTURE0 + 6, INSTANCE.previousDiffuseCloudTexture);
+            GlTextureStateCompat.activate(active);
+            INSTANCE.diffuseCloudBound = false;
+        }
         if (!INSTANCE.cloudStarBackgroundBound) {
             return;
         }
@@ -1179,7 +1992,8 @@ public final class PostProcessRenderer {
     }
 
     private void ensureCloudStarDepthTextures(int width, int height) {
-        if (cloudDepthWidth == width && cloudDepthHeight == height) return;
+        boolean stencil = persistentWorldRenderActive && worldDepthStencil;
+        if (cloudDepthWidth == width && cloudDepthHeight == height && cloudDepthStencil == stencil) return;
         int previousTexture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
         try {
             if (cloudBeforeDepthTexture > 0) GL11.glDeleteTextures(cloudBeforeDepthTexture);
@@ -1188,6 +2002,7 @@ public final class PostProcessRenderer {
             cloudAfterDepthTexture = createCloudDepthTexture(width, height);
             cloudDepthWidth = width;
             cloudDepthHeight = height;
+            cloudDepthStencil = stencil;
         } finally {
             GlTextureStateCompat.restore(previousTexture);
         }
@@ -1200,8 +2015,17 @@ public final class PostProcessRenderer {
         GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_NEAREST);
         GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S, GL12.GL_CLAMP_TO_EDGE);
         GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, GL12.GL_CLAMP_TO_EDGE);
-        GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, 33190, width, height, 0, GL11.GL_DEPTH_COMPONENT, GL11.GL_UNSIGNED_INT, (ByteBuffer) null);
+        allocateDepthTexture(width, height, persistentWorldRenderActive && worldDepthStencil);
         return texture;
+    }
+
+    /** Depth snapshots must match the source image format for SDL GPU's Vulkan image copies. */
+    private static void allocateDepthTexture(int width, int height, boolean stencil) {
+        GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0,
+                stencil ? 35056 /* DEPTH24_STENCIL8 */ : 33190 /* DEPTH_COMPONENT24 */,
+                width, height, 0,
+                stencil ? 34041 /* DEPTH_STENCIL */ : GL11.GL_DEPTH_COMPONENT,
+                stencil ? 34042 /* UNSIGNED_INT_24_8 */ : GL11.GL_UNSIGNED_INT, (ByteBuffer) null);
     }
 
     private static boolean isDisplayListRecording() {
@@ -1220,20 +2044,125 @@ public final class PostProcessRenderer {
     }
 
     private void renderBloomPass(float partialTicks, boolean celestialOnly) {
+        renderBloomPass(partialTicks, celestialOnly, false);
+    }
+
+    private void renderBloomPass(float partialTicks, boolean celestialOnly, boolean leaveBoundForComposite) {
         int program = getBloomProgram();
         if (program > 0) {
-            int previousFramebuffer = GL11.glGetInteger(GL_FRAMEBUFFER_BINDING);
-            int previousReadBuffer = GL11.glGetInteger(GL11.GL_READ_BUFFER);
-            int previousDrawBuffer = GL11.glGetInteger(GL11.GL_DRAW_BUFFER);
+            // Persistent callers know the owned source target and immediately bind their composite target.
+            int previousFramebuffer = leaveBoundForComposite ? worldFramebuffer : GlTextureStateCompat.drawFramebuffer();
+            int previousReadFramebuffer = leaveBoundForComposite ? worldFramebuffer : GlTextureStateCompat.readFramebuffer();
             OpenGlHelper.func_153171_g(OpenGlHelper.field_153198_e, bloomFramebuffer);
-            GL11.glReadBuffer(GL_COLOR_ATTACHMENT0);
-            GL11.glDrawBuffer(GL_COLOR_ATTACHMENT0);
+            boolean rendered = false;
             try {
                 renderFullscreen(program, bloomTextureWidth, bloomTextureHeight, partialTicks, false, true, celestialOnly, false, true);
+                rendered = true;
             } finally {
-                OpenGlHelper.func_153171_g(OpenGlHelper.field_153198_e, previousFramebuffer);
-                GL11.glReadBuffer(previousReadBuffer);
-                GL11.glDrawBuffer(previousDrawBuffer);
+                if (!leaveBoundForComposite || !rendered) {
+                    GlTextureStateCompat.restoreFramebuffers(previousFramebuffer, previousReadFramebuffer);
+                }
+            }
+        }
+    }
+
+    private void renderCachedBloom(float partialTicks, boolean celestialOnly, boolean preblur, boolean leaveBoundForComposite) {
+        if (celestialOnly && fusionResourcesUsed && PostProcessPassFusion.ready) {
+            PostProcessPassFusion.reused++;
+            return;
+        }
+        if (!preblur) {
+            float filterScale = (celestialOnly ? ModConfig.postProcessCelestialBloomFilterResolutionPercent
+                    : ModConfig.postProcessWorldBloomFilterResolutionPercent) * 0.01F;
+            // Only the persistent route owns the target sequence until composition; other callers keep the
+            // reference blur. Experimental fusion samples the unfiltered cache, so it keeps the reference route too.
+            if (filterScale >= 0.9999F || !leaveBoundForComposite || experimentalPerformanceMode != 0
+                    || getBloomProgram() <= 0) {
+                renderBloomPass(partialTicks, celestialOnly, leaveBoundForComposite);
+                return;
+            }
+            renderBloomPass(partialTicks, celestialOnly, true);
+            // Full-resolution extraction keeps its pixel-centre masks; only the blur runs at the reduced size.
+            int width = Math.max(1, Math.min(bloomTextureWidth, Math.round(worldTextureWidth * filterScale)));
+            int height = Math.max(1, Math.min(bloomTextureHeight, Math.round(worldTextureHeight * filterScale)));
+            WorldBloomFilterTarget filterTarget = celestialOnly ? celestialBloomFilterTarget : worldBloomFilterTarget;
+            filterTarget.ensure(width, height, bloomTextureFormat, bloomPixelType(bloomTextureFormat));
+            renderWorldBloomFilterPass(partialTicks, celestialOnly, filterTarget, width, height);
+            return;
+        }
+        Minecraft mc = Minecraft.getMinecraft();
+        float scale = getPreblurResolutionScale(celestialOnly);
+        int width = Math.max(1, Math.round(mc.displayWidth * scale));
+        int height = Math.max(1, Math.round(mc.displayHeight * scale));
+        // These two targets are sufficient for preblur. The ordinary bloom cache is allocated
+        // separately only if a later non-preblur pass (for example night stars) actually needs it.
+        WorldBloomFilterTarget extractionTarget = celestialOnly ? celestialBloomExtractionTarget : worldBloomExtractionTarget;
+        WorldBloomFilterTarget filterTarget = celestialOnly ? celestialBloomFilterTarget : worldBloomFilterTarget;
+        ensurePreblurTargets(width, height, extractionTarget, filterTarget);
+        int savedTexture = bloomTexture, savedFramebuffer = bloomFramebuffer;
+        int savedWidth = bloomTextureWidth, savedHeight = bloomTextureHeight;
+        int previousFramebuffer = leaveBoundForComposite ? worldFramebuffer : GlTextureStateCompat.drawFramebuffer();
+        int previousReadFramebuffer = leaveBoundForComposite ? worldFramebuffer : GlTextureStateCompat.readFramebuffer();
+        passState.beginDraw();
+        boolean triangleBatch = false;
+        boolean completed = false;
+        try {
+            if (useFullscreenTriangle()) {
+                AngelicaFullscreenTriangle.beginBatch();
+                triangleBatch = true;
+            }
+            bloomTexture = extractionTarget.texture;
+            bloomFramebuffer = extractionTarget.framebuffer;
+            bloomTextureWidth = width;
+            bloomTextureHeight = height;
+            int program = getBloomProgram();
+            if (program > 0) {
+                OpenGlHelper.func_153171_g(OpenGlHelper.field_153198_e, bloomFramebuffer);
+                renderFullscreen(program, width, height, partialTicks, false, true, celestialOnly, false, true);
+            }
+            renderWorldBloomFilterPass(partialTicks, celestialOnly, filterTarget, bloomTextureWidth, bloomTextureHeight);
+            completed = true;
+        } finally {
+            bloomTexture = savedTexture;
+            bloomFramebuffer = savedFramebuffer;
+            bloomTextureWidth = savedWidth;
+            bloomTextureHeight = savedHeight;
+            // Restore the caller target before popping its color-buffer attributes.
+            // No renderer runs between these two draws, so the intermediate restore is unnecessary.
+            try {
+                if (!leaveBoundForComposite || !completed) {
+                    GlTextureStateCompat.restoreFramebuffers(previousFramebuffer, previousReadFramebuffer);
+                }
+            } finally {
+                try { if (triangleBatch) AngelicaFullscreenTriangle.endBatch(); } finally { passState.endDraw(); }
+            }
+        }
+    }
+
+    /** Called only inside renderCachedBloom's framebuffer/attribute ownership scope. */
+    private void renderWorldBloomFilterPass(float partialTicks, boolean celestialOnly, WorldBloomFilterTarget filterTarget,
+                                            int width, int height) {
+        worldBloomFilterPassActive = true;
+        try {
+            OpenGlHelper.func_153171_g(OpenGlHelper.field_153198_e, filterTarget.framebuffer);
+            renderFullscreen(getBloomProgram(), width, height, partialTicks,
+                    false, true, celestialOnly, true, false);
+            worldBloomPrefilteredReady = true;
+        } finally {
+            worldBloomFilterPassActive = false;
+        }
+    }
+
+    private void ensurePreblurTargets(int width, int height, WorldBloomFilterTarget extractionTarget, WorldBloomFilterTarget filterTarget) {
+        // World/celestial and ordinary/preblur caches use the same format policy.
+        for (;;) {
+            int format = selectBloomFormat();
+            try {
+                extractionTarget.ensure(width, height, format, bloomPixelType(format));
+                filterTarget.ensure(width, height, format, bloomPixelType(format));
+                return;
+            } catch (WorldBloomFilterTarget.IncompleteFramebufferException unsupportedFormat) {
+                if (!rejectBloomFormat(format)) throw unsupportedFormat;
             }
         }
     }
@@ -1246,180 +2175,247 @@ public final class PostProcessRenderer {
     }
 
     private void renderFullscreen(int program, int width, int height, float partialTicks, boolean applyColorGrade, boolean applyBloom, boolean celestialOnly, boolean useBloomTexture, boolean bloomPass) {
+        boolean masksEnabled = ModConfig.enablePostProcessMasks && !compactPassActive;
+        Minecraft mc = Minecraft.getMinecraft();
+        // Only extraction or uncached filtering consumes mist. Resolve it once for the shader
+        // variant and its upload; a zero-density variant needs no projection reconstruction.
+        float mistDensity = masksEnabled && applyBloom && !celestialOnly && !useBloomTexture
+                && mc.theWorld != null && mc.renderViewEntity != null
+                ? MistRenderer.density(mc.theWorld, mc.renderViewEntity, partialTicks) : 0.0F;
         PostProcessDimensionSettings settings = currentSettings();
-        readProjectionParameters();
-        int previousProgram = GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM);
-        int previousActiveTexture = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
-        int previousDefaultTexture = getTextureBinding(OpenGlHelper.defaultTexUnit);
-        int previousBloomTexture = getTextureBinding(BLOOM_TEXTURE_UNIT);
-        int previousDepthTexture = getTextureBinding(DEPTH_TEXTURE_UNIT);
-        int previousCelestialSkyTexture = getTextureBinding(CELESTIAL_SKY_TEXTURE_UNIT);
-        int previousCloudBeforeDepth = getTextureBinding(CLOUD_SCENE_TEXTURE_UNIT);
-        int previousCloudAfterDepth = getTextureBinding(CLOUD_DEPTH_TEXTURE_UNIT);
-        int previousEntityBefore1 = getTextureBinding(GL13.GL_TEXTURE0 + 6);
-        int previousEntityAfter1 = getTextureBinding(GL13.GL_TEXTURE0 + 7);
-        int previousMatrixMode = GL11.glGetInteger(GL11.GL_MATRIX_MODE);
-
-        GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_COLOR_BUFFER_BIT | GL11.GL_DEPTH_BUFFER_BIT | GL11.GL_TEXTURE_BIT | GL11.GL_CURRENT_BIT | GL11.GL_VIEWPORT_BIT);
-        GL11.glDisable(GL11.GL_DEPTH_TEST);
-        GL11.glDepthMask(false);
-        GL11.glDisable(GL11.GL_ALPHA_TEST);
-        GL11.glDisable(GL11.GL_LIGHTING);
-        GL11.glDisable(GL11.GL_FOG);
-        GL11.glDisable(GL11.GL_BLEND);
-        GL11.glViewport(0, 0, width, height);
-
-        GL11.glMatrixMode(GL11.GL_PROJECTION);
-        GL11.glPushMatrix();
-        GL11.glLoadIdentity();
-        GL11.glOrtho(0.0D, 1.0D, 0.0D, 1.0D, -1.0D, 1.0D);
-        GL11.glMatrixMode(GL11.GL_MODELVIEW);
-        GL11.glPushMatrix();
-        GL11.glLoadIdentity();
-
-        boolean depthTextureBound = applyBloom && (!celestialOnly || deferredCelestialBloomPassActive);
-        boolean entityMaskActive = applyBloom && !celestialOnly && ModConfig.disableEntityBloom
+        int sourceWidth = activeRenderSceneTexture > 0
+                ? PostProcessPresentation.borrowedScene() ? PostProcessPresentation.width() : worldTextureWidth : textureWidth;
+        int sourceHeight = activeRenderSceneTexture > 0
+                ? PostProcessPresentation.borrowedScene() ? PostProcessPresentation.height() : worldTextureHeight : textureHeight;
+        boolean celestialFogMaskActive = deferredCelestialBloomPassActive
+                && isCelestialAtmosphereMaskActive(Minecraft.getMinecraft(), partialTicks);
+        boolean cloudStarsVisible = masksEnabled && deferredCelestialBloomPassActive && cloudStarDepthValid
+                && ModConfig.starsKeepBrightnessThroughClouds;
+        boolean pixelCenterBloomPass = bloomPass && ModConfig.postProcessBloomPixelCenterFastPath
+                && width == sourceWidth && height == sourceHeight;
+        boolean entityMaskActive = experimentalPerformanceMode != 2
+                && masksEnabled && applyBloom && !celestialOnly && ModConfig.disableEntityBloom
                 && (entityDepthValid[0] || entityDepthValid[1]);
+        // The experimental full-quality grade reads an owned RGB8 scene, so its input
+        // has the same [0,1] bound as the compact grader's explicitly clamped input.
+        boolean fastGamma = applyColorGrade && settings.fastGammaEligible
+                && (compactPassActive && applyBloom && ModConfig.enablePostProcessFastGamma
+                    || experimentalPerformanceMode == 2 && persistentWorldRenderActive
+                        && activeRenderSceneTexture > 0 && !applyBloom);
+        boolean optimizedTransfers = compactPassActive && applyColorGrade && applyBloom && !celestialOnly
+                && worldBloomPrefilteredReady && settings.uploadBloomStrength > 0.0F
+                && ModConfig.enablePostProcessOptimizedTransfers;
+        int key = (fusionPassActive ? PostProcessShaderSource.FUSION : 0)
+                | (applyColorGrade ? PostProcessShaderSource.GRADE : 0)
+                | (applyColorGrade && ModConfig.enablePostProcessLinearGrading && settings.linearGradeEligible
+                        ? PostProcessShaderSource.LINEAR_GRADE : 0)
+                | (applyBloom ? PostProcessShaderSource.BLOOM : 0)
+                | (celestialOnly ? PostProcessShaderSource.CELESTIAL : 0)
+                | (useBloomTexture ? PostProcessShaderSource.CACHED : 0)
+                | (ModConfig.enablePostProcessPrunedShaderResources ? PostProcessShaderSource.PRUNED_RESOURCES : 0)
+                | (ModConfig.enablePostProcessPrunedShaderResources && bloomPass && !celestialOnly && mistDensity == 0.0F
+                        ? PostProcessShaderSource.NO_MIST : 0)
+                | (bloomPass ? PostProcessShaderSource.EXTRACT : 0)
+                | (entityMaskRendering ? PostProcessShaderSource.ENTITY_MASK : 0)
+                | (useFiveTapFilter() ? PostProcessShaderSource.FIVE_TAP : 0)
+                | (pixelCenterBloomPass ? PostProcessShaderSource.PIXEL_CENTER : 0)
+                | (additiveCompositionActive ? PostProcessShaderSource.ADDITIVE : 0)
+                | (emptyCelestialCompositionActive ? PostProcessShaderSource.EMPTY_CELESTIAL : 0)
+                | (persistentWorldRenderActive && celestialNeutralDiscardActive && !bloomPass
+                        ? PostProcessShaderSource.DISCARD_NEUTRAL : 0)
+                | (masksEnabled && deferredCelestialBloomPassActive ? PostProcessShaderSource.ATMOSPHERE : 0)
+                | (!masksEnabled ? PostProcessShaderSource.MASKS_DISABLED : 0)
+                | (compactPassActive && applyColorGrade && applyBloom ? PostProcessShaderSource.COMPACT_GRADE : 0)
+                | (fastGamma ? PostProcessShaderSource.FAST_GAMMA : 0)
+                | (optimizedTransfers ? PostProcessShaderSource.OPTIMIZED_TRANSFERS : 0)
+                | (optimizedTransfers && fastGamma && settings.fastGammaPolynomialEligible
+                        ? PostProcessShaderSource.CUBIC_GAMMA : 0)
+                | (worldBloomFilterPassActive ? PostProcessShaderSource.FILTER_ONLY : 0)
+                | (!bloomPass && !worldBloomFilterPassActive && worldBloomPrefilteredReady && applyBloom
+                        ? PostProcessShaderSource.PREFILTERED : 0)
+                | (celestialFogMaskActive ? PostProcessShaderSource.FOG_MASK : 0)
+                | (cloudStarsVisible ? PostProcessShaderSource.CLOUD_STARS : 0)
+                | (entityMaskActive && entityDepthValid[0] ? PostProcessShaderSource.ENTITY_0 : 0)
+                | (entityMaskActive && entityDepthValid[1] ? PostProcessShaderSource.ENTITY_1 : 0)
+                | (entityMaskActive && entityDepthCompact ? PostProcessShaderSource.COMPACT_DEPTH : 0)
+                | (useFullscreenTriangle() ? PostProcessShaderSource.TRIANGLE : 0);
+        if (diffuseFogPass) key = PostProcessShaderSource.FOG_REPAIR
+                | (useFullscreenTriangle() ? PostProcessShaderSource.TRIANGLE : 0);
+        else if (diffuseSkyValid && bloomPass && (celestialOnly ? celestialFogMaskActive : masksEnabled))
+            key |= PostProcessShaderSource.DIFFUSE_SKY;
+        PostProcessProgram uniforms = getPassProgram(key);
+        program = uniforms.id;
+        int textureUnits = uniforms.textureUnits;
+        if (uniforms.uniformProjectionValid >= 0) readProjectionParameters();
+        passState.begin();
+        boolean drawEntered = false;
+        boolean depthTextureBound = uniforms.uniformDepth >= 0;
         try {
-            GlTextureStateCompat.activate(OpenGlHelper.defaultTexUnit);
-            GL11.glEnable(GL11.GL_TEXTURE_2D);
-            GlTextureStateCompat.bind(activeRenderSceneTexture > 0 ? activeRenderSceneTexture : sceneTexture);
-            if (useBloomTexture) {
+            passState.capture(textureUnits);
+            // Extraction/filtering share one attribute scope; standalone draws own their own.
+            passState.beginDraw();
+            drawEntered = true;
+            if (additiveCompositionActive) {
+                // The depthless colour FBO permits the sky receiver to sample world depth without
+                // feedback. Only bloom is sampled; the active colour attachment is never a source.
+                GL11.glEnable(GL11.GL_BLEND);
+                org.lwjgl.opengl.GL20.glBlendEquationSeparate(org.lwjgl.opengl.GL14.GL_FUNC_ADD,
+                        org.lwjgl.opengl.GL14.GL_FUNC_ADD);
+                org.lwjgl.opengl.GL14.glBlendFuncSeparate(GL11.GL_ONE, GL11.GL_ONE, GL11.GL_ONE, GL11.GL_ZERO);
+            }
+            if (diffuseFogPass) {
+                GL11.glDisable(GL11.GL_SCISSOR_TEST);
+                GL11.glColorMask(true, true, true, true);
+            }
+            if (entityMaskRendering) {
+                // Entity renderers may leave clipping or channel masks set; every mask pixel must be replaced.
+                // ENABLE_BIT and COLOR_BUFFER_BIT above restore both states after the draw.
+                GL11.glDisable(GL11.GL_SCISSOR_TEST);
+                GL11.glColorMask(true, true, true, true);
+            }
+            GL11.glViewport(0, 0, width, height);
+
+            if (uniforms.uniformScene >= 0) {
+                GlTextureStateCompat.activate(OpenGlHelper.defaultTexUnit);
+                GlTextureStateCompat.bind(activeRenderSceneTexture > 0 ? activeRenderSceneTexture : sceneTexture);
+            }
+            if (uniforms.uniformBloomTexture >= 0) {
                 GlTextureStateCompat.activate(BLOOM_TEXTURE_UNIT);
-                GL11.glEnable(GL11.GL_TEXTURE_2D);
-                GlTextureStateCompat.bind(bloomTexture);
+                GlTextureStateCompat.bind(worldBloomPrefilteredReady && !worldBloomFilterPassActive
+                        ? (celestialOnly ? celestialBloomFilterTarget.texture : worldBloomFilterTarget.texture)
+                        : (celestialOnly && fusionResourcesUsed && PostProcessPassFusion.ready
+                            ? PostProcessPassFusion.emission.texture : bloomTexture));
             }
             if (depthTextureBound) {
                 GlTextureStateCompat.activate(DEPTH_TEXTURE_UNIT);
-                GL11.glEnable(GL11.GL_TEXTURE_2D);
                 GlTextureStateCompat.bind(activeRenderDepthTexture > 0 ? activeRenderDepthTexture : depthTexture);
             }
-            if (deferredCelestialBloomPassActive) {
-                GlTextureStateCompat.activate(CELESTIAL_SKY_TEXTURE_UNIT);
-                GL11.glEnable(GL11.GL_TEXTURE_2D);
-                GlTextureStateCompat.bind(celestialSkyTexture);
-                if (cloudStarDepthValid && ModConfig.starsKeepBrightnessThroughClouds) {
+            if (deferredCelestialBloomPassActive || diffuseFogPass) {
+                if (uniforms.uniformCelestialSky >= 0) {
+                    GlTextureStateCompat.activate(CELESTIAL_SKY_TEXTURE_UNIT);
+                    GlTextureStateCompat.bind(diffuseFogPass ? diffuseSky.texture : celestialSkyTexture);
+                }
+                if (cloudStarsVisible && (textureUnits & 48) != 0) {
                     GlTextureStateCompat.activate(CLOUD_SCENE_TEXTURE_UNIT);
                     GlTextureStateCompat.bind(cloudBeforeDepthTexture);
                     GlTextureStateCompat.activate(CLOUD_DEPTH_TEXTURE_UNIT);
                     GlTextureStateCompat.bind(cloudAfterDepthTexture);
                 }
             }
-            if (entityMaskActive) {
+            if (uniforms.uniformDiffuseSky >= 0) {
+                GlTextureStateCompat.activate(GL13.GL_TEXTURE0 + 6);
+                GlTextureStateCompat.bind(diffuseSky.texture);
+            }
+            if (entityMaskActive || entityMaskRendering) {
                 for (int i = 0; i < entityDepthTextures.length; i++) {
+                    if ((textureUnits & (1 << (4 + i))) == 0) continue;
                     GlTextureStateCompat.activate(GL13.GL_TEXTURE0 + 4 + i);
-                    GlTextureStateCompat.bind(entityDepthTextures[i]);
+                    // Do not bind the mask output as a sampler while writing it.
+                    GlTextureStateCompat.bind(entityMaskRendering
+                            ? (i == 0 ? entityDepthTextures[0] : 0)
+                            : (entityDepthCompact && i == 2 ? 0 : entityDepthTextures[i]));
                 }
             }
-            if (useBloomTexture || depthTextureBound) {
-                GlTextureStateCompat.activate(OpenGlHelper.defaultTexUnit);
-            }
-
             GL20.glUseProgram(program);
-            if (!samplerUniformsUploaded) {
-                GL20.glUniform1i(uniformScene, 0);
-                GL20.glUniform1i(uniformCelestialSky, CELESTIAL_SKY_TEXTURE_UNIT_INDEX);
-                GL20.glUniform1i(uniformCloudBeforeDepth, 4);
-                GL20.glUniform1i(uniformCloudAfterDepth, 5);
-                GL20.glUniform1i(uniformBloomTexture, BLOOM_TEXTURE_UNIT_INDEX);
-                GL20.glUniform1i(uniformDepth, DEPTH_TEXTURE_UNIT_INDEX);
-                GL20.glUniform1i(uniformEntityBefore0, 4);
-                GL20.glUniform1i(uniformEntityAfter0, 5);
-                GL20.glUniform1i(uniformEntityBefore1, 6);
-                GL20.glUniform1i(uniformEntityAfter1, 7);
-                samplerUniformsUploaded = true;
+            if (!uniforms.samplerUniformsUploaded) {
+                setUniform1i(uniforms.uniformScene, 0);
+                setUniform1i(uniforms.uniformDiffuseSky, 6);
+                setUniform1i(uniforms.uniformCelestialSky, CELESTIAL_SKY_TEXTURE_UNIT_INDEX);
+                setUniform1i(uniforms.uniformCloudBeforeDepth, 4);
+                setUniform1i(uniforms.uniformCloudAfterDepth, 5);
+                setUniform1i(uniforms.uniformBloomTexture, BLOOM_TEXTURE_UNIT_INDEX);
+                setUniform1i(uniforms.uniformDepth, DEPTH_TEXTURE_UNIT_INDEX);
+                setUniform1i(uniforms.uniformEntityBefore0, 4);
+                setUniform1i(uniforms.uniformEntityAfter0, 5);
+                setUniform1i(uniforms.uniformEntityBefore1, 6);
+                setUniform1i(uniforms.uniformEntityAfter1, 7);
+                uniforms.samplerUniformsUploaded = true;
             }
-            if (cachedUniformWidth != width || cachedUniformHeight != height) {
-                GL20.glUniform2f(uniformTexelSize, 1.0F / (float) width, 1.0F / (float) height);
-                cachedUniformWidth = width;
-                cachedUniformHeight = height;
+            int radiusWidth = worldBloomFilterPassActive ? sourceWidth : width;
+            int radiusHeight = worldBloomFilterPassActive ? sourceHeight : height;
+            if (uniforms.cachedUniformWidth != radiusWidth || uniforms.cachedUniformHeight != radiusHeight) {
+                setUniform2f(uniforms.uniformTexelSize, 1.0F / radiusWidth, 1.0F / radiusHeight);
+                uniforms.cachedUniformWidth = radiusWidth;
+                uniforms.cachedUniformHeight = radiusHeight;
             }
-            int sourceWidth = activeRenderSceneTexture > 0 ? worldTextureWidth : textureWidth;
-            int sourceHeight = activeRenderSceneTexture > 0 ? worldTextureHeight : textureHeight;
-            GL20.glUniform2f(uniformSceneTexelSize, 1.0F / sourceWidth, 1.0F / sourceHeight);
-            cachedGamma = uploadUniformIfChanged(uniformGamma, clamp01(settings.gamma), cachedGamma);
-            cachedBrightness = uploadUniformIfChanged(uniformBrightness, clamp(settings.brightness, -1.0F, 1.0F), cachedBrightness);
-            cachedContrast = uploadUniformIfChanged(uniformContrast, clamp(settings.contrast, -1.0F, 1.0F), cachedContrast);
-            cachedExposure = uploadUniformIfChanged(uniformExposure, clamp(settings.exposure, -1.0F, 1.0F), cachedExposure);
-            cachedSaturation = uploadUniformIfChanged(uniformSaturation, clamp(settings.saturationPercent / 100.0F, -1.0F, 1.0F), cachedSaturation);
-            cachedVibrancy = uploadUniformIfChanged(uniformVibrancy, clamp(settings.vibrancyPercent / 100.0F, -1.0F, 1.0F), cachedVibrancy);
-            cachedLuminosity = uploadUniformIfChanged(uniformLuminosity, clamp(settings.luminosityPercent / 100.0F, -1.0F, 1.0F), cachedLuminosity);
-            cachedRedMultiplier = uploadUniformIfChanged(uniformRedMultiplier, clamp(settings.redMultiplier, 0.0F, 3.0F), cachedRedMultiplier);
-            cachedGreenMultiplier = uploadUniformIfChanged(uniformGreenMultiplier, clamp(settings.greenMultiplier, 0.0F, 3.0F), cachedGreenMultiplier);
-            cachedBlueMultiplier = uploadUniformIfChanged(uniformBlueMultiplier, clamp(settings.blueMultiplier, 0.0F, 3.0F), cachedBlueMultiplier);
-            cachedColorGradeShadowProtection = uploadUniformIfChanged(uniformColorGradeShadowProtection, clamp01(settings.shadowProtectionPercent / 100.0F), cachedColorGradeShadowProtection);
-            cachedBloomStrength = uploadUniformIfChanged(uniformBloomStrength, clamp01(settings.bloomStrengthPercent / 100.0F), cachedBloomStrength);
-            cachedBloomThreshold = uploadUniformIfChanged(uniformBloomThreshold, clamp01(settings.bloomThreshold), cachedBloomThreshold);
-            cachedBloomRadius = uploadUniformIfChanged(uniformBloomRadius, Math.max(0.25F, settings.bloomRadiusPixels), cachedBloomRadius);
-            cachedCelestialBloomStrength = uploadUniformIfChanged(uniformCelestialBloomStrength, Math.max(0.0F, settings.celestialBloomStrengthPercent / 100.0F), cachedCelestialBloomStrength);
-            cachedCelestialBloomThreshold = uploadUniformIfChanged(uniformCelestialBloomThreshold, clamp01(settings.celestialBloomThreshold / 100.0F), cachedCelestialBloomThreshold);
-            cachedCelestialBloomRadius = uploadUniformIfChanged(uniformCelestialBloomRadius, Math.max(0.25F, settings.celestialBloomRadiusPixels), cachedCelestialBloomRadius);
-            Minecraft mc = Minecraft.getMinecraft();
-            float starBrightness = resolveSkyStarBrightness(mc, partialTicks);
-            if (deferredCelestialBloomPassActive) {
+            if (uniforms.cachedSourceWidth != sourceWidth || uniforms.cachedSourceHeight != sourceHeight) {
+                setUniform2f(uniforms.uniformSceneTexelSize, 1.0F / sourceWidth, 1.0F / sourceHeight);
+                uniforms.cachedSourceWidth = sourceWidth;
+                uniforms.cachedSourceHeight = sourceHeight;
+            }
+            uniforms.uploadSettings(settings);
+            float starBrightness = uniforms.uniformSkyStarBrightness >= 0 ? resolveSkyStarBrightness(mc, partialTicks) : 0.0F;
+            if (uniforms.uniformCelestialBackground >= 0 && mc != null && mc.theWorld != null) {
                 float[] skyBackground = SunriseSkyTintHelper.resolveSkyTintedColor(mc.theWorld, mc, partialTicks);
-                GL20.glUniform3f(uniformCelestialBackground, skyBackground[0], skyBackground[1], skyBackground[2]);
+                uniforms.uploadCelestialBackground(skyBackground[0], skyBackground[1], skyBackground[2]);
             }
-            cachedSkyStarBrightness = uploadUniformIfChanged(uniformSkyStarBrightness, clamp01(starBrightness), cachedSkyStarBrightness);
-            cachedSkyStarOnlyGate = uploadUniformIfChanged(uniformSkyStarOnlyGate, mc != null && mc.theWorld != null ? computeStarOnlyGate(mc, partialTicks) : 0.0F, cachedSkyStarOnlyGate);
-            GL20.glUniform1f(uniformCelestialAtmosphereOnly, deferredCelestialBloomPassActive ? 1.0F : 0.0F);
-            GL20.glUniform1f(uniformCloudStarsVisible,
+            uniforms.cachedSkyStarBrightness = uploadUniformIfChanged(uniforms.uniformSkyStarBrightness, clamp01(starBrightness), uniforms.cachedSkyStarBrightness);
+            if (uniforms.uniformSkyStarOnlyGate >= 0) uniforms.cachedSkyStarOnlyGate = uploadUniformIfChanged(uniforms.uniformSkyStarOnlyGate, mc != null && mc.theWorld != null ? computeStarOnlyGate(mc, partialTicks) : 0.0F, uniforms.cachedSkyStarOnlyGate);
+            setUniform1f(uniforms.uniformCelestialAtmosphereOnly, deferredCelestialBloomPassActive ? 1.0F : 0.0F);
+            setUniform1f(uniforms.uniformCloudStarsVisible,
                     deferredCelestialBloomPassActive && cloudStarDepthValid && ModConfig.starsKeepBrightnessThroughClouds ? 1.0F : 0.0F);
-            GL20.glUniform1f(uniformCelestialFogMask,
-                    deferredCelestialBloomPassActive && isCelestialAtmosphereMaskActive(mc, partialTicks) ? 1.0F : 0.0F);
-            GL20.glUniform1f(uniformNearPlane, projectionNear);
-            GL20.glUniform1f(uniformFarPlane, projectionFar);
-            GL20.glUniform1f(uniformProjectionScaleX, projectionScaleX);
-            GL20.glUniform1f(uniformProjectionScaleY, projectionScaleY);
-            GL20.glUniform1f(uniformProjectionOffsetX, projectionOffsetX);
-            GL20.glUniform1f(uniformProjectionOffsetY, projectionOffsetY);
-            GL20.glUniform1f(uniformProjectionValid, projectionValid ? 1.0F : 0.0F);
-            GL20.glUniform1f(uniformFogStart, fogStart);
-            GL20.glUniform1f(uniformFogEnd, fogEnd);
-            GL20.glUniform1f(uniformFogValid, fogValid ? 1.0F : 0.0F);
-            float mistDensity = applyBloom && !celestialOnly && mc.theWorld != null
-                    && mc.renderViewEntity != null
-                    ? MistRenderer.density(mc.theWorld, mc.renderViewEntity, partialTicks) : 0.0F;
+            setUniform1f(uniforms.uniformCelestialFogMask,
+                    celestialFogMaskActive ? 1.0F : 0.0F);
+            // Read current projection/fog at the consumer, but upload unchanged values only once per program.
+            uniforms.cachedNearPlane = uploadUniformIfChanged(uniforms.uniformNearPlane, projectionNear, uniforms.cachedNearPlane);
+            uniforms.cachedFarPlane = uploadUniformIfChanged(uniforms.uniformFarPlane, projectionFar, uniforms.cachedFarPlane);
+            uniforms.cachedProjectionScaleX = uploadUniformIfChanged(uniforms.uniformProjectionScaleX, projectionScaleX, uniforms.cachedProjectionScaleX);
+            uniforms.cachedProjectionScaleY = uploadUniformIfChanged(uniforms.uniformProjectionScaleY, projectionScaleY, uniforms.cachedProjectionScaleY);
+            uniforms.cachedProjectionOffsetX = uploadUniformIfChanged(uniforms.uniformProjectionOffsetX, projectionOffsetX, uniforms.cachedProjectionOffsetX);
+            uniforms.cachedProjectionOffsetY = uploadUniformIfChanged(uniforms.uniformProjectionOffsetY, projectionOffsetY, uniforms.cachedProjectionOffsetY);
+            uniforms.cachedProjectionValid = uploadUniformIfChanged(uniforms.uniformProjectionValid, projectionValid ? 1.0F : 0.0F, uniforms.cachedProjectionValid);
+            uniforms.cachedFogStart = uploadUniformIfChanged(uniforms.uniformFogStart, fogStart, uniforms.cachedFogStart);
+            uniforms.cachedFogEnd = uploadUniformIfChanged(uniforms.uniformFogEnd, fogEnd, uniforms.cachedFogEnd);
+            if (uniforms.uniformSourceFog >= 0) {
+                uniforms.uploadFogInputs(sourceFogRed, sourceFogGreen, sourceFogBlue,
+                        diffuseFogDesaturation, diffuseFogDarkness);
+            }
+            uniforms.cachedFogValid = uploadUniformIfChanged(uniforms.uniformFogValid, fogValid ? 1.0F : 0.0F, uniforms.cachedFogValid);
             if (mistDensity > 0.0F) {
                 net.minecraft.util.Vec3 mistColor = MistRenderer.currentFogColor();
-                GL20.glUniform4f(uniformMistFog, (float) mistColor.xCoord,
+                setUniform4f(uniforms.uniformMistFog, (float) mistColor.xCoord,
                         (float) mistColor.yCoord, (float) mistColor.zCoord, mistDensity);
             } else {
-                GL20.glUniform4f(uniformMistFog, 0.0F, 0.0F, 0.0F, 0.0F);
+                setUniform4f(uniforms.uniformMistFog, 0.0F, 0.0F, 0.0F, 0.0F);
             }
-            GL20.glUniform1f(uniformMistFogSquared,
-                    mistDensity > 0.0F && MistRenderer.currentFogIsExponentialSquared() ? 1.0F : 0.0F);
-            GL20.glUniform1f(uniformMistBloomHaloFix, ModConfig.postProcessMistBloomHaloFix ? 1.0F : 0.0F);
-            GL20.glUniform2f(uniformEntityMaskValid,
+            uniforms.cachedMistFogSquared = uploadUniformIfChanged(uniforms.uniformMistFogSquared,
+                    mistDensity > 0.0F && MistRenderer.currentFogIsExponentialSquared() ? 1.0F : 0.0F, uniforms.cachedMistFogSquared);
+            uniforms.cachedMistBloomHaloFix = uploadUniformIfChanged(uniforms.uniformMistBloomHaloFix,
+                    ModConfig.postProcessMistBloomHaloFix ? 1.0F : 0.0F, uniforms.cachedMistBloomHaloFix);
+            setUniform2f(uniforms.uniformEntityMaskValid,
                     entityMaskActive && entityDepthValid[0] ? 1.0F : 0.0F,
                     entityMaskActive && entityDepthValid[1] ? 1.0F : 0.0F);
-            cachedApplyColorGrade = uploadUniformIfChanged(uniformApplyColorGrade, applyColorGrade ? 1.0F : 0.0F, cachedApplyColorGrade);
-            cachedApplyBloom = uploadUniformIfChanged(uniformApplyBloom, applyBloom ? 1.0F : 0.0F, cachedApplyBloom);
-            cachedCelestialOnly = uploadUniformIfChanged(uniformCelestialOnly, celestialOnly ? 1.0F : 0.0F, cachedCelestialOnly);
-            cachedUseBloomTexture = uploadUniformIfChanged(uniformUseBloomTexture, useBloomTexture ? 1.0F : 0.0F, cachedUseBloomTexture);
-            cachedBloomPass = uploadUniformIfChanged(uniformBloomPass, bloomPass ? 1.0F : 0.0F, cachedBloomPass);
+            setUniform1f(uniforms.uniformEntityDepthCompact, entityDepthCompact ? 1.0F : 0.0F);
+            setUniform1f(uniforms.uniformEntityMaskRendering, entityMaskRendering ? 1.0F : 0.0F);
+            uniforms.cachedApplyColorGrade = uploadUniformIfChanged(uniforms.uniformApplyColorGrade, applyColorGrade ? 1.0F : 0.0F, uniforms.cachedApplyColorGrade);
+            uniforms.cachedApplyBloom = uploadUniformIfChanged(uniforms.uniformApplyBloom, applyBloom ? 1.0F : 0.0F, uniforms.cachedApplyBloom);
+            uniforms.cachedCelestialOnly = uploadUniformIfChanged(uniforms.uniformCelestialOnly, celestialOnly ? 1.0F : 0.0F, uniforms.cachedCelestialOnly);
+            uniforms.cachedUseBloomTexture = uploadUniformIfChanged(uniforms.uniformUseBloomTexture, useBloomTexture ? 1.0F : 0.0F, uniforms.cachedUseBloomTexture);
+            uniforms.cachedBloomPass = uploadUniformIfChanged(uniforms.uniformBloomPass, bloomPass ? 1.0F : 0.0F, uniforms.cachedBloomPass);
+            uniforms.cachedFiveTapBloom = uploadUniformIfChanged(uniforms.uniformFiveTapBloom,
+                    useFiveTapFilter() ? 1.0F : 0.0F, uniforms.cachedFiveTapBloom);
+            // Pixel centers align only at equal source/output sizes and the zero-origin viewport set above.
+            uniforms.cachedPixelCenterBloomPass = uploadUniformIfChanged(uniforms.uniformPixelCenterBloomPass,
+                    pixelCenterBloomPass ? 1.0F : 0.0F, uniforms.cachedPixelCenterBloomPass);
 
-            GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
-            if (!ModConfig.enableAngelicaFullscreenQuadVbo || !ANGELICA_LOADED || !renderFullscreenQuadVbo()) {
-                renderFullscreenQuadImmediate();
+            int timing = -1;
+            if (ModConfig.logPostProcessGpuTimings) {
+                gpuProfilerUsed = true;
+                int stage = diffuseFogPass ? 11 : entityMaskRendering ? 6 : bloomPass ? (celestialOnly ? 3 : 0)
+                        : worldBloomFilterPassActive ? (celestialOnly ? 9 : 1) : celestialOnly ? 4 : applyBloom ? 2 : 5;
+                timing = PostProcessGpuProfiler.begin(stage);
+            }
+            try {
+                if (uniforms.triangle) {
+                    AngelicaFullscreenTriangle.draw();
+                } else if (!ModConfig.enableAngelicaFullscreenQuadVbo || !ANGELICA_LOADED || !renderFullscreenQuadVbo()) {
+                    renderFullscreenQuadImmediate();
+                }
+            } finally {
+                if (gpuProfilerUsed && ModConfig.logPostProcessGpuTimings) PostProcessGpuProfiler.end(timing);
             }
         } finally {
-            GL20.glUseProgram(previousProgram);
-            GL11.glMatrixMode(GL11.GL_MODELVIEW);
-            GL11.glPopMatrix();
-            GL11.glMatrixMode(GL11.GL_PROJECTION);
-            GL11.glPopMatrix();
-            GL11.glMatrixMode(previousMatrixMode);
-            GL11.glPopAttrib();
-            restoreTextureBinding(OpenGlHelper.defaultTexUnit, previousDefaultTexture);
-            restoreTextureBinding(BLOOM_TEXTURE_UNIT, previousBloomTexture);
-            restoreTextureBinding(DEPTH_TEXTURE_UNIT, previousDepthTexture);
-            restoreTextureBinding(CELESTIAL_SKY_TEXTURE_UNIT, previousCelestialSkyTexture);
-            restoreTextureBinding(CLOUD_SCENE_TEXTURE_UNIT, previousCloudBeforeDepth);
-            restoreTextureBinding(CLOUD_DEPTH_TEXTURE_UNIT, previousCloudAfterDepth);
-            restoreTextureBinding(GL13.GL_TEXTURE0 + 6, previousEntityBefore1);
-            restoreTextureBinding(GL13.GL_TEXTURE0 + 7, previousEntityAfter1);
-            GlTextureStateCompat.activate(previousActiveTexture);
+            try { if (drawEntered) passState.endDraw(); } finally { passState.end(); }
         }
     }
 
@@ -1455,16 +2451,12 @@ public final class PostProcessRenderer {
     }
 
     private static int getTextureBinding(int textureUnit) {
-        int previousActiveTexture = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
-        GlTextureStateCompat.activate(textureUnit);
-        int texture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
-        GlTextureStateCompat.activate(previousActiveTexture);
-        return texture;
+        return GlTextureStateCompat.bindingForUnit(textureUnit);
     }
 
     private static void restoreTextureBinding(int textureUnit, int texture) {
         GlTextureStateCompat.activate(textureUnit);
-        GlTextureStateCompat.restore(texture);
+        GlTextureStateCompat.bind(texture);
     }
 
     private void renderFullscreenQuadImmediate() {
@@ -1611,6 +2603,7 @@ public final class PostProcessRenderer {
     }
 
     private float uploadUniformIfChanged(int location, float value, float cachedValue) {
+        if (location < 0) return cachedValue;
         if (Float.floatToIntBits(value) != Float.floatToIntBits(cachedValue)) {
             GL20.glUniform1f(location, value);
             return value;
@@ -1618,362 +2611,90 @@ public final class PostProcessRenderer {
         return cachedValue;
     }
 
-    private int getShaderProgram() {
-        if (shaderProgram > 0) {
-            return shaderProgram;
-        }
-
-        int vertex = compileShader(GL20.GL_VERTEX_SHADER,
-                "#version 120\n" +
-                        "varying vec2 vTexCoord;\n" +
-                        "void main() {\n" +
-                        "    vTexCoord = gl_MultiTexCoord0.xy;\n" +
-                        "    gl_Position = ftransform();\n" +
-                        "}\n");
-        String fragmentSource = "#version 120\n" +
-                        "uniform sampler2D uScene;\n" +
-                        "uniform sampler2D uCelestialSky;\n" +
-                        "uniform vec3 uCelestialBackground;\n" +
-                        "uniform sampler2D uCloudBeforeDepth;\n" +
-                        "uniform sampler2D uCloudAfterDepth;\n" +
-                        "uniform float uCloudStarsVisible;\n" +
-                        "uniform sampler2D uBloomTexture;\n" +
-                        "uniform sampler2D uDepth;\n" +
-                        "uniform float uNearPlane;\n" +
-                        "uniform float uFarPlane;\n" +
-                        "uniform float uProjectionScaleX;\n" +
-                        "uniform float uProjectionScaleY;\n" +
-                        "uniform float uProjectionOffsetX;\n" +
-                        "uniform float uProjectionOffsetY;\n" +
-                        "uniform float uProjectionValid;\n" +
-                        "uniform float uFogStart;\n" +
-                        "uniform float uFogEnd;\n" +
-                        "uniform float uFogValid;\n" +
-                        "uniform vec4 uMistFog;\n" +
-                        "uniform float uMistFogSquared;\n" +
-                        "uniform float uMistBloomHaloFix;\n" +
-                        "uniform sampler2D uEntityBefore0;\n" +
-                        "uniform sampler2D uEntityAfter0;\n" +
-                        "uniform sampler2D uEntityBefore1;\n" +
-                        "uniform sampler2D uEntityAfter1;\n" +
-                        "uniform vec2 uEntityMaskValid;\n" +
-                        "uniform vec2 uTexelSize;\n" +
-                        "uniform vec2 uSceneTexelSize;\n" +
-                        "uniform float uGamma;\n" +
-                        "uniform float uBrightness;\n" +
-                        "uniform float uContrast;\n" +
-                        "uniform float uExposure;\n" +
-                        "uniform float uSaturation;\n" +
-                        "uniform float uVibrancy;\n" +
-                        "uniform float uLuminosity;\n" +
-                        "uniform float uRedMultiplier;\n" +
-                        "uniform float uGreenMultiplier;\n" +
-                        "uniform float uBlueMultiplier;\n" +
-                        "uniform float uColorGradeShadowProtection;\n" +
-                        "uniform float uBloomStrength;\n" +
-                        "uniform float uBloomThreshold;\n" +
-                        "uniform float uBloomRadius;\n" +
-                        "uniform float uCelestialBloomStrength;\n" +
-                        "uniform float uCelestialBloomThreshold;\n" +
-                        "uniform float uCelestialBloomRadius;\n" +
-                        "uniform float uSkyStarBrightness;\n" +
-                        "uniform float uSkyStarOnlyGate;\n" +
-                        "uniform float uCelestialAtmosphereOnly;\n" +
-                        "uniform float uCelestialFogMask;\n" +
-                        "uniform float uApplyColorGrade;\n" +
-                        "uniform float uApplyBloom;\n" +
-                        "uniform float uCelestialOnly;\n" +
-                        "uniform float uUseBloomTexture;\n" +
-                        "uniform float uBloomPass;\n" +
-                        "varying vec2 vTexCoord;\n" +
-                        "float luma(vec3 color) {\n" +
-                        "    return dot(color, vec3(0.2126, 0.7152, 0.0722));\n" +
-                        "}\n" +
-                        "float linearViewZ(float depth) {\n" +
-                        "    float z = depth * 2.0 - 1.0;\n" +
-                        "    return (2.0 * uNearPlane * uFarPlane) / max(uFarPlane + uNearPlane - z * (uFarPlane - uNearPlane), 0.000001);\n" +
-                        "}\n" +
-                        "float radialDistance(float depth, vec2 uv) {\n" +
-                        "    vec2 ndc = uv * 2.0 - 1.0;\n" +
-                        "    float x = (ndc.x + uProjectionOffsetX) / max(uProjectionScaleX, 0.001);\n" +
-                        "    float y = (ndc.y + uProjectionOffsetY) / max(uProjectionScaleY, 0.001);\n" +
-                        "    float rayScale = sqrt(1.0 + x * x + y * y);\n" +
-                        "    return linearViewZ(depth) * rayScale;\n" +
-                        "}\n" +
-                        "float celestialDepthMask(float depth, vec2 uv) {\n" +
-                        "    if (uProjectionValid < 0.5) return step(0.999999, depth);\n" +
-                        "    return smoothstep(linearViewZ(0.9994), linearViewZ(0.99995), radialDistance(depth, uv));\n" +
-                        "}\n" +
-                        "float fogAmount(float depth, vec2 uv) {\n" +
-                        "    if (uFogValid < 0.5 || uProjectionValid < 0.5) return 0.0;\n" +
-                        "    float distance = radialDistance(depth, uv);\n" +
-                        "    float amount = clamp((distance - uFogStart) / max(uFogEnd - uFogStart, 0.001), 0.0, 1.0);\n" +
-                        "    return amount * amount * (3.0 - 2.0 * amount);\n" +
-                        "}\n" +
-                        "float fogAwareCelestialMask(float depth, vec2 uv) {\n" +
-                        "    float sceneMask = celestialDepthMask(depth, uv);\n" +
-                        "    float skyMask = celestialDepthMask(1.0, uv);\n" +
-                        "    return mix(sceneMask, skyMask, fogAmount(depth, uv));\n" +
-                        "}\n" +
-                        "vec3 graded(vec2 uv) {\n" +
-                        "    vec3 original = texture2D(uScene, clamp(uv, vec2(0.0), vec2(1.0))).rgb;\n" +
-                        "    if (uApplyColorGrade <= 0.5) {\n" +
-                        "        return original;\n" +
-                        "    }\n" +
-                        "    float grey = luma(original);\n" +
-                        "    float protect = clamp(uColorGradeShadowProtection, 0.0, 1.0);\n" +
-                        "    float gradeMask = smoothstep(protect * 0.35, max(protect, 0.001), grey);\n" +
-                        "    vec3 color = pow(max(original, vec3(0.0)), vec3(1.5 - clamp(uGamma, 0.0, 1.0)));\n" +
-                        "    color += vec3(uBrightness);\n" +
-                        "    color = 0.5 + (1.0 + uContrast) * (color - 0.5);\n" +
-                        "    color *= 1.0 + uExposure;\n" +
-                        "    if (abs(uSaturation) > 0.00001) {\n" +
-                        "        color = mix(vec3(luma(color)), color, 1.0 + uSaturation);\n" +
-                        "    }\n" +
-                        "    if (abs(uVibrancy) > 0.00001) {\n" +
-                        "        float chroma = max(max(color.r, color.g), color.b) - min(min(color.r, color.g), color.b);\n" +
-                        "        float vibrancyScale = max(0.0, 1.0 + uVibrancy * (1.0 - clamp(chroma, 0.0, 1.0)));\n" +
-                        "        color = mix(vec3(luma(color)), color, vibrancyScale);\n" +
-                        "    }\n" +
-                        "    if (abs(uLuminosity) > 0.00001) {\n" +
-                        "        color = uLuminosity > 0.0 ? mix(color, vec3(1.0), uLuminosity) : mix(color, vec3(0.0), -uLuminosity);\n" +
-                        "    }\n" +
-                        "    color *= vec3(uRedMultiplier, uGreenMultiplier, uBlueMultiplier);\n" +
-                        "    return mix(original, color, gradeMask);\n" +
-                        "}\n" +
-                        "vec3 bloomSampleAt(vec2 uv) {\n" +
-                        "    if (uCelestialAtmosphereOnly > 0.5) uv = clamp(uv, uSceneTexelSize * 0.5, vec2(1.0) - uSceneTexelSize * 0.5);\n" +
-                        "    vec4 sceneSample = texture2D(uScene, clamp(uv, vec2(0.0), vec2(1.0)));\n" +
-                        "    vec3 raw = sceneSample.rgb;\n" +
-                        // Keep the atmosphere mask's fog coverage, but exclude celestial point detail
-                        // at geometry depth. A fogged solid surface must receive sky background colour,
-                        // rather than using the bright star behind that surface as its emission limit.
-                        "    if (uCelestialAtmosphereOnly > 0.5) {\n" +
-                        "        float depth = texture2D(uDepth, clamp(uv, vec2(0.0), vec2(1.0))).r;\n" +
-                        "        bool cloudSky = uCloudStarsVisible > 0.5 && texture2D(uCloudBeforeDepth, uv).r == 1.0 && texture2D(uCloudAfterDepth, uv).r == depth;\n" +
-                        "        if (depth < 1.0 && !cloudSky) raw = min(raw, uCelestialBackground);\n" +
-                        "        else if (uCelestialFogMask > 0.5) raw = min(raw, texture2D(uCelestialSky, clamp(uv, vec2(0.0), vec2(1.0))).rgb);\n" +
-                        // Keep the ordinary star-free atmospheric source intact.
-                        // Only the additional point light restored through clouds
-                        // is gated; suppressing the whole source removes cloud fog.
-                        "        if (cloudSky && depth < 1.0) { vec3 sky = texture2D(uCelestialSky, uv).rgb; vec3 atmosphere = min(raw, uCelestialBackground); raw = atmosphere + max(raw - atmosphere, vec3(0.0)) * smoothstep(0.15, 0.5, max(sky.r, max(sky.g, sky.b))); }\n" +
-                        "    }\n" +
-                        "    float bright = max(max(raw.r, raw.g), raw.b);\n" +
-                        "    if (uCelestialOnly > 0.5) {\n" +
-                        "        float blueLead = raw.b - max(raw.r, raw.g);\n" +
-                        "        float notBlueSky = 1.0 - smoothstep(0.03, 0.18, blueLead);\n" +
-                        "        float warmOrWhite = smoothstep(-0.12, 0.18, raw.r - raw.b) * smoothstep(-0.12, 0.18, raw.g - raw.b);\n" +
-                        "        float starVisibility = smoothstep(0.04, 0.22, uSkyStarBrightness) * uSkyStarOnlyGate;\n" +
-                        "        float starMask = smoothstep(0.006, 0.09, bright) * mix(warmOrWhite, 1.0, starVisibility) * mix(starVisibility, 1.0, uCelestialBloomThreshold);\n" +
-                        "        float broadThreshold = mix(1.05, 0.48, uCelestialBloomThreshold);\n" +
-                        "        float broadMask = smoothstep(broadThreshold, 1.0, bright) * mix(notBlueSky, 1.0, uCelestialBloomThreshold) * warmOrWhite;\n" +
-                        "        float celestialMask = max(starMask, broadMask * uCelestialBloomThreshold);\n" +
-                        "        vec3 celestialBloom = clamp(raw * celestialMask * uCelestialBloomStrength, vec3(0.0), vec3(1.0));\n" +
-                        "        if (uCelestialAtmosphereOnly > 0.5) {\n" +
-                        "            float depth = texture2D(uDepth, clamp(uv, vec2(0.0), vec2(1.0))).r;\n" +
-                        // The blur output takes a 1/2.2 power. Encode coverage in that same domain
-                        // so faint mask coverage is not amplified into a bright rim.
-                        "            float coverage = mix(1.0, fogAwareCelestialMask(depth, uv), uCelestialFogMask);\n" +
-                        "            celestialBloom *= pow(coverage, 2.2);\n" +
-                        "        }\n" +
-                        "        return celestialBloom;\n" +
-                        "    }\n" +
-                        "    float depth = texture2D(uDepth, clamp(uv, vec2(0.0), vec2(1.0))).r;\n" +
-                        "    float closeAmount = 1.0 - smoothstep(0.985, 0.9998, depth);\n" +
-                        // Only pixels still occupied by an entity are excluded. A later
-                        // tile entity or opaque cloud with different depth keeps its bloom.
-                        "    if (uEntityMaskValid.x > 0.5) {\n" +
-                        "        float before = texture2D(uEntityBefore0, uv).r;\n" +
-                        "        float after = texture2D(uEntityAfter0, uv).r;\n" +
-                        "        if (after < before && abs(depth - after) < 0.00000012) return vec3(0.0);\n" +
-                        "    }\n" +
-                        "    if (uEntityMaskValid.y > 0.5) {\n" +
-                        "        float before = texture2D(uEntityBefore1, uv).r;\n" +
-                        "        float after = texture2D(uEntityAfter1, uv).r;\n" +
-                        "        if (after < before && abs(depth - after) < 0.00000012) return vec3(0.0);\n" +
-                        "    }\n" +
-                        "    closeAmount = closeAmount * closeAmount * (3.0 - 2.0 * closeAmount);\n" +
-                        "    float depthBoost = mix(1.0, 7.0, closeAmount);\n" +
-                        "    vec3 surfaceLight = raw;\n" +
-                        "    if (uMistFog.a > 0.0 && uProjectionValid > 0.5) {\n" +
-                        // Bloom through mist is excess radiance over the atmosphere.
-                        // Subtracting only scattered fog leaves ordinary lit surfaces
-                        // as bright-pass sources, even when they are darker than the
-                        // surrounding daytime mist. The proximity boost then gives
-                        // those silhouettes a white halo. Positive contrast retains
-                        // lights brighter than the mist without blooming its albedo.
-                        "        if (uMistBloomHaloFix > 0.5) {\n" +
-                        "            surfaceLight = max(raw - uMistFog.rgb, vec3(0.0));\n" +
-                        "        } else {\n" +
-                        "            float opticalDepth = radialDistance(depth, uv) * uMistFog.a;\n" +
-                        "            float visibility = exp(-mix(opticalDepth, opticalDepth * opticalDepth, uMistFogSquared));\n" +
-                        "            surfaceLight = max(raw - uMistFog.rgb * (1.0 - visibility), vec3(0.0));\n" +
-                        "        }\n" +
-                        "    }\n" +
-                        "    float surfaceBright = max(max(surfaceLight.r, surfaceLight.g), surfaceLight.b);\n" +
-                        "    float surfaceGate = smoothstep(uBloomThreshold, 1.0, surfaceBright);\n" +
-                        "    vec3 surfaceExcess = max(surfaceLight - vec3(uBloomThreshold), vec3(0.0)) / max(1.0 - uBloomThreshold, 0.001);\n" +
-                        "    vec3 normalBloom = surfaceExcess * surfaceExcess * surfaceGate * surfaceGate * depthBoost;\n" +
-                        "    vec3 normalLinear = pow(clamp(normalBloom, vec3(0.0), vec3(1.0)), vec3(2.2));\n" +
-                        "    float highlightMarker = step(0.015, sceneSample.a) * (1.0 - step(0.125, sceneSample.a));\n" +
-                        "    float highlightBloomScale = clamp((sceneSample.a - 0.02) / 0.10, 0.0, 1.0);\n" +
-                        "    float sourceBloomScale = mix(1.0, highlightBloomScale, highlightMarker);\n" +
-                        "    return clamp(normalLinear * sourceBloomScale, vec3(0.0), vec3(1.0));\n" +
-                        "}\n" +
-                        // Interpolate bloom after extracting it at matching color/depth pixel centers.
-                        // Sampling filtered color against nearest depth mixes fog/sky colour
-                        // with foreground depth and amplifies it into bright geometry rims.
-                        "vec3 bloomSample(vec2 uv) {\n" +
-                        "    vec2 pixel = clamp(uv, vec2(0.0), vec2(1.0)) / uSceneTexelSize - vec2(0.5);\n" +
-                        "    vec2 fraction = fract(pixel);\n" +
-                        "    vec2 origin = (floor(pixel) + vec2(0.5)) * uSceneTexelSize;\n" +
-                        "    vec3 bottom = mix(bloomSampleAt(origin), bloomSampleAt(origin + vec2(uSceneTexelSize.x, 0.0)), fraction.x);\n" +
-                        "    vec3 top = mix(bloomSampleAt(origin + vec2(0.0, uSceneTexelSize.y)), bloomSampleAt(origin + uSceneTexelSize), fraction.x);\n" +
-                        "    return mix(bottom, top, fraction.y);\n" +
-                        "}\n" +
-                        "void main() {\n" +
-                        "    vec2 uv = vTexCoord;\n" +
-                        "    if (uBloomPass > 0.5) {\n" +
-                        "        gl_FragColor = vec4(bloomSample(uv), 1.0);\n" +
-                        "        return;\n" +
-                        "    }\n" +
-                        "    if (uApplyBloom > 0.5) {\n" +
-                        "        float activeBloomRadius = mix(uBloomRadius, uCelestialBloomRadius, uCelestialOnly);\n" +
-                        "        vec2 step1 = uTexelSize * max(activeBloomRadius, 0.25);\n" +
-                        "        vec2 step2 = step1 * 2.0;\n" +
-                        "        vec3 bloom;\n" +
-                        "        if (uUseBloomTexture > 0.5) {\n" +
-                        "            bloom = texture2D(uBloomTexture, clamp(uv, vec2(0.0), vec2(1.0))).rgb * 0.12;\n" +
-                        "            bloom += texture2D(uBloomTexture, clamp(uv + vec2(step1.x, 0.0), vec2(0.0), vec2(1.0))).rgb * 0.11;\n" +
-                        "            bloom += texture2D(uBloomTexture, clamp(uv - vec2(step1.x, 0.0), vec2(0.0), vec2(1.0))).rgb * 0.11;\n" +
-                        "            bloom += texture2D(uBloomTexture, clamp(uv + vec2(0.0, step1.y), vec2(0.0), vec2(1.0))).rgb * 0.11;\n" +
-                        "            bloom += texture2D(uBloomTexture, clamp(uv - vec2(0.0, step1.y), vec2(0.0), vec2(1.0))).rgb * 0.11;\n" +
-                        "            bloom += texture2D(uBloomTexture, clamp(uv + step1, vec2(0.0), vec2(1.0))).rgb * 0.075;\n" +
-                        "            bloom += texture2D(uBloomTexture, clamp(uv - step1, vec2(0.0), vec2(1.0))).rgb * 0.075;\n" +
-                        "            bloom += texture2D(uBloomTexture, clamp(uv + vec2(step1.x, -step1.y), vec2(0.0), vec2(1.0))).rgb * 0.075;\n" +
-                        "            bloom += texture2D(uBloomTexture, clamp(uv + vec2(-step1.x, step1.y), vec2(0.0), vec2(1.0))).rgb * 0.075;\n" +
-                        "            bloom += texture2D(uBloomTexture, clamp(uv + vec2(step2.x, 0.0), vec2(0.0), vec2(1.0))).rgb * 0.035;\n" +
-                        "            bloom += texture2D(uBloomTexture, clamp(uv - vec2(step2.x, 0.0), vec2(0.0), vec2(1.0))).rgb * 0.035;\n" +
-                        "            bloom += texture2D(uBloomTexture, clamp(uv + vec2(0.0, step2.y), vec2(0.0), vec2(1.0))).rgb * 0.035;\n" +
-                        "            bloom += texture2D(uBloomTexture, clamp(uv - vec2(0.0, step2.y), vec2(0.0), vec2(1.0))).rgb * 0.035;\n" +
-                        "            bloom = pow(max(bloom, vec3(0.0)), vec3(1.0 / 2.2));\n" +
-                        "        } else {\n" +
-                        "            bloom = bloomSample(uv) * 0.12;\n" +
-                        "            bloom += bloomSample(uv + vec2(step1.x, 0.0)) * 0.11;\n" +
-                        "            bloom += bloomSample(uv - vec2(step1.x, 0.0)) * 0.11;\n" +
-                        "            bloom += bloomSample(uv + vec2(0.0, step1.y)) * 0.11;\n" +
-                        "            bloom += bloomSample(uv - vec2(0.0, step1.y)) * 0.11;\n" +
-                        "            bloom += bloomSample(uv + step1) * 0.075;\n" +
-                        "            bloom += bloomSample(uv - step1) * 0.075;\n" +
-                        "            bloom += bloomSample(uv + vec2(step1.x, -step1.y)) * 0.075;\n" +
-                        "            bloom += bloomSample(uv + vec2(-step1.x, step1.y)) * 0.075;\n" +
-                        "            bloom += bloomSample(uv + vec2(step2.x, 0.0)) * 0.035;\n" +
-                        "            bloom += bloomSample(uv - vec2(step2.x, 0.0)) * 0.035;\n" +
-                        "            bloom += bloomSample(uv + vec2(0.0, step2.y)) * 0.035;\n" +
-                        "            bloom += bloomSample(uv - vec2(0.0, step2.y)) * 0.035;\n" +
-                        "            bloom = pow(max(bloom, vec3(0.0)), vec3(1.0 / 2.2));\n" +
-                        "        }\n" +
-                        "        vec3 color = graded(uv);\n" +
-                        "        float outputBloomStrength = mix(uBloomStrength * 0.22, 1.15, uCelestialOnly);\n" +
-                        "        float bloomReceiver = 1.0;\n" +
-                        "        if (uCelestialAtmosphereOnly > 0.5) {\n" +
-                        "            float depth = texture2D(uDepth, clamp(uv, vec2(0.0), vec2(1.0))).r;\n" +
-                        // Fogged geometry receives the same atmospheric colour as the sky.
-                        "            bloomReceiver = mix(1.0, fogAwareCelestialMask(depth, uv), uCelestialFogMask);\n" +
-                        "        }\n" +
-                        "        color += bloom * uApplyBloom * outputBloomStrength * bloomReceiver;\n" +
-                        "        gl_FragColor = vec4(clamp(color, 0.0, 1.0), 1.0);\n" +
-                        "        return;\n" +
-                        "    }\n" +
-                        "    gl_FragColor = vec4(clamp(graded(uv), 0.0, 1.0), 1.0);\n" +
-                        "}\n";
-
-        int fragment = compileShader(GL20.GL_FRAGMENT_SHADER, fragmentSource);
-        if (vertex <= 0 || fragment <= 0) {
-            shaderFailed = true;
-            warnShaderFailure("compile");
-            return -1;
-        }
-
-        shaderProgram = GL20.glCreateProgram();
-        GL20.glAttachShader(shaderProgram, vertex);
-        GL20.glAttachShader(shaderProgram, fragment);
-        GL20.glLinkProgram(shaderProgram);
-        if (GL20.glGetProgrami(shaderProgram, GL20.GL_LINK_STATUS) == 0) {
-            String log = GL20.glGetProgramInfoLog(shaderProgram, GL20.glGetProgrami(shaderProgram, GL20.GL_INFO_LOG_LENGTH));
-            shaderFailed = true;
-            GL20.glDeleteProgram(shaderProgram);
-            shaderProgram = -1;
-            warnShaderFailure("link: " + log);
-            return -1;
-        }
-        cacheUniforms(shaderProgram);
-        GL20.glDeleteShader(vertex);
-        GL20.glDeleteShader(fragment);
-        return shaderProgram;
+    private static void setUniform1i(int location, int value) {
+        if (location >= 0) GL20.glUniform1i(location, value);
     }
 
-    private void cacheUniforms(int program) {
-        uniformScene = GL20.glGetUniformLocation(program, "uScene");
-        uniformCelestialSky = GL20.glGetUniformLocation(program, "uCelestialSky");
-        uniformCelestialBackground = GL20.glGetUniformLocation(program, "uCelestialBackground");
-        uniformCloudBeforeDepth = GL20.glGetUniformLocation(program, "uCloudBeforeDepth");
-        uniformCloudAfterDepth = GL20.glGetUniformLocation(program, "uCloudAfterDepth");
-        uniformCloudStarsVisible = GL20.glGetUniformLocation(program, "uCloudStarsVisible");
-        uniformBloomTexture = GL20.glGetUniformLocation(program, "uBloomTexture");
-        uniformDepth = GL20.glGetUniformLocation(program, "uDepth");
-        uniformNearPlane = GL20.glGetUniformLocation(program, "uNearPlane");
-        uniformFarPlane = GL20.glGetUniformLocation(program, "uFarPlane");
-        uniformProjectionScaleX = GL20.glGetUniformLocation(program, "uProjectionScaleX");
-        uniformProjectionScaleY = GL20.glGetUniformLocation(program, "uProjectionScaleY");
-        uniformProjectionOffsetX = GL20.glGetUniformLocation(program, "uProjectionOffsetX");
-        uniformProjectionOffsetY = GL20.glGetUniformLocation(program, "uProjectionOffsetY");
-        uniformProjectionValid = GL20.glGetUniformLocation(program, "uProjectionValid");
-        uniformFogStart = GL20.glGetUniformLocation(program, "uFogStart");
-        uniformFogEnd = GL20.glGetUniformLocation(program, "uFogEnd");
-        uniformFogValid = GL20.glGetUniformLocation(program, "uFogValid");
-        uniformMistFog = GL20.glGetUniformLocation(program, "uMistFog");
-        uniformMistFogSquared = GL20.glGetUniformLocation(program, "uMistFogSquared");
-        uniformMistBloomHaloFix = GL20.glGetUniformLocation(program, "uMistBloomHaloFix");
-        uniformEntityBefore0 = GL20.glGetUniformLocation(program, "uEntityBefore0");
-        uniformEntityAfter0 = GL20.glGetUniformLocation(program, "uEntityAfter0");
-        uniformEntityBefore1 = GL20.glGetUniformLocation(program, "uEntityBefore1");
-        uniformEntityAfter1 = GL20.glGetUniformLocation(program, "uEntityAfter1");
-        uniformEntityMaskValid = GL20.glGetUniformLocation(program, "uEntityMaskValid");
-        uniformTexelSize = GL20.glGetUniformLocation(program, "uTexelSize");
-        uniformSceneTexelSize = GL20.glGetUniformLocation(program, "uSceneTexelSize");
-        uniformGamma = GL20.glGetUniformLocation(program, "uGamma");
-        uniformBrightness = GL20.glGetUniformLocation(program, "uBrightness");
-        uniformContrast = GL20.glGetUniformLocation(program, "uContrast");
-        uniformExposure = GL20.glGetUniformLocation(program, "uExposure");
-        uniformSaturation = GL20.glGetUniformLocation(program, "uSaturation");
-        uniformVibrancy = GL20.glGetUniformLocation(program, "uVibrancy");
-        uniformLuminosity = GL20.glGetUniformLocation(program, "uLuminosity");
-        uniformRedMultiplier = GL20.glGetUniformLocation(program, "uRedMultiplier");
-        uniformGreenMultiplier = GL20.glGetUniformLocation(program, "uGreenMultiplier");
-        uniformBlueMultiplier = GL20.glGetUniformLocation(program, "uBlueMultiplier");
-        uniformColorGradeShadowProtection = GL20.glGetUniformLocation(program, "uColorGradeShadowProtection");
-        uniformBloomStrength = GL20.glGetUniformLocation(program, "uBloomStrength");
-        uniformBloomThreshold = GL20.glGetUniformLocation(program, "uBloomThreshold");
-        uniformBloomRadius = GL20.glGetUniformLocation(program, "uBloomRadius");
-        uniformCelestialBloomStrength = GL20.glGetUniformLocation(program, "uCelestialBloomStrength");
-        uniformCelestialBloomThreshold = GL20.glGetUniformLocation(program, "uCelestialBloomThreshold");
-        uniformCelestialBloomRadius = GL20.glGetUniformLocation(program, "uCelestialBloomRadius");
-        uniformSkyStarBrightness = GL20.glGetUniformLocation(program, "uSkyStarBrightness");
-        uniformSkyStarOnlyGate = GL20.glGetUniformLocation(program, "uSkyStarOnlyGate");
-        uniformCelestialAtmosphereOnly = GL20.glGetUniformLocation(program, "uCelestialAtmosphereOnly");
-        uniformCelestialFogMask = GL20.glGetUniformLocation(program, "uCelestialFogMask");
-        uniformApplyColorGrade = GL20.glGetUniformLocation(program, "uApplyColorGrade");
-        uniformApplyBloom = GL20.glGetUniformLocation(program, "uApplyBloom");
-        uniformCelestialOnly = GL20.glGetUniformLocation(program, "uCelestialOnly");
-        uniformUseBloomTexture = GL20.glGetUniformLocation(program, "uUseBloomTexture");
-        uniformBloomPass = GL20.glGetUniformLocation(program, "uBloomPass");
+    private static void setUniform1f(int location, float value) {
+        if (location >= 0) GL20.glUniform1f(location, value);
+    }
+
+    private static void setUniform2f(int location, float x, float y) {
+        if (location >= 0) GL20.glUniform2f(location, x, y);
+    }
+
+    private static void setUniform4f(int location, float x, float y, float z, float w) {
+        if (location >= 0) GL20.glUniform4f(location, x, y, z, w);
+    }
+
+    private boolean useFullscreenTriangle() {
+        return ANGELICA_LOADED && ModConfig.enableAngelicaFullscreenQuadVbo
+                && GLContext.getCapabilities().OpenGL33;
+    }
+
+    private int getShaderProgram() {
+        if (shaderProgram <= 0) {
+            shaderProgram = getPassProgram(useFullscreenTriangle() ? PostProcessShaderSource.TRIANGLE : 0).id;
+        }
+        return shaderProgram;
     }
 
     private int getBloomProgram() {
         return getShaderProgram();
     }
 
+    private PostProcessProgram getPassProgram(int key) {
+        if ((key & PostProcessShaderSource.EXTRACT) != 0) {
+            PostProcessDimensionSettings settings = currentSettings();
+            if (((key & PostProcessShaderSource.CELESTIAL) != 0
+                    ? settings.uploadCelestialBloomThreshold : settings.uploadBloomThreshold) == 0.0F) {
+                key |= PostProcessShaderSource.ZERO_BLOOM_THRESHOLD;
+            }
+        }
+        key = PostProcessShaderSource.canonicalKey(key);
+        // One linked program per pass key; immutable settings identity invalidates only
+        // the affected compact program, including dimension/config and photo-mode changes.
+        PostProcessDimensionSettings constants = ModConfig.enablePostProcessConstantGrading
+                && (key & PostProcessShaderSource.COMPACT_GRADE) != 0 ? currentSettings() : null;
+        PostProcessProgram cached = passPrograms.get(key);
+        if (cached != null && cached.constantSettings == constants) return cached;
+        boolean triangle = (key & PostProcessShaderSource.TRIANGLE) != 0;
+        int vertex = compileShader(GL20.GL_VERTEX_SHADER, PostProcessShaderSource.vertex(triangle));
+        String fragmentSource = PostProcessShaderSource.fragment(key);
+        if (constants != null) fragmentSource = PostProcessGradeConstants.specialize(fragmentSource, constants);
+        int fragment = compileShader(GL20.GL_FRAGMENT_SHADER, fragmentSource);
+        if (vertex <= 0 || fragment <= 0) {
+            if (vertex > 0) GL20.glDeleteShader(vertex);
+            if (fragment > 0) GL20.glDeleteShader(fragment);
+            shaderFailed = true;
+            throw new IllegalStateException("Post-process pass " + key + " did not compile; see shader log");
+        }
+        int program = GL20.glCreateProgram();
+        try {
+            GL20.glAttachShader(program, vertex);
+            GL20.glAttachShader(program, fragment);
+            GL20.glLinkProgram(program);
+            if (GL20.glGetProgrami(program, GL20.GL_LINK_STATUS) == 0) {
+                String log = GL20.glGetProgramInfoLog(program, 4096);
+                GL20.glDeleteProgram(program);
+                shaderFailed = true;
+                throw new IllegalStateException("Post-process pass " + key + " did not link: " + log);
+            }
+            PostProcessProgram compiled = new PostProcessProgram(program, triangle, constants);
+            passPrograms.put(key, compiled);
+            if (cached != null) GL20.glDeleteProgram(cached.id);
+            return compiled;
+        } finally {
+            GL20.glDeleteShader(vertex);
+            GL20.glDeleteShader(fragment);
+        }
+    }
+
+    private void releasePassPrograms() {
+        for (PostProcessProgram program : passPrograms.values()) GL20.glDeleteProgram(program.id);
+        passPrograms.clear();
+        shaderProgram = -1;
+    }
     private int compileShader(int type, String source) {
         int shader = GL20.glCreateShader(type);
         GL20.glShaderSource(shader, source);
@@ -2029,17 +2750,15 @@ public final class PostProcessRenderer {
             return 0.0F;
         }
 
-        float fadeTicks = Math.min(1500.0F, windowLength * 0.5F);
-        if (fadeTicks <= 0.0F) {
-            return 1.0F;
-        }
-        float nightIn = smoothstep(elapsed / fadeTicks);
-        float nightOut = smoothstep((windowLength - elapsed) / fadeTicks);
+        float fadeInTicks = Math.min(ModConfig.postProcessCelestialBloomFadeInTicks, windowLength * 0.5F);
+        float fadeOutTicks = Math.min(ModConfig.postProcessCelestialBloomFadeOutTicks, windowLength * 0.5F);
+        float nightIn = fadeInTicks > 0.0F ? smoothstep(elapsed / fadeInTicks) : 1.0F;
+        float nightOut = fadeOutTicks > 0.0F ? smoothstep((windowLength - elapsed) / fadeOutTicks) : 1.0F;
         return clamp01(nightIn * nightOut);
     }
 
     private static boolean isCelestialAtmosphereMaskActive(Minecraft mc, float partialTicks) {
-        if (!ModConfig.enablePostProcessCelestialAtmosphereMask) {
+        if (!ModConfig.enablePostProcessMasks || !ModConfig.enablePostProcessCelestialAtmosphereMask) {
             return false;
         }
         if (ModConfig.postProcessCelestialAtmosphereMaskAllDay) {

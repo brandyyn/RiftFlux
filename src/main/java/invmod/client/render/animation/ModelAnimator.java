@@ -1,7 +1,5 @@
 package invmod.client.render.animation;
 
-import invmod.common.util.Triplet;
-
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -9,7 +7,7 @@ import java.util.Map;
 import net.minecraft.client.model.ModelRenderer;
 
 public class ModelAnimator<T extends Enum<T>> {
-	private List<Triplet<ModelRenderer, Integer, List<KeyFrame>>> parts;
+	private final List<PartState> parts;
 	private float animationPeriod;
 
 	public ModelAnimator() {
@@ -18,23 +16,23 @@ public class ModelAnimator<T extends Enum<T>> {
 
 	public ModelAnimator(float animationPeriod) {
 		this.animationPeriod = animationPeriod;
-		this.parts = new ArrayList(1);
+		this.parts = new ArrayList<PartState>(1);
 	}
 
 	public ModelAnimator(Map<T, ModelRenderer> modelParts, Animation<T> animation) {
 		this.animationPeriod = animation.getAnimationPeriod();
-		this.parts = new ArrayList(((Enum[]) animation.getSkeletonType().getEnumConstants()).length);
-		for (Map.Entry entry : modelParts.entrySet()) {
-			List keyFrames = animation.getKeyFramesFor((T) entry.getKey());
+		this.parts = new ArrayList<PartState>(animation.getSkeletonType().getEnumConstants().length);
+		for (Map.Entry<T, ModelRenderer> entry : modelParts.entrySet()) {
+			List<KeyFrame> keyFrames = animation.getKeyFramesFor(entry.getKey());
 			if (keyFrames != null) {
-				this.parts.add(new Triplet(entry.getValue(), Integer.valueOf(0), keyFrames));
+				this.parts.add(new PartState(entry.getValue(), keyFrames));
 			}
 		}
 	}
 
 	public void addPart(ModelRenderer part, List<KeyFrame> keyFrames) {
 		if (validate(keyFrames)) {
-			this.parts.add(new Triplet(part, Integer.valueOf(0), keyFrames));
+			this.parts.add(new PartState(part, keyFrames));
 		}
 	}
 
@@ -43,9 +41,10 @@ public class ModelAnimator<T extends Enum<T>> {
 	}
 
 	public void updateAnimation(float newTime) {
-		for (Triplet entry : this.parts) {
-			int prevIndex = ((Integer) entry.getVal2()).intValue();
-			List keyFrames = (List) entry.getVal3();
+		for (int partIndex = 0; partIndex < this.parts.size(); partIndex++) {
+			PartState entry = this.parts.get(partIndex);
+			int prevIndex = entry.previousIndex;
+			List<KeyFrame> keyFrames = entry.keyFrames;
 			KeyFrame prevFrame = (KeyFrame) keyFrames.get(prevIndex++);
 			KeyFrame nextFrame = null;
 
@@ -76,8 +75,19 @@ public class ModelAnimator<T extends Enum<T>> {
 					}
 				}
 			}
-			entry.setVal2(Integer.valueOf(prevIndex));
-			interpolate(prevFrame, nextFrame, newTime, (ModelRenderer) entry.getVal1());
+			entry.previousIndex = prevIndex;
+			interpolate(prevFrame, nextFrame, newTime, entry.model);
+		}
+	}
+
+	private static final class PartState {
+		final ModelRenderer model;
+		final List<KeyFrame> keyFrames;
+		int previousIndex;
+
+		PartState(ModelRenderer model, List<KeyFrame> keyFrames) {
+			this.model = model;
+			this.keyFrames = keyFrames;
 		}
 	}
 

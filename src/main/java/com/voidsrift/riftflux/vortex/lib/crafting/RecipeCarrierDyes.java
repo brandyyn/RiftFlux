@@ -1,5 +1,6 @@
 package com.voidsrift.riftflux.vortex.lib.crafting;
 
+import com.voidsrift.riftflux.bundles.ItemBundle;
 import com.voidsrift.riftflux.vortex.item.ModItems;
 import makamys.satchels.SatchelsItems;
 import makamys.satchels.item.CarrierColor;
@@ -89,7 +90,8 @@ public class RecipeCarrierDyes implements IRecipe {
     private static boolean isCarrier(ItemStack stack) {
         return stack.getItem() == ModItems.rucksack
                 || stack.getItem() == SatchelsItems.satchel
-                || stack.getItem() == SatchelsItems.pouch;
+                || stack.getItem() == SatchelsItems.pouch
+                || stack.getItem() instanceof ItemBundle;
     }
 
     @Override

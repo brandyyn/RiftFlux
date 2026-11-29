@@ -42,6 +42,10 @@ import org.lwjgl.input.Keyboard;
 import org.lwjgl.input.Mouse;
 
 public final class InventoryShortcutHandler {
+    /** Mod presence is fixed after loading; resolved once instead of a map lookup per call. */
+    private static final boolean XAERO_MINIMAP_LOADED = com.voidsrift.riftflux.util.ModPresence.isLoaded("XaeroMinimap");
+    /** Mod presence is fixed after loading; resolved once instead of a map lookup per call. */
+    private static final boolean HATS_LOADED = com.voidsrift.riftflux.util.ModPresence.isLoaded("Hats");
     private static final File CONFIG_FILE = new File("config/riftflux.cfg");
     private static final InventoryShortcutHandler INSTANCE = new InventoryShortcutHandler();
     private static final int PHOTO_MODE_BUTTON_ID = 0x524600;
@@ -68,7 +72,7 @@ public final class InventoryShortcutHandler {
             return;
         }
         bootstrapped = true;
-        xaeroMinimapLoaded = com.voidsrift.riftflux.util.ModPresence.isLoaded("XaeroMinimap");
+        xaeroMinimapLoaded = XAERO_MINIMAP_LOADED;
         ClientRegistry.registerKeyBinding(PET_ROSTER_KEY);
         MinecraftForge.EVENT_BUS.register(INSTANCE);
         FMLCommonHandler.instance().bus().register(INSTANCE);
@@ -235,7 +239,7 @@ public final class InventoryShortcutHandler {
                 XaeroWaypointsShortcut.open(event.gui);
                 break;
             case HATS:
-                if (com.voidsrift.riftflux.util.ModPresence.isLoaded("Hats")) {
+                if (HATS_LOADED) {
                     HatsKeybinds.openGui(event.gui);
                 }
                 break;
@@ -358,7 +362,6 @@ public final class InventoryShortcutHandler {
     }
 
     private static void syncButtons(GuiScreen gui, List buttonList) {
-        GuiContainerAccessor inventory = (GuiContainerAccessor) gui;
         syncButton(
                 buttonList,
                 PHOTO_MODE_BUTTON_ID,
@@ -388,7 +391,7 @@ public final class InventoryShortcutHandler {
                 WAYPOINTS_BUTTON_ID,
                 gui.width / 2 + ModConfig.inventoryWaypointsIconX,
                 gui.height / 2 + ModConfig.inventoryWaypointsIconY,
-                ModConfig.inventoryWaypointsIconEnabled && com.voidsrift.riftflux.util.ModPresence.isLoaded("XaeroMinimap"),
+                ModConfig.inventoryWaypointsIconEnabled && XAERO_MINIMAP_LOADED,
                 InventoryShortcutButton.Shortcut.WAYPOINTS
         );
         syncButton(
@@ -396,14 +399,14 @@ public final class InventoryShortcutHandler {
                 HATS_BUTTON_ID,
                 gui.width / 2 + ModConfig.inventoryHatsIconX,
                 gui.height / 2 + ModConfig.inventoryHatsIconY,
-                ModConfig.inventoryHatsIconEnabled && com.voidsrift.riftflux.util.ModPresence.isLoaded("Hats"),
+                ModConfig.inventoryHatsIconEnabled && HATS_LOADED,
                 InventoryShortcutButton.Shortcut.HATS
         );
         syncButton(
                 buttonList,
                 PET_ROSTER_BUTTON_ID,
-                inventory.getGuiLeft() + inventory.getXSize() - InventoryShortcutButton.PET_ROSTER_SIZE - 21,
-                inventory.getGuiTop() + 5,
+                gui.width / 2 + ModConfig.inventoryPetRosterIconX,
+                gui.height / 2 + ModConfig.inventoryPetRosterIconY,
                 ModConfig.inventoryPetRosterIconEnabled
                         && ModConfig.enablePetRosterSystem
                         && (!ModConfig.inventoryPetRosterIconHideWhenEmpty

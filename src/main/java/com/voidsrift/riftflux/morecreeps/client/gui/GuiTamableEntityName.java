@@ -58,7 +58,7 @@ public class GuiTamableEntityName extends GuiScreen {
     public void initGui() {
         Keyboard.enableRepeatEvents(true);
         buttonList.clear();
-        saveButton = new GuiButton(0, width / 2 - 100, height / 4 + 42, "Save");
+        saveButton = new GuiButton(0, width / 2 - 100, height / 4 + 42, net.minecraft.util.StatCollector.translateToLocal("text.riftflux.save"));
         buttonList.add(saveButton);
         buttonList.add(new GuiButton(1, width / 2 - 100, height / 4 + 72, I18n.format("gui.cancel")));
 
@@ -108,7 +108,7 @@ public class GuiTamableEntityName extends GuiScreen {
         GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
         mc.getTextureManager().bindTexture(backgroundTexture);
         drawTexturedModalRect((width - xSize) / 2, (height - (ySize + 16)) / 2, 0, 0, xSize, ySize);
-        drawCenteredString(fontRendererObj, "N A M E   Y O U R   " + entityTypeName, width / 2, (height / 4 - 40) + 30, 0xffffff);
+        drawCenteredString(fontRendererObj, net.minecraft.util.StatCollector.translateToLocalFormatted("text.riftflux.n_a_m_e_y_o_u_r_s", entityTypeName), width / 2, (height / 4 - 40) + 30, 0xffffff);
         nameScreen.drawTextBox();
         super.drawScreen(mouseX, mouseY, partialTicks);
     }

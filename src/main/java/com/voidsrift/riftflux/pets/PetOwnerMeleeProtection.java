@@ -11,6 +11,25 @@ import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.util.DamageSource;
 
 public final class PetOwnerMeleeProtection {
+    private static String[] blacklistEntries;
+    private static String[] whitelistEntries;
+    private static ConfigResolver.CompiledEntityFilter blacklist;
+    private static ConfigResolver.CompiledEntityFilter whitelist;
+    private static boolean whitelistConfigured;
+
+    private static void refreshFilters() {
+        String[] currentBlacklist = ModConfig.petOwnerMeleeProtectionMobBlacklist;
+        if (blacklist == null || blacklistEntries != currentBlacklist) {
+            blacklist = ConfigResolver.compileEntityFilter(currentBlacklist);
+            blacklistEntries = currentBlacklist;
+        }
+        String[] currentWhitelist = ModConfig.petOwnerMeleeProtectionMobWhitelist;
+        if (whitelist == null || whitelistEntries != currentWhitelist) {
+            whitelist = ConfigResolver.compileEntityFilter(currentWhitelist);
+            whitelistConfigured = hasEntries(currentWhitelist);
+            whitelistEntries = currentWhitelist;
+        }
+    }
     private PetOwnerMeleeProtection() {
     }
 
@@ -27,17 +46,17 @@ public final class PetOwnerMeleeProtection {
         if (!(target instanceof IEntityOwnable)) {
             return false;
         }
-        if (ConfigResolver.matchesConfiguredEntity(target, ModConfig.petOwnerMeleeProtectionMobBlacklist)) {
-            return false;
-        }
-        if (hasEntries(ModConfig.petOwnerMeleeProtectionMobWhitelist)
-                && !ConfigResolver.matchesConfiguredEntity(target, ModConfig.petOwnerMeleeProtectionMobWhitelist)) {
-            return false;
-        }
-
         if (!ModConfig.petOwnerMeleeProtectionAllOwnedMobs && !isTamedPet(target)) {
             return false;
         }
+        refreshFilters();
+        if (blacklist.matches(target)) {
+            return false;
+        }
+        if (whitelistConfigured && !whitelist.matches(target)) {
+            return false;
+        }
+
 
         return isOwnedBy((IEntityOwnable) target, (EntityPlayer) attackerEntity);
     }

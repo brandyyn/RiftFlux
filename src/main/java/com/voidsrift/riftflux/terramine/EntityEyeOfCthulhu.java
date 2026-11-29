@@ -27,7 +27,6 @@ import net.minecraft.world.World;
 import it.unimi.dsi.fastutil.ints.IntIterator;
 import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 import java.util.List;
-import java.lang.reflect.Method;
 
 public class EntityEyeOfCthulhu extends EntityFlying implements IBossDisplayData, IEntityMultiPart, IMob {
     private static final int ATTACK_HOVER = 0;
@@ -59,8 +58,6 @@ public class EntityEyeOfCthulhu extends EntityFlying implements IBossDisplayData
     public int deathTicks;
     private int deathBurstXpDropped;
     private int clientGrowlCooldown;
-    private static Method clientGrowlMethod;
-    private static long clientGrowlMethodRetryTick;
     public EntityEnderCrystal healingEnderCrystal;
     private final IntOpenHashSet summonedDemonEyeIds = new IntOpenHashSet();
     private long nextDemonEyeWaveTick = -1L;
@@ -432,21 +429,8 @@ public class EntityEyeOfCthulhu extends EntityFlying implements IBossDisplayData
         if (this.worldObj == null || !this.worldObj.isRemote) {
             return;
         }
-        long now = this.worldObj.getTotalWorldTime();
-        try {
-            if (clientGrowlMethod == null && now >= clientGrowlMethodRetryTick) {
-                Class<?> handlerClass = Class.forName("com.voidsrift.riftflux.terramine.EyeOfCthulhuMusicHandler");
-                clientGrowlMethod = handlerClass.getMethod("playGrowl", EntityEyeOfCthulhu.class, float.class, float.class);
-            }
-            if (clientGrowlMethod != null) {
-                clientGrowlMethod.invoke(null, this, Float.valueOf(volume), Float.valueOf(pitch));
-                return;
-            }
-        } catch (Throwable t) {
-            clientGrowlMethod = null;
-            clientGrowlMethodRetryTick = now + 100L;
-        }
-        this.worldObj.playSound(this.posX, this.posY, this.posZ, "mob.enderdragon.growl", volume, pitch, false);
+        // Client only (isRemote above), so the client-only handler class is never loaded on a dedicated server.
+        EyeOfCthulhuMusicHandler.playGrowl(this, volume, pitch);
     }
 
     private void pruneSummonedDemonEyes() {
@@ -1132,7 +1116,7 @@ public class EntityEyeOfCthulhu extends EntityFlying implements IBossDisplayData
             if (player == null || player.isDead) {
                 continue;
             }
-            player.addChatMessage(new ChatComponentText("The Eye has wondered off"));
+            player.addChatMessage(new net.minecraft.util.ChatComponentTranslation("text.riftflux.the_eye_has_wondered_off"));
         }
     }
 

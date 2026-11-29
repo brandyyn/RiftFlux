@@ -133,6 +133,7 @@ public final class PumpkinPasturesContent {
         registerRecipes();
     }
 
+    @cpw.mods.fml.relauncher.SideOnly(cpw.mods.fml.relauncher.Side.CLIENT)
     public static void initClient() {
         if (clientInited || !isEnabled()) {
             return;

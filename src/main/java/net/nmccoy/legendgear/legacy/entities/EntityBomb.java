@@ -21,8 +21,6 @@ import net.nmccoy.legendgear.legacy.LegendGear;
 
 public class EntityBomb extends Entity implements IEntityAdditionalSpawnData {
 
-    public static final String PLAYER_BOMB_LIFT_TAG = "BombLift";
-    public static final String PLAYER_BOMB_CARRYING_TIME_TAG = "bombCarryingTime";
     public static final int LONG_FUSE_TIME = 80;
     public static final int SHORT_FUSE_TIME = 10;
     public static final double SLOW_PULSE = 0.1D;
@@ -69,6 +67,19 @@ public class EntityBomb extends Entity implements IEntityAdditionalSpawnData {
     @Override
     public boolean canBeCollidedWith() {
         return !this.isDead && this.ridingEntity == null && this.onGround;
+    }
+
+    /** Arrows and gun bullets (projectile damage) set the bomb off instantly. */
+    @Override
+    public boolean attackEntityFrom(net.minecraft.util.DamageSource source, float amount) {
+        if (source.isProjectile()
+                && com.voidsrift.riftflux.ModConfig.projectilesDetonateBombs
+                && !this.isDead
+                && !this.worldObj.isRemote) {
+            this.detonate();
+            return true;
+        }
+        return super.attackEntityFrom(source, amount);
     }
 
     @Override
@@ -224,11 +235,6 @@ public class EntityBomb extends Entity implements IEntityAdditionalSpawnData {
         boolean carriedByPlayer = this.ridingEntity instanceof EntityPlayer;
         if (carriedByPlayer) {
             EntityPlayer player = (EntityPlayer) this.ridingEntity;
-            player.getEntityData().setBoolean(PLAYER_BOMB_LIFT_TAG, true);
-            player.getEntityData().setInteger(
-                    PLAYER_BOMB_CARRYING_TIME_TAG,
-                    player.getEntityData().getInteger(PLAYER_BOMB_CARRYING_TIME_TAG) + 1
-            );
             this.updateCarriedPosition(player);
             this.motionX = 0.0D;
             this.motionY = 0.0D;
@@ -419,8 +425,6 @@ public class EntityBomb extends Entity implements IEntityAdditionalSpawnData {
 
         if (!this.worldObj.isRemote && player.riddenByEntity == null) {
             this.mountEntity(player);
-            player.getEntityData().setBoolean(PLAYER_BOMB_LIFT_TAG, true);
-            player.getEntityData().setInteger(PLAYER_BOMB_CARRYING_TIME_TAG, 0);
             this.updateCarriedPosition(player);
             this.worldObj.playSoundAtEntity(player, "legendgear:lift", 0.3F, 1.0F);
             if (player instanceof EntityPlayerMP) {
@@ -489,8 +493,6 @@ public class EntityBomb extends Entity implements IEntityAdditionalSpawnData {
         Entity mount = this.ridingEntity;
         if (mount instanceof EntityPlayer) {
             EntityPlayer player = (EntityPlayer) mount;
-            player.getEntityData().setBoolean(PLAYER_BOMB_LIFT_TAG, false);
-            player.getEntityData().setInteger(PLAYER_BOMB_CARRYING_TIME_TAG, 0);
         }
         if (mount != null) {
             this.mountEntity(null);

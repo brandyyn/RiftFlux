@@ -23,6 +23,8 @@ import java.util.List;
 @Mixin(PlayerControllerMP.class)
 public abstract class MixinPlayerControllerMP_PickupStar {
     @Unique
+    private boolean riftflux$capturing;
+    @Unique
     private Item[] riftflux$items = new Item[0];
     @Unique
     private int[] riftflux$metas = new int[0];
@@ -33,6 +35,11 @@ public abstract class MixinPlayerControllerMP_PickupStar {
             at = @At("HEAD"))
     private void riftflux$beforeClick(int windowId, int slot, int button, int mode, EntityPlayer player,
                                       CallbackInfoReturnable<ItemStack> cir) {
+        // No snapshot when no slot change can add a star (see PickupStarClientTracker.tracksSlotChanges).
+        this.riftflux$capturing = PickupStarClientTracker.tracksSlotChanges();
+        if (!this.riftflux$capturing) {
+            return;
+        }
         List<?> slots = player.openContainer.inventorySlots;
         int count = slots.size();
         if (this.riftflux$items.length < count) {
@@ -52,6 +59,10 @@ public abstract class MixinPlayerControllerMP_PickupStar {
             at = @At("RETURN"))
     private void riftflux$afterClick(int windowId, int slot, int button, int mode, EntityPlayer player,
                                      CallbackInfoReturnable<ItemStack> cir) {
+        if (!this.riftflux$capturing) {
+            return;
+        }
+        this.riftflux$capturing = false;
         Container container = player.openContainer;
         List<?> slots = container.inventorySlots;
         int count = Math.min(slots.size(), this.riftflux$items.length);

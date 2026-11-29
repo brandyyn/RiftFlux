@@ -740,7 +740,7 @@ public final class AsyncMobDecisionPlanning {
             return new TargetDispatchResult(NO_RESULT, -1);
         }
         if (noResultUntil != 0L) {
-            TARGET_NO_RESULT_UNTIL.remove(handle);
+            TARGET_NO_RESULT_UNTIL.removeLong(handle);
         }
 
         TargetRequestState pending = TARGET_PENDING_REQUESTS.get(handle);

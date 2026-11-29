@@ -4,8 +4,6 @@ import cpw.mods.fml.common.Loader;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
 
-import java.lang.reflect.Method;
-
 public final class BattlegearCompat {
     private static Boolean availableCache;
     private static boolean checkedLoadedApi;
@@ -26,6 +24,11 @@ public final class BattlegearCompat {
             // mod. Do not let that early negative result permanently disable
             // the left-hand slot lookup after Battlegear finishes loading.
             availableCache = Boolean.FALSE;
+            // Once loading has finished the mod list is final: stop re-querying the Loader on every call
+            // (54 call sites, many per tick or frame) when Battlegear is absent.
+            if (Loader.instance().hasReachedState(cpw.mods.fml.common.LoaderState.AVAILABLE)) {
+                checkedLoadedApi = true;
+            }
             return false;
         }
 
@@ -41,7 +44,7 @@ public final class BattlegearCompat {
             availableCache = Boolean.TRUE;
             checkedLoadedApi = true;
             return true;
-        } catch (Throwable ignored) {
+        } catch (ClassNotFoundException ignored) {
             // Battlegear-for-Backhand omits the legacy inventory API; do not
             // activate any RiftFlux Battlegear integration for that fork.
         }
@@ -51,39 +54,38 @@ public final class BattlegearCompat {
     }
 
     public static boolean isBattlemode(EntityPlayer player) {
-        if (!isAvailable() || player == null) {
+        if (player == null || player.inventory == null || !isAvailable()) {
             return false;
         }
         return isBattlemodeInternal(player);
     }
 
     public static ItemStack getOffhandItem(EntityPlayer player) {
-        if (!isAvailable() || player == null) {
+        if (player == null || player.inventory == null || !isAvailable()) {
             return null;
         }
         return getOffhandItemInternal(player);
     }
 
     private static boolean isBattlemodeInternal(EntityPlayer player) {
-        Object result = invokeInventoryMethod(player, "battlegear2$isBattlemode");
-        return result instanceof Boolean && ((Boolean) result).booleanValue();
+        return LegacyInventoryApi.isBattlemode(player);
     }
 
     private static ItemStack getOffhandItemInternal(EntityPlayer player) {
-        Object result = invokeInventoryMethod(player, "battlegear2$getCurrentOffhandWeapon");
-        return result instanceof ItemStack ? (ItemStack) result : null;
+        return LegacyInventoryApi.getOffhandItem(player);
     }
 
-    private static Object invokeInventoryMethod(EntityPlayer player, String methodName) {
-        if (player == null || player.inventory == null) {
-            return null;
+    /** Loaded only after discovery confirms the legacy API exists; the Backhand fork omits it. */
+    private static final class LegacyInventoryApi {
+        private static boolean isBattlemode(EntityPlayer player) {
+            return player.inventory instanceof mods.battlegear2.api.core.IInventoryPlayerBattle
+                    && ((mods.battlegear2.api.core.IInventoryPlayerBattle) player.inventory).battlegear2$isBattlemode();
         }
 
-        try {
-            Method method = player.inventory.getClass().getMethod(methodName);
-            return method.invoke(player.inventory);
-        } catch (Throwable ignored) {
-            return null;
+        private static ItemStack getOffhandItem(EntityPlayer player) {
+            return player.inventory instanceof mods.battlegear2.api.core.IInventoryPlayerBattle
+                    ? ((mods.battlegear2.api.core.IInventoryPlayerBattle) player.inventory).battlegear2$getCurrentOffhandWeapon()
+                    : null;
         }
     }
 }

@@ -24,6 +24,7 @@ import org.apache.logging.log4j.Logger;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.lang.ref.SoftReference;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -45,7 +46,12 @@ public final class CreepsStructureTemplate {
     private static final Logger LOGGER = LogManager.getLogger("RiftFlux|MoreCreeps");
     private static final String RESOURCE_ROOT = "/assets/" + MoreCreeps.MODID + "/structures/";
 
-    private static final Map<String, CreepsStructureTemplate> CACHE = new HashMap<String, CreepsStructureTemplate>();
+    /**
+     * Soft references: a parsed castle is a couple of megabytes and structures generate rarely, so the JVM may drop
+     * a template under memory pressure; it is read again on its next use.
+     */
+    private static final Map<String, SoftReference<CreepsStructureTemplate>> CACHE =
+            new HashMap<String, SoftReference<CreepsStructureTemplate>>();
     private static final Set<String> FAILED = new HashSet<String>();
     private static final Set<String> WARNED = new HashSet<String>();
 
@@ -159,7 +165,8 @@ public final class CreepsStructureTemplate {
      * {@code null} if it is missing or unreadable (logged once).
      */
     public static synchronized CreepsStructureTemplate get(String name) {
-        CreepsStructureTemplate template = CACHE.get(name);
+        SoftReference<CreepsStructureTemplate> cached = CACHE.get(name);
+        CreepsStructureTemplate template = cached == null ? null : cached.get();
         if (template != null || FAILED.contains(name)) {
             return template;
         }
@@ -181,7 +188,7 @@ public final class CreepsStructureTemplate {
             return null;
         }
 
-        CACHE.put(name, template);
+        CACHE.put(name, new SoftReference<CreepsStructureTemplate>(template));
         return template;
     }
 

@@ -12,6 +12,7 @@ import net.minecraft.client.settings.GameSettings;
 import net.minecraft.client.resources.I18n;
 import net.minecraft.client.gui.Gui;
 import net.minecraft.client.gui.ScaledResolution;
+import net.minecraft.entity.item.EntityMinecart;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraftforge.client.event.RenderGameOverlayEvent;
 import net.minecraftforge.common.MinecraftForge;
@@ -22,11 +23,13 @@ public final class StarbeamRailHud extends Gui {
     private static final StarbeamRailHud INSTANCE = new StarbeamRailHud();
     private static boolean bootstrapped;
     private static boolean lastJumpPressed;
-    private static final String JUMP_PROMPT = "Jump to launch!";
+    private static final String JUMP_PROMPT_KEY = "gui.riftflux.starbeam.jump_prompt";
     private static final int LINE_HEIGHT = 10;
     private static final int JUMP_DISMOUNT_GRACE_TICKS = 5;
     private String cachedMountPrompt;
     private int cachedMountPromptKeyCode = Integer.MIN_VALUE;
+    private String cachedCartJumpPrompt;
+    private int cachedCartJumpPromptKeyCode = Integer.MIN_VALUE;
 
     private StarbeamRailHud() {
     }
@@ -56,7 +59,8 @@ public final class StarbeamRailHud extends Gui {
             return;
         }
 
-        boolean canShowJumpPrompt = player.ridingEntity instanceof EntityGrindStar;
+        boolean starbeam = player.ridingEntity instanceof EntityGrindStar;
+        boolean canShowJumpPrompt = starbeam || isJumpableCart(player);
         boolean canShowCustomMountPrompt = ModConfig.dualHotbarUseCustomMountOnboardPrompt;
         if (!canShowJumpPrompt && !canShowCustomMountPrompt) {
             return;
@@ -91,7 +95,7 @@ public final class StarbeamRailHud extends Gui {
             GL11.glEnable(GL11.GL_BLEND);
             GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
             if (showJumpPrompt) {
-                this.drawCentered(mc, res, JUMP_PROMPT, jumpY, (opacity << 24) | 0xFFFFFF);
+                this.drawCentered(mc, res, starbeam ? net.minecraft.util.StatCollector.translateToLocal(JUMP_PROMPT_KEY) : this.getCartJumpPrompt(mc), jumpY, (opacity << 24) | 0xFFFFFF);
             }
             if (showCustomMountPrompt) {
                 this.drawCentered(mc, res, this.getMountPrompt(mc), promptY, (opacity << 24) | 0xFFFFFF);
@@ -134,6 +138,22 @@ public final class StarbeamRailHud extends Gui {
 
         player.getEntityData().setBoolean(EntityGrindStar.STARBEAM_LAUNCH_PARTICLES, true);
         player.getEntityData().setInteger(EntityGrindStar.STARBEAM_LAUNCH_PARTICLE_START, player.ticksExisted);
+    }
+
+    /** Minecarts can hop while the Minecart module's cart jumping is on; a Rail Roller's cart (riding the wheel) cannot. */
+    private static boolean isJumpableCart(EntityPlayer player) {
+        return player.ridingEntity instanceof EntityMinecart && player.ridingEntity.ridingEntity == null
+                && com.voidsrift.riftflux.minecart.MinecartConfig.enableModule
+                && com.voidsrift.riftflux.minecart.MinecartConfig.cartJumpHeight > 0.0F;
+    }
+
+    private String getCartJumpPrompt(Minecraft mc) {
+        int keyCode = mc.gameSettings.keyBindJump.getKeyCode();
+        if (this.cachedCartJumpPrompt == null || this.cachedCartJumpPromptKeyCode != keyCode) {
+            this.cachedCartJumpPrompt = I18n.format("riftflux.minecart.jump_prompt", GameSettings.getKeyDisplayString(keyCode));
+            this.cachedCartJumpPromptKeyCode = keyCode;
+        }
+        return this.cachedCartJumpPrompt;
     }
 
     private String getMountPrompt(Minecraft mc) {

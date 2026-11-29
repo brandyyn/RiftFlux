@@ -1,5 +1,7 @@
 package com.voidsrift.riftflux.client.photomode;
 
+import com.gtnewhorizon.gtnhlib.datastructs.space.HashSet2D;
+
 public final class PhotoModeBlockRenderContext {
 
     private static final ThreadLocal<State> STATE = new ThreadLocal<State>();
@@ -8,7 +10,7 @@ public final class PhotoModeBlockRenderContext {
     }
 
     public static void begin(int x, int y, int z, int minX, int maxXExclusive, int minZ, int maxZExclusive) {
-        setState(x, y, z, minX, maxXExclusive, minZ, maxZExclusive, true, 0, 0);
+        setState(x, y, z, minX, maxXExclusive, minZ, maxZExclusive, true, 0, 0, null);
     }
 
     public static void begin(
@@ -55,12 +57,31 @@ public final class PhotoModeBlockRenderContext {
                 maxZExclusive,
                 true,
                 horizontalSideMask,
-                liquidSideMask
+                liquidSideMask,
+                null
         );
     }
 
+    /**
+     * Like the grid form, with the published chunk-column set: blocks in a missing column count
+     * as outside the grid, so faces towards it render with their own brightness.
+     */
+    public static void begin(
+            int x,
+            int y,
+            int z,
+            int minX,
+            int maxXExclusive,
+            int minZ,
+            int maxZExclusive,
+            int horizontalSideMask,
+            HashSet2D columns
+    ) {
+        setState(x, y, z, minX, maxXExclusive, minZ, maxZExclusive, true, horizontalSideMask, 0, columns);
+    }
+
     public static void beginForcedSides(int x, int y, int z, int horizontalSideMask) {
-        setState(x, y, z, 0, 0, 0, 0, false, horizontalSideMask, 0);
+        setState(x, y, z, 0, 0, 0, 0, false, horizontalSideMask, 0, null);
     }
 
     public static void end() {
@@ -95,7 +116,12 @@ public final class PhotoModeBlockRenderContext {
         return state != null
                 && state.active
                 && state.hasRenderGrid
-                && (x < state.minX || x >= state.maxXExclusive || z < state.minZ || z >= state.maxZExclusive);
+                && isOutsideGrid(state, x, z);
+    }
+
+    private static boolean isOutsideGrid(State state, int x, int z) {
+        return x < state.minX || x >= state.maxXExclusive || z < state.minZ || z >= state.maxZExclusive
+                || !AngelicaPhotoModeRenderGrid.hasColumn(state.columns, x >> 4, z >> 4);
     }
 
     public static boolean shouldForceHorizontalSide(int side) {
@@ -116,7 +142,7 @@ public final class PhotoModeBlockRenderContext {
             return false;
         }
 
-        if (state.hasRenderGrid && (x < state.minX || x >= state.maxXExclusive || z < state.minZ || z >= state.maxZExclusive)) {
+        if (state.hasRenderGrid && isOutsideGrid(state, x, z)) {
             return true;
         }
 
@@ -188,7 +214,8 @@ public final class PhotoModeBlockRenderContext {
             int maxZExclusive,
             boolean hasRenderGrid,
             int horizontalSideMask,
-            int liquidSideMask
+            int liquidSideMask,
+            HashSet2D columns
     ) {
         State state = STATE.get();
         if (state == null) {
@@ -205,6 +232,7 @@ public final class PhotoModeBlockRenderContext {
         state.hasRenderGrid = hasRenderGrid;
         state.horizontalSideMask = horizontalSideMask;
         state.liquidSideMask = liquidSideMask;
+        state.columns = columns;
         state.active = true;
     }
 
@@ -219,6 +247,7 @@ public final class PhotoModeBlockRenderContext {
         private boolean hasRenderGrid;
         private int horizontalSideMask;
         private int liquidSideMask;
+        private HashSet2D columns;
         private boolean active;
     }
 }

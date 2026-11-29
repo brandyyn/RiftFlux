@@ -1,6 +1,7 @@
 package com.voidsrift.riftflux.spawning;
 
 import com.voidsrift.riftflux.ModConfig;
+import com.gtnewhorizon.gtnhlib.datastructs.space.HashSet2D;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import it.unimi.dsi.fastutil.objects.Reference2ObjectOpenHashMap;
 import java.util.List;
@@ -85,6 +86,7 @@ public final class PlayerProximityZones {
         private final LongOpenHashSet near = new LongOpenHashSet();
         private final LongOpenHashSet mid = new LongOpenHashSet();
         private final LongOpenHashSet spawnBlocked = new LongOpenHashSet();
+        private final HashSet2D playerChunks = new HashSet2D();
         private long builtTick = Long.MIN_VALUE / 2;
         private boolean anyPlayers;
 
@@ -93,14 +95,17 @@ public final class PlayerProximityZones {
 
         /** Protection radius the map was last built with; a view-distance change forces a rebuild. */
         private int builtNearChunks = -1;
+        private int builtBlockRadius = Integer.MIN_VALUE;
 
         private void rebuild(World world, long tick) {
             this.builtTick = tick;
             List<EntityPlayer> players = world.playerEntities;
             int size = players.size();
             int nearChunks = protectRadius();
-            boolean radiusChanged = nearChunks != this.builtNearChunks;
+            int blockRadius = ModConfig.mobSpawnMinPlayerChunkDistance;
+            boolean radiusChanged = nearChunks != this.builtNearChunks || blockRadius != this.builtBlockRadius;
             this.builtNearChunks = nearChunks;
+            this.builtBlockRadius = blockRadius;
             int midChunks = nearChunks + RANDOM_BAND_CHUNKS;
             if (!this.positionsChanged(players, size) && !radiusChanged) {
                 return;
@@ -108,12 +113,16 @@ public final class PlayerProximityZones {
             this.near.clear();
             this.mid.clear();
             this.spawnBlocked.clear();
+            this.playerChunks.clear();
             this.anyPlayers = size > 0;
-            int blockRadius = ModConfig.mobSpawnMinPlayerChunkDistance;
             for (int i = 0; i < size; i++) {
                 long playerChunk = this.builtFrom[i];
                 int cx = (int) (playerChunk >> 32);
                 int cz = (int) playerChunk;
+                // Every player in the same chunk contributes identical zones.
+                if (!this.playerChunks.add(cx, cz)) {
+                    continue;
+                }
                 for (int dx = -midChunks; dx <= midChunks; dx++) {
                     for (int dz = -midChunks; dz <= midChunks; dz++) {
                         long key = ((long) (cx + dx) << 32) | ((cz + dz) & 0xFFFFFFFFL);

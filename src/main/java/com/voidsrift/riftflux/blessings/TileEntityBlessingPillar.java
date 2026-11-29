@@ -14,6 +14,29 @@ import java.util.Random;
 public class TileEntityBlessingPillar extends TileEntity {
     private String blessing;
     private boolean active;
+    /** Glint Rune colour (metadata 0-15) for the highlights and particles; -1 keeps the original purple. */
+    private int glint = -1;
+
+    public int getGlint() {
+        return glint;
+    }
+
+    /** Sets the colour during world generation, before any client can be tracking the block. */
+    void initGlint(int glint) {
+        this.glint = com.voidsrift.riftflux.vortex.lib.helper.GlintRuneColors.isColoredRune(glint) ? glint : -1;
+    }
+
+    public void setGlint(int glint) {
+        int value = com.voidsrift.riftflux.vortex.lib.helper.GlintRuneColors.isColoredRune(glint) ? glint : -1;
+        if (this.glint == value) {
+            return;
+        }
+        this.glint = value;
+        if (worldObj != null) {
+            worldObj.markBlockForUpdate(xCoord, yCoord, zCoord);
+            markDirty();
+        }
+    }
 
     public String getBlessing() {
         if (blessing == null) {
@@ -77,6 +100,9 @@ public class TileEntityBlessingPillar extends TileEntity {
         }
         tag.setString(BlessingHelper.NBT_BLESSING, blessing);
         tag.setBoolean("Active", active);
+        if (glint >= 0) {
+            tag.setByte("Glint", (byte) glint);
+        }
     }
 
     @Override
@@ -102,6 +128,7 @@ public class TileEntityBlessingPillar extends TileEntity {
             }
         }
         active = tag.getBoolean("Active");
+        glint = tag.hasKey("Glint") ? tag.getByte("Glint") : -1;
     }
 
     @Override

@@ -11,5 +11,6 @@ public class RenderManDog extends RenderCreepOwnable {
         super(new ModelManDog(), 0.5F);
         setNameTagModelHeight(2.19F);
         setHeldItemArm(((ModelManDog) mainModel).bipedRightArm);
+        setMouth(((ModelManDog) mainModel).bipedHead, 0.0F, -4.0F, -11.0F, 0.6F);
     }
 }

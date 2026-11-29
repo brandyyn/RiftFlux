@@ -104,7 +104,7 @@ public final class ChatBubbleColorManager {
         if (hasColor) {
             CLIENT_COLORS.put(parsedUuid, color & 0xFFFFFF);
         } else {
-            CLIENT_COLORS.remove(parsedUuid);
+            CLIENT_COLORS.removeInt(parsedUuid);
         }
     }
 
@@ -124,7 +124,7 @@ public final class ChatBubbleColorManager {
         if (hasColor) {
             CLIENT_TEXT_COLORS.put(parsedUuid, color & 0xFFFFFF);
         } else {
-            CLIENT_TEXT_COLORS.remove(parsedUuid);
+            CLIENT_TEXT_COLORS.removeInt(parsedUuid);
         }
     }
 

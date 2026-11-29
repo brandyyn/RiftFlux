@@ -146,8 +146,12 @@ public abstract class TileEntityContainer extends TileEntity {
 	/** Called when the container is destroyed to drop its contents. */
 	public void dropContents() {
 		if (contents != null)
-			for (ItemStack stack : contents)
+			for (int slot = 0; slot < contents.length; slot++) {
+				ItemStack stack = contents[slot];
+				// Transfer ownership before spawn callbacks can inspect this inventory.
+				contents[slot] = null;
 				WorldUtils.dropStackFromBlock(worldObj, xCoord, yCoord, zCoord, stack);
+			}
 	}
 	
 	/** Called before the tile entity is being rendered as an item.

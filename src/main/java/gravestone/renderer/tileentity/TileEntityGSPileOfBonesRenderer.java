@@ -15,17 +15,27 @@ import org.lwjgl.opengl.GL13;
 
 @SideOnly(Side.CLIENT)
 public class TileEntityGSPileOfBonesRenderer extends TileEntitySpecialRenderer {
+   private static TileEntityGSPileOfBonesRenderer instance;
    private ModelPileOfBones pileOfBonesModel = new ModelPileOfBones();
    private final int[] modelDisplayLists = new int[]{-1, -1};
 
+   public TileEntityGSPileOfBonesRenderer() {
+      instance = this;
+   }
+
+   public static void releaseCachedGeometry() {
+      // The reload listener is registered before the renderer is constructed.
+      if (instance == null) return;
+      for (int i = 0; i < instance.modelDisplayLists.length; ++i) {
+         int displayList = instance.modelDisplayLists[i];
+         if (displayList != -1) {
+            GLAllocation.deleteDisplayLists(displayList);
+            instance.modelDisplayLists[i] = -1;
+         }
+      }
+   }
+
    public void renderTileEntityCandleAt(TileEntityGSPileOfBones tileEntity, float x, float y, float z, float par8) {
-      int previousActiveTexture = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
-      int previousClientActiveTexture = GlTextureStateCompat.clientActiveTexture();
-      int previousMatrixMode = GL11.glGetInteger(GL11.GL_MATRIX_MODE);
-      GlTextureStateCompat.activate(OpenGlHelper.defaultTexUnit);
-      int previousTexture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
-      GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
-      GL11.glMatrixMode(GL11.GL_MODELVIEW);
       GL11.glPushMatrix();
       try {
          this.bindTexture(Resources.PILE_OF_BONES);
@@ -60,18 +70,16 @@ public class TileEntityGSPileOfBonesRenderer extends TileEntitySpecialRenderer {
 
          this.renderCachedModel(meta != 0);
       } finally {
-         GL11.glMatrixMode(GL11.GL_MODELVIEW);
          GL11.glPopMatrix();
-         GL11.glPopAttrib();
-         GlTextureStateCompat.activate(OpenGlHelper.defaultTexUnit);
-         GlTextureStateCompat.restore(previousTexture);
-         GlTextureStateCompat.activate(previousActiveTexture);
-         GlTextureStateCompat.activateClient(previousClientActiveTexture);
-         GL11.glMatrixMode(previousMatrixMode);
       }
    }
 
    private void renderCachedModel(boolean haveSkull) {
+      // Under Angelica, direct ModelRenderer calls are batched; the aggregate list is not.
+      if (TileEntityGSGraveStoneRenderer.DIRECT_MODEL_PARTS) {
+         this.pileOfBonesModel.renderAll(haveSkull);
+         return;
+      }
       int index = haveSkull ? 1 : 0;
       int displayList = this.modelDisplayLists[index];
       if (displayList == -1) {

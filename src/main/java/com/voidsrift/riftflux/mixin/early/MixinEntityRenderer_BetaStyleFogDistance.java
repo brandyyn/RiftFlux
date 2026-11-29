@@ -1,5 +1,6 @@
 package com.voidsrift.riftflux.mixin.early;
 
+import com.voidsrift.riftflux.ModConfig;
 import com.voidsrift.riftflux.client.PostProcessRenderer;
 import com.voidsrift.riftflux.client.sky.FogStateCompat;
 import com.voidsrift.riftflux.client.sky.FogDistanceGradientState;
@@ -32,6 +33,9 @@ public abstract class MixinEntityRenderer_BetaStyleFogDistance {
 
     @Shadow
     private float farPlaneDistance;
+    @Shadow private float fogColorRed;
+    @Shadow private float fogColorGreen;
+    @Shadow private float fogColorBlue;
 
     @Inject(method = "renderWorld(FJ)V", at = @At("HEAD"))
     private void riftflux$beginMistWorldRender(
@@ -95,6 +99,11 @@ public abstract class MixinEntityRenderer_BetaStyleFogDistance {
             return;
         }
 
+        if (ThaumcraftBiomeAtmosphere.hasCurseFog(view)) {
+            riftflux$applyFogDistance(world, 0.0F, Math.min(this.farPlaneDistance, ModConfig.curseFogDistance));
+            return;
+        }
+
         float[] fogDistance = ThaumcraftBiomeAtmosphere.resolveFogDistance(
                 world,
                 view,
@@ -126,12 +135,15 @@ public abstract class MixinEntityRenderer_BetaStyleFogDistance {
             return;
         }
 
-        float gradientStart = fogDistance[0];
-        float gradientEnd = fogDistance[1];
+        riftflux$applyFogDistance(world, fogDistance[0], fogDistance[1]);
+    }
+
+    @org.spongepowered.asm.mixin.Unique
+    private void riftflux$applyFogDistance(WorldClient world, float gradientStart, float gradientEnd) {
         FogStateCompat.fogi(GL11.GL_FOG_MODE, GL11.GL_LINEAR);
         FogStateCompat.fogf(GL11.GL_FOG_START, gradientStart);
         FogStateCompat.fogf(GL11.GL_FOG_END, gradientEnd);
-        PostProcessRenderer.captureWorldFogRange(gradientStart, gradientEnd);
+        PostProcessRenderer.captureWorldFogRange(gradientStart, gradientEnd, this.fogColorRed, this.fogColorGreen, this.fogColorBlue);
 
         if (SunriseSkyTintHelper.shouldUseFogDistanceGradient(world)) {
             FogDistanceGradientState.setFogDistance(

@@ -10,12 +10,10 @@ package de.sanandrew.mods.claysoldiers.client.event;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
-import de.sanandrew.core.manpack.util.javatuples.Triplet;
 import de.sanandrew.mods.claysoldiers.client.event.SoldierRenderEvent;
 import de.sanandrew.mods.claysoldiers.client.render.entity.RenderClayMan;
 import de.sanandrew.mods.claysoldiers.entity.EntityClayMan;
 import de.sanandrew.mods.claysoldiers.util.soldier.upgrade.SoldierUpgrades;
-import java.util.ArrayList;
 import java.util.Random;
 import net.minecraft.client.renderer.OpenGlHelper;
 import net.minecraft.client.renderer.Tessellator;
@@ -28,6 +26,8 @@ import org.lwjgl.opengl.GL11;
 @SideOnly(value=Side.CLIENT)
 public class SoldierBodyRenderHandler {
     private Random p_thunderboldRNG = new Random();
+    // Render-thread scratch: at most ten random points plus the two endpoints.
+    private final double[] thunderboltOffsets = new double[12 * 3];
     private ItemStack p_feather = new ItemStack(Items.feather);
     private ItemStack p_glass = new ItemStack(Blocks.glass);
     private ItemStack p_glassStained = new ItemStack(Blocks.stained_glass);
@@ -93,14 +93,20 @@ public class SoldierBodyRenderHandler {
         double originX = effectNbt.getDouble("originX") - clayMan.posX + targetX;
         double originY = effectNbt.getDouble("originY") - clayMan.posY + targetY;
         double originZ = effectNbt.getDouble("originZ") - clayMan.posZ + targetZ;
-        ArrayList<Triplet<Double, Double, Double>> randCoords = new ArrayList<Triplet<Double, Double, Double>>();
-        randCoords.add(Triplet.with(0.0, 0.0, 0.0));
+        double[] offsets = this.thunderboltOffsets;
+        offsets[0] = offsets[1] = offsets[2] = 0.0;
         this.p_thunderboldRNG.setSeed(effectNbt.getLong("randomLightning"));
         int size = this.p_thunderboldRNG.nextInt(5) + 6;
         for (int i = 0; i < size; ++i) {
-            randCoords.add(Triplet.with(this.p_thunderboldRNG.nextDouble() * 0.5 - 0.25, this.p_thunderboldRNG.nextDouble() * 0.5 - 0.25, this.p_thunderboldRNG.nextDouble() * 0.5 - 0.25));
+            int offset = (i + 1) * 3;
+            offsets[offset] = this.p_thunderboldRNG.nextDouble() * 0.5 - 0.25;
+            offsets[offset + 1] = this.p_thunderboldRNG.nextDouble() * 0.5 - 0.25;
+            offsets[offset + 2] = this.p_thunderboldRNG.nextDouble() * 0.5 - 0.25;
         }
-        randCoords.add(Triplet.with(0.0, 0.25, 0.0));
+        int endpoint = (size + 1) * 3;
+        offsets[endpoint] = 0.0;
+        offsets[endpoint + 1] = 0.25;
+        offsets[endpoint + 2] = 0.0;
         ++size;
         GL11.glEnable((int)3042);
         GL11.glDisable((int)3553);
@@ -115,14 +121,14 @@ public class SoldierBodyRenderHandler {
         int brightY = brightness / 65536;
         OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, (float)brightX / 1.0f, (float)brightY / 1.0f);
         for (int i = 0; i < size; ++i) {
-            Triplet origin = (Triplet)randCoords.get(i);
-            Triplet target = (Triplet)randCoords.get(i + 1);
-            double oX = originX + (targetX - originX) / (double)size * (double)i + (Double)origin.getValue0();
-            double tX = originX + (targetX - originX) / (double)size * (double)(i + 1) + (Double)target.getValue0();
-            double oY = originY + (targetY - originY) / (double)size * (double)i + (Double)origin.getValue1();
-            double tY = originY + (targetY - originY) / (double)size * (double)(i + 1) + (Double)target.getValue1();
-            double oZ = originZ + (targetZ - originZ) / (double)size * (double)i + (Double)origin.getValue2();
-            double tZ = originZ + (targetZ - originZ) / (double)size * (double)(i + 1) + (Double)target.getValue2();
+            int origin = i * 3;
+            int target = origin + 3;
+            double oX = originX + (targetX - originX) / (double)size * (double)i + offsets[origin];
+            double tX = originX + (targetX - originX) / (double)size * (double)(i + 1) + offsets[target];
+            double oY = originY + (targetY - originY) / (double)size * (double)i + offsets[origin + 1];
+            double tY = originY + (targetY - originY) / (double)size * (double)(i + 1) + offsets[target + 1];
+            double oZ = originZ + (targetZ - originZ) / (double)size * (double)i + offsets[origin + 2];
+            double tZ = originZ + (targetZ - originZ) / (double)size * (double)(i + 1) + offsets[target + 2];
             SoldierBodyRenderHandler.drawThunderboldPart(Tessellator.instance, oX, oY, oZ, tX, tY, tZ);
         }
         GL11.glColor4f((float)1.0f, (float)1.0f, (float)1.0f, (float)1.0f);

@@ -64,7 +64,7 @@ public abstract class MixinGuiSelectWorld_AsyncLoad extends GuiScreen {
     private void riftflux$applyLoadedWorldList(int mouseX, int mouseY, float partialTicks, CallbackInfo ci) {
         AnvilConverterException error = WorldSelectionCache.consumePendingError();
         if (error != null && (this.field_146639_s == null || this.field_146639_s.isEmpty())) {
-            this.mc.displayGuiScreen(new GuiErrorScreen("Unable to load worlds", error.getMessage()));
+            this.mc.displayGuiScreen(new GuiErrorScreen(net.minecraft.client.resources.I18n.format("gui.riftflux.unable_to_load_worlds"), error.getMessage()));
             return;
         }
 
@@ -82,13 +82,8 @@ public abstract class MixinGuiSelectWorld_AsyncLoad extends GuiScreen {
     @Inject(method = "drawScreen", at = @At("TAIL"))
     private void riftflux$drawLoadingWorldsMessage(int mouseX, int mouseY, float partialTicks, CallbackInfo ci) {
         if (WorldSelectionCache.isLoading() && (this.field_146639_s == null || this.field_146639_s.isEmpty())) {
-            this.drawCenteredString(this.fontRendererObj, "Loading worlds...", this.width / 2, this.height / 2, 0xA0A0A0);
+            this.drawCenteredString(this.fontRendererObj, net.minecraft.util.StatCollector.translateToLocal("text.riftflux.loading_worlds"), this.width / 2, this.height / 2, 0xA0A0A0);
         }
-    }
-
-    @Inject(method = "onGuiClosed", at = @At("HEAD"))
-    private void riftflux$releaseWorldSelectionCache(CallbackInfo ci) {
-        WorldSelectionCache.releaseScreenCache();
     }
 
     private void riftflux$setSelectionButtonsEnabled(boolean enabled) {

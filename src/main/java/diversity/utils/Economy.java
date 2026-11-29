@@ -13,9 +13,10 @@
  */
 package diversity.utils;
 
-import com.google.common.collect.HashBasedTable;
-import com.google.common.collect.Table;
-import java.util.Map;
+import it.unimi.dsi.fastutil.ints.Int2ObjectLinkedOpenHashMap;
+import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
+import it.unimi.dsi.fastutil.objects.Object2ObjectLinkedOpenHashMap;
+import it.unimi.dsi.fastutil.objects.Object2ObjectMap;
 import net.minecraft.block.Block;
 import net.minecraft.init.Blocks;
 import net.minecraft.init.Items;
@@ -37,7 +38,7 @@ public class Economy {
     }
 
     public static float getPrice(Item item, int metaData) {
-        return Float.valueOf(((IPrice)IPrice.priceMap.get((Object)item, (Object)metaData)).getPrice()).floatValue();
+        return IPrice.priceMap.get(item).get(metaData).getPrice();
     }
 
     public static float getPrice(Item item) {
@@ -45,17 +46,19 @@ public class Economy {
     }
 
     public static Item getItem(IPrice itemPrice) {
-        for (Table.Cell cell : IPrice.priceMap.cellSet()) {
-            if (!((IPrice)cell.getValue()).name().equals(itemPrice.name())) continue;
-            return (Item)cell.getRowKey();
+        for (Object2ObjectMap.Entry<Item, Int2ObjectLinkedOpenHashMap<IPrice>> row : IPrice.priceMap.object2ObjectEntrySet()) {
+            for (IPrice price : row.getValue().values()) {
+                if (price.name().equals(itemPrice.name())) return row.getKey();
+            }
         }
         return null;
     }
 
     public static int getMetadata(IPrice itemPrice) {
-        for (Table.Cell cell : IPrice.priceMap.cellSet()) {
-            if (!((IPrice)cell.getValue()).name().equals(itemPrice.name())) continue;
-            return (Integer)cell.getColumnKey();
+        for (Int2ObjectLinkedOpenHashMap<IPrice> row : IPrice.priceMap.values()) {
+            for (Int2ObjectMap.Entry<IPrice> entry : row.int2ObjectEntrySet()) {
+                if (entry.getValue().name().equals(itemPrice.name())) return entry.getIntKey();
+            }
         }
         return 0;
     }
@@ -425,7 +428,12 @@ public class Economy {
         private EPrice(Item item, int metadataId, float price) {
             this.defaultPrice = price;
             this.price = price;
-            priceMap.put(item, metadataId, this);
+            Int2ObjectLinkedOpenHashMap<IPrice> row = priceMap.get(item);
+            if (row == null) {
+                row = new Int2ObjectLinkedOpenHashMap<>();
+                priceMap.put(item, row);
+            }
+            row.put(metadataId, this);
         }
 
         public float getDefaultPrice() {
@@ -461,8 +469,8 @@ public class Economy {
         }
 
         public IItem[] getIPrices() {
-            // Guava Table.row() has a fixed boxed Map view; retain boxing only at this API boundary.
-            Map<Integer, IPrice> map = IPrice.priceMap.row(this.item);
+            Int2ObjectLinkedOpenHashMap<IPrice> map = IPrice.priceMap.get(this.item);
+            if (map == null) return new IItem[0];
             IItem[] prices = new IItem[map.size()];
             int index = 0;
             for (IPrice price : map.values()) {
@@ -476,7 +484,9 @@ public class Economy {
     }
 
     public static interface IPrice {
-        public static final Table<Item, Integer, IPrice> priceMap = HashBasedTable.create();
+        // Linked maps preserve Guava HashBasedTable's row and metadata insertion order.
+        public static final Object2ObjectLinkedOpenHashMap<Item, Int2ObjectLinkedOpenHashMap<IPrice>> priceMap =
+                new Object2ObjectLinkedOpenHashMap<>();
 
         public String name();
 

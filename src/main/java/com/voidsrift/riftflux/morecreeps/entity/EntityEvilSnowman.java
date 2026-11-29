@@ -7,7 +7,6 @@ import net.minecraft.block.Block;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.EnumCreatureType;
-import net.minecraft.entity.ai.EntityAIBreakDoor;
 import net.minecraft.entity.ai.EntityAIHurtByTarget;
 import net.minecraft.entity.ai.EntityAILookIdle;
 import net.minecraft.entity.ai.EntityAIMoveTowardsRestriction;
@@ -119,10 +118,8 @@ public class EntityEvilSnowman extends EntityCreepBase implements IMob, IEntityC
         clearAITasks();
 
         getNavigator().setCanSwim(true);
-        getNavigator().setBreakDoors(true);
 
         tasks.addTask(1, new EntityAISwimming(this));
-        tasks.addTask(2, new EntityAIBreakDoor(this));
         // 1.2.5 hit whatever was closer than the snow size.
         tasks.addTask(3, new EntityCreepAIAttackMelee(this, 1.0D, 1.0D, true) {
             @Override

@@ -2,6 +2,8 @@ package com.voidsrift.riftflux.vortex.lib.helper;
 
 import cpw.mods.fml.common.registry.GameRegistry;
 import java.util.HashMap;
+import java.util.WeakHashMap;
+import java.lang.ref.WeakReference;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import com.voidsrift.riftflux.vortex.lib.container.InventoryRucksack;
@@ -16,6 +18,10 @@ public class ContainerHelper {
    private static Item rucksack;
    private static Item focusPouch;
    private static HashMap<Item, String> containers = new HashMap();
+   // ItemStack uses identity equality. Weak values prevent inventory -> carrier references
+   // from retaining the weak keys after every GUI/helper releases its inventory.
+   private static final WeakHashMap<ItemStack, WeakReference<InventoryRucksack>> rucksackInventories =
+         new WeakHashMap<ItemStack, WeakReference<InventoryRucksack>>();
 
    public static final void init() {
       toolbelt = GameRegistry.findItem("riftflux", "toolbelt");
@@ -34,8 +40,14 @@ public class ContainerHelper {
       return new InventoryToolbelt(stack);
    }
 
-   public static InventoryRucksack getRucksackInventory(ItemStack stack) {
-      return new InventoryRucksack(stack);
+   public static synchronized InventoryRucksack getRucksackInventory(ItemStack stack) {
+      WeakReference<InventoryRucksack> reference = rucksackInventories.get(stack);
+      InventoryRucksack inventory = reference == null ? null : reference.get();
+      if (inventory == null) {
+         inventory = new InventoryRucksack(stack);
+         rucksackInventories.put(stack, new WeakReference<InventoryRucksack>(inventory));
+      }
+      return inventory;
    }
 
    public static InventoryGluttonyCharm getGluttonyCharmInventory(ItemStack stack) {

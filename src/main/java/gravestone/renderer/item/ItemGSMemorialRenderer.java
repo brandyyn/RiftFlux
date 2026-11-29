@@ -13,6 +13,7 @@ import net.minecraftforge.client.IItemRenderer.ItemRendererHelper;
 
 @SideOnly(Side.CLIENT)
 public class ItemGSMemorialRenderer implements IItemRenderer {
+   private final TileEntityGSMemorial tileEntity = new TileEntityGSMemorial();
    public boolean handleRenderType(ItemStack item, ItemRenderType type) {
       return true;
    }
@@ -22,7 +23,14 @@ public class ItemGSMemorialRenderer implements IItemRenderer {
    }
 
    public void renderItem(ItemRenderType type, ItemStack item, Object... data) {
-      TileEntityGSMemorial te = new TileEntityGSMemorial();
+      TileEntityGSMemorial te = this.tileEntity;
+      // Reset every item-owned field so the shared preview never inherits the
+      // previous stack's material, enchantment or gibbet occupant.
+      te.setGraveType((byte)0);
+      te.setGraveMaterial(null);
+      te.setEnchanted(false);
+      te.setHangedMob(EnumHangedMobs.NONE);
+      te.setHangedVillagerProfession(0);
       if (item.stackTagCompound != null) {
          te.setGraveType(item.stackTagCompound.getByte("GraveType"));
          GraveStoneMaterialHelper.copyFromItemTag(te, item.stackTagCompound);

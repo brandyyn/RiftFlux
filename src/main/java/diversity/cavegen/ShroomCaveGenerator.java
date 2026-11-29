@@ -3,6 +3,7 @@
  */
 package diversity.cavegen;
 
+
 import diversity.cavegen.ICaveGenerator;
 import diversity.utils.EnumCubeType;
 import diversity.utils.Point;
@@ -123,9 +124,10 @@ implements ICaveGenerator {
 
     @Override
     public void generateBlockType(Random random, Table3d blocks, int waterLevel) {
-        for (Integer y : blocks.descendingKeySet()) {
-            for (Integer x : blocks.rowKeySet(y)) {
-                for (Integer z : blocks.columnKeySet(y, x)) {
+        for (int y = blocks.maxY(); y >= blocks.minY(); --y) {
+            for (int x = blocks.minX(); x <= blocks.maxX(); ++x) {
+                for (int z = blocks.minZ(); z <= blocks.maxZ(); ++z) {
+                    if (!blocks.containsKey(x, y, z)) continue;
                     if (!blocks.containsKey(x, y + 1, z) && blocks.containsKey(x + 1, y - 1, z) && blocks.containsKey(x - 1, y - 1, z) && blocks.containsKey(x, y - 1, z + 1) && blocks.containsKey(x, y - 1, z - 1)) {
                         blocks.put(x, y, z, EnumCubeType.ROOF);
                         continue;
@@ -143,7 +145,9 @@ implements ICaveGenerator {
                             blocks.put(x, y, z, EnumCubeType.GROUND);
                             continue;
                         }
-                        if (!(!blocks.containsKey(x, y + 1, z) || !blocks.get(x, y + 1, z).equals((Object)EnumCubeType.GROUND) && !blocks.get(x, y + 1, z).equals((Object)EnumCubeType.UNDERGROUND) || blocks.containsKey(x, y + 3, z) && blocks.get(x, y + 2, z).equals((Object)EnumCubeType.UNDERGROUND) && blocks.get(x, y + 2, z).equals((Object)EnumCubeType.GROUND))) {
+                        // The former upper-cell clause required one enum to equal two values and could dereference a missing cell.
+                        EnumCubeType above = blocks.get(x, y + 1, z);
+                        if (above == EnumCubeType.GROUND || above == EnumCubeType.UNDERGROUND) {
                             blocks.put(x, y, z, EnumCubeType.UNDERGROUND);
                             continue;
                         }

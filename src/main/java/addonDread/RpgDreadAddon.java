@@ -117,7 +117,6 @@ public class RpgDreadAddon {
         FMLLog.info("RPGInventory Necromancer and Paladin addon enabled");
         registerRecipes();
         registerPotions();
-        FMLCommonHandler.instance().bus().register(new CommonTickHandlerRpgPlus());
         DreadEventHooks dreadEvents = new DreadEventHooks();
         MinecraftForge.EVENT_BUS.register(dreadEvents);
         com.voidsrift.riftflux.util.PlayerTicks.register(dreadEvents);

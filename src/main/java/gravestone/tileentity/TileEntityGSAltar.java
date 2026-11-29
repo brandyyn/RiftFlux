@@ -13,6 +13,12 @@ import net.minecraft.network.play.server.S35PacketUpdateTileEntity;
 import net.minecraft.tileentity.TileEntity;
 
 public class TileEntityGSAltar extends TileEntity implements IInventory {
+    /** Nothing to tick: keeps every placed block of this type off the world tick list. */
+    @Override
+    public boolean canUpdate() {
+        return false;
+    }
+
    private ItemStack corpse = null;
 
    public boolean hasCorpse() {
@@ -64,6 +70,8 @@ public class TileEntityGSAltar extends TileEntity implements IInventory {
       super.readFromNBT(nbtTag);
       if (nbtTag.hasKey("Corpse")) {
          this.corpse = ItemStack.loadItemStackFromNBT(nbtTag.getCompoundTag("Corpse"));
+      } else {
+         this.corpse = null;
       }
 
    }
@@ -119,15 +127,14 @@ public class TileEntityGSAltar extends TileEntity implements IInventory {
    }
 
    public ItemStack decrStackSize(int slot, int amt) {
+      if (slot != 0 || amt <= 0) return null;
       ItemStack stack = this.getStackInSlot(slot);
       if (stack != null) {
          if (stack.stackSize <= amt) {
             this.setInventorySlotContents(slot, (ItemStack)null);
          } else {
             stack = stack.splitStack(amt);
-            if (stack.stackSize == 0) {
-               this.setInventorySlotContents(slot, (ItemStack)null);
-            }
+            this.markDirty();
          }
       }
 

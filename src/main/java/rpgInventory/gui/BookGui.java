@@ -18,7 +18,7 @@ import org.lwjgl.opengl.GL11;
 
 public class BookGui
 extends GuiScreen {
-    public static String hi = "Wizard's Knowledge";
+    private static final String TITLE_KEY = "gui.rpginventory.wizard_book.title";
     public final int xSizeOfTexture = 166;
     private static final ResourceLocation gui = new ResourceLocation("rpginventorymod:textures/gui/bookgui.png");
     public final int ySizeOfTexture = 181;
@@ -59,7 +59,7 @@ extends GuiScreen {
         this.drawTexturedModalRect(posX + 64, posY + 124, 176, 0, 16, 16);
         this.drawTexturedModalRect(posX + 80, posY + 124, 176, 16, 16, 16);
         this.drawTexturedModalRect(posX + 112, posY + 124, 176, 80, 16, 16);
-        this.drawString(this.fontRendererObj, hi, posX + 40, posY + 10, 0xFFFFFF);
+        this.drawString(this.fontRendererObj, net.minecraft.util.StatCollector.translateToLocal(TITLE_KEY), posX + 40, posY + 10, 0xFFFFFF);
         super.drawScreen(i, j, f);
     }
 
@@ -67,7 +67,7 @@ extends GuiScreen {
         this.buttonList.clear();
         int posX = (this.width - 166) / 2;
         int posY = (this.height - 181) / 2;
-        this.buttonList.add(new GuiButton(0, posX + 176, posY, 20, 20, "X"));
+        this.buttonList.add(new GuiButton(0, posX + 176, posY, 20, 20, net.minecraft.util.StatCollector.translateToLocal("text.riftflux.x")));
     }
 }
 

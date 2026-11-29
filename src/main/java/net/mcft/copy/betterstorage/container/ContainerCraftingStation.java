@@ -94,6 +94,7 @@ public class ContainerCraftingStation extends ContainerBetterStorage {
 	
 	@Override
 	public ItemStack slotClick(int slotId, int button, int special, EntityPlayer player) {
+		if (!canInteractWith(player)) return null;
 		if (!inv.outputIsReal && (inv.currentCrafting != null) && (slotId >= 9) && (slotId < 18) &&
 		    (inv.output[slotId - 9] != null) && inv.canTake(player) && (special != 3)) {
 			ItemStack craftingStack = inv.output[slotId - 9];

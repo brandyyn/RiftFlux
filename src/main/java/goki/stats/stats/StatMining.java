@@ -32,7 +32,7 @@ extends ToolSpecificStat {
 
     @Override
     public String getAppliedDescriptionString(EntityPlayer player) {
-        return "Mine " + Helper.trimDecimals(this.getBonus(this.getPlayerStatLevel(player)) * 100.0f, 1) + "% faster.";
+        return net.minecraft.util.StatCollector.translateToLocalFormatted("stat.gokistats.mining.description", Helper.trimDecimals(this.getBonus(this.getPlayerStatLevel(player)) * 100.0f, 1));
     }
 
     @Override

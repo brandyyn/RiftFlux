@@ -32,6 +32,13 @@ public class CommonProxy {
         return false;
     }
 
+    public void onHangingLadderContact(EntityPlayer player, int x, int y, int z, int metadata) {
+    }
+
+    /** @param ladderMeta ladder metadata (2..5) whose shape matches the touched vine face */
+    public void onHangingVineContact(EntityPlayer player, net.minecraft.block.Block block, int x, int y, int z, int ladderMeta) {
+    }
+
     public boolean beginFishingRodCharge() {
         return false;
     }
@@ -62,7 +69,7 @@ public class CommonProxy {
         // no-op on server
     }
 
-    public void showFishingCatch(ItemStack[] stacks) {
+    public void showFishingCatch(ItemStack[] stacks, String[] entityNames, int[] entityCounts) {
         // no-op on server
     }
 

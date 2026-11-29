@@ -36,10 +36,7 @@ public final class PaintingTooltipHandler {
             nameColor = EnumChatFormatting.AQUA;
         }
 
-        event.toolTip.add(
-                EnumChatFormatting.GRAY + "Selected Painting: "
-                        + nameColor + selectedName
-        );
-        event.toolTip.add(EnumChatFormatting.DARK_GRAY + "Crouch + Right-click to select paintings");
+        event.toolTip.add(net.minecraft.util.StatCollector.translateToLocalFormatted("text.riftflux.sselected_painting_s_s", EnumChatFormatting.GRAY, nameColor, selectedName));
+        event.toolTip.add(net.minecraft.util.StatCollector.translateToLocalFormatted("text.riftflux.scrouch_right_click_to_select_paintings", EnumChatFormatting.DARK_GRAY));
     }
 }

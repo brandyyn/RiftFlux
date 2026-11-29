@@ -18,7 +18,7 @@ public class ChromatiCraftItemFabricatorTooltipHandler {
             return;
         }
 
-        String disabled = EnumChatFormatting.RED + "Disabled";
+        String disabled = EnumChatFormatting.RED + net.minecraft.util.StatCollector.translateToLocal("tooltip.riftflux.chromaticraft.disabled");
         if (!event.toolTip.contains(disabled)) {
             event.toolTip.add(disabled);
         }

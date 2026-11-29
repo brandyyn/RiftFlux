@@ -15,7 +15,7 @@ import net.minecraft.util.StatCollector;
 /** Collection item preserving each catch as metadata with a dedicated icon. */
 public final class ItemToontownFish extends Item {
     @SideOnly(Side.CLIENT)
-    private IIcon[] fishIcons = new IIcon[0];
+    private IIcon[] fishIcons;
 
     public ItemToontownFish() {
         this.setHasSubtypes(true);
@@ -35,7 +35,7 @@ public final class ItemToontownFish extends Item {
     public String getItemStackDisplayName(ItemStack stack) {
         FishingCatch fish = FishingCatalog.get(stack == null ? 0 : stack.getItemDamage());
         if (fish == null) {
-            return "Fish";
+            return StatCollector.translateToLocal("item.riftflux.toontown_fish.unknown.name");
         }
         String name = StatCollector.translateToLocal("item.riftflux.toontown_fish." + getTranslationId(fish) + ".name");
         return FishingCatalog.getRarityColor(fish) + name + EnumChatFormatting.RESET;
@@ -75,7 +75,7 @@ public final class ItemToontownFish extends Item {
     @Override
     @SideOnly(Side.CLIENT)
     public IIcon getIconFromDamage(int metadata) {
-        if (metadata >= 0 && metadata < this.fishIcons.length) {
+        if (this.fishIcons != null && metadata >= 0 && metadata < this.fishIcons.length) {
             return this.fishIcons[metadata];
         }
         return this.itemIcon;

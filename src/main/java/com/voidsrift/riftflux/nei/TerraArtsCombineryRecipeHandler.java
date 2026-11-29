@@ -24,6 +24,8 @@ import terraWorld.terraArts.Client.GUI.GuiCombinery;
 /** NEI presentation for Terra Arts Tinker's Table combinations. */
 public final class TerraArtsCombineryRecipeHandler extends TemplateRecipeHandler {
     public static final String ID = "terraarts.tinkers_table";
+    private static final ResourceLocation EXPERIENCE_ORB_TEXTURE =
+            new ResourceLocation("minecraft", "textures/entity/experience_orb.png");
     private static final int RECIPE_WIDTH = 166;
     private static final int RECIPE_HEIGHT = 82;
     private static final int LIVE_GUI_X_CROP = 5;
@@ -43,12 +45,12 @@ public final class TerraArtsCombineryRecipeHandler extends TemplateRecipeHandler
 
     @Override
     public String getRecipeName() {
-        return "Tinker's Table";
+        return net.minecraft.util.StatCollector.translateToLocal("nei.riftflux.tinkers_table");
     }
 
     @Override
     public String getRecipeTabName() {
-        return "Tinker's Table";
+        return net.minecraft.util.StatCollector.translateToLocal("nei.riftflux.tinkers_table");
     }
 
     @Override
@@ -112,7 +114,7 @@ public final class TerraArtsCombineryRecipeHandler extends TemplateRecipeHandler
     @Override
     public void drawExtras(int recipe) {
         Minecraft minecraft = Minecraft.getMinecraft();
-        minecraft.fontRenderer.drawString("Tinker's Table", 47, 4, 0xFFFFFF);
+        minecraft.fontRenderer.drawString(net.minecraft.util.StatCollector.translateToLocal("text.riftflux.tinker_s_table"), 47, 4, 0xFFFFFF);
         if (recipe >= 0 && recipe < arecipes.size()
                 && arecipes.get(recipe) instanceof CachedCombineryRecipe) {
             CachedCombineryRecipe cached = (CachedCombineryRecipe) arecipes.get(recipe);
@@ -127,12 +129,10 @@ public final class TerraArtsCombineryRecipeHandler extends TemplateRecipeHandler
     }
 
     private static void drawExperienceOrb(Minecraft minecraft) {
-        final ResourceLocation experienceOrbTexture =
-                new ResourceLocation("minecraft", "textures/entity/experience_orb.png");
         float phase = minecraft.thePlayer == null ? 0.0F : minecraft.thePlayer.ticksExisted / 2.0F;
         float red = (MathHelper.sin(phase) + 1.0F) * 0.5F;
         float blue = (MathHelper.sin(phase + 4.1887903F) + 1.0F) * 0.1F;
-        minecraft.getTextureManager().bindTexture(experienceOrbTexture);
+        minecraft.getTextureManager().bindTexture(EXPERIENCE_ORB_TEXTURE);
         GL11.glPushMatrix();
         GL11.glTranslatef(0.0F, 0.0F, 1.0F);
         GL11.glScalef(0.25F, 0.25F, 0.25F);

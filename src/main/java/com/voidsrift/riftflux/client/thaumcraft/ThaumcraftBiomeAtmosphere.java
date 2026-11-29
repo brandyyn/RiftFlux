@@ -1,6 +1,14 @@
 package com.voidsrift.riftflux.client.thaumcraft;
 
 import com.voidsrift.riftflux.ModConfig;
+import com.voidsrift.riftflux.mist.MistRenderer;
+import com.voidsrift.riftflux.spawning.CurseCapHolder;
+import net.minecraft.block.Block;
+import net.minecraft.block.material.Material;
+import net.minecraft.client.renderer.ActiveRenderInfo;
+import net.minecraft.entity.EntityLivingBase;
+import net.minecraft.potion.Potion;
+import java.lang.ref.WeakReference;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.WorldClient;
 import net.minecraft.entity.Entity;
@@ -30,15 +38,28 @@ public final class ThaumcraftBiomeAtmosphere {
     private static final float EERIE_FOG_END = 48.0F;
     private static final float TAINT_FOG_START = 0.0F;
     private static final float TAINT_FOG_END = 14.0F;
+    private static final float[] CURSE_FOG_BLACK = {0.0F, 0.0F, 0.0F};
 
     private static int eerieBiomeId = -1;
     private static int taintBiomeId = -1;
-    private static WorldClient activeWorld;
+    private static WeakReference<WorldClient> activeWorld = new WeakReference<WorldClient>(null);
+    private static WeakReference<Entity> frameView = new WeakReference<Entity>(null);
+    private static boolean frameActive, frameUpdated;
+    private static int frameBiomeX, frameBiomeZ;
     private static long lastUpdateNanos;
     private static float eerieStrength;
     private static float taintStrength;
 
     private ThaumcraftBiomeAtmosphere() {
+    }
+
+    public static void beginFrame() {
+        frameActive = true;
+        frameUpdated = false;
+    }
+
+    public static void endFrame() {
+        frameActive = frameUpdated = false;
     }
 
     public static void registerEerieBiome(int biomeId) {
@@ -50,6 +71,14 @@ public final class ThaumcraftBiomeAtmosphere {
     }
 
     public static Vec3 applySkyColor(WorldClient world, Entity view, float partialTicks, Vec3 original) {
+        if (original != null && hasCurseFog(view) && Minecraft.getMinecraft().renderViewEntity == view
+                && MistRenderer.density(world, (EntityLivingBase) view, partialTicks) <= 0.0F) {
+            Block block = ActiveRenderInfo.getBlockAtEntityViewpoint(world, (EntityLivingBase) view, partialTicks);
+            Material material = block == null ? Material.air : block.getMaterial();
+            if (material != Material.water && material != Material.lava) {
+                return Vec3.createVectorHelper(0.0, 0.0, 0.0);
+            }
+        }
         if (original == null || !isRenderView(view)) {
             return original;
         }
@@ -81,6 +110,7 @@ public final class ThaumcraftBiomeAtmosphere {
             float originalGreen,
             float originalBlue
     ) {
+        if (hasCurseFog(view)) return CURSE_FOG_BLACK;
         if (!isRenderView(view)) {
             return null;
         }
@@ -104,7 +134,15 @@ public final class ThaumcraftBiomeAtmosphere {
         };
     }
 
+    public static boolean hasCurseFog(Entity view) {
+        return ModConfig.enableGravestoneModule && ModConfig.curseBlackFog
+                && view instanceof EntityLivingBase && view instanceof CurseCapHolder
+                && ((CurseCapHolder) view).riftflux$isCursed()
+                && !((EntityLivingBase) view).isPotionActive(Potion.blindness);
+    }
+
     public static boolean isActive(WorldClient world, Entity view) {
+        if (hasCurseFog(view)) return true;
         if (!isRenderView(view)) {
             return false;
         }
@@ -153,14 +191,22 @@ public final class ThaumcraftBiomeAtmosphere {
     }
 
     private static boolean isRenderView(Entity view) {
+        if (!ModConfig.thaumcraftEerieBiomeHeavyDarkFog && !ModConfig.thaumcraftTaintedLandHeavyDarkFog
+                && eerieStrength == 0.0F && taintStrength == 0.0F) return false;
         Minecraft mc = Minecraft.getMinecraft();
         return view != null && mc != null && mc.renderViewEntity == view;
     }
 
     private static void update(WorldClient world, Entity view) {
+        int biomeX = view == null ? 0 : MathHelper.floor_double(view.posX);
+        int biomeZ = view == null ? 0 : MathHelper.floor_double(view.posZ);
+        // Biome providers/packets may mutate biome data without a setter event. Read it
+        // once per frame, shared by sky and fog consumers; never reuse across frames.
+        if (frameActive && frameUpdated && activeWorld.get() == world && frameView.get() == view
+                && frameBiomeX == biomeX && frameBiomeZ == biomeZ) return;
         long now = System.nanoTime();
-        if (world == null || activeWorld != world) {
-            activeWorld = world;
+        if (world == null || activeWorld.get() != world) {
+            if (activeWorld.get() != world) activeWorld = new WeakReference<WorldClient>(world);
             lastUpdateNanos = now;
             eerieStrength = 0.0F;
             taintStrength = 0.0F;
@@ -168,6 +214,10 @@ public final class ThaumcraftBiomeAtmosphere {
         if (world == null || view == null) {
             return;
         }
+        frameUpdated = frameActive;
+        if (frameView.get() != view) frameView = new WeakReference<Entity>(view);
+        frameBiomeX = biomeX;
+        frameBiomeZ = biomeZ;
 
         float elapsedSeconds = Math.min(
                 MAX_FRAME_SECONDS,
@@ -175,10 +225,9 @@ public final class ThaumcraftBiomeAtmosphere {
         );
         lastUpdateNanos = now;
 
-        BiomeGenBase biome = world.getBiomeGenForCoords(
-                MathHelper.floor_double(view.posX),
-                MathHelper.floor_double(view.posZ)
-        );
+        BiomeGenBase biome = (ModConfig.thaumcraftEerieBiomeHeavyDarkFog && eerieBiomeId >= 0)
+                || (ModConfig.thaumcraftTaintedLandHeavyDarkFog && taintBiomeId >= 0)
+                ? world.getBiomeGenForCoords(biomeX, biomeZ) : null;
         int biomeId = biome == null ? -1 : biome.biomeID;
         float eerieTarget = ModConfig.thaumcraftEerieBiomeHeavyDarkFog
                 && eerieBiomeId >= 0

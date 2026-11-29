@@ -1,9 +1,11 @@
 package com.voidsrift.riftflux.client;
 
 import com.voidsrift.riftflux.ModConfig;
-import com.voidsrift.riftflux.util.CaseInsensitiveString;
-import it.unimi.dsi.fastutil.objects.Reference2BooleanOpenHashMap;
+import com.voidsrift.riftflux.mixin.accessor.GuiContainerCreativeSlotAccessor;
+import com.voidsrift.riftflux.vortex.lib.container.InventoryRucksack;
+import it.unimi.dsi.fastutil.objects.Reference2ObjectMap;
 import it.unimi.dsi.fastutil.objects.Reference2ObjectOpenHashMap;
+import makamys.satchels.EntityPropertiesSatchels;
 import net.minecraft.client.Minecraft;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.inventory.IInventory;
@@ -36,9 +38,6 @@ public final class PickupStarClientTracker {
     /** Starred items of the player's other storage (Satchels, rucksack), per inventory instance. */
     private static final Reference2ObjectOpenHashMap<IInventory, Item[]> EXTRA_STARS =
             new Reference2ObjectOpenHashMap<IInventory, Item[]>();
-    /** Whether a non-main inventory counts as the player's own storage; the name check is done once per inventory. */
-    private static final Reference2BooleanOpenHashMap<IInventory> OWNED_INVENTORIES =
-            new Reference2BooleanOpenHashMap<IInventory>();
 
     /** Recently picked up items (ring buffer), for stacks that land in a new slot of the player's storage. */
     private static final Item[] KEY_ITEMS = new Item[MAX_PICKUP_KEYS];
@@ -46,6 +45,22 @@ public final class PickupStarClientTracker {
     private static final boolean[] KEY_WILDCARD = new boolean[MAX_PICKUP_KEYS];
     private static final long[] KEY_EXPIRES = new long[MAX_PICKUP_KEYS];
     private static int nextKey;
+    /** Expiry of the newest pickup key (keys are added in time order, so it is also the latest). */
+    private static long keysActiveUntil;
+
+    /**
+     * Held hotbar slot when stars were last read or added. ItemPickupStarClearHeldItem clears a star when the player
+     * switches to its slot; comparing against this on read detects the switch without a tick hook. A star added to the
+     * slot already held (an item picked up into the held stack) is kept.
+     */
+    private static int lastHeldSlot = -1;
+
+    /**
+     * Live star counts, maintained by {@link #put} on every write, so renderers and the hover check skip all slot work
+     * when nothing is starred (the common case) instead of scanning slots to find out.
+     */
+    private static int mainStarCount;
+    private static int starCount;
 
     private PickupStarClientTracker() {
     }
@@ -56,27 +71,37 @@ public final class PickupStarClientTracker {
 
     // ---- inputs ----
 
-    /** An item the player just picked up (server pickup event, or the pickup notifier packet). */
-    public static void enqueue(ItemStack stack) {
-        if (stack == null || stack.getItem() == null) {
-            return;
-        }
+    /** An item the player just picked up while carrying satchel/pouch/rucksack storage (server pickup event). */
+    public static void enqueue(Item item, int meta, boolean anyMeta) {
         int i = nextKey;
         nextKey = (nextKey + 1) % MAX_PICKUP_KEYS;
-        KEY_ITEMS[i] = stack.getItem();
-        KEY_METAS[i] = stack.getItemDamage();
-        KEY_WILDCARD[i] = stack.isItemStackDamageable();
+        KEY_ITEMS[i] = item;
+        KEY_METAS[i] = meta;
+        KEY_WILDCARD[i] = anyMeta;
         KEY_EXPIRES[i] = Minecraft.getSystemTime() + PICKUP_KEY_WINDOW_MS;
+        keysActiveUntil = KEY_EXPIRES[i];
+    }
+
+    /**
+     * Whether slot changes can add a star right now: stack growth stars (config) or an unexpired recent pickup. When
+     * false, the slot-change hooks skip their snapshots and comparisons entirely. Skipping is safe for clearing too:
+     * a star whose item left its slot is dropped when read ({@link #isStarShown}), and main-inventory pickups are
+     * starred from MsgPickupStar, not from slot changes.
+     */
+    public static boolean tracksSlotChanges() {
+        return ModConfig.enableItemPickupStar && (ModConfig.itemPickupStarOnStackIncrease
+                || Minecraft.getSystemTime() < keysActiveUntil);
     }
 
     /** Main inventory slots the server added items to; the slot updates themselves may arrive just after this. */
-    public static void starMainSlots(int[] slots, Item[] items) {
+    public static void starMainSlots(int[] slots, int[] itemIds, int count) {
         if (!ModConfig.enableItemPickupStar) {
             return;
         }
-        for (int i = 0; i < slots.length; i++) {
+        syncHeldSlot(Minecraft.getMinecraft().thePlayer);
+        for (int i = 0; i < count; i++) {
             if (slots[i] >= 0 && slots[i] < MAIN_SLOTS) {
-                MAIN_STARS[slots[i]] = items[i];
+                put(MAIN_STARS, slots[i], Item.getItemById(itemIds[i]));
             }
         }
     }
@@ -90,6 +115,7 @@ public final class PickupStarClientTracker {
             return;
         }
         EntityPlayer player = Minecraft.getMinecraft().thePlayer;
+        slot = sourceSlot(slot);
         if (player == null || !isPlayerOwned(slot, player)) {
             return;
         }
@@ -122,12 +148,19 @@ public final class PickupStarClientTracker {
         if (slot == null || player == null || !ModConfig.enableItemPickupStar) {
             return false;
         }
-        Item[] stars = starsFor(slot, player, false);
+        slot = sourceSlot(slot);
+        boolean main = slot.inventory == player.inventory;
+        // Per-frame per-slot path: decide from the counters before any map lookup (chest/machine slots of an open
+        // container are never starred, and usually no satchel/rucksack star exists either).
+        if (main ? mainStarCount == 0 : starCount == mainStarCount) {
+            return false;
+        }
+        Item[] stars = main ? MAIN_STARS : EXTRA_STARS.get(slot.inventory);
         int index = slot.getSlotIndex();
         if (stars == null || index < 0 || index >= stars.length || stars[index] == null) {
             return false;
         }
-        return isStarShown(stars, index, slot.getStack(), slot.inventory == player.inventory, player);
+        return isStarShown(stars, index, slot.getStack(), main, player);
     }
 
     /** Whether a main inventory slot shows a star now (hotbar HUD). */
@@ -141,27 +174,59 @@ public final class PickupStarClientTracker {
 
     /** Whether any main inventory slot has a star (lets the HUD skip its slot loop). */
     public static boolean hasAnyMainStar() {
-        for (int i = 0; i < MAIN_SLOTS; i++) {
-            if (MAIN_STARS[i] != null) {
-                return true;
+        return mainStarCount != 0;
+    }
+
+    /** Whether any slot of any tracked inventory has a star (lets GUI rendering and hover checks skip slot loops). */
+    public static boolean hasAnyStar() {
+        return starCount != 0;
+    }
+
+    /** Every star write goes through here so the counts stay exact. */
+    private static void put(Item[] stars, int index, Item item) {
+        Item old = stars[index];
+        stars[index] = item;
+        if ((old == null) != (item == null)) {
+            int delta = item == null ? -1 : 1;
+            starCount += delta;
+            if (stars == MAIN_STARS) {
+                mainStarCount += delta;
             }
         }
-        return false;
     }
 
     public static void clear(Slot slot, EntityPlayer player) {
-        setStar(slot, player, null);
+        setStar(sourceSlot(slot), player, null);
     }
 
     /**
-     * Inventory closed: forget the ownership cache and drop star arrays with no stars left (a rucksack inventory is
+     * Creative mode shows the player's slots through wrappers whose slot index is their position in the creative
+     * container (armor 5-8, hotbar 36-44), not the inventory index; reading stars through that index compared the
+     * wrong slot and cleared hotbar stars when the creative inventory opened.
+     */
+    private static Slot sourceSlot(Slot slot) {
+        return slot instanceof GuiContainerCreativeSlotAccessor
+                ? ((GuiContainerCreativeSlotAccessor) slot).getSourceSlot() : slot;
+    }
+
+    /**
+     * Inventory closed: drop star arrays with no stars left (a rucksack inventory is
      * recreated each time it opens, so its old array would otherwise never be released).
      */
     public static void onContainerClosed() {
-        OWNED_INVENTORIES.clear();
-        it.unimi.dsi.fastutil.objects.ObjectIterator<Item[]> iterator = EXTRA_STARS.values().iterator();
+        it.unimi.dsi.fastutil.objects.ObjectIterator<Reference2ObjectMap.Entry<IInventory, Item[]>> iterator =
+                EXTRA_STARS.reference2ObjectEntrySet().fastIterator();
         while (iterator.hasNext()) {
-            if (isEmpty(iterator.next())) {
+            Reference2ObjectMap.Entry<IInventory, Item[]> entry = iterator.next();
+            Item[] stars = entry.getValue();
+            // A rucksack inventory is never shown again once closed, so its remaining stars are unreachable: drop
+            // them from the counts too, or hasAnyStar() would stay true forever.
+            if (entry.getKey() instanceof InventoryRucksack) {
+                for (int i = 0; i < stars.length; i++) {
+                    put(stars, i, null);
+                }
+            }
+            if (isEmpty(stars)) {
                 iterator.remove();
             }
         }
@@ -179,21 +244,38 @@ public final class PickupStarClientTracker {
     private static boolean isStarShown(Item[] stars, int index, ItemStack stack, boolean main, EntityPlayer player) {
         if (stack == null || stack.getItem() != stars[index]) {
             // The starred item left the slot: the star does not follow it, and a later stack must not inherit it.
-            stars[index] = null;
+            put(stars, index, null);
             return false;
         }
-        if (main && ModConfig.itemPickupStarClearHeldItem && index == player.inventory.currentItem) {
-            stars[index] = null;
-            return false;
+        if (main && ModConfig.itemPickupStarClearHeldItem) {
+            int held = player.inventory.currentItem;
+            if (held != lastHeldSlot) {
+                // The player switched to a slot: its star has been seen.
+                lastHeldSlot = held;
+                if (held >= 0 && held < MAIN_SLOTS) {
+                    put(MAIN_STARS, held, null);
+                }
+            }
+            return stars[index] != null;
         }
         return true;
+    }
+
+    /** Adding a star is not a slot switch, so record the slot held now. */
+    private static void syncHeldSlot(EntityPlayer player) {
+        if (player != null) {
+            lastHeldSlot = player.inventory.currentItem;
+        }
     }
 
     private static void setStar(Slot slot, EntityPlayer player, Item item) {
         Item[] stars = starsFor(slot, player, item != null);
         int index = slot.getSlotIndex();
         if (stars != null && index >= 0 && index < stars.length) {
-            stars[index] = item;
+            if (item != null && stars == MAIN_STARS) {
+                syncHeldSlot(player);
+            }
+            put(stars, index, item);
         }
     }
 
@@ -201,11 +283,8 @@ public final class PickupStarClientTracker {
         if (slot.inventory == player.inventory) {
             return MAIN_STARS;
         }
-        if (!isPlayerOwned(slot, player)) {
-            return null;
-        }
         Item[] stars = EXTRA_STARS.get(slot.inventory);
-        if (stars == null && create) {
+        if (stars == null && create && isPlayerOwned(slot, player)) {
             stars = new Item[slot.inventory.getSizeInventory()];
             EXTRA_STARS.put(slot.inventory, stars);
         }
@@ -217,17 +296,12 @@ public final class PickupStarClientTracker {
         if (inventory == null) {
             return false;
         }
-        if (inventory == player.inventory) {
+        if (inventory == player.inventory || inventory instanceof InventoryRucksack) {
             return true;
         }
-        if (OWNED_INVENTORIES.containsKey(inventory)) {
-            return OWNED_INVENTORIES.getBoolean(inventory);
-        }
-        String name = inventory.getInventoryName();
-        boolean owned = name != null
-                && (CaseInsensitiveString.contains(name, "satchel") || CaseInsensitiveString.contains(name, "rucksack"));
-        OWNED_INVENTORIES.put(inventory, owned);
-        return owned;
+        EntityPropertiesSatchels satchels = EntityPropertiesSatchels.fromPlayer(player);
+        return satchels != null
+                && (inventory == satchels.satchel || inventory == satchels.leftPouch || inventory == satchels.rightPouch);
     }
 
     private static boolean matchesRecentPickup(ItemStack stack) {

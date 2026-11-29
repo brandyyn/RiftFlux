@@ -2,6 +2,8 @@ package net.mcft.copy.betterstorage.utils;
 
 import java.util.ArrayList;
 import java.util.List;
+import it.unimi.dsi.fastutil.ints.IntArrayList;
+import it.unimi.dsi.fastutil.ints.IntList;
 
 import net.minecraft.inventory.IInventory;
 import net.minecraft.item.Item;
@@ -56,7 +58,11 @@ public final class InventoryUtils {
 	}
 	/** Returns a list of slot indices which hold a specific item type in the inventory. */
 	public static List<Integer> findItemSlots(IInventory inventory, Item item) {
-		List<Integer> list = new ArrayList<Integer>();
+		// Preserve the public List descriptor for external BetterStorage callers.
+		return findItemSlotsPrimitive(inventory, item);
+	}
+	public static IntList findItemSlotsPrimitive(IInventory inventory, Item item) {
+		IntArrayList list = new IntArrayList();
 		for (int i = 0; i < inventory.getSizeInventory(); i++) {
 			ItemStack stack = inventory.getStackInSlot(i);
 			if (stack != null && stack.getItem() == item) list.add(i);

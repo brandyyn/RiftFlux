@@ -83,6 +83,11 @@ public class SoldierEffects {
     }
 
     public static Set<Byte> getRegisteredRenderIds() {
+        // Preserve the public Set descriptor for external addon callers.
+        return getRegisteredRenderIdsPrimitive();
+    }
+
+    public static it.unimi.dsi.fastutil.bytes.ByteSet getRegisteredRenderIdsPrimitive() {
         return RENDER_ID_TO_EFFECT_MAP_.keySet();
     }
 

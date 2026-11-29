@@ -23,7 +23,7 @@ public class GuiInventoryToolbelt extends GuiContainer implements IDefaultGui {
    }
 
    protected void drawGuiContainerForegroundLayer(int par1, int par2) {
-      String text = I18n.format("Toolbelt", new Object[0]);
+      String text = I18n.format("container.riftflux.toolbelt", new Object[0]);
       this.fontRendererObj.drawString(text, 8, 6, 4210752);
       this.fontRendererObj.drawString(I18n.format("container.inventory", new Object[0]), 8, this.ySize - 128, 4210752);
    }

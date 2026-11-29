@@ -161,22 +161,12 @@ public final class GluttonyCharmAutoEat {
             state.sourceInventory.setInventorySlotContents(state.foodSlot, finishedFood);
             inventory[state.hotbarSlot] = state.heldStack;
         } else {
-            // Preserve both stacks if another inventory action changed the source slot.
-            returnToPlayer(player, finishedFood);
-            returnToPlayer(player, state.heldStack);
+            // Another inventory action already moved the original held item.
+            // Leave that arrangement intact; returning saved references would
+            // reinsert items still present in the hotbar or moved elsewhere.
         }
         state.sourceInventory.markDirty();
         player.inventory.markDirty();
-    }
-
-    private static void returnToPlayer(EntityPlayer player, ItemStack stack) {
-        if (stack == null || stack.stackSize <= 0) {
-            return;
-        }
-        player.inventory.addItemStackToInventory(stack);
-        if (stack.stackSize > 0) {
-            player.entityDropItem(stack, 0.0F);
-        }
     }
 
     private static int getCheckIntervalTicks() {

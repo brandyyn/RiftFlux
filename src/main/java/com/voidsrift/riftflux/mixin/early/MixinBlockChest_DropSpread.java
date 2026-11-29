@@ -14,8 +14,12 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Redirect;
 
-/** Compresses vanilla chest and machine-inventory ejection positions. */
-@Mixin({BlockChest.class, BlockDispenser.class, BlockHopper.class, BlockFurnace.class, BlockBrewingStand.class})
+/**
+ * Compresses chest and machine-inventory ejection positions. Priority must exceed BugTorch's
+ * priority-1000 breakBlock overwrite so Mixin permits these redirects into its replacement body.
+ */
+@Mixin(value = {BlockChest.class, BlockDispenser.class, BlockHopper.class, BlockFurnace.class, BlockBrewingStand.class},
+        priority = 2000)
 public abstract class MixinBlockChest_DropSpread {
     @Redirect(
             method = "breakBlock(Lnet/minecraft/world/World;IIILnet/minecraft/block/Block;I)V",

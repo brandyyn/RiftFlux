@@ -369,33 +369,37 @@ public class WorldGenPyramid extends SlicedStructure {
         }
     }
 
-    private void fill(int i, int x, int y, int z) {
-        if (i < 0) {
-            i = 0;
+    /**
+     * Relabels the 4-connected region of cells equal to {@code from}, starting at (i, x), to {@code to}.
+     * Iterative BFS over packed cell indexes (FastUtil queue) instead of four-way recursion: same cells,
+     * no call stack growth. Coordinates are clamped to the grid edge exactly as before.
+     */
+    private void fill(int i, int x, int from, int to) {
+        if (from == to) {
+            return; // Nothing would change; the recursive version recursed until the stack overflowed.
         }
-
-        if (x < 0) {
-            x = 0;
+        it.unimi.dsi.fastutil.ints.IntArrayFIFOQueue queue = new it.unimi.dsi.fastutil.ints.IntArrayFIFOQueue();
+        queue.enqueue(clampRow(i) * (columns + 1) + clampColumn(x));
+        while (!queue.isEmpty()) {
+            int cell = queue.dequeueInt();
+            int row = cell / (columns + 1);
+            int column = cell % (columns + 1);
+            if (maze[row][column] != from) {
+                continue;
+            }
+            maze[row][column] = to;
+            queue.enqueue(clampRow(row + 1) * (columns + 1) + column);
+            queue.enqueue(clampRow(row - 1) * (columns + 1) + column);
+            queue.enqueue(row * (columns + 1) + clampColumn(column + 1));
+            queue.enqueue(row * (columns + 1) + clampColumn(column - 1));
         }
+    }
 
-        if (i > rows) {
-            i = rows;
-        }
+    private static int clampRow(int row) {
+        return row < 0 ? 0 : row > rows ? rows : row;
+    }
 
-        if (x > columns) {
-            x = columns;
-        }
-
-        if (maze[i][x] == y) {
-            maze[i][x] = z;
-
-            fill(i + 1, x, y, z);
-
-            fill(i - 1, x, y, z);
-
-            fill(i, x + 1, y, z);
-
-            fill(i, x - 1, y, z);
-        }
+    private static int clampColumn(int column) {
+        return column < 0 ? 0 : column > columns ? columns : column;
     }
 }

@@ -29,7 +29,11 @@ public final class PetHealth {
     /** Adds the pet health modifier unless the pet already has it; a newly boosted pet is healed to full. */
     public static void apply(EntityLivingBase pet) {
         IAttributeInstance maxHealth = pet.getEntityAttribute(SharedMonsterAttributes.maxHealth);
-        if (maxHealth == null || maxHealth.getModifier(MODIFIER_ID) != null) {
+        if (maxHealth == null) {
+            return;
+        }
+        com.voidsrift.riftflux.enemies.EnemyScaling.removeGlobalHealth(pet);
+        if (maxHealth.getModifier(MODIFIER_ID) != null) {
             return;
         }
         double base = maxHealth.getBaseValue();

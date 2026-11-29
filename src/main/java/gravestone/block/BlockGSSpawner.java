@@ -9,8 +9,10 @@ import gravestone.core.GSTabs;
 import gravestone.core.Resources;
 import gravestone.particle.EntityGreenFlameFX;
 import gravestone.tileentity.TileEntityGSSpawner;
+import it.unimi.dsi.fastutil.bytes.ByteArrayList;
+import it.unimi.dsi.fastutil.bytes.ByteIterator;
+import it.unimi.dsi.fastutil.bytes.ByteList;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Random;
 import net.minecraft.block.Block;
@@ -27,8 +29,23 @@ import net.minecraft.world.IBlockAccess;
 import net.minecraft.world.World;
 
 public class BlockGSSpawner extends BlockMobSpawner {
-   public static final List<Byte> MOB_SPAWNERS = new ArrayList<>(Arrays.asList((byte)EnumSpawner.SKELETON_SPAWNER.ordinal(), (byte)EnumSpawner.ZOMBIE_SPAWNER.ordinal()));
-   public static final List<Byte> BOSS_SPAWNERS = new ArrayList<>(Arrays.asList((byte)EnumSpawner.WITHER_SPAWNER.ordinal()));
+   private static final ByteList mobSpawners = new ByteArrayList(new byte[] {
+      (byte)EnumSpawner.SKELETON_SPAWNER.ordinal(), (byte)EnumSpawner.ZOMBIE_SPAWNER.ordinal()
+   });
+   private static final ByteList bossSpawners = new ByteArrayList(new byte[] {
+      (byte)EnumSpawner.WITHER_SPAWNER.ordinal()
+   });
+   // Retain the public field descriptors and live, mutable lists for external callers.
+   public static final List<Byte> MOB_SPAWNERS = mobSpawners;
+   public static final List<Byte> BOSS_SPAWNERS = bossSpawners;
+
+   public static ByteList getMobSpawnersPrimitive() {
+      return mobSpawners;
+   }
+
+   public static ByteList getBossSpawnersPrimitive() {
+      return bossSpawners;
+   }
 
    public BlockGSSpawner() {
       this.setBlockName("Spawner");
@@ -134,12 +151,12 @@ public class BlockGSSpawner extends BlockMobSpawner {
 
    @SideOnly(Side.CLIENT)
    public void getSubBlocks(Item item, CreativeTabs tab, List list) {
-      for(byte meta : MOB_SPAWNERS) {
-         list.add(new ItemStack(item, 1, meta));
+      for(ByteIterator iterator = mobSpawners.iterator(); iterator.hasNext();) {
+         list.add(new ItemStack(item, 1, iterator.nextByte()));
       }
 
-      for(byte meta : BOSS_SPAWNERS) {
-         list.add(new ItemStack(item, 1, meta));
+      for(ByteIterator iterator = bossSpawners.iterator(); iterator.hasNext();) {
+         list.add(new ItemStack(item, 1, iterator.nextByte()));
       }
 
    }

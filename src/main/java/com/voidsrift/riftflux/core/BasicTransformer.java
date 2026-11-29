@@ -26,7 +26,7 @@ public class BasicTransformer implements IClassTransformer {
             "com/voidsrift/riftflux/core/BasicTransformer$SafeClassWriter";
 
 
-    public static final Logger LOG = LogManager.getLogger("RiftCore");
+    public static final Logger LOG = LogManager.getLogger("RiftFlux");
 
     public static Side side = FMLLaunchHandler.side();
 

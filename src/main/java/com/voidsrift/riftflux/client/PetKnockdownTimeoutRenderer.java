@@ -1,6 +1,7 @@
 package com.voidsrift.riftflux.client;
 
 import com.voidsrift.riftflux.ModConfig;
+import com.voidsrift.riftflux.pets.PetKnockdown;
 import com.voidsrift.riftflux.pets.PetKnockdownTimeout;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import java.util.ArrayList;
@@ -59,6 +60,10 @@ public class PetKnockdownTimeoutRenderer {
         }
 
         EntityLivingBase entity = (EntityLivingBase) event.entity;
+        // Field read first: only knocked-down pets carry a revive timer, so no NBT for other mobs.
+        if (!PetKnockdown.isKnockedDown(entity)) {
+            return;
+        }
         int remainingTicks = PetKnockdownTimeout.getClientRemainingTicks(entity);
         if (remainingTicks < 0) {
             return;

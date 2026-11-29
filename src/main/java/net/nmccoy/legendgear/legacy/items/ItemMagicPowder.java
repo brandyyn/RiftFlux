@@ -3,6 +3,7 @@ package net.nmccoy.legendgear.legacy.items;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import com.voidsrift.riftflux.mixinhooks.IAgeLockable;
 import gravestone.block.BlockGSCandle;
 import gravestone.block.BlockGSSkullCandle;
 import net.minecraft.block.Block;
@@ -61,6 +62,11 @@ public class ItemMagicPowder extends Item {
             success = true;
             world.setBlockMetadataWithNotify(x, y, z, 0, 2);
             world.markBlockForUpdate(x, y, z);
+        } else if (block == Blocks.tallgrass && (meta == 1 || meta == 2)
+                && LegendGear.mysticShrub.canBlockStay(world, x, y, z)) {
+            // Tall grass or fern becomes a Mystic Shrub where one could grow (open sky, plantable soil).
+            world.setBlock(x, y, z, LegendGear.mysticShrub, 0, 3);
+            success = true;
         }
 
         if (block == GSBlock.candle) {
@@ -175,7 +181,12 @@ public class ItemMagicPowder extends Item {
         if (event.target instanceof EntityAgeable) {
             EntityAgeable ageable = (EntityAgeable) event.target;
             if (!ageable.worldObj.isRemote) {
-                if (ageable.isChild()) {
+                if (ageable instanceof IAgeLockable && ((IAgeLockable) ageable).riftflux$isAgeLocked()) {
+                    ((IAgeLockable) ageable).riftflux$setAgeLocked(false);
+                } else if (ageable instanceof IAgeLockable && ageable.isChild()) {
+                    // MagicPowderLocksBabyAge: the mixin is only applied when enabled.
+                    ((IAgeLockable) ageable).riftflux$setAgeLocked(true);
+                } else if (ageable.isChild()) {
                     ageable.setGrowingAge(0);
                 } else {
                     ageable.setGrowingAge(-20 * 300);

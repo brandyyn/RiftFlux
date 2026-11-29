@@ -58,7 +58,7 @@ extends GuiScreen {
             tty = button.yPosition - 1;
             break;
         }
-        this.drawCenteredString(this.fontRenderer, "Current XP: " + Helper.getXPTotal(this.player.experienceLevel, this.player.experience) + "xp", this.width / 2, this.height - 16, -1);
+        this.drawCenteredString(this.fontRenderer, net.minecraft.util.StatCollector.translateToLocalFormatted("text.riftflux.current_xp_sxp", Helper.getXPTotal(this.player.experienceLevel, this.player.experience)), this.width / 2, this.height - 16, -1);
         if (this.toolTip != null) {
             this.toolTip.draw(ttx, tty, 0);
         }

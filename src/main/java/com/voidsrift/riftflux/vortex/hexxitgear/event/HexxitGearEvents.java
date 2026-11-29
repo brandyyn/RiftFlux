@@ -2,6 +2,7 @@ package com.voidsrift.riftflux.vortex.hexxitgear.event;
 
 import com.voidsrift.riftflux.vortex.hexxitgear.HexxitGearContent;
 import com.voidsrift.riftflux.vortex.hexxitgear.core.HexxitGearSet;
+import cpw.mods.fml.common.gameevent.PlayerEvent;
 import cpw.mods.fml.common.gameevent.TickEvent;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import net.minecraft.entity.EntityLiving;
@@ -18,18 +19,18 @@ import net.minecraft.util.DamageSource;
 import net.minecraftforge.event.entity.living.LivingAttackEvent;
 import net.minecraftforge.event.entity.living.LivingEvent;
 
+import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet;
 import java.util.List;
 import java.util.UUID;
 
 public final class HexxitGearEvents {
     private static final HexxitGearSet[] SETS = HexxitGearSet.values();
-    private static final int MIN_SET_PIECES = 3;
     private static final String NBT_ABILITIES = "RiftFluxHexxitAbilities";
     private static final String[] ACTIVE_TAGS = {
-            "TribalActive", "ThiefActive", "ScaleActive", "MagicianActive"
+            "TribalActiveEnd", "ThiefActiveEnd", "ScaleActiveEnd", "MagicianActiveEnd"
     };
     private static final String[] COOLDOWN_TAGS = {
-            "TribalCooldown", "ThiefCooldown", "ScaleCooldown", "MagicianCooldown"
+            "TribalCooldownEnd", "ThiefCooldownEnd", "ScaleCooldownEnd", "MagicianCooldownEnd"
     };
     private static final String NBT_THIEF_MOVEMENT = "RiftFluxHexxitThiefMovement";
     private static final String NBT_OLD_STEP_HEIGHT = "RiftFluxHexxitOldStepHeight";
@@ -39,46 +40,61 @@ public final class HexxitGearEvents {
             THIEF_SPEED_ID, "Hexxit thief set speed", 0.5D, 2).setSaved(false);
     private static final int THIEF_MASK = 1 << HexxitGearSet.THIEF.ordinal();
 
-    /** Server player tick start (set bonuses are server-side), rather than LivingUpdateEvent for every living entity. */
-    private void tickSetBonuses(EntityPlayer player) {
-        int equippedMask = getEquippedMask(player);
-        for (HexxitGearSet set : SETS) {
-            if ((equippedMask & (1 << set.ordinal())) != 0) {
-                set.applySetBonus(player);
-            }
-        }
-        tickAbility(player);
-    }
+    /**
+     * Players with a running ability or cooldown. Timers are stored as world-tick deadlines in the player's data, so
+     * only these players are looked at each tick; everyone else costs one set lookup.
+     */
+    private static final ObjectOpenHashSet<UUID> TIMED_PLAYERS = new ObjectOpenHashSet<UUID>();
 
     /**
-     * LivingUpdateEvent is posted before EntityPlayer restores vanilla movement
-     * factors. Apply this at the end of the player tick so the thief air
-     * momentum and step height survive the vanilla update (and inventory swaps
-     * take effect immediately).
+     * One pass per player tick, at the end: LivingUpdateEvent is posted before EntityPlayer restores vanilla
+     * movement factors, so the thief air momentum and step height are applied after the vanilla update (and
+     * inventory swaps take effect immediately). The equipped sets are worked out once and shared.
      */
     @SubscribeEvent
     public void onPlayerTick(TickEvent.PlayerTickEvent event) {
-        if (event.player == null) {
+        if (event.phase != TickEvent.Phase.END || event.player == null) {
             return;
         }
         EntityPlayer player = event.player;
-        if (event.phase == TickEvent.Phase.START) {
-            if (!player.worldObj.isRemote) {
-                tickSetBonuses(player);
+        int equippedMask = getEquippedMask(player);
+        if (!player.worldObj.isRemote) {
+            for (HexxitGearSet set : SETS) {
+                if ((equippedMask & (1 << set.ordinal())) != 0) {
+                    set.applySetBonus(player);
+                }
             }
-            return;
+            if (!TIMED_PLAYERS.isEmpty() && TIMED_PLAYERS.contains(player.getUniqueID())) {
+                tickAbility(player);
+            }
         }
-        updateThiefMovement(player, (getEquippedMask(player) & THIEF_MASK) != 0);
+        updateThiefMovement(player, (equippedMask & THIEF_MASK) != 0);
+    }
+
+    /** Resumes timers saved from an earlier session. */
+    @SubscribeEvent
+    public void onPlayerLoggedIn(PlayerEvent.PlayerLoggedInEvent event) {
+        if (event.player.getEntityData().hasKey(NBT_ABILITIES)) {
+            TIMED_PLAYERS.add(event.player.getUniqueID());
+        }
+    }
+
+    @SubscribeEvent
+    public void onPlayerLoggedOut(PlayerEvent.PlayerLoggedOutEvent event) {
+        TIMED_PLAYERS.remove(event.player.getUniqueID());
     }
 
     @SubscribeEvent
     public void onLivingAttack(LivingAttackEvent event) {
-        if (!(event.entityLiving instanceof EntityPlayer)) {
+        if (TIMED_PLAYERS.isEmpty() || !(event.entityLiving instanceof EntityPlayer)) {
             return;
         }
         EntityPlayer player = (EntityPlayer) event.entityLiving;
-        NBTTagCompound data = player.getEntityData();
-        if (getActiveTicks(getAbilities(data), HexxitGearSet.SCALE) > 0) {
+        if (!TIMED_PLAYERS.contains(player.getUniqueID())) {
+            return;
+        }
+        NBTTagCompound abilities = player.getEntityData().getCompoundTag(NBT_ABILITIES);
+        if (player.worldObj.getTotalWorldTime() < getActiveEnd(abilities, HexxitGearSet.SCALE)) {
             event.setCanceled(true);
         }
     }
@@ -88,14 +104,17 @@ public final class HexxitGearEvents {
             return;
         }
         NBTTagCompound data = player.getEntityData();
-        NBTTagCompound abilities = getAbilities(data);
+        NBTTagCompound abilities = data.getCompoundTag(NBT_ABILITIES);
+        long now = player.worldObj.getTotalWorldTime();
         boolean activated = false;
         for (HexxitGearSet set : SETS) {
-            if (!set.isEquipped(player) || getActiveTicks(abilities, set) > 0
-                    || getCooldownTicks(abilities, set) > 0) {
+            if (!set.isEquipped(player) || now < getCooldownEnd(abilities, set)) {
                 continue;
             }
-            setAbilityTimers(abilities, set, set.getActiveTicks(), set.getCooldownTicks());
+            long activeEnd = now + set.getActiveTicks();
+            abilities.setLong(ACTIVE_TAGS[set.ordinal()], activeEnd);
+            // The cooldown starts once the ability wears off.
+            abilities.setLong(COOLDOWN_TAGS[set.ordinal()], activeEnd + set.getCooldownTicks());
             player.addChatMessage(new ChatComponentTranslation(
                     "ability.hexxitgear.activated",
                     new ChatComponentTranslation(set.getAbilityKey())
@@ -109,34 +128,35 @@ public final class HexxitGearEvents {
         }
         if (activated) {
             data.setTag(NBT_ABILITIES, abilities);
+            TIMED_PLAYERS.add(player.getUniqueID());
         }
     }
 
+    /** Applies running abilities, announces finished cooldowns, and stops tracking the player once all are done. */
     private static void tickAbility(EntityPlayer player) {
         NBTTagCompound data = player.getEntityData();
-        NBTTagCompound abilities = getAbilities(data);
-        boolean changed = false;
+        NBTTagCompound abilities = data.getCompoundTag(NBT_ABILITIES);
+        long now = player.worldObj.getTotalWorldTime();
+        boolean anyRunning = false;
         for (HexxitGearSet set : SETS) {
-            int active = getActiveTicks(abilities, set);
-            if (active > 0) {
-                applyActiveAbility(player, set);
-                setActiveTicks(abilities, set, active - 1);
-                changed = true;
+            String cooldownTag = COOLDOWN_TAGS[set.ordinal()];
+            if (!abilities.hasKey(cooldownTag)) {
                 continue;
             }
-            int cooldown = getCooldownTicks(abilities, set);
-            if (cooldown > 0) {
-                cooldown--;
-                setCooldownTicks(abilities, set, cooldown);
-                changed = true;
-                if (cooldown == 0) {
-                    player.addChatMessage(new ChatComponentTranslation(
-                            "ability.hexxitgear.refreshed"));
-                }
+            if (now < getActiveEnd(abilities, set)) {
+                applyActiveAbility(player, set);
+                anyRunning = true;
+            } else if (now < abilities.getLong(cooldownTag)) {
+                anyRunning = true;
+            } else {
+                abilities.removeTag(ACTIVE_TAGS[set.ordinal()]);
+                abilities.removeTag(cooldownTag);
+                player.addChatMessage(new ChatComponentTranslation("ability.hexxitgear.refreshed"));
             }
         }
-        if (changed) {
-            data.setTag(NBT_ABILITIES, abilities);
+        if (!anyRunning) {
+            data.removeTag(NBT_ABILITIES);
+            TIMED_PLAYERS.remove(player.getUniqueID());
         }
     }
 
@@ -163,11 +183,10 @@ public final class HexxitGearEvents {
         }
     }
 
-    private static NBTTagCompound getAbilities(NBTTagCompound data) {
-        return data.hasKey(NBT_ABILITIES) ? data.getCompoundTag(NBT_ABILITIES) : new NBTTagCompound();
-    }
-
     private static int getEquippedMask(EntityPlayer player) {
+        if (!HexxitGearSet.wearsAnyArmorPiece(player)) {
+            return 0;
+        }
         int mask = 0;
         for (HexxitGearSet set : SETS) {
             if (set.isEquipped(player)) {
@@ -177,30 +196,20 @@ public final class HexxitGearEvents {
         return mask;
     }
 
-    private static int getActiveTicks(NBTTagCompound abilities, HexxitGearSet set) {
-        return abilities.getInteger(ACTIVE_TAGS[set.ordinal()]);
+    private static long getActiveEnd(NBTTagCompound abilities, HexxitGearSet set) {
+        return abilities.getLong(ACTIVE_TAGS[set.ordinal()]);
     }
 
-    private static int getCooldownTicks(NBTTagCompound abilities, HexxitGearSet set) {
-        return abilities.getInteger(COOLDOWN_TAGS[set.ordinal()]);
-    }
-
-    private static void setAbilityTimers(NBTTagCompound abilities, HexxitGearSet set,
-                                         int activeTicks, int cooldownTicks) {
-        setActiveTicks(abilities, set, activeTicks);
-        setCooldownTicks(abilities, set, cooldownTicks);
-    }
-
-    private static void setActiveTicks(NBTTagCompound abilities, HexxitGearSet set, int ticks) {
-        abilities.setInteger(ACTIVE_TAGS[set.ordinal()], ticks);
-    }
-
-    private static void setCooldownTicks(NBTTagCompound abilities, HexxitGearSet set, int ticks) {
-        abilities.setInteger(COOLDOWN_TAGS[set.ordinal()], ticks);
+    private static long getCooldownEnd(NBTTagCompound abilities, HexxitGearSet set) {
+        return abilities.getLong(COOLDOWN_TAGS[set.ordinal()]);
     }
 
     private static void updateThiefMovement(EntityPlayer player, boolean active) {
         NBTTagCompound data = player.getEntityData();
+        if (!active && !data.getBoolean(NBT_THIEF_MOVEMENT)) {
+            // The speed modifier is only ever added together with this flag, so there is nothing to undo.
+            return;
+        }
         IAttributeInstance speed = player.getEntityAttribute(SharedMonsterAttributes.movementSpeed);
         if (active) {
             if (speed.getModifier(THIEF_SPEED_ID) == null) {

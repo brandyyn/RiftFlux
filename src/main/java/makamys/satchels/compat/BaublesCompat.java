@@ -72,6 +72,10 @@ public final class BaublesCompat {
         if (ModConfig.twilightForestCharmsRequireBauble) {
             tryRegister("charm", 1);
         }
+        // The Minecart module owns the Cart slot; it is registered here so it exists without a CustomBaubleSlots entry.
+        if (com.voidsrift.riftflux.minecart.MinecartConfig.cartBaubleSlot()) {
+            tryRegister(com.voidsrift.riftflux.minecart.CartBaubles.SLOT_TYPE, 1);
+        }
     }
 
     public static String[] getTypes(String itemId, String... defaults) {

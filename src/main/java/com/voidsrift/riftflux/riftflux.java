@@ -2,6 +2,7 @@ package com.voidsrift.riftflux;
 
 import com.voidsrift.riftflux.combat.ProtectedEntityDamageEvents;
 import com.voidsrift.riftflux.chatbubbles.ChatBubbleColorManager;
+import com.voidsrift.riftflux.kimchi.KimchiContent;
 import com.voidsrift.riftflux.chester.ChesterContent;
 import com.voidsrift.riftflux.command.CommandRiftFlux;
 import com.voidsrift.riftflux.command.RiftFluxCommandHelp;
@@ -10,7 +11,6 @@ import com.voidsrift.riftflux.compat.chromaticraft.ChromatiCraftItemNameCache;
 import com.voidsrift.riftflux.compat.fluidlogged.RiftFluxFluidloggedCompat;
 import com.voidsrift.riftflux.compat.waila.RiftFluxWailaCompat;
 import com.voidsrift.riftflux.combat.torohealth.ToroHealthContent;
-import com.voidsrift.riftflux.dualhotbar.DualHotbarState;
 import com.voidsrift.riftflux.duckling.DucklingContent;
 import com.voidsrift.riftflux.diversity.DiversityContent;
 import com.voidsrift.riftflux.dimensiontransition.DimensionTransitionContent;
@@ -78,7 +78,6 @@ import cpw.mods.fml.common.Mod;
 import cpw.mods.fml.common.Mod.EventHandler;
 import cpw.mods.fml.common.Mod.Instance;
 import cpw.mods.fml.common.SidedProxy;
-import cpw.mods.fml.common.event.FMLMissingMappingsEvent;
 import cpw.mods.fml.common.event.FMLInitializationEvent;
 import cpw.mods.fml.common.event.FMLLoadCompleteEvent;
 import cpw.mods.fml.common.event.FMLPostInitializationEvent;
@@ -150,8 +149,12 @@ public class riftflux {
         BlessingContent.preInit(event);
         BubbleWandContent.preInit();
         BookPileContent.preInit();
+        com.voidsrift.riftflux.spawner.MonsterCageContent.preInit();
+        com.voidsrift.riftflux.amethyst.AmethystContent.preInit();
+        com.voidsrift.riftflux.deepresonance.DeepResonanceContent.preInit();
         FishingContent.preInit();
         FurnitureContent.preInit(event);
+        KimchiContent.preInit();
         ChesterContent.preInit();
         AxolotlContent.preInit(event);
         DucklingContent.preInit(event);
@@ -159,8 +162,14 @@ public class riftflux {
         TerraArtsContent.preInit(event);
         EarthworksContent.preInit(event);
         FerretsContent.preInit(event);
+        com.voidsrift.riftflux.foxes.FoxesContent.preInit();
+        com.voidsrift.riftflux.notenoughpets.NotEnoughPetsContent.preInit();
+        com.voidsrift.riftflux.bundles.BundlesContent.preInit();
         com.voidsrift.riftflux.morecreeps.MoreCreepsContent.preInit(event);
         com.voidsrift.riftflux.aquaticabyss.AquaticAbyssContent.preInit();
+        if (com.voidsrift.riftflux.occultwhispers.OccultWhispersConfig.enabled()) {
+            com.voidsrift.riftflux.occultwhispers.OccultWhispersContent.register();
+        }
         TerraArtsGoblinTinkererContent.preInit();
         HotSpringsContent.preInit(event);
         WheatfieldContent.preInit(event);
@@ -168,6 +177,7 @@ public class riftflux {
         OffLawnContent.preInit(event);
         PumpkinPasturesContent.preInit(event);
         GravestoneContent.preInit(event);
+        com.voidsrift.riftflux.carvablepumpkins.CarvablePumpkinsContent.preInit();
         InvasionContent.preInit(event);
         GokiStatsContent.preInit(event);
         RiftExplorerContent.preInit(event);
@@ -184,21 +194,29 @@ public class riftflux {
         RPGInventoryContent.preInit(event);
         WolfArmourStorageContent.preInit(event);
         PetRosterContent.preInit(event);
+        com.voidsrift.riftflux.minecart.MinecartContent.preInit();
+        com.voidsrift.riftflux.cardinal.CardinalBiomes.preInit();
+        com.voidsrift.riftflux.campfire.CampfiresContent.preInit();
+        com.voidsrift.riftflux.drawncarts.DrawnCartsContent.preInit();
     }
 
     @EventHandler
     public void init(FMLInitializationEvent event) {
         com.voidsrift.riftflux.tweaks.SurvivalTweaks.init();
+        com.voidsrift.riftflux.cardinal.CardinalBiomes.init();
+        com.voidsrift.riftflux.starsofdeath.StarsOfDeath.init();
+        com.voidsrift.riftflux.campfire.CampfiresContent.init();
+        com.voidsrift.riftflux.wetbeds.WetBeds.init();
+        com.voidsrift.riftflux.drawncarts.DrawnCartsContent.init();
         if (ModConfig.lowTpsTimerCompensationEnabled
                 || ModConfig.multithreadedMobPathfindingEnabled
                 || ModConfig.multithreadedMobDecisionPlanningEnabled
                 || ModConfig.multithreadedSootTargetPlanningEnabled
                 || ModConfig.multithreadedInvasionDensityPlanningEnabled
-                || ModConfig.multithreadedMobTargetSelectionEnabled
-                || ModConfig.persistentChunkCacheEnabled) {
+                || ModConfig.multithreadedMobTargetSelectionEnabled) {
             final ServerOptimizationEvents serverOptimizationEvents = new ServerOptimizationEvents();
             FMLCommonHandler.instance().bus().register(serverOptimizationEvents);
-            if (ModConfig.persistentChunkCacheEnabled) {
+            if (ModConfig.multithreadedMobPathfindingEnabled && ModConfig.asyncOptimizationPathRevisionTrackingEnabled) {
                 MinecraftForge.EVENT_BUS.register(serverOptimizationEvents);
             }
         }
@@ -219,6 +237,8 @@ public class riftflux {
         BlessingContent.init();
         BubbleWandContent.init();
         BookPileContent.init();
+        com.voidsrift.riftflux.amethyst.AmethystContent.init();
+        com.voidsrift.riftflux.deepresonance.DeepResonanceContent.init();
         FurnitureContent.init();
         ChesterContent.init();
         AxolotlContent.init(event);
@@ -227,10 +247,12 @@ public class riftflux {
 
         com.voidsrift.riftflux.tweaks.ladder.RiftFluxLadderContent.init();
 
-        final com.voidsrift.riftflux.server.PickupStarServerEvents serverEvents =
-                new com.voidsrift.riftflux.server.PickupStarServerEvents();
-        MinecraftForge.EVENT_BUS.register(serverEvents);
-        FMLCommonHandler.instance().bus().register(serverEvents);
+        if (ModConfig.enablePickupNotifier || ModConfig.enableItemPickupStar) {
+            final com.voidsrift.riftflux.server.PickupStarServerEvents serverEvents =
+                    new com.voidsrift.riftflux.server.PickupStarServerEvents();
+            MinecraftForge.EVENT_BUS.register(serverEvents);
+            FMLCommonHandler.instance().bus().register(serverEvents);
+        }
         if (ModConfig.enableFenceTextureModule) {
             final com.voidsrift.riftflux.fence.FenceOverrideEvents fenceOverrideEvents =
                     new com.voidsrift.riftflux.fence.FenceOverrideEvents();
@@ -262,10 +284,6 @@ public class riftflux {
             // weapon slots populated without a render/tick poll.
             FMLCommonHandler.instance().bus().register(BattlegearSlotSync.INSTANCE);
         }
-        final com.voidsrift.riftflux.server.ChestLaunchEvents chestLaunchEvents =
-                new com.voidsrift.riftflux.server.ChestLaunchEvents();
-        MinecraftForge.EVENT_BUS.register(chestLaunchEvents);
-        FMLCommonHandler.instance().bus().register(chestLaunchEvents);
         if (com.voidsrift.riftflux.util.ModPresence.isLoaded("Thaumcraft")) {
             final ThaumcraftWarpSyncCompat thaumcraftWarpSyncCompat = new ThaumcraftWarpSyncCompat();
             MinecraftForge.EVENT_BUS.register(thaumcraftWarpSyncCompat);
@@ -278,6 +296,10 @@ public class riftflux {
             MinecraftForge.EVENT_BUS.register(gliderEvents);
             FMLCommonHandler.instance().bus().register(gliderEvents);
             com.voidsrift.riftflux.util.PlayerTicks.register(gliderEvents);
+            if (ModConfig.gliderExplosionBoost) {
+                MinecraftForge.EVENT_BUS.register(
+                        new com.voidsrift.riftflux.avatar.glider.GliderThermals.ExplosionHandler());
+            }
         }
 
         vortexContent.init(event);
@@ -295,6 +317,8 @@ public class riftflux {
         TerraArtsContent.init(event);
         EarthworksContent.init();
         FerretsContent.init(event);
+        com.voidsrift.riftflux.foxes.FoxesContent.init();
+        com.voidsrift.riftflux.bundles.BundlesContent.init();
         com.voidsrift.riftflux.morecreeps.MoreCreepsContent.init(event);
         com.voidsrift.riftflux.aquaticabyss.AquaticAbyssContent.init();
         net.minecraftforge.common.MinecraftForge.EVENT_BUS.register(new com.voidsrift.riftflux.entity.EntityScale.Events());
@@ -303,10 +327,16 @@ public class riftflux {
         LushTreeCavesContent.init();
         HotSpringsContent.init(event);
         WheatfieldContent.init(event);
+        if (ModConfig.climateControlForgeBiomes && Loader.isModLoaded("climatecontrol")) {
+            // Climate Control ignores Forge's biome lists, so Forge-listed mod biomes never generate without this.
+            com.voidsrift.riftflux.compat.climatecontrol.ForgeBiomesInClimateControl.register();
+        }
+        com.voidsrift.riftflux.amplified.AmplifiedBiomes.init();
         WAMContent.init(event);
         OffLawnContent.init(event);
         PumpkinPasturesContent.init(event);
         GravestoneContent.init(event);
+        com.voidsrift.riftflux.carvablepumpkins.CarvablePumpkinsContent.init();
         InvasionContent.init(event);
         GokiStatsContent.init(event);
         RiftExplorerContent.init(event);
@@ -314,6 +344,7 @@ public class riftflux {
         SpecialArmorContent.init(event);
         InventoryPetsContent.init(event);
         LegendGearContent.init(event);
+        com.voidsrift.riftflux.minecart.MinecartContent.init();
         AsgardShieldContent.init(event);
         SoulHeartsContent.init(event);
         HeartCrystalContent.init(event);
@@ -328,6 +359,7 @@ public class riftflux {
     @EventHandler
     public void postInit(FMLPostInitializationEvent event) {
         com.voidsrift.riftflux.mobsizes.MobSizes.postInit();
+        FishingContent.postInit();
         if (ModConfig.enableBetterStorageModule) {
             net.mcft.copy.betterstorage.BetterStorage.postInit(event);
         }
@@ -347,11 +379,18 @@ public class riftflux {
         HeartCrystalContent.postInit(event);
         AxolotlContent.postInit(event);
         GravestoneContent.postInit(event);
+        com.voidsrift.riftflux.carvablepumpkins.CarvablePumpkinsContent.postInit();
         InvasionContent.postInit(event);
         GokiStatsContent.postInit(event);
         RiftExplorerContent.postInit(event);
         DiversityContent.postInit(event);
+        com.voidsrift.riftflux.glowshrooms.ErebusGlowshroomsContent.postInit();
         RPGInventoryContent.postInit(event);
+        com.voidsrift.riftflux.minecart.MinecartContent.postInit();
+        com.voidsrift.riftflux.campfire.CampfiresContent.postInit();
+        com.voidsrift.riftflux.wetbeds.WetBeds.postInit();
+        com.voidsrift.riftflux.drawncarts.DrawnCartsContent.postInit();
+        com.voidsrift.riftflux.leaves.LeafPassage.postInit();
     }
 
     @EventHandler
@@ -363,6 +402,9 @@ public class riftflux {
         AsyncMobPathfinding.stop();
         AsyncMobDecisionPlanning.stop();
         LowTpsCompensator.reset();
+        if (com.voidsrift.riftflux.cardinal.CardinalBiomesConfig.enableModule) {
+            com.voidsrift.riftflux.cardinal.CardinalBiomes.setActiveLayout(null);
+        }
         DimensionTransitionContent.serverStopping();
         FishingContent.serverStopping();
         RPGInventoryContent.serverStopping(event);
@@ -373,6 +415,9 @@ public class riftflux {
         if (!ModConfig.reload()) {
             FMLLog.warning("[RiftFlux] Failed to finalize config schema during game loading.");
         }
+        com.voidsrift.riftflux.campfire.CampfiresContent.loadComplete();
+        com.voidsrift.riftflux.drawncarts.DrawnCartsContent.loadComplete();
+        com.voidsrift.riftflux.amethyst.AmethystContent.loadComplete();
         if (FMLCommonHandler.instance().getSide() == Side.CLIENT
                 && ModConfig.removeChromatiCraftItemSuffix
                 && Loader.isModLoaded("ChromatiCraft")) {
@@ -381,9 +426,18 @@ public class riftflux {
         SmallPlatePresserLogic.refresh();
         RiftFluxLootPools.register();
         // Resolve spawn rules after every mod has finished registering entities.
+        if (com.voidsrift.riftflux.occultwhispers.OccultWhispersConfig.enabled()) {
+            com.voidsrift.riftflux.occultwhispers.OccultWhispersContent.loadComplete();
+            com.voidsrift.riftflux.occultwhispers.OccultNaturalSpawns.register();
+        }
+        // Resolves NotEnoughPets item lists and registers parrot/crow spawn defaults before spawn rules resolve.
+        com.voidsrift.riftflux.notenoughpets.NotEnoughPetsContent.loadComplete();
         ConfiguredMobSpawns.init();
         SpawnTypeMobCapHandler.prewarm();
-        com.voidsrift.riftflux.tweaks.SurvivalTweaks.loadComplete();
+        if (ModConfig.enableConditionalDrops) {
+            // Parsed after every mod has registered its items and ore dictionary entries.
+            com.voidsrift.riftflux.drops.ConditionalDrops.init(ModConfig.conditionalDropRules);
+        }
     }
 
     @EventHandler
@@ -415,75 +469,6 @@ public class riftflux {
         GravestoneContent.serverStarting(event);
         InvasionContent.serverStarting(event);
         GokiStatsContent.serverStarting(event);
-    }
-
-    @EventHandler
-    public void onMissingMappings(FMLMissingMappingsEvent event) {
-        boolean legendGearEnabled = LegendGearContent.isEnabled();
-
-        for (FMLMissingMappingsEvent.MissingMapping mapping : event.getAll()) {
-            if (mapping == null || mapping.name == null) {
-                continue;
-            }
-
-            if (mapping.type == GameRegistry.Type.ITEM) {
-                Item target = null;
-                target = resolvePlaceableGunpowderItemAlias(mapping.name);
-                if (target == null) {
-                    target = resolveGlowstoneDustItemAlias(mapping.name);
-                }
-                if (target == null) {
-                    target = LevelUpContent.resolveLegacyItemAlias(mapping.name);
-                }
-                if (target == null && legendGearEnabled && isLegendGearNamespace(mapping.name)) {
-                    target = resolveLegendGearItemAlias(mapping.name);
-                }
-                if (target == null) {
-                    target = resolveSatchelsItemAlias(mapping.name);
-                }
-                if (target == null) {
-                    target = resolveSpecialArmorItemAlias(mapping.name);
-                }
-                if (target == null) {
-                    target = resolveInventoryPetsItemAlias(mapping.name);
-                }
-                if (target == null) {
-                    target = TerraArtsContent.resolveLegacyItemAlias(mapping.name);
-                }
-                if (target == null) {
-                    target = TerrariaContent.resolveLegacyItemAlias(mapping.name);
-                }
-                if (target == null) {
-                    target = resolveGhibliItemAlias(mapping.name);
-                }
-                if (target == null && DiversityContent.isEnabled()) {
-                    target = resolveDiversityItemAlias(mapping.name);
-                }
-                if (target != null) {
-                    mapping.remap(target);
-                }
-            } else if (mapping.type == GameRegistry.Type.BLOCK) {
-                Block target = resolvePlaceableGunpowderBlockAlias(mapping.name);
-                if (target == null) {
-                    target = resolveGlowstoneDustBlockAlias(mapping.name);
-                }
-                if (target == null && legendGearEnabled && isLegendGearNamespace(mapping.name)) {
-                    target = resolveLegendGearBlockAlias(mapping.name);
-                }
-                if (target == null && DiversityContent.isEnabled()) {
-                    target = resolveDiversityBlockAlias(mapping.name);
-                }
-                if (target == null) {
-                    target = TerraArtsContent.resolveLegacyBlockAlias(mapping.name);
-                }
-                if (target == null) {
-                    target = TerrariaContent.resolveLegacyBlockAlias(mapping.name);
-                }
-                if (target != null) {
-                    mapping.remap(target);
-                }
-            }
-        }
     }
 
     private static Item resolveDiversityItemAlias(String fullName) {
@@ -981,9 +966,6 @@ public class riftflux {
 
     @NetworkCheckHandler
     public boolean checkRemote(Map<String, String> modList, Side side) {
-        if (side == Side.CLIENT) {
-            DualHotbarState.installedOnServer = modList != null && modList.containsKey(Constants.MODID);
-        }
         return true;
     }
     

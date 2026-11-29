@@ -3,7 +3,6 @@ package com.voidsrift.riftflux.morecreeps.entity;
 import com.voidsrift.riftflux.morecreeps.sound.CreepsSounds;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EnumCreatureType;
-import net.minecraft.entity.ai.EntityAIBreakDoor;
 import net.minecraft.entity.ai.EntityAILookIdle;
 import net.minecraft.entity.ai.EntityAIMoveTowardsRestriction;
 import net.minecraft.entity.ai.EntityAISwimming;
@@ -89,10 +88,7 @@ public class EntityPreacher extends EntityCreepBase implements IMob {
     protected void initEntityAI() {
         clearAITasks();
 
-        getNavigator().setBreakDoors(true);
-
         tasks.addTask(1, new EntityAISwimming(this));
-        tasks.addTask(2, new EntityAIBreakDoor(this));
         tasks.addTask(3, new EntityAIMoveTowardsRestriction(this, 0.5D));
         tasks.addTask(4, new EntityAIWander(this, 1.0D));
         tasks.addTask(5, new EntityAIWatchClosest(this, EntityPlayer.class, 8.0F));

@@ -5,6 +5,8 @@ import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
+import net.minecraft.util.DamageSource;
+import net.minecraftforge.event.entity.living.LivingAttackEvent;
 import net.minecraftforge.event.entity.living.LivingEvent.LivingJumpEvent;
 import net.minecraftforge.event.entity.living.LivingFallEvent;
 import net.minecraftforge.event.entity.living.LivingHurtEvent;
@@ -13,6 +15,25 @@ import terraWorld.terraArts.Common.Inventory.AccessoryLoadout;
 import terraWorld.terraArts.Common.Inventory.InventoryArtifacts;
 
 public final class TAEventHandler {
+    /**
+     * Fire immunity cancels the attack itself, before vanilla applies the hurt
+     * animation, invulnerability frames, and knockback that a later
+     * LivingHurtEvent cancellation would still leave behind.
+     */
+    @SubscribeEvent(priority = EventPriority.HIGH)
+    public void onAttack(LivingAttackEvent event) {
+        if (!(event.entityLiving instanceof EntityPlayer) || event.entityLiving.worldObj.isRemote
+                || event.source == null || !event.source.isFireDamage()) return;
+        EntityPlayer player = (EntityPlayer) event.entityLiving;
+        boolean fireBlock = event.source == DamageSource.inFire || event.source == DamageSource.onFire;
+        if (fireBlock && TAUtils.hasFireBlockImmunity(player)) {
+            if (player.isBurning()) player.extinguish();
+            event.setCanceled(true);
+            return;
+        }
+        if (TAUtils.hasInnateFireResistance(player)) event.setCanceled(true);
+    }
+
     @SubscribeEvent(priority = EventPriority.HIGH)
     public void onHurt(LivingHurtEvent event) {
         if (event.entityLiving.worldObj.isRemote) return;
@@ -31,11 +52,6 @@ public final class TAEventHandler {
         }
         if (event.entityLiving instanceof EntityPlayer) {
             EntityPlayer player = (EntityPlayer) event.entityLiving;
-            if (event.source != null && event.source.isFireDamage()
-                    && TAUtils.hasInnateFireResistance(player)) {
-                event.setCanceled(true);
-                return;
-            }
             AccessoryLoadout loadout = TAUtils.getInventory(player).getLoadout();
             for (int i = 0; i < loadout.artifactCount(); i++) {
                 ItemStack stack = loadout.artifactAt(i);

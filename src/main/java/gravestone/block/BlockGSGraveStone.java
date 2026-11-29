@@ -661,6 +661,7 @@ public class BlockGSGraveStone extends BlockContainer {
       removeInteractionWalls(world, x, y, z, tileEntity);
       if (tileEntity != null) {
          tileEntity.dropAllItemsFromBlock();
+         com.voidsrift.riftflux.starsofdeath.StarsOfDeath.onGraveRemoved(world, x, y, z, tileEntity.getOwnerUuid());
       }
 
       super.breakBlock(world, x, y, z, block, par6);
@@ -675,7 +676,8 @@ public class BlockGSGraveStone extends BlockContainer {
             world.setBlock(x, y - 1, z, Blocks.dirt);
          }
       }
-      if (!world.isSideSolid(x, y - 1, z, ForgeDirection.DOWN, true)) {
+      if (!world.isSideSolid(x, y - 1, z, ForgeDirection.DOWN, true)
+            && !GraveStoneHelper.hasRootedFoliageBelow(world, x, y, z, world.getBlock(x, y - 1, z))) {
          if (GraveStoneConfig.onlyPlayersCanBreakGraves || GraveStoneConfig.protectGravesFromExplosions) {
             return;
          }
@@ -817,7 +819,7 @@ public class BlockGSGraveStone extends BlockContainer {
          graveType = GraveStoneHelper.getRandomGrave(GraveStoneHelper.getPlayerGraveForLevel(entity), rand);
          if (graveType == 0) {
             if (sword == null) {
-               graveType = GraveStoneHelper.getRandomGrave(GraveStoneHelper.getPlayerGraveForDeath(damageSource, damageSource.damageType), rand);
+               graveType = GraveStoneHelper.getRandomGraveForDeath(GraveStoneHelper.GENERATED_OBSIDIAN_GRAVES, damageSource, damageSource.damageType, rand);
                if (graveType == 0) {
                   graveType = GraveStoneHelper.getRandomGrave(GraveStoneHelper.getPlayerGraveTypes(world, x, z), rand);
                }
@@ -827,19 +829,19 @@ public class BlockGSGraveStone extends BlockContainer {
          }
          break;
       case DOGS_GRAVES:
-         graveType = GraveStoneHelper.getRandomGrave(GraveStoneHelper.getDogGraveForDeath(damageSource, damageSource.damageType), rand);
+         graveType = GraveStoneHelper.getRandomGraveForDeath(GraveStoneHelper.DOG_OBSIDIAN_GRAVES, damageSource, damageSource.damageType, rand);
          if (graveType == 0) {
             graveType = GraveStoneHelper.getRandomGrave(GraveStoneHelper.getDogGraveTypes(world, x, z), rand);
          }
          break;
       case CATS_GRAVES:
-         graveType = GraveStoneHelper.getRandomGrave(GraveStoneHelper.getCatGraveForDeath(damageSource, damageSource.damageType), rand);
+         graveType = GraveStoneHelper.getRandomGraveForDeath(GraveStoneHelper.CAT_OBSIDIAN_GRAVES, damageSource, damageSource.damageType, rand);
          if (graveType == 0) {
             graveType = GraveStoneHelper.getRandomGrave(GraveStoneHelper.getCatGraveTypes(world, x, z), rand);
          }
          break;
       case HORSE_GRAVES:
-         graveType = GraveStoneHelper.getRandomGrave(GraveStoneHelper.getHorseGraveForDeath(damageSource, damageSource.damageType), rand);
+         graveType = GraveStoneHelper.getRandomGraveForDeath(GraveStoneHelper.HORSE_OBSIDIAN_GRAVES, damageSource, damageSource.damageType, rand);
          if (graveType == 0) {
             graveType = GraveStoneHelper.getRandomGrave(GraveStoneHelper.getHorseGraveTypes(world, x, z), rand);
          }
@@ -873,6 +875,9 @@ public class BlockGSGraveStone extends BlockContainer {
             }
             if (entity instanceof EntityPlayerMP && RFNetwork.CH != null) {
                RFNetwork.CH.sendTo(new MsgGravestoneLocation(x, y, z, world.provider.dimensionId), (EntityPlayerMP)entity);
+            }
+            if (entity instanceof EntityPlayerMP) {
+               com.voidsrift.riftflux.starsofdeath.StarsOfDeath.onPlayerGravePlaced((EntityPlayerMP)entity, x, y, z);
             }
             GSLogger.logInfoGrave("Create " + deathInfo.getName() + "'s grave at " + x + "x" + y + "x" + z);
          } else {

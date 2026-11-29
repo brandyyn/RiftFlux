@@ -18,14 +18,28 @@ public class InventoryItem extends InventoryStacks {
 		this.title = title;
 		this.player = player;
 		this.slot = player.inventory.currentItem;
-		this.stack = player.getCurrentEquippedItem().copy();
+		this.stack = player.getCurrentEquippedItem();
 	}
 	
 	@Override
 	public String getInventoryName() { return title; }
 	
 	@Override
-	public boolean isUseableByPlayer(EntityPlayer player) { return true; }
+	public boolean isUseableByPlayer(EntityPlayer player) {
+		return player == this.player && !player.isDead && stack.stackSize > 0
+				&& player.inventory.currentItem == slot && player.inventory.getStackInSlot(slot) == stack;
+	}
+
+	@Override
+	public void setInventorySlotContents(int slot, ItemStack contents) {
+		super.setInventorySlotContents(slot, contents);
+		markDirty();
+	}
+
+	@Override
+	public void markDirty() {
+		updateStack();
+	}
 	
 	@Override
 	public void closeInventory() {
@@ -33,8 +47,10 @@ public class InventoryItem extends InventoryStacks {
 	}
 	
 	protected void updateStack() {
+		// A closed or invalid GUI must never recreate a removed carrier from a snapshot.
+		if (player.inventory.getStackInSlot(slot) != stack || stack.stackSize <= 0) return;
 		StackUtils.setStackContents(stack, allContents[0]);
-		player.inventory.setInventorySlotContents(slot, stack);
+		player.inventory.markDirty();
 	}
 	
 }

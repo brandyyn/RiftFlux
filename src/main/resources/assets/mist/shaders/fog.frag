@@ -1,5 +1,10 @@
 #version 120
 
+#ifdef MIST_HALF_RESOLUTION
+uniform sampler2D SceneDepthSampler;
+uniform vec2 roof_size;
+#endif
+
 varying float x_coord;
 varying float y_coord;
 varying float z_coord;
@@ -8,14 +13,17 @@ uniform int fog_mode;
 uniform float deep;
 uniform float fog_density;
 uniform vec2 center;
+#ifndef MIST_EMPTY_LIGHT
 uniform vec2 tex_size;
+#endif
 uniform vec3 main_color;
 uniform vec3 fog_color;
 uniform float offset;
 uniform float alpha;
+#ifndef MIST_EMPTY_LIGHT
 uniform float fog_smooth;
-
 uniform sampler2D DiffuseSampler;
+#endif
 
 const float pi = 3.14159;
 const vec3 lightColor = vec3(1.0, 1.0, 1.0);
@@ -30,6 +38,7 @@ float calculate_fog() {
     return 1 - f;
 }
 
+#ifndef MIST_EMPTY_LIGHT
 vec4 cubic(float v) {
     vec4 n = vec4(1.0, 2.0, 3.0, 4.0) - v;
     vec4 s = n * n * n;
@@ -88,9 +97,18 @@ vec4 textureBicubic(sampler2D sampler, vec2 texCoords) {
     return mix(sample2, sample0, sy);
 }
 
+#endif
+
 void main() {
+#ifdef MIST_HALF_RESOLUTION
+    if (gl_FragCoord.z > texture2D(SceneDepthSampler, gl_FragCoord.xy / roof_size).r) discard;
+#endif
     vec2 texcoord = vec2(gl_TexCoord[0]);
+#ifdef MIST_EMPTY_LIGHT
+    vec4 mask = vec4(1.0, 0.0, 1.0, 0.0);
+#else
     vec4 mask = textureBicubic(DiffuseSampler, texcoord);
+#endif
 
     vec3 color = main_color * (deep < 0 ? mask.b : mask.r) + offset;
 
@@ -104,5 +122,12 @@ void main() {
     d = clamp(d * 5, 0, 1);
     d = 1 - clamp(d * 2 - 1, 0, 1);
 
+#ifdef MIST_HALF_RESOLUTION
+    float a = alpha * d;
+    if (a <= 0.0) discard;
+    gl_FragData[0] = vec4(clamp(color, 0.0, 1.0) * a, a);
+    gl_FragData[1] = vec4(a, 0.0, 0.0, 1.0);
+#else
     gl_FragColor = vec4(color, alpha * d);
+#endif
 }

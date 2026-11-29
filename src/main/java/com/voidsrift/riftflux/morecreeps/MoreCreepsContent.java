@@ -26,10 +26,10 @@ import java.util.Set;
 
 /** Native RiftFlux port of More Creeps and Weirdos Revival 1.0.28 (Minecraft 1.12.2). */
 public final class MoreCreepsContent {
-    private static final Map<Class<?>, EnumCreatureType> CREATURE_TYPES = new HashMap<Class<?>, EnumCreatureType>();
+    private static final Map<Class<?>, EnumCreatureType> CREATURE_TYPES = new it.unimi.dsi.fastutil.objects.Reference2ObjectOpenHashMap<Class<?>, EnumCreatureType>();
     private static final List<CreepEntry> EGG_ENTRIES = new ArrayList<CreepEntry>();
-    private static final Map<Class<?>, CreepsLootList> DROP_LISTS = new HashMap<Class<?>, CreepsLootList>();
-    private static final Set<Class<?>> DISABLED_ENTITIES = new HashSet<Class<?>>();
+    private static final Map<Class<?>, CreepsLootList> DROP_LISTS = new it.unimi.dsi.fastutil.objects.Reference2ObjectOpenHashMap<Class<?>, CreepsLootList>();
+    private static final Set<Class<?>> DISABLED_ENTITIES = new it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet<Class<?>>();
 
     private static boolean preInited;
     private static boolean initialized;
@@ -153,7 +153,8 @@ public final class MoreCreepsContent {
         creature(EntityZebra.class, "zebra", "Zebra", EnumCreatureType.creature, 0xFFFFFF, 0x000000);
         creature(EntityRocketGiraffe.class, "rocketgiraffe", "Rocket Giraffe", EnumCreatureType.creature, 0xFF8E00, 0xFFEF00);
         creature(EntityEvilScientist.class, "evilscientist", "Evil Scientist", EnumCreatureType.monster, 0xD7D7D7, 0x464347);
-        projectile(EntityFrisbee.class, "frisbee", 64, 1);
+        // The client flies the frisbee itself (EntityFrisbee spawn data); updates every 10 ticks like vanilla throwables.
+        projectile(EntityFrisbee.class, "frisbee", 64, 10);
         creature(EntityManDog.class, "mandog", "Mandog", EnumCreatureType.creature, 0xB36209, 0x0D1D8A);
         creature(EntityCaveman.class, "caveman", "Caveman", EnumCreatureType.creature, 0xC2880C, 0x33D8F0);
         creature(EntityEvilLight.class, "evil_light", "Evil Light", EnumCreatureType.ambient, 0xFFFF55, 0xFF5500);

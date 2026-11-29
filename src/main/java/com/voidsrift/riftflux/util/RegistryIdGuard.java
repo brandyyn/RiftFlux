@@ -47,6 +47,17 @@ public final class RegistryIdGuard {
         return new IllegalStateException(message);
     }
 
+    /** Keeps the original failure visible when FML's throwable logger fails itself. */
+    public static String prependConflict(String causeStackTrace) {
+        String conflict = lastConflict;
+        if (conflict == null) {
+            return causeStackTrace;
+        }
+        return "RiftFlux registry ID failure: " + conflict
+                + "\n\nReported exception (may be secondary to the registry failure):\n"
+                + causeStackTrace;
+    }
+
     public static void requireFreePotionId(int id, String displayName, String configKey) {
         if (id < 0 || id >= Potion.potionTypes.length) {
             throw conflict("Invalid potion ID for " + displayName + ": " + id

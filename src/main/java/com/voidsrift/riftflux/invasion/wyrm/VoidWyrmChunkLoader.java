@@ -1,6 +1,7 @@
 package com.voidsrift.riftflux.invasion.wyrm;
 
 import com.voidsrift.riftflux.riftflux;
+import com.voidsrift.riftflux.world.RiftFluxChunkTickets;
 import it.unimi.dsi.fastutil.longs.LongIterator;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.util.ArrayList;
@@ -32,7 +33,7 @@ public final class VoidWyrmChunkLoader implements ForgeChunkManager.LoadingCallb
     public static void register() {
         if (!registered) {
             registered = true;
-            ForgeChunkManager.setForcedChunkLoadingCallback(riftflux.instance, INSTANCE);
+            RiftFluxChunkTickets.register(INSTANCE);
         }
     }
 

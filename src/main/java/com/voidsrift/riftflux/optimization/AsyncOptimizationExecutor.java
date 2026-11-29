@@ -95,30 +95,24 @@ final class AsyncOptimizationExecutor {
         snapshotUnitsThisTick = Math.max(0L, snapshotUnitsThisTick - Math.max(1L, units));
     }
 
-    static synchronized void beginResultDrain() {
-        resultDeadlineNanos = System.nanoTime()
-                + TimeUnit.MILLISECONDS.toNanos(Math.max(1, ModConfig.asyncOptimizationMaxResultMillisecondsPerTick));
+    static synchronized boolean resultBudgetOpen() {
+        return hasResultBudget();
     }
 
-    static synchronized boolean resultBudgetOpen() {
-        if (resultDeadlineNanos == 0L) {
-            beginResultDrain();
-        }
+    private static boolean hasResultBudget() {
         return completionApplicationsThisTick
                 < Math.max(1, ModConfig.asyncOptimizationMaxResultApplicationsPerTick)
-                && System.nanoTime() < resultDeadlineNanos;
+                && (resultDeadlineNanos == 0L || System.nanoTime() - resultDeadlineNanos < 0L);
     }
 
     static synchronized boolean tryClaimCompletion() {
+        if (!hasResultBudget()) {
+            return false;
+        }
+        // Start the clock only when a planner is ready to apply a result.
         if (resultDeadlineNanos == 0L) {
-            beginResultDrain();
-        }
-        if (System.nanoTime() >= resultDeadlineNanos) {
-            return false;
-        }
-        if (completionApplicationsThisTick
-                >= Math.max(1, ModConfig.asyncOptimizationMaxResultApplicationsPerTick)) {
-            return false;
+            resultDeadlineNanos = System.nanoTime()
+                    + TimeUnit.MILLISECONDS.toNanos(Math.max(1, ModConfig.asyncOptimizationMaxResultMillisecondsPerTick));
         }
         completionApplicationsThisTick++;
         return true;

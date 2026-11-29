@@ -36,7 +36,9 @@ public final class BookPilePlacement {
             if (!(tile instanceof TileEntityBookPile) || ((TileEntityBookPile)tile).getBookCount() >= 4) {
                 return false;
             }
-            if (!world.isRemote && ((TileEntityBookPile)tile).addBook(held)) {
+            // Predict the same book on the client; the server description packet
+            // replaces this copy with authoritative contents and visual state.
+            if (((TileEntityBookPile)tile).addBook(held) && !world.isRemote) {
                 consumeOne(player, held);
                 world.playSoundEffect(
                         clickedX + 0.5D,
@@ -63,9 +65,11 @@ public final class BookPilePlacement {
             return false;
         }
 
-        if (!world.isRemote && world.setBlock(x, y, z, BookPileContent.bookPile, 0, 3)) {
+        // Like vanilla block placement, create the client block immediately so
+        // its tile already holds the exact item (including written-book NBT).
+        if (world.setBlock(x, y, z, BookPileContent.bookPile, 0, 3)) {
             TileEntity tile = world.getTileEntity(x, y, z);
-            if (tile instanceof TileEntityBookPile && ((TileEntityBookPile)tile).addBook(held)) {
+            if (tile instanceof TileEntityBookPile && ((TileEntityBookPile)tile).addBook(held) && !world.isRemote) {
                 consumeOne(player, held);
                 world.playSoundEffect(x + 0.5D, y + 0.15D, z + 0.5D, "dig.cloth", 0.6F, 0.9F);
             }

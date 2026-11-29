@@ -3,6 +3,7 @@ package com.voidsrift.riftflux.dualhotbar;
 import com.voidsrift.riftflux.ModConfig;
 
 public final class DualHotbarConfig {
+    private static boolean initialized;
     public static boolean enable;
     public static boolean twoLayerRendering;
     public static boolean doubleTap;
@@ -16,21 +17,20 @@ public final class DualHotbarConfig {
     }
 
     public static void syncFromModConfig() {
-        enable = ModConfig.dualHotbarEnable;
+        if (!initialized) {
+            enable = ModConfig.dualHotbarEnable;
+            numHotbars = Math.max(1, Math.min(2, ModConfig.dualHotbarNumHotbars));
+            initialized = true;
+        }
         twoLayerRendering = !ModConfig.dualHotbarLongHotbar;
         doubleTap = ModConfig.dualHotbarDoubleTap;
         keyCombo = ModConfig.dualHotbarKeyCombo;
         doubleTapTime = ModConfig.dualHotbarDoubleTapTime;
-        numHotbars = ModConfig.dualHotbarNumHotbars;
         heldItemTooltipAboveBars = ModConfig.dualHotbarHeldItemTooltipAboveBars;
         heldItemTooltipPadding = Math.max(0, ModConfig.dualHotbarHeldItemTooltipPadding);
 
-        if (numHotbars == 3) {
+        if (numHotbars == 1) {
             twoLayerRendering = true;
-        }
-
-        if (numHotbars < 1 || numHotbars > 2) {
-            numHotbars = 1;
         }
 
         DualHotbarState.applyConfigDefaults();

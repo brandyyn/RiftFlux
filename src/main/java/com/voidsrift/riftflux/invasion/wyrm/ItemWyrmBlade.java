@@ -1,6 +1,6 @@
 package com.voidsrift.riftflux.invasion.wyrm;
 
-import it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap;
+import it.unimi.dsi.fastutil.ints.Int2LongOpenHashMap;
 import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
@@ -20,7 +20,8 @@ import net.minecraft.world.World;
 public class ItemWyrmBlade
 extends ItemSword {
     private static final int SPAWN_COOLDOWN_TICKS = 20;
-    private final Int2IntOpenHashMap swingCooldowns = new Int2IntOpenHashMap();
+    /** Player entity id to the world tick its swing cooldown ends; expired entries are dropped when read. */
+    private final Int2LongOpenHashMap swingCooldowns = new Int2LongOpenHashMap();
     private final float swordDamage;
     private final IntOpenHashSet justHitPlayer = new IntOpenHashSet();
 
@@ -39,7 +40,6 @@ extends ItemSword {
     }
 
     public boolean onEntitySwing(EntityLivingBase entity, ItemStack stack) {
-        int cooldown;
         if (!(entity instanceof EntityPlayer)) {
             return false;
         }
@@ -51,12 +51,15 @@ extends ItemSword {
         if (this.justHitPlayer.remove(id)) {
             return false;
         }
-        cooldown = this.swingCooldowns.get(id);
-        if (cooldown > 0) {
-            return false;
+        long now = player.worldObj.getTotalWorldTime();
+        if (this.swingCooldowns.containsKey(id)) {
+            if (now < this.swingCooldowns.get(id)) {
+                return false;
+            }
+            this.swingCooldowns.remove(id);
         }
         this.spawnMiniWorm(player);
-        this.swingCooldowns.put(id, 20);
+        this.swingCooldowns.put(id, now + 20L);
         return false;
     }
 
@@ -85,24 +88,6 @@ extends ItemSword {
         head.launchTicks = ticks = vertComp > 0.001 ? (int)Math.min(60.0, Math.max(5.0, vertDist / vertComp)) : 10;
         world.spawnEntityInWorld(head);
         world.playSoundEffect(spawnX, spawnY, spawnZ, "mob.slime.attack", 0.8f, 1.2f + (float)(Math.random() * (double)0.2f));
-    }
-
-    @Override
-    public void onUpdate(ItemStack stack, World world, Entity entity, int itemSlot, boolean isSelected) {
-        int cd;
-        if (world.isRemote) {
-            return;
-        }
-        if (!(entity instanceof EntityPlayer)) {
-            return;
-        }
-        int id = entity.getEntityId();
-        cd = this.swingCooldowns.get(id);
-        if (cd > 1) {
-            this.swingCooldowns.put(id, cd - 1);
-        } else if (cd == 1) {
-            this.swingCooldowns.remove(id);
-        }
     }
 
     @Override

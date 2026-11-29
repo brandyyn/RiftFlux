@@ -27,14 +27,8 @@ public class EntityItemRucksack extends EntityItem {
             this.inventoryRucksack = ContainerHelper.getRucksackInventory(this.getEntityItem());
          }
 
-         for(int i = 0; i < this.inventoryRucksack.getSizeInventory(); ++i) {
-            ItemStack itemStack = this.inventoryRucksack.getStackInSlot(i);
-            if (itemStack != null) {
-               this.entityDropItem(itemStack.copy(), 0.0F);
-               this.inventoryRucksack.setInventorySlotContents(i, (ItemStack)null);
-            }
-         }
          hasDroppedContents = true;
+         this.inventoryRucksack.dropContents(this);
       }
 
       super.onUpdate();

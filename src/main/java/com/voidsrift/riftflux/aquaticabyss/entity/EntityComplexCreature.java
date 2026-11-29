@@ -11,10 +11,13 @@ import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.SharedMonsterAttributes;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.util.DamageSource;
 import net.minecraft.util.MathHelper;
 import net.minecraft.util.Vec3;
 import net.minecraft.world.World;
+
+import java.util.List;
 
 /**
  * A long creature built from a chain of bones, each backed by an {@link EntityBodyPart} hitbox
@@ -71,9 +74,14 @@ public abstract class EntityComplexCreature extends EntityAquaticCreature implem
         return false;
     }
 
+    /**
+     * Vanilla's own in-water flag, set once per tick by its water update (Entity#handleWaterMovement, which also
+     * applies the current and plays the entry splash). Long creatures used their own scan at a 0.3-block depth on top
+     * of that; vanilla's 0.4 is close enough, so the second scan is gone.
+     */
     @Override
     public boolean isInWater() {
-        return worldObj.handleMaterialAcceleration(boundingBox.expand(0.0D, -0.3D, 0.0D), Material.water, this);
+        return inWater;
     }
 
     @Override
@@ -118,6 +126,49 @@ public abstract class EntityComplexCreature extends EntityAquaticCreature implem
             moveCreature();
         }
         updateParts();
+        collidePartsWithEntities();
+    }
+
+    /** Horizontal margin around each part within which it touches other entities. */
+    private static final double PART_TOUCH_MARGIN = 0.2D;
+
+    /**
+     * One entity search over the whole body, then a box test per part. Each part used to search on its own every
+     * tick on both sides, eight world queries per creature per tick.
+     */
+    private void collidePartsWithEntities() {
+        double minX = Double.MAX_VALUE, minY = Double.MAX_VALUE, minZ = Double.MAX_VALUE;
+        double maxX = -Double.MAX_VALUE, maxY = -Double.MAX_VALUE, maxZ = -Double.MAX_VALUE;
+        for (EntityBodyPart part : partList) {
+            AxisAlignedBB box = part.boundingBox;
+            minX = Math.min(minX, box.minX);
+            minY = Math.min(minY, box.minY);
+            minZ = Math.min(minZ, box.minZ);
+            maxX = Math.max(maxX, box.maxX);
+            maxY = Math.max(maxY, box.maxY);
+            maxZ = Math.max(maxZ, box.maxZ);
+        }
+        List<?> touching = worldObj.getEntitiesWithinAABBExcludingEntity(this, AxisAlignedBB.getBoundingBox(
+                minX - PART_TOUCH_MARGIN, minY, minZ - PART_TOUCH_MARGIN,
+                maxX + PART_TOUCH_MARGIN, maxY, maxZ + PART_TOUCH_MARGIN));
+        for (int i = 0; i < touching.size(); i++) {
+            Entity entity = (Entity) touching.get(i);
+            if (partList[0].isSameCreature(entity)) {
+                continue;
+            }
+            AxisAlignedBB other = entity.boundingBox;
+            for (EntityBodyPart part : partList) {
+                AxisAlignedBB box = part.boundingBox;
+                if (other.maxX > box.minX - PART_TOUCH_MARGIN && other.minX < box.maxX + PART_TOUCH_MARGIN
+                        && other.maxY > box.minY && other.minY < box.maxY
+                        && other.maxZ > box.minZ - PART_TOUCH_MARGIN && other.minZ < box.maxZ + PART_TOUCH_MARGIN) {
+                    part.collideWith(entity);
+                }
+            }
+            if (isDead) {
+                return;
+            }
+        }
     }
 
     /** Model extent in model pixels: how far it reaches in front of and behind the origin, and its height. */
@@ -169,7 +220,10 @@ public abstract class EntityComplexCreature extends EntityAquaticCreature implem
 
         if (onLand()) {
             netSpeed = 0.0D;
-            if (targetVec != null && rand.nextInt(12) == 0) {
+            Entity goal = getLandGoal();
+            if (goal != null) {
+                slitherToward(goal);
+            } else if (targetVec != null && rand.nextInt(12) == 0) {
                 motionX = vec.xCoord * 0.25D;
                 motionY = 0.2F;
                 motionZ = vec.zCoord * 0.25D;
@@ -177,6 +231,33 @@ public abstract class EntityComplexCreature extends EntityAquaticCreature implem
         }
 
         moveEntity(vec.xCoord * netSpeed, vec.yCoord * netSpeed, vec.zCoord * netSpeed);
+    }
+
+    /** Blocks per tick a creature crawls on land toward its {@link #getLandGoal() land goal}. */
+    protected static final double LAND_CRAWL_SPEED = 0.045D;
+
+    /**
+     * Where this creature crawls while stranded on land (its target, its owner), or null to only flop. Swimming paths
+     * need water, so without this a creature on land had nowhere to go and stayed put.
+     */
+    protected Entity getLandGoal() {
+        return null;
+    }
+
+    /** Crawls slowly along the ground toward {@code goal}, climbing single-block steps. */
+    private void slitherToward(Entity goal) {
+        double dx = goal.posX - posX;
+        double dz = goal.posZ - posZ;
+        double distance = Math.sqrt(dx * dx + dz * dz);
+        getLookHelper().setLookPosition(goal.posX, posY + getEyeHeight(), goal.posZ, 10.0F, 85.0F);
+        if (distance < 1.5D) {
+            return;
+        }
+        motionX = dx / distance * LAND_CRAWL_SPEED;
+        motionZ = dz / distance * LAND_CRAWL_SPEED;
+        if (isCollidedHorizontally && onGround) {
+            motionY = 0.42D;
+        }
     }
 
     protected boolean canBeSteeredBy(EntityPlayer rider) {
@@ -251,21 +332,38 @@ public abstract class EntityComplexCreature extends EntityAquaticCreature implem
         return getSizeScale() * CreepsEntityScale.getScale(this);
     }
 
+    /** Reused by {@link #setBodyPartPositions()} so positioning the chain allocates nothing (it runs every tick). */
+    private final Euler chainAngle = new Euler();
+    private final double[] chainDirection = new double[3];
+
     protected void setBodyPartPositions() {
         float bodyScale = getBodyScale();
-        Vec3 vec = boneList[0].getRotation().getRotated(baseBone.getRotation()).rotateVector(boneList[0].getLength() * bodyScale / 2.0F);
-        partList[0].setLocationAndAngles(posX + vec.xCoord, posY + vec.yCoord, posZ + vec.zCoord, 0.0F, 0.0F);
-        vec = baseBone.getRotatedVector();
-        Euler angle = baseBone.getRotation();
+        double[] dir = chainDirection;
+
+        chainAngle.setAngles(boneList[0].getRotation());
+        chainAngle.rotate(baseBone.getRotation());
+        chainAngle.direction(dir);
+        double headHalf = boneList[0].getLength() * bodyScale / 2.0F;
+        partList[0].setLocationAndAngles(posX + dir[0] * headHalf, posY + dir[1] * headHalf, posZ + dir[2] * headHalf,
+                0.0F, 0.0F);
+
+        baseBone.getRotation().direction(dir);
+        double baseLength = baseBone.getLength();
+        double chainX = dir[0] * baseLength;
+        double chainY = dir[1] * baseLength;
+        double chainZ = dir[2] * baseLength;
+        chainAngle.setAngles(baseBone.getRotation());
 
         for (int i = 1; i < partList.length; ++i) {
-            angle = angle.getRotated(boneList[i].getRotation());
-            float length = boneList[i].getLength() * bodyScale;
-            Vec3 midVec = angle.rotateVector(length / 2.0F);
-            partList[i].setLocationAndAngles(posX + vec.xCoord + midVec.xCoord, posY + vec.yCoord + midVec.yCoord,
-                    posZ + vec.zCoord + midVec.zCoord, 0.0F, 0.0F);
-            Vec3 end = angle.rotateVector(length);
-            vec = vec.addVector(end.xCoord, end.yCoord, end.zCoord);
+            chainAngle.rotate(boneList[i].getRotation());
+            chainAngle.direction(dir);
+            double length = boneList[i].getLength() * bodyScale;
+            double half = length / 2.0F;
+            partList[i].setLocationAndAngles(posX + chainX + dir[0] * half, posY + chainY + dir[1] * half,
+                    posZ + chainZ + dir[2] * half, 0.0F, 0.0F);
+            chainX += dir[0] * length;
+            chainY += dir[1] * length;
+            chainZ += dir[2] * length;
         }
     }
 

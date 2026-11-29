@@ -25,22 +25,6 @@ public final class ChunkloadingCompatHelper {
             return;
         }
 
-        Integer x = invokeIntNoArgs(pointLike, "getX");
-        Integer y = invokeIntNoArgs(pointLike, "getY");
-        Integer z = invokeIntNoArgs(pointLike, "getZ");
-        if (x != null && y != null && z != null) {
-            ensureBlockExists(world, x.intValue(), y.intValue(), z.intValue());
-        }
-    }
-
-    private static Integer invokeIntNoArgs(Object target, String methodName) {
-        try {
-            Object result = target.getClass().getMethod(methodName).invoke(target);
-            if (result instanceof Number) {
-                return Integer.valueOf(((Number) result).intValue());
-            }
-        } catch (Throwable ignored) {
-        }
-        return null;
+        PointCoordinateAccess.TYPES.get(pointLike.getClass()).ensure(world, pointLike);
     }
 }

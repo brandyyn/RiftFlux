@@ -21,8 +21,6 @@
  */
 package diversity.village;
 
-import com.google.common.collect.HashBasedTable;
-import com.google.common.collect.Table;
 import diversity.suppliers.EnumVillage;
 import diversity.suppliers.EnumVillageBasicPiece;
 import diversity.suppliers.EnumVillagePiece;
@@ -357,7 +355,6 @@ public abstract class VillageTools {
         private int averageGroundLevel;
         private StructureVillagePieces.Start startPiece;
         private VillageTools village;
-        Table<Integer, Integer, Integer> points = HashBasedTable.create();
         private int recursiveCounter;
 
         public GlobalPath() {
@@ -375,7 +372,6 @@ public abstract class VillageTools {
                 for (int z = this.boundingBox.minZ; z <= this.boundingBox.maxZ; ++z) {
                     if (!structureBoundingBox.isVecInside(x, 64, z)) continue;
                     int y = world.getTopSolidOrLiquidBlock(x, z) - 1;
-                    this.points.put(x, z, y);
                     BlockData blockData = this.getPathBlock(random);
                     world.setBlock(x, y, z, blockData.block, blockData.metaData, 2);
                 }

@@ -61,7 +61,8 @@ public final class QuiverVboRenderer {
             // Always do this on the default item texture unit: a previous
             // lightmap/VBO renderer can leave GL_TEXTURE1 active, where the
             // colour would otherwise never modulate the quiver texture.
-            GL11.glTexEnvi(GL11.GL_TEXTURE_ENV, GL11.GL_TEXTURE_ENV_MODE, GL11.GL_MODULATE);
+            // Texture env is left at the default MODULATE; nothing in RiftFlux changes it, and
+            // setting it is an uncaptured state change under Angelica model batching.
             float scaleRatio = scale / MODEL_SCALE;
             if (Math.abs(scaleRatio - 1.0F) > 0.0001F) {
                 GL11.glScalef(scaleRatio, scaleRatio, scaleRatio);

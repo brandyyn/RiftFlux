@@ -31,6 +31,11 @@ public final class SunriseSkyTintHelper {
             green = canonicalSky[1];
             blue = canonicalSky[2];
         }
+        return blendCanonicalSkyTint(world, mc, partialTicks, red, green, blue);
+    }
+
+    private static float[] blendCanonicalSkyTint(WorldClient world, Minecraft mc, float partialTicks,
+            float red, float green, float blue) {
         float[] nightSky = applyNightSkyColor(world, partialTicks, red, green, blue);
         if (!ModConfig.celestialFullSunriseSunsetTint
                 || !isFogHorizonDimensionAllowed(world)
@@ -207,7 +212,7 @@ public final class SunriseSkyTintHelper {
             return null;
         }
 
-        return blendSkyTint(world, mc, partialTicks, rawSky[0], rawSky[1], rawSky[2]);
+        return blendCanonicalSkyTint(world, mc, partialTicks, rawSky[0], rawSky[1], rawSky[2]);
     }
 
     public static float[] resolveFogSkyColor(WorldClient world, Minecraft mc, float partialTicks) {
@@ -395,6 +400,11 @@ public final class SunriseSkyTintHelper {
         if (skyTint == null || skyTint.length < 3) {
             return fallback == null ? null : copyClamped(fallback);
         }
+        float[] matched = com.voidsrift.riftflux.client.PostProcessRenderer.getAutomaticSkyMatchedFogColor();
+        if (matched != null) {
+            return strength >= 0.999F || fallback == null ? copyClamped(matched)
+                    : mixColors(copyClamped(fallback), matched, strength);
+        }
         // Full sunrise/sunset tint is already a final sky treatment; do not
         // desaturate it toward a separate daytime target.
         if (!fullSunriseTint) {
@@ -544,7 +554,7 @@ public final class SunriseSkyTintHelper {
     }
 
     public static boolean shouldUseFogDistanceGradient(WorldClient world) {
-        return ModConfig.celestialFogDistanceGradient
+        return ModConfig.enablePostProcessMasks && ModConfig.celestialFogDistanceGradient
                 && ModConfig.celestialFogDistanceGradientStrengthPercent > 0.0F
                 && isFogHorizonDimensionAllowed(world)
                 && !world.provider.hasNoSky;
@@ -704,6 +714,12 @@ public final class SunriseSkyTintHelper {
         return timeOfDay >= 13000L && timeOfDay < 23000L;
     }
 
+    public static boolean isFullNightSkyColorActive(WorldClient world, float partialTicks) {
+        return world != null && world.provider != null && !world.provider.hasNoSky
+                && isFogHorizonDimensionAllowed(world) && isNightFogPeriod(world, partialTicks)
+                && !isSunriseOrSunsetActive(world, partialTicks);
+    }
+
     private static float getDenseFogDistanceStrength(WorldClient world, float partialTicks) {
         if (!isFogHorizonDimensionAllowed(world) || world.provider.hasNoSky) {
             return 0.0F;
@@ -792,14 +808,14 @@ public final class SunriseSkyTintHelper {
         return NIGHT_FOG_MIN_BRIGHTNESS + amount * NIGHT_FOG_DESATURATION_BRIGHTNESS_RANGE;
     }
 
-    private static float getConfiguredFogDesaturationAmount(WorldClient world, float partialTicks) {
+    public static float getConfiguredFogDesaturationAmount(WorldClient world, float partialTicks) {
         if (world != null && isNightFogPeriod(world, partialTicks)) {
             return clamp01(ModConfig.celestialNightFogDesaturationPercent / 100.0F);
         }
         return clamp01(ModConfig.celestialFogDesaturationPercent / 100.0F);
     }
 
-    private static float getConfiguredFogDarknessAmount(WorldClient world, float partialTicks) {
+    public static float getConfiguredFogDarknessAmount(WorldClient world, float partialTicks) {
         if (world != null && isNightFogPeriod(world, partialTicks)) {
             return clamp01(ModConfig.celestialNightFogDarknessPercent / 100.0F);
         }

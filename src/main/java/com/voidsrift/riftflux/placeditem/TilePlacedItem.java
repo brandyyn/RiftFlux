@@ -1,6 +1,5 @@
 package com.voidsrift.riftflux.placeditem;
 
-import net.minecraft.init.Blocks;
 import net.minecraft.entity.item.EntityItem;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
@@ -37,6 +36,7 @@ public class TilePlacedItem extends TileEntity {
 
     public void setStack(ItemStack stack) {
         this.stack = stack;
+        this.markDirty();
         if (worldObj != null) {
             worldObj.markBlockForUpdate(xCoord, yCoord, zCoord);
         }
@@ -63,10 +63,6 @@ public class TilePlacedItem extends TileEntity {
         super.readFromNBT(compound);
         NBTTagCompound itemTag = compound.getCompoundTag("Item0");
         stack = ItemStack.loadItemStackFromNBT(itemTag);
-        if (stack == null) {
-            stack = new ItemStack(Blocks.stone);
-            invalidate();
-        }
         rotation = compound.getFloat("Rotation");
         clearRenderCache();
     }

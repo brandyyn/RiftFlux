@@ -144,20 +144,6 @@ public final class WolfPouchInventory implements IInventory {
         return true;
     }
 
-    public static void importLegacyStack(ItemStack pouch, int slot, ItemStack stack) {
-        if (pouch == null || stack == null || slot < 0 || slot >= SIZE) {
-            return;
-        }
-        NBTTagList stored = getStoredItems(pouch);
-        for (int index = 0; index < stored.tagCount(); ++index) {
-            if ((stored.getCompoundTagAt(index).getByte("Slot") & 255) == slot) {
-                return;
-            }
-        }
-        append(stored, slot, stack);
-        pouch.setTagInfo(CONTENTS_TAG, stored);
-    }
-
     private void refreshCarrier() {
         ItemStack current = equipment.getStackInSlot(equipmentSlot);
         if (current == boundCarrier) {

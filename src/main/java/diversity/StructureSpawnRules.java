@@ -59,6 +59,29 @@ public final class StructureSpawnRules {
         return true;
     }
 
+    /**
+     * Biome-only check for shallow underground caves, whose roofs reach the
+     * sea floor. Terrain is not generated yet when a cave start is chosen, so
+     * this samples cached biomes on a 24-block grid (finer than a cave radius) around the cave origin.
+     */
+    public static boolean isAwayFromWaterBiomes(World world, int centerX, int centerZ, int radius) {
+        if (world == null) {
+            return false;
+        }
+        WorldChunkManager manager = world.getWorldChunkManager();
+        if (manager == null) {
+            return false;
+        }
+        for (int dx = -radius; dx <= radius; dx += 24) {
+            for (int dz = -radius; dz <= radius; dz += 24) {
+                if (isWaterBiome(manager.getBiomeGenAt(centerX + dx, centerZ + dz))) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
     private static boolean isDrySurfacePoint(World world, WorldChunkManager manager, int x, int z) {
         if (isWaterBiome(manager.getBiomeGenAt(x, z))) {
             return false;

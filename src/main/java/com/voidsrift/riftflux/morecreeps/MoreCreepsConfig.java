@@ -28,6 +28,7 @@ public final class MoreCreepsConfig {
 
     public static boolean enableModule;
     public static boolean playWelcomeSound;
+    public static float welcomeSoundChance;
 
     public static boolean pyramidGen;
     public static float pyramidRarityChance;
@@ -82,6 +83,11 @@ public final class MoreCreepsConfig {
         playWelcomeSound = config.getBoolean(
                 "PlayWelcomeSound", CATEGORY, true,
                 "Plays the More Creeps welcome sound when a player joins."
+        );
+        welcomeSoundChance = config.getFloat(
+                "WelcomeSoundChance", CATEGORY, 1.0F, 0.0F, 100.0F,
+                "Client-side percent chance to play the welcome sound per login when PlayWelcomeSound is enabled. "
+                        + "1 = 1%, 0 disables it, and 100 always plays it."
         );
 
         pyramidGen = config.getBoolean(

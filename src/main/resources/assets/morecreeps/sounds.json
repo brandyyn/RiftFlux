@@ -18,7 +18,7 @@
 		]
 	},
 	"welcome": {
-		"category": "master",
+		"category": "record",
 		"sounds": [
 			{
 				"name": "morecreeps:welcome1",
@@ -103,7 +103,7 @@
 		]
 	},
 	"achievement": {
-		"category": "master",
+		"category": "record",
 		"sounds": [
 			{
 				"name": "morecreeps:achievement1",
@@ -1213,7 +1213,7 @@
 		]
 	},
 	"castleguard": {
-		"category": "master",
+		"category": "hostile",
 		"sounds": [
 			{
 				"name": "morecreeps:castleguard1",
@@ -1339,7 +1339,7 @@
 		]
 	},
 	"castleguardhurt": {
-		"category": "master",
+		"category": "hostile",
 		"sounds": [
 			{
 				"name": "morecreeps:castleguardhurt1",
@@ -1412,7 +1412,7 @@
 		]
 	},
 	"castleguardmad": {
-		"category": "master",
+		"category": "hostile",
 		"sounds": [
 			{
 				"name": "morecreeps:castleguardmad1",
@@ -1453,7 +1453,7 @@
 		]
 	},
 	"castleking": {
-		"category": "master",
+		"category": "hostile",
 		"sounds": [
 			{
 				"name": "morecreeps:castleking6",
@@ -1486,7 +1486,7 @@
 		]
 	},
 	"castlekingdeath": {
-		"category": "master",
+		"category": "hostile",
 		"sounds": [
 			{
 				"name": "morecreeps:castlekingdeath1",
@@ -1495,7 +1495,7 @@
 		]
 	},
 	"castlekinghurt": {
-		"category": "master",
+		"category": "hostile",
 		"sounds": [
 			{
 				"name": "morecreeps:castlekinghurt1",
@@ -1520,7 +1520,7 @@
 		]
 	},
 	"cavedrums": {
-		"category": "master",
+		"category": "neutral",
 		"sounds": [
 			{
 				"name": "morecreeps:cavedrums",
@@ -1529,7 +1529,7 @@
 		]
 	},
 	"cavemanbuild": {
-		"category": "master",
+		"category": "neutral",
 		"sounds": [
 			{
 				"name": "morecreeps:cavemanbuild1",
@@ -1542,7 +1542,7 @@
 		]
 	},
 	"cavemandead": {
-		"category": "master",
+		"category": "neutral",
 		"sounds": [
 			{
 				"name": "morecreeps:cavemandead1",
@@ -1551,7 +1551,7 @@
 		]
 	},
 	"cavemanevil": {
-		"category": "master",
+		"category": "neutral",
 		"sounds": [
 			{
 				"name": "morecreeps:cavemanevil1",
@@ -1584,7 +1584,7 @@
 		]
 	},
 	"cavemanfree": {
-		"category": "master",
+		"category": "neutral",
 		"sounds": [
 			{
 				"name": "morecreeps:cavemanfree1",
@@ -1601,7 +1601,7 @@
 		]
 	},
 	"cavemanfrozen": {
-		"category": "master",
+		"category": "neutral",
 		"sounds": [
 			{
 				"name": "morecreeps:cavemanfrozen1",
@@ -1630,7 +1630,7 @@
 		]
 	},
 	"cavemanhurt": {
-		"category": "master",
+		"category": "neutral",
 		"sounds": [
 			{
 				"name": "morecreeps:cavemanhurt1",
@@ -1667,7 +1667,7 @@
 		]
 	},
 	"cavemanice": {
-		"category": "master",
+		"category": "neutral",
 		"sounds": [
 			{
 				"name": "morecreeps:cavemanice1",
@@ -1688,7 +1688,7 @@
 		]
 	},
 	"cavemanicefinished": {
-		"category": "master",
+		"category": "neutral",
 		"sounds": [
 			{
 				"name": "morecreeps:cavemanicefinished",
@@ -1697,7 +1697,7 @@
 		]
 	},
 	"cavewomandead": {
-		"category": "master",
+		"category": "neutral",
 		"sounds": [
 			{
 				"name": "morecreeps:cavewomandead1",
@@ -1710,7 +1710,7 @@
 		]
 	},
 	"cavewomanfree": {
-		"category": "master",
+		"category": "neutral",
 		"sounds": [
 			{
 				"name": "morecreeps:cavewomanfree1",
@@ -1727,7 +1727,7 @@
 		]
 	},
 	"cavewomanfrozen": {
-		"category": "master",
+		"category": "neutral",
 		"sounds": [
 			{
 				"name": "morecreeps:cavewomanfrozen1",
@@ -1748,7 +1748,7 @@
 		]
 	},
 	"cavewomanhurt": {
-		"category": "master",
+		"category": "neutral",
 		"sounds": [
 			{
 				"name": "morecreeps:cavewomanhurt1",
@@ -1761,7 +1761,7 @@
 		]
 	},
 	"chickeneat": {
-		"category": "master",
+		"category": "neutral",
 		"sounds": [
 			{
 				"name": "morecreeps:chickeneat",
@@ -1770,7 +1770,7 @@
 		]
 	},
 	"desertlizard": {
-		"category": "master",
+		"category": "hostile",
 		"sounds": [
 			{
 				"name": "morecreeps:desertlizard1",
@@ -1783,7 +1783,7 @@
 		]
 	},
 	"desertlizarddeath": {
-		"category": "master",
+		"category": "hostile",
 		"sounds": [
 			{
 				"name": "morecreeps:desertlizarddeath",
@@ -1792,7 +1792,7 @@
 		]
 	},
 	"desertlizardfireball": {
-		"category": "master",
+		"category": "hostile",
 		"sounds": [
 			{
 				"name": "morecreeps:desertlizardfireball",
@@ -1801,7 +1801,7 @@
 		]
 	},
 	"desertlizardhurt": {
-		"category": "master",
+		"category": "hostile",
 		"sounds": [
 			{
 				"name": "morecreeps:desertlizardhurt1",
@@ -1814,7 +1814,7 @@
 		]
 	},
 	"digbugcall": {
-		"category": "master",
+		"category": "neutral",
 		"sounds": [
 			{
 				"name": "morecreeps:digbugcall1",
@@ -1823,7 +1823,7 @@
 		]
 	},
 	"digbugeat": {
-		"category": "master",
+		"category": "neutral",
 		"sounds": [
 			{
 				"name": "morecreeps:digbugeat",
@@ -1832,7 +1832,7 @@
 		]
 	},
 	"digbugdeath": {
-		"category": "master",
+		"category": "neutral",
 		"sounds": [
 			{
 				"name": "morecreeps:digbugdeath1",
@@ -1841,7 +1841,7 @@
 		]
 	},
 	"digbugdig": {
-		"category": "master",
+		"category": "neutral",
 		"sounds": [
 			{
 				"name": "morecreeps:digbugdig1",
@@ -1850,7 +1850,7 @@
 		]
 	},
 	"digbugfull": {
-		"category": "master",
+		"category": "neutral",
 		"sounds": [
 			{
 				"name": "morecreeps:digbugfull",
@@ -1859,7 +1859,7 @@
 		]
 	},
 	"digbughurt": {
-		"category": "master",
+		"category": "neutral",
 		"sounds": [
 			{
 				"name": "morecreeps:digbughurt1",
@@ -1876,7 +1876,7 @@
 		]
 	},
 	"diode": {
-		"category": "master",
+		"category": "player",
 		"sounds": [
 			{
 				"name": "morecreeps:diode1",
@@ -1889,7 +1889,7 @@
 		]
 	},
 	"discomole": {
-		"category": "master",
+		"category": "neutral",
 		"sounds": [
 			{
 				"name": "morecreeps:discomole1",
@@ -1906,7 +1906,7 @@
 		]
 	},
 	"discomoledeath": {
-		"category": "master",
+		"category": "neutral",
 		"sounds": [
 			{
 				"name": "morecreeps:discomoledeath1",
@@ -1919,7 +1919,7 @@
 		]
 	},
 	"discomolehurt": {
-		"category": "master",
+		"category": "neutral",
 		"sounds": [
 			{
 				"name": "morecreeps:discomolehurt1",
@@ -1940,7 +1940,7 @@
 		]
 	},
 	"earthgem": {
-		"category": "master",
+		"category": "player",
 		"sounds": [
 			{
 				"name": "morecreeps:earthgem",
@@ -1949,7 +1949,7 @@
 		]
 	},
 	"evilcreature": {
-		"category": "master",
+		"category": "hostile",
 		"sounds": [
 			{
 				"name": "morecreeps:evilcreature1",
@@ -1982,7 +1982,7 @@
 		]
 	},
 	"evilcreaturedeath": {
-		"category": "master",
+		"category": "hostile",
 		"sounds": [
 			{
 				"name": "morecreeps:evilcreaturedeath1",
@@ -1995,7 +1995,7 @@
 		]
 	},
 	"evilcreaturehurt": {
-		"category": "master",
+		"category": "hostile",
 		"sounds": [
 			{
 				"name": "morecreeps:evilcreaturehurt1",
@@ -2024,7 +2024,7 @@
 		]
 	},
 	"evilcreaturejump": {
-		"category": "master",
+		"category": "hostile",
 		"sounds": [
 			{
 				"name": "morecreeps:evilcreaturejump",
@@ -2033,7 +2033,7 @@
 		]
 	},
 	"evileggbirth": {
-		"category": "master",
+		"category": "player",
 		"sounds": [
 			{
 				"name": "morecreeps:evileggbirth",
@@ -2042,7 +2042,7 @@
 		]
 	},
 	"evileggcluck": {
-		"category": "master",
+		"category": "player",
 		"sounds": [
 			{
 				"name": "morecreeps:evileggcluck",
@@ -2051,7 +2051,7 @@
 		]
 	},
 	"evilexplosion": {
-		"category": "master",
+		"category": "hostile",
 		"sounds": [
 			{
 				"name": "morecreeps:evilexplosion1",
@@ -2108,7 +2108,7 @@
 		]
 	},
 	"evilhurt": {
-		"category": "master",
+		"category": "hostile",
 		"sounds": [
 			{
 				"name": "morecreeps:evilhurt1",
@@ -2133,7 +2133,7 @@
 		]
 	},
 	"evillaugh": {
-		"category": "master",
+		"category": "hostile",
 		"sounds": [
 			{
 				"name": "morecreeps:evillaugh1",
@@ -2158,7 +2158,7 @@
 		]
 	},
 	"evillight": {
-		"category": "master",
+		"category": "hostile",
 		"sounds": [
 			{
 				"name": "morecreeps:evillight1",
@@ -2175,7 +2175,7 @@
 		]
 	},
 	"extinguisher": {
-		"category": "master",
+		"category": "player",
 		"sounds": [
 			{
 				"name": "morecreeps:extinguisher",
@@ -2184,7 +2184,7 @@
 		]
 	},
 	"featurenotavailable": {
-		"category": "master",
+		"category": "player",
 		"sounds": [
 			{
 				"name": "morecreeps:featurenotavailable",
@@ -2193,7 +2193,7 @@
 		]
 	},
 	"firegem": {
-		"category": "master",
+		"category": "player",
 		"sounds": [
 			{
 				"name": "morecreeps:firegem",
@@ -2202,7 +2202,7 @@
 		]
 	},
 	"floob": {
-		"category": "master",
+		"category": "hostile",
 		"sounds": [
 			{
 				"name": "morecreeps:floob1",
@@ -2231,7 +2231,7 @@
 		]
 	},
 	"floobdeath": {
-		"category": "master",
+		"category": "hostile",
 		"sounds": [
 			{
 				"name": "morecreeps:floobdeath1",
@@ -2248,7 +2248,7 @@
 		]
 	},
 	"floobhurt": {
-		"category": "master",
+		"category": "hostile",
 		"sounds": [
 			{
 				"name": "morecreeps:floobhurt1",
@@ -2273,7 +2273,7 @@
 		]
 	},
 	"floobship": {
-		"category": "master",
+		"category": "hostile",
 		"sounds": [
 			{
 				"name": "morecreeps:floobship1",
@@ -2298,7 +2298,7 @@
 		]
 	},
 	"floobshipclang": {
-		"category": "master",
+		"category": "hostile",
 		"sounds": [
 			{
 				"name": "morecreeps:floobshipclang",
@@ -2307,7 +2307,7 @@
 		]
 	},
 	"floobshipexplode": {
-		"category": "master",
+		"category": "hostile",
 		"sounds": [
 			{
 				"name": "morecreeps:floobshipexplode",
@@ -2316,7 +2316,7 @@
 		]
 	},
 	"floobshipspawn": {
-		"category": "master",
+		"category": "hostile",
 		"sounds": [
 			{
 				"name": "morecreeps:floobshipspawn",
@@ -2325,7 +2325,7 @@
 		]
 	},
 	"g": {
-		"category": "master",
+		"category": "hostile",
 		"sounds": [
 			{
 				"name": "morecreeps:g1",
@@ -2346,7 +2346,7 @@
 		]
 	},
 	"gdeath": {
-		"category": "master",
+		"category": "hostile",
 		"sounds": [
 			{
 				"name": "morecreeps:gdeath1",
@@ -2363,7 +2363,7 @@
 		]
 	},
 	"gemsword": {
-		"category": "master",
+		"category": "player",
 		"sounds": [
 			{
 				"name": "morecreeps:gemsword",
@@ -2372,7 +2372,7 @@
 		]
 	},
 	"ggpig": {
-		"category": "master",
+		"category": "neutral",
 		"sounds": [
 			{
 				"name": "morecreeps:ggpig1",
@@ -2417,7 +2417,7 @@
 		]
 	},
 	"ggpigangry": {
-		"category": "master",
+		"category": "neutral",
 		"sounds": [
 			{
 				"name": "morecreeps:ggpigangry",
@@ -2426,7 +2426,7 @@
 		]
 	},
 	"ggpigarmor": {
-		"category": "master",
+		"category": "neutral",
 		"sounds": [
 			{
 				"name": "morecreeps:ggpigarmor",
@@ -2435,7 +2435,7 @@
 		]
 	},
 	"ggpigdeath": {
-		"category": "master",
+		"category": "neutral",
 		"sounds": [
 			{
 				"name": "morecreeps:ggpigdeath",
@@ -2444,7 +2444,7 @@
 		]
 	},
 	"ggpigeat": {
-		"category": "master",
+		"category": "neutral",
 		"sounds": [
 			{
 				"name": "morecreeps:ggpigeat",
@@ -2453,7 +2453,7 @@
 		]
 	},
 	"ggpigfull": {
-		"category": "master",
+		"category": "neutral",
 		"sounds": [
 			{
 				"name": "morecreeps:ggpigfull",
@@ -2462,7 +2462,7 @@
 		]
 	},
 	"ggpiglevelup": {
-		"category": "master",
+		"category": "neutral",
 		"sounds": [
 			{
 				"name": "morecreeps:ggpiglevelup",
@@ -2471,7 +2471,7 @@
 		]
 	},
 	"ggpigmount": {
-		"category": "master",
+		"category": "neutral",
 		"sounds": [
 			{
 				"name": "morecreeps:ggpigmount",
@@ -2480,7 +2480,7 @@
 		]
 	},
 	"ggpigradio": {
-		"category": "master",
+		"category": "neutral",
 		"sounds": [
 			{
 				"name": "morecreeps:ggpigradio",
@@ -2489,7 +2489,7 @@
 		]
 	},
 	"ggpigunmount": {
-		"category": "master",
+		"category": "neutral",
 		"sounds": [
 			{
 				"name": "morecreeps:ggpigunmount",
@@ -2498,7 +2498,7 @@
 		]
 	},
 	"ghurt": {
-		"category": "master",
+		"category": "hostile",
 		"sounds": [
 			{
 				"name": "morecreeps:ghurt1",
@@ -2523,7 +2523,7 @@
 		]
 	},
 	"giraffe": {
-		"category": "master",
+		"category": "neutral",
 		"sounds": [
 			{
 				"name": "morecreeps:giraffe1",
@@ -2532,7 +2532,7 @@
 		]
 	},
 	"giraffechew": {
-		"category": "master",
+		"category": "neutral",
 		"sounds": [
 			{
 				"name": "morecreeps:giraffechew",
@@ -2541,7 +2541,7 @@
 		]
 	},
 	"giraffedead": {
-		"category": "master",
+		"category": "neutral",
 		"sounds": [
 			{
 				"name": "morecreeps:giraffedead1",
@@ -2550,7 +2550,7 @@
 		]
 	},
 	"giraffegallop": {
-		"category": "master",
+		"category": "neutral",
 		"sounds": [
 			{
 				"name": "morecreeps:giraffegallop",
@@ -2559,7 +2559,7 @@
 		]
 	},
 	"giraffehurt": {
-		"category": "master",
+		"category": "neutral",
 		"sounds": [
 			{
 				"name": "morecreeps:giraffehurt1",
@@ -2568,7 +2568,7 @@
 		]
 	},
 	"giraffesplash": {
-		"category": "master",
+		"category": "neutral",
 		"sounds": [
 			{
 				"name": "morecreeps:giraffesplash",
@@ -2577,7 +2577,7 @@
 		]
 	},
 	"giraffetamed": {
-		"category": "master",
+		"category": "neutral",
 		"sounds": [
 			{
 				"name": "morecreeps:giraffetamed",
@@ -2586,7 +2586,7 @@
 		]
 	},
 	"googoat": {
-		"category": "master",
+		"category": "neutral",
 		"sounds": [
 			{
 				"name": "morecreeps:googoat1",
@@ -2607,7 +2607,7 @@
 		]
 	},
 	"googoatdead": {
-		"category": "master",
+		"category": "neutral",
 		"sounds": [
 			{
 				"name": "morecreeps:googoatdead1",
@@ -2620,7 +2620,7 @@
 		]
 	},
 	"googoathurt": {
-		"category": "master",
+		"category": "neutral",
 		"sounds": [
 			{
 				"name": "morecreeps:googoathurt1",
@@ -2637,7 +2637,7 @@
 		]
 	},
 	"googoatstretch": {
-		"category": "master",
+		"category": "neutral",
 		"sounds": [
 			{
 				"name": "morecreeps:googoatstretch",
@@ -2646,7 +2646,7 @@
 		]
 	},
 	"gregg": {
-		"category": "master",
+		"category": "hostile",
 		"sounds": [
 			{
 				"name": "morecreeps:gregg1",
@@ -2687,7 +2687,7 @@
 		]
 	},
 	"greggdeath": {
-		"category": "master",
+		"category": "hostile",
 		"sounds": [
 			{
 				"name": "morecreeps:greggdeath1",
@@ -2700,7 +2700,7 @@
 		]
 	},
 	"gregghurt": {
-		"category": "master",
+		"category": "hostile",
 		"sounds": [
 			{
 				"name": "morecreeps:gregghurt1",
@@ -2713,7 +2713,7 @@
 		]
 	},
 	"growray": {
-		"category": "master",
+		"category": "player",
 		"sounds": [
 			{
 				"name": "morecreeps:growray",
@@ -2722,7 +2722,7 @@
 		]
 	},
 	"guineapig10level": {
-		"category": "master",
+		"category": "neutral",
 		"sounds": [
 			{
 				"name": "morecreeps:guineapig10level",
@@ -2731,7 +2731,7 @@
 		]
 	},
 	"guineapig5level": {
-		"category": "master",
+		"category": "neutral",
 		"sounds": [
 			{
 				"name": "morecreeps:guineapig5level",
@@ -2740,7 +2740,7 @@
 		]
 	},
 	"guineapig15level": {
-		"category": "master",
+		"category": "neutral",
 		"sounds": [
 			{
 				"name": "morecreeps:guineapig15level",
@@ -2749,7 +2749,7 @@
 		]
 	},
 	"guineapig20level": {
-		"category": "master",
+		"category": "neutral",
 		"sounds": [
 			{
 				"name": "morecreeps:guineapig20level",
@@ -2758,7 +2758,7 @@
 		]
 	},
 	"guineapigcriticalhit": {
-		"category": "master",
+		"category": "neutral",
 		"sounds": [
 			{
 				"name": "morecreeps:guineapigcriticalhit1",
@@ -2771,7 +2771,7 @@
 		]
 	},
 	"guineapighotel": {
-		"category": "master",
+		"category": "neutral",
 		"sounds": [
 			{
 				"name": "morecreeps:guineapighotel",
@@ -2780,7 +2780,7 @@
 		]
 	},
 	"guineapignowheat": {
-		"category": "master",
+		"category": "neutral",
 		"sounds": [
 			{
 				"name": "morecreeps:guineapignowheat",
@@ -2789,7 +2789,7 @@
 		]
 	},
 	"guineapigspeeddown": {
-		"category": "master",
+		"category": "neutral",
 		"sounds": [
 			{
 				"name": "morecreeps:guineapigspeeddown",
@@ -2798,7 +2798,7 @@
 		]
 	},
 	"guineapigspeedup": {
-		"category": "master",
+		"category": "neutral",
 		"sounds": [
 			{
 				"name": "morecreeps:guineapigspeedup",
@@ -2807,7 +2807,7 @@
 		]
 	},
 	"guineapigtrain": {
-		"category": "master",
+		"category": "neutral",
 		"sounds": [
 			{
 				"name": "morecreeps:guineapigtrain",
@@ -2816,7 +2816,7 @@
 		]
 	},
 	"gumblow": {
-		"category": "master",
+		"category": "player",
 		"sounds": [
 			{
 				"name": "morecreeps:gumblow",
@@ -2825,7 +2825,7 @@
 		]
 	},
 	"hardcandy": {
-		"category": "master",
+		"category": "player",
 		"sounds": [
 			{
 				"name": "morecreeps:hardcandy",
@@ -2834,7 +2834,7 @@
 		]
 	},
 	"healinggem": {
-		"category": "master",
+		"category": "player",
 		"sounds": [
 			{
 				"name": "morecreeps:healinggem",
@@ -2843,7 +2843,7 @@
 		]
 	},
 	"hippo": {
-		"category": "master",
+		"category": "neutral",
 		"sounds": [
 			{
 				"name": "morecreeps:hippo1",
@@ -2868,7 +2868,7 @@
 		]
 	},
 	"hippodeath": {
-		"category": "master",
+		"category": "neutral",
 		"sounds": [
 			{
 				"name": "morecreeps:hippodeath1",
@@ -2877,7 +2877,7 @@
 		]
 	},
 	"hippohurt": {
-		"category": "master",
+		"category": "neutral",
 		"sounds": [
 			{
 				"name": "morecreeps:hippohurt1",
@@ -2890,7 +2890,7 @@
 		]
 	},
 	"horsehead": {
-		"category": "master",
+		"category": "neutral",
 		"sounds": [
 			{
 				"name": "morecreeps:horsehead1",
@@ -2919,7 +2919,7 @@
 		]
 	},
 	"horseheadblastoff": {
-		"category": "master",
+		"category": "neutral",
 		"sounds": [
 			{
 				"name": "morecreeps:horseheadblastoff",
@@ -2928,7 +2928,7 @@
 		]
 	},
 	"horseheadgem": {
-		"category": "master",
+		"category": "player",
 		"sounds": [
 			{
 				"name": "morecreeps:horseheadgem",
@@ -2937,7 +2937,7 @@
 		]
 	},
 	"hotdog": {
-		"category": "master",
+		"category": "neutral",
 		"sounds": [
 			{
 				"name": "morecreeps:hotdog1",
@@ -2998,7 +2998,7 @@
 		]
 	},
 	"hotdog5level": {
-		"category": "master",
+		"category": "neutral",
 		"sounds": [
 			{
 				"name": "morecreeps:hotdog5level",
@@ -3007,7 +3007,7 @@
 		]
 	},
 	"hotdog10level": {
-		"category": "master",
+		"category": "neutral",
 		"sounds": [
 			{
 				"name": "morecreeps:hotdog10level",
@@ -3016,7 +3016,7 @@
 		]
 	},
 	"hotdog15level": {
-		"category": "master",
+		"category": "neutral",
 		"sounds": [
 			{
 				"name": "morecreeps:hotdog15level",
@@ -3025,7 +3025,7 @@
 		]
 	},
 	"hotdog20level": {
-		"category": "master",
+		"category": "neutral",
 		"sounds": [
 			{
 				"name": "morecreeps:hotdog20level",
@@ -3034,7 +3034,7 @@
 		]
 	},
 	"hotdogattack": {
-		"category": "master",
+		"category": "neutral",
 		"sounds": [
 			{
 				"name": "morecreeps:hotdogattack1",
@@ -3067,7 +3067,7 @@
 		]
 	},
 	"hotdogdeath": {
-		"category": "master",
+		"category": "neutral",
 		"sounds": [
 			{
 				"name": "morecreeps:hotdogdeath",
@@ -3076,7 +3076,7 @@
 		]
 	},
 	"hotdogeat": {
-		"category": "master",
+		"category": "neutral",
 		"sounds": [
 			{
 				"name": "morecreeps:hotdogeat",
@@ -3085,7 +3085,7 @@
 		]
 	},
 	"hotdogheaven": {
-		"category": "master",
+		"category": "neutral",
 		"sounds": [
 			{
 				"name": "morecreeps:hotdogheaven",
@@ -3094,7 +3094,7 @@
 		]
 	},
 	"hotdoghurt": {
-		"category": "master",
+		"category": "neutral",
 		"sounds": [
 			{
 				"name": "morecreeps:hotdoghurt1",
@@ -3107,7 +3107,7 @@
 		]
 	},
 	"hotdogkill": {
-		"category": "master",
+		"category": "neutral",
 		"sounds": [
 			{
 				"name": "morecreeps:hotdogkill",
@@ -3116,7 +3116,7 @@
 		]
 	},
 	"hotdoglevelneeded": {
-		"category": "master",
+		"category": "neutral",
 		"sounds": [
 			{
 				"name": "morecreeps:hotdoglevelneeded",
@@ -3125,7 +3125,7 @@
 		]
 	},
 	"hotdognobones": {
-		"category": "master",
+		"category": "neutral",
 		"sounds": [
 			{
 				"name": "morecreeps:hotdognobones",
@@ -3134,7 +3134,7 @@
 		]
 	},
 	"hotdogpickup": {
-		"category": "master",
+		"category": "neutral",
 		"sounds": [
 			{
 				"name": "morecreeps:hotdogpickup",
@@ -3143,7 +3143,7 @@
 		]
 	},
 	"hotdogputdown": {
-		"category": "master",
+		"category": "neutral",
 		"sounds": [
 			{
 				"name": "morecreeps:hotdogputdown",
@@ -3152,7 +3152,7 @@
 		]
 	},
 	"hotdogredstone": {
-		"category": "master",
+		"category": "neutral",
 		"sounds": [
 			{
 				"name": "morecreeps:hotdogredstone",
@@ -3161,7 +3161,7 @@
 		]
 	},
 	"hotdogtamed": {
-		"category": "master",
+		"category": "neutral",
 		"sounds": [
 			{
 				"name": "morecreeps:hotdogtamed",
@@ -3170,7 +3170,7 @@
 		]
 	},
 	"hotdogtrain": {
-		"category": "master",
+		"category": "neutral",
 		"sounds": [
 			{
 				"name": "morecreeps:hotdogtrain",
@@ -3179,7 +3179,7 @@
 		]
 	},
 	"hotdogwhoosh": {
-		"category": "master",
+		"category": "neutral",
 		"sounds": [
 			{
 				"name": "morecreeps:hotdogwhoosh",
@@ -3188,7 +3188,7 @@
 		]
 	},
 	"huncharmy": {
-		"category": "master",
+		"category": "neutral",
 		"sounds": [
 			{
 				"name": "morecreeps:huncharmy",
@@ -3197,7 +3197,7 @@
 		]
 	},
 	"hunchbackthanks": {
-		"category": "master",
+		"category": "neutral",
 		"sounds": [
 			{
 				"name": "morecreeps:hunchbackthanks1",
@@ -3242,7 +3242,7 @@
 		]
 	},
 	"hunchcake": {
-		"category": "master",
+		"category": "neutral",
 		"sounds": [
 			{
 				"name": "morecreeps:hunchcake1",
@@ -3263,7 +3263,7 @@
 		]
 	},
 	"hunchdeath": {
-		"category": "master",
+		"category": "neutral",
 		"sounds": [
 			{
 				"name": "morecreeps:hunchdeath1",
@@ -3276,7 +3276,7 @@
 		]
 	},
 	"hunchhurt": {
-		"category": "master",
+		"category": "neutral",
 		"sounds": [
 			{
 				"name": "morecreeps:hunchhurt1",
@@ -3297,7 +3297,7 @@
 		]
 	},
 	"hunchquiet": {
-		"category": "master",
+		"category": "neutral",
 		"sounds": [
 			{
 				"name": "morecreeps:hunchquiet",
@@ -3306,7 +3306,7 @@
 		]
 	},
 	"hunchthankyou": {
-		"category": "master",
+		"category": "neutral",
 		"sounds": [
 			{
 				"name": "morecreeps:hunchthankyou",
@@ -3315,7 +3315,7 @@
 		]
 	},
 	"invisibleman": {
-		"category": "master",
+		"category": "hostile",
 		"sounds": [
 			{
 				"name": "morecreeps:invisibleman1",
@@ -3340,7 +3340,7 @@
 		]
 	},
 	"invisiblemanangry": {
-		"category": "master",
+		"category": "hostile",
 		"sounds": [
 			{
 				"name": "morecreeps:invisiblemanangry1",
@@ -3389,7 +3389,7 @@
 		]
 	},
 	"invisiblemandeath": {
-		"category": "master",
+		"category": "hostile",
 		"sounds": [
 			{
 				"name": "morecreeps:invisiblemandeath1",
@@ -3402,7 +3402,7 @@
 		]
 	},
 	"invisiblemanforgetit": {
-		"category": "master",
+		"category": "hostile",
 		"sounds": [
 			{
 				"name": "morecreeps:invisiblemanforgetit",
@@ -3411,7 +3411,7 @@
 		]
 	},
 	"invisiblemanhurt": {
-		"category": "master",
+		"category": "hostile",
 		"sounds": [
 			{
 				"name": "morecreeps:invisiblemanhurt1",
@@ -3440,7 +3440,7 @@
 		]
 	},
 	"kid": {
-		"category": "master",
+		"category": "neutral",
 		"sounds": [
 			{
 				"name": "morecreeps:kid1",
@@ -3469,7 +3469,7 @@
 		]
 	},
 	"kidcold": {
-		"category": "master",
+		"category": "neutral",
 		"sounds": [
 			{
 				"name": "morecreeps:kidcold1",
@@ -3490,7 +3490,7 @@
 		]
 	},
 	"kidcookies": {
-		"category": "master",
+		"category": "neutral",
 		"sounds": [
 			{
 				"name": "morecreeps:kidcookies",
@@ -3499,7 +3499,7 @@
 		]
 	},
 	"kiddeath": {
-		"category": "master",
+		"category": "neutral",
 		"sounds": [
 			{
 				"name": "morecreeps:kiddeath1",
@@ -3520,7 +3520,7 @@
 		]
 	},
 	"kiddown": {
-		"category": "master",
+		"category": "neutral",
 		"sounds": [
 			{
 				"name": "morecreeps:kiddown",
@@ -3529,7 +3529,7 @@
 		]
 	},
 	"kidfind": {
-		"category": "master",
+		"category": "neutral",
 		"sounds": [
 			{
 				"name": "morecreeps:kidfind1",
@@ -3542,7 +3542,7 @@
 		]
 	},
 	"kidhurt": {
-		"category": "master",
+		"category": "neutral",
 		"sounds": [
 			{
 				"name": "morecreeps:kidhurt1",
@@ -3559,7 +3559,7 @@
 		]
 	},
 	"kidnontpickup": {
-		"category": "master",
+		"category": "neutral",
 		"sounds": [
 			{
 				"name": "morecreeps:kidnontpickup",
@@ -3568,7 +3568,7 @@
 		]
 	},
 	"kidride": {
-		"category": "master",
+		"category": "neutral",
 		"sounds": [
 			{
 				"name": "morecreeps:kidride1",
@@ -3585,7 +3585,7 @@
 		]
 	},
 	"kidup": {
-		"category": "master",
+		"category": "neutral",
 		"sounds": [
 			{
 				"name": "morecreeps:kidup1",
@@ -3598,7 +3598,7 @@
 		]
 	},
 	"lawyer": {
-		"category": "master",
+		"category": "hostile",
 		"sounds": [
 			{
 				"name": "morecreeps:lawyer1",
@@ -3635,7 +3635,7 @@
 		]
 	},
 	"lawyerbum": {
-		"category": "master",
+		"category": "hostile",
 		"sounds": [
 			{
 				"name": "morecreeps:lawyerbum1",
@@ -3656,7 +3656,7 @@
 		]
 	},
 	"lawyerbusted": {
-		"category": "master",
+		"category": "hostile",
 		"sounds": [
 			{
 				"name": "morecreeps:lawyerbusted",
@@ -3665,7 +3665,7 @@
 		]
 	},
 	"lawyerdeath": {
-		"category": "master",
+		"category": "hostile",
 		"sounds": [
 			{
 				"name": "morecreeps:lawyerdeath1",
@@ -3686,7 +3686,7 @@
 		]
 	},
 	"lawyerhurt": {
-		"category": "master",
+		"category": "hostile",
 		"sounds": [
 			{
 				"name": "morecreeps:lawyerhurt1",
@@ -3747,7 +3747,7 @@
 		]
 	},
 	"lawyermoneyhit": {
-		"category": "master",
+		"category": "hostile",
 		"sounds": [
 			{
 				"name": "morecreeps:lawyermoneyhit1",
@@ -3760,7 +3760,7 @@
 		]
 	},
 	"lawyersuck": {
-		"category": "master",
+		"category": "hostile",
 		"sounds": [
 			{
 				"name": "morecreeps:lawyersuck1",
@@ -3777,7 +3777,7 @@
 		]
 	},
 	"lawyertake": {
-		"category": "master",
+		"category": "hostile",
 		"sounds": [
 			{
 				"name": "morecreeps:lawyertake1",
@@ -3806,7 +3806,7 @@
 		]
 	},
 	"lawyerundead": {
-		"category": "master",
+		"category": "hostile",
 		"sounds": [
 			{
 				"name": "morecreeps:lawyerundead1",
@@ -3831,7 +3831,7 @@
 		]
 	},
 	"lawyerundeaddeath": {
-		"category": "master",
+		"category": "hostile",
 		"sounds": [
 			{
 				"name": "morecreeps:lawyerundeaddeath1",
@@ -3844,7 +3844,7 @@
 		]
 	},
 	"lawyerundeadhurt": {
-		"category": "master",
+		"category": "hostile",
 		"sounds": [
 			{
 				"name": "morecreeps:lawyerundeadhurt1",
@@ -3861,7 +3861,7 @@
 		]
 	},
 	"lick": {
-		"category": "master",
+		"category": "player",
 		"sounds": [
 			{
 				"name": "morecreeps:lick",
@@ -3870,7 +3870,7 @@
 		]
 	},
 	"lolliman": {
-		"category": "master",
+		"category": "hostile",
 		"sounds": [
 			{
 				"name": "morecreeps:lolliman1",
@@ -3903,7 +3903,7 @@
 		]
 	},
 	"lollimandeath": {
-		"category": "master",
+		"category": "hostile",
 		"sounds": [
 			{
 				"name": "morecreeps:lollimandeath1",
@@ -3916,7 +3916,7 @@
 		]
 	},
 	"lollimanexplode": {
-		"category": "master",
+		"category": "hostile",
 		"sounds": [
 			{
 				"name": "morecreeps:lollimanexplode",
@@ -3925,7 +3925,7 @@
 		]
 	},
 	"lollimanhurt": {
-		"category": "master",
+		"category": "hostile",
 		"sounds": [
 			{
 				"name": "morecreeps:lollimanhurt1",
@@ -3958,7 +3958,7 @@
 		]
 	},
 	"lollimantakeoff": {
-		"category": "master",
+		"category": "hostile",
 		"sounds": [
 			{
 				"name": "morecreeps:lollimantakeoff1",
@@ -3967,7 +3967,7 @@
 		]
 	},
 	"lolly": {
-		"category": "master",
+		"category": "player",
 		"sounds": [
 			{
 				"name": "morecreeps:lolly1",
@@ -3980,7 +3980,7 @@
 		]
 	},
 	"mandog": {
-		"category": "master",
+		"category": "neutral",
 		"sounds": [
 			{
 				"name": "morecreeps:mandog1",
@@ -4001,7 +4001,7 @@
 		]
 	},
 	"mandogdeath": {
-		"category": "master",
+		"category": "neutral",
 		"sounds": [
 			{
 				"name": "morecreeps:mandogdeath1",
@@ -4018,7 +4018,7 @@
 		]
 	},
 	"mandoghurt": {
-		"category": "master",
+		"category": "neutral",
 		"sounds": [
 			{
 				"name": "morecreeps:mandoghurt1",
@@ -4039,7 +4039,7 @@
 		]
 	},
 	"mandogtamed": {
-		"category": "master",
+		"category": "neutral",
 		"sounds": [
 			{
 				"name": "morecreeps:mandogtamed",
@@ -4048,7 +4048,7 @@
 		]
 	},
 	"mininggem": {
-		"category": "master",
+		"category": "player",
 		"sounds": [
 			{
 				"name": "morecreeps:mininggem",
@@ -4057,7 +4057,7 @@
 		]
 	},
 	"mininggembad": {
-		"category": "master",
+		"category": "player",
 		"sounds": [
 			{
 				"name": "morecreeps:mininggembad",
@@ -4066,7 +4066,7 @@
 		]
 	},
 	"mobile": {
-		"category": "master",
+		"category": "player",
 		"sounds": [
 			{
 				"name": "morecreeps:mobile1",
@@ -4131,7 +4131,7 @@
 		]
 	},
 	"nonswimmer": {
-		"category": "master",
+		"category": "neutral",
 		"sounds": [
 			{
 				"name": "morecreeps:nonswimmer1",
@@ -4172,7 +4172,7 @@
 		]
 	},
 	"nonswimmerdeath": {
-		"category": "master",
+		"category": "neutral",
 		"sounds": [
 			{
 				"name": "morecreeps:nonswimmerdeath1",
@@ -4185,7 +4185,7 @@
 		]
 	},
 	"nonswimmerhurt": {
-		"category": "master",
+		"category": "neutral",
 		"sounds": [
 			{
 				"name": "morecreeps:nonswimmerhurt1",
@@ -4206,7 +4206,7 @@
 		]
 	},
 	"nonswimmerreward": {
-		"category": "master",
+		"category": "neutral",
 		"sounds": [
 			{
 				"name": "morecreeps:nonswimmerreward1",
@@ -4227,7 +4227,7 @@
 		]
 	},
 	"nonswimmersorry": {
-		"category": "master",
+		"category": "neutral",
 		"sounds": [
 			{
 				"name": "morecreeps:nonswimmersorry1",
@@ -4240,7 +4240,7 @@
 		]
 	},
 	"oldpickup": {
-		"category": "master",
+		"category": "player",
 		"sounds": [
 			{
 				"name": "morecreeps:oldpickup1",
@@ -4257,7 +4257,7 @@
 		]
 	},
 	"oldputdown": {
-		"category": "master",
+		"category": "player",
 		"sounds": [
 			{
 				"name": "morecreeps:oldputdown1",
@@ -4270,7 +4270,7 @@
 		]
 	},
 	"pastaeat": {
-		"category": "master",
+		"category": "player",
 		"sounds": [
 			{
 				"name": "morecreeps:pastaeat",
@@ -4279,7 +4279,7 @@
 		]
 	},
 	"petradiodrop": {
-		"category": "master",
+		"category": "player",
 		"sounds": [
 			{
 				"name": "morecreeps:petradiodrop",
@@ -4288,7 +4288,7 @@
 		]
 	},
 	"petradiopickup": {
-		"category": "master",
+		"category": "player",
 		"sounds": [
 			{
 				"name": "morecreeps:petradiopickup",
@@ -4297,7 +4297,7 @@
 		]
 	},
 	"preacher": {
-		"category": "master",
+		"category": "hostile",
 		"sounds": [
 			{
 				"name": "morecreeps:preacher1",
@@ -4382,7 +4382,7 @@
 		]
 	},
 	"preacherburn": {
-		"category": "master",
+		"category": "hostile",
 		"sounds": [
 			{
 				"name": "morecreeps:preacherburn1",
@@ -4415,7 +4415,7 @@
 		]
 	},
 	"preacherdeath": {
-		"category": "master",
+		"category": "hostile",
 		"sounds": [
 			{
 				"name": "morecreeps:preacherdeath",
@@ -4424,7 +4424,7 @@
 		]
 	},
 	"preacherhurt": {
-		"category": "master",
+		"category": "hostile",
 		"sounds": [
 			{
 				"name": "morecreeps:preacherhurt1",
@@ -4453,7 +4453,7 @@
 		]
 	},
 	"preacherraise": {
-		"category": "master",
+		"category": "hostile",
 		"sounds": [
 			{
 				"name": "morecreeps:preacherraise",
@@ -4462,7 +4462,7 @@
 		]
 	},
 	"prisoner": {
-		"category": "master",
+		"category": "neutral",
 		"sounds": [
 			{
 				"name": "morecreeps:prisoner1",
@@ -4551,7 +4551,7 @@
 		]
 	},
 	"prisonerdeath": {
-		"category": "master",
+		"category": "neutral",
 		"sounds": [
 			{
 				"name": "morecreeps:prisonerdeath1",
@@ -4576,7 +4576,7 @@
 		]
 	},
 	"prisonerhurt": {
-		"category": "master",
+		"category": "neutral",
 		"sounds": [
 			{
 				"name": "morecreeps:prisonerhurt1",
@@ -4601,7 +4601,7 @@
 		]
 	},
 	"prisonerreward": {
-		"category": "master",
+		"category": "neutral",
 		"sounds": [
 			{
 				"name": "morecreeps:prisonerreward1",
@@ -4618,7 +4618,7 @@
 		]
 	},
 	"prisonersorry": {
-		"category": "master",
+		"category": "neutral",
 		"sounds": [
 			{
 				"name": "morecreeps:prisonersorry",
@@ -4627,7 +4627,7 @@
 		]
 	},
 	"pyramid": {
-		"category": "master",
+		"category": "hostile",
 		"sounds": [
 			{
 				"name": "morecreeps:pyramid1",
@@ -4640,7 +4640,7 @@
 		]
 	},
 	"pyramidcurse": {
-		"category": "master",
+		"category": "hostile",
 		"sounds": [
 			{
 				"name": "morecreeps:pyramidcurse",
@@ -4649,7 +4649,7 @@
 		]
 	},
 	"pyramiddeath": {
-		"category": "master",
+		"category": "hostile",
 		"sounds": [
 			{
 				"name": "morecreeps:pyramiddeath",
@@ -4658,7 +4658,7 @@
 		]
 	},
 	"pyramiddiscovered": {
-		"category": "master",
+		"category": "hostile",
 		"sounds": [
 			{
 				"name": "morecreeps:pyramiddiscovered",
@@ -4667,7 +4667,7 @@
 		]
 	},
 	"pyramidhurt": {
-		"category": "master",
+		"category": "hostile",
 		"sounds": [
 			{
 				"name": "morecreeps:pyramidhurt1",
@@ -4680,7 +4680,7 @@
 		]
 	},
 	"battlecastle": {
-		"category": "master",
+		"category": "hostile",
 		"sounds": [
 			{
 				"name": "morecreeps:battlecastle",
@@ -4689,7 +4689,7 @@
 		]
 	},
 	"ratman": {
-		"category": "master",
+		"category": "hostile",
 		"sounds": [
 			{
 				"name": "morecreeps:ratman1",
@@ -4750,7 +4750,7 @@
 		]
 	},
 	"ratmanhurt": {
-		"category": "master",
+		"category": "hostile",
 		"sounds": [
 			{
 				"name": "morecreeps:ratmanhurt1",
@@ -4767,7 +4767,7 @@
 		]
 	},
 	"ratmanscratch": {
-		"category": "master",
+		"category": "hostile",
 		"sounds": [
 			{
 				"name": "morecreeps:ratmanscratch1",
@@ -4776,7 +4776,7 @@
 		]
 	},
 	"raygun": {
-		"category": "master",
+		"category": "player",
 		"sounds": [
 			{
 				"name": "morecreeps:raygun1",
@@ -4797,7 +4797,7 @@
 		]
 	},
 	"robothurt": {
-		"category": "master",
+		"category": "hostile",
 		"sounds": [
 			{
 				"name": "morecreeps:robothurt1",
@@ -4834,7 +4834,7 @@
 		]
 	},
 	"rocketexplode": {
-		"category": "master",
+		"category": "player",
 		"sounds": [
 			{
 				"name": "morecreeps:rocketexplode",
@@ -4843,7 +4843,7 @@
 		]
 	},
 	"rocketfire": {
-		"category": "master",
+		"category": "player",
 		"sounds": [
 			{
 				"name": "morecreeps:rocketfire1",
@@ -4852,7 +4852,7 @@
 		]
 	},
 	"saldead": {
-		"category": "master",
+		"category": "neutral",
 		"sounds": [
 			{
 				"name": "morecreeps:saldead1",
@@ -4865,7 +4865,7 @@
 		]
 	},
 	"salgreeting": {
-		"category": "master",
+		"category": "neutral",
 		"sounds": [
 			{
 				"name": "morecreeps:salgreeting1",
@@ -4882,7 +4882,7 @@
 		]
 	},
 	"salhurt": {
-		"category": "master",
+		"category": "neutral",
 		"sounds": [
 			{
 				"name": "morecreeps:salhurt1",
@@ -4907,7 +4907,7 @@
 		]
 	},
 	"salnobodyshrinks": {
-		"category": "master",
+		"category": "neutral",
 		"sounds": [
 			{
 				"name": "morecreeps:salnobodyshrinks",
@@ -4916,7 +4916,7 @@
 		]
 	},
 	"salnomoney": {
-		"category": "master",
+		"category": "neutral",
 		"sounds": [
 			{
 				"name": "morecreeps:salnomoney1",
@@ -4957,7 +4957,7 @@
 		]
 	},
 	"salrats": {
-		"category": "master",
+		"category": "neutral",
 		"sounds": [
 			{
 				"name": "morecreeps:salrats1",
@@ -4974,7 +4974,7 @@
 		]
 	},
 	"salsale": {
-		"category": "master",
+		"category": "neutral",
 		"sounds": [
 			{
 				"name": "morecreeps:salsale1",
@@ -5015,7 +5015,7 @@
 		]
 	},
 	"schlump": {
-		"category": "master",
+		"category": "neutral",
 		"sounds": [
 			{
 				"name": "morecreeps:schlump1",
@@ -5068,7 +5068,7 @@
 		]
 	},
 	"schlump-big": {
-		"category": "master",
+		"category": "neutral",
 		"sounds": [
 			{
 				"name": "morecreeps:schlump-big",
@@ -5077,7 +5077,7 @@
 		]
 	},
 	"schlump-bright": {
-		"category": "master",
+		"category": "neutral",
 		"sounds": [
 			{
 				"name": "morecreeps:schlump-bright",
@@ -5086,7 +5086,7 @@
 		]
 	},
 	"schlumpdeath": {
-		"category": "master",
+		"category": "neutral",
 		"sounds": [
 			{
 				"name": "morecreeps:schlumpdeath1",
@@ -5099,7 +5099,7 @@
 		]
 	},
 	"schlumphurt": {
-		"category": "master",
+		"category": "neutral",
 		"sounds": [
 			{
 				"name": "morecreeps:schlumphurt1",
@@ -5116,7 +5116,7 @@
 		]
 	},
 	"schlump-indoors": {
-		"category": "master",
+		"category": "neutral",
 		"sounds": [
 			{
 				"name": "morecreeps:schlump-indoors",
@@ -5125,7 +5125,7 @@
 		]
 	},
 	"schlump-ok": {
-		"category": "master",
+		"category": "neutral",
 		"sounds": [
 			{
 				"name": "morecreeps:schlump-ok",
@@ -5134,7 +5134,7 @@
 		]
 	},
 	"schlump-overload": {
-		"category": "master",
+		"category": "neutral",
 		"sounds": [
 			{
 				"name": "morecreeps:schlump-overload",
@@ -5143,7 +5143,7 @@
 		]
 	},
 	"schlump-reward": {
-		"category": "master",
+		"category": "neutral",
 		"sounds": [
 			{
 				"name": "morecreeps:schlump-reward",
@@ -5152,7 +5152,7 @@
 		]
 	},
 	"schlump-room": {
-		"category": "master",
+		"category": "neutral",
 		"sounds": [
 			{
 				"name": "morecreeps:schlump-room",
@@ -5161,7 +5161,7 @@
 		]
 	},
 	"schlump-sucks": {
-		"category": "master",
+		"category": "neutral",
 		"sounds": [
 			{
 				"name": "morecreeps:schlump-sucks1",
@@ -5186,7 +5186,7 @@
 		]
 	},
 	"shrinkray": {
-		"category": "master",
+		"category": "player",
 		"sounds": [
 			{
 				"name": "morecreeps:shrinkray",
@@ -5195,7 +5195,7 @@
 		]
 	},
 	"shrinkkill": {
-		"category": "master",
+		"category": "player",
 		"sounds": [
 			{
 				"name": "morecreeps:shrinkkill",
@@ -5204,7 +5204,7 @@
 		]
 	},
 	"skygem": {
-		"category": "master",
+		"category": "player",
 		"sounds": [
 			{
 				"name": "morecreeps:skygem",
@@ -5213,7 +5213,7 @@
 		]
 	},
 	"skygemdown": {
-		"category": "master",
+		"category": "player",
 		"sounds": [
 			{
 				"name": "morecreeps:skygemdown",
@@ -5222,7 +5222,7 @@
 		]
 	},
 	"skygemup": {
-		"category": "master",
+		"category": "player",
 		"sounds": [
 			{
 				"name": "morecreeps:skygemup",
@@ -5231,7 +5231,7 @@
 		]
 	},
 	"slotmachinespin": {
-		"category": "master",
+		"category": "player",
 		"sounds": [
 			{
 				"name": "morecreeps:slotmachinespin1",
@@ -5248,7 +5248,7 @@
 		]
 	},
 	"snowdevil": {
-		"category": "master",
+		"category": "neutral",
 		"sounds": [
 			{
 				"name": "morecreeps:snowdevil1",
@@ -5269,7 +5269,7 @@
 		]
 	},
 	"snowdevildeath": {
-		"category": "master",
+		"category": "neutral",
 		"sounds": [
 			{
 				"name": "morecreeps:snowdevildeath1",
@@ -5286,7 +5286,7 @@
 		]
 	},
 	"snowdevilhurt": {
-		"category": "master",
+		"category": "neutral",
 		"sounds": [
 			{
 				"name": "morecreeps:snowdevilhurt1",
@@ -5299,7 +5299,7 @@
 		]
 	},
 	"snowdeviltamed": {
-		"category": "master",
+		"category": "neutral",
 		"sounds": [
 			{
 				"name": "morecreeps:snowdeviltamed",
@@ -5308,7 +5308,7 @@
 		]
 	},
 	"snowman": {
-		"category": "master",
+		"category": "hostile",
 		"sounds": [
 			{
 				"name": "morecreeps:snowman1",
@@ -5325,7 +5325,7 @@
 		]
 	},
 	"snowmanbounce": {
-		"category": "master",
+		"category": "hostile",
 		"sounds": [
 			{
 				"name": "morecreeps:snowmanbounce",
@@ -5334,7 +5334,7 @@
 		]
 	},
 	"snowmandeath": {
-		"category": "master",
+		"category": "hostile",
 		"sounds": [
 			{
 				"name": "morecreeps:snowmandeath1",
@@ -5343,7 +5343,7 @@
 		]
 	},
 	"snowmanhurt": {
-		"category": "master",
+		"category": "hostile",
 		"sounds": [
 			{
 				"name": "morecreeps:snowmanhurt1",
@@ -5352,7 +5352,7 @@
 		]
 	},
 	"superdogapple": {
-		"category": "master",
+		"category": "player",
 		"sounds": [
 			{
 				"name": "morecreeps:superdogapple1",
@@ -5373,7 +5373,7 @@
 		]
 	},
 	"superdogname": {
-		"category": "master",
+		"category": "player",
 		"sounds": [
 			{
 				"name": "morecreeps:superdogname1",
@@ -5394,7 +5394,7 @@
 		]
 	},
 	"teddead": {
-		"category": "master",
+		"category": "hostile",
 		"sounds": [
 			{
 				"name": "morecreeps:teddead",
@@ -5403,7 +5403,7 @@
 		]
 	},
 	"tedinsult": {
-		"category": "master",
+		"category": "hostile",
 		"sounds": [
 			{
 				"name": "morecreeps:tedinsult1",
@@ -5460,7 +5460,7 @@
 		]
 	},
 	"thief": {
-		"category": "master",
+		"category": "hostile",
 		"sounds": [
 			{
 				"name": "morecreeps:thief",
@@ -5469,7 +5469,7 @@
 		]
 	},
 	"thiefdeath": {
-		"category": "master",
+		"category": "hostile",
 		"sounds": [
 			{
 				"name": "morecreeps:thiefdeath1",
@@ -5478,7 +5478,7 @@
 		]
 	},
 	"thieffindplayer": {
-		"category": "master",
+		"category": "hostile",
 		"sounds": [
 			{
 				"name": "morecreeps:thieffindplayer",
@@ -5487,7 +5487,7 @@
 		]
 	},
 	"thiefhurt": {
-		"category": "master",
+		"category": "hostile",
 		"sounds": [
 			{
 				"name": "morecreeps:thiefhurt1",
@@ -5508,7 +5508,7 @@
 		]
 	},
 	"thiefsteal": {
-		"category": "master",
+		"category": "hostile",
 		"sounds": [
 			{
 				"name": "morecreeps:thiefsteal",
@@ -5517,7 +5517,7 @@
 		]
 	},
 	"todddead": {
-		"category": "master",
+		"category": "hostile",
 		"sounds": [
 			{
 				"name": "morecreeps:todddead",
@@ -5526,7 +5526,7 @@
 		]
 	},
 	"toddinsult": {
-		"category": "master",
+		"category": "hostile",
 		"sounds": [
 			{
 				"name": "morecreeps:toddinsult1",
@@ -5567,7 +5567,7 @@
 		]
 	},
 	"tombstone": {
-		"category": "master",
+		"category": "player",
 		"sounds": [
 			{
 				"name": "morecreeps:tombstone",
@@ -5576,7 +5576,7 @@
 		]
 	},
 	"towelfun": {
-		"category": "master",
+		"category": "player",
 		"sounds": [
 			{
 				"name": "morecreeps:towelfun",
@@ -5585,7 +5585,7 @@
 		]
 	},
 	"trophysmash": {
-		"category": "master",
+		"category": "player",
 		"sounds": [
 			{
 				"name": "morecreeps:trophysmash",
@@ -5594,7 +5594,7 @@
 		]
 	},
 	"cameljockeydeath": {
-		"category": "master",
+		"category": "hostile",
 		"sounds": [
 			{
 				"name": "morecreeps:cameljockeydeath1",
@@ -5611,7 +5611,7 @@
 		]
 	},
 	"ponygirlcell": {
-		"category": "master",
+		"category": "neutral",
 		"sounds": [
 			{
 				"name": "morecreeps:ponygirlcell1",
@@ -5628,7 +5628,7 @@
 		]
 	},
 	"ponygirlbuy": {
-		"category": "master",
+		"category": "neutral",
 		"sounds": [
 			{
 				"name": "morecreeps:ponygirlbuy1",
@@ -5661,7 +5661,7 @@
 		]
 	},
 	"ponygirlhurt": {
-		"category": "master",
+		"category": "neutral",
 		"sounds": [
 			{
 				"name": "morecreeps:ponygirlhurt1",
@@ -5706,7 +5706,7 @@
 		]
 	},
 	"ponygirldeath": {
-		"category": "master",
+		"category": "neutral",
 		"sounds": [
 			{
 				"name": "morecreeps:ponygirldeath1",
@@ -5719,7 +5719,7 @@
 		]
 	},
 	"ponygirlmoney": {
-		"category": "master",
+		"category": "neutral",
 		"sounds": [
 			{
 				"name": "morecreeps:ponygirlmoney",
@@ -5728,7 +5728,7 @@
 		]
 	},
 	"ponycloud": {
-		"category": "master",
+		"category": "hostile",
 		"sounds": [
 			{
 				"name": "morecreeps:ponycloud1",
@@ -5765,7 +5765,7 @@
 		]
 	},
 	"ponygirlwaithere": {
-		"category": "master",
+		"category": "neutral",
 		"sounds": [
 			{
 				"name": "morecreeps:ponygirlwaithere",
@@ -5774,7 +5774,7 @@
 		]
 	},
 	"ponycloudliving": {
-		"category": "master",
+		"category": "hostile",
 		"sounds": [
 			{
 				"name": "morecreeps:ponycloudliving",
@@ -5783,7 +5783,7 @@
 		]
 	},
 	"pony": {
-		"category": "master",
+		"category": "neutral",
 		"sounds": [
 			{
 				"name": "morecreeps:pony1",
@@ -5856,7 +5856,7 @@
 		]
 	},
 	"ponydeath": {
-		"category": "master",
+		"category": "neutral",
 		"sounds": [
 			{
 				"name": "morecreeps:ponydeath1",
@@ -5865,7 +5865,7 @@
 		]
 	},
 	"ponydrink": {
-		"category": "master",
+		"category": "neutral",
 		"sounds": [
 			{
 				"name": "morecreeps:ponydrink",
@@ -5874,7 +5874,7 @@
 		]
 	},
 	"ponycloudkill": {
-		"category": "master",
+		"category": "hostile",
 		"sounds": [
 			{
 				"name": "morecreeps:ponycloudkill1",
@@ -5883,7 +5883,7 @@
 		]
 	},
 	"ponypopoff": {
-		"category": "master",
+		"category": "neutral",
 		"sounds": [
 			{
 				"name": "morecreeps:ponypopoff",
@@ -6109,7 +6109,7 @@
 		"sounds": [
 			{
 				"name": "morecreeps:bathing",
-				"stream": false
+				"stream": true
 			}
 		]
 	},

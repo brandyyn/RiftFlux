@@ -3,12 +3,10 @@ package makamys.satchels.inventory;
 import static makamys.satchels.gui.GuiSatchelsInventory.*;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 
-import org.apache.commons.lang3.tuple.Pair;
+import it.unimi.dsi.fastutil.objects.Object2LongOpenHashMap;
 
 import com.google.common.collect.Iterables;
 import com.google.common.collect.Sets;
@@ -39,7 +37,7 @@ public class ContainerSatchels extends ContainerPlayerExtended {
     
     private EntityPlayer player;
     
-    Map<Slot, Pair<Integer, Integer>> originalSlotPositions;
+    private final Object2LongOpenHashMap<Slot> originalSlotPositions = new Object2LongOpenHashMap<>();
     
     private boolean enableExtra;
 
@@ -53,7 +51,6 @@ public class ContainerSatchels extends ContainerPlayerExtended {
         
         this.player = player;
         
-        originalSlotPositions = new HashMap<>();
         redoSlots(false);
     }
     
@@ -125,13 +122,16 @@ public class ContainerSatchels extends ContainerPlayerExtended {
         for(Object slotObj : this.inventorySlots) {
             Slot slot = (Slot)slotObj;
             if(!(slot instanceof SlotDisabled)) {
-                Pair<Integer, Integer> originalPosition = originalSlotPositions.get(slot);
-                if(originalPosition == null) {
-                    originalPosition = Pair.of(slot.xDisplayPosition, slot.yDisplayPosition);
+                long originalPosition;
+                if (!originalSlotPositions.containsKey(slot)) {
+                    // Store both signed 32-bit GUI coordinates without tuple or Integer allocation.
+                    originalPosition = ((long) slot.xDisplayPosition << 32) | (slot.yDisplayPosition & 0xFFFFFFFFL);
                     originalSlotPositions.put(slot, originalPosition);
+                } else {
+                    originalPosition = originalSlotPositions.getLong(slot);
                 }
-                slot.xDisplayPosition = originalPosition.getLeft() + GUI_SIDE_PADDING;
-                int y = originalPosition.getRight();
+                slot.xDisplayPosition = (int) (originalPosition >> 32) + GUI_SIDE_PADDING;
+                int y = (int) originalPosition;
                 if(satchelProps.hasSatchel()) {
                     if(isBackhandSlot(slot)) {
                         y -= BACKHAND_SATCHEL_Y_OFFSET;
@@ -190,7 +190,7 @@ public class ContainerSatchels extends ContainerPlayerExtended {
             if(extraSlots.contains(slot)) {
                 inventorySlots.remove(i);
                 inventoryItemStacks.remove(i);
-                originalSlotPositions.remove(slot);
+                originalSlotPositions.removeLong(slot);
                 i--;
             }
         }

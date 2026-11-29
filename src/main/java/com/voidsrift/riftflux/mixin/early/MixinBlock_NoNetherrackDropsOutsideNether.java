@@ -1,7 +1,9 @@
 package com.voidsrift.riftflux.mixin.early;
 
+import com.voidsrift.riftflux.util.RFPlayerPlacedNetherrackData;
 import net.minecraft.block.Block;
 import net.minecraft.init.Blocks;
+import net.minecraft.item.ItemStack;
 import net.minecraft.world.World;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -28,7 +30,22 @@ public class MixinBlock_NoNetherrackDropsOutsideNether {
 
         // Allow drops ONLY in the Nether dimension (-1)
         if (world.provider == null || world.provider.dimensionId != -1) {
-            ci.cancel(); // prevents ANY item entities being spawned (includes Silk Touch)
+            // Owner-placed Netherrack being harvested by its owner (only set when that option is on)
+            if (RFPlayerPlacedNetherrackData.isOwnerHarvesting()) return;
+            ci.cancel();
+        }
+    }
+
+    /** Silk Touch harvests skip dropBlockAsItemWithChance and drop through here directly. */
+    @Inject(method = "dropBlockAsItem(Lnet/minecraft/world/World;IIILnet/minecraft/item/ItemStack;)V",
+            at = @At("HEAD"), cancellable = true)
+    private void riftflux$blockNetherrackStackDropsOnlyInNether(
+            World world, int x, int y, int z, ItemStack stack, CallbackInfo ci) {
+        if (world == null || world.isRemote) return;
+        if ((Object) this != Blocks.netherrack) return;
+        if (world.provider == null || world.provider.dimensionId != -1) {
+            if (RFPlayerPlacedNetherrackData.isOwnerHarvesting()) return;
+            ci.cancel();
         }
     }
 }

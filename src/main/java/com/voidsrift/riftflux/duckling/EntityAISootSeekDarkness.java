@@ -70,7 +70,9 @@ public class EntityAISootSeekDarkness extends EntityAIBase {
             int x = baseX + this.sprite.getRNG().nextInt(20) - 10;
             int y = baseY + this.sprite.getRNG().nextInt(6) - 3;
             int z = baseZ + this.sprite.getRNG().nextInt(20) - 10;
-            if (this.sprite.worldObj.getBlockLightValue(x, y, z) < 5 && this.sprite.worldObj.isAirBlock(x, y, z)) {
+            // Background searches must not load chunks just to inspect light or air.
+            if (this.sprite.worldObj.blockExists(x, y, z)
+                    && this.sprite.worldObj.getBlockLightValue(x, y, z) < 5 && this.sprite.worldObj.isAirBlock(x, y, z)) {
                 return Vec3.createVectorHelper(x + 0.5D, y, z + 0.5D);
             }
         }

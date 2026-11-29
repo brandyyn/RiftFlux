@@ -15,12 +15,15 @@ import java.util.UUID;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiScreen;
 import net.minecraft.entity.Entity;
+import net.minecraft.entity.EntityList;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.world.World;
 import org.lwjgl.input.Keyboard;
 
 /** Optional Hats integration for selecting a hat on a roster pet. */
 public final class HatsPetGuiCompat {
+    /** Mod presence is fixed after loading; resolved once instead of a map lookup per call. */
+    private static final boolean HATS_LOADED = com.voidsrift.riftflux.util.ModPresence.isLoaded("Hats");
     private static UUID targetPetUuid;
     private static EntityLivingBase targetRenderEntity;
     private static EntityHat targetHat;
@@ -46,7 +49,7 @@ public final class HatsPetGuiCompat {
     }
 
     public static boolean isAvailable() {
-        return com.voidsrift.riftflux.util.ModPresence.isLoaded("Hats");
+        return HATS_LOADED;
     }
 
     /** Called from the client tick bus only while Hats is loaded. */
@@ -83,6 +86,21 @@ public final class HatsPetGuiCompat {
         Minecraft minecraft = Minecraft.getMinecraft();
         if (minecraft.thePlayer == null || renderEntity.worldObj == null) {
             return false;
+        }
+
+        // A live entity's cache entry also receives authoritative hat syncs.
+        // Give the selector its own entity id so closing it cannot restore an
+        // old hat over a sync that arrived while the selector was open.
+        if (renderEntity == sourceEntity) {
+            NBTTagCompound snapshot = new NBTTagCompound();
+            if (!renderEntity.writeToNBTOptional(snapshot)) {
+                return false;
+            }
+            Entity preview = EntityList.createEntityFromNBT(snapshot, renderEntity.worldObj);
+            if (!(preview instanceof EntityLivingBase)) {
+                return false;
+            }
+            renderEntity = (EntityLivingBase) preview;
         }
 
         // A selector can be reopened without the normal Hats screen lifecycle

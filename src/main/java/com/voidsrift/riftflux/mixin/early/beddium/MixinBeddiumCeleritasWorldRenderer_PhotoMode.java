@@ -12,14 +12,11 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-import java.lang.reflect.Field;
 
 @Pseudo
 @Mixin(targets = "com.ventooth.beddium.modules.TerrainRendering.CeleritasWorldRenderer", remap = false)
 public abstract class MixinBeddiumCeleritasWorldRenderer_PhotoMode {
 
-    @Unique
-    private static Field riftflux$renderSectionManagerField;
 
     @Unique
     private int riftflux$lastTerrainRefreshToken = Integer.MIN_VALUE;
@@ -110,16 +107,6 @@ public abstract class MixinBeddiumCeleritasWorldRenderer_PhotoMode {
 
     @Unique
     private RenderSectionManager riftflux$getRenderSectionManager() {
-        try {
-            if (riftflux$renderSectionManagerField == null) {
-                riftflux$renderSectionManagerField = this.getClass().getDeclaredField("renderSectionManager");
-                riftflux$renderSectionManagerField.setAccessible(true);
-            }
-
-            Object value = riftflux$renderSectionManagerField.get(this);
-            return value instanceof RenderSectionManager ? (RenderSectionManager) value : null;
-        } catch (Throwable ignored) {
-            return null;
-        }
+        return com.voidsrift.riftflux.client.photomode.BeddiumPhotoModeAccess.manager(this);
     }
 }

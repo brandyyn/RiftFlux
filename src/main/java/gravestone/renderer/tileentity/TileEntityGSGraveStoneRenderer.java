@@ -18,6 +18,7 @@ import gravestone.models.block.graves.ModelHorseGraveStone;
 import gravestone.models.block.graves.ModelSwordGrave;
 import gravestone.models.block.graves.ModelVerticalPlateGraveStone;
 import gravestone.renderer.GSGlintAnimation;
+import gravestone.renderer.GraveMeshEmitter;
 import gravestone.tileentity.TileEntityGSGraveStone;
 import com.voidsrift.riftflux.client.GlTextureStateCompat;
 import com.voidsrift.riftflux.vortex.lib.helper.EnchantHelper;
@@ -53,12 +54,28 @@ import net.minecraftforge.client.IItemRenderer;
 import net.minecraftforge.client.MinecraftForgeClient;
 import org.apache.logging.log4j.Level;
 import org.lwjgl.opengl.GL11;
-import org.lwjgl.opengl.GL14;
 import org.lwjgl.opengl.GL13;
 
 @SideOnly(Side.CLIENT)
-public class TileEntityGSGraveStoneRenderer extends TileEntityGSRenderer {
+@cpw.mods.fml.common.Optional.Interface(iface = "com.gtnewhorizons.angelica.api.tesr.TesrMeshProvider", modid = "angelica")
+public class TileEntityGSGraveStoneRenderer extends TileEntityGSRenderer implements com.gtnewhorizons.angelica.api.tesr.TesrMeshProvider {
    private static final ResourceLocation ITEM_GLINT = new ResourceLocation("textures/misc/enchanted_item_glint.png");
+   private static int swordGlintGeometry = -1;
+
+   public static void releaseGlintGeometry() {
+      if (swordGlintGeometry != -1) {
+         GLAllocation.deleteDisplayLists(swordGlintGeometry);
+         swordGlintGeometry = -1;
+      }
+   }
+
+   public static void releaseStaticGeometry() {
+      it.unimi.dsi.fastutil.ints.IntIterator lists = STATIC_MODEL_LISTS.values().iterator();
+      while (lists.hasNext()) {
+         GLAllocation.deleteDisplayLists(lists.nextInt());
+      }
+      STATIC_MODEL_LISTS.clear();
+   }
    public static ModelGraveStone verticalPlate = new ModelVerticalPlateGraveStone();
    public static ModelGraveStone cross = new ModelCrossGraveStone();
    public static ModelGraveStone horisontalPlate = new ModelHorisontalPlateGraveStone();
@@ -70,12 +87,16 @@ public class TileEntityGSGraveStoneRenderer extends TileEntityGSRenderer {
    public static TileEntityGSGraveStoneRenderer instance;
    private static final Map<EnumGraves, ModelGraveStone> MODELS_MAP = ImmutableMap.<EnumGraves, ModelGraveStone>builder().put(EnumGraves.STONE_VERTICAL_PLATE, verticalPlate).put(EnumGraves.STONE_CROSS, cross).put(EnumGraves.STONE_HORISONTAL_PLATE, horisontalPlate).put(EnumGraves.STONE_DOG_STATUE, dogStatue).put(EnumGraves.STONE_CAT_STATUE, catStatue).put(EnumGraves.WOODEN_SWORD, swordGrave).put(EnumGraves.STONE_SWORD, swordGrave).put(EnumGraves.IRON_SWORD, swordGrave).put(EnumGraves.GOLDEN_SWORD, swordGrave).put(EnumGraves.DIAMOND_SWORD, swordGrave).put(EnumGraves.STONE_HORSE_STATUE, horseStatue).put(EnumGraves.WOODEN_VERTICAL_PLATE, verticalPlate).put(EnumGraves.SANDSTONE_VERTICAL_PLATE, verticalPlate).put(EnumGraves.IRON_VERTICAL_PLATE, verticalPlate).put(EnumGraves.GOLDEN_VERTICAL_PLATE, verticalPlate).put(EnumGraves.DIAMOND_VERTICAL_PLATE, verticalPlate).put(EnumGraves.EMERALD_VERTICAL_PLATE, verticalPlate).put(EnumGraves.LAPIS_VERTICAL_PLATE, verticalPlate).put(EnumGraves.REDSTONE_VERTICAL_PLATE, verticalPlate).put(EnumGraves.OBSIDIAN_VERTICAL_PLATE, verticalPlate).put(EnumGraves.QUARTZ_VERTICAL_PLATE, verticalPlate).put(EnumGraves.ICE_VERTICAL_PLATE, verticalPlate).put(EnumGraves.MOSSY_VERTICAL_PLATE, verticalPlate).put(EnumGraves.WOODEN_CROSS, cross).put(EnumGraves.SANDSTONE_CROSS, cross).put(EnumGraves.IRON_CROSS, cross).put(EnumGraves.GOLDEN_CROSS, cross).put(EnumGraves.DIAMOND_CROSS, cross).put(EnumGraves.EMERALD_CROSS, cross).put(EnumGraves.LAPIS_CROSS, cross).put(EnumGraves.REDSTONE_CROSS, cross).put(EnumGraves.OBSIDIAN_CROSS, cross).put(EnumGraves.QUARTZ_CROSS, cross).put(EnumGraves.ICE_CROSS, cross).put(EnumGraves.MOSSY_CROSS, cross).put(EnumGraves.WOODEN_HORISONTAL_PLATE, horisontalPlate).put(EnumGraves.SANDSTONE_HORISONTAL_PLATE, horisontalPlate).put(EnumGraves.IRON_HORISONTAL_PLATE, horisontalPlate).put(EnumGraves.GOLDEN_HORISONTAL_PLATE, horisontalPlate).put(EnumGraves.DIAMOND_HORISONTAL_PLATE, horisontalPlate).put(EnumGraves.EMERALD_HORISONTAL_PLATE, horisontalPlate).put(EnumGraves.LAPIS_HORISONTAL_PLATE, horisontalPlate).put(EnumGraves.REDSTONE_HORISONTAL_PLATE, horisontalPlate).put(EnumGraves.OBSIDIAN_HORISONTAL_PLATE, horisontalPlate).put(EnumGraves.QUARTZ_HORISONTAL_PLATE, horisontalPlate).put(EnumGraves.ICE_HORISONTAL_PLATE, horisontalPlate).put(EnumGraves.MOSSY_HORISONTAL_PLATE, horisontalPlate).put(EnumGraves.WOODEN_DOG_STATUE, dogStatue).put(EnumGraves.SANDSTONE_DOG_STATUE, dogStatue).put(EnumGraves.IRON_DOG_STATUE, dogStatue).put(EnumGraves.GOLDEN_DOG_STATUE, dogStatue).put(EnumGraves.DIAMOND_DOG_STATUE, dogStatue).put(EnumGraves.EMERALD_DOG_STATUE, dogStatue).put(EnumGraves.LAPIS_DOG_STATUE, dogStatue).put(EnumGraves.REDSTONE_DOG_STATUE, dogStatue).put(EnumGraves.OBSIDIAN_DOG_STATUE, dogStatue).put(EnumGraves.QUARTZ_DOG_STATUE, dogStatue).put(EnumGraves.ICE_DOG_STATUE, dogStatue).put(EnumGraves.MOSSY_DOG_STATUE, dogStatue).put(EnumGraves.WOODEN_CAT_STATUE, catStatue).put(EnumGraves.SANDSTONE_CAT_STATUE, catStatue).put(EnumGraves.IRON_CAT_STATUE, catStatue).put(EnumGraves.GOLDEN_CAT_STATUE, catStatue).put(EnumGraves.DIAMOND_CAT_STATUE, catStatue).put(EnumGraves.EMERALD_CAT_STATUE, catStatue).put(EnumGraves.LAPIS_CAT_STATUE, catStatue).put(EnumGraves.REDSTONE_CAT_STATUE, catStatue).put(EnumGraves.OBSIDIAN_CAT_STATUE, catStatue).put(EnumGraves.QUARTZ_CAT_STATUE, catStatue).put(EnumGraves.ICE_CAT_STATUE, catStatue).put(EnumGraves.MOSSY_CAT_STATUE, catStatue).put(EnumGraves.WOODEN_HORSE_STATUE, horseStatue).put(EnumGraves.SANDSTONE_HORSE_STATUE, horseStatue).put(EnumGraves.IRON_HORSE_STATUE, horseStatue).put(EnumGraves.GOLDEN_HORSE_STATUE, horseStatue).put(EnumGraves.DIAMOND_HORSE_STATUE, horseStatue).put(EnumGraves.EMERALD_HORSE_STATUE, horseStatue).put(EnumGraves.LAPIS_HORSE_STATUE, horseStatue).put(EnumGraves.REDSTONE_HORSE_STATUE, horseStatue).put(EnumGraves.OBSIDIAN_HORSE_STATUE, horseStatue).put(EnumGraves.QUARTZ_HORSE_STATUE, horseStatue).put(EnumGraves.ICE_HORSE_STATUE, horseStatue).put(EnumGraves.MOSSY_HORSE_STATUE, horseStatue).put(EnumGraves.SWORD, swordGrave).build();
    public static final Map<Item, ResourceLocation> swordsTextureMap = ImmutableMap.<Item, ResourceLocation>builder().put(Items.wooden_sword, Resources.GRAVE_WOODEN_SWORD).put(Items.stone_sword, Resources.GRAVE_STONE_SWORD).put(Items.iron_sword, Resources.GRAVE_IRON_SWORD).put(Items.golden_sword, Resources.GRAVE_GOLDEN_SWORD).put(Items.diamond_sword, Resources.GRAVE_DIAMOND_SWORD).build();
-   public static final Map<ItemStack, Object[]> EntityItemMap = new ConcurrentHashMap<>(500);
    public static int renderFlower_calls = 0;
    public static Random random = new Random();
    public static RenderBlocks field_147909_c = new RenderBlocks();
    private static final Reference2IntOpenHashMap<ModelGraveStone> STATIC_MODEL_LISTS =
            new Reference2IntOpenHashMap<ModelGraveStone>();
+   /**
+    * Angelica batches ModelRenderer.render calls; an aggregate glCallList bypasses that hook
+    * and keeps the gravestone immediate. The aggregate list remains the fast vanilla/Beddium path.
+    */
+   static final boolean DIRECT_MODEL_PARTS = com.voidsrift.riftflux.util.ModPresence.isLoaded("angelica");
 
    public TileEntityGSGraveStoneRenderer() {
       instance = this;
@@ -92,16 +113,9 @@ public class TileEntityGSGraveStoneRenderer extends TileEntityGSRenderer {
       ModelGraveStone model = tileEntity.isFerretStatue()
               ? ferretStatue
               : MODELS_MAP.get(graveType);
-      IIcon materialIcon = graveType == EnumGraves.SWORD ? null : getMaterialIcon(tileEntity);
-      ItemStack material = GraveStoneMaterialHelper.getMaterial(tileEntity);
-      boolean builtInMaterial = GraveStoneMaterialHelper.isBuiltInGraveMaterial(graveType, material);
-      boolean missingShapeTexture = !GraveStoneMaterialTexture.isTextureAvailable(graveType.getTexture());
-      ResourceLocation materialTexture = materialIcon == null || builtInMaterial && !missingShapeTexture
-              ? null : GraveStoneMaterialTexture.getTexture(materialIcon, model.textureWidth, model.textureHeight);
-      if (materialTexture == null && graveType != EnumGraves.SWORD) {
-         this.bindTextureByName(graveType.getTexture());
-      } else if (materialTexture != null) {
-         this.bindTextureByName(materialTexture);
+      ResourceLocation texture = resolveTexture(tileEntity, graveType, model);
+      if (texture != null) {
+         this.bindTextureByName(texture);
       }
 
       GL11.glPushMatrix();
@@ -153,21 +167,127 @@ public class TileEntityGSGraveStoneRenderer extends TileEntityGSRenderer {
       }
    }
 
+   // Angelica TESR mesh cache. A plain grave's geometry only changes with its type, material, sword model, flower,
+   // facing and light level, so Angelica captures it once into a cached mesh and replays that instead of calling
+   // renderTileEntityAt, which re-sent every model part each frame. Enchanted graves (animated glint) and swords
+   // drawn through the item renderer return no key and keep the immediate path above.
+   private static final GraveMeshEmitter MESH_EMITTER = new GraveMeshEmitter();
+
+   @Override
+   public Object angelica$meshKey(TileEntity te) {
+      TileEntityGSGraveStone grave = (TileEntityGSGraveStone)te;
+      if (grave.getWorldObj() == null || grave.isEnchanted()) {
+         return null;
+      }
+      if (grave.isSwordGrave() && GraveStoneConfig.vanillaRendererForSwordsGraves) {
+         return null;
+      }
+      return meshTexture(grave, modelFor(grave)) != null ? te : null;
+   }
+
+   @Override
+   public boolean angelica$meshDirty(TileEntity te) {
+      TileEntityGSGraveStone grave = (TileEntityGSGraveStone)te;
+      return grave.meshBuiltVersion != grave.renderMeshVersion
+            || grave.meshBuiltMeta != grave.getBlockMetadata()
+            || grave.meshBuiltBrightness != meshBrightness(grave)
+            || grave.renderTextureGeneration != GraveStoneMaterialTexture.generation();
+   }
+
+   @Override
+   @cpw.mods.fml.common.Optional.Method(modid = "angelica")
+   public void angelica$build(com.gtnewhorizons.angelica.api.tesr.TesrMeshSink sink, TileEntity te) {
+      TileEntityGSGraveStone grave = (TileEntityGSGraveStone)te;
+      ModelGraveStone model = modelFor(grave);
+      ResourceLocation texture = meshTexture(grave, model);
+      int meta = grave.getBlockMetadata();
+      int brightness = meshBrightness(grave);
+      // Same state the immediate path renders with: white, the block's lightmap, the world alpha cutoff.
+      com.gtnewhorizons.angelica.api.tesr.TesrMaterial material = com.gtnewhorizons.angelica.api.tesr.TesrMaterial.builder()
+            .color(1.0F, 1.0F, 1.0F, 1.0F)
+            .lightmap(brightness & 65535, brightness >>> 16)
+            .cutout(0.1F)
+            .build();
+      GraveMeshEmitter emitter = MESH_EMITTER;
+      emitter.begin(sink.angelica$bucket(
+            com.gtnewhorizon.gtnhlib.client.renderer.vertex.DefaultVertexFormat.POSITION_TEXTURE_NORMAL, texture, material));
+      // renderTileEntityAt's placement for a grave in the world, relative to the block corner.
+      emitter.translate(0.5F, 1.5F, 0.5F);
+      emitter.scale(1.0F, -1.0F, -1.0F);
+      emitter.rotate(facingDegrees(meta), 0.0F, 1.0F, 0.0F);
+      model.emitAll(emitter);
+      if (grave.hasFlower() && GraveStoneConfig.renderGravesFlowers) {
+         emitFlower(sink, emitter, grave);
+      }
+      emitter.end();
+      grave.meshBuiltVersion = grave.renderMeshVersion;
+      grave.meshBuiltMeta = meta;
+      grave.meshBuiltBrightness = brightness;
+   }
+
+   /** Mirrors renderFlower: unlit crossed squares tinted by the flower colour, in the blocks atlas. */
+   @cpw.mods.fml.common.Optional.Method(modid = "angelica")
+   private static void emitFlower(com.gtnewhorizons.angelica.api.tesr.TesrMeshSink sink, GraveMeshEmitter emitter, TileEntityGSGraveStone grave) {
+      ItemStack flowerStack = grave.getFlower();
+      Block flower = Block.getBlockFromItem(flowerStack.getItem());
+      if (flower == null || flower == net.minecraft.init.Blocks.air) {
+         return;
+      }
+      IIcon icon = flower.getIcon(0, flowerStack.getItemDamage());
+      if (icon == null) {
+         return;
+      }
+      int color = flower.getRenderColor(flowerStack.getItemDamage());
+      int brightness = flower.getMixedBrightnessForBlock(grave.getWorldObj(), grave.xCoord, grave.yCoord, grave.zCoord);
+      com.gtnewhorizons.angelica.api.tesr.TesrMaterial material = com.gtnewhorizons.angelica.api.tesr.TesrMaterial.builder()
+            .color((color >> 16 & 255) / 255.0F, (color >> 8 & 255) / 255.0F, (color & 255) / 255.0F, 1.0F)
+            .lightmap(brightness & 65535, brightness >>> 16)
+            .unlit()
+            .cutout(0.1F)
+            .build();
+      emitter.end();
+      emitter.begin(sink.angelica$bucket(
+            com.gtnewhorizon.gtnhlib.client.renderer.vertex.DefaultVertexFormat.POSITION_TEXTURE_NORMAL,
+            TextureMap.locationBlocksTexture, material));
+      // begin() resets the matrix, so the grave placement is applied again before renderFlower's own transform.
+      emitter.translate(0.5F, 1.5F, 0.5F);
+      emitter.scale(1.0F, -1.0F, -1.0F);
+      emitter.rotate(facingDegrees(grave.getBlockMetadata()), 0.0F, 1.0F, 0.0F);
+      emitter.translate(0.0F, 1.45F, -0.1F);
+      emitter.scale(0.5F, -0.5F, -0.5F);
+      // RenderBlocks.drawCrossedSquares(icon, -0.5, 0, -0.5, 1): two crossed planes, each drawn from both sides.
+      double u0 = icon.getMinU(), v0 = icon.getMinV(), u1 = icon.getMaxU(), v1 = icon.getMaxV();
+      double a = -0.45D, b = 0.45D, top = 1.0D;
+      emitter.quad(0, 1, 0, a, top, a, u0, v0, a, 0, a, u0, v1, b, 0, b, u1, v1, b, top, b, u1, v0);
+      emitter.quad(0, 1, 0, b, top, b, u0, v0, b, 0, b, u0, v1, a, 0, a, u1, v1, a, top, a, u1, v0);
+      emitter.quad(0, 1, 0, a, top, b, u0, v0, a, 0, b, u0, v1, b, 0, a, u1, v1, b, top, a, u1, v0);
+      emitter.quad(0, 1, 0, b, top, a, u0, v0, b, 0, a, u0, v1, a, 0, b, u1, v1, a, top, b, u1, v0);
+   }
+
+   private static ModelGraveStone modelFor(TileEntityGSGraveStone grave) {
+      return grave.isFerretStatue() ? ferretStatue : MODELS_MAP.get(grave.getGraveType());
+   }
+
+   /** The texture renderTileEntityAt binds for this grave, or null while it is not resolved yet. */
+   private static ResourceLocation meshTexture(TileEntityGSGraveStone grave, ModelGraveStone model) {
+      if (grave.isSwordGrave()) {
+         return swordsTextureMap.get(grave.getSword().getItem());
+      }
+      ResourceLocation texture = resolveTexture(grave, grave.getGraveType(), model);
+      // resolveTexture caches only once a material sprite is ready; until then the grave stays immediate.
+      return grave.renderTextureGeneration == GraveStoneMaterialTexture.generation() ? texture : null;
+   }
+
+   private static int meshBrightness(TileEntityGSGraveStone grave) {
+      return grave.getWorldObj().getLightBrightnessForSkyBlocks(grave.xCoord, grave.yCoord, grave.zCoord, 0);
+   }
+
+   private static float facingDegrees(int meta) {
+      return meta == 0 ? 0.0F : meta == 3 ? 90.0F : meta == 2 ? 270.0F : 180.0F;
+   }
+
    private void renderSword(TileEntityGSGraveStone te) {
-      ItemStack sword = te.getSword();
-      ItemStack renderSword = sword;
-      if (te.hasCustomGlint() || te.isEnchanted() && !renderSword.isItemEnchanted()) {
-         renderSword = renderSword.copy();
-         if (!renderSword.hasTagCompound()) {
-            renderSword.setTagCompound(new NBTTagCompound());
-         }
-
-         renderSword.getTagCompound().setTag("ench", new NBTTagList());
-      }
-
-      if (te.hasCustomGlint()) {
-         renderSword.getTagCompound().setInteger(EnchantHelper.CUSTOM_GLINT_TAG, te.getCustomGlint());
-      }
+      ItemStack renderSword = te.getPreparedRenderSword();
 
       net.minecraft.world.World renderWorld = te.getWorldObj() != null
               ? te.getWorldObj()
@@ -176,9 +296,9 @@ public class TileEntityGSGraveStoneRenderer extends TileEntityGSRenderer {
       GL11.glScalef(1.5F, -1.5F, -1.5F);
       GL11.glRotatef(135.0F, 0.0F, 0.0F, 1.0F);
 
-      int previousActiveTexture = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
-      int previousTexture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
-      int previousMatrixMode = GL11.glGetInteger(GL11.GL_MATRIX_MODE);
+      int previousActiveTexture = gravestone.renderer.GraveRenderState.integer(GL13.GL_ACTIVE_TEXTURE);
+      int previousTexture = gravestone.renderer.GraveRenderState.integer(GL11.GL_TEXTURE_BINDING_2D);
+      int previousMatrixMode = gravestone.renderer.GraveRenderState.integer(GL11.GL_MATRIX_MODE);
       GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
       try {
          GL11.glEnable(GL11.GL_TEXTURE_2D);
@@ -198,7 +318,7 @@ public class TileEntityGSGraveStoneRenderer extends TileEntityGSRenderer {
          if (renderSword.isItemEnchanted() && customRenderer == null) {
             this.renderVanillaEnchantedSword(renderSword);
          } else {
-            this.renderSwordEntity(renderWorld, renderSword);
+            this.renderSwordEntity(te, renderWorld, renderSword);
          }
       } finally {
          GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
@@ -242,17 +362,11 @@ public class TileEntityGSGraveStoneRenderer extends TileEntityGSRenderer {
       EnchantHelper.GlintColor glint = getSwordGlintColor(sword);
       if (glint.render) {
          GL11.glColorMask(true, true, true, false);
-         if (glint.subtractive) {
-            GL14.glBlendEquation(GL14.GL_FUNC_REVERSE_SUBTRACT);
-         }
          GL11.glColor4f(glint.red, glint.green, glint.blue, 1.0F);
          GL11.glMatrixMode(GL11.GL_TEXTURE);
          renderSwordGlintPass(3000L, -50.0F, false);
          renderSwordGlintPass(4873L, 10.0F, true);
          GL11.glMatrixMode(GL11.GL_MODELVIEW);
-         if (glint.subtractive) {
-            GL14.glBlendEquation(GL14.GL_FUNC_ADD);
-         }
          GL11.glColorMask(true, true, true, true);
       }
       GL11.glDisable(GL11.GL_BLEND);
@@ -260,6 +374,33 @@ public class TileEntityGSGraveStoneRenderer extends TileEntityGSRenderer {
       GL11.glDepthFunc(GL11.GL_LEQUAL);
       GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
       GL11.glPopMatrix();
+   }
+
+   /**
+    * Resolves the model texture once per grave. The cache is cleared by the tile entity whenever its
+    * type or material changes and by resource reloads through the generation counter, so steady
+    * frames skip the material checks, icon lookups and texture map probes.
+    */
+   private static ResourceLocation resolveTexture(TileEntityGSGraveStone tileEntity, EnumGraves graveType, ModelGraveStone model) {
+      int generation = GraveStoneMaterialTexture.generation();
+      if (tileEntity.renderTextureGeneration == generation) {
+         return (ResourceLocation)tileEntity.renderTexture;
+      }
+      ItemStack material = GraveStoneMaterialHelper.getMaterial(tileEntity);
+      boolean builtInMaterial = GraveStoneMaterialHelper.isBuiltInGraveMaterial(graveType, material);
+      boolean missingShapeTexture = !GraveStoneMaterialTexture.isTextureAvailable(graveType.getTexture());
+      IIcon materialIcon = graveType == EnumGraves.SWORD || material == null || builtInMaterial && !missingShapeTexture
+            ? null : getMaterialIcon(tileEntity);
+      ResourceLocation materialTexture = materialIcon == null || builtInMaterial && !missingShapeTexture
+              ? null : GraveStoneMaterialTexture.getTexture(materialIcon, model.textureWidth, model.textureHeight);
+      ResourceLocation texture = materialTexture != null ? materialTexture
+              : graveType != EnumGraves.SWORD ? graveType.getTexture() : null;
+      // A material sprite whose pixels are not uploaded yet returns no texture; retry next frame.
+      if (materialIcon == null || materialTexture != null) {
+         tileEntity.renderTexture = texture;
+         tileEntity.renderTextureGeneration = generation;
+      }
+      return texture;
    }
 
    private static IIcon getMaterialIcon(TileEntityGSGraveStone tileEntity) {
@@ -288,13 +429,28 @@ public class TileEntityGSGraveStoneRenderer extends TileEntityGSRenderer {
       float offset = (float)(GSGlintAnimation.getElapsedSeconds() * 8000.0D / (double)period);
       GL11.glTranslatef(reverse ? -offset : offset, 0.0F, 0.0F);
       GL11.glRotatef(rotation, 0.0F, 0.0F, 1.0F);
-      ItemRenderer.renderItemIn2D(Tessellator.instance, 0.0F, 0.0F, 1.0F, 1.0F, 255, 255, 0.0625F);
+      // Both animated passes use identical geometry. Compile it once while
+      // retaining the original edge layout; only the texture transform changes.
+      if (swordGlintGeometry == -1) {
+         swordGlintGeometry = GLAllocation.generateDisplayLists(1);
+         GL11.glNewList(swordGlintGeometry, GL11.GL_COMPILE);
+         ItemRenderer.renderItemIn2D(Tessellator.instance, 0.0F, 0.0F, 1.0F, 1.0F, 255, 255, 0.0625F);
+         GL11.glEndList();
+      }
+      GL11.glCallList(swordGlintGeometry);
       GL11.glPopMatrix();
    }
 
-   private void renderSwordEntity(net.minecraft.world.World world, ItemStack sword) {
-      EntityItem entityitem = new EntityItem(world, 0.0D, 0.0D, 0.0D, sword);
-      entityitem.hoverStart = 0.0F;
+   private void renderSwordEntity(TileEntityGSGraveStone grave, net.minecraft.world.World world, ItemStack sword) {
+      EntityItem entityitem = grave.getSwordRenderEntity(world, sword);
+      // Pin the display entity to "resting, never ticked". Item-physics mods (ItemPhysic) spin
+      // items whose age is nonzero and whose prevPosY differs from posY, and apply the entity's
+      // yaw/pitch; EntityItem's constructor randomizes yaw. Vanilla RenderItem ignores these.
+      entityitem.age = 0;
+      entityitem.onGround = false;
+      entityitem.prevPosY = entityitem.posY;
+      entityitem.rotationYaw = 0.0F;
+      entityitem.rotationPitch = 0.0F;
       VanillaToolRenderContext.enterGravestone();
       try {
          this.renderItem(entityitem, 0.0D, 0.0D, 0.0D, 0.0F, 0.0F);
@@ -304,17 +460,23 @@ public class TileEntityGSGraveStoneRenderer extends TileEntityGSRenderer {
    }
 
    private static void renderStaticModel(ModelGraveStone model) {
-      if (!STATIC_MODEL_LISTS.containsKey(model)) {
+      if (DIRECT_MODEL_PARTS) {
+         model.renderAll();
+         return;
+      }
+      // OpenGL list IDs are nonzero; zero is the primitive map's absent value.
+      int displayList = STATIC_MODEL_LISTS.getInt(model);
+      if (displayList == 0) {
          // ModelRenderer lazily creates its own lists. Warm those before compiling our aggregate list.
          model.renderAll();
-         int displayList = GLAllocation.generateDisplayLists(1);
+         displayList = GLAllocation.generateDisplayLists(1);
          GL11.glNewList(displayList, GL11.GL_COMPILE);
          model.renderAll();
          GL11.glEndList();
          STATIC_MODEL_LISTS.put(model, displayList);
          return;
       }
-      GL11.glCallList(STATIC_MODEL_LISTS.getInt(model));
+      GL11.glCallList(displayList);
    }
 
    private void renderFlower(TileEntityGSGraveStone te) {
@@ -337,7 +499,7 @@ public class TileEntityGSGraveStoneRenderer extends TileEntityGSRenderer {
       float green = (float)(color >> 8 & 255) / 255.0F;
       float blue = (float)(color & 255) / 255.0F;
       GL11.glColor4f(red, green, blue, 1.0F);
-      boolean lightingEnabled = GL11.glIsEnabled(GL11.GL_LIGHTING);
+      boolean lightingEnabled = gravestone.renderer.GraveRenderState.enabled(GL11.GL_LIGHTING);
       GL11.glDisable(GL11.GL_LIGHTING);
       Tessellator tessellator = Tessellator.instance;
       tessellator.startDrawingQuads();

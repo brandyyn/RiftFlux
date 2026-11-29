@@ -41,7 +41,7 @@ public abstract class EntityFamiliar extends EntityCreature implements EntityCha
         if (EntityFamiliar.getFamiliarByOwner(owner) == null) {
             assignOwner(owner);
         } else {
-            owner.addChatComponentMessage((IChatComponent) new ChatComponentText("You already have a familiar, dumbass..."));
+            owner.addChatComponentMessage((IChatComponent) new net.minecraft.util.ChatComponentTranslation("text.riftflux.you_already_have_a_familiar_dumbass"));
         }
     }
 

@@ -4,13 +4,7 @@ import com.voidsrift.riftflux.ModConfig;
 import cpw.mods.fml.common.FMLLog;
 import cpw.mods.fml.common.eventhandler.EventPriority;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
-import cpw.mods.fml.common.registry.GameRegistry;
-import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
-import it.unimi.dsi.fastutil.objects.Reference2ObjectOpenHashMap;
-import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.Arrays;
-import java.util.List;
-import java.util.Locale;
 import java.util.Random;
 import java.util.UUID;
 import net.minecraft.block.Block;
@@ -24,14 +18,12 @@ import net.minecraft.init.Blocks;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraftforge.common.MinecraftForge;
-import net.minecraftforge.event.entity.EntityJoinWorldEvent;
 import net.minecraftforge.event.entity.item.ItemTossEvent;
 import net.minecraftforge.event.entity.living.LivingDropsEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
-import net.minecraftforge.oredict.OreDictionary;
 
 /**
- * Survival progression tweaks: experience scaling by source, mining speed, restricted mob drops, item and
+ * Survival progression tweaks: experience scaling by source, mining speed, item and
  * orb lifespans, armor weight, and silverfish block disguise. Each piece only hooks in when it is configured
  * away from vanilla.
  *
@@ -57,11 +49,6 @@ public final class SurvivalTweaks {
     private static final int[] XP_SOURCE_PERCENT = new int[XP_SOURCE_NAMES.length];
 
     private static final UUID ARMOR_WEIGHT_MODIFIER_ID = UUID.fromString("5d3b2c1e-7f4a-4e8b-9c6d-2a1f0e3b4c5d");
-    private static final int WILDCARD_META = OreDictionary.WILDCARD_VALUE;
-
-    private static final ReferenceOpenHashSet<Item> RESTRICTED_ANY_META = new ReferenceOpenHashSet<Item>();
-    private static final Reference2ObjectOpenHashMap<Item, IntOpenHashSet> RESTRICTED_META =
-            new Reference2ObjectOpenHashMap<Item, IntOpenHashSet>();
 
     /** Experience source of the code currently spawning orbs; orbs spawned outside a tagged source count as other. */
     private static int xpSource = XP_OTHER;
@@ -69,11 +56,6 @@ public final class SurvivalTweaks {
     private static boolean collectingOrb;
     /** Lifespan for items created while an explosion drops blocks; 0 outside explosions. */
     private static int explosionLifespan;
-    /**
-     * Non-player mob currently inside onDeath. Lets restricted drops also catch items a mob spawns straight
-     * into the world instead of through Forge's drop capture.
-     */
-    private static EntityLivingBase dyingMob;
 
     private static boolean armorWeightPlayers;
     private static boolean armorWeightMobs;
@@ -99,27 +81,9 @@ public final class SurvivalTweaks {
         if (ModConfig.blockHardnessMultiplier != 1.0D
                 || ModConfig.itemLifespanMobDeath != VANILLA_LIFESPAN
                 || ModConfig.itemLifespanPlayerDeath != VANILLA_LIFESPAN
-                || ModConfig.itemLifespanTossed != VANILLA_LIFESPAN
-                || isRestrictedDropsActive()) {
+                || ModConfig.itemLifespanTossed != VANILLA_LIFESPAN) {
             MinecraftForge.EVENT_BUS.register(new ForgeEvents());
         }
-    }
-
-    /** Resolves restricted drops once every mod has registered its items and ore dictionary entries. */
-    public static void loadComplete() {
-        RESTRICTED_ANY_META.clear();
-        RESTRICTED_META.clear();
-        if (!isRestrictedDropsActive()) {
-            return;
-        }
-        for (String raw : ModConfig.restrictedMobDrops) {
-            addRestrictedDrop(raw);
-        }
-    }
-
-    public static boolean isRestrictedDropsActive() {
-        return ModConfig.restrictedMobDropsEnabled
-                && ModConfig.restrictedMobDrops != null && ModConfig.restrictedMobDrops.length > 0;
     }
 
     // ---- Experience ----
@@ -221,104 +185,6 @@ public final class SurvivalTweaks {
         }
     }
 
-    // ---- Restricted drops ----
-
-    /** @return the mob that was dying before this one, to restore when this death finishes */
-    public static EntityLivingBase beginMobDeath(EntityLivingBase entity) {
-        EntityLivingBase previous = dyingMob;
-        dyingMob = entity;
-        return previous;
-    }
-
-    public static void endMobDeath(EntityLivingBase previous) {
-        dyingMob = previous;
-    }
-
-    static boolean isRestrictedDrop(ItemStack stack) {
-        if (stack == null) {
-            return false;
-        }
-        Item item = stack.getItem();
-        if (RESTRICTED_ANY_META.contains(item)) {
-            return true;
-        }
-        IntOpenHashSet metas = RESTRICTED_META.get(item);
-        return metas != null && metas.contains(stack.getItemDamage());
-    }
-
-    private static void addRestrictedDrop(String raw) {
-        if (raw == null) {
-            return;
-        }
-        String entry = raw.trim();
-        if (entry.isEmpty() || entry.startsWith("#")) {
-            return;
-        }
-
-        if (entry.startsWith("ore:")) {
-            List<ItemStack> ores = OreDictionary.getOres(entry.substring(4).trim());
-            if (ores.isEmpty()) {
-                FMLLog.warning("[RiftFlux] restrictedMobDrops entry '%s' matches no ore dictionary items.", raw);
-            }
-            for (ItemStack ore : ores) {
-                if (ore != null && ore.getItem() != null) {
-                    addRestrictedItem(ore.getItem(), ore.getItemDamage());
-                }
-            }
-            return;
-        }
-
-        int meta = WILDCARD_META;
-        int metaIndex = entry.lastIndexOf('@');
-        if (metaIndex >= 0) {
-            try {
-                meta = Integer.parseInt(entry.substring(metaIndex + 1).trim());
-            } catch (NumberFormatException e) {
-                meta = -1;
-            }
-            entry = entry.substring(0, metaIndex).trim();
-            if (meta < 0 || meta > Short.MAX_VALUE) {
-                FMLLog.warning("[RiftFlux] Skipping restrictedMobDrops entry '%s': invalid metadata.", raw);
-                return;
-            }
-        }
-
-        Item item = resolveItem(entry);
-        if (item == null) {
-            FMLLog.warning("[RiftFlux] Skipping restrictedMobDrops entry '%s': unknown item.", raw);
-            return;
-        }
-        addRestrictedItem(item, meta);
-    }
-
-    private static void addRestrictedItem(Item item, int meta) {
-        if (meta == WILDCARD_META) {
-            RESTRICTED_ANY_META.add(item);
-            return;
-        }
-        IntOpenHashSet metas = RESTRICTED_META.get(item);
-        if (metas == null) {
-            metas = new IntOpenHashSet();
-            RESTRICTED_META.put(item, metas);
-        }
-        metas.add(meta);
-    }
-
-    private static Item resolveItem(String id) {
-        String namespaced = id.indexOf(':') >= 0 ? id : "minecraft:" + id;
-        int separator = namespaced.indexOf(':');
-        String modId = namespaced.substring(0, separator).toLowerCase(Locale.ROOT);
-        String name = namespaced.substring(separator + 1);
-        Item item = GameRegistry.findItem(modId, name);
-        if (item == null) {
-            Block block = GameRegistry.findBlock(modId, name);
-            if (block != null) {
-                item = Item.getItemFromBlock(block);
-            }
-        }
-        return item;
-    }
-
     public static final class ForgeEvents {
         @SubscribeEvent(priority = EventPriority.LOWEST)
         public void onLivingDrops(LivingDropsEvent event) {
@@ -326,33 +192,14 @@ public final class SurvivalTweaks {
                 return;
             }
             boolean player = event.entityLiving instanceof EntityPlayer;
-            boolean filter = !player && (!RESTRICTED_ANY_META.isEmpty() || !RESTRICTED_META.isEmpty());
             int lifespan = player ? ModConfig.itemLifespanPlayerDeath : ModConfig.itemLifespanMobDeath;
-            boolean relife = lifespan != VANILLA_LIFESPAN;
-            if (!filter && !relife) {
+            if (lifespan == VANILLA_LIFESPAN) {
                 return;
             }
-
-            List<EntityItem> drops = event.drops;
-            for (int i = drops.size() - 1; i >= 0; i--) {
-                EntityItem drop = drops.get(i);
-                if (drop == null) {
-                    continue;
-                }
-                if (filter && isRestrictedDrop(drop.getEntityItem())) {
-                    drops.remove(i);
-                } else if (relife && drop.lifespan == ModConfig.itemLifespanGround) {
+            for (EntityItem drop : event.drops) {
+                if (drop != null && drop.lifespan == ModConfig.itemLifespanGround) {
                     drop.lifespan = lifespan;
                 }
-            }
-        }
-
-        /** Catches restricted items a dying mob spawns directly into the world, bypassing drop capture. */
-        @SubscribeEvent
-        public void onEntityJoinWorld(EntityJoinWorldEvent event) {
-            if (dyingMob != null && event.entity instanceof EntityItem
-                    && isRestrictedDrop(((EntityItem) event.entity).getEntityItem())) {
-                event.setCanceled(true);
             }
         }
 

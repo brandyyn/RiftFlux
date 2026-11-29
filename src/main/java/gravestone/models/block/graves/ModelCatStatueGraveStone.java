@@ -95,4 +95,27 @@ public class ModelCatStatueGraveStone extends ModelGraveStone {
       this.ocelotTail2.render(par7);
       GL11.glPopMatrix();
    }
+
+   @Override
+   public void emitAll(gravestone.renderer.GraveMeshEmitter e) {
+      this.setRotationAngles(0.0625F, 0.0625F, 0.0625F, 0.0625F);
+      float par7 = 0.0625F;
+      float f6 = 2.0F;
+      e.push();
+      e.scale(1.5F / f6, 1.5F / f6, 1.5F / f6);
+      e.translate(0.0F, 10.0F * par7, 4.0F * par7);
+      e.part(this.ocelotHead, par7);
+      e.pop();
+      e.push();
+      e.scale(1.0F / f6, 1.0F / f6, 1.0F / f6);
+      e.translate(0.0F, 24.0F * par7, 0.0F);
+      e.part(this.ocelotBody, par7);
+      e.part(this.ocelotBackLeftLeg, par7);
+      e.part(this.ocelotBackRightLeg, par7);
+      e.part(this.ocelotFrontLeftLeg, par7);
+      e.part(this.ocelotFrontRightLeg, par7);
+      e.part(this.ocelotTail, par7);
+      e.part(this.ocelotTail2, par7);
+      e.pop();
+   }
 }

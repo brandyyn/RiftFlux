@@ -25,9 +25,9 @@ extends Stat {
     @Override
     public String getAppliedDescriptionString(EntityPlayer player) {
         if (Reference.isPlayerAPILoaded) {
-            return "I do nothing when PlayerAPI is loaded!";
+            return net.minecraft.util.StatCollector.translateToLocal("stat.gokistats.playerapi_disabled");
         }
-        return "Climb " + Helper.trimDecimals(this.getBonus(this.getPlayerStatLevel(player)) * 100.0f, 1) + "% faster.";
+        return net.minecraft.util.StatCollector.translateToLocalFormatted("stat.gokistats.climbing.description", Helper.trimDecimals(this.getBonus(this.getPlayerStatLevel(player)) * 100.0f, 1));
     }
 }
 

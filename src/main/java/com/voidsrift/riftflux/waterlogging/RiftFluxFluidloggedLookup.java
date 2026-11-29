@@ -30,14 +30,16 @@ public final class RiftFluxFluidloggedLookup {
     }
 
     public static Block getSupportedFluidOrBlock(IBlockAccess world, int x, int y, int z) {
-        Block fluid = getSupportedFluidBlock(world, x, y, z);
-        return fluid != null ? fluid : world.getBlock(x, y, z);
+        Block block = world.getBlock(x, y, z);
+        Block fluid = getSupportedFluidBlock(world, x, y, z, block);
+        return fluid != null ? fluid : block;
     }
 
     public static int getSupportedFluidMetaOrBlockMeta(IBlockAccess world, int x, int y, int z,
                                                         int defaultFluidMeta) {
-        return getSupportedFluidBlock(world, x, y, z) != null
-                ? defaultFluidMeta : world.getBlockMetadata(x, y, z);
+        Block block = world.getBlock(x, y, z);
+        int metadata = world.getBlockMetadata(x, y, z);
+        return getSupportedFluidBlock(world, x, y, z, block, metadata) != null ? defaultFluidMeta : metadata;
     }
 
     public static Block getFluidBlock(IBlockAccess world, int x, int y, int z) {
@@ -55,8 +57,18 @@ public final class RiftFluxFluidloggedLookup {
             return null;
         }
 
-        Block block = world.getBlock(x, y, z);
-        if (!isSupportedFluidHost(block, world.getBlockMetadata(x, y, z))) {
+        return getSupportedFluidBlock(world, x, y, z, world.getBlock(x, y, z));
+    }
+
+    private static Block getSupportedFluidBlock(IBlockAccess world, int x, int y, int z, Block block) {
+        // Crystal spike orientation is the only supported host rule that reads metadata.
+        int metadata = ModConfig.fixGeoStrataCrystalSpikeWaterlogging && block instanceof RiftFluxCrystalSpikeAccess
+                ? world.getBlockMetadata(x, y, z) : 0;
+        return getSupportedFluidBlock(world, x, y, z, block, metadata);
+    }
+
+    private static Block getSupportedFluidBlock(IBlockAccess world, int x, int y, int z, Block block, int metadata) {
+        if (!isSupportedFluidHost(block, metadata)) {
             return null;
         }
 
@@ -181,11 +193,15 @@ public final class RiftFluxFluidloggedLookup {
     }
 
     private static Block normalizeFluidBlock(Block block) {
-        if (!isFluidBlock(block)) {
+        if (block == null) {
             return null;
         }
         Fluid fluid = FluidRegistry.lookupFluidForBlock(block);
-        return fluid != null && fluid.getBlock() != null ? fluid.getBlock() : block;
+        if (fluid == null) {
+            return block.getMaterial().isLiquid() ? block : null;
+        }
+        Block registeredBlock = fluid.getBlock();
+        return registeredBlock != null ? registeredBlock : block;
     }
 
     private static boolean isGeoStrataCrystalSpike(Block block, int meta) {

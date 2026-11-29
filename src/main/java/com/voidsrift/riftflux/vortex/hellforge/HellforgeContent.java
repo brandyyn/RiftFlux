@@ -7,6 +7,8 @@ import com.voidsrift.riftflux.terramine.RenderTerraModelTileEntity;
 import com.voidsrift.riftflux.vortex.item.ModItems;
 import cpw.mods.fml.client.registry.ClientRegistry;
 import cpw.mods.fml.common.registry.GameRegistry;
+import cpw.mods.fml.relauncher.Side;
+import cpw.mods.fml.relauncher.SideOnly;
 import invmod.common.mod_Invasion;
 import net.minecraft.block.Block;
 import net.minecraft.init.Items;
@@ -40,6 +42,7 @@ public final class HellforgeContent {
         GameRegistry.registerTileEntity(TileEntityHellForge.class, Constants.MODID + ":hellforge");
     }
 
+    @SideOnly(Side.CLIENT)
     public static void initClient() {
         if (clientInitialized || hellForgeBlock == null) {
             return;

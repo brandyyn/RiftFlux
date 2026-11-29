@@ -6,7 +6,6 @@ import net.minecraft.block.Block;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EnumCreatureType;
 import net.minecraft.entity.ai.EntityAIAttackOnCollide;
-import net.minecraft.entity.ai.EntityAIBreakDoor;
 import net.minecraft.entity.ai.EntityAIHurtByTarget;
 import net.minecraft.entity.ai.EntityAILeapAtTarget;
 import net.minecraft.entity.ai.EntityAILookIdle;
@@ -62,11 +61,9 @@ public class EntityDiscoMole extends EntityCreepBase {
     @Override
     protected void initEntityAI() {
         clearAITasks();
-        getNavigator().setBreakDoors(true);
 
         tasks.addTask(0, new EntityAISwimming(this));
         tasks.addTask(1, new EntityAILeapAtTarget(this, 0.4F));
-        tasks.addTask(2, new EntityAIBreakDoor(this));
         tasks.addTask(3, new EntityAIAttackOnCollide(this, EntityPlayer.class, 1.0D, false));
         tasks.addTask(4, new EntityAIMoveTowardsRestriction(this, 1.0D));
         tasks.addTask(5, new EntityAIWander(this, 1.0D));

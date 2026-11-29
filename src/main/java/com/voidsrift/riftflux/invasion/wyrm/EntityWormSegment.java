@@ -206,6 +206,10 @@ implements IBossDisplayData, IEntityAdditionalSpawnData {
         return voidGodBossBarName;
     }
 
+    public static void invalidateBossBarName() {
+        voidGodBossBarName = null;
+    }
+
     public static boolean isVoidGodBossBarName(String name) {
         return getVoidGodBossBarName().equals(name);
     }

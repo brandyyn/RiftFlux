@@ -33,7 +33,9 @@ import java.util.LinkedList;
 import java.util.List;
 import java.util.Random;
 import net.minecraft.block.Block;
+import net.minecraft.block.BlockBush;
 import net.minecraft.block.BlockFlower;
+import net.minecraft.block.material.Material;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityList;
 import net.minecraft.entity.EntityLivingBase;
@@ -63,7 +65,7 @@ import net.minecraftforge.event.entity.living.LivingDeathEvent;
 public class GraveStoneHelper {
    private static final int MIN_GRAVE_Y = 1;
    private static final int MAX_GRAVE_Y = 255;
-   private static final int GRAVE_SEARCH_RADIUS = 16;
+   private static final int[] GRAVE_SEARCH_OFFSETS = createGraveSearchOffsets();
    public static ArrayList<Item> swordsList = new ArrayList<>(Arrays.asList(Items.wooden_sword, Items.stone_sword, Items.iron_sword, Items.golden_sword, Items.diamond_sword));
    public static final Item[] GENERATED_SWORD_GRAVES = new Item[]{Items.wooden_sword, Items.stone_sword};
    public static final EnumGraves[] GENERATED_WOODEN_GRAVES = new EnumGraves[]{EnumGraves.WOODEN_VERTICAL_PLATE, EnumGraves.WOODEN_CROSS, EnumGraves.WOODEN_HORISONTAL_PLATE};
@@ -238,111 +240,119 @@ public class GraveStoneHelper {
       }
    }
 
+   private static int[] createGraveSearchOffsets() {
+      int maxRadius = GraveStoneConfig.MAX_DEATH_GRAVE_SEARCH_RADIUS;
+      int width = maxRadius * 2 + 1;
+      int[] offsets = new int[width * width * 2];
+      int next = 0;
+      // Nearest square ring first, including the death column at radius zero.
+      for (int radius = 0; radius <= maxRadius; ++radius) {
+         for (int dx = -radius; dx <= radius; ++dx) {
+            for (int dz = -radius; dz <= radius; ++dz) {
+               if (Math.max(Math.abs(dx), Math.abs(dz)) != radius) continue;
+               offsets[next++] = dx;
+               offsets[next++] = dz;
+            }
+         }
+      }
+      return offsets;
+   }
+
    public static int[] findPlaceForGrave(World world, int x, int y, int z) {
       int startY = MathHelper.clamp_int(y, MIN_GRAVE_Y, MAX_GRAVE_Y);
-
-      for(int radius = 0; radius <= GRAVE_SEARCH_RADIUS; ++radius) {
-         for(int dx = -radius; dx <= radius; ++dx) {
-            for(int dz = -radius; dz <= radius; ++dz) {
-               if (Math.max(Math.abs(dx), Math.abs(dz)) != radius) {
-                  continue;
-               }
-               int graveY = findNaturalGraveY(world, x + dx, startY, z + dz);
-               if (graveY >= MIN_GRAVE_Y) {
-                  return new int[]{x + dx, graveY, z + dz};
-               }
-            }
+      int width = GraveStoneConfig.deathGraveSearchRadius * 2 + 1;
+      int offsetCount = width * width * 2;
+      int minY = Math.max(MIN_GRAVE_Y, startY - GraveStoneConfig.deathGraveSearchDepth);
+      int maxY = Math.min(MAX_GRAVE_Y, startY + GraveStoneConfig.deathGraveSearchDepth);
+      for (int graveY = startY; graveY >= minY; --graveY) {
+         int[] spot = findGraveOnLayer(world, x, graveY, z, offsetCount, GravePlacement.SUPPORTED);
+         if (spot != null) return spot;
+      }
+      for (int graveY = startY + 1; graveY <= maxY; ++graveY) {
+         int[] spot = findGraveOnLayer(world, x, graveY, z, offsetCount, GravePlacement.SUPPORTED);
+         if (spot != null) return spot;
+      }
+      for (int distance = GraveStoneConfig.deathGraveSearchDepth + 1;
+            distance <= Math.max(startY - MIN_GRAVE_Y, MAX_GRAVE_Y - startY); ++distance) {
+         if (startY - distance >= MIN_GRAVE_Y) {
+            int[] spot = findGraveOnLayer(world, x, startY - distance, z, 2, GravePlacement.SUPPORTED);
+            if (spot != null) return spot;
+         }
+         if (startY + distance <= MAX_GRAVE_Y) {
+            int[] spot = findGraveOnLayer(world, x, startY + distance, z, 2, GravePlacement.SUPPORTED);
+            if (spot != null) return spot;
          }
       }
 
-      int[] emergency = createEmergencyGravePlatform(world, x, startY, z);
-      if (emergency != null) {
-         GSLogger.logInfoGrave("Created emergency grave support at " + emergency[0] + "x" + (emergency[1] - 1) + "x" + emergency[2]);
-         return emergency;
-      }
-
-      return findReplaceableFallback(world, x, startY, z);
-   }
-
-   private static int findNaturalGraveY(World world, int x, int startY, int z) {
-      for(int offset = 0; offset <= MAX_GRAVE_Y - MIN_GRAVE_Y; ++offset) {
-         int below = startY - offset;
-         if (canGenerateGraveAtCoordinates(world, x, below, z)) {
-            return below;
+      for (GravePlacement placement : EMERGENCY_PLACEMENTS) {
+         for (int graveY = startY; graveY >= MIN_GRAVE_Y; --graveY) {
+            int[] spot = findGraveOnLayer(world, x, graveY, z, offsetCount, placement);
+            if (spot != null) return spot;
          }
-         int above = startY + offset;
-         if (offset > 0 && canGenerateGraveAtCoordinates(world, x, above, z)) {
-            return above;
-         }
-      }
-      return -1;
-   }
-
-   private static int[] createEmergencyGravePlatform(World world, int x, int startY, int z) {
-      for(int radius = 0; radius <= GRAVE_SEARCH_RADIUS; ++radius) {
-         for(int dx = -radius; dx <= radius; ++dx) {
-            for(int dz = -radius; dz <= radius; ++dz) {
-               if (Math.max(Math.abs(dx), Math.abs(dz)) != radius) {
-                  continue;
-               }
-               for(int offset = 0; offset <= MAX_GRAVE_Y - MIN_GRAVE_Y; ++offset) {
-                  int graveY = startY - offset;
-                  if (canCreateEmergencyPlatformAt(world, x + dx, graveY, z + dz)) {
-                     if (world.setBlock(x + dx, graveY - 1, z + dz, Blocks.cobblestone, 0, 2)) {
-                        return new int[]{x + dx, graveY, z + dz};
-                     }
-                  }
-                  graveY = startY + offset;
-                  if (offset > 0 && canCreateEmergencyPlatformAt(world, x + dx, graveY, z + dz)) {
-                     if (world.setBlock(x + dx, graveY - 1, z + dz, Blocks.cobblestone, 0, 2)) {
-                        return new int[]{x + dx, graveY, z + dz};
-                     }
-                  }
-               }
-            }
+         for (int graveY = startY + 1; graveY <= MAX_GRAVE_Y; ++graveY) {
+            int[] spot = findGraveOnLayer(world, x, graveY, z, offsetCount, placement);
+            if (spot != null) return spot;
          }
       }
       return null;
    }
 
-   private static boolean canCreateEmergencyPlatformAt(World world, int x, int y, int z) {
-      return isValidGraveY(y) && isReplaceable(world, x, y, z) && isReplaceable(world, x, y - 1, z);
-   }
+   private static int[] findGraveOnLayer(World world, int x, int y, int z, int offsetCount, GravePlacement placement) {
+      for (int i = 0; i < offsetCount; i += 2) {
+         int graveX = x + GRAVE_SEARCH_OFFSETS[i];
+         int graveZ = z + GRAVE_SEARCH_OFFSETS[i + 1];
+         Block support = world.getBlock(graveX, y - 1, graveZ);
+         boolean solidSupport = support.getMaterial().isSolid();
+         if (placement == GravePlacement.SUPPORTED) {
+            if (!solidSupport && !hasRootedFoliageBelow(world, graveX, y, graveZ, support)) continue;
+         } else if (placement == GravePlacement.PLATFORM ? solidSupport : !solidSupport) continue;
 
-   private static int[] findReplaceableFallback(World world, int x, int startY, int z) {
-      for(int offset = 0; offset <= MAX_GRAVE_Y - MIN_GRAVE_Y; ++offset) {
-         int graveY = startY - offset;
-         if (canReplaceBlockForGrave(world, x, graveY, z)) {
-            return new int[]{x, graveY, z};
+         Block target = world.getBlock(graveX, y, graveZ);
+         if (placement == GravePlacement.EMERGENCY_REPLACEMENT) {
+            if (target == Blocks.bedrock || target == GSBlock.graveStone
+                  || target.hasTileEntity(world.getBlockMetadata(graveX, y, graveZ))
+                  || (!GraveStoneConfig.deathGravesReplaceFoliage && isGraveFoliage(target))
+                  || target.getBlockHardness(world, graveX, y, graveZ) < 0.0F) continue;
+         } else {
+            if (!isReplaceableForDeathGrave(world, graveX, y, graveZ, target)) continue;
+            if (placement == GravePlacement.PLATFORM) {
+               if (!isReplaceableForDeathGrave(world, graveX, y - 1, graveZ, support)
+                     || !world.setBlock(graveX, y - 1, graveZ, Blocks.cobblestone, 0, 2)) continue;
+               GSLogger.logInfoGrave("Created emergency grave support at " + graveX + "x" + (y - 1) + "x" + graveZ);
+            }
          }
-         graveY = startY + offset;
-         if (offset > 0 && canReplaceBlockForGrave(world, x, graveY, z)) {
-            return new int[]{x, graveY, z};
-         }
+         return new int[]{graveX, y, graveZ};
       }
       return null;
    }
 
-   private static boolean canReplaceBlockForGrave(World world, int x, int y, int z) {
-      if (!isValidGraveY(y) || !world.getBlock(x, y - 1, z).getMaterial().isSolid()) {
-         return false;
+   private static boolean isGraveFoliage(Block block) {
+      return block instanceof BlockBush || block instanceof IPlantable
+            || block.getMaterial() == Material.plants || block.getMaterial() == Material.vine;
+   }
+
+   static boolean hasRootedFoliageBelow(World world, int x, int y, int z, Block support) {
+      return y >= 2 && !support.getMaterial().isSolid() && isGraveFoliage(support)
+            && world.getBlock(x, y - 2, z).getMaterial().isSolid();
+   }
+
+   private static boolean isReplaceableForDeathGrave(World world, int x, int y, int z, Block block) {
+      if (block.isAir(world, x, y, z)) return true;
+      if (block.hasTileEntity(world.getBlockMetadata(x, y, z))) return false;
+      if (isGraveFoliage(block)) {
+         return GraveStoneConfig.deathGravesReplaceFoliage && !block.getMaterial().isSolid()
+               && block.isReplaceable(world, x, y, z);
       }
-      Block target = world.getBlock(x, y, z);
-      return target != Blocks.bedrock && target.getBlockHardness(world, x, y, z) >= 0.0F;
+      return block.getMaterial().isLiquid() || block.getMaterial().isReplaceable();
    }
 
-   private static boolean isReplaceable(World world, int x, int y, int z) {
-      Block block = world.getBlock(x, y, z);
-      return world.isAirBlock(x, y, z) || block.getMaterial().isLiquid() || block.getMaterial().isReplaceable();
+   private enum GravePlacement {
+      SUPPORTED, PLATFORM, EMERGENCY_REPLACEMENT
    }
 
-   private static boolean isValidGraveY(int y) {
-      return y >= MIN_GRAVE_Y && y <= MAX_GRAVE_Y;
-   }
-
-   private static boolean canGenerateGraveAtCoordinates(World world, int x, int y, int z) {
-      return isValidGraveY(y) && world.getBlock(x, y - 1, z).getMaterial().isSolid() && isReplaceable(world, x, y, z);
-   }
+   private static final GravePlacement[] EMERGENCY_PLACEMENTS = {
+         GravePlacement.PLATFORM, GravePlacement.EMERGENCY_REPLACEMENT
+   };
 
    public static void createPlayerGrave(EntityPlayer player, LivingDeathEvent event, long spawnTime) {
       if (!GraveStoneConfig.enablePlayerDeathGraves) {
@@ -494,6 +504,16 @@ public class GraveStoneHelper {
       return graveTypes.size() > 0 ? (byte)graveTypes.get(rand.nextInt(graveTypes.size())).ordinal() : 0;
    }
 
+   /** Allocation-free counterpart for the fixed death-grave variant arrays. */
+   public static byte getRandomGraveForDeath(EnumGraves[] variants, DamageSource damageSource,
+         String damageType, Random random) {
+      if (isFireDamage(damageSource, damageType) || isLavaDamage(damageSource, damageType)
+            || isBlastDamage(damageType) || isFireballDamage(damageType)) {
+         return variants.length > 0 ? (byte)variants[random.nextInt(variants.length)].ordinal() : 0;
+      }
+      return 0;
+   }
+
    public static boolean canFlowerBePlaced(World world, int x, int y, int z, ItemStack item, TileEntityGSGraveStone te) {
       Block flower = item == null ? Blocks.air : Block.getBlockFromItem(item.getItem());
       return isSupportedGraveFlower(item)
@@ -570,34 +590,33 @@ public class GraveStoneHelper {
 
    public static ArrayList<EnumGraves> getPlayerGraveTypes(World world, int x, int z) {
       BiomeGenBase biome = world.getBiomeGenForCoords(x, z);
-      ArrayList<Type> biomeTypesList = new ArrayList<>(Arrays.asList(BiomeDictionary.getTypesForBiome(biome)));
       ArrayList<EnumGraves> graveTypes = new ArrayList<>();
-      if (biomeTypesList.contains(Type.SANDY) || biomeTypesList.contains(Type.BEACH)) {
-         graveTypes.addAll(Arrays.asList(GENERATED_SANDSTONE_GRAVES));
+      if (BiomeDictionary.isBiomeOfType(biome, Type.SANDY) || BiomeDictionary.isBiomeOfType(biome, Type.BEACH)) {
+         java.util.Collections.addAll(graveTypes, GENERATED_SANDSTONE_GRAVES);
       }
 
-      if (biomeTypesList.contains(Type.JUNGLE) || biomeTypesList.contains(Type.SWAMP)) {
-         graveTypes.addAll(Arrays.asList(GENERATED_MOSSY_GRAVES));
+      if (BiomeDictionary.isBiomeOfType(biome, Type.JUNGLE) || BiomeDictionary.isBiomeOfType(biome, Type.SWAMP)) {
+         java.util.Collections.addAll(graveTypes, GENERATED_MOSSY_GRAVES);
       }
 
-      if (biomeTypesList.contains(Type.MOUNTAIN) || biomeTypesList.contains(Type.HILLS) || biomeTypesList.contains(Type.PLAINS) || biomeTypesList.contains(Type.MUSHROOM)) {
-         graveTypes.addAll(Arrays.asList(GENERATED_STONE_GRAVES));
+      if (BiomeDictionary.isBiomeOfType(biome, Type.MOUNTAIN) || BiomeDictionary.isBiomeOfType(biome, Type.HILLS) || BiomeDictionary.isBiomeOfType(biome, Type.PLAINS) || BiomeDictionary.isBiomeOfType(biome, Type.MUSHROOM)) {
+         java.util.Collections.addAll(graveTypes, GENERATED_STONE_GRAVES);
       }
 
-      if (biomeTypesList.contains(Type.FOREST)) {
-         graveTypes.addAll(Arrays.asList(GENERATED_WOODEN_GRAVES));
+      if (BiomeDictionary.isBiomeOfType(biome, Type.FOREST)) {
+         java.util.Collections.addAll(graveTypes, GENERATED_WOODEN_GRAVES);
       }
 
-      if (biomeTypesList.contains(Type.SNOWY)) {
-         graveTypes.addAll(Arrays.asList(GENERATED_ICE_GRAVES));
+      if (BiomeDictionary.isBiomeOfType(biome, Type.SNOWY)) {
+         java.util.Collections.addAll(graveTypes, GENERATED_ICE_GRAVES);
       }
 
-      if (biomeTypesList.contains(Type.NETHER)) {
-         graveTypes.addAll(Arrays.asList(GENERATED_QUARTZ_GRAVES));
+      if (BiomeDictionary.isBiomeOfType(biome, Type.NETHER)) {
+         java.util.Collections.addAll(graveTypes, GENERATED_QUARTZ_GRAVES);
       }
 
       if (graveTypes.isEmpty()) {
-         graveTypes.addAll(Arrays.asList(GENERATED_STONE_GRAVES));
+         java.util.Collections.addAll(graveTypes, GENERATED_STONE_GRAVES);
       }
 
       return graveTypes;
@@ -605,34 +624,33 @@ public class GraveStoneHelper {
 
    public static ArrayList<EnumGraves> getDogGraveTypes(World world, int x, int z) {
       BiomeGenBase biome = world.getBiomeGenForCoords(x, z);
-      ArrayList<Type> biomeTypesList = new ArrayList<>(Arrays.asList(BiomeDictionary.getTypesForBiome(biome)));
       ArrayList<EnumGraves> graveTypes = new ArrayList<>();
-      if (biomeTypesList.contains(Type.SANDY) || biomeTypesList.contains(Type.BEACH)) {
-         graveTypes.addAll(Arrays.asList(DOG_SANDSTONE_GRAVES));
+      if (BiomeDictionary.isBiomeOfType(biome, Type.SANDY) || BiomeDictionary.isBiomeOfType(biome, Type.BEACH)) {
+         java.util.Collections.addAll(graveTypes, DOG_SANDSTONE_GRAVES);
       }
 
-      if (biomeTypesList.contains(Type.JUNGLE) || biomeTypesList.contains(Type.SWAMP)) {
-         graveTypes.addAll(Arrays.asList(DOG_MOSSY_GRAVES));
+      if (BiomeDictionary.isBiomeOfType(biome, Type.JUNGLE) || BiomeDictionary.isBiomeOfType(biome, Type.SWAMP)) {
+         java.util.Collections.addAll(graveTypes, DOG_MOSSY_GRAVES);
       }
 
-      if (biomeTypesList.contains(Type.MOUNTAIN) || biomeTypesList.contains(Type.HILLS) || biomeTypesList.contains(Type.PLAINS) || biomeTypesList.contains(Type.MUSHROOM)) {
-         graveTypes.addAll(Arrays.asList(DOG_STONE_GRAVES));
+      if (BiomeDictionary.isBiomeOfType(biome, Type.MOUNTAIN) || BiomeDictionary.isBiomeOfType(biome, Type.HILLS) || BiomeDictionary.isBiomeOfType(biome, Type.PLAINS) || BiomeDictionary.isBiomeOfType(biome, Type.MUSHROOM)) {
+         java.util.Collections.addAll(graveTypes, DOG_STONE_GRAVES);
       }
 
-      if (biomeTypesList.contains(Type.FOREST)) {
-         graveTypes.addAll(Arrays.asList(DOG_WOODEN_GRAVES));
+      if (BiomeDictionary.isBiomeOfType(biome, Type.FOREST)) {
+         java.util.Collections.addAll(graveTypes, DOG_WOODEN_GRAVES);
       }
 
-      if (biomeTypesList.contains(Type.SNOWY)) {
-         graveTypes.addAll(Arrays.asList(DOG_ICE_GRAVES));
+      if (BiomeDictionary.isBiomeOfType(biome, Type.SNOWY)) {
+         java.util.Collections.addAll(graveTypes, DOG_ICE_GRAVES);
       }
 
-      if (biomeTypesList.contains(Type.NETHER)) {
-         graveTypes.addAll(Arrays.asList(DOG_QUARTZ_GRAVES));
+      if (BiomeDictionary.isBiomeOfType(biome, Type.NETHER)) {
+         java.util.Collections.addAll(graveTypes, DOG_QUARTZ_GRAVES);
       }
 
       if (graveTypes.isEmpty()) {
-         graveTypes.addAll(Arrays.asList(DOG_STONE_GRAVES));
+         java.util.Collections.addAll(graveTypes, DOG_STONE_GRAVES);
       }
 
       return graveTypes;
@@ -640,34 +658,33 @@ public class GraveStoneHelper {
 
    public static ArrayList<EnumGraves> getCatGraveTypes(World world, int x, int z) {
       BiomeGenBase biome = world.getBiomeGenForCoords(x, z);
-      ArrayList<Type> biomeTypesList = new ArrayList<>(Arrays.asList(BiomeDictionary.getTypesForBiome(biome)));
       ArrayList<EnumGraves> graveTypes = new ArrayList<>();
-      if (biomeTypesList.contains(Type.SANDY) || biomeTypesList.contains(Type.BEACH)) {
-         graveTypes.addAll(Arrays.asList(CAT_SANDSTONE_GRAVES));
+      if (BiomeDictionary.isBiomeOfType(biome, Type.SANDY) || BiomeDictionary.isBiomeOfType(biome, Type.BEACH)) {
+         java.util.Collections.addAll(graveTypes, CAT_SANDSTONE_GRAVES);
       }
 
-      if (biomeTypesList.contains(Type.JUNGLE) || biomeTypesList.contains(Type.SWAMP)) {
-         graveTypes.addAll(Arrays.asList(CAT_MOSSY_GRAVES));
+      if (BiomeDictionary.isBiomeOfType(biome, Type.JUNGLE) || BiomeDictionary.isBiomeOfType(biome, Type.SWAMP)) {
+         java.util.Collections.addAll(graveTypes, CAT_MOSSY_GRAVES);
       }
 
-      if (biomeTypesList.contains(Type.MOUNTAIN) || biomeTypesList.contains(Type.HILLS) || biomeTypesList.contains(Type.PLAINS) || biomeTypesList.contains(Type.MUSHROOM)) {
-         graveTypes.addAll(Arrays.asList(CAT_STONE_GRAVES));
+      if (BiomeDictionary.isBiomeOfType(biome, Type.MOUNTAIN) || BiomeDictionary.isBiomeOfType(biome, Type.HILLS) || BiomeDictionary.isBiomeOfType(biome, Type.PLAINS) || BiomeDictionary.isBiomeOfType(biome, Type.MUSHROOM)) {
+         java.util.Collections.addAll(graveTypes, CAT_STONE_GRAVES);
       }
 
-      if (biomeTypesList.contains(Type.FOREST)) {
-         graveTypes.addAll(Arrays.asList(CAT_WOODEN_GRAVES));
+      if (BiomeDictionary.isBiomeOfType(biome, Type.FOREST)) {
+         java.util.Collections.addAll(graveTypes, CAT_WOODEN_GRAVES);
       }
 
-      if (biomeTypesList.contains(Type.SNOWY)) {
-         graveTypes.addAll(Arrays.asList(CAT_ICE_GRAVES));
+      if (BiomeDictionary.isBiomeOfType(biome, Type.SNOWY)) {
+         java.util.Collections.addAll(graveTypes, CAT_ICE_GRAVES);
       }
 
-      if (biomeTypesList.contains(Type.NETHER)) {
-         graveTypes.addAll(Arrays.asList(CAT_QUARTZ_GRAVES));
+      if (BiomeDictionary.isBiomeOfType(biome, Type.NETHER)) {
+         java.util.Collections.addAll(graveTypes, CAT_QUARTZ_GRAVES);
       }
 
       if (graveTypes.isEmpty()) {
-         graveTypes.addAll(Arrays.asList(CAT_STONE_GRAVES));
+         java.util.Collections.addAll(graveTypes, CAT_STONE_GRAVES);
       }
 
       return graveTypes;
@@ -675,34 +692,33 @@ public class GraveStoneHelper {
 
    public static ArrayList<EnumGraves> getHorseGraveTypes(World world, int x, int z) {
       BiomeGenBase biome = world.getBiomeGenForCoords(x, z);
-      ArrayList<Type> biomeTypesList = new ArrayList<>(Arrays.asList(BiomeDictionary.getTypesForBiome(biome)));
       ArrayList<EnumGraves> graveTypes = new ArrayList<>();
-      if (biomeTypesList.contains(Type.SANDY) || biomeTypesList.contains(Type.BEACH)) {
-         graveTypes.addAll(Arrays.asList(HORSE_SANDSTONE_GRAVES));
+      if (BiomeDictionary.isBiomeOfType(biome, Type.SANDY) || BiomeDictionary.isBiomeOfType(biome, Type.BEACH)) {
+         java.util.Collections.addAll(graveTypes, HORSE_SANDSTONE_GRAVES);
       }
 
-      if (biomeTypesList.contains(Type.JUNGLE) || biomeTypesList.contains(Type.SWAMP)) {
-         graveTypes.addAll(Arrays.asList(HORSE_MOSSY_GRAVES));
+      if (BiomeDictionary.isBiomeOfType(biome, Type.JUNGLE) || BiomeDictionary.isBiomeOfType(biome, Type.SWAMP)) {
+         java.util.Collections.addAll(graveTypes, HORSE_MOSSY_GRAVES);
       }
 
-      if (biomeTypesList.contains(Type.MOUNTAIN) || biomeTypesList.contains(Type.HILLS) || biomeTypesList.contains(Type.PLAINS) || biomeTypesList.contains(Type.MUSHROOM)) {
-         graveTypes.addAll(Arrays.asList(HORSE_STONE_GRAVES));
+      if (BiomeDictionary.isBiomeOfType(biome, Type.MOUNTAIN) || BiomeDictionary.isBiomeOfType(biome, Type.HILLS) || BiomeDictionary.isBiomeOfType(biome, Type.PLAINS) || BiomeDictionary.isBiomeOfType(biome, Type.MUSHROOM)) {
+         java.util.Collections.addAll(graveTypes, HORSE_STONE_GRAVES);
       }
 
-      if (biomeTypesList.contains(Type.FOREST)) {
-         graveTypes.addAll(Arrays.asList(HORSE_WOODEN_GRAVES));
+      if (BiomeDictionary.isBiomeOfType(biome, Type.FOREST)) {
+         java.util.Collections.addAll(graveTypes, HORSE_WOODEN_GRAVES);
       }
 
-      if (biomeTypesList.contains(Type.SNOWY)) {
-         graveTypes.addAll(Arrays.asList(HORSE_ICE_GRAVES));
+      if (BiomeDictionary.isBiomeOfType(biome, Type.SNOWY)) {
+         java.util.Collections.addAll(graveTypes, HORSE_ICE_GRAVES);
       }
 
-      if (biomeTypesList.contains(Type.NETHER)) {
-         graveTypes.addAll(Arrays.asList(HORSE_QUARTZ_GRAVES));
+      if (BiomeDictionary.isBiomeOfType(biome, Type.NETHER)) {
+         java.util.Collections.addAll(graveTypes, HORSE_QUARTZ_GRAVES);
       }
 
       if (graveTypes.isEmpty()) {
-         graveTypes.addAll(Arrays.asList(HORSE_STONE_GRAVES));
+         java.util.Collections.addAll(graveTypes, HORSE_STONE_GRAVES);
       }
 
       return graveTypes;
@@ -711,7 +727,7 @@ public class GraveStoneHelper {
    public static ArrayList<EnumGraves> getPlayerGraveForDeath(DamageSource damageSource, String damageType) {
       ArrayList<EnumGraves> graveTypes = new ArrayList<>();
       if (isFireDamage(damageSource, damageType) || isLavaDamage(damageSource, damageType) || isBlastDamage(damageType) || isFireballDamage(damageType)) {
-         graveTypes.addAll(Arrays.asList(GENERATED_OBSIDIAN_GRAVES));
+         java.util.Collections.addAll(graveTypes, GENERATED_OBSIDIAN_GRAVES);
       }
 
       return graveTypes;
@@ -720,7 +736,7 @@ public class GraveStoneHelper {
    public static ArrayList<EnumGraves> getDogGraveForDeath(DamageSource damageSource, String damageType) {
       ArrayList<EnumGraves> graveTypes = new ArrayList<>();
       if (isFireDamage(damageSource, damageType) || isLavaDamage(damageSource, damageType) || isBlastDamage(damageType) || isFireballDamage(damageType)) {
-         graveTypes.addAll(Arrays.asList(DOG_OBSIDIAN_GRAVES));
+         java.util.Collections.addAll(graveTypes, DOG_OBSIDIAN_GRAVES);
       }
 
       return graveTypes;
@@ -729,7 +745,7 @@ public class GraveStoneHelper {
    public static ArrayList<EnumGraves> getCatGraveForDeath(DamageSource damageSource, String damageType) {
       ArrayList<EnumGraves> graveTypes = new ArrayList<>();
       if (isFireDamage(damageSource, damageType) || isLavaDamage(damageSource, damageType) || isBlastDamage(damageType) || isFireballDamage(damageType)) {
-         graveTypes.addAll(Arrays.asList(CAT_OBSIDIAN_GRAVES));
+         java.util.Collections.addAll(graveTypes, CAT_OBSIDIAN_GRAVES);
       }
 
       return graveTypes;
@@ -738,7 +754,7 @@ public class GraveStoneHelper {
    public static ArrayList<EnumGraves> getHorseGraveForDeath(DamageSource damageSource, String damageType) {
       ArrayList<EnumGraves> graveTypes = new ArrayList<>();
       if (isFireDamage(damageSource, damageType) || isLavaDamage(damageSource, damageType) || isBlastDamage(damageType) || isFireballDamage(damageType)) {
-         graveTypes.addAll(Arrays.asList(HORSE_OBSIDIAN_GRAVES));
+         java.util.Collections.addAll(graveTypes, HORSE_OBSIDIAN_GRAVES);
       }
 
       return graveTypes;
@@ -749,17 +765,17 @@ public class GraveStoneHelper {
       if (entity instanceof EntityPlayer) {
          int level = ((EntityPlayer)entity).experienceLevel;
          if (level >= 65) {
-            graveTypes.addAll(Arrays.asList(GENERATED_EMERALD_GRAVES));
+            java.util.Collections.addAll(graveTypes, GENERATED_EMERALD_GRAVES);
          } else if (level >= 55) {
-            graveTypes.addAll(Arrays.asList(GENERATED_DIAMOND_GRAVES));
+            java.util.Collections.addAll(graveTypes, GENERATED_DIAMOND_GRAVES);
          } else if (level >= 45) {
-            graveTypes.addAll(Arrays.asList(GENERATED_REDSTONE_GRAVES));
+            java.util.Collections.addAll(graveTypes, GENERATED_REDSTONE_GRAVES);
          } else if (level >= 35) {
-            graveTypes.addAll(Arrays.asList(GENERATED_GOLDEN_GRAVES));
+            java.util.Collections.addAll(graveTypes, GENERATED_GOLDEN_GRAVES);
          } else if (level >= 25) {
-            graveTypes.addAll(Arrays.asList(GENERATED_LAPIS_GRAVES));
+            java.util.Collections.addAll(graveTypes, GENERATED_LAPIS_GRAVES);
          } else if (level >= 15) {
-            graveTypes.addAll(Arrays.asList(GENERATED_IRON_GRAVES));
+            java.util.Collections.addAll(graveTypes, GENERATED_IRON_GRAVES);
          }
       }
 

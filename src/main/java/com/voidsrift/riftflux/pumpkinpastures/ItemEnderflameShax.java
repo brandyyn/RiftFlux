@@ -15,7 +15,8 @@ import java.util.HashSet;
 import java.util.Set;
 
 public class ItemEnderflameShax extends ItemAxe {
-    private static final Set<Block> SHAX_EFFECTIVE_BLOCKS = new HashSet<Block>(Arrays.asList(
+    // Identity set: checked for every block break-speed query while mining with the Shax.
+    private static final Set<Block> SHAX_EFFECTIVE_BLOCKS = new it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet<Block>(Arrays.asList(
             Blocks.clay,
             Blocks.dirt,
             Blocks.farmland,

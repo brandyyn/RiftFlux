@@ -16,12 +16,14 @@ public abstract class MixinEntityRendererClayCam_MatrixStackGuard {
     @Unique
     private int riftflux$modelViewDepth;
 
-    @Inject(method = "func_78480_b(F)V", at = @At("HEAD"), require = 1, remap = false)
+    @Inject(method = {"updateCameraAndRender(F)V", "func_78480_b(F)V"},
+            at = @At("HEAD"), require = 1, remap = false)
     private void riftflux$captureModelViewDepth(float partialTicks, CallbackInfo ci) {
         this.riftflux$modelViewDepth = GL11.glGetInteger(GL11.GL_MODELVIEW_STACK_DEPTH);
     }
 
-    @Inject(method = "func_78480_b(F)V", at = @At("RETURN"), require = 1, remap = false)
+    @Inject(method = {"updateCameraAndRender(F)V", "func_78480_b(F)V"},
+            at = @At("RETURN"), require = 1, remap = false)
     private void riftflux$restoreModelViewDepth(float partialTicks, CallbackInfo ci) {
         int previousMatrixMode = GL11.glGetInteger(GL11.GL_MATRIX_MODE);
         GL11.glMatrixMode(GL11.GL_MODELVIEW);

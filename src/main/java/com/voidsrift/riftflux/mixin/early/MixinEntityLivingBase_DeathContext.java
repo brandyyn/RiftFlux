@@ -1,11 +1,13 @@
 package com.voidsrift.riftflux.mixin.early;
 
 import com.voidsrift.riftflux.ModConfig;
+import com.voidsrift.riftflux.drops.ConditionalDrops;
 import com.voidsrift.riftflux.tweaks.SurvivalTweaks;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.util.DamageSource;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -14,13 +16,14 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 /**
  * Marks server-side deaths. Experience orbs spawned while dying are tagged as mob or player experience;
  * both onDeath and onDeathUpdate are covered because Hodgepodge's dropXpImmediatelyOnDeath moves the orb
- * drop into onDeath. A dying non-player mob is also exposed so restricted drops can catch items it spawns
- * straight into the world.
+ * drop into onDeath. A dying non-player mob is also exposed so conditional drop filters can catch items it
+ * spawns straight into the world.
  */
 @Mixin(EntityLivingBase.class)
 public abstract class MixinEntityLivingBase_DeathContext {
-    @Unique
-    private EntityLivingBase riftflux$previousDyingMob;
+    @Shadow
+    protected int recentlyHit;
+
     @Unique
     private boolean riftflux$markedDying;
     @Unique
@@ -33,11 +36,12 @@ public abstract class MixinEntityLivingBase_DeathContext {
             return;
         }
         boolean player = self instanceof EntityPlayer;
-        this.riftflux$previousXpSource = SurvivalTweaks.beginExperienceSource(
-                player ? SurvivalTweaks.XP_PLAYERS : SurvivalTweaks.XP_MOBS);
-        if (!player && SurvivalTweaks.isRestrictedDropsActive()) {
-            this.riftflux$previousDyingMob = SurvivalTweaks.beginMobDeath(self);
-            this.riftflux$markedDying = true;
+        if (ModConfig.experienceScalingEnabled) {
+            this.riftflux$previousXpSource = SurvivalTweaks.beginExperienceSource(
+                    player ? SurvivalTweaks.XP_PLAYERS : SurvivalTweaks.XP_MOBS);
+        }
+        if (!player) {
+            this.riftflux$markedDying = ConditionalDrops.beginMobDeath(self, source, this.recentlyHit > 0);
         }
     }
 
@@ -46,11 +50,12 @@ public abstract class MixinEntityLivingBase_DeathContext {
         if (((EntityLivingBase) (Object) this).worldObj.isRemote) {
             return;
         }
-        SurvivalTweaks.endExperienceSource(this.riftflux$previousXpSource);
+        if (ModConfig.experienceScalingEnabled) {
+            SurvivalTweaks.endExperienceSource(this.riftflux$previousXpSource);
+        }
         if (this.riftflux$markedDying) {
             this.riftflux$markedDying = false;
-            SurvivalTweaks.endMobDeath(this.riftflux$previousDyingMob);
-            this.riftflux$previousDyingMob = null;
+            ConditionalDrops.endMobDeath();
         }
     }
 

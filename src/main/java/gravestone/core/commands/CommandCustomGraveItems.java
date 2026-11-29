@@ -16,7 +16,7 @@ public class CommandCustomGraveItems extends CommandBase {
    }
 
    public String getCommandUsage(ICommandSender icommandsender) {
-      return "/" + this.getCommandName() + " <grave x coordinate> <grave y coordinate> <grave z coordinate>  <chest x coordinate> <chest y coordinate> <chest z coordinate>";
+      return "commands.gravestone.customgraveitems.usage";
    }
 
    public void processCommand(ICommandSender icommandsender, String[] commandStr) {
@@ -44,16 +44,16 @@ public class CommandCustomGraveItems extends CommandBase {
 
                   ((TileEntityGSGraveStone)graveTE).setAdditionalItems(items.toArray(new ItemStack[items.size()]));
                } else {
-                  icommandsender.addChatMessage(new ChatComponentText("This coordinates occupied by wrong blocks"));
+                  icommandsender.addChatMessage(new net.minecraft.util.ChatComponentTranslation("text.riftflux.this_coordinates_occupied_by_wrong_blocks"));
                }
             } else {
-               icommandsender.addChatMessage(new ChatComponentText("There aren't any blocks at this coordinates"));
+               icommandsender.addChatMessage(new net.minecraft.util.ChatComponentTranslation("text.riftflux.there_aren_t_any_blocks_at_this_coordinates"));
             }
          } catch (NumberFormatException var14) {
-            icommandsender.addChatMessage(new ChatComponentText("Coordinates error"));
+            icommandsender.addChatMessage(new net.minecraft.util.ChatComponentTranslation("text.riftflux.coordinates_error"));
          }
       } else {
-         icommandsender.addChatMessage(new ChatComponentText("Wrong number of parameters"));
+         icommandsender.addChatMessage(new net.minecraft.util.ChatComponentTranslation("text.riftflux.wrong_number_of_parameters"));
       }
 
    }

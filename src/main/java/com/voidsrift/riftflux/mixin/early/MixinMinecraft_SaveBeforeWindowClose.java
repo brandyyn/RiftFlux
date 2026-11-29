@@ -39,7 +39,7 @@ public abstract class MixinMinecraft_SaveBeforeWindowClose {
         try {
             riftflux$LOGGER.info("Window close requested; waiting for integrated server to save before exiting.");
             if (minecraft.loadingScreen != null) {
-                minecraft.loadingScreen.resetProgresAndWorkingMessage("Saving world before exit...");
+                minecraft.loadingScreen.resetProgresAndWorkingMessage(net.minecraft.client.resources.I18n.format("gui.riftflux.saving_before_exit"));
             }
 
             server.initiateShutdown();

@@ -24,7 +24,14 @@ public final class RiftFluxEntityRegistry {
             int updateFrequency,
             boolean sendVelocityUpdates
     ) {
-        int id = claimId(entityClass, entityName);
+        int id = entityClass.getName().hashCode() & Integer.MAX_VALUE;
+        return registerModEntity(entityClass, entityName, owner, trackingRange, updateFrequency, sendVelocityUpdates,
+                id == 0 ? 1 : id);
+    }
+
+    public static synchronized int registerModEntity(Class<? extends Entity> entityClass, String entityName,
+            Object owner, int trackingRange, int updateFrequency, boolean sendVelocityUpdates, int id) {
+        claimId(entityClass, entityName, id);
         EntityRegistry.registerModEntity(
                 entityClass,
                 entityName,
@@ -37,12 +44,12 @@ public final class RiftFluxEntityRegistry {
         return id;
     }
 
-    private static int claimId(Class<? extends Entity> entityClass, String entityName) {
-        String key = entityClass == null ? "unknown" : entityClass.getName();
+    private static void claimId(Class<? extends Entity> entityClass, String entityName, int id) {
+        String key = entityClass.getName();
         if (CLAIMED_CLASSES.containsKey(key)) {
             throw new IllegalStateException(
                     "RiftFlux entity class '" + key + "' was registered more than once (existing id "
-                            + CLAIMED_CLASSES.get(key) + ")"
+                            + CLAIMED_CLASSES.getInt(key) + ")"
             );
         }
 
@@ -57,19 +64,15 @@ public final class RiftFluxEntityRegistry {
             );
         }
 
-        int id = key.hashCode() & Integer.MAX_VALUE;
-        if (id == 0) {
-            id = 1;
-        }
+        if (id <= 0) throw new IllegalArgumentException("RiftFlux entity ID must be positive for " + entityName);
         String existing = CLAIMED_IDS.get(id);
         if (existing != null && !existing.equals(key)) {
             throw new IllegalStateException(
-                    "Stable RiftFlux mod entity ID collision between '" + existing + "' and '" + key + "' (" + id + ")"
+                    "RiftFlux mod entity ID collision between '" + existing + "' and '" + key + "' (" + id + ")"
             );
         }
         CLAIMED_IDS.put(id, key);
         CLAIMED_NAMES.put(normalizedName, key);
         CLAIMED_CLASSES.put(key, id);
-        return id;
     }
 }

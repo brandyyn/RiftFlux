@@ -70,6 +70,8 @@ public class EntityBison extends EntityFamiliar {
     private long cachedRecallOwnerTick = Long.MIN_VALUE;
     private int cachedBackZoneTick = Integer.MIN_VALUE;
     private boolean cachedBackZonePlayer;
+    private final java.util.ArrayList<EntityPlayer> backZonePlayers = new java.util.ArrayList<EntityPlayer>();
+    private final AxisAlignedBB backZoneQuery = AxisAlignedBB.getBoundingBox(0, 0, 0, 0, 0, 0);
     private String[] cachedPassengerFilterEntries;
     private ConfigResolver.CompiledEntityFilter cachedPassengerFilter;
     private int lastMobPassengerScanTick = Integer.MIN_VALUE;
@@ -157,7 +159,7 @@ public class EntityBison extends EntityFamiliar {
             this.restoreYawAfterLoad = false;
         }
         ensureSeats();
-        boolean playerOnBack = this.riddenByEntity == null && isAnyPlayerOnBackZone();
+        boolean playerOnBack = this.riddenByEntity == null && scanPlayersOnBack(!this.worldObj.isRemote);
         if (playerOnBack) {
             // Keep client and server in sync while players stand on top.
             this.fallDistance = 0.0F;
@@ -166,9 +168,6 @@ public class EntityBison extends EntityFamiliar {
         boolean recallActive = false;
         if (!this.worldObj.isRemote) {
             tickSeatNoRemounts();
-            if (playerOnBack) {
-                stabilizePlayersOnBack();
-            }
             if (this.whistleDescentActive && this.riddenByEntity != null) {
                 cancelWhistleDescent();
             }
@@ -386,12 +385,12 @@ public class EntityBison extends EntityFamiliar {
                         vx, vy, vz);
             }
             this.setOwner(player);
-            player.addChatComponentMessage(new ChatComponentText("Appa likes it! Hop on his back!"));
+            player.addChatComponentMessage(new net.minecraft.util.ChatComponentTranslation("text.riftflux.appa_likes_it_hop_on_his_back"));
             return true;
         }
 
         if (ModConfig.appaRequireTameToRide && !hasOwner) {
-            player.addChatComponentMessage(new ChatComponentText("Appa likes apples!"));
+            player.addChatComponentMessage(new net.minecraft.util.ChatComponentTranslation("text.riftflux.appa_likes_apples"));
             return true;
         }
         if (ModConfig.appaRestrictRideToOwner && hasOwner) {
@@ -988,7 +987,18 @@ public class EntityBison extends EntityFamiliar {
         if (entity == null || entity.boundingBox == null) {
             return false;
         }
-        AxisAlignedBB backZone = AxisAlignedBB.getBoundingBox(
+        AxisAlignedBB box = entity.boundingBox;
+        return box.maxX > this.boundingBox.minX - 0.25D
+                && box.minX < this.boundingBox.maxX + 0.25D
+                && box.maxY > this.boundingBox.maxY - 1.25D
+                && box.minY < this.boundingBox.maxY + 1.6D
+                && box.maxZ > this.boundingBox.minZ - 0.25D
+                && box.minZ < this.boundingBox.maxZ + 0.25D;
+    }
+
+    private void collectPlayersOnBack() {
+        this.backZonePlayers.clear();
+        this.backZoneQuery.setBounds(
                 this.boundingBox.minX - 0.25D,
                 this.boundingBox.maxY - 1.25D,
                 this.boundingBox.minZ - 0.25D,
@@ -996,52 +1006,45 @@ public class EntityBison extends EntityFamiliar {
                 this.boundingBox.maxY + 1.6D,
                 this.boundingBox.maxZ + 0.25D
         );
-        return entity.boundingBox.intersectsWith(backZone);
+        // Match World's entity query bounds, but reuse the result list and never request an unloaded chunk.
+        int minX = MathHelper.floor_double((this.backZoneQuery.minX - World.MAX_ENTITY_RADIUS) / 16.0D);
+        int maxX = MathHelper.floor_double((this.backZoneQuery.maxX + World.MAX_ENTITY_RADIUS) / 16.0D);
+        int minZ = MathHelper.floor_double((this.backZoneQuery.minZ - World.MAX_ENTITY_RADIUS) / 16.0D);
+        int maxZ = MathHelper.floor_double((this.backZoneQuery.maxZ + World.MAX_ENTITY_RADIUS) / 16.0D);
+        for (int x = minX; x <= maxX; x++) {
+            for (int z = minZ; z <= maxZ; z++) {
+                if (this.worldObj.getChunkProvider().chunkExists(x, z)) {
+                    this.worldObj.getChunkFromChunkCoords(x, z).getEntitiesOfTypeWithinAAAB(
+                            EntityPlayer.class, this.backZoneQuery, this.backZonePlayers, null);
+                }
+            }
+        }
     }
 
     private boolean isAnyPlayerOnBackZone() {
         if (this.cachedBackZoneTick == this.ticksExisted) {
             return this.cachedBackZonePlayer;
         }
-        if (this.worldObj == null || this.worldObj.playerEntities == null) {
-            this.cachedBackZoneTick = this.ticksExisted;
-            this.cachedBackZonePlayer = false;
-            return false;
-        }
-        for (Object obj : this.worldObj.playerEntities) {
-            if (!(obj instanceof EntityPlayer)) {
-                continue;
-            }
-            EntityPlayer player = (EntityPlayer) obj;
-            if (player.isDead || player.ridingEntity != null) {
-                continue;
-            }
-            if (isEntityOnBackZone(player)) {
-                this.cachedBackZoneTick = this.ticksExisted;
-                this.cachedBackZonePlayer = true;
-                return true;
-            }
-        }
-        this.cachedBackZoneTick = this.ticksExisted;
-        this.cachedBackZonePlayer = false;
-        return false;
+        return scanPlayersOnBack(false);
     }
 
-    private void stabilizePlayersOnBack() {
-        if (this.worldObj == null || this.worldObj.playerEntities == null) {
-            return;
+    private boolean scanPlayersOnBack(boolean stabilize) {
+        this.cachedBackZoneTick = this.ticksExisted;
+        this.cachedBackZonePlayer = false;
+        if (this.worldObj == null) {
+            return false;
         }
+        // Players can move between ticks; use the world's loaded-chunk index instead of a per-Appa player scan.
+        collectPlayersOnBack();
         double targetFeetY = this.boundingBox.maxY + 0.02D;
-        for (Object obj : this.worldObj.playerEntities) {
-            if (!(obj instanceof EntityPlayer)) {
-                continue;
-            }
-            EntityPlayer player = (EntityPlayer) obj;
+        for (int i = 0; i < this.backZonePlayers.size(); i++) {
+            EntityPlayer player = this.backZonePlayers.get(i);
             if (player.isDead || player.ridingEntity != null) {
                 continue;
             }
-            if (!isEntityOnBackZone(player)) {
-                continue;
+            this.cachedBackZonePlayer = true;
+            if (!stabilize) {
+                break;
             }
             if (player.boundingBox != null && player.boundingBox.minY < targetFeetY - 0.02D) {
                 player.setPosition(player.posX, targetFeetY, player.posZ);
@@ -1060,6 +1063,8 @@ public class EntityBison extends EntityFamiliar {
             }
             player.fallDistance = 0.0F;
         }
+        this.backZonePlayers.clear();
+        return this.cachedBackZonePlayer;
     }
 
     private float approachYaw(float current, float target, float step) {

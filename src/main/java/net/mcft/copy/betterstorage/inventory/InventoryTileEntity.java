@@ -48,6 +48,19 @@ public class InventoryTileEntity extends InventoryBetterStorage {
 	@Override
 	public ItemStack getStackInSlot(int slot) { return inventory.getStackInSlot(slot); }
 	@Override
+	public ItemStack decrStackSize(int slot, int amount) {
+		// Preserve the wrapped inventory's extraction rules, including ghost outputs.
+		ItemStack result = inventory.decrStackSize(slot, amount);
+		if (result != null) markDirty();
+		return result;
+	}
+	@Override
+	public ItemStack getStackInSlotOnClosing(int slot) {
+		ItemStack result = inventory.getStackInSlotOnClosing(slot);
+		if (result != null) markDirty();
+		return result;
+	}
+	@Override
 	public void setInventorySlotContents(int slot, ItemStack stack) {
 		inventory.setInventorySlotContents(slot, stack);
 		markDirty();

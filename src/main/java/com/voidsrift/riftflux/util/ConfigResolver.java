@@ -8,6 +8,7 @@ import net.minecraft.world.biome.BiomeGenBase;
 import net.minecraftforge.common.BiomeDictionary;
 import it.unimi.dsi.fastutil.ints.IntLinkedOpenHashSet;
 import it.unimi.dsi.fastutil.ints.IntSet;
+import it.unimi.dsi.fastutil.ints.IntArrayList;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -20,8 +21,8 @@ import java.util.concurrent.ConcurrentHashMap;
 public final class ConfigResolver {
     /**
      * Immutable, allocation-free matcher for a bounded config list. Entity
-     * class identities are cached once; tick paths then compare pre-normalized
-     * strings only.
+     * class matches are cached once; tick paths then read the cached result instead of comparing
+     * strings repeatedly.
      */
     public static final class CompiledEntityFilter {
         private final String[] normalizedEntries;
@@ -51,34 +52,35 @@ public final class ConfigResolver {
             Class<?> entityClass = entity.getClass();
             EntityIdentity identity = this.identities.get(entityClass);
             if (identity == null) {
-                identity = new EntityIdentity(entity);
+                identity = new EntityIdentity(entity, this.normalizedEntries);
                 EntityIdentity previous = this.identities.putIfAbsent(entityClass, identity);
                 if (previous != null) {
                     identity = previous;
                 }
             }
-            for (String configured : this.normalizedEntries) {
-                if (!configured.isEmpty()
-                        && (configured.equals(identity.entityId)
-                        || configured.equals(identity.simpleClassName)
-                        || configured.equals(identity.fullClassName))) {
-                    return true;
-                }
-            }
-            return false;
+            return identity.matches;
         }
     }
 
     private static final class EntityIdentity {
-        private final String entityId;
-        private final String simpleClassName;
-        private final String fullClassName;
+        private final boolean matches;
 
-        private EntityIdentity(Entity entity) {
-            this.entityId = getConfiguredEntityId(entity);
-            this.simpleClassName = stripKnownEntityPrefixes(normalizeToken(
+        private EntityIdentity(Entity entity, String[] entries) {
+            String entityId = getConfiguredEntityId(entity);
+            String simpleClassName = stripKnownEntityPrefixes(normalizeToken(
                     entity.getClass().getSimpleName()));
-            this.fullClassName = normalizeToken(entity.getClass().getName());
+            String fullClassName = normalizeToken(entity.getClass().getName());
+            boolean found = false;
+            for (String configured : entries) {
+                if (!configured.isEmpty()
+                        && (configured.equals(entityId)
+                        || configured.equals(simpleClassName)
+                        || configured.equals(fullClassName))) {
+                    found = true;
+                    break;
+                }
+            }
+            this.matches = found;
         }
     }
 
@@ -174,7 +176,7 @@ public final class ConfigResolver {
             return new int[0];
         }
 
-        List<Integer> out = new ArrayList<Integer>();
+        IntArrayList out = new IntArrayList();
         for (String entry : entries) {
             if (entry == null) {
                 continue;
@@ -194,11 +196,7 @@ public final class ConfigResolver {
             }
         }
 
-        int[] ids = new int[out.size()];
-        for (int i = 0; i < out.size(); i++) {
-            ids[i] = out.get(i);
-        }
-        return ids;
+        return out.toIntArray();
     }
 
     public static BiomeGenBase[] filterBiomes(BiomeGenBase[] biomes, String[] entries, boolean whitelist) {
@@ -229,6 +227,41 @@ public final class ConfigResolver {
         }
 
         return filtered.toArray(new BiomeGenBase[filtered.size()]);
+    }
+
+    /**
+     * Resolves biome entries once into a mask indexed by biome ID, for allocation-free
+     * world-generation checks. Returns null when no non-blank entry is configured.
+     * Call after biomes register (post-init).
+     */
+    public static boolean[] resolveBiomeMask(String[] entries) {
+        if (entries == null) {
+            return null;
+        }
+        boolean configured = false;
+        for (String entry : entries) {
+            if (entry != null && !entry.trim().isEmpty()) {
+                configured = true;
+                break;
+            }
+        }
+        if (!configured) {
+            return null;
+        }
+        BiomeGenBase[] biomes = BiomeGenBase.getBiomeGenArray();
+        boolean[] mask = new boolean[biomes.length];
+        for (BiomeGenBase biome : biomes) {
+            if (biome == null) {
+                continue;
+            }
+            for (String entry : entries) {
+                if (matchesBiomeEntry(biome, entry)) {
+                    mask[biome.biomeID] = true;
+                    break;
+                }
+            }
+        }
+        return mask;
     }
 
     public static boolean matchesBiomeEntry(BiomeGenBase biome, String entry) {

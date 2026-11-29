@@ -38,6 +38,7 @@ public final class vortexContent {
         com.voidsrift.riftflux.vortex.potion.ModPotions.init();
         ModBlocks.init();
         ModItems.init();
+        ModBlocks.registerGlintTorchRecipes();
         HellforgeContent.preInit();
         RiftRoseContent.preInit();
         StarSparkleContent.preInit();
@@ -60,9 +61,13 @@ public final class vortexContent {
         MinecraftForge.EVENT_BUS.register(new com.voidsrift.riftflux.entity.TntIgnitionEvents());
         MinecraftForge.EVENT_BUS.register(new StarmetalEvents());
         MinecraftForge.EVENT_BUS.register(new EntityEventHandler());
-        RespawnDelayEventHandler respawnDelayEventHandler = new RespawnDelayEventHandler();
-        MinecraftForge.EVENT_BUS.register(respawnDelayEventHandler);
-        FMLCommonHandler.instance().bus().register(respawnDelayEventHandler);
+        // Zero cost when off: the respawn delay is disabled by default (DeathRespawnDelaySeconds = 0),
+        // matching the respawn-blocking mixin, which is also registered only when enabled.
+        if (com.voidsrift.riftflux.vortex.respawn.RespawnDelayHelper.isEnabled()) {
+            RespawnDelayEventHandler respawnDelayEventHandler = new RespawnDelayEventHandler();
+            MinecraftForge.EVENT_BUS.register(respawnDelayEventHandler);
+            FMLCommonHandler.instance().bus().register(respawnDelayEventHandler);
+        }
         if (com.voidsrift.riftflux.ModConfig.enableUnloader) {
             WorldEventHandler worldEventHandler = new WorldEventHandler();
             MinecraftForge.EVENT_BUS.register(worldEventHandler);

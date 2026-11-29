@@ -26,7 +26,65 @@ public final class PetKnockdown {
     private static String[] cachedWhitelistEntries;
     private static ConfigResolver.CompiledEntityFilter cachedWhitelistFilter;
 
+    /** Knockdown rules last applied to loaded entities; see {@link #onConfigReloaded()}. */
+    private static boolean appliedEnabled = ModConfig.enablePetKnockdownSystem;
+    private static boolean appliedAllOwnedMobs = ModConfig.petKnockdownAllOwnedMobs;
+    private static String[] appliedWhitelist = copy(ModConfig.petKnockdownMobWhitelist);
+    private static String[] appliedBlacklist = copy(ModConfig.petKnockdownMobBlacklist);
+
     private PetKnockdown() {
+    }
+
+    /**
+     * The server derives each entity's knockdown flag when its health is set, while the client re-derives it on every
+     * metadata packet. A live config reload that changes which mobs are protected therefore left a pet already at
+     * knockdown health downed on the client but not on the server (still damageable, not carriable, its mode still
+     * cycling) until a relog reloaded it. A rule change re-derives the flag of every loaded living entity once, on the
+     * server thread. This runs only on a config reload, never per tick.
+     */
+    public static void onConfigReloaded() {
+        boolean changed = appliedEnabled != ModConfig.enablePetKnockdownSystem
+                || appliedAllOwnedMobs != ModConfig.petKnockdownAllOwnedMobs
+                || !java.util.Arrays.equals(appliedWhitelist, ModConfig.petKnockdownMobWhitelist)
+                || !java.util.Arrays.equals(appliedBlacklist, ModConfig.petKnockdownMobBlacklist);
+        if (!changed) {
+            return;
+        }
+        appliedEnabled = ModConfig.enablePetKnockdownSystem;
+        appliedAllOwnedMobs = ModConfig.petKnockdownAllOwnedMobs;
+        appliedWhitelist = copy(ModConfig.petKnockdownMobWhitelist);
+        appliedBlacklist = copy(ModConfig.petKnockdownMobBlacklist);
+        if (net.minecraft.server.MinecraftServer.getServer() == null) {
+            return;
+        }
+        com.voidsrift.riftflux.net.ServerPacketScheduler.enqueue(new Runnable() {
+            @Override
+            public void run() {
+                refreshLoadedEntities();
+            }
+        });
+    }
+
+    private static void refreshLoadedEntities() {
+        net.minecraft.server.MinecraftServer server = net.minecraft.server.MinecraftServer.getServer();
+        if (server == null || server.worldServers == null) {
+            return;
+        }
+        for (net.minecraft.world.WorldServer world : server.worldServers) {
+            if (world == null) {
+                continue;
+            }
+            for (Object object : world.loadedEntityList) {
+                // The knockdown mixin is only present when the system was enabled at startup.
+                if (object instanceof PetKnockdownHealthAccess) {
+                    ((PetKnockdownHealthAccess) object).riftflux$refreshKnockdownHealth();
+                }
+            }
+        }
+    }
+
+    private static String[] copy(String[] entries) {
+        return entries == null ? null : entries.clone();
     }
 
     public static boolean isProtectedPet(EntityLivingBase entity) {
@@ -41,6 +99,9 @@ public final class PetKnockdown {
             return matchesConfiguredEntity(entity, ModConfig.petKnockdownMobWhitelist, false);
         }
 
+        if (CritterPetOwnership.LOADED && CritterPetOwnership.isCritter(entity)) {
+            return CritterPetOwnership.hasOwner(entity);
+        }
         if (!(entity instanceof IEntityOwnable)) {
             return false;
         }
@@ -56,6 +117,9 @@ public final class PetKnockdown {
         }
         if (!tame && entity instanceof com.voidsrift.riftflux.mixinhooks.IPetPig) {
             tame = ((com.voidsrift.riftflux.mixinhooks.IPetPig) entity).riftflux$isTamed();
+        }
+        if (!tame && entity instanceof ITamablePet) {
+            tame = ((ITamablePet) entity).riftflux$isPetTamed();
         }
         return tame && hasOwner(owned);
     }

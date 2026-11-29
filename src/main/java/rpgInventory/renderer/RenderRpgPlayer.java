@@ -490,7 +490,8 @@ public class RenderRpgPlayer {
                 GL11.glEnable(GL11.GL_ALPHA_TEST);
                 GL11.glAlphaFunc(GL11.GL_GREATER, 0.1F);
                 GL11.glEnable(GL11.GL_TEXTURE_2D);
-                GL11.glTexEnvi(GL11.GL_TEXTURE_ENV, GL11.GL_TEXTURE_ENV_MODE, GL11.GL_MODULATE);
+                // Texture env stays at the default MODULATE; setting it here is an uncaptured
+                // state change that would keep Angelica from batching the player model.
                 int brightness = player.getBrightnessForRender(partialRenderTick);
                 OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit,
                         brightness & 65535, brightness >>> 16);

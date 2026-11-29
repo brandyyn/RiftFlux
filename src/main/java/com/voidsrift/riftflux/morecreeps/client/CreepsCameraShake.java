@@ -21,6 +21,7 @@ public final class CreepsCameraShake {
     private static final float DEPTH = 0.04F;
     /** Share of the offset kept per tick. */
     private static final float DECAY = 0.45F;
+    private static final float SETTLED = 1.0E-4F;
 
     private static float offsetY;
     private static float offsetZ;
@@ -48,9 +49,13 @@ public final class CreepsCameraShake {
         if (event.phase != TickEvent.Phase.START) {
             return;
         }
+        if (offsetY == 0.0F && offsetZ == 0.0F && prevOffsetY == 0.0F && prevOffsetZ == 0.0F) {
+            return;
+        }
         prevOffsetY = offsetY;
         prevOffsetZ = offsetZ;
-        offsetY *= DECAY;
-        offsetZ *= DECAY;
+        // Multiplying never reaches zero; settle an imperceptible offset so an idle client does no work here.
+        offsetY = Math.abs(offsetY) < SETTLED ? 0.0F : offsetY * DECAY;
+        offsetZ = Math.abs(offsetZ) < SETTLED ? 0.0F : offsetZ * DECAY;
     }
 }

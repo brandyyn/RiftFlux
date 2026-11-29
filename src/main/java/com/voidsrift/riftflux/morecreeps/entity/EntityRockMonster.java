@@ -6,7 +6,6 @@ import com.voidsrift.riftflux.morecreeps.sound.CreepsSounds;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.EnumCreatureType;
 import net.minecraft.entity.ai.EntityAIBase;
-import net.minecraft.entity.ai.EntityAIBreakDoor;
 import net.minecraft.entity.ai.EntityAIHurtByTarget;
 import net.minecraft.entity.ai.EntityAILookIdle;
 import net.minecraft.entity.ai.EntityAINearestAttackableTarget;
@@ -57,7 +56,6 @@ public class EntityRockMonster extends EntityCreepBase implements IEntityCanChan
         getNavigator().setEnterDoors(false);
 
         tasks.addTask(1, new EntityAISwimming(this));
-        tasks.addTask(2, new EntityAIBreakDoor(this));
         tasks.addTask(3, new AIAttackEntity());
         tasks.addTask(4, new EntityAIWander(this, 0.85D));
         tasks.addTask(5, new EntityAIWander(this, 1.0D));

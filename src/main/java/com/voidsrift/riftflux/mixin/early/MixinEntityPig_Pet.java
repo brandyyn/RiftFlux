@@ -43,6 +43,8 @@ public abstract class MixinEntityPig_Pet extends EntityAnimal implements IEntity
     /** Owner's UUID once tamed; empty while wild. */
     @Unique
     private String riftflux$owner = "";
+    @Unique
+    private UUID riftflux$ownerUuid;
 
     public MixinEntityPig_Pet(World world) {
         super(world);
@@ -66,6 +68,7 @@ public abstract class MixinEntityPig_Pet extends EntityAnimal implements IEntity
     @Override
     public void riftflux$setOwner(UUID owner) {
         riftflux$owner = owner == null ? "" : owner.toString();
+        riftflux$ownerUuid = owner;
     }
 
     @Override
@@ -75,14 +78,7 @@ public abstract class MixinEntityPig_Pet extends EntityAnimal implements IEntity
 
     @Override
     public Entity getOwner() {
-        if (!riftflux$isTamed()) {
-            return null;
-        }
-        try {
-            return worldObj.func_152378_a(UUID.fromString(riftflux$owner));
-        } catch (IllegalArgumentException e) {
-            return null;
-        }
+        return riftflux$ownerUuid == null ? null : worldObj.func_152378_a(riftflux$ownerUuid);
     }
 
     /** Carrot-on-a-stick top speed (vanilla 0.3F, the only 0.3F in the constructor). */
@@ -216,5 +212,13 @@ public abstract class MixinEntityPig_Pet extends EntityAnimal implements IEntity
     @Inject(method = "readEntityFromNBT", at = @At("RETURN"))
     private void riftflux$readOwner(NBTTagCompound tag, CallbackInfo ci) {
         riftflux$owner = tag.getString(riftflux$OWNER_TAG);
+        riftflux$ownerUuid = null;
+        if (!riftflux$owner.isEmpty()) {
+            try {
+                riftflux$ownerUuid = UUID.fromString(riftflux$owner);
+            } catch (IllegalArgumentException invalidOwner) {
+                // Preserve the saved string and tame flag; invalid owner IDs still resolve to no player.
+            }
+        }
     }
 }

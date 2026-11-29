@@ -29,6 +29,7 @@ public final class BetaStarsRenderHelper {
     private static Method propertiesGetResourceMethod;
     private static Method propertiesEntrySetMethod;
     private static StarGeometryCache starGeometryCache;
+    private static final boolean ANGELICA_LOADED = com.voidsrift.riftflux.util.ModPresence.isLoaded("angelica");
     private static final DoubleBuffer STAR_HORIZON_PLANE = BufferUtils.createDoubleBuffer(4);
 
     private BetaStarsRenderHelper() {
@@ -78,13 +79,18 @@ public final class BetaStarsRenderHelper {
                 sizeMultiplier,
                 ModConfig.betaStarsRandomBlink
         );
-        Tessellator tessellator = Tessellator.instance;
-        tessellator.startDrawingQuads();
         float time = resolveRenderTime(partialTicks);
         int starColor = StarColorEventHelper.resolveCurrentColor(Minecraft.getMinecraft());
         float starRed = (float) (starColor >> 16 & 255) / 255.0F;
         float starGreen = (float) (starColor >> 8 & 255) / 255.0F;
         float starBlue = (float) (starColor & 255) / 255.0F;
+
+        if (ModConfig.enableAngelicaStarBuffers && ANGELICA_LOADED
+                && AngelicaStarBufferRenderer.render(geometry, baseBrightness, time, starRed, starGreen, starBlue)) {
+            return;
+        }
+        Tessellator tessellator = Tessellator.instance;
+        tessellator.startDrawingQuads();
 
         for (int i = 0; i < geometry.visibleStars; ++i) {
             float blinkFactor = geometry.getBlinkFactor(i, time);
@@ -184,8 +190,9 @@ public final class BetaStarsRenderHelper {
         renderedThisSkyPass = true;
     }
 
-    public static boolean shouldSuppressBetterSkiesStarLayer(Object layer) {
-        if (!ModConfig.betaStarsEnabled || !ModConfig.betaStarsDisableBetterSkiesStars || layer == null) {
+    /** Resource metadata is classified by the layer constructor/reload cache, never on every draw. */
+    public static boolean classifyBetterSkiesStarLayer(Object layer) {
+        if (layer == null) {
             return false;
         }
 
@@ -200,8 +207,8 @@ public final class BetaStarsRenderHelper {
             }
             Object properties = betterSkiesLayerPropertiesField == null ? null : betterSkiesLayerPropertiesField.get(layer);
             return properties != null && looksLikeStarProperties(properties);
-        } catch (IllegalAccessException ignored) {
-            return false;
+        } catch (IllegalAccessException failure) {
+            throw new IllegalStateException("BetterSkies layer metadata read failed", failure);
         }
     }
 
@@ -214,14 +221,14 @@ public final class BetaStarsRenderHelper {
         try {
             betterSkiesLayerTextureField = layerClass.getDeclaredField("texture");
             betterSkiesLayerTextureField.setAccessible(true);
-        } catch (Throwable ignored) {
+        } catch (NoSuchFieldException | SecurityException absent) {
             betterSkiesLayerTextureField = null;
         }
 
         try {
             betterSkiesLayerPropertiesField = layerClass.getDeclaredField("properties");
             betterSkiesLayerPropertiesField.setAccessible(true);
-        } catch (Throwable ignored) {
+        } catch (NoSuchFieldException | SecurityException absent) {
             betterSkiesLayerPropertiesField = null;
         }
 
@@ -233,7 +240,9 @@ public final class BetaStarsRenderHelper {
             Class<?> propertiesClass = betterSkiesLayerPropertiesField.getType();
             propertiesGetResourceMethod = propertiesClass.getMethod("getResource");
             propertiesEntrySetMethod = propertiesClass.getMethod("entrySet");
-        } catch (Throwable ignored) {
+            propertiesGetResourceMethod.setAccessible(true);
+            propertiesEntrySetMethod.setAccessible(true);
+        } catch (NoSuchMethodException | SecurityException absent) {
             propertiesGetResourceMethod = null;
             propertiesEntrySetMethod = null;
         }
@@ -266,8 +275,8 @@ public final class BetaStarsRenderHelper {
                     return true;
                 }
             }
-        } catch (Throwable ignored) {
-            return false;
+        } catch (ReflectiveOperationException failure) {
+            throw new IllegalStateException("BetterSkies property metadata read failed", failure);
         }
 
         return false;
@@ -368,18 +377,18 @@ public final class BetaStarsRenderHelper {
     }
 
 
-    private static final class StarGeometryCache {
+    static final class StarGeometryCache {
         private final int starCount;
         private final long starSeed;
         private final double sizeMultiplier;
         private final boolean randomBlink;
-        private final double[] vertices;
+        final double[] vertices;
         private final float[] blinkPhase;
         private final float[] blinkBaseSpeed;
         private final float[] blinkFloor;
         private final float[] blinkShimmerMultiplier;
         private final boolean[] blinkAccent;
-        private final int visibleStars;
+        final int visibleStars;
 
         private StarGeometryCache(
                 int starCount,
@@ -513,7 +522,7 @@ public final class BetaStarsRenderHelper {
                     && this.randomBlink == randomBlink;
         }
 
-        private float getBlinkFactor(int index, float time) {
+        float getBlinkFactor(int index, float time) {
             if (!this.randomBlink) {
                 return 1.0F;
             }

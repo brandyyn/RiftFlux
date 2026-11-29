@@ -24,7 +24,7 @@ public abstract class MixinNetHandlerPlayServer_BattlegearBackhandSelection {
     private void riftflux$validateCombinedSelection(C09PacketHeldItemChange packet, CallbackInfo ci) {
         int slot = packet.func_149614_c();
         ci.cancel();
-        if (!(slot >= 0 && slot < DualHotbarState.hotbarSize)
+        if (!(slot >= 0 && slot < DualHotbarState.getConfiguredHotbarSize())
                 && !IInventoryPlayerBattle.isValidSwitch(slot)
                 && !IOffhandInventory.isValidSwitch(slot, playerEntity)) return;
         // Installed only when both mods are present. Keep both inventories' selection state consistent.

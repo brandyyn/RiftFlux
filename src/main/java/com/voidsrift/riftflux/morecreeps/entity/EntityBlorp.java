@@ -8,7 +8,6 @@ import net.minecraft.command.IEntitySelector;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.SharedMonsterAttributes;
-import net.minecraft.entity.ai.EntityAIBreakDoor;
 import net.minecraft.entity.ai.EntityAIHurtByTarget;
 import net.minecraft.entity.ai.EntityAILookIdle;
 import net.minecraft.entity.ai.EntityAIMoveTowardsRestriction;
@@ -38,6 +37,9 @@ public class EntityBlorp extends EntityCreepBaseOwnable implements IEntityCanCha
 
     private boolean hungry;
     private int hungryTime;
+    private static final int TREE_RETRY_TICKS = 10;
+    /** Server-only: the world tick of the next tree search after one that found nothing. */
+    private long nextTreeSearch;
     private boolean angry;
 
     public EntityBlorp(World worldIn) {
@@ -108,7 +110,14 @@ public class EntityBlorp extends EntityCreepBaseOwnable implements IEntityCanCha
         }
 
         if (hungry) {
-            int[] tree = GriefingConfig.blorpEatsTrees && worldObj.getGameRules().getGameRuleBooleanValue("mobGriefing") ? findTree(2.0D) : null;
+            // The 5x5x5 block scan runs every tick while leaves are in reach (1.2.5 ate one block per tick); with nothing
+            // to eat it waits TREE_RETRY_TICKS before looking again.
+            long now = worldObj.getTotalWorldTime();
+            int[] tree = GriefingConfig.blorpEatsTrees && now >= nextTreeSearch
+                    && worldObj.getGameRules().getGameRuleBooleanValue("mobGriefing") ? findTree(2.0D) : null;
+            if (tree == null && now >= nextTreeSearch) {
+                nextTreeSearch = now + TREE_RETRY_TICKS;
+            }
 
             if (tree != null) {
                 playSound(CreepsSounds.blorpEatSound, getSoundVolume(), getSoundPitch());
@@ -238,10 +247,8 @@ public class EntityBlorp extends EntityCreepBaseOwnable implements IEntityCanCha
 
         getNavigator().setCanSwim(true);
         getNavigator().setEnterDoors(true);
-        getNavigator().setBreakDoors(true);
 
         tasks.addTask(1, new EntityAISwimming(this));
-        tasks.addTask(2, new EntityAIBreakDoor(this));
         tasks.addTask(3, new EntityCreepAIAttackMelee(this, 1.0D, 1.0D, true) {
             @Override
             protected double getAttackReachSqr(EntityLivingBase target) {

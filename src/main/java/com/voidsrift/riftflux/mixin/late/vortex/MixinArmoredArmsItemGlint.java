@@ -9,10 +9,9 @@ import org.spongepowered.asm.mixin.Pseudo;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.ModifyArgs;
+import org.spongepowered.asm.mixin.injection.ModifyArg;
 import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
-import org.spongepowered.asm.mixin.injection.invoke.arg.Args;
 
 @Pseudo
 @Mixin(targets = "com.artur114.armoredarms.client.engines.ArmRenderEngineForge", remap = false)
@@ -26,13 +25,29 @@ public abstract class MixinArmoredArmsItemGlint {
         this.riftflux$renderedItemStack = itemStack;
     }
 
-    @ModifyArgs(
-            method = "renderItem",
-            at = @At(value = "INVOKE", target = "Lorg/lwjgl/opengl/GL11;glColor4f(FFFF)V"),
-            require = 0
-    )
-    private void riftflux$colorHeldItemGlint(Args args) {
-        ArmoredArmsGlintHelper.applyItemGlintArgs(this.riftflux$renderedItemStack, args);
+    // One @ModifyArg per channel: @ModifyArgs boxes every argument into an Args object on every draw.
+    @ModifyArg(method = "renderItem", index = 0, require = 0,
+            at = @At(value = "INVOKE", target = "Lorg/lwjgl/opengl/GL11;glColor4f(FFFF)V"))
+    private float riftflux$heldGlintRed(float value) {
+        return ArmoredArmsGlintHelper.itemGlintChannel(this.riftflux$renderedItemStack, 0, value);
+    }
+
+    @ModifyArg(method = "renderItem", index = 1, require = 0,
+            at = @At(value = "INVOKE", target = "Lorg/lwjgl/opengl/GL11;glColor4f(FFFF)V"))
+    private float riftflux$heldGlintGreen(float value) {
+        return ArmoredArmsGlintHelper.itemGlintChannel(this.riftflux$renderedItemStack, 1, value);
+    }
+
+    @ModifyArg(method = "renderItem", index = 2, require = 0,
+            at = @At(value = "INVOKE", target = "Lorg/lwjgl/opengl/GL11;glColor4f(FFFF)V"))
+    private float riftflux$heldGlintBlue(float value) {
+        return ArmoredArmsGlintHelper.itemGlintChannel(this.riftflux$renderedItemStack, 2, value);
+    }
+
+    @ModifyArg(method = "renderItem", index = 3, require = 0,
+            at = @At(value = "INVOKE", target = "Lorg/lwjgl/opengl/GL11;glColor4f(FFFF)V"))
+    private float riftflux$heldGlintAlpha(float value) {
+        return ArmoredArmsGlintHelper.itemGlintChannel(this.riftflux$renderedItemStack, 3, value);
     }
 
     @Redirect(
@@ -48,6 +63,5 @@ public abstract class MixinArmoredArmsItemGlint {
     private void riftflux$resetHeldItemGlintBlend(EntityLivingBase entity, ItemStack itemStack, int pass,
             IItemRenderer.ItemRenderType type, CallbackInfo ci) {
         this.riftflux$renderedItemStack = null;
-        ArmoredArmsGlintHelper.resetBlendEquation();
     }
 }

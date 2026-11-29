@@ -3,6 +3,7 @@ package com.voidsrift.riftflux.fishing.client;
 import com.voidsrift.riftflux.ModConfig;
 import com.voidsrift.riftflux.client.GlTextureStateCompat;
 import com.voidsrift.riftflux.client.render.CenteredProjectileRenderHelper;
+import com.voidsrift.riftflux.mixin.early.InvokerEntityRenderer_FishingLineFov;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.Tessellator;
 import net.minecraft.client.renderer.entity.Render;
@@ -107,6 +108,24 @@ public final class RenderRiftFluxFishHook extends Render {
         float swingProgress = owner.getSwingProgress(partialTicks);
         float swing = MathHelper.sin(MathHelper.sqrt_float(swingProgress) * (float) Math.PI);
         Vec3 handOffset = Vec3.createVectorHelper(-0.5D, 0.03D, 0.8D);
+        Minecraft minecraft = Minecraft.getMinecraft();
+        if (owner == minecraft.thePlayer && this.renderManager.options.thirdPersonView == 0) {
+            // Vanilla's offset lands on the rod tip only when the world FOV
+            // equals the hand's fixed FOV. The hand is drawn with its own
+            // projection, so scale the lateral offset at the same depth to
+            // keep the tip's screen position under the world projection.
+            InvokerEntityRenderer_FishingLineFov renderer =
+                    (InvokerEntityRenderer_FishingLineFov) minecraft.entityRenderer;
+            double worldTan = Math.tan(Math.toRadians(
+                    renderer.riftflux$getFOVModifier(partialTicks, true) * 0.5D));
+            double handTan = Math.tan(Math.toRadians(
+                    renderer.riftflux$getFOVModifier(partialTicks, false) * 0.5D));
+            if (handTan > 0.0D) {
+                double scale = worldTan / handTan;
+                handOffset.xCoord *= scale;
+                handOffset.yCoord *= scale;
+            }
+        }
         handOffset.rotateAroundX(
                 -(owner.prevRotationPitch
                         + (owner.rotationPitch - owner.prevRotationPitch) * partialTicks)

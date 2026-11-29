@@ -84,7 +84,7 @@ public class EntityAISootStoreItem extends EntityAIBase implements SootSpriteTar
     }
 
     private boolean findTarget() {
-        if (this.hasKnownTarget && this.isValid(this.sprite.worldObj.getTileEntity(this.targetX, this.targetY, this.targetZ))) {
+        if (this.hasKnownTarget && this.isValid(SootSpriteTargetCache.getLoadedTile(this.sprite.worldObj, this.targetX, this.targetY, this.targetZ))) {
             this.hasTarget = true;
             return true;
         }
@@ -121,7 +121,7 @@ public class EntityAISootStoreItem extends EntityAIBase implements SootSpriteTar
     }
 
     private boolean isLiveTarget(int x, int y, int z) {
-        TileEntity tile = this.sprite.worldObj.getTileEntity(x, y, z);
+        TileEntity tile = SootSpriteTargetCache.getLoadedTile(this.sprite.worldObj, x, y, z);
         return tile instanceof IInventory && !tile.isInvalid();
     }
 
@@ -159,7 +159,7 @@ public class EntityAISootStoreItem extends EntityAIBase implements SootSpriteTar
     }
 
     private boolean tryDeposit() {
-        TileEntity tile = this.sprite.worldObj.getTileEntity(this.targetX, this.targetY, this.targetZ);
+        TileEntity tile = SootSpriteTargetCache.getLoadedTile(this.sprite.worldObj, this.targetX, this.targetY, this.targetZ);
         if (tile instanceof IInventory && this.insertIntoInventory(tile)) {
             this.sprite.playSound("random.pop", 0.5F, 1.5F);
             return true;
@@ -175,8 +175,10 @@ public class EntityAISootStoreItem extends EntityAIBase implements SootSpriteTar
             return false;
         }
 
+        boolean hasSameItem = false;
         for (int i = 0; i < inventory.getSizeInventory(); i++) {
             ItemStack existing = inventory.getStackInSlot(i);
+            hasSameItem |= this.isSameItemType(existing, held);
             if (existing == null || !EntitySootSprite.areStacksMergeable(existing, held) || !inventory.isItemValidForSlot(i, held)) {
                 continue;
             }
@@ -193,7 +195,7 @@ public class EntityAISootStoreItem extends EntityAIBase implements SootSpriteTar
             return true;
         }
 
-        if (!this.inventoryHasSameItemType(inventory, held)) {
+        if (!hasSameItem) {
             return false;
         }
 
@@ -212,18 +214,6 @@ public class EntityAISootStoreItem extends EntityAIBase implements SootSpriteTar
             this.sprite.setCurrentItemOrArmor(0, held.stackSize <= 0 ? null : held);
             inventory.markDirty();
             return true;
-        }
-        return false;
-    }
-
-    private boolean inventoryHasSameItemType(IInventory inventory, ItemStack held) {
-        if (inventory == null || held == null) {
-            return false;
-        }
-        for (int i = 0; i < inventory.getSizeInventory(); i++) {
-            if (this.isSameItemType(inventory.getStackInSlot(i), held)) {
-                return true;
-            }
         }
         return false;
     }

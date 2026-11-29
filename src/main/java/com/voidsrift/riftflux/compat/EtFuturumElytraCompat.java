@@ -1,92 +1,45 @@
 package com.voidsrift.riftflux.compat;
-
-import cpw.mods.fml.common.Loader;
+import java.lang.invoke.MethodHandle;
+import java.lang.invoke.MethodHandles;
+import java.lang.invoke.MethodType;
 import net.minecraft.entity.player.EntityPlayer;
 
-import java.lang.reflect.Method;
-
+/** Cached optional interface handles retain primitive boolean arguments/results. */
 public final class EtFuturumElytraCompat {
-    private static final String API_INTERFACE_NAME = "ganymedes01.etfuturum.api.elytra.IElytraPlayer";
-    private static final String IMPL_INTERFACE_NAME = "ganymedes01.etfuturum.elytra.IElytraPlayer";
-
-    private static Boolean availableCache;
-    private static Class<?> apiInterfaceClass;
-    private static Class<?> implInterfaceClass;
-    private static Method isElytraFlyingMethod;
-    private static Method setElytraFlyingMethod;
-
-    private EtFuturumElytraCompat() {
-    }
-
-    public static boolean isAvailable() {
-        if (com.voidsrift.riftflux.util.ModPresence.isLoaded("etfuturum") || com.voidsrift.riftflux.util.ModPresence.isLoaded("EtFuturum")
-                || com.voidsrift.riftflux.util.ModPresence.isLoaded("etfuturumrequiem") || com.voidsrift.riftflux.util.ModPresence.isLoaded("EtFuturumRequiem")) {
-            initialize();
-            return availableCache != null && availableCache.booleanValue();
+    private EtFuturumElytraCompat() {}
+    private static final class Api {
+        static final Class<?> QUERY_TYPE, SET_TYPE;
+        static final MethodHandle QUERY, SET;
+        static {
+            Class<?> queryType = null, setType = null;
+            MethodHandle query = null, set = null;
+            try {
+                ClassLoader loader = EtFuturumElytraCompat.class.getClassLoader();
+                queryType = Class.forName("ganymedes01.etfuturum.api.elytra.IElytraPlayer", false, loader);
+                setType = Class.forName("ganymedes01.etfuturum.elytra.IElytraPlayer", false, loader);
+                MethodHandles.Lookup lookup = MethodHandles.publicLookup();
+                query = lookup.unreflect(queryType.getMethod("etfu$isElytraFlying"))
+                        .asType(MethodType.methodType(boolean.class, EntityPlayer.class));
+                set = lookup.unreflect(setType.getMethod("etfu$setElytraFlying", boolean.class))
+                        .asType(MethodType.methodType(void.class, EntityPlayer.class, boolean.class));
+            } catch (ClassNotFoundException | NoSuchMethodException | IllegalAccessException absent) {
+                queryType = setType = null; query = set = null;
+            }
+            QUERY_TYPE = queryType; SET_TYPE = setType; QUERY = query; SET = set;
         }
-        if (availableCache != null) {
-            return availableCache.booleanValue();
-        }
-        initialize();
-        return availableCache != null && availableCache.booleanValue();
     }
-
+    public static boolean isAvailable() { return Api.QUERY != null && Api.SET != null; }
     public static boolean isElytraFlying(EntityPlayer player) {
-        if (player == null || !isAvailable() || apiInterfaceClass == null || isElytraFlyingMethod == null) {
-            return false;
-        }
-        if (!apiInterfaceClass.isInstance(player)) {
-            return false;
-        }
-        try {
-            return ((Boolean) isElytraFlyingMethod.invoke(player)).booleanValue();
-        } catch (Throwable ignored) {
-            return false;
-        }
+        if (player == null || !isAvailable() || !Api.QUERY_TYPE.isInstance(player)) return false;
+        try { return (boolean) Api.QUERY.invokeExact(player); }
+        catch (Throwable failure) { throw new IllegalStateException("Et Futurum elytra API invocation failed", failure); }
     }
-
     public static boolean setElytraFlying(EntityPlayer player, boolean flying) {
-        if (player == null || !isAvailable() || implInterfaceClass == null || setElytraFlyingMethod == null) {
-            return false;
-        }
-        if (!implInterfaceClass.isInstance(player)) {
-            return false;
-        }
-        try {
-            setElytraFlyingMethod.invoke(player, Boolean.valueOf(flying));
-            return true;
-        } catch (Throwable ignored) {
-            return false;
-        }
+        if (player == null || !isAvailable() || !Api.SET_TYPE.isInstance(player)) return false;
+        try { Api.SET.invokeExact(player, flying); return true; }
+        catch (Throwable failure) { throw new IllegalStateException("Et Futurum elytra API invocation failed", failure); }
     }
-
     public static boolean clearElytraFlight(EntityPlayer player) {
-        if (!isElytraFlying(player)) {
-            return false;
-        }
-        return setElytraFlying(player, false);
-    }
-
-    private static void initialize() {
-        if (availableCache != null) {
-            return;
-        }
-
-        boolean available = false;
-        try {
-            ClassLoader loader = EtFuturumElytraCompat.class.getClassLoader();
-            apiInterfaceClass = Class.forName(API_INTERFACE_NAME, false, loader);
-            implInterfaceClass = Class.forName(IMPL_INTERFACE_NAME, false, loader);
-            isElytraFlyingMethod = apiInterfaceClass.getMethod("etfu$isElytraFlying");
-            setElytraFlyingMethod = implInterfaceClass.getMethod("etfu$setElytraFlying", Boolean.TYPE);
-            available = true;
-        } catch (Throwable ignored) {
-            apiInterfaceClass = null;
-            implInterfaceClass = null;
-            isElytraFlyingMethod = null;
-            setElytraFlyingMethod = null;
-        }
-
-        availableCache = Boolean.valueOf(available);
+        return isElytraFlying(player) && setElytraFlying(player, false);
     }
 }

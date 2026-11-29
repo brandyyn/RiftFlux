@@ -56,6 +56,7 @@ import org.apache.commons.lang3.StringUtils;
 
 public class ClientProxy extends CommonProxy {
    public void registerRenderers() {
+      gravestone.renderer.tileentity.GraveStoneMaterialTexture.registerReloadListener();
       this.registerBlocksRenderers();
       this.registerMobsRenderers();
    }
@@ -77,6 +78,7 @@ public class ClientProxy extends CommonProxy {
       ItemGSCorpseRenderer corpseRenderer = new ItemGSCorpseRenderer();
       MinecraftForgeClient.registerItemRenderer(GSItem.corpse, corpseRenderer);
       FMLCommonHandler.instance().bus().register(corpseRenderer);
+      MinecraftForge.EVENT_BUS.register(corpseRenderer);
       ClientRegistry.bindTileEntitySpecialRenderer(TileEntityGSAltar.class, new RenderAltar());
    }
 
@@ -114,7 +116,9 @@ public class ClientProxy extends CommonProxy {
    }
 
    public void registerHandlers() {
-      FMLCommonHandler.instance().bus().register(new GSTickEventHandler());
+      if (gravestone.config.GraveStoneConfig.isFogEnabled) {
+         FMLCommonHandler.instance().bus().register(new GSTickEventHandler());
+      }
       MinecraftForge.EVENT_BUS.register(new GSRenderEventHandler());
    }
 }

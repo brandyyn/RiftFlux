@@ -26,8 +26,7 @@ public class ItemStarmetal extends Item {
     @SuppressWarnings({"rawtypes", "unchecked"})
     public void addInformation(ItemStack stack, EntityPlayer player, List tooltip, boolean advanced) {
         if (stack != null && stack.getItem() == ModItems.starmetalLumps) {
-            tooltip.add(TerraMineChestLockInfo.getTierColor(2)
-                    + "Made with the power of magic and fallen stars");
+            tooltip.add(net.minecraft.util.StatCollector.translateToLocalFormatted("text.riftflux.smade_with_the_power_of_magic_and_fallen_stars", TerraMineChestLockInfo.getTierColor(2)));
         }
     }
 

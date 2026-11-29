@@ -20,8 +20,8 @@ public class ItemPetWhistle extends ItemPetOcarina {
     }
 
     @Override
-    protected String getBondItemName() {
-        return "whistle";
+    protected String getBondItemNameKey() {
+        return "text.riftflux.bond_item.whistle";
     }
 
     @Override

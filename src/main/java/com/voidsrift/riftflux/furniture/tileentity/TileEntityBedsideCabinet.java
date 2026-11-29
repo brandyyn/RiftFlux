@@ -4,7 +4,7 @@ import com.voidsrift.riftflux.Constants;
 
 public class TileEntityBedsideCabinet extends AbstractTileEntityInventory {
     public TileEntityBedsideCabinet() {
-        super(15, "Bedside Cabinet");
+        super(15, "container.riftflux.bedside_cabinet");
     }
 
     @Override

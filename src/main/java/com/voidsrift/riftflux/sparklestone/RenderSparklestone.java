@@ -1,7 +1,9 @@
 package com.voidsrift.riftflux.sparklestone;
 
+import com.gtnewhorizons.angelica.api.ThreadSafeISBRH;
 import com.voidsrift.riftflux.ModConfig;
 import com.voidsrift.riftflux.legendgear.client.StarryOverlayRenderer;
+import com.voidsrift.riftflux.util.RFTessellatorCompat;
 import cpw.mods.fml.client.registry.ISimpleBlockRenderingHandler;
 import net.minecraft.block.Block;
 import net.minecraft.client.renderer.RenderBlocks;
@@ -13,6 +15,9 @@ import org.lwjgl.opengl.GL11;
 
 import java.util.Random;
 
+// World rendering uses the supplied RenderBlocks, a thread-local pass and published tint snapshots.
+// Inventory GL calls remain on the render thread; no tessellator is retained by this renderer.
+@ThreadSafeISBRH(perThread = false)
 public class RenderSparklestone implements ISimpleBlockRenderingHandler {
     private static final double OVERLAY_OFFSET = 0.001D;
     private static final double OVERLAY_LAYER_OFFSET = 0.00025D;
@@ -105,7 +110,7 @@ public class RenderSparklestone implements ISimpleBlockRenderingHandler {
             return renderer.renderStandardBlock(block, x, y, z);
         }
 
-        Tessellator tessellator = Tessellator.instance;
+        Tessellator tessellator = RFTessellatorCompat.current();
         int tint = StarryOverlayRenderer.getWorldSparkleTint(world, x, y, z);
         tessellator.setBrightness(240);
         StarryOverlayRenderer.setSparkleOverlayColor(tessellator, tint);

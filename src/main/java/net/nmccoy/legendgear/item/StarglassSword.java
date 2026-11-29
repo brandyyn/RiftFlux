@@ -64,7 +64,7 @@ extends ItemSword {
     }
 
     public void addInformation(ItemStack p_77624_1_, EntityPlayer p_77624_2_, List list, boolean p_77624_4_) {
-        list.add(EnumChatFormatting.RED + "Breaks on critical hit");
+        list.add(net.minecraft.util.StatCollector.translateToLocalFormatted("text.riftflux.sbreaks_on_critical_hit", EnumChatFormatting.RED));
     }
 
     @Override

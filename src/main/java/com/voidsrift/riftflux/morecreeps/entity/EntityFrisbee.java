@@ -1,7 +1,9 @@
 package com.voidsrift.riftflux.morecreeps.entity;
 
 import com.voidsrift.riftflux.morecreeps.item.CreepsItems;
+import cpw.mods.fml.common.registry.IEntityAdditionalSpawnData;
 import cpw.mods.fml.relauncher.Side;
+import io.netty.buffer.ByteBuf;
 import cpw.mods.fml.relauncher.SideOnly;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayer;
@@ -10,8 +12,8 @@ import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.util.MathHelper;
 import net.minecraft.world.World;
 
-/** Thrown frisbee; tamed Man Dogs chase it. Turns back into the item after resting on the ground. */
-public class EntityFrisbee extends Entity {
+/** Thrown frisbee; tamed Man Dogs, Hotdogs and wolves chase it ({@link com.voidsrift.riftflux.pets.EntityAIFetchFrisbee}). Turns back into the item after resting on the ground. */
+public class EntityFrisbee extends Entity implements IEntityAdditionalSpawnData {
     private static final int PICKUP_DELAY = 30;
 
     private int xTile;
@@ -114,6 +116,49 @@ public class EntityFrisbee extends Entity {
             }
 
             setDead();
+        }
+    }
+
+    /**
+     * Smooth flight, as for LegendGear bombs: the spawn carries the exact position and motion (the vanilla spawn
+     * packet rounds both), and the client then flies the frisbee itself, taking a server position only when it has
+     * drifted more than 2 blocks. Both sides run the same physics, so small corrections only caused jitter.
+     */
+    @Override
+    public void writeSpawnData(ByteBuf data) {
+        data.writeDouble(posX);
+        data.writeDouble(posY);
+        data.writeDouble(posZ);
+        data.writeDouble(motionX);
+        data.writeDouble(motionY);
+        data.writeDouble(motionZ);
+        data.writeFloat(rotationYaw);
+    }
+
+    @Override
+    public void readSpawnData(ByteBuf data) {
+        setPosition(data.readDouble(), data.readDouble(), data.readDouble());
+        motionX = data.readDouble();
+        motionY = data.readDouble();
+        motionZ = data.readDouble();
+        prevRotationYaw = rotationYaw = data.readFloat();
+        prevPosX = lastTickPosX = posX;
+        prevPosY = lastTickPosY = posY;
+        prevPosZ = lastTickPosZ = posZ;
+    }
+
+    @Override
+    @SideOnly(Side.CLIENT)
+    public void setPositionAndRotation2(double x, double y, double z, float yaw, float pitch, int increments) {
+        double dx = x - posX;
+        double dy = y - posY;
+        double dz = z - posZ;
+        setRotation(yaw, pitch);
+        if (dx * dx + dy * dy + dz * dz > 4.0D) {
+            setPosition(x, y, z);
+            prevPosX = lastTickPosX = posX;
+            prevPosY = lastTickPosY = posY;
+            prevPosZ = lastTickPosZ = posZ;
         }
     }
 

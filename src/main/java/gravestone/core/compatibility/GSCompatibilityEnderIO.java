@@ -1,7 +1,6 @@
 package gravestone.core.compatibility;
 
 import gravestone.config.GraveStoneConfig;
-import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import net.minecraft.enchantment.Enchantment;
@@ -17,14 +16,15 @@ public class GSCompatibilityEnderIO {
 
    public static void getSoulboundItemsBack(List<ItemStack> items, EntityPlayer player) {
       if (isInstalled() && GraveStoneConfig.enableEnderIOSoulbound) {
-         Iterator<ItemStack> it = items.iterator();
-
-         while(it.hasNext()) {
-            ItemStack stack = it.next();
+         for (int i = 0; i < items.size();) {
+            ItemStack stack = items.get(i);
             if (stack != null && hasSoulbound(stack)) {
-               player.inventory.addItemStackToInventory(stack.copy());
-               it.remove();
-            }
+               // Claim the saved entry before inventory callbacks can trigger another restoration.
+               items.remove(i);
+               if (!player.inventory.addItemStackToInventory(stack) && stack.stackSize > 0) {
+                  player.dropPlayerItemWithRandomChoice(stack, false);
+               }
+            } else ++i;
          }
       }
 

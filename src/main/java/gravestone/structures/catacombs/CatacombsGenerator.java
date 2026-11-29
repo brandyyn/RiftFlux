@@ -3,8 +3,7 @@ package gravestone.structures.catacombs;
 import gravestone.config.GraveStoneConfig;
 import gravestone.core.logger.GSLogger;
 import gravestone.structures.GSStructureGenerator;
-import gravestone.structures.StructurePositionIndex;
-import java.util.LinkedList;
+import gravestone.structures.PersistentStructureIndex;
 import java.util.Random;
 import net.minecraft.util.ChunkCoordinates;
 import net.minecraft.village.Village;
@@ -16,9 +15,8 @@ public class CatacombsGenerator implements GSStructureGenerator {
    public static final byte CATACOMBS_RANGE = 100;
    public static final int CATACOMBS_DISTANCE = 1500;
    public static final int DISTANCE_FROM_SPAWN = 1000;
-   public static final double DEFAULT_GENERATION_CHANCE = 3.3E-4D;
-   protected static LinkedList<CatacombsPosition> structuresList = new LinkedList<>();
-   private static final StructurePositionIndex STRUCTURE_INDEX = new StructurePositionIndex(256);
+   // Saved per dimension so the spacing rule survives restarts; the data name predates the shared index.
+   private static final PersistentStructureIndex STRUCTURE_INDEX = new PersistentStructureIndex("riftflux_gravestone_catacombs", 256);
 
    private CatacombsGenerator() {
       instance = this;
@@ -37,8 +35,7 @@ public class CatacombsGenerator implements GSStructureGenerator {
             new CatacombsUnderground(world, rand, direction, surface.getMausoleumX(), surface.getMausoleumY(), surface.getMausoleumZ());
          }
 
-         structuresList.add(new CatacombsPosition(world.provider.dimensionId, x, z));
-         STRUCTURE_INDEX.add(world.provider.dimensionId, x, z);
+         STRUCTURE_INDEX.record(world, x, z);
          return true;
       } else {
          return false;
@@ -46,12 +43,16 @@ public class CatacombsGenerator implements GSStructureGenerator {
    }
 
    protected static boolean canSpawnStructureAtCoords(World world, int x, int z, double chance) {
-      double generationChance = CatacombsGenerationConfig.getGenerationChance(world, x, z);
-      return generationChance >= 0.0D && chance < generationChance && noAnyInRange(x, z, world);
+      // Cheapest decisive checks first: this runs for every generated chunk, and the chance roll
+      // rejects almost all of them before any biome, structure-index or village lookup.
+      return CatacombsGenerationConfig.isDimensionAllowed(world.provider.dimensionId)
+            && chance < CatacombsGenerationConfig.getChance(world.provider.dimensionId)
+            && CatacombsGenerationConfig.isBiomeAllowed(world, x, z)
+            && noAnyInRange(x, z, world);
    }
 
    protected static boolean noAnyInRange(int x, int z, World world) {
-      if (STRUCTURE_INDEX.hasInRange(world.provider.dimensionId, x, z, CATACOMBS_DISTANCE)) {
+      if (STRUCTURE_INDEX.hasInRange(world, x, z, CATACOMBS_DISTANCE)) {
          return false;
       }
 
@@ -79,11 +80,15 @@ public class CatacombsGenerator implements GSStructureGenerator {
       if (world == null || world.provider == null) {
          return false;
       }
-      return STRUCTURE_INDEX.hasInRange(world.provider.dimensionId, x, z, range);
+      return STRUCTURE_INDEX.hasInRange(world, x, z, range);
+   }
+
+   /** Drops one dimension's cached positions; they reload from its saved data on next use. */
+   public static void unloadDimension(int dimensionId) {
+      STRUCTURE_INDEX.unloadDimension(dimensionId);
    }
 
    public static void clearStructureCache() {
-      structuresList.clear();
       STRUCTURE_INDEX.clear();
    }
 
@@ -93,22 +98,17 @@ public class CatacombsGenerator implements GSStructureGenerator {
 
       for(int xPos = x; xPos < x + 16; ++xPos) {
          for(int zPos = z; zPos < z + 16; ++zPos) {
-            height += world.getTopSolidOrLiquidBlock(xPos, zPos);
+            int top = world.getTopSolidOrLiquidBlock(xPos, zPos);
+            // The mausoleum and graveyard need dry ground; a liquid surface means ocean,
+            // river or lake, where the structure would be built floating on the water.
+            if (top > 0 && world.getBlock(xPos, top - 1, zPos).getMaterial().isLiquid()) {
+               return false;
+            }
+            height += top;
             ++count;
          }
       }
       return height / count < GraveStoneConfig.maxCatacombsHeight;
    }
 
-   protected static final class CatacombsPosition {
-      private final int dimensionId;
-      private final int x;
-      private final int z;
-
-      private CatacombsPosition(int dimensionId, int x, int z) {
-         this.dimensionId = dimensionId;
-         this.x = x;
-         this.z = z;
-      }
-   }
 }

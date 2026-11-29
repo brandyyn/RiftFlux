@@ -102,11 +102,13 @@ public class EntityGrindStar extends Entity implements IEntityAdditionalSpawnDat
 
     public static List<Vec3> getNodesNearButNotAt(World world, int x, int y, int z, int radius, net.minecraft.block.Block originBlock) {
         ArrayList<Vec3> nodes = new ArrayList<Vec3>();
+        int originGlint = StarNodeGlint.get(world, x, y, z, originBlock);
         for (int ix = x - radius; ix <= x + radius; ix++) {
             for (int iy = y - radius; iy <= y + radius; iy++) {
                 for (int iz = z - radius; iz <= z + radius; iz++) {
                     net.minecraft.block.Block candidateBlock = world.getBlock(ix, iy, iz);
-                    if (!(ix == x && iy == y && iz == z) && canConnectNodeBlocks(originBlock, candidateBlock)) {
+                    if (!(ix == x && iy == y && iz == z)
+                            && canConnectNodeBlocks(originBlock, originGlint, candidateBlock, world, ix, iy, iz)) {
                         nodes.add(vec(ix + 0.5D, iy + 0.5D + YOFF, iz + 0.5D));
                     }
                 }
@@ -598,6 +600,7 @@ public class EntityGrindStar extends Entity implements IEntityAdditionalSpawnDat
         }
 
         int maxRadius = getLinkDistance();
+        int originGlint = StarNodeGlint.get(world, originX, originY, originZ, originBlock);
         Vec3 bestSafeZone = null;
         int bestSafeZoneRadius = Integer.MAX_VALUE;
         double bestSafeZoneLateralSq = Double.MAX_VALUE;
@@ -625,7 +628,7 @@ public class EntityGrindStar extends Entity implements IEntityAdditionalSpawnDat
                         }
 
                         net.minecraft.block.Block candidateBlock = world.getBlock(ix, iy, iz);
-                        if (!canConnectNodeBlocks(originBlock, candidateBlock)) {
+                        if (!canConnectNodeBlocks(originBlock, originGlint, candidateBlock, world, ix, iy, iz)) {
                             continue;
                         }
 
@@ -822,19 +825,27 @@ public class EntityGrindStar extends Entity implements IEntityAdditionalSpawnDat
         return closest;
     }
 
-    private static boolean isStarbeamNode(net.minecraft.block.Block block) {
-        return block == LegendGear.blockGrindNode
+    static boolean isStarbeamNode(net.minecraft.block.Block block) {
+        return block instanceof net.nmccoy.legendgear.legacy.blocks.BlockGrindNode
                 || (LegendGear.infusedStarPiecesActAsStarbeamRails && block == LegendGear2.infusedStarPieceBlock);
     }
 
-    private static boolean canConnectNodeBlocks(net.minecraft.block.Block originBlock, net.minecraft.block.Block candidateBlock) {
+    /** Glint Rune coloured nodes link only to nodes of the same colour; uncoloured nodes link only to uncoloured ones. */
+    private static boolean canConnectNodeBlocks(net.minecraft.block.Block originBlock, int originGlint,
+            net.minecraft.block.Block candidateBlock, World world, int x, int y, int z) {
         if (!isStarbeamNode(candidateBlock)) {
             return false;
         }
         if (!isStarbeamNode(originBlock)) {
             return true;
         }
-        return LegendGear.starbeamRailConnectAcrossTypes || originBlock == candidateBlock;
+        // Rail colours are separate blocks, so "same type" compares rail vs star piece, not block identity.
+        if (!LegendGear.starbeamRailConnectAcrossTypes
+                && (originBlock instanceof net.nmccoy.legendgear.legacy.blocks.BlockGrindNode)
+                        != (candidateBlock instanceof net.nmccoy.legendgear.legacy.blocks.BlockGrindNode)) {
+            return false;
+        }
+        return StarNodeGlint.get(world, x, y, z, candidateBlock) == originGlint;
     }
 
     @Override

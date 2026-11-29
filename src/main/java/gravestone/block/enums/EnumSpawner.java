@@ -7,6 +7,7 @@ public enum EnumSpawner implements IBlockEnum {
    SKELETON_SPAWNER("block.spawner.skeleton"),
    ZOMBIE_SPAWNER("block.spawner.zombie");
 
+   private static final EnumSpawner[] BY_ID = values();
    private String name;
 
    private EnumSpawner(String name) {
@@ -18,6 +19,6 @@ public enum EnumSpawner implements IBlockEnum {
    }
 
    public static EnumSpawner getById(byte id) {
-      return id < values().length ? values()[id] : ZOMBIE_SPAWNER;
+      return id < BY_ID.length ? BY_ID[id] : ZOMBIE_SPAWNER;
    }
 }

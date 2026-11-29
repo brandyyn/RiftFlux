@@ -18,9 +18,8 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.ModifyArgs;
+import org.spongepowered.asm.mixin.injection.ModifyArg;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
-import org.spongepowered.asm.mixin.injection.invoke.arg.Args;
 
 @Mixin(RendererLivingEntity.class)
 public abstract class MixinRendererLivingEntity_PetKnockdown implements PetKnockdownPoseAccess {
@@ -54,13 +53,15 @@ public abstract class MixinRendererLivingEntity_PetKnockdown implements PetKnock
     ) {
         boolean knockedDown = PetKnockdown.isKnockedDown(entity);
         this.riftflux$knockdownRenderStates.add(knockedDown);
+        // Every rendered mob passes here each frame: ordinary mobs push only the boolean above.
+        if (!knockedDown) {
+            return;
+        }
         Entity mount = entity.ridingEntity;
         this.riftflux$petRenderMounts.push(mount == null ? riftflux$NO_MOUNT : mount);
-        if (knockedDown) {
-            entity.ridingEntity = null;
-        }
+        entity.ridingEntity = null;
 
-        if (!knockedDown || !ModConfig.showPetKnockdownRedTint) {
+        if (!ModConfig.showPetKnockdownRedTint) {
             this.riftflux$petDeathTimes.add(riftflux$NOT_KNOCKED_DOWN);
             return;
         }
@@ -81,8 +82,9 @@ public abstract class MixinRendererLivingEntity_PetKnockdown implements PetKnock
             float partialTicks,
             CallbackInfo ci
     ) {
-        if (!this.riftflux$knockdownRenderStates.isEmpty()) {
-            this.riftflux$knockdownRenderStates.removeBoolean(this.riftflux$knockdownRenderStates.size() - 1);
+        if (this.riftflux$knockdownRenderStates.isEmpty()
+                || !this.riftflux$knockdownRenderStates.removeBoolean(this.riftflux$knockdownRenderStates.size() - 1)) {
+            return;
         }
         if (!this.riftflux$petRenderMounts.isEmpty()) {
             Object previousMount = this.riftflux$petRenderMounts.pop();
@@ -98,32 +100,54 @@ public abstract class MixinRendererLivingEntity_PetKnockdown implements PetKnock
         }
     }
 
-    @ModifyArgs(
+    // Head yaw (index 4) and pitch (index 5). One @ModifyArg per argument: @ModifyArgs boxed all seven
+    // arguments into an Args object for every mob on every frame.
+    @ModifyArg(
             method = "doRender(Lnet/minecraft/entity/EntityLivingBase;DDDFF)V",
             at = @At(
                     value = "INVOKE",
                     target = "Lnet/minecraft/client/renderer/entity/RendererLivingEntity;renderModel(Lnet/minecraft/entity/EntityLivingBase;FFFFFF)V"
-            )
+            ),
+            index = 4
     )
-    private void riftflux$freezeKnockedDownMainModelHead(Args args) {
-        if (riftflux$isRenderingKnockedDownPet()) {
-            args.set(4, Float.valueOf(0.0F));
-            args.set(5, Float.valueOf(0.0F));
-        }
+    private float riftflux$freezeKnockedDownMainModelYaw(float value) {
+        return riftflux$isRenderingKnockedDownPet() ? 0.0F : value;
     }
 
-    @ModifyArgs(
+    @ModifyArg(
+            method = "doRender(Lnet/minecraft/entity/EntityLivingBase;DDDFF)V",
+            at = @At(
+                    value = "INVOKE",
+                    target = "Lnet/minecraft/client/renderer/entity/RendererLivingEntity;renderModel(Lnet/minecraft/entity/EntityLivingBase;FFFFFF)V"
+            ),
+            index = 5
+    )
+    private float riftflux$freezeKnockedDownMainModelPitch(float value) {
+        return riftflux$isRenderingKnockedDownPet() ? 0.0F : value;
+    }
+
+    @ModifyArg(
             method = "doRender(Lnet/minecraft/entity/EntityLivingBase;DDDFF)V",
             at = @At(
                     value = "INVOKE",
                     target = "Lnet/minecraft/client/model/ModelBase;render(Lnet/minecraft/entity/Entity;FFFFFF)V"
-            )
+            ),
+            index = 4
     )
-    private void riftflux$freezeKnockedDownRenderPassHead(Args args) {
-        if (riftflux$isRenderingKnockedDownPet()) {
-            args.set(4, Float.valueOf(0.0F));
-            args.set(5, Float.valueOf(0.0F));
-        }
+    private float riftflux$freezeKnockedDownRenderPassYaw(float value) {
+        return riftflux$isRenderingKnockedDownPet() ? 0.0F : value;
+    }
+
+    @ModifyArg(
+            method = "doRender(Lnet/minecraft/entity/EntityLivingBase;DDDFF)V",
+            at = @At(
+                    value = "INVOKE",
+                    target = "Lnet/minecraft/client/model/ModelBase;render(Lnet/minecraft/entity/Entity;FFFFFF)V"
+            ),
+            index = 5
+    )
+    private float riftflux$freezeKnockedDownRenderPassPitch(float value) {
+        return riftflux$isRenderingKnockedDownPet() ? 0.0F : value;
     }
 
     @Unique

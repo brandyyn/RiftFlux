@@ -52,6 +52,8 @@ public class ContainerCrate extends ContainerBetterStorage {
 	
 	@Override
 	public ItemStack transferStackInSlot(EntityPlayer player, int slotId) {
+		if (!canInteractWith(player) || slotId < 0 || slotId >= inventorySlots.size()
+				|| !getSlot(slotId).canTakeStack(player)) return null;
 		// On the client, don't do anything fancy, just
 		// use ContainerBetterStorage.transferStackInSlot.
 		if (playerView == null)
@@ -64,17 +66,22 @@ public class ContainerCrate extends ContainerBetterStorage {
 		
 		// If slot is in the container inventory, try to transfer the item to the player.
 		if (slotId < getColumns() * getRows()) {
-			int count = slotStack.stackSize;
-			boolean success = mergeItemStack(slotStack, playerView.getSizeInventory(), inventorySlots.size(), true);
-			int amount = count - slotStack.stackSize;
-			slotStack.stackSize = count;
-			playerView.decrStackSize(slotId, amount);
+			// Withdraw from the shared pile before destination inventory callbacks run.
+			ItemStack withdrawn = playerView.decrStackSize(slotId, slotStack.stackSize);
+			if (withdrawn == null) return null;
+			boolean success = mergeItemStack(withdrawn, playerView.getSizeInventory(), inventorySlots.size(), true);
+			if (withdrawn.stackSize > 0) {
+				ItemStack overflow = playerView.data.addItems(withdrawn);
+				if (overflow != null) player.dropPlayerItemWithRandomChoice(overflow, false);
+			}
 			if (!success) return null;
 		
 		// If slot is in the player inventory, try to transfer the item to the container.
 		} else {
 			boolean success = playerView.canFitSome(slotStack);
-			ItemStack overflow = playerView.data.addItems(slotStack);
+			ItemStack withdrawn = slot.decrStackSize(slotStack.stackSize);
+			if (withdrawn == null) return null;
+			ItemStack overflow = playerView.data.addItems(withdrawn);
 			slot.putStack(overflow);
 			// Send slot contents to player if it doesn't match the calculated overflow.
 			((EntityPlayerMP)player).playerNetServerHandler.sendPacket(

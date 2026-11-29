@@ -75,8 +75,8 @@ public class EntityAISootPressButton extends EntityAIBase {
             this.updatePathToTarget();
         }
         if (this.isNearTarget()) {
-            Block block = this.sprite.worldObj.getBlock(this.targetX, this.targetY, this.targetZ);
-            if (block instanceof BlockButton && (this.sprite.worldObj.getBlockMetadata(this.targetX, this.targetY, this.targetZ) & 8) == 0) {
+            if (this.isUnpressedButton(this.targetX, this.targetY, this.targetZ)) {
+                Block block = this.sprite.worldObj.getBlock(this.targetX, this.targetY, this.targetZ);
                 block.onBlockActivated(this.sprite.worldObj, this.targetX, this.targetY, this.targetZ, null, 0, 0.5F, 0.5F, 0.5F);
                 this.sprite.playSound("random.click", 0.3F, 0.6F);
             }
@@ -131,7 +131,9 @@ public class EntityAISootPressButton extends EntityAIBase {
     }
 
     private boolean isUnpressedButton(int x, int y, int z) {
-        return this.sprite.worldObj.getBlock(x, y, z) instanceof BlockButton
+        // Random search positions and remembered targets can cross the loaded-chunk boundary.
+        return this.sprite.worldObj.blockExists(x, y, z)
+                && this.sprite.worldObj.getBlock(x, y, z) instanceof BlockButton
                 && (this.sprite.worldObj.getBlockMetadata(x, y, z) & 8) == 0;
     }
 

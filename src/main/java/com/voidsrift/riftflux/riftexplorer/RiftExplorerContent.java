@@ -80,7 +80,7 @@ public final class RiftExplorerContent {
             invokeLifecycle(archery, "init", FMLInitializationEvent.class, event);
             invokeStaticNoArg("zairus.worldexplorer.core.items.WorldExplorerItems", "register");
             invokeLifecycle(proxy, "init", FMLInitializationEvent.class, event);
-            registerCoreRecipesWithoutStudyDesk();
+            registerCoreRecipes();
             registerEventHandlers();
             // Keep Battlegear's optional API out of the active class-loading path
             // when that mod is not installed.
@@ -130,17 +130,11 @@ public final class RiftExplorerContent {
 
         removeRecipesByOutputItems(journal, explorerBag, quiver);
 
-        Block studyDesk = (Block) getStaticField(Class.forName("zairus.worldexplorer.core.block.WorldExplorerBlocks"), "studydesk");
-        if (studyDesk != null) {
-            studyDesk.setCreativeTab(null);
-            removeRecipesByOutputItem(Item.getItemFromBlock(studyDesk));
-        }
-
         registerVanillaUpgradeRecipes();
     }
 
-    private static void registerCoreRecipesWithoutStudyDesk() throws Exception {
-        // RiftFlux removes the Study Desk completely, but the needle recipe is still required for archery progression.
+    private static void registerCoreRecipes() throws Exception {
+        // The needle recipe is required for archery progression.
         Item needle = getStaticItem("zairus.worldexplorer.core.items.WorldExplorerItems", "needle");
         if (needle != null) {
             GameRegistry.addShapelessRecipe(new ItemStack(needle, 6), Blocks.cactus);

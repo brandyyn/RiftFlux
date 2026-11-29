@@ -17,6 +17,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 /**
  * Invincibility logic for:
  *  - Rideable entities being ridden by a player (config: invincibleRideableEntities)
+ *  - Redirecting damage from a player-ridden mount to its rider (config: rideableDamageTransfersToRider)
  *  - Owned mobs / pets (config: invincibleOwnedMobs, invincibleOwnedAllMobs)
  */
 @Mixin(EntityLivingBase.class)
@@ -29,70 +30,54 @@ public abstract class MixinEntityLivingBase_PetInvincibility {
     )
     private void rf$invincibilityHandlers(DamageSource source, float amount, CallbackInfoReturnable<Boolean> cir) {
         EntityLivingBase self = (EntityLivingBase) (Object) this;
+        Entity riddenBy = self.riddenByEntity;
+        boolean riddenByPlayer = riddenBy instanceof EntityPlayer;
+
+        // Cheapest decisive reject first: most damaged entities have no rider, and pet checks are off by default.
+        if (!riddenByPlayer && !ModConfig.invincibleOwnedMobs) {
+            return;
+        }
 
         // Server side only
-        if (self.worldObj == null || self.worldObj.isRemote) {
+        if (self.worldObj.isRemote) {
             return;
         }
 
-        // === 1) Rideable entities: anything currently ridden by a player ===
-        if (ModConfig.invincibleRideableEntities
-                && self.riddenByEntity instanceof EntityPlayer
-                && !PetKnockdown.isProtectedPet(self)) {
-            // Any mob / mount being ridden by a player is invincible
+        if (riddenByPlayer && ModConfig.rideableDamageTransfersToRider) {
+            EntityPlayer rider = (EntityPlayer) riddenBy;
+            // The mount never takes the hit; the rider takes it through normal damage handling,
+            // which applies the rider's own hurtResistantTime (i-frames), armor and potions.
+            // Hits from the rider on their own mount are just cancelled rather than reflected back.
+            if (source.getEntity() != rider) {
+                float transferred = amount * ModConfig.rideableDamageTransferMultiplier;
+                if (transferred > 0.0F) {
+                    rider.attackEntityFrom(source, transferred);
+                }
+            }
             cir.setReturnValue(false);
-            cir.cancel();
             return;
         }
 
-        // === 2) Owned mobs / pets ===
-        if (!ModConfig.invincibleOwnedMobs) {
-            return; // feature disabled
-        }
-
-        // Knockdown replaces old full invincibility for pets it protects.
-        if (PetKnockdown.isProtectedPet(self)) {
+        boolean ridden = riddenByPlayer && ModConfig.invincibleRideableEntities;
+        boolean ownable = ModConfig.invincibleOwnedMobs && self instanceof IEntityOwnable;
+        if ((!ridden && !ownable) || PetKnockdown.isProtectedPet(self)) {
             return;
         }
 
-        // Only care about entities that are "ownable"
-        if (!(self instanceof IEntityOwnable)) {
-            return;
-        }
-
-        IEntityOwnable owned = (IEntityOwnable) self;
-        Entity owner = owned.getOwner();
-
-        // Only if the owner is a player
-        if (!(owner instanceof EntityPlayer)) {
-            return;
-        }
-
-        // Mode 1: old behavior – ALL IEntityOwnable with player owner
-        if (ModConfig.invincibleOwnedAllMobs) {
+        if (ridden) {
             cir.setReturnValue(false);
-            cir.cancel();
             return;
         }
 
-        // Mode 2: only true tamed pets (EntityTameable / EntityHorse)
-        boolean isTamedPet = false;
-
-        if (self instanceof EntityTameable) {
-            isTamedPet = ((EntityTameable) self).isTamed();
+        if (!ModConfig.invincibleOwnedAllMobs) {
+            boolean tameablePet = self instanceof EntityTameable && ((EntityTameable) self).isTamed();
+            boolean tameHorse = !tameablePet && self instanceof EntityHorse && ((EntityHorse) self).isTame();
+            if (!tameablePet && !tameHorse) {
+                return;
+            }
         }
-
-        if (!isTamedPet && self instanceof EntityHorse) {
-            isTamedPet = ((EntityHorse) self).isTame();
+        if (((IEntityOwnable) self).getOwner() instanceof EntityPlayer) {
+            cir.setReturnValue(false);
         }
-
-        if (!isTamedPet) {
-            // Likely a modded summon or non-tamed ownable entity – let it take damage
-            return;
-        }
-
-        // Block ALL damage to tamed pets owned by players
-        cir.setReturnValue(false);
-        cir.cancel();
     }
 }

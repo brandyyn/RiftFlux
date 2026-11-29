@@ -33,29 +33,18 @@ public abstract class MixinWorldServer_ConfiguredMobDimensions {
         return ConfiguredMobSpawns.selectSpawn((WorldServer) (Object) this,
                 (java.util.List<BiomeGenBase.SpawnListEntry>) candidates, type, x, y, z);
     }
-    @Inject(method = "spawnRandomCreature", at = @At("RETURN"), cancellable = true)
-    private void riftflux$filterConfiguredNaturalSpawn(
-            EnumCreatureType creatureType,
-            int x,
-            int y,
-            int z,
-            CallbackInfoReturnable<BiomeGenBase.SpawnListEntry> cir
-    ) {
+
+    /**
+     * No monster can spawn during the grace period or a disabled moon phase, so the monster roll is skipped before
+     * the potential-spawns event and list work. Every other rule (configured rows, whitelist-only biomes,
+     * blacklist-only rows, the hostile window) is applied once, as zero weights in selectSpawn, so the result needs
+     * no second check.
+     */
+    @Inject(method = "spawnRandomCreature", at = @At("HEAD"), cancellable = true)
+    private void riftflux$skipBlockedMonsterRoll(EnumCreatureType creatureType, int x, int y, int z,
+            CallbackInfoReturnable<BiomeGenBase.SpawnListEntry> cir) {
         if (creatureType == EnumCreatureType.monster
                 && !HostileSpawnRules.allowsNaturalHostileSpawning((WorldServer) (Object) this)) {
-            cir.setReturnValue(null);
-            return;
-        }
-
-        BiomeGenBase.SpawnListEntry entry = cir.getReturnValue();
-        if (entry != null
-                && !ConfiguredMobSpawns.allowsNaturalSpawn(
-                        entry.entityClass,
-                        (WorldServer) (Object) this,
-                        x,
-                        y,
-                        z
-                )) {
             cir.setReturnValue(null);
         }
     }

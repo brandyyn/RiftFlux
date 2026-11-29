@@ -76,9 +76,9 @@ extends LGItem {
     public static String getInfuseRequirementLine() {
         int cost = StarDust.getInfuseLevelCost();
         if (cost == 0) {
-            return "Hold right-click to infuse for free";
+            return net.minecraft.util.StatCollector.translateToLocal("tooltip.legendgear.star_dust.infuse_free");
         }
-        return "Spend " + cost + " XP " + (cost == 1 ? "level" : "levels") + " to infuse";
+        return net.minecraft.util.StatCollector.translateToLocalFormatted(cost == 1 ? "tooltip.legendgear.star_dust.infuse_cost_one" : "tooltip.legendgear.star_dust.infuse_cost", cost);
     }
 
     @Override

@@ -3,52 +3,44 @@ package com.voidsrift.riftflux.vortex.lib.helper;
 import net.minecraft.client.Minecraft;
 import net.minecraft.item.ItemStack;
 import org.lwjgl.opengl.GL11;
-import org.lwjgl.opengl.GL14;
-import org.spongepowered.asm.mixin.injection.invoke.arg.Args;
 
 
 public final class ArmoredArmsGlintHelper {
-    private static boolean subtractiveBlend;
-    private static boolean translucentItemPass;
     private static boolean armorGlintPass;
     private static ItemStack currentArmorStack;
 
     private ArmoredArmsGlintHelper() {}
 
-    public static void applyHeldItemGlintArgs(Args args) {
-        Minecraft mc = Minecraft.getMinecraft();
-        ItemStack held = mc.thePlayer == null ? null : mc.thePlayer.getHeldItem();
-        applyItemGlintArgs(held, args);
+    /** Render-thread scratch for {@link EnchantHelper#fillGlintColor}. */
+    private static final float[] CHANNEL_SCRATCH = new float[3];
+
+    /**
+     * One colour channel (0-2 RGB, 3 alpha) for a held-item glint, or {@code original} when the stack
+     * has no visible custom glint. Per-channel so mixins can use allocation-free {@code @ModifyArg}
+     * instead of {@code @ModifyArgs}, which boxes every argument on every draw.
+     */
+    public static float itemGlintChannel(ItemStack itemStack, int channel, float original) {
+        return glintChannel(itemStack, channel, original, com.voidsrift.riftflux.ModConfig.translucentItemRuneGlint);
     }
 
-    public static void applyItemGlintArgs(ItemStack itemStack, Args args) {
-        if (com.voidsrift.riftflux.ModConfig.translucentItemRuneGlint
-                && EnchantHelper.hasCustomGlint(itemStack) && !isNullGlint(itemStack)) {
-            int rune = itemStack.getTagCompound().getInteger(EnchantHelper.CUSTOM_GLINT_TAG);
-            if (!translucentItemPass) {
-                GL11.glPushAttrib(GL11.GL_COLOR_BUFFER_BIT | GL11.GL_CURRENT_BIT
-                        | GL11.GL_ENABLE_BIT | GL11.GL_DEPTH_BUFFER_BIT);
-                translucentItemPass = true;
-            }
-            com.voidsrift.riftflux.vortex.client.TranslucentItemGlint.begin(rune);
-            args.set(0, com.voidsrift.riftflux.vortex.client.TranslucentItemGlint.colorComponent(rune, 0));
-            args.set(1, com.voidsrift.riftflux.vortex.client.TranslucentItemGlint.colorComponent(rune, 1));
-            args.set(2, com.voidsrift.riftflux.vortex.client.TranslucentItemGlint.colorComponent(rune, 2));
-            args.set(3, 1.0F);
-            return;
+    /** Chest-armour glint channel; this path always used the opaque rune colours. */
+    public static float chestArmorGlintChannel(int channel, float original) {
+        return glintChannel(getArmorStackForGlint(), channel, original, false);
+    }
+
+    private static float glintChannel(ItemStack itemStack, int channel, float original, boolean translucentRunes) {
+        if (!EnchantHelper.hasCustomGlint(itemStack) || isNullGlint(itemStack)) {
+            return original;
         }
-        applyGlintArgs(itemStack, args);
-    }
-
-    public static void applyChestArmorGlintArgs(Args args) {
-        applyGlintArgs(getArmorStackForGlint(), args);
-    }
-
-    public static void applyArmorModelGlintArgs(Args args) {
-        if (!armorGlintPass) {
-            return;
+        if (channel == 3) {
+            return 1.0F;
         }
-        applyGlint3fArgs(getArmorStackForGlint(), args);
+        int rune = itemStack.getTagCompound().getInteger(EnchantHelper.CUSTOM_GLINT_TAG);
+        if (translucentRunes) {
+            return com.voidsrift.riftflux.vortex.client.TranslucentItemGlint.colorComponent(rune, channel);
+        }
+        EnchantHelper.fillGlintColor(rune, CHANNEL_SCRATCH);
+        return CHANNEL_SCRATCH[channel];
     }
 
     public static void applyArmorModelGlintColorIfActive() {
@@ -67,17 +59,6 @@ public final class ArmoredArmsGlintHelper {
         return currentArmorStack;
     }
 
-    public static void resetBlendEquation() {
-        if (translucentItemPass) {
-            com.voidsrift.riftflux.vortex.client.TranslucentItemGlint.end();
-            GL11.glPopAttrib();
-            translucentItemPass = false;
-        }
-        if (subtractiveBlend) {
-            GL14.glBlendEquation(GL14.GL_FUNC_ADD);
-            subtractiveBlend = false;
-        }
-    }
 
     public static void beginArmorGlintPass() {
         armorGlintPass = true;
@@ -85,7 +66,6 @@ public final class ArmoredArmsGlintHelper {
 
     public static void endArmorGlintPass() {
         armorGlintPass = false;
-        resetBlendEquation();
         currentArmorStack = null;
     }
 
@@ -112,41 +92,7 @@ public final class ArmoredArmsGlintHelper {
         return currentArmorStack != null ? currentArmorStack : liveChest;
     }
 
-    private static void applyGlintArgs(ItemStack itemStack, Args args) {
-        subtractiveBlend = false;
-        if (!EnchantHelper.hasCustomGlint(itemStack) || isNullGlint(itemStack)) {
-            return;
-        }
-
-        GlintColor color = resolveColor(itemStack.getTagCompound().getInteger(EnchantHelper.CUSTOM_GLINT_TAG));
-        if (color.subtractive) {
-            GL14.glBlendEquation(GL14.GL_FUNC_REVERSE_SUBTRACT);
-            subtractiveBlend = true;
-        }
-        args.set(0, color.red);
-        args.set(1, color.green);
-        args.set(2, color.blue);
-        args.set(3, 1.0F);
-    }
-
-    private static void applyGlint3fArgs(ItemStack itemStack, Args args) {
-        subtractiveBlend = false;
-        if (!EnchantHelper.hasCustomGlint(itemStack) || isNullGlint(itemStack)) {
-            return;
-        }
-
-        GlintColor color = resolveColor(itemStack.getTagCompound().getInteger(EnchantHelper.CUSTOM_GLINT_TAG));
-        if (color.subtractive) {
-            GL14.glBlendEquation(GL14.GL_FUNC_REVERSE_SUBTRACT);
-            subtractiveBlend = true;
-        }
-        args.set(0, color.red);
-        args.set(1, color.green);
-        args.set(2, color.blue);
-    }
-
     public static void applyArmorModelGlintColor() {
-        subtractiveBlend = false;
         if (!armorGlintPass) {
             GL11.glColor3f(1.0F, 1.0F, 1.0F);
             return;
@@ -158,30 +104,9 @@ public final class ArmoredArmsGlintHelper {
             return;
         }
 
-        GlintColor color = resolveColor(armorStack.getTagCompound().getInteger(EnchantHelper.CUSTOM_GLINT_TAG));
-        if (color.subtractive) {
-            GL14.glBlendEquation(GL14.GL_FUNC_REVERSE_SUBTRACT);
-            subtractiveBlend = true;
-        }
-        GL11.glColor3f(color.red, color.green, color.blue);
+        // Runs per armour model part during glint passes: scratch array, no per-call objects.
+        EnchantHelper.fillGlintColor(armorStack.getTagCompound().getInteger(EnchantHelper.CUSTOM_GLINT_TAG), CHANNEL_SCRATCH);
+        GL11.glColor3f(CHANNEL_SCRATCH[0], CHANNEL_SCRATCH[1], CHANNEL_SCRATCH[2]);
     }
 
-    private static GlintColor resolveColor(int customGlint) {
-        EnchantHelper.GlintColor resolved = EnchantHelper.resolveGlintColor(customGlint);
-        return new GlintColor(resolved.red, resolved.green, resolved.blue, resolved.subtractive);
-    }
-
-    private static final class GlintColor {
-        private final float red;
-        private final float green;
-        private final float blue;
-        private final boolean subtractive;
-
-        private GlintColor(float red, float green, float blue, boolean subtractive) {
-            this.red = red;
-            this.green = green;
-            this.blue = blue;
-            this.subtractive = subtractive;
-        }
-    }
 }

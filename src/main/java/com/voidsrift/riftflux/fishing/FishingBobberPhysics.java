@@ -243,7 +243,7 @@ public final class FishingBobberPhysics {
         Vec3 entityEnd = blockHit == null
                 ? end
                 : blockHit.hitVec;
-        Entity entityHit = findEntityHit(hook, start, entityEnd, state.flightTicks);
+        Entity entityHit = findEntityHit(hook, start, entityEnd);
         if (entityHit != null) {
             MovingObjectPosition hit = new MovingObjectPosition(entityHit);
             // Fishing hooks are utility attachments, not attack projectiles.
@@ -304,14 +304,13 @@ public final class FishingBobberPhysics {
     /**
      * Vanilla's hook checks entities along the cast segment before moving.  The
      * custom fluid path used to omit that pass, so field_146043_c was never set
-     * and reeling could not pull a mob.  Keep the same expanded-AABB test and
-     * owner grace period while retaining configured-fluid block handling.
+     * and reeling could not pull a mob.  Keep the same expanded-AABB test,
+     * excluding the owner entirely, while retaining configured-fluid block handling.
      */
     private static Entity findEntityHit(
             EntityFishHook hook,
             Vec3 start,
-            Vec3 end,
-            int flightTicks
+            Vec3 end
     ) {
         Entity nearest = null;
         double nearestDistance = 0.0D;
@@ -322,8 +321,10 @@ public final class FishingBobberPhysics {
         );
         for (Object candidate : entities) {
             Entity entity = (Entity) candidate;
-            if (!entity.canBeCollidedWith()
-                    || entity == hook.field_146042_b && flightTicks < 5) {
+            // Never hook the owner. Vanilla only skips the owner for five
+            // ticks, so a short cast landing near the player's expanded box
+            // attached to the player and snapped back as if recalled.
+            if (!entity.canBeCollidedWith() || entity == hook.field_146042_b) {
                 continue;
             }
 

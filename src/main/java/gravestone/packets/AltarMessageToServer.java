@@ -5,6 +5,7 @@ import cpw.mods.fml.common.network.simpleimpl.IMessage;
 import cpw.mods.fml.common.network.simpleimpl.IMessageHandler;
 import cpw.mods.fml.common.network.simpleimpl.MessageContext;
 import gravestone.core.GSMessageHandler;
+import gravestone.gui.container.AltarContainer;
 import gravestone.item.ItemGSCorpse;
 import gravestone.item.corpse.CorpseHelper;
 import gravestone.tileentity.TileEntityGSAltar;
@@ -14,7 +15,6 @@ import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.item.ItemStack;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.world.World;
-import net.minecraftforge.common.DimensionManager;
 
 public class AltarMessageToServer implements IMessage, IMessageHandler<AltarMessageToServer, IMessage> {
    private int playerID;
@@ -60,7 +60,7 @@ public class AltarMessageToServer implements IMessage, IMessageHandler<AltarMess
             || ctx.getServerHandler().playerEntity.getEntityId() != message.playerID) {
          return null;
       }
-      final int playerId = message.playerID;
+      final EntityPlayerMP player = ctx.getServerHandler().playerEntity;
       final int dimension = message.dimensionID;
       final int altarX = message.x;
       final int altarY = message.y;
@@ -68,32 +68,34 @@ public class AltarMessageToServer implements IMessage, IMessageHandler<AltarMess
       ServerPacketScheduler.enqueue(new Runnable() {
          @Override
          public void run() {
-            activate(playerId, dimension, altarX, altarY, altarZ);
+            activate(player, dimension, altarX, altarY, altarZ);
          }
       });
       return null;
    }
 
-   private static void activate(int playerId, int dimension, int x, int y, int z) {
-         World world = DimensionManager.getWorld(dimension);
-         if (world == null) {
-            return;
-         }
-         EntityPlayer player = (EntityPlayer)world.getEntityByID(playerId);
-         if (player == null) {
+   private static void activate(EntityPlayerMP player, int dimension, int x, int y, int z) {
+         World world = player.worldObj;
+         // The network sender and their current open container are authoritative.
+         if (!player.isEntityAlive() || world.provider.dimensionId != dimension
+               || !(player.openContainer instanceof AltarContainer) || !world.blockExists(x, y, z)) {
             return;
          }
          TileEntity te = world.getTileEntity(x, y, z);
          if (te != null && te instanceof TileEntityGSAltar) {
             TileEntityGSAltar tileEntity = (TileEntityGSAltar)te;
+            if (!((AltarContainer)player.openContainer).isBoundTo(tileEntity)
+                  || !tileEntity.isUseableByPlayer(player)) return;
             if (tileEntity.hasCorpse()) {
                ItemStack corpse = tileEntity.getCorpse();
-               if (corpse != null && corpse.getItem() instanceof ItemGSCorpse && CorpseHelper.tryTakeExperience(player, corpse)) {
+               if (corpse != null && corpse.stackSize > 0 && corpse.getItem() instanceof ItemGSCorpse && CorpseHelper.tryTakeExperience(player, corpse)) {
+                  // Consume before spawning: entity-join callbacks must not see a reusable corpse.
+                  tileEntity.setCorpse(null);
                   boolean spawned = CorpseHelper.revive(corpse, tileEntity.getWorldObj(), tileEntity.xCoord, tileEntity.yCoord, tileEntity.zCoord);
                   if (spawned) {
                      GSMessageHandler.networkWrapper.sendTo(new AltarMessageToClient(), (EntityPlayerMP)player);
-                     tileEntity.setCorpse((ItemStack)null);
                   } else {
+                     tileEntity.setCorpse(corpse);
                      CorpseHelper.refundExperience(player, corpse);
                   }
                }
@@ -108,7 +110,7 @@ public class AltarMessageToServer implements IMessage, IMessageHandler<AltarMess
       GHOST;
 
       public static AltarMessageToServer.MOB_TYPE getMobType(int num) {
-         return values().length <= num ? LIVED : values()[num];
+         return num < 0 || values().length <= num ? LIVED : values()[num];
       }
    }
 }

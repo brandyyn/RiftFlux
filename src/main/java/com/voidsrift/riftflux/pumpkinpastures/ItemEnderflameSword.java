@@ -64,7 +64,7 @@ public class ItemEnderflameSword extends ItemSword {
     @SuppressWarnings({"rawtypes", "unchecked"})
     public void addInformation(ItemStack stack, EntityPlayer player, List list, boolean advanced) {
         super.addInformation(stack, player, list, advanced);
-        list.add(EnumChatFormatting.GRAY + "Special Perk: " + AsgardShieldLogic.getPerkName(3));
-        list.add(EnumChatFormatting.GRAY + "Weakness: " + AsgardShieldLogic.getPerkWeakness(3));
+        list.add(net.minecraft.util.StatCollector.translateToLocalFormatted("text.riftflux.sspecial_perk_s", EnumChatFormatting.GRAY, AsgardShieldLogic.getPerkName(3)));
+        list.add(net.minecraft.util.StatCollector.translateToLocalFormatted("text.riftflux.sweakness_s", EnumChatFormatting.GRAY, AsgardShieldLogic.getPerkWeakness(3)));
     }
 }

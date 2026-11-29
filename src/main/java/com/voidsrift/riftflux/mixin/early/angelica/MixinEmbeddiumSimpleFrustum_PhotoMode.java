@@ -17,4 +17,15 @@ public abstract class MixinEmbeddiumSimpleFrustum_PhotoMode {
             cir.setReturnValue(Boolean.TRUE);
         }
     }
+
+    /**
+     * Region-level culling (RegionCullCache) classifies whole render regions through this
+     * method, not testAab, so it must also report the isometric view as fully inside.
+     */
+    @Inject(method = "intersectAab", at = @At("HEAD"), cancellable = true, require = 0)
+    private void riftflux$disableRegionFrustumCulling(float minX, float minY, float minZ, float maxX, float maxY, float maxZ, CallbackInfoReturnable<Integer> cir) {
+        if (IsometricPhotoModeController.instance().isActive()) {
+            cir.setReturnValue(0); // Frustum.FULLY_INSIDE
+        }
+    }
 }

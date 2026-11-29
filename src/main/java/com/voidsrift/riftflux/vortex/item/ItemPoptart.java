@@ -56,7 +56,7 @@ public class ItemPoptart extends ItemFood {
     public void addInformation(ItemStack stack, EntityPlayer player, List list, boolean advanced) {
         float restore = Math.max(0.0F, ModConfig.poptartLegendGearManaRestore);
         if (restore > 0.0F && ModConfig.enableLegendGearModule) {
-            list.add(EnumChatFormatting.AQUA + "Restores " + formatManaValue(restore) + " Mana");
+            list.add(net.minecraft.util.StatCollector.translateToLocalFormatted("text.riftflux.srestores_s_mana", EnumChatFormatting.AQUA, formatManaValue(restore)));
         }
     }
 

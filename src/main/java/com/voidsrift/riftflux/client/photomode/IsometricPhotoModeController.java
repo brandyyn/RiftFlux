@@ -300,7 +300,7 @@ public final class IsometricPhotoModeController {
         }
 
         this.playerControlled = !this.playerControlled;
-        this.showControlStatusMessage(this.playerControlled ? "Photo Mode: Controlling Player" : "Photo Mode: Controlling Camera");
+        this.showControlStatusMessage(this.playerControlled ? net.minecraft.util.StatCollector.translateToLocal("gui.riftflux.photo_mode.controlling_player") : net.minecraft.util.StatCollector.translateToLocal("gui.riftflux.photo_mode.controlling_camera"));
     }
 
     public void rotateHorizontal(int direction) {
@@ -1352,10 +1352,12 @@ public final class IsometricPhotoModeController {
         boolean photoModeWasActive = this.active;
         this.restoreClientState(restorePreviousPerspective);
         boolean compactVertexFormatRestored = AngelicaPhotoModeCompat.disablePhotoModeOverrides();
+        // Renderer creation and shader loading consult isActive(). Clear photo-mode state
+        // before rebuilding, so exit cannot create another photo-mode renderer or shader.
+        this.clearState();
         if (photoModeWasActive || reloadRenderers || compactVertexFormatRestored) {
             this.reloadRenderers();
         }
-        this.clearState();
     }
 
     private void restoreClientState(boolean restorePreviousPerspective) {
@@ -1370,11 +1372,18 @@ public final class IsometricPhotoModeController {
         }
 
         if (this.mc.renderViewEntity == this.cameraEntity || this.mc.renderViewEntity == null) {
-            this.mc.renderViewEntity = this.mc.thePlayer;
+            // A previous camera can disappear on death, disconnect or a dimension change.
+            this.mc.renderViewEntity = this.clientStateCaptured && this.previousRenderViewEntity != null
+                    && !this.previousRenderViewEntity.isDead
+                    && this.previousRenderViewEntity.worldObj == this.mc.theWorld
+                    ? this.previousRenderViewEntity : this.mc.thePlayer;
         }
     }
 
     private void clearState() {
+        PhotoModeLiquidBoundaryRenderer.clearCache();
+        PhotoModeWeatherRenderer.clear();
+        AngelicaPhotoModeRenderGrid.clear();
         this.active = false;
         this.playerControlled = false;
         this.cameraEntity = null;

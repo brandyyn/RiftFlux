@@ -26,9 +26,22 @@ public final class BaublesInventoryBridge {
             return;
         }
         rebindContainer(player.inventoryContainer, player);
-        if (player.openContainer != null && player.openContainer != player.inventoryContainer) {
+        // Only refresh an open container that was given Bauble slots when it was built. Other containers (chests and
+        // the like) show the slots through BaublesAlwaysVisibleOverlay; inserting real slots into them on every
+        // Baubles sync drew a second panel in the container's own layout, offset from the overlay.
+        if (player.openContainer != null && player.openContainer != player.inventoryContainer
+                && hasBaubleSlots(player.openContainer)) {
             rebindContainer(player.openContainer, player);
         }
+    }
+
+    private static boolean hasBaubleSlots(Container container) {
+        for (Object slot : container.inventorySlots) {
+            if (slot instanceof RiftFluxBaubleSlot) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static void rebindContainer(Container container, EntityPlayer player) {
@@ -63,8 +76,12 @@ public final class BaublesInventoryBridge {
             }
             RiftFluxBaubleSlot slot = (RiftFluxBaubleSlot) value;
             existingCount++;
-            if (slot.inventory != baubles || slot.slotNumber != position
-                    || container.inventoryItemStacks.size() != container.inventorySlots.size()) {
+            // Only state a rebind can repair belongs here. A container-wide
+            // slot/stack list size mismatch is not: TrashSlot's unpatch removes
+            // its slot without its stack entry, and treating that as unbound
+            // rebuilt these slots (at container default positions) on every
+            // layout check, discarding the screen layout.
+            if (slot.inventory != baubles || slot.slotNumber != position) {
                 alreadyBound = false;
             }
         }

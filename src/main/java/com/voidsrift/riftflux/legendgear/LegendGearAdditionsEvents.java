@@ -239,14 +239,14 @@ public class LegendGearAdditionsEvents {
     @SubscribeEvent
     public void addStarryTooltip(ItemTooltipEvent event) {
         if (StarryBlockHelper.isStarryStack(event.itemStack)) {
-            event.toolTip.add(EnumChatFormatting.AQUA + "Animated stardust overlay when placed");
+            event.toolTip.add(net.minecraft.util.StatCollector.translateToLocalFormatted("text.riftflux.sanimated_stardust_overlay_when_placed", EnumChatFormatting.AQUA));
         }
         Block block = event.itemStack == null
                 ? null
                 : Block.getBlockFromItem(event.itemStack.getItem());
         if (StarryBlockHelper.isStarryStack(event.itemStack)
                 || StarryBlockHelper.isLegacyStarryBlock(block)) {
-            event.toolTip.add(EnumChatFormatting.GRAY + "Use a Glint Rune to tint");
+            event.toolTip.add(net.minecraft.util.StatCollector.translateToLocalFormatted("text.riftflux.suse_a_glint_rune_to_tint", EnumChatFormatting.GRAY));
         }
     }
     @SubscribeEvent(priority = EventPriority.HIGHEST)

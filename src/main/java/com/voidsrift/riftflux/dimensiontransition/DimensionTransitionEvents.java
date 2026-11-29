@@ -146,7 +146,7 @@ public final class DimensionTransitionEvents {
                 DimensionTransitionAccess.findMissingRule(player, route);
         if (missingRule != null) {
             if (missingRule.fallbackRoute == null) {
-                fail(player, playerId, tick, "Required item missing: " + missingRule.configuredItemId + ".");
+                fail(player, playerId, tick, new net.minecraft.util.ChatComponentTranslation("text.riftflux.dimension_transition.required_item_missing", missingRule.configuredItemId));
                 return;
             }
             attemptRoute(
@@ -154,7 +154,7 @@ public final class DimensionTransitionEvents {
                     missingRule.fallbackRoute,
                     tick,
                     playerId,
-                    "Required item missing: " + missingRule.configuredItemId + "."
+                    new net.minecraft.util.ChatComponentTranslation("text.riftflux.dimension_transition.required_item_missing", missingRule.configuredItemId)
             );
             return;
         }
@@ -167,10 +167,10 @@ public final class DimensionTransitionEvents {
             DimensionTransitionRoute route,
             int tick,
             UUID playerId,
-            String fallbackReason
+            net.minecraft.util.IChatComponent fallbackReason
     ) {
         if (!DimensionManager.isDimensionRegistered(route.destinationDimension)) {
-            fail(player, playerId, tick, "Destination dimension " + route.destinationDimension + " is not registered.");
+            fail(player, playerId, tick, new net.minecraft.util.ChatComponentTranslation("text.riftflux.dimension_transition.not_registered", route.destinationDimension));
             return;
         }
 
@@ -180,14 +180,14 @@ public final class DimensionTransitionEvents {
             destinationWorld = DimensionManager.getWorld(route.destinationDimension);
         }
         if (destinationWorld == null) {
-            fail(player, playerId, tick, "Destination dimension " + route.destinationDimension + " could not be loaded.");
+            fail(player, playerId, tick, new net.minecraft.util.ChatComponentTranslation("text.riftflux.dimension_transition.not_loaded", route.destinationDimension));
             return;
         }
 
         SafeDestinationFinder.Destination destination =
                 SafeDestinationFinder.find(player, route, destinationWorld);
         if (destination == null) {
-            fail(player, playerId, tick, "No safe destination was found within configured search range.");
+            fail(player, playerId, tick, new net.minecraft.util.ChatComponentTranslation("text.riftflux.dimension_transition.no_safe_destination"));
             return;
         }
 
@@ -195,12 +195,14 @@ public final class DimensionTransitionEvents {
         LAST_CHECKED_Y.removeDouble(playerId);
         COOLDOWN_UNTIL_TICK.put(playerId, tick + ModConfig.dimensionTransitionCooldownTicks);
         if (fallbackReason != null) {
-            player.addChatMessage(new ChatComponentText("[RiftFlux] " + fallbackReason + " Using configured fallback."));
+            player.addChatMessage(new net.minecraft.util.ChatComponentTranslation("text.riftflux.riftflux_s_using_configured_fallback", fallbackReason));
         }
     }
 
-    private static void fail(EntityPlayerMP player, UUID playerId, int tick, String reason) {
+    private static void fail(EntityPlayerMP player, UUID playerId, int tick, net.minecraft.util.IChatComponent reason) {
         COOLDOWN_UNTIL_TICK.put(playerId, tick + ModConfig.dimensionTransitionFailedSearchRetryTicks);
-        player.addChatMessage(new ChatComponentText("[RiftFlux] Dimension transition cancelled: " + reason));
+        if (ModConfig.dimensionTransitionShowFailureMessages) {
+            player.addChatMessage(new net.minecraft.util.ChatComponentTranslation("text.riftflux.riftflux_dimension_transition_cancelled_s", reason));
+        }
     }
 }

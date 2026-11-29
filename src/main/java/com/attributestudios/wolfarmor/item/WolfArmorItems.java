@@ -15,6 +15,9 @@ public final class WolfArmorItems {
     public static final ItemWolfArmor IRON_WOLF_ARMOR = (ItemWolfArmor) new ItemWolfArmor(WolfArmorMaterial.IRON).setUnlocalizedName(WolfArmorMod.MOD_ID + ".ironWolfArmor").setTextureName(WolfArmorMod.MOD_ID + ":iron_wolf_armor");
     public static final ItemWolfArmor GOLDEN_WOLF_ARMOR = (ItemWolfArmor) new ItemWolfArmor(WolfArmorMaterial.GOLD).setUnlocalizedName(WolfArmorMod.MOD_ID + ".goldWolfArmor").setTextureName(WolfArmorMod.MOD_ID + ":gold_wolf_armor");
     public static final ItemWolfArmor DIAMOND_WOLF_ARMOR = (ItemWolfArmor) new ItemWolfArmor(WolfArmorMaterial.DIAMOND).setUnlocalizedName(WolfArmorMod.MOD_ID + ".diamondWolfArmor").setTextureName(WolfArmorMod.MOD_ID + ":diamond_wolf_armor");
+    public static final ItemWolfArmor RAIJIN_DOG_ARMOR = (ItemWolfArmor) new ItemWolfArmor(WolfArmorMaterial.RAIJIN).setUnlocalizedName(WolfArmorMod.MOD_ID + ".raijinDogArmor").setTextureName(WolfArmorMod.MOD_ID + ":raijin_dog_armor");
+    public static final ItemWolfArmor HOLY_DOG_ARMOR = (ItemWolfArmor) new ItemWolfArmor(WolfArmorMaterial.HOLY).setUnlocalizedName(WolfArmorMod.MOD_ID + ".holyDogArmor").setTextureName(WolfArmorMod.MOD_ID + ":holy_dog_armor");
+    public static final ItemWolfArmor QUETZAL_DOG_ARMOR = (ItemWolfArmor) new ItemWolfArmor(WolfArmorMaterial.QUETZAL).setUnlocalizedName(WolfArmorMod.MOD_ID + ".quetzalDogArmor").setTextureName(WolfArmorMod.MOD_ID + ":quetzal_dog_armor");
 
     //endregion Fields
 
@@ -38,6 +41,9 @@ public final class WolfArmorItems {
         GameRegistry.registerItem(IRON_WOLF_ARMOR, "iron_wolf_armor", WolfArmorMod.MOD_ID);
         GameRegistry.registerItem(GOLDEN_WOLF_ARMOR, "gold_wolf_armor", WolfArmorMod.MOD_ID);
         GameRegistry.registerItem(DIAMOND_WOLF_ARMOR, "diamond_wolf_armor", WolfArmorMod.MOD_ID);
+        GameRegistry.registerItem(RAIJIN_DOG_ARMOR, "raijin_dog_armor", WolfArmorMod.MOD_ID);
+        GameRegistry.registerItem(HOLY_DOG_ARMOR, "holy_dog_armor", WolfArmorMod.MOD_ID);
+        GameRegistry.registerItem(QUETZAL_DOG_ARMOR, "quetzal_dog_armor", WolfArmorMod.MOD_ID);
     }
 
     //endregion Public / Protected Methods

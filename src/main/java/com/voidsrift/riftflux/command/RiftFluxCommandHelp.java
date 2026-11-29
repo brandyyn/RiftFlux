@@ -59,10 +59,10 @@ public final class RiftFluxCommandHelp {
             }
         });
 
-        sender.addChatMessage(new ChatComponentText("RiftFlux commands:")
+        sender.addChatMessage(new net.minecraft.util.ChatComponentTranslation("text.riftflux.riftflux_commands")
                 .setChatStyle(new net.minecraft.util.ChatStyle().setColor(EnumChatFormatting.DARK_GREEN)));
         for (Entry entry : entries) {
-            String usage = entry.command.getCommandUsage(sender);
+            String usage = net.minecraft.util.StatCollector.translateToLocal(entry.command.getCommandUsage(sender));
             if (usage == null || usage.trim().isEmpty()) {
                 usage = "/" + entry.command.getCommandName();
             }
@@ -81,7 +81,7 @@ public final class RiftFluxCommandHelp {
             sender.addChatMessage(new ChatComponentText(line.toString()));
         }
         if (entries.isEmpty()) {
-            sender.addChatMessage(new ChatComponentText("No RiftFlux module commands are enabled."));
+            sender.addChatMessage(new net.minecraft.util.ChatComponentTranslation("text.riftflux.no_riftflux_module_commands_are_enabled"));
         }
     }
 

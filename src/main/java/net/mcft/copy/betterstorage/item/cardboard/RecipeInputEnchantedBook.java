@@ -1,23 +1,22 @@
 package net.mcft.copy.betterstorage.item.cardboard;
 
-import java.util.HashSet;
 import java.util.List;
-import java.util.Map;
-import java.util.Set;
+import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 
 import net.mcft.copy.betterstorage.api.crafting.ContainerInfo;
 import net.mcft.copy.betterstorage.api.crafting.IRecipeInput;
 import net.mcft.copy.betterstorage.content.BetterStorageItems;
 import net.minecraft.enchantment.Enchantment;
-import net.minecraft.enchantment.EnchantmentHelper;
+import net.minecraft.init.Items;
 import net.minecraft.item.ItemEnchantedBook;
 import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NBTTagList;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 
 public class RecipeInputEnchantedBook implements IRecipeInput {
 	
-	private static Set<Enchantment> validEnchantments = null;
+	private static IntOpenHashSet validEnchantments = null;
 	
 	public static final RecipeInputEnchantedBook instance = new RecipeInputEnchantedBook();
 	
@@ -28,8 +27,9 @@ public class RecipeInputEnchantedBook implements IRecipeInput {
 	
 	@Override
 	public boolean matches(ItemStack stack) {
+		if (!(stack.getItem() instanceof ItemEnchantedBook)) return false;
 		if (validEnchantments == null) {
-			validEnchantments = new HashSet<Enchantment>();
+			validEnchantments = new IntOpenHashSet();
 			ItemStack[] items = {
 				new ItemStack(BetterStorageItems.cardboardHelmet),
 				new ItemStack(BetterStorageItems.cardboardChestplate),
@@ -45,17 +45,18 @@ public class RecipeInputEnchantedBook implements IRecipeInput {
 				if ((ench == null) || !ench.isAllowedOnBooks()) continue;
 				for (ItemStack item : items)
 					if (item.getItem() != null && ench.canApply(item)) {
-						validEnchantments.add(ench);
+						validEnchantments.add(ench.effectId);
 						break;
 					}
 			}
 		}
-		if (stack.getItem() instanceof ItemEnchantedBook) {
-			// EnchantmentHelper's 1.7.10 API requires boxed IDs and levels at this boundary.
-			Map<Integer, Integer> enchants = EnchantmentHelper.getEnchantments(stack);
-			for (Enchantment ench : validEnchantments)
-				if (enchants.containsKey(ench.effectId))
-					return true;
+		// Match EnchantmentHelper's exact tag selection, including custom book subclasses.
+		// Only ID membership matters here; duplicate IDs and zero levels still match.
+		NBTTagList enchants = stack.getItem() == Items.enchanted_book
+				? Items.enchanted_book.func_92110_g(stack) : stack.getEnchantmentTagList();
+		if (enchants != null) {
+			for (int i = 0; i < enchants.tagCount(); i++)
+				if (validEnchantments.contains((int) enchants.getCompoundTagAt(i).getShort("id"))) return true;
 		}
 		return false;
 	}

@@ -219,7 +219,7 @@ public class ZEventHandler {
             player.inventory.markDirty();
         } else {
             player.addChatComponentMessage((net.minecraft.util.IChatComponent)
-                    new net.minecraft.util.ChatComponentText("You are at the maximum heart capacity."));
+                    new net.minecraft.util.ChatComponentTranslation("text.zelda.max_heart_capacity"));
         }
         event.setCanceled(true);
     }

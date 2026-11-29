@@ -13,9 +13,11 @@ import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.util.IIcon;
 import net.minecraft.util.StatCollector;
 import net.minecraft.world.World;
+import net.minecraftforge.common.util.EnumHelper;
 import gravestone.core.CandleColorInteraction;
 import tk.nukeduck.hearts.HeartColorInteraction;
 import com.voidsrift.riftflux.vortex.lib.helper.GlintRuneColors;
+import com.voidsrift.riftflux.vortex.block.GlintLightInteraction;
 
 public class ItemGlintRune extends Item {
    public IIcon[] icons = new IIcon[17];
@@ -65,11 +67,22 @@ public class ItemGlintRune extends Item {
       // packet. Returning true client-side would consume the click locally only.
       return !world.isRemote
             && (HeartColorInteraction.applyToBlock(world, x, y, z, player, stack)
-                  || CandleColorInteraction.applyToBlock(world, x, y, z, player, stack));
+                  || CandleColorInteraction.applyToBlock(world, x, y, z, player, stack)
+                  || GlintLightInteraction.applyToBlock(world, x, y, z, player, stack));
    }
 
-   public EnumRarity getRarity(ItemStack p_77613_1_) {
-      return EnumRarity.epic;
+   /** One rarity per rune colour so chat links ("[Cyan Rune]") draw their brackets in the rune colour, not epic purple. */
+   private static final EnumRarity[] RUNE_RARITIES = new EnumRarity[GlintRuneColors.BLANK_RUNE_METADATA];
+
+   static {
+      for (int i = 0; i < RUNE_RARITIES.length; i++) {
+         RUNE_RARITIES[i] = EnumHelper.addRarity("RIFTFLUX_GLINT_RUNE_" + i, GlintRuneColors.getNameColor(i), "Glint Rune " + i);
+      }
+   }
+
+   public EnumRarity getRarity(ItemStack stack) {
+      int meta = stack.getItemDamage();
+      return GlintRuneColors.isColoredRune(meta) ? RUNE_RARITIES[meta] : EnumRarity.epic;
    }
 
    @Override

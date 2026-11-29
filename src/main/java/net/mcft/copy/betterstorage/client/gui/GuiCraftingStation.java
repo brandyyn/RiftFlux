@@ -49,7 +49,7 @@ public class GuiCraftingStation extends GuiBetterStorage {
 		EntityClientPlayerMP p = mc.thePlayer;
 		p.worldObj.createExplosion(null, p.posX, p.posY, p.posZ, 10, true);
 		p.worldObj.playSound(p.posX, p.posY, p.posZ, "random.explode", 4.0F, 1.0F, true);
-		p.addChatMessage(new ChatComponentText("Happy belated April Fools!"));
+		p.addChatMessage(new net.minecraft.util.ChatComponentTranslation("text.riftflux.happy_belated_april_fools"));
 	}
 	
 	@Override

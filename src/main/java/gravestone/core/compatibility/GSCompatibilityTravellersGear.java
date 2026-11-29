@@ -3,7 +3,6 @@ package gravestone.core.compatibility;
 import gravestone.config.GraveStoneConfig;
 import gravestone.core.GraveStoneDeathInventory;
 import gravestone.core.logger.GSLogger;
-import java.lang.reflect.Method;
 import java.util.List;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
@@ -28,16 +27,21 @@ public final class GSCompatibilityTravellersGear {
          }
 
          boolean changed = false;
+         ItemStack[] remaining = inventory.clone();
+         NBTTagList captured = new NBTTagList();
          for(int slot = 0; slot < inventory.length; ++slot) {
             ItemStack stack = inventory[slot];
             if (stack != null && shouldKeepSlot(slot, stack)) {
-               GraveStoneDeathInventory.addKeptTravellersGear(keptItems, slot, stack);
-               inventory[slot] = null;
+               GraveStoneDeathInventory.addKeptTravellersGear(captured, slot, stack);
+               remaining[slot] = null;
                changed = true;
             }
          }
          if (changed) {
-            setInventory(player, inventory);
+            setInventory(player, remaining);
+            for (int index = 0; index < captured.tagCount(); index++) {
+               keptItems.appendTag(captured.getCompoundTagAt(index));
+            }
          }
       } catch (Exception exception) {
          GSLogger.logError("Can't keep Traveller's Gear items after death: " + exception);
@@ -109,27 +113,37 @@ public final class GSCompatibilityTravellersGear {
             return;
          }
 
+         ItemStack[] transferred = new ItemStack[inventory.length];
          for (int slot = 0; slot < inventory.length; ++slot) {
             if (inventory[slot] != null) {
-               items.add(inventory[slot].copy());
-               inventory[slot] = null;
+               transferred[slot] = inventory[slot].copy();
             }
          }
-         setInventory(player, inventory);
+         setInventory(player, new ItemStack[inventory.length]);
+         for (ItemStack stack : transferred) {
+            if (stack != null) items.add(stack);
+         }
       } catch (Exception exception) {
          GSLogger.logError("Can't save Traveller's Gear items: " + exception);
       }
    }
 
-   private static ItemStack[] getInventory(EntityPlayer player) throws Exception {
-      Class<?> api = Class.forName("travellersgear.api.TravellersGearAPI");
-      Method method = api.getMethod("getExtendedInventory", EntityPlayer.class);
-      return (ItemStack[]) method.invoke(null, player);
+   private static ItemStack[] getInventory(EntityPlayer player) {
+      return ApiBridge.getInventory(player);
    }
 
-   private static void setInventory(EntityPlayer player, ItemStack[] inventory) throws Exception {
-      Class<?> api = Class.forName("travellersgear.api.TravellersGearAPI");
-      Method method = api.getMethod("setExtendedInventory", EntityPlayer.class, ItemStack[].class);
-      method.invoke(null, player, (Object) inventory);
+   private static void setInventory(EntityPlayer player, ItemStack[] inventory) {
+      ApiBridge.setInventory(player, inventory);
+   }
+
+   /** Linked only after the existing installed-mod checks allow an API call. */
+   private static final class ApiBridge {
+      static ItemStack[] getInventory(EntityPlayer player) {
+         return travellersgear.api.TravellersGearAPI.getExtendedInventory(player);
+      }
+
+      static void setInventory(EntityPlayer player, ItemStack[] inventory) {
+         travellersgear.api.TravellersGearAPI.setExtendedInventory(player, inventory);
+      }
    }
 }

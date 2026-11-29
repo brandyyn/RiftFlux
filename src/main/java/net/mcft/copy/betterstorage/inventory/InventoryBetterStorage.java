@@ -25,6 +25,7 @@ public abstract class InventoryBetterStorage implements IInventory {
 	
 	@Override
 	public ItemStack decrStackSize(int slot, int amount) {
+		if (amount <= 0) return null;
 		ItemStack stack = getStackInSlot(slot);
 		if (stack == null) return null;
 		amount = Math.min(amount, stack.stackSize);

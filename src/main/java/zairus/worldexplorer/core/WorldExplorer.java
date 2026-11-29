@@ -41,8 +41,6 @@ import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.common.config.Configuration;
 import zairus.worldexplorer.core.CommonProxy;
 import zairus.worldexplorer.core.IWEAddonMod;
-import zairus.worldexplorer.core.WEConfig;
-import zairus.worldexplorer.core.block.WorldExplorerBlocks;
 import zairus.worldexplorer.core.event.WEEventHandler;
 import zairus.worldexplorer.core.gui.GuiHandler;
 import zairus.worldexplorer.core.items.WorldExplorerItems;
@@ -59,7 +57,6 @@ public class WorldExplorer {
     public void preInit(FMLPreInitializationEvent event) {
         proxy.preInit(event);
         packetPipeline.initalise();
-        WEConfig.init(event.getSuggestedConfigurationFile());
         WorldExplorerItems.init();
     }
 
@@ -80,7 +77,6 @@ public class WorldExplorer {
     }
 
     private void addRecipes() {
-        GameRegistry.addShapedRecipe((ItemStack)new ItemStack(WorldExplorerBlocks.studydesk), (Object[])new Object[]{" j ", "ptp", "pcp", Character.valueOf('j'), WorldExplorerItems.journal, Character.valueOf('p'), Blocks.planks, Character.valueOf('t'), Blocks.crafting_table, Character.valueOf('c'), Blocks.chest});
         GameRegistry.addShapelessRecipe((ItemStack)new ItemStack((Item)WorldExplorerItems.journal), (Object[])new Object[]{Items.compass, Items.clock, Items.writable_book});
         GameRegistry.addShapelessRecipe((ItemStack)new ItemStack((Item)WorldExplorerItems.needle, 6), (Object[])new Object[]{Blocks.cactus});
     }

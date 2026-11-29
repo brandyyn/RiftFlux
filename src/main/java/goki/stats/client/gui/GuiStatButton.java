@@ -89,7 +89,7 @@ extends GuiButton {
 
     public String getHoverMessage(int which) {
         if (which == 0) {
-            return this.stat.name + " L" + Helper.getPlayerStatLevel(this.player, this.stat);
+            return net.minecraft.util.StatCollector.translateToLocalFormatted("stat.gokistats.level_header", this.stat.getLocalizedName(), Helper.getPlayerStatLevel(this.player, this.stat));
         }
         return this.stat.getAppliedDescriptionString(this.player);
     }

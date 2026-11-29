@@ -1,7 +1,6 @@
 package com.voidsrift.riftflux.dualhotbar;
 
-import java.lang.reflect.Field;
-import java.lang.reflect.Method;
+import com.voidsrift.riftflux.compat.BotaniaManaHudApi;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.ScaledResolution;
@@ -23,7 +22,6 @@ import net.minecraftforge.client.event.RenderGameOverlayEvent;
 import net.minecraftforge.client.event.RenderGameOverlayEvent.ElementType;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL12;
-import org.lwjgl.opengl.GL13;
 import cpw.mods.fml.common.eventhandler.EventPriority;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.common.Loader;
@@ -39,7 +37,6 @@ import net.nmccoy.legendgear.PlayerStarstatsExtension;
 
 public class RenderHandler {
     private static final ResourceLocation WIDGITS = new ResourceLocation("textures/gui/widgets.png");
-    private static final int ALWAYS_SHOW_HELD_ITEM_TOOLTIP_TICKS = 10;
     private static final int BATTLEGEAR_SLOT_MIN = 150;
     private static final int BATTLEGEAR_SLOT_MAX = 156;
     private final RenderItem itemRenderer = new RenderItem();
@@ -47,34 +44,24 @@ public class RenderHandler {
     private boolean recievedPost = true;
 
     private static boolean battlegearOverlayErrorLogged;
-    private static boolean overlayMessageTicksFieldChecked;
-    private static Field overlayMessageTicksField;
-    private static boolean overlayMessageFieldChecked;
-    private static Field overlayMessageField;
-    private static boolean toolHighlightShiftPushed;
-    private static boolean toolHighlightAttribPushed;
 
     private static boolean botaniaCompatChecked;
     private static boolean botaniaCompatAvailable;
     private static boolean botaniaCompatErrorLogged;
-    private static Method botaniaHudRenderManaInvBar;
-    private static Object botaniaHudHandlerInstance;
-    private static Method botaniaGetPlayerBaubles;
-    private static Class<?> botaniaIManaUsingItem;
-    private static Method botaniaUsesManaMethod;
-    private static Class<?> botaniaIManaItem;
-    private static Method botaniaIsNoExportMethod;
-    private static Method botaniaGetManaMethod;
-    private static Method botaniaGetMaxManaMethod;
-    private static Class<?> botaniaICreativeManaProvider;
-    private static Method botaniaIsCreativeMethod;
-    private static Class<?> botaniaTwigWandClass;
     private static int cachedMountPromptKeyCode = Integer.MIN_VALUE;
     private static String cachedMountPrompt;
     private static int botaniaSnapshotTick = Integer.MIN_VALUE;
     private static EntityPlayer botaniaSnapshotPlayer;
     private static BotaniaManaSnapshot botaniaSnapshot;
     private static boolean botaniaSnapshotHasHeldOrWornCarrier;
+
+    public static void clearWorldState() {
+        botaniaSnapshotTick = Integer.MIN_VALUE;
+        botaniaSnapshotPlayer = null;
+        botaniaSnapshot = null;
+        botaniaSnapshotHasHeldOrWornCarrier = false;
+        HotbarSelectorRenderer.clearScheduled();
+    }
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public void renderHotbar(RenderGameOverlayEvent.Pre event) {
@@ -94,13 +81,11 @@ public class RenderHandler {
 
             int offset = 20;
 
-            int previousActiveTexture = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
+            int previousActiveTexture = GlTextureStateCompat.activeTexture();
             int previousClientActiveTexture = GlTextureStateCompat.clientActiveTexture();
-            int previousActiveTextureBinding = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
             GlTextureStateCompat.activate(OpenGlHelper.defaultTexUnit);
-            int previousDefaultTextureBinding = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+            int previousDefaultTextureBinding = GlTextureStateCompat.bindingForUnit(OpenGlHelper.defaultTexUnit);
             boolean pushed = false;
-            int previousMatrixMode = GL11.glGetInteger(GL11.GL_MATRIX_MODE);
             try {
                 GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
                 GL11.glMatrixMode(GL11.GL_PROJECTION);
@@ -108,7 +93,8 @@ public class RenderHandler {
                 GL11.glMatrixMode(GL11.GL_MODELVIEW);
                 GL11.glPushMatrix();
                 pushed = true;
-                mc.entityRenderer.setupOverlayRendering();
+                GL11.glClear(GL11.GL_DEPTH_BUFFER_BIT);
+                HotbarSelectorRenderer.setupOverlayMatrices(mc);
 
             GL11.glEnable(GL11.GL_BLEND);
             GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
@@ -198,14 +184,14 @@ public class RenderHandler {
                     if (!DualHotbarState.installedOnServer) {
                         GL11.glColor4f(1.0f, 1.0f, 1.0f, 0.5f);
                     }
-                    renderInventorySlotItem(this.itemRenderer, i, x, z, 1f);
+                    renderInventorySlotItem(this.itemRenderer, i, x, z, event.partialTicks);
                     if (!DualHotbarState.installedOnServer) {
                         GL11.glColor4f(1.0f, 1.0f, 1.0f, 1f);
                     }
                 } else {
                     int x = width / 2 - 90 + (i % 18) * 20 + 2 - 90;
                     int z = height - 16 - 3 - ((i / 18) * offset);
-                    renderInventorySlotItem(this.itemRenderer, i, x, z, 1f);
+                    renderInventorySlotItem(this.itemRenderer, i, x, z, event.partialTicks);
                 }
             }
 
@@ -246,13 +232,11 @@ public class RenderHandler {
                     GL11.glPopMatrix();
                     GL11.glMatrixMode(GL11.GL_PROJECTION);
                     GL11.glPopMatrix();
-                    GL11.glMatrixMode(previousMatrixMode);
                     GL11.glPopAttrib();
                 }
                 GlTextureStateCompat.activate(OpenGlHelper.defaultTexUnit);
-                GlTextureStateCompat.restore(previousDefaultTextureBinding);
+                GlTextureStateCompat.bind(previousDefaultTextureBinding);
                 GlTextureStateCompat.activate(previousActiveTexture);
-                GlTextureStateCompat.restore(previousActiveTextureBinding);
                 GlTextureStateCompat.activateClient(previousClientActiveTexture);
             }
         }
@@ -297,7 +281,14 @@ public class RenderHandler {
         if (botaniaSnapshot == null
                 || botaniaSnapshotPlayer != mc.thePlayer
                 || botaniaSnapshotTick != currentTick) {
-            BotaniaManaSnapshot rebuilt = new BotaniaManaSnapshot();
+            BotaniaManaSnapshot rebuilt = botaniaSnapshot;
+            if (rebuilt == null) {
+                rebuilt = new BotaniaManaSnapshot();
+            }
+            rebuilt.totalMana = 0;
+            rebuilt.totalMaxMana = 0;
+            rebuilt.hasUsing = false;
+            rebuilt.hasCreative = false;
             scanBotaniaManaInventory(inv, rebuilt, mc.thePlayer);
             IInventory baubles = getBaublesInventory(mc.thePlayer);
             scanBotaniaManaInventory(baubles, rebuilt, null);
@@ -324,7 +315,7 @@ public class RenderHandler {
         try {
             int mana = Math.max(0, snapshot.totalMana);
             int maxMana = Math.max(0, snapshot.totalMaxMana);
-            botaniaHudRenderManaInvBar.invoke(botaniaHudHandlerInstance, res, snapshot.hasCreative, mana, maxMana);
+            BotaniaManaHudApi.render(res, snapshot.hasCreative, mana, maxMana);
         } catch (Throwable t) {
             if (!botaniaCompatErrorLogged) {
                 botaniaCompatErrorLogged = true;
@@ -362,76 +353,20 @@ public class RenderHandler {
         if (item == null) {
             return false;
         }
-        if (botaniaIManaUsingItem != null && botaniaIManaUsingItem.isInstance(item)) {
-            return true;
-        }
-        if (botaniaIManaItem != null && botaniaIManaItem.isInstance(item)) {
-            return true;
-        }
-        return botaniaICreativeManaProvider != null && botaniaICreativeManaProvider.isInstance(item);
+        return BotaniaManaHudApi.carrier(item);
     }
 
     private static boolean ensureBotaniaCompat() {
-        if (botaniaCompatChecked) {
-            return botaniaCompatAvailable;
+        if (!botaniaCompatChecked) {
+            botaniaCompatChecked = true;
+            botaniaCompatAvailable = com.voidsrift.riftflux.util.ModPresence.isLoaded("Botania");
         }
-        botaniaCompatChecked = true;
-
-        try {
-            ClassLoader loader = RenderHandler.class.getClassLoader();
-            Class<?> hudHandlerClass = Class.forName("vazkii.botania.client.core.handler.HUDHandler", false, loader);
-            botaniaHudRenderManaInvBar = hudHandlerClass.getDeclaredMethod(
-                    "renderManaInvBar",
-                    ScaledResolution.class,
-                    boolean.class,
-                    int.class,
-                    int.class
-            );
-            botaniaHudRenderManaInvBar.setAccessible(true);
-            botaniaHudHandlerInstance = hudHandlerClass.newInstance();
-
-            botaniaIManaUsingItem = Class.forName("vazkii.botania.api.mana.IManaUsingItem", false, loader);
-            botaniaUsesManaMethod = botaniaIManaUsingItem.getMethod("usesMana", ItemStack.class);
-
-            botaniaIManaItem = Class.forName("vazkii.botania.api.mana.IManaItem", false, loader);
-            botaniaIsNoExportMethod = botaniaIManaItem.getMethod("isNoExport", ItemStack.class);
-            botaniaGetManaMethod = botaniaIManaItem.getMethod("getMana", ItemStack.class);
-            botaniaGetMaxManaMethod = botaniaIManaItem.getMethod("getMaxMana", ItemStack.class);
-            botaniaTwigWandClass = Class.forName("vazkii.botania.common.item.ItemTwigWand", false, loader);
-
-            botaniaICreativeManaProvider = Class.forName("vazkii.botania.api.mana.ICreativeManaProvider", false, loader);
-            botaniaIsCreativeMethod = botaniaICreativeManaProvider.getMethod("isCreative", ItemStack.class);
-
-            try {
-                Class<?> playerHandlerClass = Class.forName("baubles.common.lib.PlayerHandler", false, loader);
-                Class<?> entityPlayerClass = Class.forName("net.minecraft.entity.player.EntityPlayer", false, loader);
-                botaniaGetPlayerBaubles = playerHandlerClass.getMethod("getPlayerBaubles", entityPlayerClass);
-            } catch (Throwable ignored) {
-                botaniaGetPlayerBaubles = null;
-            }
-
-            botaniaCompatAvailable = true;
-        } catch (Throwable t) {
-            botaniaCompatAvailable = false;
-        }
-
         return botaniaCompatAvailable;
     }
 
-    private static IInventory getBaublesInventory(Object player) {
-        if (botaniaGetPlayerBaubles == null || player == null) {
-            return null;
-        }
-        try {
-            Object inv = botaniaGetPlayerBaubles.invoke(null, player);
-            if (inv instanceof IInventory) {
-                return (IInventory) inv;
-            }
-        } catch (Throwable ignored) {
-        }
-        return null;
+    private static IInventory getBaublesInventory(EntityPlayer player) {
+        return player == null ? null : BotaniaManaHudApi.baubles(player);
     }
-
     private static void scanBotaniaManaInventory(
             IInventory inventory,
             BotaniaManaSnapshot snapshot,
@@ -460,51 +395,19 @@ public class RenderHandler {
                 continue;
             }
 
-            if (botaniaIManaUsingItem != null && botaniaIManaUsingItem.isInstance(item)) {
-                if (invokeBoolean(botaniaUsesManaMethod, item, stack)) {
-                    snapshot.hasUsing = true;
-                }
+            if (BotaniaManaHudApi.using(item, stack)) {
+                snapshot.hasUsing = true;
             }
 
-            if (botaniaIManaItem != null && botaniaIManaItem.isInstance(item)) {
-                if (!invokeBoolean(botaniaIsNoExportMethod, item, stack)) {
-                    snapshot.totalMana = safeAdd(snapshot.totalMana, invokeInt(botaniaGetManaMethod, item, stack));
-                    snapshot.totalMaxMana = safeAdd(snapshot.totalMaxMana, invokeInt(botaniaGetMaxManaMethod, item, stack));
-                }
+            if (BotaniaManaHudApi.exporting(item, stack)) {
+                snapshot.totalMana = safeAdd(snapshot.totalMana, BotaniaManaHudApi.mana(item, stack));
+                snapshot.totalMaxMana = safeAdd(snapshot.totalMaxMana, BotaniaManaHudApi.maxMana(item, stack));
             }
 
-            if (botaniaICreativeManaProvider != null && botaniaICreativeManaProvider.isInstance(item)) {
-                if (invokeBoolean(botaniaIsCreativeMethod, item, stack)) {
-                    snapshot.hasCreative = true;
-                }
+            if (BotaniaManaHudApi.creative(item, stack)) {
+                snapshot.hasCreative = true;
             }
         }
-    }
-
-    private static boolean invokeBoolean(Method method, Object target, Object arg) {
-        if (method == null || target == null) {
-            return false;
-        }
-        try {
-            Object value = method.invoke(target, arg);
-            return value instanceof Boolean && ((Boolean) value);
-        } catch (Throwable ignored) {
-            return false;
-        }
-    }
-
-    private static int invokeInt(Method method, Object target, Object arg) {
-        if (method == null || target == null) {
-            return 0;
-        }
-        try {
-            Object value = method.invoke(target, arg);
-            if (value instanceof Integer) {
-                return (Integer) value;
-            }
-        } catch (Throwable ignored) {
-        }
-        return 0;
     }
 
     private static int safeAdd(int current, int delta) {
@@ -556,6 +459,23 @@ public class RenderHandler {
         }
     }
 
+    // Forge skips Post when a Pre is cancelled (e.g. Mo'Creatures cancels EXPERIENCE
+    // to draw its horse jump bar). Pop here so the shift does not leak into later
+    // overlays such as WDMLA.
+    @SubscribeEvent(priority = EventPriority.LOWEST, receiveCanceled = true)
+    public void popShiftOnCancelledPre(RenderGameOverlayEvent.Pre event) {
+        if (!event.isCanceled() || recievedPost) {
+            return;
+        }
+        if (event.type == ElementType.ARMOR || event.type == ElementType.EXPERIENCE
+                || event.type == ElementType.FOOD || event.type == ElementType.HEALTH
+                || event.type == ElementType.HEALTHMOUNT || event.type == ElementType.JUMPBAR
+                || event.type == ElementType.AIR) {
+            recievedPost = true;
+            GL11.glPopMatrix();
+        }
+    }
+
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public void shiftRendererDown(RenderGameOverlayEvent.Post event) {
         if (event.type == ElementType.HEALTHMOUNT && !ModConfig.dualHotbarShowMountedHealth) {
@@ -576,42 +496,8 @@ public class RenderHandler {
         }
     }
 
-    public static void shiftUp() {
-        if (!shouldShiftToolHighlight()) {
-            toolHighlightShiftPushed = false;
-            toolHighlightAttribPushed = false;
-            return;
-        }
-
-        GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_COLOR_BUFFER_BIT | GL11.GL_DEPTH_BUFFER_BIT);
-        GL11.glDisable(GL11.GL_DEPTH_TEST);
-        GL11.glDepthMask(false);
-        toolHighlightAttribPushed = true;
-
-        int shiftY = getDualHotbarTooltipShiftY();
-        shiftY += getOverlayAwareTooltipShiftY();
-        if (shiftY == 0) {
-            toolHighlightShiftPushed = false;
-            return;
-        }
-
-        GL11.glPushMatrix();
-        GL11.glTranslatef(0.0F, (float) shiftY, 0.0F);
-        toolHighlightShiftPushed = true;
-    }
-
-    public static void shiftDown() {
-        if (!toolHighlightShiftPushed) {
-            toolHighlightShiftPushed = false;
-        } else {
-            GL11.glPopMatrix();
-            toolHighlightShiftPushed = false;
-        }
-
-        if (toolHighlightAttribPushed) {
-            GL11.glPopAttrib();
-            toolHighlightAttribPushed = false;
-        }
+    public static int getHeldItemTooltipShiftY() {
+        return getDualHotbarTooltipShiftY() + getOverlayAwareTooltipShiftY();
     }
 
     private static int getDualHotbarTooltipShiftY() {
@@ -693,8 +579,6 @@ public class RenderHandler {
         if (AsgardShieldHud.isHudVisible(player)) {
             targetY -= 1;
         }
-        // `shiftUp()` already applies the dual-hotbar vertical translation separately.
-        // Use that translated baseline here so overlay-aware offsets don't count it twice.
         int defaultY = screenHeight - 59 + getDualHotbarTooltipShiftY();
         return targetY - defaultY;
     }
@@ -738,43 +622,12 @@ public class RenderHandler {
         return (float) topY + 4.0F;
     }
 
-    public static void shiftRecordOverlayUp() {
-        Minecraft mc = Minecraft.getMinecraft();
-        GL11.glPushMatrix();
-        if (mc == null || mc.thePlayer == null) {
-            return;
-        }
-
-        int defaultY = ScaledResolutionCache.get(mc).getScaledHeight() - 48;
-        float targetY = getCenteredOverlayTranslateY(mc, mc.thePlayer, defaultY);
-        if (targetY != defaultY) {
-            GL11.glTranslatef(0.0F, targetY - defaultY, 0.0F);
-        }
-    }
-
-    public static void shiftRecordOverlayDown() {
-        GL11.glPopMatrix();
-    }
-
     public static int getOverlayMessageTicks(Minecraft mc) {
         if (mc == null || mc.ingameGUI == null) {
             return 0;
         }
 
-        if (!overlayMessageTicksFieldChecked) {
-            overlayMessageTicksFieldChecked = true;
-            overlayMessageTicksField = findField(mc.ingameGUI.getClass(), "recordPlayingUpFor", "field_73845_h");
-        }
-
-        if (overlayMessageTicksField == null) {
-            return 0;
-        }
-
-        try {
-            return Math.max(0, overlayMessageTicksField.getInt(mc.ingameGUI));
-        } catch (Exception ignored) {
-            return 0;
-        }
+        return Math.max(0, ((GuiIngameHighlightAccessor) mc.ingameGUI).riftflux$getRecordPlayingUpFor());
     }
 
     private static boolean isLegendGearManaBarVisible(EntityPlayer player) {
@@ -817,21 +670,7 @@ public class RenderHandler {
             return null;
         }
 
-        if (!overlayMessageFieldChecked) {
-            overlayMessageFieldChecked = true;
-            overlayMessageField = findField(mc.ingameGUI.getClass(), "recordPlaying", "field_73838_g");
-        }
-
-        if (overlayMessageField == null) {
-            return null;
-        }
-
-        try {
-            Object value = overlayMessageField.get(mc.ingameGUI);
-            return value instanceof String ? (String) value : null;
-        } catch (Exception ignored) {
-            return null;
-        }
+        return ((GuiIngameHighlightAccessor) mc.ingameGUI).riftflux$getRecordPlaying();
     }
 
     public static boolean isMountOnboardOverlayVisible(Minecraft mc, EntityPlayer player) {
@@ -866,7 +705,7 @@ public class RenderHandler {
             return false;
         }
 
-        if (!ensureBotaniaCompat() || botaniaTwigWandClass == null || !botaniaTwigWandClass.isInstance(held.getItem())) {
+        if (!ensureBotaniaCompat() || !BotaniaManaHudApi.wand(held.getItem())) {
             return false;
         }
 
@@ -887,15 +726,6 @@ public class RenderHandler {
                 && inventory.currentItem < BATTLEGEAR_SLOT_MAX;
     }
 
-    private static boolean shouldShiftToolHighlight() {
-        Minecraft mc = Minecraft.getMinecraft();
-        if (mc == null || mc.ingameGUI == null) {
-            return false;
-        }
-
-        return getRemainingHighlightTicks(mc) > 0;
-    }
-
     private static int getRemainingHighlightTicks(Minecraft mc) {
         if (mc == null || mc.ingameGUI == null) {
             return 0;
@@ -905,37 +735,7 @@ public class RenderHandler {
             return 0;
         }
 
-        GuiIngameHighlightAccessor highlight = (GuiIngameHighlightAccessor) mc.ingameGUI;
-        if (ModConfig.alwaysShowHeldItemTooltip
-                && mc.gameSettings != null
-                && mc.gameSettings.heldItemTooltips
-                && mc.thePlayer != null) {
-            ItemStack heldItem = mc.thePlayer.getHeldItem();
-            highlight.riftflux$setHighlightingItemStack(heldItem);
-            // GuiIngameForge derives tooltip opacity from this timer
-            // (remainingTicks * 256 / 10). One tick makes the tooltip
-            // effectively invisible, so refresh a full-opacity window.
-            highlight.riftflux$setRemainingHighlightTicks(
-                    heldItem == null ? 0 : ALWAYS_SHOW_HELD_ITEM_TOOLTIP_TICKS
-            );
-        }
-        return Math.max(0, highlight.riftflux$getRemainingHighlightTicks());
-    }
-
-    private static Field findField(Class<?> type, String... names) {
-        Class<?> current = type;
-        while (current != null) {
-            for (String name : names) {
-                try {
-                    Field f = current.getDeclaredField(name);
-                    f.setAccessible(true);
-                    return f;
-                } catch (Exception ignored) {
-                }
-            }
-            current = current.getSuperclass();
-        }
-        return null;
+        return Math.max(0, ((GuiIngameHighlightAccessor) mc.ingameGUI).riftflux$getRemainingHighlightTicks());
     }
 
     protected void renderInventorySlotItem(RenderItem itemRenderer, int slotIndex, int x, int y, float partialTicks) {
@@ -953,7 +753,6 @@ public class RenderHandler {
             GL11.glEnable(GL12.GL_RESCALE_NORMAL);
             RenderHelper.enableGUIStandardItemLighting();
             float anim = (float) itemstack.animationsToGo - partialTicks;
-            int previousMatrixMode = GL11.glGetInteger(GL11.GL_MATRIX_MODE);
             boolean matrixPushed = false;
 
             try {
@@ -973,8 +772,6 @@ public class RenderHandler {
                     GL11.glMatrixMode(GL11.GL_MODELVIEW);
                     GL11.glPopMatrix();
                 }
-                GL11.glMatrixMode(previousMatrixMode);
-                GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
                 GL11.glPopAttrib();
                 GlTextureStateCompat.synchronizeCurrentBinding();
             }

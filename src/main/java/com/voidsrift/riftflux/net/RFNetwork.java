@@ -20,6 +20,7 @@ public final class RFNetwork {
     public static void init() {
         if (CH != null) return;
         CH = NetworkRegistry.INSTANCE.newSimpleChannel(Constants.MODID);
+        com.voidsrift.riftflux.dualhotbar.DualHotbarNetwork.init();
 
         // Pickup notifier and pickup star input (IDs 0-1)
         CH.registerMessage(MsgPickup.ClientHandler.class, MsgPickup.class, 0, Side.CLIENT);
@@ -149,6 +150,19 @@ public final class RFNetwork {
         CH.registerMessage(MsgEntityScale.Handler.class, MsgEntityScale.class, 54, Side.CLIENT);
         CH.registerMessage(MsgMountVertical.Handler.class, MsgMountVertical.class, 55, Side.SERVER);
         CH.registerMessage(MsgCreativeAccessoryClick.Handler.class, MsgCreativeAccessoryClick.class, 56, Side.SERVER);
+
+        // Cart liveries (IDs 57-58)
+        CH.registerMessage(MsgCartPattern.Handler.class, MsgCartPattern.class, 57, Side.CLIENT);
+        CH.registerMessage(MsgPatternChoice.Handler.class, MsgPatternChoice.class, 58, Side.SERVER);
+
+        // LocalLooks kill-trophy collection request and entries (IDs 59-60)
+        CH.registerMessage(MsgRequestLocalLooksTrophies.Handler.class, MsgRequestLocalLooksTrophies.class, 59, Side.SERVER);
+        CH.registerMessage(MsgLocalLooksTrophy.Handler.class, MsgLocalLooksTrophy.class, 60, Side.CLIENT);
+
+        // Fox state sync (ID 61)
+        CH.registerMessage(com.voidsrift.riftflux.foxes.MsgFoxState.Handler.class, com.voidsrift.riftflux.foxes.MsgFoxState.class, 61, Side.CLIENT);
+        CH.registerMessage(com.voidsrift.riftflux.notenoughpets.MsgShoulderBirds.Handler.class, com.voidsrift.riftflux.notenoughpets.MsgShoulderBirds.class, 62, Side.CLIENT);
+        CH.registerMessage(com.voidsrift.riftflux.notenoughpets.MsgPetAppearance.Handler.class, com.voidsrift.riftflux.notenoughpets.MsgPetAppearance.class, 63, Side.CLIENT);
 
     }
 }

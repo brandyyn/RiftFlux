@@ -22,6 +22,7 @@ import cpw.mods.fml.client.registry.RenderingRegistry;
 import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.common.registry.GameRegistry;
 import cpw.mods.fml.relauncher.Side;
+import cpw.mods.fml.relauncher.SideOnly;
 import net.minecraft.init.Items;
 import net.minecraft.item.ItemStack;
 import net.minecraftforge.client.MinecraftForgeClient;
@@ -74,9 +75,6 @@ public final class AvatarTLBContent {
 
     private static boolean initialized;
     private static boolean clientInitialized;
-    private static final GliderClientEvents GLIDER_CLIENT_EVENTS = new GliderClientEvents();
-    private static final GliderPlayerRenderHandler GLIDER_PLAYER_RENDER_HANDLER = new GliderPlayerRenderHandler();
-    private static final AppaClientEvents APPA_CLIENT_EVENTS = new AppaClientEvents();
 
     private AvatarTLBContent() {
     }
@@ -96,6 +94,7 @@ public final class AvatarTLBContent {
         MinecraftForge.EVENT_BUS.register(new AppaSeatEvents());
     }
 
+    @SideOnly(Side.CLIENT)
     public static void initClient() {
         if (!isEnabled() || FMLCommonHandler.instance().getSide() != Side.CLIENT || clientInitialized) {
             return;
@@ -113,10 +112,11 @@ public final class AvatarTLBContent {
             }
         }
 
-        MinecraftForge.EVENT_BUS.register(GLIDER_CLIENT_EVENTS);
-        FMLCommonHandler.instance().bus().register(GLIDER_CLIENT_EVENTS);
-        MinecraftForge.EVENT_BUS.register(GLIDER_PLAYER_RENDER_HANDLER);
-        FMLCommonHandler.instance().bus().register(APPA_CLIENT_EVENTS);
+        GliderClientEvents gliderEvents = new GliderClientEvents();
+        MinecraftForge.EVENT_BUS.register(gliderEvents);
+        FMLCommonHandler.instance().bus().register(gliderEvents);
+        MinecraftForge.EVENT_BUS.register(new GliderPlayerRenderHandler());
+        FMLCommonHandler.instance().bus().register(new AppaClientEvents());
     }
 
     private static void registerItems() {

@@ -8,6 +8,12 @@ import net.minecraft.nbt.NBTTagList;
 import net.minecraft.tileentity.TileEntity;
 
 public abstract class AbstractTileEntityInventory extends TileEntity implements IInventory {
+    /** Nothing to tick: keeps every placed block of this type off the world tick list. */
+    @Override
+    public boolean canUpdate() {
+        return false;
+    }
+
     private final ItemStack[] contents;
     private final String inventoryName;
 

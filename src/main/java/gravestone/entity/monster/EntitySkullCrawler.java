@@ -21,6 +21,8 @@ import net.minecraft.world.World;
 
 public class EntitySkullCrawler extends EntityMob {
    protected int allySummonCooldown;
+   /** Tick before which an idle crawler does not search for a new wander path. */
+   private int nextWanderPathTick;
    protected int defaultSummonCooldown = 10;
 
    public EntitySkullCrawler(World world) {
@@ -210,7 +212,10 @@ public class EntitySkullCrawler extends EntityMob {
                this.worldObj.setBlock(x, y, z, GSBlock.boneBlock, metadata + 2, 3);
                this.spawnExplosionParticle();
                this.setDead();
-            } else {
+            } else if (this.ticksExisted >= this.nextWanderPathTick) {
+               // Vanilla silverfish re-plan a wander path every idle tick; each attempt is a path search, repeated
+               // every tick while no wander spot is reachable. Re-plan every 1-2 seconds instead.
+               this.nextWanderPathTick = this.ticksExisted + 20 + this.rand.nextInt(20);
                this.updateWanderPath();
             }
          } else if (this.entityToAttack != null && !this.hasPath()) {

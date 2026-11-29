@@ -14,6 +14,7 @@
  */
 package diversity.structure;
 
+
 import diversity.cavegen.ICaveGenerator;
 import diversity.cavegen.SpiderDenGenerator;
 import diversity.entity.EntityDarkSpider;
@@ -55,8 +56,7 @@ extends GlobalFeature {
         this.caveGen = new SpiderDenGenerator(3, 5, 3);
         this.sphereCenter = this.caveGen.getControlPoints(caveRandom, coordX, 55, coordZ);
         this.blocks = this.caveGen.getCavePoints(this.sphereCenter, caveRandom);
-        this.caveGen.generateBlockType(caveRandom, this.blocks, 0);
-        this.blocks.mutateTable();
+        this.caveGen.generateBlockType(caveRandom, this.blocks, 0);
         this.startPoint = this.sphereCenter.get(0);
         int maxX = this.startPoint.x;
         int minX = this.startPoint.x;
@@ -64,29 +64,12 @@ extends GlobalFeature {
         int minY = this.startPoint.y;
         int maxZ = this.startPoint.z;
         int minZ = this.startPoint.z;
-        for (Integer y : this.blocks.descendingKeySet()) {
-            for (Integer x : this.blocks.rowKeySet(y)) {
-                for (Integer z : this.blocks.columnKeySet(y, x)) {
-                    if (x < minX) {
-                        minX = x;
-                    }
-                    if (x > maxX) {
-                        maxX = x;
-                    }
-                    if (y < minY) {
-                        minY = y;
-                    }
-                    if (y > maxY) {
-                        maxY = y;
-                    }
-                    if (z < minZ) {
-                        minZ = z;
-                    }
-                    if (z <= maxZ) continue;
-                    maxZ = z;
-                }
-            }
-        }
+        minX = Math.min(minX, this.blocks.minX());
+        maxX = Math.max(maxX, this.blocks.maxX());
+        minY = Math.min(minY, this.blocks.minY());
+        maxY = Math.max(maxY, this.blocks.maxY());
+        minZ = Math.min(minZ, this.blocks.minZ());
+        maxZ = Math.max(maxZ, this.blocks.maxZ());
         this.boundingBox = new StructureBoundingBox(minX, minY, minZ, maxX, maxY, maxZ);
         CaveVoxelCache.put(this, this.blocks);
         this.blocks = new Table3d();
@@ -151,6 +134,9 @@ extends GlobalFeature {
                 world.spawnEntityInWorld((Entity)entitySpider);
             }
         }
+        if (this.finishCaveChunk()) {
+            CaveVoxelCache.remove(this);
+        }
         this.blocks = new Table3d();
         return true;
     }
@@ -161,47 +147,43 @@ extends GlobalFeature {
     }
 
     private void generateCaveBlocks(World world, Random random, StructureBoundingBox structureBoundingBox) {
-        for (Integer x : this.blocks.mutation.rowKeySet()) {
-            for (Integer z : this.blocks.mutation.row(x).keySet()) {
-                if (!structureBoundingBox.isVecInside(x.intValue(), 20, z.intValue())) continue;
-                for (Integer y : this.blocks.mutation.get(x, z).keySet()) {
-                    if (!this.blocks.containsKey(x, y, z) || world.getTopSolidOrLiquidBlock(x.intValue(), z.intValue()) < y + this.caveH || !this.blocks.get(x, y, z).equals((Object)EnumCubeType.AIR)) continue;
-                    if (this.blocks.containsKey(x, y - 1, z) && this.blocks.get(x, y - 1, z).equals((Object)EnumCubeType.GROUND) && world.getTopSolidOrLiquidBlock(x.intValue(), z.intValue()) - (y + this.caveH) > 3 && random.nextInt(6) == 0) {
-                        world.setBlock(x.intValue(), y + this.caveH, z.intValue(), Blocks.skull, 1, 0);
+        for (int x = Math.max(structureBoundingBox.minX, this.blocks.minX()); x <= Math.min(structureBoundingBox.maxX, this.blocks.maxX()); ++x) {
+            for (int z = Math.max(structureBoundingBox.minZ, this.blocks.minZ()); z <= Math.min(structureBoundingBox.maxZ, this.blocks.maxZ()); ++z) {
+                for (int y = this.blocks.minY(); y <= this.blocks.maxY(); ++y) {
+                    if (!this.blocks.containsKey(x, y, z) || world.getTopSolidOrLiquidBlock(x, z) < y + this.caveH || !this.blocks.get(x, y, z).equals((Object)EnumCubeType.AIR)) continue;
+                    if (this.blocks.containsKey(x, y - 1, z) && this.blocks.get(x, y - 1, z).equals((Object)EnumCubeType.GROUND) && world.getTopSolidOrLiquidBlock(x, z) - (y + this.caveH) > 3 && random.nextInt(6) == 0) {
+                        world.setBlock(x, y + this.caveH, z, Blocks.skull, 1, 0);
                         TileEntitySkull tileEntity = (TileEntitySkull)Blocks.skull.createTileEntity(world, 0);
                         tileEntity.func_145903_a(random.nextInt(8));
-                        world.setTileEntity(x.intValue(), y + this.caveH, z.intValue(), (TileEntity)tileEntity);
+                        world.setTileEntity(x, y + this.caveH, z, (TileEntity)tileEntity);
                         continue;
                     }
                     if (random.nextInt(5) == 0) {
-                        world.setBlock(x.intValue(), y + this.caveH, z.intValue(), Blocks.web, 1, 0);
+                        world.setBlock(x, y + this.caveH, z, Blocks.web, 1, 0);
                         continue;
                     }
-                    world.setBlock(x.intValue(), y + this.caveH, z.intValue(), Blocks.air, 0, 1);
+                    world.setBlock(x, y + this.caveH, z, Blocks.air, 0, 1);
                 }
             }
         }
-        for (Integer x : this.blocks.mutation.rowKeySet()) {
-            for (Integer z : this.blocks.mutation.row(x).keySet()) {
-                if (!structureBoundingBox.isVecInside(x.intValue(), 20, z.intValue())) continue;
-                for (Integer y : this.blocks.mutation.get(x, z).keySet()) {
+        for (int x = Math.max(structureBoundingBox.minX, this.blocks.minX()); x <= Math.min(structureBoundingBox.maxX, this.blocks.maxX()); ++x) {
+            for (int z = Math.max(structureBoundingBox.minZ, this.blocks.minZ()); z <= Math.min(structureBoundingBox.maxZ, this.blocks.maxZ()); ++z) {
+                for (int y = this.blocks.minY(); y <= this.blocks.maxY(); ++y) {
                     if (!this.blocks.containsKey(x, y, z)) continue;
-                    if (world.getTopSolidOrLiquidBlock(x.intValue(), z.intValue()) > y + this.caveH) {
+                    if (world.getTopSolidOrLiquidBlock(x, z) > y + this.caveH) {
                         if (this.blocks.get(x, y, z).equals((Object)EnumCubeType.ROOF)) {
-                            world.setBlock(x.intValue(), y + this.caveH, z.intValue(), Blocks.air);
+                            world.setBlock(x, y + this.caveH, z, Blocks.air);
                         } else if (!this.blocks.get(x, y, z).equals((Object)EnumCubeType.WALL)) {
                             if (this.blocks.get(x, y, z).equals((Object)EnumCubeType.GROUND)) {
-                                world.setBlock(x.intValue(), y + this.caveH, z.intValue(), Blocks.dirt, 1, 3);
+                                world.setBlock(x, y + this.caveH, z, Blocks.dirt, 1, 3);
                             } else if (this.blocks.get(x, y, z).equals((Object)EnumCubeType.UNDERGROUND)) {
-                                world.setBlock(x.intValue(), y + this.caveH, z.intValue(), Blocks.dirt);
+                                world.setBlock(x, y + this.caveH, z, Blocks.dirt);
                             }
                         }
-                    }
-                    this.blocks.remove(x, y, z);
+                    }
                 }
             }
-        }
-        this.blocks.compactMutation();
+        }
     }
 
     private void rebuildCave() {
@@ -209,14 +191,14 @@ extends GlobalFeature {
         this.caveGen = new SpiderDenGenerator(3, 5, 3);
         this.sphereCenter = this.caveGen.getControlPoints(caveRandom, this.startPoint.x, 55, this.startPoint.z);
         this.blocks = this.caveGen.getCavePoints(this.sphereCenter, caveRandom);
-        this.caveGen.generateBlockType(caveRandom, this.blocks, 0);
-        this.blocks.mutateTable();
+        this.caveGen.generateBlockType(caveRandom, this.blocks, 0);
     }
 
     private void loadCave() {
-        Table3d cached = CaveVoxelCache.take(this);
+        Table3d cached = CaveVoxelCache.get(this);
         if (cached == null) {
             this.rebuildCave();
+            CaveVoxelCache.put(this, this.blocks);
         } else {
             this.blocks = cached;
         }

@@ -4,6 +4,10 @@ import com.voidsrift.riftflux.chester.ChesterContent;
 import com.voidsrift.riftflux.ModConfig;
 import com.voidsrift.riftflux.chester.ChesterGuiHandler;
 import com.voidsrift.riftflux.furniture.FurnitureGuiIds;
+import com.voidsrift.riftflux.minecart.MinecartConfig;
+import com.voidsrift.riftflux.minecart.pattern.ContainerPatternPress;
+import com.voidsrift.riftflux.minecart.pattern.PatternContent;
+import com.voidsrift.riftflux.minecart.pattern.client.GuiPatternPress;
 import com.voidsrift.riftflux.invasion.InvasionContent;
 import com.voidsrift.riftflux.furniture.client.gui.GuiBedsideCabinet;
 import com.voidsrift.riftflux.furniture.client.gui.GuiCabinet;
@@ -11,7 +15,6 @@ import com.voidsrift.riftflux.furniture.container.ContainerBedsideCabinet;
 import com.voidsrift.riftflux.furniture.container.ContainerCabinet;
 import com.voidsrift.riftflux.furniture.tileentity.TileEntityBedsideCabinet;
 import com.voidsrift.riftflux.furniture.tileentity.TileEntityCabinet;
-import com.voidsrift.riftflux.riftexplorer.RiftExplorerGuiIds;
 import com.voidsrift.riftflux.wolfarmor.WolfArmourStorageContent;
 import com.voidsrift.riftflux.terraarts.TerraArtsContent;
 import com.voidsrift.riftflux.terramine.TerrariaContent;
@@ -29,6 +32,7 @@ import net.minecraft.world.World;
 import com.voidsrift.riftflux.vortex.client.gui.GuiInventoryToolbelt;
 import com.voidsrift.riftflux.vortex.hellforge.HellforgeContent;
 import com.voidsrift.riftflux.vortex.lib.container.ContainerToolbelt;
+import com.voidsrift.riftflux.vortex.item.ModItems;
 import makamys.satchels.GuiHandler;
 import makamys.satchels.gui.GuiSatchelsInventory;
 import makamys.satchels.gui.GuiChestGeneric;
@@ -38,9 +42,6 @@ import makamys.satchels.inventory.ContainerEquipment;
 import makamys.satchels.item.ItemPouch;
 import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
-import zairus.worldexplorer.core.gui.GuiStudyDesk;
-import zairus.worldexplorer.core.inventory.ContainerStudyDesk;
-import zairus.worldexplorer.core.tileentity.TileEntityDesk;
 import terraWorld.terraArts.Common.Inventory.ContainerChest;
 import terraWorld.terraArts.Common.Tile.TileEntityTAChest;
 
@@ -63,12 +64,18 @@ public class GuiProxy implements IGuiHandler {
       claimGuiId(claimedIds, GuiHandler.ID_POUCH, "Satchels pouch");
       claimGuiId(claimedIds, FurnitureGuiIds.CABINET, "Furniture cabinet");
       claimGuiId(claimedIds, FurnitureGuiIds.BEDSIDE_CABINET, "Furniture bedside cabinet");
-      claimGuiId(claimedIds, RiftExplorerGuiIds.STUDY_DESK, "Rift Explorer study desk");
       claimGuiId(claimedIds, ChesterContent.GUI_ID, "Chester");
+      if (MinecartConfig.patterns()) {
+         claimGuiId(claimedIds, PatternContent.PRESS_GUI_ID, "Pattern Press");
+      }
       if (com.voidsrift.riftflux.ModConfig.enableWolfArmourStorageModule) {
          claimGuiId(claimedIds, WolfArmourStorageContent.GUI_ID, "Wolf Armour Storage");
       }
       claimGuiId(claimedIds, HellforgeContent.GUI_ID, "Vortex Hellforge");
+      claimGuiId(claimedIds, com.voidsrift.riftflux.deepresonance.DeepResonanceContent.GUI_ID, "Deep Resonance machines");
+      if (com.voidsrift.riftflux.drawncarts.DrawnCartsConfig.enableModule) {
+         claimGuiId(claimedIds, com.voidsrift.riftflux.drawncarts.DrawnCartsContent.GUI_ID, "Drawn Carts plow");
+      }
       claimGuiId(claimedIds, GSGuiHandler.GRAVE_INVENTORY_GUI_ID, "Gravestone inventory");
       claimGuiId(claimedIds, GSGuiHandler.ALTAR_GUI_ID, "Gravestone altar");
       if (InvasionContent.isEnabled()) {
@@ -90,6 +97,20 @@ public class GuiProxy implements IGuiHandler {
    }
 
    public Object getServerGuiElement(int id, EntityPlayer player, World world, int x, int y, int z) {
+      if (id == com.voidsrift.riftflux.drawncarts.DrawnCartsContent.GUI_ID && com.voidsrift.riftflux.drawncarts.DrawnCartsContent.isEnabled()) {
+         Entity entity = world.getEntityByID(x);
+         return entity instanceof com.voidsrift.riftflux.drawncarts.entity.EntityPlow
+                 ? new com.voidsrift.riftflux.drawncarts.gui.ContainerPlow(player.inventory,
+                         (com.voidsrift.riftflux.drawncarts.entity.EntityPlow) entity)
+                 : null;
+      }
+      if (id == com.voidsrift.riftflux.deepresonance.DeepResonanceContent.GUI_ID) {
+         TileEntity tileEntity = world.getTileEntity(x, y, z);
+         return tileEntity instanceof com.voidsrift.riftflux.deepresonance.tile.TileDRInventory
+                 ? new com.voidsrift.riftflux.deepresonance.gui.ContainerDR(player.inventory,
+                         (com.voidsrift.riftflux.deepresonance.tile.TileDRInventory) tileEntity)
+                 : null;
+      }
       if (ModConfig.enableTerraModule && id == TerrariaContent.TERRA_MINE_CHEST_GUI_ID) {
          TileEntity tileEntity = world.getTileEntity(x, y, z);
          return tileEntity instanceof TileEntityTAChest
@@ -114,7 +135,8 @@ public class GuiProxy implements IGuiHandler {
       }
       switch(id) {
       case 0:
-         return new ContainerToolbelt(player);
+         return player.getHeldItem() != null && player.getHeldItem().getItem() == ModItems.toolbelt
+                 ? new ContainerToolbelt(player) : null;
       case 1:
          return player.inventoryContainer;
       case FurnitureGuiIds.CABINET: {
@@ -135,14 +157,10 @@ public class GuiProxy implements IGuiHandler {
          net.minecraft.inventory.IInventory pouchInv = ItemPouch.getInventory(player.getHeldItem(), world);
          return pouchInv == null ? null : ItemPouch.constructUpgradesContainer(player.inventory, pouchInv);
       }
-      case RiftExplorerGuiIds.STUDY_DESK: {
-         TileEntity tileEntity = world.getTileEntity(x, y, z);
-         return tileEntity instanceof TileEntityDesk
-                 ? new ContainerStudyDesk(player.inventory, (TileEntityDesk) tileEntity, world)
-                 : null;
-      }
       case ChesterContent.GUI_ID:
          return CHESTER_GUI_HANDLER.getServerGuiElement(id, player, world, x, y, z);
+      case PatternContent.PRESS_GUI_ID:
+         return MinecartConfig.patterns() ? new ContainerPatternPress(player, world, x, y, z) : null;
       case WolfArmourStorageContent.GUI_ID: {
          Entity entity = world.getEntityByID(x);
          if (!com.voidsrift.riftflux.ModConfig.enableWolfArmourStorageModule
@@ -159,6 +177,20 @@ public class GuiProxy implements IGuiHandler {
    }
 
    public Object getClientGuiElement(int id, EntityPlayer player, World world, int x, int y, int z) {
+      if (id == com.voidsrift.riftflux.drawncarts.DrawnCartsContent.GUI_ID && com.voidsrift.riftflux.drawncarts.DrawnCartsContent.isEnabled()) {
+         Entity entity = world.getEntityByID(x);
+         return entity instanceof com.voidsrift.riftflux.drawncarts.entity.EntityPlow
+                 ? new com.voidsrift.riftflux.drawncarts.client.GuiPlow(player.inventory,
+                         (com.voidsrift.riftflux.drawncarts.entity.EntityPlow) entity)
+                 : null;
+      }
+      if (id == com.voidsrift.riftflux.deepresonance.DeepResonanceContent.GUI_ID) {
+         TileEntity tileEntity = world.getTileEntity(x, y, z);
+         return tileEntity instanceof com.voidsrift.riftflux.deepresonance.tile.TileDRInventory
+                 ? new com.voidsrift.riftflux.deepresonance.gui.GuiDR(player.inventory,
+                         (com.voidsrift.riftflux.deepresonance.tile.TileDRInventory) tileEntity)
+                 : null;
+      }
       if (ModConfig.enableTerraModule && id == TerrariaContent.TERRA_MINE_CHEST_GUI_ID) {
          TileEntity tileEntity = world.getTileEntity(x, y, z);
          return tileEntity instanceof TileEntityTAChest
@@ -205,14 +237,10 @@ public class GuiProxy implements IGuiHandler {
          net.minecraft.inventory.IInventory pouchInv = ItemPouch.getInventory(player.getHeldItem(), world);
          return pouchInv == null ? null : new GuiChestGeneric(player.inventory, pouchInv);
       }
-      case RiftExplorerGuiIds.STUDY_DESK: {
-         TileEntity tileEntity = world.getTileEntity(x, y, z);
-         return tileEntity instanceof TileEntityDesk
-                 ? new GuiStudyDesk(player.inventory, (TileEntityDesk) tileEntity, world)
-                 : null;
-      }
       case ChesterContent.GUI_ID:
          return CHESTER_GUI_HANDLER.getClientGuiElement(id, player, world, x, y, z);
+      case PatternContent.PRESS_GUI_ID:
+         return MinecartConfig.patterns() ? new GuiPatternPress(player, world, x, y, z) : null;
       case WolfArmourStorageContent.GUI_ID: {
          Entity entity = world.getEntityByID(x);
          if (!com.voidsrift.riftflux.ModConfig.enableWolfArmourStorageModule

@@ -31,8 +31,6 @@ import goki.stats.lib.Helper;
 import goki.stats.lib.IDMDTuple;
 import goki.stats.stats.Stat;
 import goki.stats.stats.StatMiningMagician;
-import java.util.List;
-import java.util.Random;
 import net.minecraft.block.Block;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayer;
@@ -54,21 +52,10 @@ public class Events {
     public void harvestBlock(BlockEvent.HarvestDropsEvent event) {
         EntityPlayer player = event.harvester;
         if (player != null) {
-            if (Helper.getPlayerStatLevel(player, Stat.STAT_TREASURE_FINDER) > 0) {
-                boolean treasureFound = false;
-                Random random = player.getRNG();
-                List<ItemStack> items = Stat.STAT_TREASURE_FINDER.getApplicableItemStackList(event.block, event.blockMetadata, Helper.getPlayerStatLevel(player, Stat.STAT_TREASURE_FINDER));
-                List<Integer> chances = Stat.STAT_TREASURE_FINDER.getApplicableChanceList(event.block, event.blockMetadata, Helper.getPlayerStatLevel(player, Stat.STAT_TREASURE_FINDER));
-                for (int i = 0; i < items.size(); ++i) {
-                    Integer roll = random.nextInt(10000);
-                    if (roll > chances.get(i)) continue;
-                    if (items.get(i) != null) {
-                        event.drops.add(items.get(i));
-                        treasureFound = true;
-                        continue;
-                    }
-                    System.out.println("Tried to add an item from Treasure Finder, but it failed!");
-                }
+            int treasureLevel = Helper.getPlayerStatLevel(player, Stat.STAT_TREASURE_FINDER);
+            if (treasureLevel > 0) {
+                boolean treasureFound = Stat.STAT_TREASURE_FINDER.appendHarvestDrops(
+                        event.block, event.blockMetadata, treasureLevel, player.getRNG(), event.drops);
                 if (treasureFound) {
                     player.worldObj.playSoundAtEntity((Entity)player, "gokiStats:treasure", 1.0f, 1.0f);
                 }

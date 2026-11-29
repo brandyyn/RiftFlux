@@ -24,6 +24,6 @@ extends ItemBlock16 {
 
     @SideOnly(value=Side.CLIENT)
     public void addInformation(ItemStack stack, EntityPlayer player, List tooltip, boolean advanced) {
-        tooltip.add(EnumChatFormatting.GRAY + "Sparkles with radiance");
+        tooltip.add(net.minecraft.util.StatCollector.translateToLocalFormatted("text.riftflux.ssparkles_with_radiance", EnumChatFormatting.GRAY));
     }
 }

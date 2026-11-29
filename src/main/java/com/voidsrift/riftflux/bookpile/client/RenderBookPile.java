@@ -26,7 +26,7 @@ public final class RenderBookPile extends TileEntitySpecialRenderer implements T
             texture("brown"), texture("orange"), texture("yellow"),
             texture("red"), texture("green"), texture("lime"),
             texture("cyan"), texture("blue"), texture("purple"),
-            texture("enchanted"), texture("and_quill"), texture("written")
+            texture("enchanted"), texture("written"), texture("and_quill")
     };
 
     @Override
@@ -86,7 +86,7 @@ public final class RenderBookPile extends TileEntitySpecialRenderer implements T
                 // After laying the book flat, local X is the world vertical axis.
                 GL11.glRotatef(angle, 1.0F, 0.0F, 0.0F);
                 GL11.glTranslatef(-0.5F, -0.3125F, -0.5F);
-                renderSupplementariesBook(brightness, type != 10);
+                renderSupplementariesBook(brightness, type != 11);
                 GL11.glPopMatrix();
                 if (!floating) {
                     GL11.glTranslatef(0.0F, 0.25F, 0.0F);
@@ -166,7 +166,7 @@ public final class RenderBookPile extends TileEntitySpecialRenderer implements T
                 );
                 buckets[type] = tessellator;
             }
-            renderSupplementariesBook(tessellator, type != 10, new BookTransform(pile.getVisualAngle(i), i));
+            renderSupplementariesBook(tessellator, type != 11, new BookTransform(pile.getVisualAngle(i), i));
         }
         pile.markRenderMeshBuilt(brightness);
     }
@@ -193,8 +193,10 @@ public final class RenderBookPile extends TileEntitySpecialRenderer implements T
         // the adjacent one-unit binding strips share the same pixel grid.
         southPage(t, 6, 0, 11, 10, 10, 6, 16, transform);
 
-        east(t, 10, 0, 4, 10, 12, 0, 6, 4, 16, 0, transform);
-        west(t, 6, 0, 4, 10, 12, 6, 6, 10, 16, 0, transform);
+        // The flat-book transform makes west the upper cover. The and_quill
+        // artwork has its red detail on east, so exchange its cover UVs.
+        east(t, 10, 0, 4, 10, 12, clasp ? 0 : 6, 6, clasp ? 4 : 10, 16, 0, transform);
+        west(t, 6, 0, 4, 10, 12, clasp ? 6 : 0, 6, clasp ? 10 : 4, 16, 0, transform);
         up(t, 6, 10, 4, 10, 12, 6, 2, 10, 6, 90, transform);
         down(t, 6, 0, 4, 10, 12, 0, 2, 4, 6, 90, transform);
 

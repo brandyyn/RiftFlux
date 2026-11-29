@@ -14,6 +14,7 @@ package diversity;
 import com.voidsrift.riftflux.diversity.DiversityConfig;
 import diversity.configurations.ConfigGenerationRate;
 import diversity.structure.GlobalFeature;
+import com.gtnewhorizon.gtnhlib.datastructs.space.HashSet2D;
 import diversity.suppliers.EnumStructure;
 import java.util.Map;
 import java.util.Random;
@@ -27,6 +28,10 @@ import net.minecraft.world.gen.structure.StructureStart;
 
 public class MapGenStructureDiversity
     extends MapGenScatteredFeature {
+    /** Rejected candidates, remembered because MapGenStructure re-checks every uncached spot per nearby chunk; capped, and reset per world. */
+    private static final int MAX_REJECTED_CANDIDATES = 256;
+    private final HashSet2D rejectedCandidates = new HashSet2D();
+    private World rejectedCandidatesWorld;
     private final MapGenScatteredFeature vanillaGenerator;
     private final MapGenCaveDiversity caveGenerator;
 
@@ -68,9 +73,24 @@ public class MapGenStructureDiversity
         x1 *= maxDistanceBetweenScatteredFeatures;
         z1 *= maxDistanceBetweenScatteredFeatures;
         if (coordX == (x1 += random.nextInt(maxDistanceBetweenScatteredFeatures - minDistanceBetweenScatteredFeatures)) && coordZ == (z1 += random.nextInt(maxDistanceBetweenScatteredFeatures - minDistanceBetweenScatteredFeatures))) {
+            if (this.rejectedCandidatesWorld != this.worldObj) {
+                this.rejectedCandidates.clear();
+                this.rejectedCandidatesWorld = this.worldObj;
+            }
+            if (this.rejectedCandidates.contains(coordX, coordZ)) {
+                return false;
+            }
+            // One cached biome lookup first; the surface scan reads five columns.
             BiomeGenBase biome = this.worldObj.getWorldChunkManager().getBiomeGenAt(coordX * 16 + 8, coordZ * 16 + 8);
-            return StructureSpawnRules.isDrySurfaceLocation(this.worldObj, coordX, coordZ)
-                    && EnumStructure.canSpawnInBiome(biome);
+            if (EnumStructure.canSpawnInBiome(biome)
+                    && StructureSpawnRules.isDrySurfaceLocation(this.worldObj, coordX, coordZ)) {
+                return true;
+            }
+            if (this.rejectedCandidates.size() >= MAX_REJECTED_CANDIDATES) {
+                this.rejectedCandidates.clear();
+            }
+            this.rejectedCandidates.add(coordX, coordZ);
+            return false;
         }
         return false;
     }
@@ -138,13 +158,6 @@ public class MapGenStructureDiversity
             if (!this.components.isEmpty()
                     && !StructureSpawnRules.isDrySurfaceArea(world, this.getBoundingBox())) {
                 this.components.clear();
-            }
-        }
-
-        @Override
-        public void generateStructure(World world, Random random, StructureBoundingBox boundingBox) {
-            if (StructureSpawnRules.isDrySurfaceArea(world, boundingBox)) {
-                super.generateStructure(world, random, boundingBox);
             }
         }
     }

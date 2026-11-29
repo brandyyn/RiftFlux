@@ -8,11 +8,9 @@ import org.lwjgl.opengl.GL11;
 
 public class ModelSpawnerPentagram extends ModelBase {
    private ModelRenderer pentagram;
-   private ModelSkullCandle candle1;
-   private ModelSkullCandle candle2;
-   private ModelSkullCandle candle3;
-   private ModelSkullCandle candle4;
-   private ModelSkullCandle candle5;
+   // All five candles have identical geometry and no per-position animation.
+   // Share their ModelRenderer display lists; placement stays in the matrices.
+   private final ModelSkullCandle candle;
    private ResourceLocation candleTexture;
 
    public ModelSpawnerPentagram(ResourceLocation candleTexture) {
@@ -22,11 +20,7 @@ public class ModelSpawnerPentagram extends ModelBase {
       this.pentagram = new ModelRenderer(this, -32, -32);
       this.pentagram.addBox(0.0F, 0.0F, 0.0F, 32, 0, 32);
       this.pentagram.setRotationPoint(-16.0F, 24.0F, -16.0F);
-      this.candle1 = new ModelSkullCandle();
-      this.candle2 = new ModelSkullCandle();
-      this.candle3 = new ModelSkullCandle();
-      this.candle4 = new ModelSkullCandle();
-      this.candle5 = new ModelSkullCandle();
+      this.candle = new ModelSkullCandle();
    }
 
    private void setRotation(ModelRenderer model, float x, float y, float z) {
@@ -41,31 +35,31 @@ public class ModelSpawnerPentagram extends ModelBase {
       GL11.glPushMatrix();
       GL11.glTranslated(0.0D, 0.0D, 1.0D);
       GL11.glRotated(180.0D, 0.0D, 1.0D, 0.0D);
-      this.candle1.renderAll();
+      this.candle.renderAll();
       GL11.glPopMatrix();
       TileEntityGSSpawnerRenderer.instance.bindTextureByName(this.candleTexture);
       GL11.glPushMatrix();
       GL11.glTranslated(0.95D, 0.0D, 0.3D);
       GL11.glRotated(252.0D, 0.0D, 1.0D, 0.0D);
-      this.candle2.renderAll();
+      this.candle.renderAll();
       GL11.glPopMatrix();
       TileEntityGSSpawnerRenderer.instance.bindTextureByName(this.candleTexture);
       GL11.glPushMatrix();
       GL11.glTranslated(-0.95D, 0.0D, 0.3D);
       GL11.glRotated(108.0D, 0.0D, 1.0D, 0.0D);
-      this.candle3.renderAll();
+      this.candle.renderAll();
       GL11.glPopMatrix();
       TileEntityGSSpawnerRenderer.instance.bindTextureByName(this.candleTexture);
       GL11.glPushMatrix();
       GL11.glTranslated(-0.59D, 0.0D, -0.8D);
       GL11.glRotated(36.0D, 0.0D, 1.0D, 0.0D);
-      this.candle4.renderAll();
+      this.candle.renderAll();
       GL11.glPopMatrix();
       TileEntityGSSpawnerRenderer.instance.bindTextureByName(this.candleTexture);
       GL11.glPushMatrix();
       GL11.glTranslated(0.61D, 0.0D, -0.8D);
       GL11.glRotated(-36.0D, 0.0D, 1.0D, 0.0D);
-      this.candle5.renderAll();
+      this.candle.renderAll();
       GL11.glPopMatrix();
    }
 }

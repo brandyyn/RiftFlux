@@ -22,8 +22,34 @@ final class MistAppearance {
     float height, depth, density;
     boolean exponentialSquared;
     Vec3 fog, layer;
+    private boolean frameActive;
+    private WorldClient frameWorld;
+    private EntityLivingBase frameView;
+    private float framePartial;
+
+    void beginFrame() {
+        frameActive = true;
+        frameWorld = null;
+        frameView = null;
+    }
+
+    void endFrame() {
+        frameActive = false;
+        frameWorld = null;
+        frameView = null;
+    }
+
+    void unload() {
+        endFrame();
+        lastWorld = null;
+        roofTick = Long.MIN_VALUE;
+    }
 
     void update(WorldClient world, EntityLivingBase view, float partial) {
+        // Render callbacks share one palette for the same frame and camera.
+        // Different camera/partial inputs still recompute, and no entity/world
+        // reference is retained by this cache past the world-render boundary.
+        if (frameActive && frameWorld == world && frameView == view && framePartial == partial) return;
         float angle = world.getCelestialAngle(partial) * (float)(Math.PI * 2);
         float cel = MathHelper.clamp_float(MathHelper.cos(angle) * 2 + 0.5F, 0, 1);
         // Keep FogRenderer.fogHeight's original coordinate convention: it is four blocks
@@ -53,12 +79,19 @@ final class MistAppearance {
         exponentialSquared=depth<0;
         density=depth<0 ? upper : depth<4 ? upper+(0.15F-upper)*depth/4
                 : depth<8 ? 0.15F+(0.08F-0.15F)*(depth-4)/4 : 0.08F;
-        Vec3 up=getFogUpColor(world,partial,cel);
-        Vec3 border=getFogBorderColor(world,partial,cel);
-        Vec3 down=getFogDownColor(world,partial,cel);
-        fog=depth<0 ? up : depth<4 ? mix(up,border,depth/4) : depth<8 ? mix(border,down,(depth-4)/4) : down;
+        // Only evaluate palette branches that contribute at this height. Deep
+        // mist never uses the upper palette's sky and sunrise calculations.
+        Vec3 down = depth >= 4 ? getFogDownColor(world,partial,cel) : null;
+        fog=depth<0 ? getFogUpColor(world,partial,cel)
+                : depth<4 ? mix(getFogUpColor(world,partial,cel),getFogBorderColor(world,partial,cel),depth/4)
+                : depth<8 ? mix(getFogBorderColor(world,partial,cel),down,(depth-4)/4) : down;
         fog=applyAnaglyphAdjustment(fog);
         layer=depth<4 ? getFogLayerColor(world,partial,cel) : down;
+        if (frameActive) {
+            frameWorld = world;
+            frameView = view;
+            framePartial = partial;
+        }
     }
 
     /** Keep the configured Mist palette independent of overworld void-fog height. The source

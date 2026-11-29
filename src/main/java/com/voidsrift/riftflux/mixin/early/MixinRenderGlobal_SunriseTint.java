@@ -38,11 +38,11 @@ public abstract class MixinRenderGlobal_SunriseTint {
     private void riftflux$tintSkyColorPrimary(float red, float green, float blue, float partialTicks) {
         float[] atmosphere = this.riftflux$resolveThaumcraftAtmosphereColor(partialTicks);
         if (atmosphere != null) {
-            GL11.glColor3f(atmosphere[0], atmosphere[1], atmosphere[2]);
+            this.riftflux$setUpperSkyTint(atmosphere, partialTicks);
             return;
         }
         float[] tint = SunriseSkyTintHelper.blendSkyTint(this.theWorld, Minecraft.getMinecraft(), partialTicks, red, green, blue);
-        GL11.glColor3f(tint[0], tint[1], tint[2]);
+        this.riftflux$setUpperSkyTint(tint, partialTicks);
     }
 
     @Redirect(
@@ -58,11 +58,17 @@ public abstract class MixinRenderGlobal_SunriseTint {
     private void riftflux$tintSkyColorSecondary(float red, float green, float blue, float partialTicks) {
         float[] atmosphere = this.riftflux$resolveThaumcraftAtmosphereColor(partialTicks);
         if (atmosphere != null) {
-            GL11.glColor3f(atmosphere[0], atmosphere[1], atmosphere[2]);
+            this.riftflux$setUpperSkyTint(atmosphere, partialTicks);
             return;
         }
         float[] tint = SunriseSkyTintHelper.blendSkyTint(this.theWorld, Minecraft.getMinecraft(), partialTicks, red, green, blue);
-        GL11.glColor3f(tint[0], tint[1], tint[2]);
+        this.riftflux$setUpperSkyTint(tint, partialTicks);
+    }
+
+    private void riftflux$setUpperSkyTint(float[] tint, float partialTicks) {
+        float[] mist = this.riftflux$resolveMistSkyColor(partialTicks, tint[0], tint[1], tint[2]);
+        float[] color = mist == null ? tint : mist;
+        GL11.glColor3f(color[0], color[1], color[2]);
     }
 
     @Redirect(
@@ -137,7 +143,13 @@ public abstract class MixinRenderGlobal_SunriseTint {
         if (skyTint != null && fogTint != null) {
             GL11.glPushAttrib(GL11.GL_FOG_BIT);
             try {
-                riftflux$setFogColor(skyTint);
+                Minecraft mc = Minecraft.getMinecraft();
+                // Ordinary sky matching uses the sky tint as its fog destination.
+                // During mist that would fog blue sky toward the same blue sky,
+                // leaving an unfogged strip between the roof and lower horizon.
+                if (!MistRenderer.applyFog(this.theWorld, mc.renderViewEntity, partialTicks)) {
+                    riftflux$setFogColor(skyTint);
+                }
                 GL11.glCallList(list);
             } finally {
                 GL11.glPopAttrib();

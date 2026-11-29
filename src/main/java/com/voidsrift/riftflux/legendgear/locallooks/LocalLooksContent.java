@@ -1,7 +1,14 @@
 package com.voidsrift.riftflux.legendgear.locallooks;
 
 import com.voidsrift.riftflux.ModConfig;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import com.mojang.authlib.GameProfile;
+import com.mojang.authlib.properties.Property;
+import com.voidsrift.riftflux.net.MsgLocalLooksTrophy;
 import com.voidsrift.riftflux.net.MsgSyncPlayerData;
+import it.unimi.dsi.fastutil.objects.ObjectArrayList;
+import net.minecraft.util.ChatComponentTranslation;
 import com.voidsrift.riftflux.net.RFNetwork;
 import com.voidsrift.riftflux.net.sync.PlayerSyncHelper;
 import cpw.mods.fml.common.FMLCommonHandler;
@@ -16,6 +23,8 @@ import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.net.URI;
+import java.nio.charset.StandardCharsets;
+import java.util.Base64;
 import java.util.Locale;
 
 import javax.imageio.ImageIO;
@@ -39,13 +48,16 @@ public final class LocalLooksContent {
     }
 
     public static void preInit() {
-        if (bootstrapped) {
+        if (bootstrapped || !isEnabled()) {
             return;
         }
         bootstrapped = true;
         LocalLooksEvents events = new LocalLooksEvents();
         MinecraftForge.EVENT_BUS.register(events);
         FMLCommonHandler.instance().bus().register(events);
+        if (ModConfig.localLooksKillTrophies) {
+            MinecraftForge.EVENT_BUS.register(new LocalLooksTrophyEvents());
+        }
     }
 
     public static LocalLooksPlayerData get(EntityPlayer player) {
@@ -135,6 +147,105 @@ public final class LocalLooksContent {
                     data.hasSlimArms(),
                     data.getSkinBytes()
             );
+        }
+    }
+
+    /**
+     * Adds the victim's current skin to the killer's server-world collection.
+     * A LocalLooks custom skin wins; otherwise the victim's Mojang skin URL is
+     * taken from their signed login profile. Offline-mode players without
+     * either have no skin to collect.
+     */
+    static void onPlayerKilled(EntityPlayerMP killer, EntityPlayerMP victim) {
+        if (killer == victim) {
+            return;
+        }
+        LocalLooksWorldData worldData = LocalLooksWorldData.get(killer.worldObj);
+        if (worldData == null) {
+            return;
+        }
+        if (ModConfig.localLooksKillTrophyLostOnDeath
+                && worldData.removeTrophy(victim.getUniqueID(), killer.getUniqueID())) {
+            victim.addChatMessage(new ChatComponentTranslation(
+                    "chat.locallooks.trophy_lost", killer.getCommandSenderName()));
+        }
+        collectTrophy(worldData, killer, victim);
+    }
+
+    private static void collectTrophy(LocalLooksWorldData worldData, EntityPlayerMP killer, EntityPlayerMP victim) {
+        LocalLooksPlayerData data = LocalLooksPlayerData.get(victim);
+        String skinUrl;
+        boolean slimArms;
+        byte[] skinBytes;
+        if (data != null && data.hasCustomSkin()) {
+            skinUrl = data.getSkinUrl();
+            slimArms = data.hasSlimArms();
+            skinBytes = data.getSkinBytes();
+        } else {
+            JsonObject skin = readProfileSkin(victim.getGameProfile());
+            if (skin == null || !skin.has("url")) {
+                return;
+            }
+            skinUrl = sanitizeUrl(skin.get("url").getAsString());
+            if (skinUrl == null) {
+                return;
+            }
+            JsonObject metadata = skin.has("metadata") ? skin.getAsJsonObject("metadata") : null;
+            slimArms = metadata != null && metadata.has("model")
+                    && "slim".equals(metadata.get("model").getAsString());
+            skinBytes = null;
+        }
+
+        worldData.addTrophy(
+                killer.getUniqueID(),
+                victim.getUniqueID(),
+                victim.getCommandSenderName(),
+                skinUrl,
+                slimArms,
+                skinBytes,
+                ModConfig.localLooksKillTrophyLimit
+        );
+        killer.addChatMessage(new ChatComponentTranslation(
+                "chat.locallooks.trophy_collected", victim.getCommandSenderName()));
+    }
+
+    /** Returns the SKIN object of a profile's Mojang textures property, or null. */
+    private static JsonObject readProfileSkin(GameProfile profile) {
+        if (profile == null) {
+            return null;
+        }
+        for (Property property : profile.getProperties().get("textures")) {
+            try {
+                String json = new String(Base64.getDecoder().decode(property.getValue()), StandardCharsets.UTF_8);
+                JsonObject textures = new JsonParser().parse(json).getAsJsonObject().getAsJsonObject("textures");
+                if (textures != null && textures.has("SKIN")) {
+                    return textures.getAsJsonObject("SKIN");
+                }
+            } catch (RuntimeException ignored) {
+                // Malformed client-independent profile data; nothing to collect.
+            }
+        }
+        return null;
+    }
+
+    /** Sends the player's trophy collection to them, one skin per packet. */
+    public static void sendTrophiesTo(EntityPlayerMP player, boolean offhand) {
+        if (!isEnabled() || player == null || RFNetwork.CH == null
+                || !MagicMirror.isLocalLooksStackActive(player, offhand)) {
+            return;
+        }
+        LocalLooksWorldData worldData = LocalLooksWorldData.get(player.worldObj);
+        ObjectArrayList<LocalLooksWorldData.Trophy> trophies =
+                worldData == null ? null : worldData.getTrophies(player.getUniqueID());
+        int count = trophies == null ? 0 : trophies.size();
+        // Newest first. Each skin can be up to MAX_SKIN_BYTES, so they are not
+        // batched into a single payload.
+        RFNetwork.CH.sendTo(new MsgLocalLooksTrophy(count), player);
+        for (int i = count - 1; i >= 0; i--) {
+            LocalLooksWorldData.Trophy trophy = trophies.get(i);
+            LocalLooksWorldData.SkinState skin = trophy.getSkin();
+            RFNetwork.CH.sendTo(new MsgLocalLooksTrophy(
+                    trophy.getVictimName(), skin.getSkinUrl(), skin.hasSlimArms(), skin.getSkinBytes()), player);
         }
     }
 

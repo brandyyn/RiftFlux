@@ -67,7 +67,9 @@ public class InfusedStarPieceBlock extends BlockContainer {
         double ox = random.nextGaussian() * 0.08D;
         double oy = random.nextGaussian() * 0.08D - 0.04D;
         double oz = random.nextGaussian() * 0.08D;
-        LegendGear.proxy.addSparkleParticle(world, centerX + ox, centerY + oy, centerZ + oz, 0.0D, 0.0D, 0.0D, 0.5f);
+        TileEntity tile = world.getTileEntity(x, y, z);
+        int rgb = tile instanceof TileEntityPlacedStar ? ((TileEntityPlacedStar) tile).getGlintRgb() : -1;
+        LegendGear.proxy.addSparkleParticle(world, centerX + ox, centerY + oy, centerZ + oz, 0.0D, 0.0D, 0.0D, 0.5f, rgb);
     }
 
     @Override
