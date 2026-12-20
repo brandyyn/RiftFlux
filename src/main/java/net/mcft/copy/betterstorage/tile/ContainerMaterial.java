@@ -1,7 +1,8 @@
 package net.mcft.copy.betterstorage.tile;
 
+import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
+
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -21,7 +22,7 @@ public class ContainerMaterial {
 	
 	public static final String TAG_NAME = "Material";
 	
-	private static Map<String, ContainerMaterial> materialMap = new HashMap<String, ContainerMaterial>();
+	private static Map<String, ContainerMaterial> materialMap = new Object2ObjectOpenHashMap<String, ContainerMaterial>();
 	private static final Int2ObjectMap<ContainerMaterial> materialMapOld = new Int2ObjectOpenHashMap<ContainerMaterial>();
 	private static List<ContainerMaterial> materials = new ArrayList<ContainerMaterial>();
 	

@@ -1,8 +1,8 @@
 package com.voidsrift.riftflux.campfire.common.compat.crafttweaker;
 
 import java.lang.reflect.Field;
-import java.util.HashMap;
-import java.util.HashSet;
+import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
+import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
@@ -160,7 +160,7 @@ public abstract class AbstractItemFunction implements IItemCondition, IItemTrans
     }
 
     /** Map of IIngredients to their AbstractItemFunctions. */
-    static Map<IIngredient, AbstractItemFunction[]> iingredientsToFunctions = new HashMap<IIngredient, AbstractItemFunction[]>();
+    static Object2ObjectOpenHashMap<IIngredient, AbstractItemFunction[]> iingredientsToFunctions = new Object2ObjectOpenHashMap<IIngredient, AbstractItemFunction[]>();
 
     /**
      * Adds the AbstractItemFunction to the AbstractItemFunction[] for the IIngredient. Returns the previous AbstractItemFunction[] it was mapped to, or null if there wasn't one.
@@ -217,7 +217,7 @@ public abstract class AbstractItemFunction implements IItemCondition, IItemTrans
             if (functions != null)
                 return functions;
 
-            Set<AbstractItemFunction> functionSet = new HashSet<AbstractItemFunction>();
+            Set<AbstractItemFunction> functionSet = new ObjectOpenHashSet<AbstractItemFunction>();
 
             for (IItemCondition condition : getIConditions(iingredient))
                 if (condition instanceof AbstractItemFunction)

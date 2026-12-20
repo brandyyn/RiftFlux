@@ -38,6 +38,10 @@ public final class ClientStarryBlockState {
                 : chunkTints.get(CoordinatePacker.pack(x, y, z));
     }
 
+    public static boolean hasAnyBlocks() {
+        return regularState.hasBlocks || sparkleState.hasBlocks;
+    }
+
     public static boolean hasSparkleBlocks() {
         return sparkleState.hasBlocks;
     }

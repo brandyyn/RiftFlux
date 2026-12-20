@@ -24,10 +24,28 @@ public final class ModBlocks {
     private ModBlocks() {
     }
 
+    /** True when every glow carpet texture is metadata on {@link #glowCarpet}: meta = variant << 2 | rotation. */
+    public static boolean glowCarpetUsesMetadata;
+
     public static void init() {
-        for (int i = 0; i < GLOW_CARPET_VARIANTS; ++i) {
+        glowCarpetUsesMetadata = com.voidsrift.riftflux.ModConfig.glowCarpetMetadataVariants
+                && hasEndlessIdsExtendedMetadata();
+        if (glowCarpetUsesMetadata) {
+            // 9 textures x 4 rotations = 36 states, which only EndlessIDs' 16-bit block metadata can hold.
+            BlockGlowCarpet block = new BlockGlowCarpet(-1);
+            block.setHardness(0.8F)
+                    .setStepSound(Block.soundTypeCloth)
+                    .setBlockName("glow_carpet")
+                    .setBlockTextureName("riftflux:glow_carpet")
+                    .setCreativeTab(CreativeTabs.tabDecorations);
+            glowCarpet = block;
+            glowCarpets[0] = block;
+            GameRegistry.registerBlock(block, ItemBlockGlowCarpet.class, "glow_carpet");
+            Blocks.fire.setFireInfo(block, 30, 60);
+        }
+        for (int i = 0; i < GLOW_CARPET_VARIANTS && !glowCarpetUsesMetadata; ++i) {
             String name = i == 0 ? "glow_carpet" : "glow_carpet" + i;
-            BlockGlowCarpet block = (BlockGlowCarpet) new BlockGlowCarpet()
+            BlockGlowCarpet block = (BlockGlowCarpet) new BlockGlowCarpet(i)
                     .setHardness(0.8F)
                     .setStepSound(Block.soundTypeCloth)
                     .setBlockName(name)
@@ -66,6 +84,25 @@ public final class ModBlocks {
                 GameRegistry.addRecipe(new net.minecraft.item.ItemStack(glintTorches[i], 8), "TTT", "TRT", "TTT",
                         'T', Blocks.torch, 'R', new net.minecraft.item.ItemStack(com.voidsrift.riftflux.vortex.item.ModItems.glintRune, 1, i));
             }
+        }
+    }
+
+    /**
+     * EndlessIDs is not a compile dependency; its coremod has loaded GeneralConfig before
+     * block registration, so this single init-time field read is the only coupling.
+     * extendBlockItem is the option that widens chunk block metadata to 16 bits.
+     */
+    private static boolean hasEndlessIdsExtendedMetadata() {
+        Class<?> config;
+        try {
+            config = Class.forName("com.falsepattern.endlessids.config.GeneralConfig");
+        } catch (ClassNotFoundException e) {
+            return false;
+        }
+        try {
+            return config.getField("extendBlockItem").getBoolean(null);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException("Unsupported EndlessIDs version: GeneralConfig.extendBlockItem missing", e);
         }
     }
 

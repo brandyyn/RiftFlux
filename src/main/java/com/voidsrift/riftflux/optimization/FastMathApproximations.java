@@ -29,12 +29,21 @@ public final class FastMathApproximations {
     }
 
     public static double atan2(double y, double x) {
-        // The normal entity/AI path is finite and non-zero. Keep the JDK path
-        // for NaN, infinity, and signed-zero combinations, where exact IEEE
-        // quadrant behavior matters more than the few saved cycles.
-        if (Double.isNaN(x) || Double.isNaN(y)
-                || Double.isInfinite(x) || Double.isInfinite(y)
-                || x == 0.0D || y == 0.0D) {
+        if (Double.isNaN(x) || Double.isNaN(y)) {
+            return Math.atan2(y, x);
+        }
+        // Results on the axes are exact in fdlibm (StrictMath), so return them directly. These are common, not
+        // edge cases: EntityAILookIdle looks at eye height, so EntityLookHelper's pitch is atan2(0, distance) for
+        // every idle mob every tick. Only +-0/+-0 keeps the JDK path for its signed-zero quadrant rules.
+        if (y == 0.0D) {
+            if (x > 0.0D) return y; // +-0, sign of y
+            if (x < 0.0D) return Math.copySign(Math.PI, y);
+            return Math.atan2(y, x);
+        }
+        if (x == 0.0D) {
+            return Math.copySign(HALF_PI, y);
+        }
+        if (Double.isInfinite(x) || Double.isInfinite(y)) {
             return Math.atan2(y, x);
         }
 

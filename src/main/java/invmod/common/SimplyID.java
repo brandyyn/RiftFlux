@@ -1,5 +1,7 @@
 package invmod.common;
 
+import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet;
+
 import java.io.BufferedReader;
 import java.io.BufferedWriter;
 import java.io.File;
@@ -8,7 +10,6 @@ import java.io.FileReader;
 import java.io.FileWriter;
 import java.io.IOException;
 import java.io.PrintWriter;
-import java.util.HashSet;
 import java.util.Set;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityList;
@@ -18,7 +19,7 @@ import net.minecraft.world.storage.ISaveHandler;
 public class SimplyID
 {
   private static int nextSimplyID;
-  private static Set<String> loadedIDs = new HashSet();
+  private static Set<String> loadedIDs = new ObjectOpenHashSet();
   private static String loadedWorld = null;
   private static File file = null;
   private static PrintWriter writer = null;

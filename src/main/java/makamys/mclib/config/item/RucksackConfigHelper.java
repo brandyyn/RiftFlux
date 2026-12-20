@@ -1,8 +1,9 @@
 package makamys.mclib.config.item;
 
+import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet;
+
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
@@ -33,7 +34,7 @@ public class RucksackConfigHelper {
         if(blacklist == null) {
             blacklist = Collections.emptyList();
         }
-        rawEntries = new HashSet<>();
+        rawEntries = new ObjectOpenHashSet<>();
         entries = new ArrayList<>();
         for(String entry : blacklist) {
             if(entry == null) continue;

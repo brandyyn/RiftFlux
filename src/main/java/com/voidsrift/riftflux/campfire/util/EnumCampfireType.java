@@ -1,6 +1,6 @@
 package com.voidsrift.riftflux.campfire.util;
 
-import java.util.HashMap;
+import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
 import java.util.Map;
 
 import net.minecraft.entity.Entity;
@@ -27,7 +27,7 @@ public enum EnumCampfireType
     private final boolean acceptsSoul;
     private final String stringForm;
 
-    public static final Map<String, EnumCampfireType> FROM_NAME = new HashMap<String, EnumCampfireType>(10);
+    public static final Object2ObjectOpenHashMap<String, EnumCampfireType> FROM_NAME = new Object2ObjectOpenHashMap<String, EnumCampfireType>(10);
 
     static
     {

@@ -1,8 +1,9 @@
 package net.mcft.copy.betterstorage.tile.crate;
 
+import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet;
+
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.HashSet;
 import java.util.List;
 
 import net.mcft.copy.betterstorage.api.crate.ICrateStorage;
@@ -81,13 +82,13 @@ public class TileEntityCrate extends TileEntityContainer implements IInventory, 
 		if ((data.getNumCrates() <= 0) || (y != data.getRegion().minY)) return;
 		
 		// If there's more than one crate set, they need to split.
-		List<HashSet<TileEntityCrate>> crateSets = getCrateSets(x, y, z, data);
+		List<ObjectOpenHashSet<TileEntityCrate>> crateSets = getCrateSets(x, y, z, data);
 		if (crateSets.size() <= 1) return;
 		
 		// The first crate set will keep the original pile data.
 		// All other sets will get new pile data objects.
 		for (int i = 1; i < crateSets.size(); i++) {
-			HashSet<TileEntityCrate> set = crateSets.get(i);
+			ObjectOpenHashSet<TileEntityCrate> set = crateSets.get(i);
 			CratePileData newPileData = data.collection.createCratePile();
 			int numCrates = set.size();
 			// Add the base crates from the set.
@@ -115,8 +116,8 @@ public class TileEntityCrate extends TileEntityContainer implements IInventory, 
 		data.trimMap();
 	}
 	
-	private List<HashSet<TileEntityCrate>> getCrateSets(int x, int y, int z, CratePileData data) {
-		List<HashSet<TileEntityCrate>> crateSets = new ArrayList<HashSet<TileEntityCrate>>();
+	private List<ObjectOpenHashSet<TileEntityCrate>> getCrateSets(int x, int y, int z, CratePileData data) {
+		List<ObjectOpenHashSet<TileEntityCrate>> crateSets = new ArrayList<ObjectOpenHashSet<TileEntityCrate>>();
 		int checkedCrates = 0;
 		
 		neighborLoop: // Suck it :P
@@ -130,11 +131,11 @@ public class TileEntityCrate extends TileEntityContainer implements IInventory, 
 			
 			// See if the neighbor crate is already in a crate set,
 			// in that case continue with the next neighbor block.
-			for (HashSet<TileEntityCrate> set : crateSets)
+			for (ObjectOpenHashSet<TileEntityCrate> set : crateSets)
 				if (set.contains(neighborCrate)) continue neighborLoop;
 			
 			// Create a new set of crates and fill it with all connecting crates.
-			HashSet<TileEntityCrate> set = new HashSet<TileEntityCrate>();
+			ObjectOpenHashSet<TileEntityCrate> set = new ObjectOpenHashSet<TileEntityCrate>();
 			set.add(neighborCrate);
 			for (ForgeDirection ndir : sideDirections)
 				checkConnections(nx + ndir.offsetX, y, nz + ndir.offsetZ, data, set);
@@ -148,7 +149,7 @@ public class TileEntityCrate extends TileEntityContainer implements IInventory, 
 		return crateSets;
 	}
 	
-	private void checkConnections(int x, int y, int z, CratePileData data, HashSet<TileEntityCrate> set) {
+	private void checkConnections(int x, int y, int z, CratePileData data, ObjectOpenHashSet<TileEntityCrate> set) {
 		TileEntityCrate crate = WorldUtils.get(worldObj, x, y, z, TileEntityCrate.class);
 		if ((crate == null) || (data != crate.data) || set.contains(crate)) return;
 		set.add(crate);

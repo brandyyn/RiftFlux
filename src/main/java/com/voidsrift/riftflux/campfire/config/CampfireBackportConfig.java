@@ -2,13 +2,15 @@ package com.voidsrift.riftflux.campfire.config;
 
 import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 import it.unimi.dsi.fastutil.ints.IntSet;
+import it.unimi.dsi.fastutil.objects.ObjectLinkedOpenHashSet;
+import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet;
+import it.unimi.dsi.fastutil.objects.Reference2ObjectLinkedOpenHashMap;
+import it.unimi.dsi.fastutil.objects.Reference2ObjectOpenHashMap;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.io.File;
 import java.io.IOException;
 import java.util.Arrays;
-import java.util.HashMap;
-import java.util.HashSet;
 import java.util.Iterator;
-import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Optional;
@@ -74,8 +76,9 @@ public class CampfireBackportConfig
     public static EnumCampfireType autoRecipe;
         public static EnumCampfireType autoRecipeObj;
     public static String[] autoBlacklistStrings;
-    public static Map<Item, IntSet> autoBlacklistStacks = new HashMap<Item, IntSet>();
-    public static Set<String> autoBlacklistOres = new HashSet<String>();
+    // Item and Block use identity equality, so reference maps keep lookup semantics without hashCode() calls.
+    public static Reference2ObjectOpenHashMap<Item, IntSet> autoBlacklistStacks = new Reference2ObjectOpenHashMap<Item, IntSet>();
+    public static ObjectOpenHashSet<String> autoBlacklistOres = new ObjectOpenHashSet<String>();
 
     public static String[] regularRecipeList;
     public static String[] soulRecipeList;
@@ -118,8 +121,8 @@ public class CampfireBackportConfig
         public static EnumCampfireType burnOutAsItemObj;
 
     public static String[] signalFireStrings;
-    public static Map<Block, IntSet> signalFireBlocks = new LinkedHashMap<Block, IntSet>();
-    public static Set<String> signalFireOres = new LinkedHashSet<String>();
+    public static Reference2ObjectLinkedOpenHashMap<Block, IntSet> signalFireBlocks = new Reference2ObjectLinkedOpenHashMap<Block, IntSet>();
+    public static ObjectLinkedOpenHashSet<String> signalFireOres = new ObjectLinkedOpenHashSet<String>();
 
     public static String[] campfireDropsStrings;
     public static ItemStack[] campfireDropsStacks = new ItemStack[4];
@@ -128,7 +131,7 @@ public class CampfireBackportConfig
         public static EnumCampfireType colourfulSmokeObj;
 
     public static String[] dispenserBlacklistStrings;
-    public static Set<Item> dispenserBlacklistItems = new HashSet<Item>();
+    public static ReferenceOpenHashSet<Item> dispenserBlacklistItems = new ReferenceOpenHashSet<Item>();
 
     public static String[] regularExtinguishersList;
     public static String[] soulExtinguishersList;
@@ -147,7 +150,7 @@ public class CampfireBackportConfig
         getConfigDefaults();
     }
 
-    public static Set<String> possiblyInvalidOres = new HashSet<String>();
+    public static ObjectOpenHashSet<String> possiblyInvalidOres = new ObjectOpenHashSet<String>();
 
     // doing config things!
 

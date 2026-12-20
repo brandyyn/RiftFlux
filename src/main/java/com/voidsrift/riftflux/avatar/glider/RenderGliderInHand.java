@@ -1,9 +1,7 @@
 package com.voidsrift.riftflux.avatar.glider;
 
-import com.voidsrift.riftflux.client.GlTextureStateCompat;
 import com.voidsrift.riftflux.ModConfig;
 import com.voidsrift.riftflux.avatar.util.FileLocation;
-import com.voidsrift.riftflux.avatar.glider.GliderState;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.ItemRenderer;
 import net.minecraft.client.renderer.OpenGlHelper;
@@ -17,7 +15,6 @@ import net.minecraft.util.IIcon;
 import net.minecraft.util.ResourceLocation;
 import net.minecraftforge.client.IItemRenderer;
 import org.lwjgl.opengl.GL11;
-import org.lwjgl.opengl.GL13;
 
 public class RenderGliderInHand implements IItemRenderer {
     private final ModelAirStaffClosed model = new ModelAirStaffClosed();
@@ -43,9 +40,8 @@ public class RenderGliderInHand implements IItemRenderer {
             Entity entity = (Entity) data[1];
             if (entity instanceof net.minecraft.entity.player.EntityPlayer) {
                 net.minecraft.entity.player.EntityPlayer player = (net.minecraft.entity.player.EntityPlayer) entity;
-                boolean gliderActive = GliderState.isPlayerGliding(player.getDisplayName());
-                boolean shouldGlide = gliderActive && !player.onGround && !player.isInWater();
-                if (gliderActive || shouldGlide) {
+                // While gliding the open glider entity renders instead of the closed staff.
+                if (GliderState.isPlayerGliding(player.getCommandSenderName())) {
                     return;
                 }
                 living = player;
@@ -54,44 +50,20 @@ public class RenderGliderInHand implements IItemRenderer {
             }
         }
 
-        if (ModConfig.gliderUseItemInHand) {
-            int previousActiveTexture = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
-            int previousClientActiveTexture = GlTextureStateCompat.clientActiveTexture();
-            int previousTexture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
-            int previousMatrixMode = GL11.glGetInteger(GL11.GL_MATRIX_MODE);
-            GlTextureStateCompat.activate(OpenGlHelper.defaultTexUnit);
-            int previousDefaultTexture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
-            GL11.glMatrixMode(GL11.GL_MODELVIEW);
-            GL11.glPushMatrix();
-            GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
-            try {
-                renderFlatItem(item, living);
-            } finally {
-                restoreRenderState(previousActiveTexture, previousClientActiveTexture,
-                        previousTexture, previousDefaultTexture, previousMatrixMode);
-            }
-            return;
-        }
-
-        int previousActiveTexture = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
-        int previousClientActiveTexture = GlTextureStateCompat.clientActiveTexture();
-        int previousTexture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
-        int previousMatrixMode = GL11.glGetInteger(GL11.GL_MATRIX_MODE);
-        GlTextureStateCompat.activate(OpenGlHelper.defaultTexUnit);
-        int previousDefaultTexture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
-        GL11.glMatrixMode(GL11.GL_MODELVIEW);
+        // IItemRenderer EQUIPPED passes run with the modelview matrix and the default texture unit active.
+        // Both branches restore every state they change (colour, blur, depth func, blend, lighting and the
+        // texture matrix) explicitly, like vanilla ItemRenderer, so no GL queries or attribute push are needed.
         GL11.glPushMatrix();
-        GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
-        try {
+        if (ModConfig.gliderUseItemInHand) {
+            renderFlatItem(item, living);
+        } else {
             GL11.glRotatef(-15.0f, 2.0f, 3.0f, -5.0f);
             GL11.glTranslatef(0.3f, -0.3f, -0.1f);
             GL11.glScalef(2.0f, 2.0f, 1.0f);
             Minecraft.getMinecraft().renderEngine.bindTexture(AIR_STAFF_CLOSED);
             this.model.render((Entity) data[1], 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0625f);
-        } finally {
-            restoreRenderState(previousActiveTexture, previousClientActiveTexture,
-                    previousTexture, previousDefaultTexture, previousMatrixMode);
         }
+        GL11.glPopMatrix();
     }
 
     private void renderFlatItem(ItemStack item, EntityLivingBase living) {
@@ -175,23 +147,5 @@ public class RenderGliderInHand implements IItemRenderer {
         GL11.glDisable(GL11.GL_BLEND);
         GL11.glEnable(GL11.GL_LIGHTING);
         GL11.glDepthFunc(GL11.GL_LEQUAL);
-    }
-
-    private static void restoreRenderState(
-            int previousActiveTexture,
-            int previousClientActiveTexture,
-            int previousTexture,
-            int previousDefaultTexture,
-            int previousMatrixMode
-    ) {
-        GL11.glMatrixMode(GL11.GL_MODELVIEW);
-        GL11.glPopMatrix();
-        GL11.glPopAttrib();
-        GlTextureStateCompat.activate(OpenGlHelper.defaultTexUnit);
-        GlTextureStateCompat.restore(previousDefaultTexture);
-        GlTextureStateCompat.activate(previousActiveTexture);
-        GlTextureStateCompat.restore(previousTexture);
-        GlTextureStateCompat.activateClient(previousClientActiveTexture);
-        GL11.glMatrixMode(previousMatrixMode);
     }
 }

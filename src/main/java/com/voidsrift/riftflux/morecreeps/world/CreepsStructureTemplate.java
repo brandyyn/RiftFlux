@@ -1,5 +1,8 @@
 package com.voidsrift.riftflux.morecreeps.world;
 
+import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
+import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet;
+
 import com.voidsrift.riftflux.morecreeps.MoreCreeps;
 import com.voidsrift.riftflux.morecreeps.entity.EntityCreepBase;
 import com.voidsrift.riftflux.morecreeps.item.CreepsItems;
@@ -26,8 +29,6 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.lang.ref.SoftReference;
 import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -51,12 +52,12 @@ public final class CreepsStructureTemplate {
      * a template under memory pressure; it is read again on its next use.
      */
     private static final Map<String, SoftReference<CreepsStructureTemplate>> CACHE =
-            new HashMap<String, SoftReference<CreepsStructureTemplate>>();
-    private static final Set<String> FAILED = new HashSet<String>();
-    private static final Set<String> WARNED = new HashSet<String>();
+            new Object2ObjectOpenHashMap<String, SoftReference<CreepsStructureTemplate>>();
+    private static final Set<String> FAILED = new ObjectOpenHashSet<String>();
+    private static final Set<String> WARNED = new ObjectOpenHashSet<String>();
 
     /** 1.12.2-only attribute names; 1.7.10 would log "Ignoring unknown attribute" for each of them per entity. */
-    private static final Set<String> DROPPED_ATTRIBUTES = new HashSet<String>();
+    private static final Set<String> DROPPED_ATTRIBUTES = new ObjectOpenHashSet<String>();
 
     static {
         DROPPED_ATTRIBUTES.add("generic.armor");

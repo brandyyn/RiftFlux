@@ -29,21 +29,7 @@ public abstract class MixinInventoryPlayerRucksackPickup {
    private void rf$tryStoreInRucksack(ItemStack stack, CallbackInfoReturnable<Boolean> cir) {
       if (stack == null || stack.stackSize <= 0) return;
       if (player == null || player.worldObj == null || player.worldObj.isRemote) return;
-      ItemStack rucksackStack = com.voidsrift.riftflux.vortex.item.ItemRucksack.getEquippedRucksack(player);
-      if (rucksackStack == null || rucksackStack.getItem() != ModItems.rucksack) return;
-      if (rucksackStack == null) return;
-
-      InventoryRucksack rucksack;
-      if (player.openContainer instanceof ContainerRucksack) {
-         rucksack = ((ContainerRucksack) player.openContainer).inventoryRucksack;
-      } else if (player.openContainer instanceof ContainerSatchels) {
-         rucksack = ((ContainerSatchels) player.openContainer).inventoryRucksack;
-         if (rucksack == null) {
-            rucksack = ContainerHelper.getRucksackInventory(rucksackStack);
-         }
-      } else {
-         rucksack = ContainerHelper.getRucksackInventory(rucksackStack);
-      }
+      InventoryRucksack rucksack = rf$equippedRucksack();
       if (rucksack == null) return;
 
       int before = stack.stackSize;
@@ -70,21 +56,7 @@ public abstract class MixinInventoryPlayerRucksackPickup {
    private void rf$preMergeIntoRucksack(ItemStack stack, CallbackInfoReturnable<Boolean> cir) {
       if (stack == null || stack.stackSize <= 0) return;
       if (player == null || player.worldObj == null || player.worldObj.isRemote) return;
-      ItemStack rucksackStack = com.voidsrift.riftflux.vortex.item.ItemRucksack.getEquippedRucksack(player);
-      if (rucksackStack == null || rucksackStack.getItem() != ModItems.rucksack) return;
-      if (rucksackStack == null) return;
-
-      InventoryRucksack rucksack;
-      if (player.openContainer instanceof ContainerRucksack) {
-         rucksack = ((ContainerRucksack) player.openContainer).inventoryRucksack;
-      } else if (player.openContainer instanceof ContainerSatchels) {
-         rucksack = ((ContainerSatchels) player.openContainer).inventoryRucksack;
-         if (rucksack == null) {
-            rucksack = ContainerHelper.getRucksackInventory(rucksackStack);
-         }
-      } else {
-         rucksack = ContainerHelper.getRucksackInventory(rucksackStack);
-      }
+      InventoryRucksack rucksack = rf$equippedRucksack();
       if (rucksack == null) return;
 
       int before = stack.stackSize;
@@ -149,23 +121,46 @@ public abstract class MixinInventoryPlayerRucksackPickup {
       return moved;
    }
 
+   /** The open rucksack container's inventory when one is open, so its slots stay in sync, else the cached one. */
+   private InventoryRucksack rf$equippedRucksack() {
+      ItemStack rucksackStack = com.voidsrift.riftflux.vortex.item.ItemRucksack.getEquippedRucksack(player);
+      if (rucksackStack == null || rucksackStack.getItem() != ModItems.rucksack) return null;
+      if (player.openContainer instanceof ContainerRucksack) {
+         return ((ContainerRucksack) player.openContainer).inventoryRucksack;
+      }
+      if (player.openContainer instanceof ContainerSatchels) {
+         InventoryRucksack open = ((ContainerSatchels) player.openContainer).inventoryRucksack;
+         if (open != null) return open;
+      }
+      return ContainerHelper.getRucksackInventory(rucksackStack);
+   }
+
+   /**
+    * Tag equality ignoring the legacy pickup-star markers that older versions wrote onto items. Compares in place
+    * instead of copying both compounds, so a mismatch on a pickup allocates nothing beyond the key iterators.
+    */
    private static boolean tagsEqualIgnoringMarkers(ItemStack a, ItemStack b) {
       if (ItemStack.areItemStackTagsEqual(a, b)) return true;
-      NBTTagCompound ta = a != null ? a.getTagCompound() : null;
-      NBTTagCompound tb = b != null ? b.getTagCompound() : null;
-      if (ta == null && tb == null) return true;
-      if (ta == null || tb == null) return false;
+      NBTTagCompound ta = a.getTagCompound();
+      NBTTagCompound tb = b.getTagCompound();
+      int keys = 0;
+      if (ta != null) {
+         for (Object key : ta.func_150296_c()) {
+            String name = (String) key;
+            if (isMarker(name)) continue;
+            if (tb == null || !ta.getTag(name).equals(tb.getTag(name))) return false;
+            keys++;
+         }
+      }
+      if (tb != null) {
+         for (Object key : tb.func_150296_c()) {
+            if (!isMarker((String) key) && --keys < 0) return false;
+         }
+      }
+      return keys == 0;
+   }
 
-      NBTTagCompound ca = (NBTTagCompound) ta.copy();
-      NBTTagCompound cb = (NBTTagCompound) tb.copy();
-      ca.removeTag("riftflux_new");
-      ca.removeTag("riftflux_seen");
-      cb.removeTag("riftflux_new");
-      cb.removeTag("riftflux_seen");
-      if (ca.hasNoTags()) ca = null;
-      if (cb.hasNoTags()) cb = null;
-      if (ca == null && cb == null) return true;
-      if (ca == null || cb == null) return false;
-      return ca.equals(cb);
+   private static boolean isMarker(String key) {
+      return "riftflux_new".equals(key) || "riftflux_seen".equals(key);
    }
 }

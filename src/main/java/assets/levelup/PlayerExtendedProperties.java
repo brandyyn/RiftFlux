@@ -10,8 +10,9 @@
  */
 package assets.levelup;
 
+import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
+
 import assets.levelup.ClassBonus;
-import java.util.HashMap;
 import java.util.Map;
 import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
 import net.minecraft.entity.Entity;
@@ -24,7 +25,7 @@ public final class PlayerExtendedProperties
 implements IExtendedEntityProperties {
     private byte playerClass;
     private Object2IntOpenHashMap<String> skillMap = new Object2IntOpenHashMap<String>();
-    private Map<String, int[]> counterMap = new HashMap<String, int[]>();
+    private Map<String, int[]> counterMap = new Object2ObjectOpenHashMap<String, int[]>();
     public static final String[] counters = new String[]{"ore", "craft", "bonus"};
 
     public PlayerExtendedProperties() {

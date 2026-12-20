@@ -29,4 +29,11 @@ public final class ScaledResolutionCache {
         }
         return resolution;
     }
+
+    public static ScaledResolution get(Minecraft minecraft, int width, int height) {
+        if (minecraft != null && width == minecraft.displayWidth && height == minecraft.displayHeight) {
+            return get(minecraft);
+        }
+        return new ScaledResolution(minecraft, width, height);
+    }
 }

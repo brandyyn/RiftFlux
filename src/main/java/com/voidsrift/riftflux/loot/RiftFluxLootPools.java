@@ -1,5 +1,7 @@
 package com.voidsrift.riftflux.loot;
 
+import it.unimi.dsi.fastutil.objects.Object2ObjectLinkedOpenHashMap;
+
 import cpw.mods.fml.common.FMLLog;
 import cpw.mods.fml.common.registry.GameRegistry;
 import com.voidsrift.riftflux.inventorypets.InventoryPetsContent;
@@ -13,7 +15,6 @@ import net.minecraftforge.common.ChestGenHooks;
 
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -45,7 +46,7 @@ public final class RiftFluxLootPools {
         }
 
         Map<String, List<WeightedRandomChestContent>> customEntries =
-                new LinkedHashMap<String, List<WeightedRandomChestContent>>();
+                new Object2ObjectLinkedOpenHashMap<String, List<WeightedRandomChestContent>>();
         String[] definitions = ModConfig.riftFluxLootEntries;
         if (definitions != null) {
             for (String definition : definitions) {
@@ -55,7 +56,7 @@ public final class RiftFluxLootPools {
         registerInventoryPetsDungeonLoot();
 
         Map<String, List<WeightedRandomChestContent>> immutableCopy =
-                new LinkedHashMap<String, List<WeightedRandomChestContent>>();
+                new Object2ObjectLinkedOpenHashMap<String, List<WeightedRandomChestContent>>();
         for (Map.Entry<String, List<WeightedRandomChestContent>> entry : customEntries.entrySet()) {
             immutableCopy.put(
                     entry.getKey(),
@@ -208,7 +209,7 @@ public final class RiftFluxLootPools {
             return null;
         }
 
-        int separator = rawItem.lastIndexOf('@');
+        int separator = com.voidsrift.riftflux.util.ConfigItemId.metadataSeparator(rawItem);
         if (separator < 0) {
             return new int[]{0};
         }
@@ -281,7 +282,7 @@ public final class RiftFluxLootPools {
         }
 
         String value = rawItem.trim();
-        int separator = value.lastIndexOf('@');
+        int separator = com.voidsrift.riftflux.util.ConfigItemId.metadataSeparator(value);
         if (separator >= 0) {
             value = value.substring(0, separator).trim();
         }

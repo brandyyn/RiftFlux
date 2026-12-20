@@ -16,6 +16,12 @@ import java.util.Arrays;
 import java.util.List;
 
 public class MedallionSwordRecipe implements IRecipe {
+    // Register with Forge's recipe sorter so the class gets a sort position (no "Unknown recipe class" log).
+    static {
+        net.minecraftforge.oredict.RecipeSorter.register("riftflux:medallion_sword_recipe", MedallionSwordRecipe.class,
+                net.minecraftforge.oredict.RecipeSorter.Category.SHAPELESS, "after:minecraft:shapeless");
+    }
+
     private final List<Item> medallions = Arrays.asList(
             LegendGear.fireMedallion,
             LegendGear.earthMedallion,

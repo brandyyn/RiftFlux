@@ -24,6 +24,9 @@ public class RFLateMixins implements ILateMixinLoader {
         if (hasAnyMod(loadedMods, "millenaire") && ModConfig.millenaireServerThreadWorldInfo) {
             mixins.add("late.millenaire.MixinMillWorldInfo_ServerThread");
         }
+        if (loadedMods.contains("MovingWorld") && ModConfig.indexLargeEntities) {
+            mixins.add("late.movingworld.MixinMovingWorldHandlerCommon_EntityRadius");
+        }
         if (hasAnyMod(loadedMods, "Highlands", "highlands")) {
             mixins.add("late.highlands.MixinInitializer_SlabRegistration");
         }
@@ -53,8 +56,18 @@ public class RFLateMixins implements ILateMixinLoader {
         if (loadedMods.contains("unilib") && !StartupNetworkConfig.uniLibVersions) {
             mixins.add("late.network.MixinUniLibVersions");
         }
-        if (hasAnyMod(loadedMods, "Automagy") && !StartupNetworkConfig.automagyVersions) {
-            mixins.add("late.network.MixinAutomagyVersions");
+        if (hasAnyMod(loadedMods, "Automagy")) {
+            if (!StartupNetworkConfig.automagyVersions) {
+                mixins.add("late.network.MixinAutomagyVersions");
+            }
+            if (FMLLaunchHandler.side() == Side.CLIENT && ModConfig.optimizeAutomagyJarXPRenderer) {
+                mixins.add("late.automagy.MixinAutomagyJarXPRenderer_ReuseRenderBlocks");
+            }
+        }
+        if (FMLLaunchHandler.side() == Side.CLIENT
+                && hasAnyMod(loadedMods, "Techguns", "techguns")
+                && ModConfig.optimizeTechgunsDeathTypeLookup) {
+            mixins.add("late.techguns.MixinTechgunsClientProxy_FastEmptyDeathTypes");
         }
         if (hasAnyMod(loadedMods, "BiblioCraft") && !StartupNetworkConfig.biblioVersions) {
             mixins.add("late.network.MixinBiblioVersions");
@@ -194,10 +207,17 @@ public class RFLateMixins implements ILateMixinLoader {
         if(loadedMods.contains("ChromatiCraft")) {
             mixins.add("late.MixinChromaOptions");
             mixins.add("late.chromaticraft.MixinCrystalGenerator_DimensionFilter");
+            if (ModConfig.optimizeDragonAPICanSeeSkyEvent) {
+                com.voidsrift.riftflux.optimization.FakeSkyCacheState.skyCacheMixinInstalled = true;
+                mixins.add("late.chromaticraft.MixinBlockFakeSkyCache_FastEmpty");
+            }
             if (FMLLaunchHandler.side() == Side.CLIENT) {
                 mixins.add("late.MixinFullScreenOverlayRendererAccessor");
                 if (ModConfig.optimizeChromatiCraftHudElementDispatch) {
                     mixins.add("late.chromaticraft.MixinChromaOverlays_SkipUnusedElements");
+                }
+                if (ModConfig.optimizeChromaHelpHudTickThrottle) {
+                    mixins.add("late.chromaticraft.MixinChromaHelpHUD_ThrottlePerTick");
                 }
             }
             if (FMLLaunchHandler.side() == Side.CLIENT
@@ -249,6 +269,9 @@ public class RFLateMixins implements ILateMixinLoader {
                 mixins.add("late.MixinHatsGuiHatSelection_PetTarget");
                 mixins.add("late.MixinHatsHatHandler_PetHelpers");
                 mixins.add("late.MixinHatsRenderHat_EntityScale");
+                if (ModConfig.optimizeHatsBrightnessConfigCache) {
+                    mixins.add("late.hats.MixinEntityHat_CacheBrightnessConfig");
+                }
             }
         }
         if (loadedMods.contains("armourersWorkshop")
@@ -268,9 +291,113 @@ public class RFLateMixins implements ILateMixinLoader {
                 }
             }
         }
-        if (loadedMods.contains("NotEnoughItems") && ModConfig.asyncWorldSelection && ModConfig.asyncNeiWorldSaveReload
-                && FMLLaunchHandler.side() == Side.CLIENT) {
-            mixins.add("late.nei.MixinNEIClientConfig_AsyncSaveReload");
+        if (loadedMods.contains("NotEnoughItems") && FMLLaunchHandler.side() == Side.CLIENT) {
+            if (ModConfig.asyncWorldSelection && ModConfig.asyncNeiWorldSaveReload) {
+                mixins.add("late.nei.MixinNEIClientConfig_AsyncSaveReload");
+            }
+            if (ModConfig.skipInactiveNeiWorldOverlay) {
+                mixins.add("late.nei.MixinNEIClientHandler_SkipInactiveOverlay");
+            }
+            if (ModConfig.cacheNeiHotSettings) {
+                mixins.add("late.nei.MixinNEIClientConfig_CacheHotSettings");
+            }
+        }
+        if (loadedMods.contains("Mekanism") && FMLLaunchHandler.side() == Side.CLIENT
+                && ModConfig.optimizeMekanismRenderTickRaytrace) {
+            mixins.add("late.mekanism.MixinMekanismRenderTickHandler_SkipUnusedDebugRaytrace");
+        }
+        if (loadedMods.contains("VillageNames") && ModConfig.optimizeVillageNamesEntityMonitor) {
+            mixins.add("late.villagenames.MixinVillageNamesEntityMonitorHandler_FastFilter");
+        }
+        if (loadedMods.contains("fairylights") && FMLLaunchHandler.side() == Side.CLIENT
+                && ModConfig.optimizeFairyLightsConnectionRenderer) {
+            mixins.add("late.fairylights.MixinTileEntityConnectionFastener_Index");
+            mixins.add("late.fairylights.MixinConnectionRenderer_FastEmpty");
+        }
+        if (FMLLaunchHandler.side() == Side.CLIENT
+                && hasAnyMod(loadedMods, "skinport", "SkinPort")
+                && ModConfig.optimizeSkinPortTextureLookup) {
+            mixins.add("late.skinport.MixinSkinPortClientProxy_FastTextureCache");
+        }
+        if (hasAnyMod(loadedMods, "alfheim", "Alfheim")) {
+            if (ModConfig.optimizeAlfheimLeashingCheck) {
+                mixins.add("late.alfheim.MixinAlfheimLeashingHandler_FastPeek");
+            }
+            if (FMLLaunchHandler.side() == Side.CLIENT && ModConfig.skipEmptyAlfheimParticleRender) {
+                mixins.add("late.alfheim.MixinAlfheimEventHandlerClient_SkipEmptyParticles");
+            }
+            if (FMLLaunchHandler.side() == Side.CLIENT && ModConfig.optimizeAlfheimToolbeltAndPriorityTargetRender) {
+                mixins.add("late.alfheim.MixinAlfheimToolbeltEventHandler_TickCache");
+                mixins.add("late.alfheim.MixinAlfheimPotionPriorityTarget_TickCache");
+            }
+            if (FMLLaunchHandler.side() == Side.CLIENT && ModConfig.optimizeAlfheimRenderHandlers) {
+                mixins.add("late.alfheim.MixinAlfheimItemOrgans_FastRender");
+                mixins.add("late.alfheim.MixinAlfheimSunSlash_SkipEmpty");
+                mixins.add("late.alfheim.MixinAlfheimThrym_SkipEmpty");
+            }
+        }
+        if (FMLLaunchHandler.side() == Side.CLIENT
+                && hasAnyMod(loadedMods, "ProjRed|Illumination")
+                && ModConfig.optimizeProjectRedLampLightCache) {
+            mixins.add("late.projred.MixinProjectRedLampLightCache_FastFind");
+        }
+        if (FMLLaunchHandler.side() == Side.CLIENT
+                && hasAnyMod(loadedMods, "thejungle")
+                && ModConfig.optimizeJungleFogBiomeLookup) {
+            mixins.add("late.thejungle.MixinJungleFogEvent_CacheBiome");
+        }
+        if (hasAnyMod(loadedMods, "Your Records Mod")
+                && ModConfig.optimizeYourRecordsWorldTick) {
+            mixins.add("late.yourrecords.MixinYourRecordsEventUpdate_NoEntityScan");
+        }
+        if (hasAnyMod(loadedMods, "stattweaker")
+                && ModConfig.optimizeStatTweakerHealLookup) {
+            mixins.add("late.stattweaker.MixinStatTweakerStatHandler_FastHeal");
+        }
+        if (FMLLaunchHandler.side() == Side.CLIENT
+                && hasAnyMod(loadedMods, "etfuturum", "EtFuturum", "etfuturumrequiem", "EtFuturumRequiem")
+                && ModConfig.optimizeEtFuturumSpectatorRender) {
+            mixins.add("late.etfuturum.MixinSpectatorModeClient_FastEmpty");
+        }
+        if (FMLLaunchHandler.side() == Side.CLIENT
+                && hasAnyMod(loadedMods, "Satisforestry", "satisforestry")
+                && ModConfig.optimizeSatisforestryShaderHud) {
+            mixins.add("late.satisforestry.MixinSatisforestryShaderActivation_FastPoisonCheck");
+        }
+        if (FMLLaunchHandler.side() == Side.CLIENT
+                && hasAnyMod(loadedMods, "psychedelicraft", "Psychedelicraft")
+                && ModConfig.optimizePsychedelicraftSoberOverlay) {
+            mixins.add("late.psychedelicraft.MixinPsychedelicraftDrugRenderer_FastSoberOverlay");
+        }
+        if (FMLLaunchHandler.side() == Side.CLIENT
+                && hasAnyMod(loadedMods, "Botania", "botania")) {
+            if (ModConfig.skipEmptyBotaniaBoundTileRender) {
+                mixins.add("late.botania.MixinBotaniaBoundTileRenderer_SkipEmpty");
+            }
+            if (ModConfig.skipEmptyBotaniaParticleRender) {
+                mixins.add("late.botania.MixinBotaniaParticleDispatcher_SkipEmpty");
+                mixins.add("late.botania.MixinBotaniaLightningHandler_SkipEmpty");
+            }
+        }
+        if (FMLLaunchHandler.side() == Side.CLIENT
+                && loadedMods.contains("Thaumcraft")
+                && ModConfig.skipEmptyThaumcraftParticleRender) {
+            mixins.add("late.thaumcraft.MixinThaumcraftParticleEngine_SkipEmpty");
+        }
+        if (FMLLaunchHandler.side() == Side.CLIENT
+                && loadedMods.contains("Thaumcraft")
+                && ModConfig.fixThaumcraftParticleBlendLeak) {
+            mixins.add("late.thaumcraft.MixinThaumcraftParticleEngine_RestoreBlendFunc");
+        }
+        if (FMLLaunchHandler.side() == Side.CLIENT
+                && hasAnyMod(loadedMods, "lidar", "LIDAR")
+                && ModConfig.optimizeLidarParticleDispatcher) {
+            mixins.add("late.lidar.MixinLidarParticleDispatcher_SkipEmptyAndRestoreBlend");
+        }
+        if (FMLLaunchHandler.side() == Side.CLIENT
+                && hasAnyMod(loadedMods, "cybersus", "CyberSus")
+                && ModConfig.skipEmptyCyberSusParticleRender) {
+            mixins.add("late.cybersus.MixinCyberSusParticleDispatcher_SkipEmpty");
         }
         if (loadedMods.contains("serverutilities") && ModConfig.asyncServerUtilitiesBackupScan && FMLLaunchHandler.side() == Side.CLIENT) {
             mixins.add("late.serverutilities.MixinGuiRestoreBackup_AsyncBackupScan");
@@ -365,6 +492,11 @@ public class RFLateMixins implements ILateMixinLoader {
             if (!StartupNetworkConfig.xaeroVersions) mixins.add("late.xaero.worldmap.MixinInternet");
             if (FMLLaunchHandler.side() == Side.CLIENT && ModConfig.xaeroWorldMapThrottleVramQuery) {
                 mixins.add("late.xaero.worldmap.MixinMapLimiter_ThrottleVramQuery");
+            }
+            if (FMLLaunchHandler.side() == Side.CLIENT && ModConfig.optimizeXaeroWorldMapRenderTick) {
+                mixins.add("late.xaero.worldmap.MixinXaeroWorldMapFMLEvents_FastQueuePrepend");
+                mixins.add("late.xaero.MixinXaeroMapProcessor_SkipIdleGL");
+                mixins.add("late.xaero.MixinXaeroMapWriter_ThrottleIdleRender");
             }
         }
 
@@ -546,6 +678,134 @@ public class RFLateMixins implements ILateMixinLoader {
         }
         if (loadedMods.contains("climatecontrol") && com.voidsrift.riftflux.cardinal.CardinalBiomesConfig.enableModule) {
             mixins.add("late.climatecontrol.ClimateControlSettingsAccessor");
+        }
+        if (loadedMods.contains("clayium")
+                && FMLLaunchHandler.side() == Side.CLIENT
+                && ModConfig.optimizeClayiumIdleRayTrace) {
+            mixins.add("late.clayium.MixinClayiumClientProxy_SkipIdleRayTrace");
+        }
+        if (FMLLaunchHandler.side() == Side.CLIENT && ModConfig.optimizeIdleWorldRenderHooks) {
+            if (loadedMods.contains("ProjRed|Core")) {
+                mixins.add("late.projectred.MixinProjectRedParticleManagement_SkipEmpty");
+                mixins.add("late.projectred.MixinProjectRedRenderHalo_SkipEmpty");
+            }
+            if (loadedMods.contains("gadomancy")) {
+                mixins.add("late.gadomancy.MixinGadomancyFXFlow_SkipEmpty");
+                mixins.add("late.gadomancy.MixinGadomancyCheckpointingSet_SkipEmpty");
+            }
+            if (loadedMods.contains("cybersus")) {
+                mixins.add("late.cybersus.MixinCyberSusImplantStorage_FastForEach");
+                mixins.add("late.cybersus.MixinCyberSusClientImplantEvents_SkipEmpty");
+            }
+            if (loadedMods.contains("ImmersiveEngineering")) {
+                mixins.add("late.immersiveengineering.MixinIEParticleRenderer_SkipEmpty");
+            }
+            if (loadedMods.contains("falsepatternlib")) {
+                mixins.add("late.falsepatternlib.MixinFalsePatternGuiToast_SkipEmpty");
+            }
+            if (loadedMods.contains("MrTJPCoreMod")) {
+                mixins.add("late.mrtjp.MixinMrTJPFXEngine_SkipEmpty");
+            }
+            if (loadedMods.contains("MagicCookie")) {
+                mixins.add("late.magiccookies.MixinMagicCookiesParticleEngine_SkipEmpty");
+            }
+            if (loadedMods.contains("witchery")) {
+                mixins.add("late.witchery.MixinWitcheryDrawBlockHighlight_FastDefaultSize");
+                mixins.add("late.witchery.MixinWitcheryPlayerRender_CacheScaledResolution");
+            }
+            if (loadedMods.contains("modularui2")) {
+                mixins.add("late.modularui.MixinModularUIClientScreenHandler_SkipIdleStencil");
+            }
+            if (loadedMods.contains("megaping")) {
+                mixins.add("late.ping.MixinPingHandler_SkipEmpty");
+            }
+            if (loadedMods.contains("skinport")) {
+                mixins.add("late.skinport.MixinSkinBundle_FastFind");
+            }
+            if (loadedMods.contains("signpic")) {
+                mixins.add("late.signpic.MixinSignPicChatHook_CacheLines");
+            }
+            if (loadedMods.contains("iChunUtil")) {
+                mixins.add("late.ichun.MixinIChunTrailTicker_SkipEmpty");
+            }
+            if (loadedMods.contains("PneumaticCraft")) {
+                mixins.add("late.pneumaticcraft.MixinClientSemiBlockManager_SkipEmpty");
+                mixins.add("late.pneumaticcraft.MixinAreaShowManager_SkipEmpty");
+                mixins.add("late.pneumaticcraft.MixinClientEventHandler_SkipEmpty");
+                mixins.add("late.pneumaticcraft.MixinHUDHandler_SkipNoHelmet");
+            }
+            if (loadedMods.contains("ExtraUtilities")) {
+                mixins.add("late.extrautils.MixinExtraUtilsEventHandlerClient_FastEntityColor");
+            }
+            if (loadedMods.contains("Hats")) {
+                mixins.add("late.hats.MixinHatsTickHandlerClient_FastMobLookup");
+            }
+            if (loadedMods.contains("netherlicious")) {
+                mixins.add("late.netherlicious.MixinNetherliciousBiomeParticle_FastBiomeCheck");
+            }
+            if (loadedMods.contains("Mekanism")) {
+                mixins.add("late.mekanism.MixinMekanismRenderTickHandler_SkipIdleWork");
+            }
+            if (loadedMods.contains("Thaumcraft")) {
+                mixins.add("late.thaumcraft.MixinThaumcraftPlayerNotifications_FastEmpty");
+            }
+            if (loadedMods.contains("ArmorStatusHUD")) {
+                mixins.add("late.armorstatushud.MixinArmorStatusHUD_FastIdle");
+            }
+            if (loadedMods.contains("RedstonePasteMod")) {
+                mixins.add("late.redstonepaste.MixinRedstonePasteHighlighter_FastSkip");
+            }
+            if (loadedMods.contains("appliedenergistics2")) {
+                mixins.add("late.ae2.MixinAE2HighlighterManager_FastEmpty");
+            }
+            if (loadedMods.contains("nevermine")) {
+                mixins.add("late.aoa.MixinAoASkillRenderer_SkipIdle");
+            }
+            if (loadedMods.contains("erebus")) {
+                mixins.add("late.erebus.MixinErebusGogglesClientTickHandler_SkipIdle");
+            }
+            if (loadedMods.contains("mo")) {
+                mixins.add("late.matteroverdrive.MixinMORenderParticlesHandler_SkipEmpty");
+            }
+        }
+        if (ModConfig.optimizeEntityTickAndConstructHooks) {
+            if (loadedMods.contains("llibrary")) {
+                mixins.add("late.llibrary.MixinLLibraryServerEventHandler_FastConstruct");
+            }
+            if (loadedMods.contains("alfheim")) {
+                mixins.add("late.alfheim.MixinAlfheimStepupItem_FastUpdate");
+                if (FMLLaunchHandler.side() == Side.CLIENT) {
+                    mixins.add("late.alfheim.MixinAlfheimHeimdallRing_CachePlayerCheck");
+                }
+            }
+            if (loadedMods.contains("Satisforestry")) {
+                mixins.add("late.satisforestry.MixinSatisforestryPointSpawnSystem_FastTag");
+            }
+            if (loadedMods.contains("DummyCore")) {
+                mixins.add("late.dummycore.MixinDummyEventHandler_FastPlayerTick");
+            }
+            if (loadedMods.contains("OpenComputers")) {
+                mixins.add("late.opencomputers.MixinOCHoverBootsHandler_FastPlayerTick");
+            }
+            if (loadedMods.contains("Thaumcraft")) {
+                mixins.add("late.thaumcraft.MixinThaumcraftItemApi_CacheLookup");
+            }
+            if (loadedMods.contains("HungerOverhaul")) {
+                mixins.add("late.hungeroverhaul.MixinIguanaEventHook_NoRandomAlloc");
+            }
+            if (loadedMods.contains("etfuturum")) {
+                mixins.add("late.etfuturum.MixinEtFuturumModEnchantments_FastEmptyCache");
+            }
+            if (loadedMods.contains("TragicMC")) {
+                mixins.add("late.tragicmc.MixinTragicMiscEvents_CacheUuid");
+            }
+        }
+        if (FMLLaunchHandler.side() == Side.CLIENT && ModConfig.optimizeStatusEffectHUDIdle
+                && loadedMods.contains("StatusEffectHUD")) {
+            mixins.add("late.statuseffecthud.MixinStatusEffectHUD_FastIdle");
+        }
+        if (ModConfig.optimizeRequiemVibrationTracking && loadedMods.contains("requiem")) {
+            mixins.add("late.requiem.MixinRequiemVibrationHandler_NoBoxing");
         }
         addCampfireMixins(loadedMods, mixins);
 

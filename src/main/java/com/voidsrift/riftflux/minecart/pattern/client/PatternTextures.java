@@ -1,5 +1,7 @@
 package com.voidsrift.riftflux.minecart.pattern.client;
 
+import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
+
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -17,7 +19,6 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -62,7 +63,7 @@ public final class PatternTextures implements IResourceManagerReloadListener {
             }
         }
 
-        Map<String, ResourceLocation> found = new HashMap<String, ResourceLocation>();
+        Map<String, ResourceLocation> found = new Object2ObjectOpenHashMap<String, ResourceLocation>();
         for (String name : names) {
             ResourceLocation texture = find(resources, name);
             if (texture != null) {
@@ -70,7 +71,7 @@ public final class PatternTextures implements IResourceManagerReloadListener {
             }
         }
         // Listed by the name players see, so packs' patterns sit among the built-in ones alphabetically.
-        final Map<String, String> displayNames = new HashMap<String, String>();
+        final Map<String, String> displayNames = new Object2ObjectOpenHashMap<String, String>();
         for (String name : found.keySet()) {
             displayNames.put(name, displayName(name));
         }

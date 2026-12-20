@@ -1,5 +1,8 @@
 package com.voidsrift.riftflux;
 
+import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
+import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet;
+
 import com.voidsrift.riftflux.util.ConfigResolver;
 import com.voidsrift.riftflux.util.RiftFluxConfigSafety;
 import com.voidsrift.riftflux.util.RiftFluxConfiguration;
@@ -8,8 +11,6 @@ import com.voidsrift.riftflux.chronos.ChronosDimensionSettings;
 import cpw.mods.fml.common.FMLLog;
 import net.minecraftforge.common.config.Configuration;
 import net.minecraftforge.common.config.Property;
-import java.util.HashMap;
-import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
@@ -63,6 +64,7 @@ public class ModConfig {
     private static final String DIMENSION_TRANSITIONS_CATEGORY = "dimension transitions";
     private static final String SERVERSIDE_OPTIMIZATIONS_CATEGORY = "serverside optimizations";
     private static final String DISPLAY_CATEGORY = "display";
+    private static final String IDLE_TILE_ENTITIES_CATEGORY = "idle tile entities";
     private static final String[] DEFAULT_DIMENSION_TRANSITION_ROUTES = {
             "0|DOWN|-10|-1|255|EQUIVALENT",
             "-1|UP|255|0|255|EQUIVALENT"
@@ -357,6 +359,9 @@ public class ModConfig {
     public static float drowningVisionMaxDarkness;
     public static boolean alwaysEatWhenFull;
     public static boolean milkDoesNotClearPotionEffects;
+    public static boolean creativeKeepsUnstoredItems;
+    public static boolean creativeUsesSurvivalInventory;
+    public static boolean cactusIgnoresSideBlocks;
     public static int potionMaxStackSize;
     public static int tntMaxStackSize;
     public static int eyeOfEnderMaxStackSize;
@@ -430,6 +435,15 @@ public class ModConfig {
     public static boolean optimizedEntitySounds;
     public static boolean optimizedPlayerQueries;
     public static boolean optimizedTrackerChunkWatch;
+    public static boolean idleSignSkipTicking;
+    public static boolean idleSkullSkipTicking;
+    public static boolean idleFlowerPotSkipTicking;
+    public static boolean idleNoteBlockSkipTicking;
+    public static boolean idleComparatorSkipTicking;
+    public static boolean idleDispenserSkipTicking;
+    public static boolean idleDropperSkipTicking;
+    public static boolean idleCommandBlockSkipTicking;
+    public static boolean idleEndPortalSkipTicking;
     public static boolean playerStomping;
     public static boolean playerStompingOnlyPlayers;
     public static float playerStompingDamageMultiplier;
@@ -446,6 +460,8 @@ public class ModConfig {
     public static boolean chromatiCraftHudOverlaysAtCacheRate;
     public static boolean optimizeLambdaLibAuxGuiDispatch;
     public static boolean optimizeSignPictureChatRebuild;
+    public static boolean enableChromatiCraftWinterSnow;
+    public static boolean skipChromatiCraftSnowDistortion;
     public static boolean optimizeChromatiCraftWorldShaderDispatch;
     public static boolean optimizeChromatiCraftCliffsChunkGeneration;
     public static boolean removeChromatiCraftItemSuffix;
@@ -501,6 +517,7 @@ public class ModConfig {
 
     public static boolean enableFullExplosionDrops;
     public static boolean explosionsIgnoreThinPlantsForExposure;
+    public static boolean explosionsIgnoreBlocksForDamage;
 
     public static boolean enableMeleeDamageTooltip;
     public static boolean enableUniversalDurabilityTooltip;
@@ -514,7 +531,7 @@ public class ModConfig {
     public static String infiniteDurabilityTooltipColor;
 
     private static Map<String, String> buildRiftFluxNaturalMobConfigIds() {
-        HashMap<String, String> ids = new HashMap<String, String>();
+        Object2ObjectOpenHashMap<String, String> ids = new Object2ObjectOpenHashMap<String, String>();
         ids.put("demoneye", "riftflux.DemonEye");
         ids.put("cyclops", "riftflux.Cyclops");
         ids.put("flowerman", "riftflux.FlowerMan");
@@ -643,11 +660,16 @@ public class ModConfig {
     public static boolean enablePostProcessWorldBloomCache;
     public static boolean enablePostProcessWorldBloomPreblur;
     public static float postProcessWorldBloomPreblurResolutionPercent;
+    public static float postProcessWorldBloomPreblurFilterResolutionPercent = 100.0F;
     private static float postProcessWorldBloomPreblurResolutionScale;
     public static boolean enablePostProcessCelestialBloomPreblur;
     public static float postProcessWorldBloomFilterResolutionPercent;
     public static float postProcessCelestialBloomFilterResolutionPercent;
+    public static float postProcessCelestialBloomPreblurFilterResolutionPercent;
     public static boolean enablePostProcessCompactPipeline;
+    public static int postProcessCombinedProfile;
+    public static boolean postProcessCombinedWorldFiveTapFilter;
+    public static boolean postProcessDirectStarHalos;
     public static boolean enablePostProcessDirectSceneBorrowing;
     public static boolean enablePostProcessFastGamma;
     public static boolean enablePostProcessConstantGrading;
@@ -674,7 +696,10 @@ public class ModConfig {
     public static boolean postProcessCelestialAtmosphereMaskAllDay;
     public static boolean postProcessBloomCacheHighPrecision;
     public static boolean postProcessBloomPixelCenterFastPath;
+    public static boolean postProcessCelestialHalfResolutionExtraction;
+    public static float postProcessCelestialSingleSampleExtractionScale;
     public static boolean postProcessBloomFiveTapFilter;
+    public static boolean postProcessCelestialBloomFiveTapFilter;
     public static boolean postProcessEntityBloomDepthMask;
     public static boolean postProcessBloomCacheUsePackedFormat;
     public static boolean postProcessBloomCacheUseFloatFormat;
@@ -761,6 +786,7 @@ public class ModConfig {
     public static int celestialStarEventTotalWeight;
     public static boolean betaStarsEnabled;
     public static boolean clipStarsBelowHorizon;
+    public static double starHorizonClipDegreesBelow;
     public static boolean starsKeepBrightnessThroughClouds;
     public static int betaStarsCount;
     public static float betaStarsSizeMultiplier;
@@ -769,6 +795,10 @@ public class ModConfig {
     public static boolean enableAngelicaStarBuffers;
     public static boolean enableAngelicaSharedFogState;
     public static float betaStarsTwinkleSpeedMultiplier;
+    public static float betaStarsTwinkleMinSpeed = 0.6F;
+    public static float betaStarsTwinkleMaxSpeed = 1.4F;
+    public static float betaStarsTwinkleMinBrightness = 0.18F;
+    public static float betaStarsTwinkleMaxBrightness = 1.0F;
     public static int betaStarsSunsetFadeStartTick;
     public static int betaStarsSunsetFadeEndTick;
     public static boolean betaStarsSpinWithSunMoon;
@@ -968,6 +998,13 @@ public class ModConfig {
     public static String[] mobSpawnWhitelist;
     public static String[] mobSpawnBlacklist;
     public static String[] mobSpawnWhitelistOnlyBiomes;
+    public static int killUnlockChunkRange;
+    public static int killUnlockShareRadius;
+    public static boolean killUnlockMessage;
+    public static boolean killUnlockShared;
+    public static boolean killUnlockProgressMessages;
+    public static int killUnlockDamageCreditSeconds;
+    public static int killUnlockBossDamageCreditSeconds;
     public static int mobCapMonster;
     public static int mobCapCreature;
     public static int mobCapAmbient;
@@ -1417,6 +1454,7 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
     public static String[] witchHouseChestLootEntries;
 
     // SpecialArmor integration
+    public static boolean enableSpecialArmorModule;
     public static boolean slimeyEnchantmentEnabled;
     public static int slimeyEnchantmentId;
     public static boolean specialArmorLootSlimeHelmet;
@@ -1574,16 +1612,16 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
         // Magic Powder is the one always-visible default for this shared list.
         addRiftFluxLootEntry(entries, "dungeonChest", "riftflux:itemMagicPowder", 1, 1, 6);
 
-        if (specialArmorLootSlimeHelmet) {
+        if (specialArmorLootSlimeHelmet && enableSpecialArmorModule) {
             addRiftFluxLootEntry(entries, "dungeonChest", "riftflux:slime_helmet", 8, 1, 1);
         }
-        if (specialArmorLootDoubleJumpBoots) {
+        if (specialArmorLootDoubleJumpBoots && enableSpecialArmorModule) {
             addRiftFluxLootEntry(entries, "dungeonChest", "riftflux:double_jump_boots", 8, 1, 1);
         }
-        if (specialArmorLootSkates) {
+        if (specialArmorLootSkates && enableSpecialArmorModule) {
             addRiftFluxLootEntry(entries, "dungeonChest", "riftflux:skates", 8, 1, 1);
         }
-        if (specialArmorLootHeavyBoots) {
+        if (specialArmorLootHeavyBoots && enableSpecialArmorModule) {
             addRiftFluxLootEntry(entries, "dungeonChest", "riftflux:heavy_boots", 8, 1, 1);
         }
 
@@ -2306,6 +2344,7 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
 
     // Dual Hotbar
     public static boolean dualHotbarEnable;
+    public static boolean pickupsPreferInventory;
     public static boolean dualHotbarEnablePickBlockImplementation;
     public static boolean dualHotbarLongHotbar;
     public static boolean dualHotbarDoubleTap;
@@ -2634,6 +2673,7 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
     public static boolean useVanillaHangingLadders;
     public static boolean enableFasterLadders;
     public static boolean enableForwardLadderClimb;
+    public static boolean moddedLadderClimbing;
     public static boolean floatingLaddersRequireSneak;
     public static int floatingLaddersMaxScan;
 
@@ -2651,13 +2691,14 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
 
     // parsed set of disabled potion IDs (e.g. 14 for invisibility)
     private static final IntOpenHashSet disabledPotionIdsSet = new IntOpenHashSet();
-    private static final Set<String> disabledBlessingsSet = new HashSet<String>();
+    private static final Set<String> disabledBlessingsSet = new ObjectOpenHashSet<String>();
 
     // vortex configs
     public static boolean enableVortexGearModule;
     public static boolean enableRiftRoses;
     public static int riftRoseNaturalSpawnRarity;
     public static boolean enableUnloader;
+    public static boolean boostFileIOOnFlush;
     public static int[] unloaderBlacklistedDimensions;
     public static boolean enablePlacedItem;
     public static boolean enablePlaceableGunpowder;
@@ -2666,6 +2707,7 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
     public static int glowCarpetLightLevel;
     public static boolean randomizeGlowCarpetTextureOnPlacement;
     public static boolean randomizeGlowCarpetRotation;
+    public static boolean glowCarpetMetadataVariants;
     public static int sparklestoneLightLevel;
     public static boolean randomizeSparklestoneTextureOnPlacement;
     public static boolean randomizeSparklestoneRotationOnPlacement;
@@ -3080,6 +3122,78 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
     public static boolean adaptiveServerTickLoopEnabled;
     public static int adaptiveServerTickLoopCatchUpMilliseconds;
     public static boolean enableIsModLoadedCachingTransformer;
+    public static boolean throttleSessionLockChecks;
+    public static int sessionLockReuseMillis;
+    public static int parallelNoiseWorkers;
+    public static boolean skipIdlePortalChecks;
+    public static boolean indexLargeEntities;
+    public static boolean cachedVillageDoorScan;
+    public static boolean allocationFreeVillageDoorChecks;
+    public static int villageDoorScanInterval;
+    public static int villageDoorCheckInterval;
+    public static boolean fastParticleEffectRandom;
+    public static boolean compactDragonParticles;
+    public static boolean particleEmptySections;
+    public static boolean shareParticleLight;
+    public static boolean shareThaumcraftParticleLight;
+    public static int particleLightCacheEntries;
+    public static boolean compactParticleLayers;
+    public static boolean skipEmptyClayParticlePass;
+    public static boolean cullDragonParticles;
+    public static boolean instanceDragonParticlePrefix;
+    public static boolean allocationFreeRayTests;
+    public static boolean cacheExplosionBlocks;
+    public static boolean fastParticleMotionRandom;
+    public static boolean optimizeEventBusDispatch;
+    public static boolean optimizeCompiledEventBusDispatch;
+    public static boolean optimizeAutomagyJarXPRenderer;
+    public static boolean optimizeTechgunsDeathTypeLookup;
+    public static boolean optimizeRainSnowRendering;
+    public static boolean optimizeProjectRedLampLightCache;
+    public static boolean optimizeAlfheimToolbeltAndPriorityTargetRender;
+    public static boolean optimizeJungleFogBiomeLookup;
+    public static boolean optimizeYourRecordsWorldTick;
+    public static boolean optimizeStatTweakerHealLookup;
+    public static boolean optimizeEntityPotionLookup;
+    public static boolean optimizeEtFuturumSpectatorRender;
+    public static boolean optimizeSatisforestryShaderHud;
+    public static boolean optimizePsychedelicraftSoberOverlay;
+    public static boolean optimizeASJRenderPostShaders;
+    public static boolean optimizeDragonAPIRainTicker;
+    public static boolean optimizeAlfheimRenderHandlers;
+    public static boolean optimizeAngelicaResourceManagerFastRead;
+    public static boolean optimizeAngelicaDragonApiBatching;
+    public static boolean fixAngelicaParticleClosedReplay;
+    public static boolean optimizeMekanismRenderTickRaytrace;
+    public static boolean optimizeVillageNamesEntityMonitor;
+    public static boolean optimizeChromaHelpHudTickThrottle;
+    public static boolean cacheNeiHotSettings;
+    public static boolean optimizeXaeroWorldMapRenderTick;
+    public static boolean optimizeHatsBrightnessConfigCache;
+    public static boolean optimizeTexturePackApiLookup;
+    public static boolean optimizeFairyLightsConnectionRenderer;
+    public static boolean skipInactiveNeiWorldOverlay;
+    public static boolean optimizeSkinPortTextureLookup;
+    public static boolean optimizeAlfheimLeashingCheck;
+    public static boolean skipEmptyAlfheimParticleRender;
+    public static boolean skipEmptyBotaniaBoundTileRender;
+    public static boolean skipEmptyCyberSusParticleRender;
+    public static boolean skipEmptyBotaniaParticleRender;
+    public static boolean skipEmptyThaumcraftParticleRender;
+    public static boolean fixThaumcraftParticleBlendLeak;
+    public static boolean optimizeLidarParticleDispatcher;
+    public static boolean optimizeDragonAPIProfileEvent;
+    public static boolean optimizeDragonAPICanSeeSkyEvent;
+    public static boolean optimizeClayiumIdleRayTrace;
+    public static boolean optimizeASJCoreCollisionListCopy;
+    public static boolean optimizeDataWatcherFastLookup;
+    public static boolean optimizeActiveRenderInfoViewpointCache;
+    public static boolean optimizeIdleWorldRenderHooks;
+    public static boolean optimizeStatusEffectHUDIdle;
+    public static boolean optimizeRequiemVibrationTracking;
+    public static boolean optimizeDragonAPITileUpdateEvent;
+    public static boolean optimizeDragonAPIZeroListenerEvents;
+    public static boolean optimizeEntityTickAndConstructHooks;
     public static int serverPacketSchedulerMaxActionsPerTick;
     public static int serverPacketSchedulerMaxMillisecondsPerTick;
     public static int serverPacketSchedulerMaxQueueSize;
@@ -3368,6 +3482,90 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
         );
     }
 
+    /**
+     * Mob spawn rows and spawn tier options: read at startup and again by /riftflux spawns reload, which re-reads the
+     * config file first. Only these keys are re-read, so a reload changes nothing else.
+     */
+    public static void loadMobSpawnRules(Configuration config) {
+        mobSpawnWhitelist = config.getStringList(
+                "Whitelist",
+                MOB_SPAWNING_CATEGORY,
+                DEFAULT_MOB_SPAWN_WHITELIST,
+                "Natural mob spawn whitelist. RiftFlux mobs without module spawn defaults only spawn naturally when listed here. A whitelist row replaces that mob's module defaults or existing biome spawn entries.\n"
+                        + "Format: mobname|spawnweight|min-max group size|dimension ids|biome types|biome names or ids|events|spawn ticks|min Y|max Y|despawn after event|weather|star colours|moon phases|kills\n"
+                        + "Mob name modid:* expands to one row per living entity that mod registers (minecraft:* = vanilla mobs), for example thaumcraft:*.\n"
+                        + "Rows add mobs to the natural spawn pool alongside each biome's own mobs; they do not remove other mobs (only WhitelistOnlyBiomes does that).\n"
+                        + "The special mob name invasion:night_mobs adds Invasion's natural night mobs (requires Invasion night-spawns-enabled).\n"
+                        + "Spawn weight is relative to other entries in the same biome and creature type: higher = more common, lower = rarer. A whitelist entry with weight 0 is ignored.\n"
+                        + "A biome name/id may override the entry weight with biome(weight), for example Jungle(60), Desert(40), Taiga(500). Higher per-biome weight = more common in that biome.\n"
+                        + "Leave dimension ids empty for every dimension. Leave biome types and biome names/ids empty for every biome in the matched dimensions.\n"
+                        + "Separate dimensions, biome types, or biome names/ids with commas. Biome types are Forge BiomeDictionary tags such as forest, magic, dry, river, swamp. The aliases ice and icy map to the snowy tag.\n"
+                        + "Biome names/ids accept exact biome display names, numeric ids, id:123, name:Biome Name, or the special token wheatfield. Names are resolved to numeric biome ids once at startup; spawn checks do not perform string matching.\n"
+                        + "Use the Forge 1.7.10 entity id for RiftFlux mobs, for example riftflux.BlackWidow or riftflux.quackling, to avoid matching another mod's entity with the same simple name. riftflux: still resolves as an alias.\n"
+                        + "Optional events: mist, day_mist, night_mist, fog, day_fog, night_fog, weather_fog, star_shower, sun (any sun event), moon (any moon event), clear (no event active), "
+                        + "or any name from CelestialSunEventNames / CelestialMoonEventNames such as sunspiked or moonphases. "
+                        + "Commas separate alternatives (any one may match); + requires several at once, for example mist+sunspiked. Empty = any event.\n"
+                        + "Optional weather (comma separated, any may match): clear, rain, thunder. rain means rain without thunder; thunder means a thunderstorm. Empty = any weather.\n"
+                        + "Optional star colours (comma separated): colours from CelestialStarColorWeights as names, RRGGBB, or 0xRRGGBB; matches at night while the stars show that colour. Empty = any.\n"
+                        + "Optional moon phases (comma separated): full_moon, waning_gibbous, last_quarter, waning_crescent, new_moon, waxing_crescent, first_quarter, waxing_gibbous, or 0-7. Empty = any.\n"
+                        + "Optional spawn ticks: start:end (start inclusive, end exclusive), night (13000:23000), or all (whole day). Wraps at midnight; equal ticks means no spawning. Empty = no per-mob time limit. Explicit time windows replace the global surface hostile time/daylight restriction; grace period, moon restrictions and block light rules still apply.\n"
+                        + "Optional min/max Y are inclusive, 0..255. Empty defaults to 0/255. All fields in one row must match; separate rows are alternatives.\n"
+                        + "Optional despawn after event is true/false. Rows with events, weather, star colours, or moon phases default to true, so naturally spawned mobs are removed once those conditions end (checked once per second); tamed mobs are kept. Use false to keep an event-spawned mob permanently.\n"
+                        + "Optional kills: spawn tiers per player. Comma separated alternatives; + requires several. Mob*count needs that many kills (Mob alone = 1); modid:* counts kills of any of that mod's mobs (minecraft:* for vanilla), "
+                        + "and !part means fewer than that, for example Zombie*50, EnderDragon+WitherBoss, Skeleton*20+Zombie*50, or !EnderDragon. Matched against the kills of players within KillUnlockChunkRange chunks of the spawn "
+                        + "(any nearby player's kills count), so each player keeps their own tier. Kills are saved per player and survive death. "
+                        + "The kill field says when the row applies. Whitelist + Zombie*50: the mob is added once you have 50 zombie kills. Whitelist + !Zombie*50: added only until then. "
+                        + "Blacklist + EnderDragon: the mob is blocked once you have killed the dragon (it stops spawning). Blacklist + !EnderDragon: blocked until then (held back, then starts spawning naturally). "
+                        + "An unknown kill name rejects the row. Up to 64 different mob and count requirements; kills past the highest count a row needs are not counted. Operators can inspect or change kills with /riftflux killunlocks.\n"
+                        + "Structure and manual mob spawning are not configured here."
+        );
+        mobSpawnWhitelist = sanitizeMobSpawnRules(mobSpawnWhitelist);
+        config.getCategory(MOB_SPAWNING_CATEGORY).get("Whitelist").set(mobSpawnWhitelist);
+
+        mobSpawnBlacklist = config.getStringList(
+                "Blacklist",
+                MOB_SPAWNING_CATEGORY,
+                DEFAULT_MOB_SPAWN_BLACKLIST,
+                "Natural mob spawn blacklist using the same fields as Whitelist. Spawn weight and group size are ignored here.\n"
+                        + "Blacklist entries take precedence over whitelist entries, so a mob can be whitelisted for a dimension/type and then blocked from one biome name/id."
+        );
+        mobSpawnBlacklist = sanitizeMobSpawnRules(mobSpawnBlacklist);
+        config.getCategory(MOB_SPAWNING_CATEGORY).get("Blacklist").set(mobSpawnBlacklist);
+
+        mobSpawnWhitelistOnlyBiomes = config.getStringList(
+                "WhitelistOnlyBiomes",
+                MOB_SPAWNING_CATEGORY,
+                DEFAULT_MOB_SPAWN_WHITELIST_ONLY_BIOMES,
+                "Biome names or ids where natural spawning is locked to mobs that have a matching Whitelist entry for that biome.\n"
+                        + "Any existing vanilla/mod spawn-list entries in these biomes are removed unless that mob is whitelisted here. CheckSpawn also denies unlisted mobs in these biomes.\n"
+                        + "Accepts exact biome display names, numeric ids, id:123, name:Biome Name, or wheatfield. Names are resolved once at startup."
+        );
+        mobSpawnWhitelistOnlyBiomes = sanitizeBiomeNameIdList(mobSpawnWhitelistOnlyBiomes);
+        config.getCategory(MOB_SPAWNING_CATEGORY).get("WhitelistOnlyBiomes").set(mobSpawnWhitelistOnlyBiomes);
+
+        killUnlockChunkRange = config.getInt("KillUnlockChunkRange", MOB_SPAWNING_CATEGORY, 8, 0, 32,
+                "Kill field of Whitelist/Blacklist rows: chunks around a player in which that player's kills count. "
+                        + "8 = the player's whole natural spawn area. Where several players' ranges overlap, any of their unlocks apply. Reloadable with /riftflux spawns reload.");
+        killUnlockShareRadius = config.getInt("KillUnlockShareRadius", MOB_SPAWNING_CATEGORY, 0, 0, 256,
+                "When a player kills a mob named in a Whitelist/Blacklist kill field, players in the same dimension within this many blocks of the kill also get credit, "
+                        + "so a whole boss party unlocks together. 0 = only the killer. Reloadable with /riftflux spawns reload.");
+        killUnlockMessage = config.getBoolean("KillUnlockMessage", MOB_SPAWNING_CATEGORY, true,
+                "If true, a player is told when a kill changes which Whitelist/Blacklist rows apply around them. Reloadable with /riftflux spawns reload.");
+        killUnlockShared = config.getBoolean("KillUnlockShared", MOB_SPAWNING_CATEGORY, false,
+                "If true, kill progress is one server-wide record saved with the world instead of per player: any player's kill counts for everyone, "
+                        + "unlocks apply everywhere, and KillUnlockChunkRange and KillUnlockShareRadius are unused. Per-player progress stays saved for switching back. Reloadable with /riftflux spawns reload.");
+        killUnlockProgressMessages = config.getBoolean("KillUnlockProgressMessages", MOB_SPAWNING_CATEGORY, false,
+                "If true, kill-field progress is shown in chat at each quarter of the next required count (for counts of 4 or more) and when a required count is reached. "
+                        + "In shared mode everyone online sees it. Reloadable with /riftflux spawns reload.");
+        killUnlockDamageCreditSeconds = config.getInt("KillUnlockDamageCreditSeconds", MOB_SPAWNING_CATEGORY, 66, 0, 3600,
+                "When a normal mob named in a Whitelist/Blacklist kill field dies, every player who hurt it within this many seconds before its death also gets the kill, "
+                        + "even if someone else lands the last hit. Each hit restarts that player's window. Bosses use KillUnlockBossDamageCreditSeconds. "
+                        + "0 = off (only the killer, plus KillUnlockShareRadius). Turning both options on from 0 needs a restart; changing the times is reloadable with /riftflux spawns reload.");
+        killUnlockBossDamageCreditSeconds = config.getInt("KillUnlockBossDamageCreditSeconds", MOB_SPAWNING_CATEGORY, 300, 0, 3600,
+                "Like KillUnlockDamageCreditSeconds, for bosses (mobs with a boss health bar, such as the Ender Dragon and Wither): "
+                        + "everyone who fought the boss within this many seconds of its death gets the kill. 0 = off.");
+    }
+
     public static void syncConfig(){
         com.voidsrift.riftflux.network.StartupNetworkConfig.load(config);
         com.voidsrift.riftflux.mist.MistConfig.load(config);
@@ -3396,6 +3594,7 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
         com.voidsrift.riftflux.respawnhistory.RespawnHistoryConfig.sync(config);
         com.voidsrift.riftflux.wetbeds.WetBedsConfig.sync(config);
         com.voidsrift.riftflux.drawncarts.DrawnCartsConfig.sync(config);
+        com.voidsrift.riftflux.fairylights.FairyLightsConfig.sync(config);
         syncDimensionTransitionConfig();
         DimensionTransitionConfig.rebuild();
         syncBetterStorageConfig();
@@ -3587,6 +3786,14 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                         + "  spawned=spawner|natural: whether a mob spawner block spawned the mob. Only spawner mobs spawned\n"
                         + "    after this rule is added are known; older ones count as natural.\n"
                         + "  dim: dimension IDs separated by |, such as 0|-1.\n"
+                        + "  weapon: item the killer holds: modid:name[@meta], ore:<name> or none (empty hand), separated by |.\n"
+                        + "    Bow and other projectile kills check what the shooter holds. Fails when the killer is not a living entity.\n"
+                        + "  time=day|night|<start>-<end>: world time in ticks 0-23999 (day = 0-12999, night = 13000-23999).\n"
+                        + "    A range may wrap past midnight, such as 22000-2000.\n"
+                        + "  moon: full, new or phase numbers 0-7 (0 = full, 4 = new), separated by |.\n"
+                        + "  nbt=<path>:<value>: the mob's saved NBT has this value. Nested tags use dots, such as ForgeData.Boss:1.\n"
+                        + "    Text matches exactly (case-sensitive); numbers match any numeric tag type; true/false match 1/0.\n"
+                        + "    Several pairs separated by | match if any one does. Checked last, only when every other condition passed.\n"
                         + "  Values within one condition are OR. A rule with no conditions always matches, so rules double as a general mob drop config.\n"
                         + "Order: deny and only are applied first, then the first matching replace. Rules run after other mods add their drops,\n"
                         + "  and only/deny/replace also catch items a modded mob spawns straight into the world while dying.\n"                        + "Notes: add rules respect doMobLoot and also apply to babies and non-player kills unless a condition says otherwise.\n"
@@ -3604,6 +3811,9 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                         + "  * -> xp; mode=xp; multiplier=0.25; spawned=spawner\n"
                         + "  * -> any; mode=deny; named=true\n"
                         + "  WitherBoss -> minecraft:skull@1; mode=add; name=&6Wither Trophy; lore=&7Slain by a hero\n"
+                        + "  Zombie -> minecraft:gold_nugget*1-3; mode=add; weapon=minecraft:golden_sword|minecraft:golden_axe\n"
+                        + "  * -> minecraft:glowstone_dust; mode=add; time=night; moon=full; chance=25\n"
+                        + "  Thaumcraft.Wisp -> minecraft:blaze_powder; mode=add; nbt=Type:ignis\n"
                         + "Unknown mobs, killers or items are ignored with a log warning and never widen a rule. Requires restart."
         );
         spidersNoFallDamage = config.getBoolean(
@@ -3732,6 +3942,30 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
         );
         milkDoesNotClearPotionEffectsProperty.setRequiresMcRestart(true);
         milkDoesNotClearPotionEffects = milkDoesNotClearPotionEffectsProperty.getBoolean(true);
+        creativeKeepsUnstoredItems = config.getBoolean(
+                "CreativeKeepsUnstoredItems",
+                Configuration.CATEGORY_GENERAL,
+                true,
+                "If true, creative mode no longer deletes items that do not fit in the inventory. Vanilla creative consumes "
+                        + "a picked-up item (and any item a mod tries to give) when no slot is free; with this on, creative behaves like "
+                        + "survival: the item stays on the ground, or the mod drops it. Requires restart."
+        );
+        creativeUsesSurvivalInventory = config.getBoolean(
+                "CreativeUsesSurvivalInventory",
+                Configuration.CATEGORY_GENERAL,
+                true,
+                "If true, the inventory key opens the same inventory screen in creative as in survival (including Satchels, "
+                        + "Baubles and other inventory additions) instead of the creative item-tab screen, so there is one inventory in "
+                        + "every game mode. Satchels, pouch and rucksack slots stay available in creative too. Get items through NEI (cheat mode) or commands. "
+                        + "Use the same value on the server and every client. Requires restart."
+        );
+        cactusIgnoresSideBlocks = config.getBoolean(
+                "CactusIgnoresSideBlocks",
+                Configuration.CATEGORY_GENERAL,
+                true,
+                "If true, cactus no longer breaks when a block is placed next to it. It still breaks when the block under it is removed, "
+                        + "cactus still cannot be planted next to a block, and newly grown segments still break against a block, so cactus farms keep working. Requires restart."
+        );
         enableTerraArtsModule = config.getBoolean(
                 "EnableModule", TERRA_ARTS_CATEGORY, true,
                 "Enables RiftFlux's native TerraArts module. Requires restart."
@@ -4460,6 +4694,8 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 true,
                 "Display wolf health in the wolf inventory GUI."
         );
+        skipEmptyClayParticlePass = config.getBoolean("SkipEmptyParticlePass", CLAY_SOLDIERS_CATEGORY, true,
+                "Skip the Nexus texture bind, draw and graphics state changes when no Clay Soldiers particles are queued.");
         enableClaySoldiersModule = config.getBoolean(
                 "enableClaySoldiersModule",
                 CLAY_SOLDIERS_CATEGORY,
@@ -4812,6 +5048,17 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                         + "Same result as vanilla; large saving on servers with many entities and moving players. Requires restart."
         );
 
+        // Vanilla tile entities whose updateEntity() is the empty TileEntity one, but which Forge still ticks.
+        idleSignSkipTicking = idleTileEntityToggle(config, "Sign", "signs");
+        idleSkullSkipTicking = idleTileEntityToggle(config, "Skull", "mob heads");
+        idleFlowerPotSkipTicking = idleTileEntityToggle(config, "FlowerPot", "flower pots");
+        idleNoteBlockSkipTicking = idleTileEntityToggle(config, "NoteBlock", "note blocks");
+        idleComparatorSkipTicking = idleTileEntityToggle(config, "Comparator", "redstone comparators");
+        idleDispenserSkipTicking = idleTileEntityToggle(config, "Dispenser", "dispensers");
+        idleDropperSkipTicking = idleTileEntityToggle(config, "Dropper", "droppers");
+        idleCommandBlockSkipTicking = idleTileEntityToggle(config, "CommandBlock", "command blocks");
+        idleEndPortalSkipTicking = idleTileEntityToggle(config, "EndPortal", "End portal blocks");
+
         playerStomping = config.getBoolean(
                 "PlayerStomping",
                 "general",
@@ -4876,11 +5123,15 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 "If true, skips DragonAPI's per-entity-render-loop event post unless its debug change-packet renderer is active. This removes a Forge event post from the normal entity render path. Requires restart."
         );
 
+        cullDragonParticles = config.getBoolean("CullOffscreenParticles", "dragonapi", true,
+                "Use DragonAPI's particle bounds to reject offscreen draws before sampling light. Takes priority over the frustum bypass.");
+        instanceDragonParticlePrefix = config.getBoolean("InstanceMixedParticlePrefix", "dragonapi", true,
+                "With custom particle instancing enabled, batch the supported beginning of a mixed group before its first custom draw.");
         optimizeDragonAPIParticleRenderFastPaths = config.getBoolean(
                 "OptimizeDragonAPIParticleRenderFastPaths",
                 "dragonapi",
                 true,
-                "If true, skips DragonAPI's extra per-particle frustum gate after the optional render-distance check. Angelica's native particle culling remains enabled and continues to decide visibility for its own renderer. Requires restart."
+                "If true and CullOffscreenParticles is false, skips DragonAPI's frustum gate after the optional render-distance check. Angelica's native particle culling remains enabled and continues to decide visibility for its own renderer. Requires restart."
         );
 
         limitDragonAPIParticleRenderDistance = config.getBoolean(
@@ -4900,7 +5151,7 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
         optimizeDragonAPICustomParticleInstancing = config.getBoolean(
                 "OptimizeDragonAPICustomParticleInstancing", "dragonapi", true,
                 "Use Angelica's particle instancer for DragonAPI custom-engine groups whose particles have supported direct descriptors. "
-                        + "Retains each group's texture, fog, lighting, blend, depth and frustum rules. Groups containing unsupported custom geometry use their original renderer. "
+                        + "Retains each group's texture, fog, lighting, blend, depth and frustum rules. Unsupported custom geometry uses its original renderer. "
                         + "Requires compatible Angelica and restart; vanilla/Beddium retain their ordinary rendering."
         );
         fixDragonAPIAngelicaTileBatching = config.getBoolean(
@@ -4984,6 +5235,16 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 "signpicture",
                 true,
                 "If true, rebuilds SignPicture's chat lists with append-and-reverse instead of repeated ArrayList front insertion. Preserves grouping, image availability checks and line order without caching mutable chat state. Requires restart."
+        );
+
+        enableChromatiCraftWinterSnow = config.getBoolean(
+                "EnableChromatiCraftWinterSnow", "chromaticraft", false,
+                "Spawn ChromatiCraft's seasonal snowflake particles. Leave SkipChromatiCraftSnowDistortion enabled for sprites only. Does not change ordinary weather or winter colours. Requires restart."
+        );
+
+        skipChromatiCraftSnowDistortion = config.getBoolean(
+                "SkipChromatiCraftSnowDistortion", "chromaticraft", true,
+                "Keep winter snowflake sprites but skip their repeated full-screen crystallization shader to prevent smearing. Set false to restore the original distortion. Requires restart."
         );
 
         optimizeChromatiCraftWorldShaderDispatch = config.getBoolean(
@@ -5235,6 +5496,11 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
         explosionsIgnoreThinPlantsForExposure = config.getBoolean(
                 "ExplosionsIgnoreThinPlantsForExposure", "general", true,
                 "If true, explosion exposure ray checks ignore collisionless plants like tall grass and Rift Flux barley so they do not block explosion damage.");
+        explosionsIgnoreBlocksForDamage = config.getBoolean(
+                "ExplosionsIgnoreBlocksForDamage", "general", true,
+                "If true, every explosion (vanilla and modded ones that use the vanilla exposure check) treats entities as fully exposed: "
+                        + "blocks between the blast and an entity no longer reduce its damage or knockback. Damage still falls off with distance. "
+                        + "Also skips the exposure ray traces. ExplosionsIgnoreThinPlantsForExposure has no effect while this is on. Requires restart.");
 
         enableMeleeDamageTooltip = config.getBoolean(
                 "EnableMeleeDamageTooltip", "general", true,
@@ -5876,11 +6142,17 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 "Opt-in world-bloom optimization. Extracts and applies the existing blur kernel in a half-resolution buffer, then composites once per output pixel. Keeps the configured screen-space radius, thresholds, strength, mask calculations and transfer curve; sky/star bloom keeps its existing resolution and route. Very small world highlights may differ. Existing lower BloomResolutionPercent values still apply. Requires an in-game comparison; false keeps the original full-output-resolution blur route."
         );
         postProcessWorldBloomPreblurResolutionPercent = config.getFloat(
-                "PostProcessWorldBloomPreblurResolutionPercent", POST_PROCESSING_CATEGORY, 50.0F, 25.0F, 100.0F,
+                "PostProcessWorldBloomPreblurResolutionPercent", POST_PROCESSING_CATEGORY, 50.0F, 12.5F, 100.0F,
                 "World-only preblur buffer size as a percentage of each screen dimension. Used only with EnablePostProcessWorldBloomPreblur. "
                         + "Preserves the configured screen-pixel bloom radius. Lower values reduce GPU work and fine emission detail; celestial bloom keeps its own resolution."
         );
         postProcessWorldBloomPreblurResolutionScale = postProcessWorldBloomPreblurResolutionPercent * 0.01F;
+        postProcessWorldBloomPreblurFilterResolutionPercent = config.getFloat(
+                "PostProcessWorldBloomPreblurFilterResolutionPercent", POST_PROCESSING_CATEGORY, 100.0F, 12.5F, 100.0F,
+                "Limit only the world preblur filter to this percentage of screen width and height. "
+                        + "100 keeps the extraction size. Try 33.333 with 50 percent extraction to reduce blur work "
+                        + "without skipping small highlights during extraction. Does not change celestial bloom."
+        );
         postProcessWorldBloomFilterResolutionPercent = config.getFloat(
                 "PostProcessWorldBloomFilterResolutionPercent", POST_PROCESSING_CATEGORY, 50.0F, 25.0F, 100.0F,
                 "World bloom blur resolution, as a percentage of each screen dimension. Below 100, extraction, masks, radius, thresholds and strength stay at full resolution, "
@@ -5894,14 +6166,26 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                         + "(star halos are fractionally softer) and removes most of the blur's GPU cost. 100 restores the reference route. "
                         + "Ignored when EnablePostProcessCelestialBloomPreblur is enabled.");
 
+        postProcessCelestialBloomPreblurFilterResolutionPercent = config.getFloat(
+                "PostProcessCelestialBloomPreblurFilterResolutionPercent", POST_PROCESSING_CATEGORY, 50.0F, 25.0F, 50.0F,
+                "Sky and star bloom blur resolution as a percentage of each screen dimension when celestial preblur is enabled. "
+                        + "The filter never exceeds the extraction size. 50 keeps the same resolution for both passes. "
+                        + "Lower values soften small halos while keeping the extraction and atmosphere mask unchanged.");
         enablePostProcessCelestialBloomPreblur = config.getBoolean(
                 "EnablePostProcessCelestialBloomPreblur", POST_PROCESSING_CATEGORY, false,
-                "Opt-in low-cost sky bloom. Extracts and filters celestial bloom at half resolution (or the lower BloomResolutionPercent), then samples the filtered result once per output pixel. Retains the configured screen-space radius, strength and full-resolution atmosphere receiver mask. Small star halos and fog boundaries can differ; compare in-game before choosing. False retains the existing sky filter. Supports live updates when EnablePostProcessingConfigHotSwap is enabled."
+                "Opt-in low-cost sky bloom. Extracts celestial bloom at half resolution (or the lower BloomResolutionPercent), filters it at the configured preblur filter resolution, then samples the filtered result once per output pixel. Retains the configured screen-space radius, strength and full-resolution atmosphere receiver mask. Small star halos and fog boundaries can differ; compare in-game before choosing. False retains the existing sky filter. Supports live updates when EnablePostProcessingConfigHotSwap is enabled."
         );
         enablePostProcessCompactPipeline = config.getBoolean(
                 "EnablePostProcessCompactPipeline", POST_PROCESSING_CATEGORY, false,
                 "Opt-in minimum-cost renderer: one quarter-resolution global bloom extraction/filter and one combined bloom/colour-grade presentation. Honors PostProcessBloomFiveTapFilter; false keeps the reference thirteen-tap kernel. Omits entity exclusion, depth/proximity masks, separate celestial bloom and cloud-star reconstruction. Preserves colour grading after bloom; small highlights and celestial/fog appearance can differ. When held-item bloom is disabled, presents before the hand so it retains normal renderer shading without world halos showing through. False restores the reference pipeline. Other feature settings are retained, not overwritten. Stereo and unsupported shader/framebuffer capabilities use the reference renderer. Requires an in-game comparison."
         );
+        postProcessCombinedProfile = config.getInt("PostProcessCombinedProfile", POST_PROCESSING_CATEGORY, 0, 0, 2,
+                "Opt-in combined presentation. 0 keeps the existing pipeline selection. 1 uses the compact quarter-size world blur. 2 uses the configured world extraction and filter scales with depth and proximity masking. Both grade the hand and world together, exclude depth-writing hands from bloom, omit separate entity masks and approximate sky edges, fog and star halos. Requires owned depth, colour grading and zero celestial threshold. Unsupported settings use the reference path.");
+        postProcessDirectStarHalos = config.getBoolean("PostProcessDirectStarHalos", POST_PROCESSING_CATEGORY, false,
+                "Draw soft halos in the Angelica Beta Stars batch in combined five-tap mode. Halo width follows star size. Other sky highlights lose the separate screen-space blur. Disable for the original celestial radius.");
+        postProcessCombinedWorldFiveTapFilter = config.getBoolean("PostProcessCombinedWorldFiveTapFilter",
+                POST_PROCESSING_CATEGORY, false,
+                "Use five world blur samples in combined profiles only. Leave both global and celestial five-tap options off to keep the wider nine-tap star halo. Can change the shape of highlights.");
         postProcessCompactDiagnosticStage = config.getInt(
                 "PostProcessCompactDiagnosticStage", POST_PROCESSING_CATEGORY, 0, 0, 4,
                 "Diagnostic only; requires the compact pipeline and an otherwise active post-processing effect. 0 renders normally; 1 copies without grading or bloom; 2 adds grading only; 3 adds bloom only. 4 arms one automatic benchmark per launch: off, copy, grade, bloom, normal, off, each with 5 seconds warmup and 30 seconds measurement. Waits for ten stable seconds before starting. Focus, GUI, camera or window changes discard the attempt, restore settings and automatically wait to restart. World unload/disconnect ends the run. Logs whole-frame FPS and frame-time percentiles, then restores the original in-memory settings. Does not freeze time or weather; baseline drift must be checked. Does not save config. Other effect settings are retained. Stage 4 requires a restart; stages 0-3 follow EnablePostProcessingConfigHotSwap."
@@ -5999,6 +6283,19 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                         + "Only applies when cache and source dimensions match; downsampled caches keep the existing interpolation. "
                         + "Intended to preserve bloom appearance, but small floating-point differences may be visible. Disable to compare with the original path."
         );
+        postProcessCelestialHalfResolutionExtraction = config.getBoolean(
+                "PostProcessCelestialHalfResolutionExtraction",
+                POST_PROCESSING_CATEGORY,
+                false,
+                "Use one celestial emission sample per reduced-resolution pixel on the deferred atmosphere path. "
+                        + "Requires world preblur and pruned shader resources. May soften fine halos while panning."
+        );
+        postProcessCelestialSingleSampleExtractionScale = config.getFloat(
+                "PostProcessCelestialSingleSampleExtractionResolutionPercent",
+                POST_PROCESSING_CATEGORY, 50.0F, 50.0F, 100.0F,
+                "Celestial extraction resolution when PostProcessCelestialHalfResolutionExtraction is enabled. "
+                        + "50 prioritizes FPS, 75 retains more halo detail, and 100 restores full-resolution extraction."
+        ) * 0.01F;
         postProcessBloomFiveTapFilter = config.getBoolean(
                 "PostProcessBloomFiveTapFilter",
                 POST_PROCESSING_CATEGORY,
@@ -6006,6 +6303,14 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 "If true, uses five bloom filter samples instead of thirteen, preserving total weight and spatial variance. "
                         + "Keeps the same bright-pass thresholds, depth exclusions and atmosphere masks, but changes the halo shape. "
                         + "False retains the original filter. Supports live changes through post-processing config hot-swap."
+        );
+        postProcessCelestialBloomFiveTapFilter = config.getBoolean(
+                "PostProcessCelestialBloomFiveTapFilter",
+                POST_PROCESSING_CATEGORY,
+                false,
+                "Use the five-tap celestial filter, including in combined profiles where false selects a two-scale nine-tap halo. Keeps the world bloom kernel, "
+                        + "colour grade and atmosphere mask. Small sky halos can differ. The global five-tap option "
+                        + "still applies to both passes, and compact mode has no separate celestial pass."
         );
         postProcessEntityBloomDepthMask = config.getBoolean(
                 "PostProcessEntityBloomDepthMask",
@@ -6158,6 +6463,8 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                         + "Example: 4|exposure=-0.35|brightness=-0.10|bloomStrength=20. "
                         + "Use PostProcessDimensionBlacklist for a hard per-dimension off switch; blacklist takes precedence."
         ), postProcessGlobalSettings);
+        postProcessSettingsDimCacheId = Integer.MIN_VALUE;
+        postProcessSettingsDimCacheValue = null;
 
         deathRespawnDelaySeconds = config.getInt(
                 "DeathRespawnDelaySeconds",
@@ -7266,6 +7573,13 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 true,
                 "If true, clips vanilla and RiftFlux beta-style stars below the world horizon. Works independently of post processing and its fog mask."
         );
+        starHorizonClipDegreesBelow = config.get(
+                "celestial",
+                "StarHorizonClipDegreesBelow",
+                22.0D,
+                "Degrees below the world horizon where ClipStarsBelowHorizon cuts stars off. 0 clips exactly at the horizon; larger values show more stars low in the sky.",
+                0.0D,
+                90.0D).getDouble(22.0D);
         starsKeepBrightnessThroughClouds = config.getBoolean(
                 "StarsKeepBrightnessThroughClouds",
                 "celestial",
@@ -7322,6 +7636,15 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 4.0F,
                 "Speed multiplier for beta-star twinkling. Lower values twinkle less frequently; 0.25 is slow and subtle, 1.0 is the original faster twinkle."
         );
+
+        betaStarsTwinkleMinSpeed = config.getFloat("BetaStarsTwinkleMinSpeed", "celestial", 0.6F, 0.0F, 4.0F,
+                "Lowest per-star speed relative to the base rate. The global speed multiplier still applies.");
+        betaStarsTwinkleMaxSpeed = config.getFloat("BetaStarsTwinkleMaxSpeed", "celestial", 1.4F, 0.0F, 4.0F,
+                "Highest per-star speed. Equal speed limits give a common rate with independent phases.");
+        betaStarsTwinkleMinBrightness = config.getFloat("BetaStarsTwinkleMinBrightness", "celestial", 0.18F, 0.0F, 1.0F,
+                "Dimmest twinkle factor before night brightness, weather and bloom.");
+        betaStarsTwinkleMaxBrightness = config.getFloat("BetaStarsTwinkleMaxBrightness", "celestial", 1.0F, 0.0F, 1.0F,
+                "Brightest twinkle factor before night brightness, weather and bloom. Equal brightness limits disable variation.");
 
         betaStarsSunsetFadeStartTick = config.getInt(
                 "BetaStarsSunsetFadeStartTick",
@@ -8532,54 +8855,7 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                         + "A start later than the end wraps across tick 0. If start and end are equal, the window is empty."
         );
 
-        mobSpawnWhitelist = config.getStringList(
-                "Whitelist",
-                MOB_SPAWNING_CATEGORY,
-                DEFAULT_MOB_SPAWN_WHITELIST,
-                "Natural mob spawn whitelist. RiftFlux mobs without module spawn defaults only spawn naturally when listed here. A whitelist row replaces that mob's module defaults or existing biome spawn entries.\n"
-                        + "Format: mobname|spawnweight|min-max group size|dimension ids|biome types|biome names or ids|events|spawn ticks|min Y|max Y|despawn after event|weather|star colours|moon phases\n"
-                        + "Rows add mobs to the natural spawn pool alongside each biome's own mobs; they do not remove other mobs (only WhitelistOnlyBiomes does that).\n"
-                        + "The special mob name invasion:night_mobs adds Invasion's natural night mobs (requires Invasion night-spawns-enabled).\n"
-                        + "Spawn weight is relative to other entries in the same biome and creature type: higher = more common, lower = rarer. A whitelist entry with weight 0 is ignored.\n"
-                        + "A biome name/id may override the entry weight with biome(weight), for example Jungle(60), Desert(40), Taiga(500). Higher per-biome weight = more common in that biome.\n"
-                        + "Leave dimension ids empty for every dimension. Leave biome types and biome names/ids empty for every biome in the matched dimensions.\n"
-                        + "Separate dimensions, biome types, or biome names/ids with commas. Biome types are Forge BiomeDictionary tags such as forest, magic, dry, river, swamp. The aliases ice and icy map to the snowy tag.\n"
-                        + "Biome names/ids accept exact biome display names, numeric ids, id:123, name:Biome Name, or the special token wheatfield. Names are resolved to numeric biome ids once at startup; spawn checks do not perform string matching.\n"
-                        + "Use the Forge 1.7.10 entity id for RiftFlux mobs, for example riftflux.BlackWidow or riftflux.quackling, to avoid matching another mod's entity with the same simple name. riftflux: still resolves as an alias.\n"
-                        + "Optional events: mist, day_mist, night_mist, fog, day_fog, night_fog, weather_fog, star_shower, sun (any sun event), moon (any moon event), clear (no event active), "
-                        + "or any name from CelestialSunEventNames / CelestialMoonEventNames such as sunspiked or moonphases. "
-                        + "Commas separate alternatives (any one may match); + requires several at once, for example mist+sunspiked. Empty = any event.\n"
-                        + "Optional weather (comma separated, any may match): clear, rain, thunder. rain means rain without thunder; thunder means a thunderstorm. Empty = any weather.\n"
-                        + "Optional star colours (comma separated): colours from CelestialStarColorWeights as names, RRGGBB, or 0xRRGGBB; matches at night while the stars show that colour. Empty = any.\n"
-                        + "Optional moon phases (comma separated): full_moon, waning_gibbous, last_quarter, waning_crescent, new_moon, waxing_crescent, first_quarter, waxing_gibbous, or 0-7. Empty = any.\n"
-                        + "Optional spawn ticks: start:end (start inclusive, end exclusive), night (13000:23000), or all (whole day). Wraps at midnight; equal ticks means no spawning. Empty = no per-mob time limit. Explicit time windows replace the global surface hostile time/daylight restriction; grace period, moon restrictions and block light rules still apply.\n"
-                        + "Optional min/max Y are inclusive, 0..255. Empty defaults to 0/255. All fields in one row must match; separate rows are alternatives.\n"
-                        + "Optional despawn after event is true/false. Rows with events, weather, star colours, or moon phases default to true, so naturally spawned mobs are removed once those conditions end (checked once per second); tamed mobs are kept. Use false to keep an event-spawned mob permanently.\n"
-                        + "Structure and manual mob spawning are not configured here."
-        );
-        mobSpawnWhitelist = sanitizeMobSpawnRules(mobSpawnWhitelist);
-        config.getCategory(MOB_SPAWNING_CATEGORY).get("Whitelist").set(mobSpawnWhitelist);
-
-        mobSpawnBlacklist = config.getStringList(
-                "Blacklist",
-                MOB_SPAWNING_CATEGORY,
-                DEFAULT_MOB_SPAWN_BLACKLIST,
-                "Natural mob spawn blacklist using the same fields as Whitelist. Spawn weight and group size are ignored here.\n"
-                        + "Blacklist entries take precedence over whitelist entries, so a mob can be whitelisted for a dimension/type and then blocked from one biome name/id."
-        );
-        mobSpawnBlacklist = sanitizeMobSpawnRules(mobSpawnBlacklist);
-        config.getCategory(MOB_SPAWNING_CATEGORY).get("Blacklist").set(mobSpawnBlacklist);
-
-        mobSpawnWhitelistOnlyBiomes = config.getStringList(
-                "WhitelistOnlyBiomes",
-                MOB_SPAWNING_CATEGORY,
-                DEFAULT_MOB_SPAWN_WHITELIST_ONLY_BIOMES,
-                "Biome names or ids where natural spawning is locked to mobs that have a matching Whitelist entry for that biome.\n"
-                        + "Any existing vanilla/mod spawn-list entries in these biomes are removed unless that mob is whitelisted here. CheckSpawn also denies unlisted mobs in these biomes.\n"
-                        + "Accepts exact biome display names, numeric ids, id:123, name:Biome Name, or wheatfield. Names are resolved once at startup."
-        );
-        mobSpawnWhitelistOnlyBiomes = sanitizeBiomeNameIdList(mobSpawnWhitelistOnlyBiomes);
-        config.getCategory(MOB_SPAWNING_CATEGORY).get("WhitelistOnlyBiomes").set(mobSpawnWhitelistOnlyBiomes);
+        loadMobSpawnRules(config);
 
         mobCapMonster = config.getInt("MobCapMonster", MOB_SPAWNING_CATEGORY, 70, 0, 10000,
                 "Natural spawn cap for the monster creature type (vanilla default 70). Requires restart.");
@@ -9186,10 +9462,11 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
         destroyerBodyLaserEverySegments = config.getInt(
                 "DestroyerBodyLaserEverySegments",
                 "terraria",
-                1,
+                3,
                 1,
                 160,
-                "Only every Nth body segment can fire body lasers. The original Destroyer allows every segment to fire."
+                "Only every Nth body segment can fire body lasers. The original Destroyer allows every segment to fire (1). "
+                        + "Segments that can fire are staggered across the cooldown, so they never all fire on one tick."
         );
 
         destroyerLaserLifetimeTicks = config.getInt(
@@ -13003,7 +13280,15 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                         "Chance values above 1 are treated as percentages."
         );
 
-        slimeyEnchantmentEnabled = config.getBoolean(
+        enableSpecialArmorModule = config.getBoolean(
+                "EnableSpecialArmorModule",
+                "specialarmor",
+                true,
+                "If false, the whole Special Armor module is off: no Slime Helmet, Double Jump Boots, Skates, Heavy Boots,\n" +
+                        "Slimey enchantment, loot entries, or event handlers are registered. Requires restart."
+        );
+
+        slimeyEnchantmentEnabled = enableSpecialArmorModule && config.getBoolean(
                 "EnableSlimeyEnchantment",
                 "specialarmor",
                 true,
@@ -13830,7 +14115,12 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 "LootPools",
                 "fishing",
                 DEFAULT_FISHING_LOOT_POOLS,
-                "Optional named loot pools. Preferred format: poolId|mode|dimension|liquid|type|value|weight|min count|max count. poolId must match a LootPoolNames ID. mode add appends entries to that pool's normal fish/vanilla pool; mode strict, replace, or override makes that pool use only the most-specific matching strict entries. Legacy rows without poolId remain in the standard pool: mode|dimension|liquid|type|value|weight|min count|max count, or dimension|liquid|type|value|weight|min count|max count. Use * for any dimension/liquid. Liquid is a block ID[@metadata] or fluid:<Forge fluid id>. type is fish, item, vanilla, or entity. For entity, value is the name /summon uses, in any letter case and with or without minecraft: (Zombie, zombie, minecraft:zombie, or a mod's entity such as TwilightForest.Hydra). Counts are how many spawn; caught entities fly out of the water toward the player and are named in the catch message. Several entity rows in one pool give different mobs, each as common as its weight. Unknown entity names log a warning once and then catch nothing. Bosses that expect their own summoning setup may misbehave, so test them first. For other types, counts are item stack counts, not fish size or ounces. Examples: exquisite|add|0|fluid:water|fish|dog_fish|5|1|1 and dream|strict|7|fluid:oil|item|minecraft:coal|1|1|1."
+                "Optional named loot pools. One row per possible catch.\n"
+                + "Format: poolId|mode|dimension|liquid|type|value|weight|min count|max count. poolId must match a LootPoolNames ID.\n"
+                + "mode strict (or replace/override): where any strict row matches the pool, dimension and liquid, the catch comes only from those strict rows. All matching strict rows are rolled together, so a * row and a dimension row both count in that dimension. Each row's chance is its weight divided by the total weight of the matching strict rows.\n"
+                + "mode add: matching add rows join the rod's normal catches (RiftFlux fish and/or vanilla loot, following its loot mode). The normal catches always count as weight 100, so an add row of weight 100 is half of all catches, 150 is 60%, 25 is 20%, and 11 is about 10%.\n"
+                + "Items are modid:item, with metadata as modid:item:meta or modid:item@meta, and optional NBT straight after the ID as in /give: modid:item{...}. A count above the item's stack size drops as several stacks. Rows with an unknown item, fluid, or entity are skipped with a warning in the log.\n"
+                + "Legacy rows without poolId remain in the standard pool: mode|dimension|liquid|type|value|weight|min count|max count, or dimension|liquid|type|value|weight|min count|max count. Use * for any dimension/liquid. Liquid is a block ID[@metadata] or fluid:<Forge fluid id>. type is fish, item, vanilla, or entity. For entity, value is the name /summon uses, in any letter case and with or without minecraft: (Zombie, zombie, minecraft:zombie, or a mod's entity such as TwilightForest.Hydra). Counts are how many spawn; caught entities fly out of the water toward the player and are named in the catch message. Several entity rows in one pool give different mobs, each as common as its weight. Unknown entity names log a warning once and then catch nothing. Bosses that expect their own summoning setup may misbehave, so test them first. For other types, counts are item stack counts, not fish size or ounces. Examples: exquisite|add|0|fluid:water|fish|dog_fish|5|1|1 and dream|strict|7|fluid:oil|item|minecraft:coal|1|1|1."
         );
         fishingLootPoolNames = config.getStringList(
                 "LootPoolNames",
@@ -14497,6 +14787,15 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 "Enable DualHotbar. Requires restart."
         );
         config.get("dualhotbar", "Enable", true).setRequiresMcRestart(true);
+
+        pickupsPreferInventory = config.getBoolean(
+                "Pickups Prefer Inventory",
+                "dualhotbar",
+                true,
+                "Ground pickups fill empty inventory slots (upper DualHotbar row first), then Satchels and rucksack slots, before the bottom hotbar. "
+                        + "Existing stacks still merge normally. Works with a single hotbar too. Requires server restart."
+        );
+        config.get("dualhotbar", "Pickups Prefer Inventory", true).setRequiresMcRestart(true);
 
         dualHotbarEnablePickBlockImplementation = config.getBoolean(
                 "Enable Pick Block Implementation",
@@ -15991,6 +16290,16 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 "With contact climbing enabled, movement input into a hanging ladder climbs it from either side. Moving parallel to the ladder does not climb."
         );
 
+        moddedLadderClimbing = config.getBoolean(
+                "moddedLadderClimbing",
+                "ladders",
+                true,
+                "Apply ladderJumpClimb, enableFasterLadders and enableForwardLadderClimb to whole-block ladders: modded "
+                        + "ladders that do not extend vanilla's ladder, ladders with their own isLadder rules, and vanilla "
+                        + "ladders when contact climbing is off. They keep their own collision and vanilla's ladder clamp "
+                        + "and sneak hold. Client only; checks the block at the player's feet once per tick."
+        ) && enableHangingLadders;
+
         floatingLaddersRequireSneak = config.getBoolean(
                 "floatingLaddersRequireSneak",
                 "ladders",
@@ -16021,9 +16330,9 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
         vinesOnAnySurface = config.getBoolean("vinesOnAnySurface", "vines", true,
                 "Allow vines on non-air side faces, excluding vines. Natural vine spreading still requires full blocks.");
         vineContactClimbing = config.getBoolean("vineContactClimbing", "vines", true,
-                "Use contact-based climbing without vanilla's whole-block movement clamp. Uses thin collision on each vine face to detect contact on all sides. Ceiling-only vines keep vanilla climbing.");
-        thinVineCollision = config.getBoolean("thinVineCollision", "vines", true,
-                "Give each vine face an inset solid slab even when contact climbing is disabled.");
+                "Use contact-based climbing without vanilla's whole-block movement clamp. Contact is detected on each vine face whether or not vines are solid. Ceiling-only vines keep vanilla climbing.");
+        thinVineCollision = config.getBoolean("thinVineCollision", "vines", false,
+                "Give each vine face a thin solid slab, so vines block movement like ladders. False lets you walk through vines.");
         vineJumpClimb = config.getBoolean("vineJumpClimb", "vines", true,
                 "With contact climbing, hold the jump key to ascend.");
         vineSneakHold = config.getBoolean("vineSneakHold", "vines", true,
@@ -16032,7 +16341,7 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 "With contact climbing, cap descent at the vanilla ladder speed.");
         enableFasterVines = config.getBoolean("enableFasterVines", "vines", true,
                 "With contact climbing enabled, looking upward increases vine climb speed, scaled by pitch. Applies to jump and movement into the vine.");
-        enableForwardVineClimb = config.getBoolean("enableForwardVineClimb", "vines", true,
+        enableForwardVineClimb = config.getBoolean("enableForwardVineClimb", "vines", false,
                 "With contact climbing enabled, movement input into a vine face climbs it from either side. Moving parallel to the face does not climb.");
         hangingVinesRequireSneak = config.getBoolean("hangingVinesRequireSneak", "vines", false,
                 "If true, you must be sneaking while right-clicking the vine to extend it downward.");
@@ -16089,7 +16398,9 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
         riftRoseNaturalSpawnRarity = riftRoseNaturalSpawnRarityProperty.getInt(66);
 
         enableUnloader = config.getBoolean("EnableUnloader", "unloader", true,
-                "Enable the Unloader port.");
+                "Unload idle dimensions one per server tick, rechecking players and forced chunks before dispatch.");
+        boostFileIOOnFlush = config.getBoolean("BoostFileIOOnFlush", "unloader", true,
+                "Wake the chunk writer on new work and waiting saves on drain. Boost writer priority during pending flushes. Requires restart.");
 
         unloaderBlacklistedDimensions = config.get("unloader", "UnloaderBlacklistedDimensions",
                 new int[]{-1, 0, 1},
@@ -16147,6 +16458,15 @@ public static String[] riftExplorerSlingshotCaptureMobBlacklist;
                 true,
                 "If true, newly added Glow Carpet randomly chooses and stores one of four texture rotations."
         );
+
+        Property glowCarpetMetadataVariantsProperty = config.get(
+                "vortex",
+                "GlowCarpetMetadataVariants",
+                true,
+                "If true and EndlessIDs extended block metadata is active (its extendBlockItem option), all nine Glow Carpet textures and their rotations are stored as metadata on the single glow_carpet block instead of nine separate blocks, so block placing/replacing tools such as Thaumcraft's Equal Trade focus treat them as one block. Without EndlessIDs extended metadata the separate-block layout is used. Switching this on an existing world leaves placed glow_carpet1-glow_carpet8 blocks unregistered; nothing converts them. Requires restart."
+        );
+        glowCarpetMetadataVariantsProperty.setRequiresMcRestart(true);
+        glowCarpetMetadataVariants = glowCarpetMetadataVariantsProperty.getBoolean();
 
         sparklestoneLightLevel = config.getInt(
                 "LightLevel",
@@ -17163,6 +17483,457 @@ mobDespawnProtectMaxChunks = config.getInt(                "MobDespawnProtectMax
         );
         isModLoadedCachingTransformer.setRequiresMcRestart(true);
         enableIsModLoadedCachingTransformer = isModLoadedCachingTransformer.getBoolean(false);
+        throttleSessionLockChecks = config.getBoolean(
+                "ThrottleSessionLockChecks",
+                SERVERSIDE_OPTIMIZATIONS_CATEGORY,
+                true,
+                "Reuse successful session.lock checks only for Anvil chunk writes. Level saves still check the file directly. "
+                        + "A second process taking ownership can go unnoticed during the reuse window. Requires restart."
+        );
+        sessionLockReuseMillis = config.getInt("SessionLockReuseMillis", SERVERSIDE_OPTIMIZATIONS_CATEGORY,
+                1000, 1, 1000, "Maximum age of a successful check for chunk writes, in milliseconds. Requires restart.");
+        parallelNoiseWorkers = config.getInt("ParallelNoiseWorkers", SERVERSIDE_OPTIMIZATIONS_CATEGORY,
+                -1, -1, 4, "Extra octave noise threads. -1 selects 0/1/2/3 for 1/2-3/4-7/8+ JVM processors. 0 disables. "
+                        + "The caller computes part of the work. Other world generation stays on its original thread. Requires restart.");
+        if (parallelNoiseWorkers == -1) {
+            int processors = Runtime.getRuntime().availableProcessors();
+            parallelNoiseWorkers = processors >= 8 ? 3 : processors >= 4 ? 2 : processors >= 2 ? 1 : 0;
+        }
+        particleEmptySections = config.getBoolean("ParticleEmptySections", SERVERSIDE_OPTIMIZATIONS_CATEGORY, true,
+                "Client only. Skip block collision scans through empty sections for particles. Entity collisions remain active. Requires restart.");
+        compactParticleLayers = config.getBoolean("CompactParticleLayers", SERVERSIDE_OPTIMIZATIONS_CATEGORY, true,
+                "Client only. Reduce array copying when vanilla and DragonAPI particle layers expire or evict old entries. "
+                        + "Preserves update order and particle limits. Requires restart.");
+        particleLightCacheEntries = config.getInt("ParticleLightCacheEntries", SERVERSIDE_OPTIMIZATIONS_CATEGORY,
+                1024, 256, 4096, "Client only. Shared particle light slots per world, rounded up to a power of two. "
+                        + "Each 1024 slots uses 24 KiB of sample data. Requires restart.");
+        shareThaumcraftParticleLight = config.getBoolean("ShareThaumcraftParticleLight", SERVERSIDE_OPTIMIZATIONS_CATEGORY, true,
+                "Client only. Extend ShareParticleLight to Thaumcraft's own particle renderer. Requires restart.");
+        shareParticleLight = config.getBoolean("ShareParticleLight", SERVERSIDE_OPTIMIZATIONS_CATEGORY, true,
+                "Client only. Reuse sky and block samples within a particle render pass. Dynamic and colored light processing stays active. Bypassed for Phosphor and Lumi worlds. Requires restart.");
+        compactDragonParticles = config.getBoolean("CompactDragonParticles", SERVERSIDE_OPTIMIZATIONS_CATEGORY, true,
+                "Client only. Compact expired DragonAPI particles in one stable pass per group. Requires restart.");
+        cachedVillageDoorScan = config.getBoolean("CachedVillageDoorScan", SERVERSIDE_OPTIMIZATIONS_CATEGORY, true,
+                "Villages search 8192 blocks around a villager for doors every tick that a villager position is queued. "
+                        + "Remember each chunk section's wooden doors until a block in that chunk changes, and walk only those. "
+                        + "Same doors, same order. Doors in unloaded chunks are not found (Hodgepodge's rule; vanilla would load "
+                        + "the chunk). Requires restart.");
+        villageDoorScanInterval = config.getInt("VillageDoorScanInterval", SERVERSIDE_OPTIMIZATIONS_CATEGORY, 5, 1, 100,
+                "Ticks between village door searches around queued villager positions (vanilla 1: every tick). Doors not "
+                        + "found by a search for 1200 ticks leave their village, so keep this well below that in busy "
+                        + "villages. 1 removes the mixin. Requires restart.");
+        villageDoorCheckInterval = config.getInt("VillageDoorCheckInterval", SERVERSIDE_OPTIMIZATIONS_CATEGORY, 5, 1, 50,
+                "Ticks between each village's check of its own doors (vanilla 1: every tick), staggered per village. A broken "
+                        + "door leaves the village up to this many ticks later. 1 removes the mixin. Requires restart.");
+        allocationFreeVillageDoorChecks = config.getBoolean("AllocationFreeVillageDoorChecks", SERVERSIDE_OPTIMIZATIONS_CATEGORY, true,
+                "Each village checks all its doors every tick. Answer that check directly instead of through Hodgepodge's "
+                        + "boxing wrapper. A door in an unloaded chunk still counts as gone, as with Hodgepodge. Requires restart.");
+        indexLargeEntities = config.getBoolean("IndexLargeEntities", SERVERSIDE_OPTIMIZATIONS_CATEGORY, true,
+                "MovingWorld permanently raises the entity search radius to its largest ship's size, so every entity "
+                        + "area search in every world scans many more chunks. Keep the radius and track ships in a per-world "
+                        + "list instead; searches still find the same entities. No effect without MovingWorld. Requires restart.");
+        skipIdlePortalChecks = config.getBoolean("SkipIdlePortalChecks", SERVERSIDE_OPTIMIZATIONS_CATEGORY, true,
+                "Skip the server portal section for entities with no portal contact, progress or cooldown. Requires restart.");
+        fastParticleEffectRandom = config.getBoolean("FastParticleEffectRandom", SERVERSIDE_OPTIMIZATIONS_CATEGORY, true,
+                "Client only. Use particle-local randomness in smoke, flame, bubble, rain and explosion constructors. "
+                        + "Individual particle trajectories can change. Requires restart.");
+        allocationFreeRayTests = config.getBoolean(
+                "AllocationFreeRayTests",
+                SERVERSIDE_OPTIMIZATIONS_CATEGORY,
+                true,
+                "Compute AxisAlignedBB.calculateIntercept and Block.collisionRayTrace with local math instead of up to eight "
+                        + "temporary vectors per test (mob sight, projectiles, block picking). Results are bit-identical to vanilla. "
+                        + "Requires restart."
+        );
+        cacheExplosionBlocks = config.getBoolean(
+                "CacheExplosionBlocks",
+                SERVERSIDE_OPTIMIZATIONS_CATEGORY,
+                true,
+                "Remember each block's lookup, explosion resistance and position object while an explosion traces its rays, "
+                        + "instead of repeating them every 0.3-block ray step. The cache is released as soon as the explosion's "
+                        + "block scan ends. Requires restart."
+        );
+        fastParticleMotionRandom = config.getBoolean(
+                "FastParticleMotionRandom",
+                SERVERSIDE_OPTIMIZATIONS_CATEGORY,
+                true,
+                "Client only. Draw the random initial motion of velocity-spawned particles from the particle's own Random "
+                        + "instead of the globally synchronized Math.random(). Same distribution. Requires restart."
+        );
+        optimizeEventBusDispatch = config.getBoolean(
+                "OptimizeEventBusDispatch",
+                SERVERSIDE_OPTIMIZATIONS_CATEGORY,
+                true,
+                "Cache SubscribeEvent.receiveCanceled(), replace recursive ListenerList rebuild walks with a generation check, "
+                        + "flatten direct ASMEventHandler dispatch in EventBus.post, and skip empty Mycelium LuaBridge event lookups. "
+                        + "Preserves priorities, cancellation, exception handlers, and Mycelium hooks. Requires restart."
+        );
+        optimizeCompiledEventBusDispatch = config.getBoolean(
+                "OptimizeCompiledEventBusDispatch",
+                SERVERSIDE_OPTIMIZATIONS_CATEGORY,
+                true,
+                "When OptimizeEventBusDispatch is enabled, lazily compiles hot Forge EventBus listener chains into "
+                        + "straight-line monomorphic bytecode dispatchers so the JIT can inline handlers directly "
+                        + "without megamorphic interface dispatch. Preserves priorities, cancellation, and exception handling."
+        );
+        optimizeAutomagyJarXPRenderer = config.getBoolean(
+                "OptimizeAutomagyJarXPRenderer",
+                SERVERSIDE_OPTIMIZATIONS_CATEGORY,
+                true,
+                "Client only. Reuse a single RenderBlocks instance in Automagy's BlockJarXPRenderer.renderLiquid "
+                        + "instead of allocating a new RenderBlocks on every XP jar TESR render every frame. Requires restart."
+        );
+        optimizeTechgunsDeathTypeLookup = config.getBoolean(
+                "OptimizeTechgunsDeathTypeLookup",
+                SERVERSIDE_OPTIMIZATIONS_CATEGORY,
+                true,
+                "Client only. Short-circuit Techguns ClientProxy.hasDeathType when entityDeathTypes is empty "
+                        + "to avoid per-entity String/byte[] key allocation on every RenderLivingEvent.Pre. Requires restart."
+        );
+        optimizeRainSnowRendering = config.getBoolean(
+                "OptimizeRainSnowRendering",
+                SERVERSIDE_OPTIMIZATIONS_CATEGORY,
+                true,
+                "Client only. Cache per-column biome, temperature, precipitation height, lightmap, and LCG offsets "
+                        + "for EntityRenderer.renderRainSnow within each camera block cell and client tick, and batch "
+                        + "rain and snow columns cleanly. Preserves Angelica shader weather, custom weather renderers, "
+                        + "and NotFine downfall distance. Requires restart."
+        );
+        optimizeProjectRedLampLightCache = config.getBoolean(
+                "OptimizeProjectRedLampLightCache",
+                SERVERSIDE_OPTIMIZATIONS_CATEGORY,
+                true,
+                "Client only. Add a lock-free empty flag and single-world WeakReference identity cache to ProjectRed "
+                        + "Illumination's LampLightCache.find(World) to avoid per-frame synchronized WeakHashMap lookups "
+                        + "during RenderHalo$.onRenderWorldLast. Requires restart."
+        );
+        optimizeAlfheimToolbeltAndPriorityTargetRender = config.getBoolean(
+                "OptimizeAlfheimToolbeltAndPriorityTargetRender",
+                SERVERSIDE_OPTIMIZATIONS_CATEGORY,
+                true,
+                "Client only. Cache negative (unequipped/inactive) checks per player tick in Alfheim's "
+                        + "ToolbeltEventHandler.onRenderWorldLast and PotionPriorityTarget.renderTargetMarker while "
+                        + "keeping full-FPS rendering whenever active. Requires restart."
+        );
+        optimizeJungleFogBiomeLookup = config.getBoolean(
+                "OptimizeJungleFogBiomeLookup",
+                SERVERSIDE_OPTIMIZATIONS_CATEGORY,
+                true,
+                "Client only. Cache World.getBiomeGenForCoords(x, z) per (world, x, z) inside Welcome to the Jungle's "
+                        + "JungleFogEvent handlers to avoid redundant per-frame biome lookups. Requires restart."
+        );
+        optimizeYourRecordsWorldTick = config.getBoolean(
+                "OptimizeYourRecordsWorldTick",
+                SERVERSIDE_OPTIMIZATIONS_CATEGORY,
+                true,
+                "Replace Your Records Mod's 40 Hz full world.loadedEntityList scan in EventUpdate.onWorldUpdate "
+                        + "with an event-driven EntityJoinWorldEvent check for dropped custom records. Requires restart."
+        );
+        optimizeStatTweakerHealLookup = config.getBoolean(
+                "OptimizeStatTweakerHealLookup",
+                SERVERSIDE_OPTIMIZATIONS_CATEGORY,
+                true,
+                "Short-circuit StatTweaker's StatHandler.heal(LivingUpdateEvent) when newHealing is empty, "
+                        + "avoiding per-entity EntityList.getEntityString and HashMap lookups every tick. Requires restart."
+        );
+        optimizeEntityPotionLookup = config.getBoolean(
+                "OptimizeEntityPotionLookup",
+                SERVERSIDE_OPTIMIZATIONS_CATEGORY,
+                true,
+                "Short-circuit EntityLivingBase.isPotionActive and getActivePotionEffect when activePotionsMap is empty, "
+                        + "avoiding Integer boxing (heap allocations for modded potion IDs >= 128) and HashMap lookups every entity tick and render frame. Requires restart."
+        );
+        optimizeEtFuturumSpectatorRender = config.getBoolean(
+                "OptimizeEtFuturumSpectatorRender",
+                SERVERSIDE_OPTIMIZATIONS_CATEGORY,
+                true,
+                "Short-circuit Et Futurum Requiem's SpectatorModeClient.onRenderEntity when no players are spectating entities, "
+                        + "avoiding a WeakHashMap lookup on every rendered living entity every frame. Requires restart."
+        );
+        optimizeSatisforestryShaderHud = config.getBoolean(
+                "OptimizeSatisforestryShaderHud",
+                SERVERSIDE_OPTIMIZATIONS_CATEGORY,
+                true,
+                "Check Potion.poison before Satisforestry's ShaderActivation.renderHUD performs a chunk/biome isPinkForest lookup on every RenderGameOverlayEvent.Pre element. Requires restart."
+        );
+        optimizePsychedelicraftSoberOverlay = config.getBoolean(
+                "OptimizePsychedelicraftSoberOverlay",
+                SERVERSIDE_OPTIMIZATIONS_CATEGORY,
+                true,
+                "Skip Psychedelicraft's DrugRenderer.renderOverlaysAfterShaders GL state toggles, drug map iteration, and per-drug overlay checks when no drugs are active and no hurt overlay is shown. Requires restart."
+        );
+        optimizeASJRenderPostShaders = config.getBoolean(
+                "OptimizeASJRenderPostShaders",
+                SERVERSIDE_OPTIMIZATIONS_CATEGORY,
+                true,
+                "Skip ASJCore's RenderPostShaders.dispatchObjects() per-frame sort, texture bind, and shader release when no ShadedObject has queued translations. Requires restart."
+        );
+        optimizeDragonAPIRainTicker = config.getBoolean(
+                "OptimizeDragonAPIRainTicker",
+                SERVERSIDE_OPTIMIZATIONS_CATEGORY,
+                true,
+                "Check Block.getTickRandomly() before expensive biome and skylight lookups in DragonAPI's RainTicker.tick(). Requires restart."
+        );
+        optimizeAlfheimRenderHandlers = config.getBoolean(
+                "OptimizeAlfheimRenderHandlers",
+                SERVERSIDE_OPTIMIZATIONS_CATEGORY,
+                true,
+                "Fast-path Alfheim's ItemOrgans HUD/hand/vision checks with ElementType filtering and a per-tick nerves cache, and skip empty RenderEntityMuspelheimSunSlash and RenderEntityThrym world-last passes. Requires restart."
+        );
+        optimizeAngelicaResourceManagerFastRead = config.getBoolean(
+                "OptimizeAngelicaResourceManagerFastRead",
+                SERVERSIDE_OPTIMIZATIONS_CATEGORY,
+                true,
+                "Client only. Mirror Angelica ResourceManager's existing fastRead() shortcut in getOrCreateLocked so "
+                        + "already-created VAOs and resources avoid ReadLock traffic on the render thread. Requires restart."
+        );
+        optimizeAngelicaDragonApiBatching = config.getBoolean(
+                "OptimizeAngelicaDragonApiBatching",
+                SERVERSIDE_OPTIMIZATIONS_CATEGORY,
+                true,
+                "Client only. Restore Angelica entity and TESR model-part batching when DragonAPI's ENTITYRENDER and "
+                        + "TILEENTITYRENDER ASM patches redirect vanilla RenderManager and TileEntityRendererDispatcher calls. "
+                        + "Preserves RiftFlux Mist object fog on batched draws. Requires restart."
+        );
+        fixAngelicaParticleClosedReplay = config.getBoolean(
+                "FixAngelicaParticleClosedReplay",
+                SERVERSIDE_OPTIMIZATIONS_CATEGORY,
+                true,
+                "Client only. Restore Angelica ParticleCaptureTessellator's captured GL state when an undecodable "
+                        + "single-quad custom-textured particle (such as Darwin Water Ambience water trails and ripples) "
+                        + "closed its draw and rebound vanilla particles.png before returning. Requires restart."
+        );
+        optimizeMekanismRenderTickRaytrace = config.getBoolean(
+                "OptimizeMekanismRenderTickRaytrace",
+                SERVERSIDE_OPTIMIZATIONS_CATEGORY,
+                true,
+                "Client only. Skip Mekanism RenderTickHandler's unconditional 40-block per-frame world raytrace "
+                        + "when MekanismAPI.debug is disabled or the debug HUD is hidden. Requires restart."
+        );
+        optimizeVillageNamesEntityMonitor = config.getBoolean(
+                "OptimizeVillageNamesEntityMonitor",
+                SERVERSIDE_OPTIMIZATIONS_CATEGORY,
+                true,
+                "Reject unaffected entity classes via ClassValue in VillageNames' EntityMonitorHandler before "
+                        + "it allocates strings via Class.toString().substring(6) on every living entity tick. Requires restart."
+        );
+        optimizeChromaHelpHudTickThrottle = config.getBoolean(
+                "OptimizeChromaHelpHudTickThrottle",
+                SERVERSIDE_OPTIMIZATIONS_CATEGORY,
+                true,
+                "Client only. Throttle ChromatiCraft's ChromaHelpHUD.getData raytrace to run at most once per "
+                        + "player tick instead of every render frame during ticksExisted % 8 == 0. Requires restart."
+        );
+        cacheNeiHotSettings = config.getBoolean(
+                "CacheNeiHotSettings",
+                SERVERSIDE_OPTIMIZATIONS_CATEGORY,
+                true,
+                "Client only. Cache NEI's per-frame ConfigTag lookups and boolean parses for inventory.widgetsenabled, "
+                        + "inventory.hidden, and world.highlight_tips while no GUI is open. Requires restart."
+        );
+        optimizeXaeroWorldMapRenderTick = config.getBoolean(
+                "OptimizeXaeroWorldMapRenderTick",
+                SERVERSIDE_OPTIMIZATIONS_CATEGORY,
+                true,
+                "Client only. Prepend Xaero WorldMap's per-frame render-time task via O(1) ArrayDeque.addFirst "
+                        + "instead of copying and clearing the scheduled-task queue every frame, and skip idle "
+                        + "MapProcessor.onRenderProcess GL error/pixel-store/color/queue work when all queues are empty. Requires restart."
+        );
+        optimizeHatsBrightnessConfigCache = config.getBoolean(
+                "OptimizeHatsBrightnessConfigCache",
+                SERVERSIDE_OPTIMIZATIONS_CATEGORY,
+                true,
+                "Client only. Cache Hats' renderHats session config value per world tick in EntityHat.getBrightnessForRender "
+                        + "instead of looking it up in iChunUtil's config map for every rendered hat every frame. Requires restart."
+        );
+        optimizeTexturePackApiLookup = config.getBoolean(
+                "OptimizeTexturePackApiLookup",
+                SERVERSIDE_OPTIMIZATIONS_CATEGORY,
+                true,
+                "Client only. Use O(1) domain map lookups and allocation-free default-pack checks in MCPatcher's "
+                        + "TexturePackAPI instead of scanning every mod resource domain each frame. Requires restart."
+        );
+        optimizeFairyLightsConnectionRenderer = config.getBoolean(
+                "OptimizeFairyLightsConnectionRenderer",
+                SERVERSIDE_OPTIMIZATIONS_CATEGORY,
+                true,
+                "Client only. Track loaded client Fairy Lights fasteners so ConnectionRenderer skips Frustrum allocation, "
+                        + "GL state toggles, and full loadedTileEntityList scans when none are loaded. Requires restart."
+        );
+        skipInactiveNeiWorldOverlay = config.getBoolean(
+                "SkipInactiveNeiWorldOverlay",
+                SERVERSIDE_OPTIMIZATIONS_CATEGORY,
+                true,
+                "Client only. Skip NEI's per-frame config lookup and WorldOverlayRenderer GL state push/pop when both "
+                        + "chunk-boundary and mob-spawn overlays are disabled. Requires restart."
+        );
+        optimizeSkinPortTextureLookup = config.getBoolean(
+                "OptimizeSkinPortTextureLookup",
+                SERVERSIDE_OPTIMIZATIONS_CATEGORY,
+                true,
+                "Client only. Cache SkinPort CustomSkinTexture lookups by weak ByteBuffer identity instead of hashing "
+                        + "and comparing 16 KB of RGBA pixel bytes twice per skin/cape lookup. Requires restart."
+        );
+        optimizeAlfheimLeashingCheck = config.getBoolean(
+                "OptimizeAlfheimLeashingCheck",
+                SERVERSIDE_OPTIMIZATIONS_CATEGORY,
+                true,
+                "Peek Forge customEntityData directly in Alfheim's LeashingHandler instead of allocating empty NBT "
+                        + "compounds via getEntityData() and scanning player lists on every rendered/ticked mob. Requires restart."
+        );
+        skipEmptyAlfheimParticleRender = config.getBoolean(
+                "SkipEmptyAlfheimParticleRender",
+                SERVERSIDE_OPTIMIZATIONS_CATEGORY,
+                true,
+                "Client only. Skip Alfheim's per-frame lightmap toggles, GL state changes, texture binds, and empty "
+                        + "Tessellator draw when all three Alfheim custom particle queues are empty. Requires restart."
+        );
+        skipEmptyBotaniaBoundTileRender = config.getBoolean(
+                "SkipEmptyBotaniaBoundTileRender",
+                SERVERSIDE_OPTIMIZATIONS_CATEGORY,
+                true,
+                "Client only. Skip Botania BoundTileRenderer's per-frame glPushAttrib/GL state changes and HSB color "
+                        + "calculation when the player carries no bound/wireframe/in-world renderable items. Requires restart."
+        );
+        skipEmptyCyberSusParticleRender = config.getBoolean(
+                "SkipEmptyCyberSusParticleRender",
+                SERVERSIDE_OPTIMIZATIONS_CATEGORY,
+                true,
+                "Client only. Skip CyberSus ParticleRenderDispatcher's per-frame GL state toggles and three texture "
+                        + "binds when all six static particle queues are empty. Requires restart."
+        );
+        skipEmptyBotaniaParticleRender = config.getBoolean(
+                "SkipEmptyBotaniaParticleRender",
+                SERVERSIDE_OPTIMIZATIONS_CATEGORY,
+                true,
+                "Client only. Skip Botania ParticleRenderDispatcher and LightningHandler's per-frame GL state toggles, "
+                        + "four texture binds, and empty Tessellator draws when all sparkle, wisp, and lightning queues "
+                        + "are empty. Requires restart."
+        );
+        skipEmptyThaumcraftParticleRender = config.getBoolean(
+                "SkipEmptyThaumcraftParticleRender",
+                SERVERSIDE_OPTIMIZATIONS_CATEGORY,
+                true,
+                "Client only. Skip Thaumcraft ParticleEngine's per-frame texture bind and GL state toggles when all "
+                        + "four particle layers for the current dimension are empty. Requires restart."
+        );
+        fixThaumcraftParticleBlendLeak = config.getBoolean(
+                "FixThaumcraftParticleBlendLeak",
+                SERVERSIDE_OPTIMIZATIONS_CATEGORY,
+                true,
+                "Client only. Restore glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA) at the end of Thaumcraft "
+                        + "ParticleEngine.onRenderWorldLast so additive particle layers cannot leak additive blending "
+                        + "into subsequent blended draws such as SkinPort's first-person hand. Requires restart."
+        );
+        optimizeLidarParticleDispatcher = config.getBoolean(
+                "OptimizeLidarParticleDispatcher",
+                SERVERSIDE_OPTIMIZATIONS_CATEGORY,
+                true,
+                "Client only. Skip LIDAR ParticleRenderDispatcher's per-frame GL state toggles and texture bind when "
+                        + "both particle queues are empty, and restore glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA) "
+                        + "on exit so its additive blend mode does not leak into subsequent blended draws. Requires restart."
+        );
+        optimizeDragonAPIProfileEvent = config.getBoolean(
+                "OptimizeDragonAPIProfileEvent",
+                SERVERSIDE_OPTIMIZATIONS_CATEGORY,
+                true,
+                "Short-circuit DragonAPI ProfileEvent.fire(String) (hooked into every Profiler.startSection call) "
+                        + "with an O(1) tag check before DragonAPI's MultiMap lookup. Requires restart."
+        );
+        optimizeDragonAPICanSeeSkyEvent = config.getBoolean(
+                "OptimizeDragonAPICanSeeSkyEvent",
+                SERVERSIDE_OPTIMIZATIONS_CATEGORY,
+                true,
+                "Short-circuit DragonAPI CanSeeSkyEvent.fire (hooked into Chunk.canBlockSeeTheSky) when no "
+                        + "other listeners exist and ChromatiCraft's BlockFakeSky cache is empty, avoiding per-call "
+                        + "event and WorldLocation allocations. Requires restart."
+        );
+        optimizeClayiumIdleRayTrace = config.getBoolean(
+                "OptimizeClayiumIdleRayTrace",
+                SERVERSIDE_OPTIMIZATIONS_CATEGORY,
+                true,
+                "Client only. Skip Clayium's per-tick 9,999-block rayTrace and ClaySteelPickaxePacket when not "
+                        + "holding an IAdvancedTool, reuse objectMouseOver when targeting a block, and deduplicate "
+                        + "unchanged sideHit packets. Requires restart."
+        );
+        optimizeASJCoreCollisionListCopy = config.getBoolean(
+                "OptimizeASJCoreCollisionListCopy",
+                SERVERSIDE_OPTIMIZATIONS_CATEGORY,
+                true,
+                "Replace ASJCore's double-copy getCollidingBoundingBoxes hook (new ArrayList + Kotlin filterNotNull) "
+                        + "with a single pre-sized ArrayList copy skipping nulls. Requires restart."
+        );
+        optimizeDataWatcherFastLookup = config.getBoolean(
+                "OptimizeDataWatcherFastLookup",
+                SERVERSIDE_OPTIMIZATIONS_CATEGORY,
+                true,
+                "Cache DataWatcher WatchableObject slots in a direct index array so getWatchedObject avoids "
+                        + "ReentrantReadWriteLock.readLock(), Integer boxing, and HashMap probing on every entity read. "
+                        + "Requires restart."
+        );
+        optimizeActiveRenderInfoViewpointCache = config.getBoolean(
+                "OptimizeActiveRenderInfoViewpointCache",
+                SERVERSIDE_OPTIMIZATIONS_CATEGORY,
+                true,
+                "Client only. Cache ActiveRenderInfo.getBlockAtEntityViewpoint within each renderWorld pass across "
+                        + "repeated fog/sky/mist queries, eliminating redundant Vec3/ChunkPosition allocations and chunk lookups. "
+                        + "Requires restart."
+        );
+        optimizeIdleWorldRenderHooks = config.getBoolean(
+                "OptimizeIdleWorldRenderHooks",
+                SERVERSIDE_OPTIMIZATIONS_CATEGORY,
+                true,
+                "Client only. Skip per-frame empty GL state pushes, Profiler sections, ray traces, and allocations "
+                        + "in ProjectRed, Gadomancy, CyberSus, Immersive Engineering, FalsePatternLib, MrTJPCore, "
+                        + "MagicCookies, Witchery, ModularUI2, MegaPing, SkinPort, SignPicture, iChunUtil, "
+                        + "PneumaticCraft, ExtraUtilities, Hats, Netherlicious, Mekanism, Thaumcraft, "
+                        + "ArmorStatusHUD, RedstonePasteMod, Applied Energistics 2, Advent of Ascension, "
+                        + "The Erebus, and Matter Overdrive when idle. Requires restart."
+        );
+        optimizeStatusEffectHUDIdle = config.getBoolean(
+                "OptimizeStatusEffectHUDIdle",
+                SERVERSIDE_OPTIMIZATIONS_CATEGORY,
+                true,
+                "Client only. Skip StatusEffectHUD's per-frame ScaledResolution allocation and glColor4f calls "
+                        + "when no potion effects are active, and reuse ScaledResolution when effects are active. Requires restart."
+        );
+        optimizeRequiemVibrationTracking = config.getBoolean(
+                "OptimizeRequiemVibrationTracking",
+                SERVERSIDE_OPTIMIZATIONS_CATEGORY,
+                true,
+                "Replace Requiem VibrationHandler's WeakHashMap<Integer, Vec3> position tracker with a primitive "
+                        + "Int2ObjectOpenHashMap reusing mutable double[4] slots, eliminating per-entity per-tick boxing and Vec3 allocations. Requires restart."
+        );
+        optimizeDragonAPITileUpdateEvent = config.getBoolean(
+                "OptimizeDragonAPITileUpdateEvent",
+                SERVERSIDE_OPTIMIZATIONS_CATEGORY,
+                true,
+                "Short-circuit DragonAPI's TileUpdateEvent.fire(TileEntity) when no TileUpdateWatchers are "
+                        + "registered, avoiding a redundant world.blockExists chunk lookup on every ticking tile entity. Requires restart."
+        );
+        optimizeDragonAPIZeroListenerEvents = config.getBoolean(
+                "OptimizeDragonAPIZeroListenerEvents",
+                SERVERSIDE_OPTIMIZATIONS_CATEGORY,
+                true,
+                "Short-circuit DragonAPI's LightVisualBrightnessEvent (fire/fireMixed), BlockTickEvent, "
+                        + "BlockStopsPrecipitationEvent, GetYToSpawnMobEvent, and IceFreezeEvent when no Forge "
+                        + "EventBus listeners are registered for them, avoiding per-call event allocations while "
+                        + "automatically re-enabling if any listener registers. Requires restart."
+        );
+        optimizeEntityTickAndConstructHooks = config.getBoolean(
+                "OptimizeEntityTickAndConstructHooks",
+                SERVERSIDE_OPTIMIZATIONS_CATEGORY,
+                true,
+                "Optimize high-frequency entity construct/tick mod hooks: skip LLibrary Stream pipelines on "
+                        + "cached empty classes, skip Alfheim IStepupItem UUID.toString() and cache HeimdallRing checks, "
+                        + "use nullable custom entity data reads in Satisforestry PointSpawnSystem and OpenComputers "
+                        + "HoverBootsHandler, cache Thaumcraft ItemApi lookups and TragicMC Overlord UUID, reuse "
+                        + "ThreadLocalRandom in HungerOverhaul, skip empty Et Futurum Frost Walker map removes, and "
+                        + "eliminate DummyCore onPlayerTickEnd's nested Collection.toArray() allocations. Requires restart."
+        );
+        celestialBloomDimCacheId = Integer.MIN_VALUE;
+        fogHorizonDimCacheId = Integer.MIN_VALUE;
+        fogChanceDimCacheId = Integer.MIN_VALUE;
     }
 
     /** Registers every integrated Invasion setting in riftflux.cfg, even when the module is disabled. */
@@ -17452,9 +18223,17 @@ mobDespawnProtectMaxChunks = config.getInt(                "MobDespawnProtectMax
 
         config.get(category, "GenerateCatacombs", true, "Enable or disable catacombs generation.");
         config.get(category, "MaximumCatacombsGenerationHeight", 75, "Maximum ground height at which catacombs are allowed to generate.");
-        config.get(category, "CatacombsDimensionWhitelist", new String[]{"0|0.033"}, "Dimensions where catacombs may generate, with a percent chance per newly generated chunk. Format: dimensionId|percent. Example: 0|0.033 is dimension 0 at 0.033% (about 1 chance roll per 3,030 chunks). Empty disables catacombs generation.");
-        config.get(category, "CatacombsBiomeWhitelist", new String[0], "Biomes where catacombs may generate, with a percent chance per newly generated chunk. Format: biomeSelector|percent. Selectors may be biome IDs, exact names, name:<name>, or dictionary types such as type:FOREST. A matching biome chance overrides the dimension chance; first match wins. Empty allows every non-blacklisted biome using its dimension chance.");
-        config.get(category, "CatacombsBiomeBlacklist", new String[0], "Biomes where catacombs must never generate. Uses biome IDs, exact names, name:<name>, or dictionary types such as type:WATER. Blacklist always takes precedence over both whitelists.");
+        // Use renderer-free defaults here. GraveStoneConfig allocates render IDs before Angelica is ready.
+        config.get(category, gravestone.config.CatacombsDefaults.CATACOMBS_CHANCE_KEY, gravestone.config.CatacombsDefaults.CATACOMBS_CHANCE_DEFAULT,
+                gravestone.config.CatacombsDefaults.CATACOMBS_CHANCE_COMMENT, 0.0D, 100.0D);
+        config.get(category, gravestone.config.CatacombsDefaults.CATACOMBS_DIM_WHITELIST_KEY, gravestone.config.CatacombsDefaults.CATACOMBS_DIM_WHITELIST_DEFAULT,
+                gravestone.config.CatacombsDefaults.CATACOMBS_DIM_WHITELIST_COMMENT);
+        config.get(category, gravestone.config.CatacombsDefaults.CATACOMBS_DIM_BLACKLIST_KEY, gravestone.config.CatacombsDefaults.CATACOMBS_DIM_BLACKLIST_DEFAULT,
+                gravestone.config.CatacombsDefaults.CATACOMBS_DIM_BLACKLIST_COMMENT);
+        config.get(category, gravestone.config.CatacombsDefaults.CATACOMBS_BIOME_WHITELIST_KEY, gravestone.config.CatacombsDefaults.CATACOMBS_BIOME_WHITELIST_DEFAULT,
+                gravestone.config.CatacombsDefaults.CATACOMBS_BIOME_WHITELIST_COMMENT);
+        config.get(category, gravestone.config.CatacombsDefaults.CATACOMBS_BIOME_BLACKLIST_KEY, gravestone.config.CatacombsDefaults.CATACOMBS_BIOME_BLACKLIST_DEFAULT,
+                gravestone.config.CatacombsDefaults.CATACOMBS_BIOME_BLACKLIST_COMMENT);
         config.get(category, "GenerateCatacombsGraveyard", true, "Enable or disable catacombs graveyard generation.");
         config.get(category, "GenerateEyeboneInGraveyards", true, "Add exactly one Chester Eyebone to a random courtyard grave outside each generated catacombs. Requires the Chester module.");
         config.get(category, "GenerateEyeboneInCatacombsGrave", true, "Add exactly one Chester Eyebone to a random underground grave across all levels of each generated catacombs. Requires the Chester module.");
@@ -17563,6 +18342,17 @@ mobDespawnProtectMaxChunks = config.getInt(                "MobDespawnProtectMax
         config.get(category, "EnableEnderIOSoulbound", true, "Prevent items with Ender IO Soulbound enchantments from being stored in graves.");
         config.get(category, "EnableTwilightForestCharmsOfKeeping", true, "Prevent affected items from being stored in graves when Twilight Forest Charms of Keeping are used.");
         config.get(category, "EnableAntiqueAtlasDeathMarkers", true, "Add an Antique Atlas death marker when a player grave is created.");
+        // Keep these in step with GraveStoneConfig: a key missing here loses its comment whenever this pass saves.
+        config.get(category, "KeepBaubleItemWhitelist", new String[0], "Registry names of equipped Baubles items that may stay with the player after death. Use modid:item or modid:item:metadata. Empty allows every item in an allowed Baubles slot unless blacklisted.");
+        config.get(category, "KeepBaubleItemBlacklist", new String[0], "Registry names of equipped Baubles items that must not stay with the player after death. Use modid:item or modid:item:metadata. Blacklist takes precedence over the Baubles item whitelist and KeepItemsOnDeathWhitelist. Empty blocks no items.");
+        config.get(category, "KeepTravellersGearSlotWhitelist", new String[0], "Traveller's Gear slot types or numeric slot indexes whose items may stay with the player after death. Types: cloak, shoulder, vambrace, title. Numeric examples: 0 or slot:0. Empty means all slots unless blacklisted.");
+        config.get(category, "KeepTravellersGearSlotBlacklist", new String[0], "Traveller's Gear slot types or numeric slot indexes whose items must not be kept by KeepTravellersGearOnDeath. Types: cloak, shoulder, vambrace, title. Blacklist takes precedence over the Traveller's Gear slot whitelist.");
+        config.get(category, "EnableSwordGraveRecoveryRecipe", true, "Allow one Sword of a Fallen Warrior gravestone to be crafted back into its original sword. Preserves the sword's mod ID, metadata, durability, enchantments, and all NBT.");
+        config.get(category, "CandleLightLevel", 15, "Controls the light level emitted by Gravestone candles. Valid range: 0 (no light) to 15 (full vanilla candle light).", 0, 15);
+        config.get(category, "SuppressCandleFlamesDuringMist", true, "Hide Gravestone candle flame particles while a RiftFlux mist event is active. Smoke remains visible. When disabled, candle flames are rendered after the mist and cloud passes instead.");
+        config.get(category, "OptimizeGraveSpawning", true, "Schedule only spawn-capable graves in staggered 16-tick batches instead of ticking every grave. Preserves spawn chance and advances cooldowns by elapsed batch time; player proximity and spawning can react up to 16 ticks later. Disable to restore per-tick grave spawning.");
+        config.get(category, "GraveBlockRequiresSilkTouch", false, "When enabled, a gravestone block only drops its grave block item when broken with Silk Touch. Without Silk Touch, the grave contents and sword are still dropped normally, but no grave block item is created.");
+        config.get(category, "StoreBackpacksItems", true, "Store Backpacks mod items in graves.");
     }
 
     private static void persistConfigIntValue(String category, String key, int value, String comment) {
@@ -17780,7 +18570,7 @@ mobDespawnProtectMaxChunks = config.getInt(                "MobDespawnProtectMax
         final String nimatinEntityClass = "EntityNimatin";
         final String sootSpriteEntityClass = "EntitySootSprite";
         LinkedHashSet<String> unique = new LinkedHashSet<String>();
-        HashSet<String> lowered = new HashSet<String>();
+        ObjectOpenHashSet<String> lowered = new ObjectOpenHashSet<String>();
         for (String raw : values) {
             if (raw == null) {
                 continue;
@@ -17821,7 +18611,7 @@ mobDespawnProtectMaxChunks = config.getInt(                "MobDespawnProtectMax
         final String appaEntityClass = "EntityBison";
         final String sootSpriteEntityClass = "EntitySootSprite";
         LinkedHashSet<String> unique = new LinkedHashSet<String>();
-        HashSet<String> lowered = new HashSet<String>();
+        ObjectOpenHashSet<String> lowered = new ObjectOpenHashSet<String>();
         for (String raw : values) {
             if (raw == null) {
                 continue;
@@ -17877,7 +18667,7 @@ mobDespawnProtectMaxChunks = config.getInt(                "MobDespawnProtectMax
             return new String[0];
         }
         String[] sanitized = new String[textureCount];
-        Set<String> used = new HashSet<String>();
+        Set<String> used = new ObjectOpenHashSet<String>();
         for (int i = 0; i < textureCount; i++) {
             String name = values != null && i < values.length && values[i] != null
                     ? values[i].trim()
@@ -18943,17 +19733,26 @@ mobDespawnProtectMaxChunks = config.getInt(                "MobDespawnProtectMax
         return postProcessWorldBloomPreblurResolutionScale;
     }
 
+    private static int postProcessSettingsDimCacheId = Integer.MIN_VALUE;
+    private static PostProcessDimensionSettings postProcessSettingsDimCacheValue;
+
     public static PostProcessDimensionSettings getPostProcessSettings(int dimensionId) {
+        PostProcessDimensionSettings cached = postProcessSettingsDimCacheValue;
+        if (cached != null && dimensionId == postProcessSettingsDimCacheId) {
+            return cached;
+        }
         PostProcessDimensionSettings settings = postProcessDimensionOverrides == null
                 ? null
                 : postProcessDimensionOverrides.get(dimensionId);
-        if (settings != null) {
-            return settings;
+        if (settings == null) {
+            if (postProcessGlobalSettings == null) {
+                postProcessGlobalSettings = PostProcessDimensionSettings.fromGlobal();
+            }
+            settings = postProcessGlobalSettings;
         }
-        if (postProcessGlobalSettings == null) {
-            postProcessGlobalSettings = PostProcessDimensionSettings.fromGlobal();
-        }
-        return postProcessGlobalSettings;
+        postProcessSettingsDimCacheValue = settings;
+        postProcessSettingsDimCacheId = dimensionId;
+        return settings;
     }
 
     public static boolean isPostProcessingEnabledForDimension(int dimensionId) {
@@ -18963,52 +19762,59 @@ mobDespawnProtectMaxChunks = config.getInt(                "MobDespawnProtectMax
     }
 
     public static boolean isPostProcessingActiveForDimension(int dimensionId) {
-        if (!isPostProcessingEnabledForDimension(dimensionId)) {
-            return false;
-        }
+        if (!enablePostProcessing || !isPostProcessingDimensionAllowed(dimensionId)) return false;
         PostProcessDimensionSettings settings = getPostProcessSettings(dimensionId);
-        return Math.abs(settings.gamma - 0.5F) > 0.001F
-                || Math.abs(settings.brightness) > 0.001F
-                || Math.abs(settings.contrast) > 0.001F
-                || Math.abs(settings.exposure) > 0.001F
-                || Math.abs(settings.saturationPercent) > 0.001F
-                || Math.abs(settings.vibrancyPercent) > 0.001F
-                || Math.abs(settings.luminosityPercent) > 0.001F
-                || Math.abs(settings.redMultiplier - 1.0F) > 0.001F
-                || Math.abs(settings.greenMultiplier - 1.0F) > 0.001F
-                || Math.abs(settings.blueMultiplier - 1.0F) > 0.001F
-                || settings.bloomStrengthPercent > 0.0F;
+        return settings.enabled && (settings.colorGradeActive || settings.bloomStrengthPercent > 0.0F);
     }
 
     public static float getPostProcessExposureForDimension(int dimensionId) {
         return getPostProcessSettings(dimensionId).exposure;
     }
 
+    private static int celestialBloomDimCacheId = Integer.MIN_VALUE;
+    private static boolean celestialBloomDimCacheAllowed;
+    private static int fogHorizonDimCacheId = Integer.MIN_VALUE;
+    private static boolean fogHorizonDimCacheAllowed;
+    private static int fogChanceDimCacheId = Integer.MIN_VALUE;
+    private static boolean fogChanceDimCacheAllowed;
+
     public static boolean isPostProcessCelestialBloomDimensionAllowed(int dimensionId) {
-        if (containsInt(postProcessCelestialBloomDimensionBlacklist, dimensionId)) {
-            return false;
+        if (dimensionId == celestialBloomDimCacheId) {
+            return celestialBloomDimCacheAllowed;
         }
-        return postProcessCelestialBloomDimensionWhitelist == null
+        boolean allowed = !containsInt(postProcessCelestialBloomDimensionBlacklist, dimensionId)
+                && (postProcessCelestialBloomDimensionWhitelist == null
                 || postProcessCelestialBloomDimensionWhitelist.length == 0
-                || containsInt(postProcessCelestialBloomDimensionWhitelist, dimensionId);
+                || containsInt(postProcessCelestialBloomDimensionWhitelist, dimensionId));
+        celestialBloomDimCacheAllowed = allowed;
+        celestialBloomDimCacheId = dimensionId;
+        return allowed;
     }
 
     public static boolean isCelestialFogHorizonDimensionAllowed(int dimensionId) {
-        if (containsInt(celestialFogHorizonDimensionBlacklist, dimensionId)) {
-            return false;
+        if (dimensionId == fogHorizonDimCacheId) {
+            return fogHorizonDimCacheAllowed;
         }
-        return celestialFogHorizonDimensionWhitelist == null
+        boolean allowed = !containsInt(celestialFogHorizonDimensionBlacklist, dimensionId)
+                && (celestialFogHorizonDimensionWhitelist == null
                 || celestialFogHorizonDimensionWhitelist.length == 0
-                || containsInt(celestialFogHorizonDimensionWhitelist, dimensionId);
+                || containsInt(celestialFogHorizonDimensionWhitelist, dimensionId));
+        fogHorizonDimCacheAllowed = allowed;
+        fogHorizonDimCacheId = dimensionId;
+        return allowed;
     }
 
     public static boolean isCelestialFogChanceEventDimensionAllowed(int dimensionId) {
-        if (containsInt(celestialFogChanceEventDimensionBlacklist, dimensionId)) {
-            return false;
+        if (dimensionId == fogChanceDimCacheId) {
+            return fogChanceDimCacheAllowed;
         }
-        return celestialFogChanceEventDimensionWhitelist == null
+        boolean allowed = !containsInt(celestialFogChanceEventDimensionBlacklist, dimensionId)
+                && (celestialFogChanceEventDimensionWhitelist == null
                 || celestialFogChanceEventDimensionWhitelist.length == 0
-                || containsInt(celestialFogChanceEventDimensionWhitelist, dimensionId);
+                || containsInt(celestialFogChanceEventDimensionWhitelist, dimensionId));
+        fogChanceDimCacheAllowed = allowed;
+        fogChanceDimCacheId = dimensionId;
+        return allowed;
     }
 
     public static boolean isHostileMobSpawnGracePeriodDimensionAllowed(int dimensionId) {
@@ -19037,6 +19843,17 @@ mobDespawnProtectMaxChunks = config.getInt(                "MobDespawnProtectMax
     }
 
     private static final String NEP_CATEGORY = "notenoughpets";
+
+    private static boolean idleTileEntityToggle(Configuration config, String name, String description) {
+        return config.getBoolean(
+                name + "SkipTicking",
+                IDLE_TILE_ENTITIES_CATEGORY,
+                true,
+                "If true, vanilla " + description + " are left out of the tile entity tick list. Their tick does nothing in vanilla, "
+                        + "so this only saves the per-tick cost of every loaded one. Modded blocks that extend them keep ticking. "
+                        + "Set to false if a mod expects them to tick. Requires restart."
+        );
+    }
 
     /**
      * NotEnoughPets features (parrots, crows, shoulder perching, cat/dog/wolf/mooshroom variants, village strays),

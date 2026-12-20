@@ -54,9 +54,7 @@ public class GliderEvents implements com.voidsrift.riftflux.util.PlayerTicks.Tic
     @Override
     public void tickPlayer(EntityPlayer player) {
         UUID playerId = this.playerId(player);
-        ItemStack gliderStack = GliderItemHelper.getGliderStack(player);
-        boolean holdingGlider = gliderStack != null;
-        String playerName = player.getDisplayName();
+        String playerName = player.getCommandSenderName();
         if (playerName == null) {
             return;
         }
@@ -69,6 +67,13 @@ public class GliderEvents implements com.voidsrift.riftflux.util.PlayerTicks.Tic
                 this.persistGliderStateIfChanged(player, playerId, false);
             }
         }
+        // Most players are neither gliding nor awaiting a login restore: every path below would
+        // return without effect, so skip the held-item and Backhand offhand lookups.
+        if (!currentlyGliding && !this.hasPendingRestore(playerId)) {
+            return;
+        }
+        ItemStack gliderStack = GliderItemHelper.getGliderStack(player);
+        boolean holdingGlider = gliderStack != null;
         if (this.tryRestorePendingGlide(player, playerName, holdingGlider, playerId)) {
             holdingGlider = true;
             currentlyGliding = true;
@@ -147,7 +152,7 @@ public class GliderEvents implements com.voidsrift.riftflux.util.PlayerTicks.Tic
             return;
         }
         EntityPlayer player = event.player;
-        String playerName = player.getDisplayName();
+        String playerName = player.getCommandSenderName();
         if (playerName == null) {
             return;
         }
@@ -206,7 +211,7 @@ public class GliderEvents implements com.voidsrift.riftflux.util.PlayerTicks.Tic
         }
         EntityPlayerMP player = (EntityPlayerMP) event.player;
         UUID playerId = this.playerId(player);
-        String playerName = player.getDisplayName();
+        String playerName = player.getCommandSenderName();
         if (playerName == null) {
             return;
         }
@@ -289,7 +294,7 @@ public class GliderEvents implements com.voidsrift.riftflux.util.PlayerTicks.Tic
         if (player == null) {
             return false;
         }
-        String playerName = player.getDisplayName();
+        String playerName = player.getCommandSenderName();
         if (playerName != null && GliderState.isPlayerGliding(playerName)) {
             return true;
         }
@@ -316,11 +321,11 @@ public class GliderEvents implements com.voidsrift.riftflux.util.PlayerTicks.Tic
         if (playerId == null) {
             return;
         }
-        boolean hadPrevious = LAST_SAVED_GLIDE_STATE.containsKey(playerId);
-        boolean previous = LAST_SAVED_GLIDE_STATE.put(playerId, gliding);
-        if (hadPrevious && previous == gliding) {
+        // Runs every tick for every player: read first so the common unchanged case never writes.
+        if (LAST_SAVED_GLIDE_STATE.containsKey(playerId) && LAST_SAVED_GLIDE_STATE.getBoolean(playerId) == gliding) {
             return;
         }
+        LAST_SAVED_GLIDE_STATE.put(playerId, gliding);
         this.setPersistedGliding(player, gliding);
         this.writeGliderSave(player, playerId, gliding);
     }

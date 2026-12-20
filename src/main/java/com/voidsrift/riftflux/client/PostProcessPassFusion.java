@@ -29,7 +29,11 @@ final class PostProcessPassFusion {
                 || GLStateManager.getPolygonSmoothState().isEnabled()
                 || GLStateManager.getSampleAlphaToCoverageState().isEnabled()
                 || GLStateManager.getSampleCoverageState().isEnabled()
-                || GLStateManager.glIsEnabled(2960) /* STENCIL_TEST */
+                // The SDL backend disables effective stencil testing on color-only
+                // targets. All three layouts in this route are color-only.
+                || (GLStateManager.glIsEnabled(2960)
+                    && !com.gtnewhorizons.angelica.glsm.backend.BackendManager.RENDER_BACKEND.getClass().getName()
+                            .equals("com.gtnewhorizons.angelica.sdlgpu.SDLGPURenderBackend"))
                 || GLStateManager.glIsEnabled(35977) /* RASTERIZER_DISCARD */) return false;
         com.gtnewhorizons.angelica.glsm.states.PolygonState polygon = GLStateManager.getPolygonState();
         boolean facing = !GLStateManager.getCullState().isEnabled()
@@ -99,7 +103,7 @@ final class PostProcessPassFusion {
     static String fragment() {
         int common = PostProcessShaderSource.TRIANGLE | PostProcessShaderSource.PRUNED_RESOURCES;
         String world = PostProcessShaderSource.fragment(common | PostProcessShaderSource.BLOOM
-                | PostProcessShaderSource.CACHED | PostProcessShaderSource.ADDITIVE);
+                | PostProcessShaderSource.CACHED | PostProcessShaderSource.ADDITIVE | PostProcessShaderSource.PREFILTERED);
         Matcher constants = Pattern.compile("const (?:float|vec2) (u\\w+)").matcher(world);
         java.util.List<String> names = new java.util.ArrayList<String>();
         while (constants.find()) names.add(constants.group(1));
@@ -119,6 +123,6 @@ final class PostProcessPassFusion {
                 + "rfWorldCompute();\nvec2 uv = gl_FragCoord.xy * uSceneTexelSize;\n"
                 + "vec3 rgb = clamp(texture(uScene, uv).rgb + rfWorldBloom.rgb, 0.0, 1.0);\n"
                 + "rfFusedScene = vec4(floor(rgb * 255.0 + 0.5) / 255.0, 1.0);\n"
-                + "rfScene = vec4(rgb, 1.0);\nrfEmission = vec4(bloomSampleAt(uv), 1.0);\n}\n";
+                + "rfScene = rfFusedScene;\nrfEmission = vec4(bloomSampleAt(uv), 1.0);\n}\n";
     }
 }

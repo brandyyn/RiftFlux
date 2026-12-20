@@ -717,7 +717,7 @@ public final class AsyncMobPathfinding {
                     && Math.abs(current.z - target.z) <= horizontalTolerance) {
                 return buildPath(current);
             }
-            if (distanceSq(current, target) < distanceSq(closest, target)) {
+            if (current.h < closest.h) {
                 closest = current;
             }
             current.closed = true;
@@ -745,9 +745,10 @@ public final class AsyncMobPathfinding {
     ) {
         int safeY = snapshot.safeY(x, y, z, stepUp);
         if (safeY == Integer.MIN_VALUE) return;
+        float targetDistanceSq = distanceSq(x, safeY, z, target.x, target.y, target.z);
         float maxDistanceSq = snapshot.maxDistance * snapshot.maxDistance;
         if (snapshot.maxDistance <= 0.0F
-                || distanceSq(x, safeY, z, target.x, target.y, target.z) >= maxDistanceSq) return;
+                || targetDistanceSq >= maxDistanceSq) return;
 
         Node node = nodes.get(x, safeY, z);
         if (node == null) {
@@ -760,7 +761,7 @@ public final class AsyncMobPathfinding {
             node.opened = true;
             node.previous = current;
             node.g = candidate;
-            node.h = distanceSq(node, target);
+            node.h = targetDistanceSq;
             node.f = node.g + node.h;
             open.add(node);
         } else if (candidate < node.g) {
@@ -946,6 +947,17 @@ public final class AsyncMobPathfinding {
         }
 
         int safeY(int x, int y, int z, int stepUp) {
+            // The common walking case needs just three cells. Keep the full rules for
+            // doors, liquids, drops, steps, unusual sizes and snapshot boundaries.
+            if (entityWidth == 1 && entityHeight == 2 && y > 0) {
+                int lx = x - offsetX, ly = y - offsetY, lz = z - offsetZ;
+                if (lx >= 0 && lx < width && lz >= 0 && lz < depth && ly > 0 && ly < height - 1) {
+                    int feet = (ly * depth + lz) * width + lx;
+                    int stride = width * depth;
+                    if (collision[feet] == CLEAR && collision[feet + stride] == CLEAR
+                            && collision[feet - stride] == SOLID) return y;
+                }
+            }
             int offset = verticalOffset(x, y, z);
             if (offset == 2) return y;
             int resultY = offset == 1 ? y : Integer.MIN_VALUE;

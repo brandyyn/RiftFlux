@@ -8,6 +8,12 @@ import net.minecraft.world.World;
 import net.nmccoy.legendgear.legacy.items.Quiver;
 
 public class QuiverEmptyingRecipe implements IRecipe {
+    // Register with Forge's recipe sorter so the class gets a sort position (no "Unknown recipe class" log).
+    static {
+        net.minecraftforge.oredict.RecipeSorter.register("riftflux:quiver_emptying_recipe", QuiverEmptyingRecipe.class,
+                net.minecraftforge.oredict.RecipeSorter.Category.SHAPELESS, "after:minecraft:shapeless");
+    }
+
     private final Item container;
     private final Item ammunition;
 

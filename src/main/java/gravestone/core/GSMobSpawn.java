@@ -1,5 +1,7 @@
 package gravestone.core;
 
+import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
+
 import gravestone.block.enums.EnumGraves;
 import gravestone.block.enums.EnumSpawner;
 import gravestone.config.GraveStoneConfig;
@@ -8,7 +10,6 @@ import gravestone.entity.monster.EntitySkullCrawler;
 import java.lang.reflect.Constructor;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
@@ -27,7 +28,7 @@ public class GSMobSpawn {
    public static final String WITHER_ID = "WitherBoss";
    private static final int HELL_HEIGHT = 51;
    // Public compatibility registration API retains Constructor values; execution uses cached typed handles.
-   public static Map<String, Constructor<EntityLiving>> mobNameToClassMapping = new HashMap<>();
+   public static Map<String, Constructor<EntityLiving>> mobNameToClassMapping = new Object2ObjectOpenHashMap<>();
    public static List<String> MOB_ID = new ArrayList<>(Arrays.asList("Zombie", "Skeleton"));
    public static List<String> DOG_ID = new ArrayList<>(Arrays.asList("riftflux.GSZombieDog", "riftflux.GSSkeletonDog"));
    public static List<String> CAT_ID = new ArrayList<>(Arrays.asList("riftflux.GSZombieCat", "riftflux.GSSkeletonCat"));

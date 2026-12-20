@@ -124,7 +124,7 @@ public class BlockFloatingLadder extends BlockLadder {
         if (shape == null || !shape.touches(player.boundingBox, x, y, z)) return;
         player.fallDistance = 0.0F;
         if (world.isRemote) {
-            riftflux.proxy.onHangingLadderContact(player, x, y, z, metadata);
+            riftflux.proxy.onHangingLadderContact(player, world.getBlock(x, y, z), x, y, z, metadata);
         }
     }
 }

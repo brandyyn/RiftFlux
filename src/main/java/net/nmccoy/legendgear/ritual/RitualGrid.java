@@ -9,8 +9,9 @@
  */
 package net.nmccoy.legendgear.ritual;
 
+import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet;
+
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Random;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
@@ -21,7 +22,7 @@ import net.minecraft.world.World;
 import net.nmccoy.legendgear.ritual.Edge;
 
 public class RitualGrid {
-    public HashSet<Edge> edges;
+    public ObjectOpenHashSet<Edge> edges;
     public ChunkPosition center;
     public ChunkPosition[] places;
     public int[] offsets;
@@ -41,7 +42,7 @@ public class RitualGrid {
             legitEdges.remove(new Edge(3, 7));
         }
         this.center = new ChunkPosition(x, y, z);
-        this.edges = new HashSet();
+        this.edges = new ObjectOpenHashSet();
         this.places = new ChunkPosition[8];
         this.offsets = new int[8];
         this.places[0] = new ChunkPosition(x + 3, y, z);

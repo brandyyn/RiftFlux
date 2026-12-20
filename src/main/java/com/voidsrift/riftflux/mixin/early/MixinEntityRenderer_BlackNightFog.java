@@ -48,17 +48,7 @@ public abstract class MixinEntityRenderer_BlackNightFog {
     )
     private void riftflux$applyFinalFogOverride(float partialTicks, CallbackInfo ci) {
         WorldClient world = this.mc == null ? null : this.mc.theWorld;
-        if (this.mc != null && !this.cloudFog) {
-            float[] mistColor = com.voidsrift.riftflux.mist.MistRenderer.fogColor(world, this.mc.renderViewEntity,
-                    partialTicks, this.fogColorRed, this.fogColorGreen, this.fogColorBlue);
-            if (mistColor != null) {
-                this.fogColorRed = mistColor[0];
-                this.fogColorGreen = mistColor[1];
-                this.fogColorBlue = mistColor[2];
-                riftflux$storeDistanceGradientFogColor(world, partialTicks);
-                return;
-            }
-        }
+        boolean baseResolved = false;
         if (this.mc != null
                 && this.mc.renderViewEntity instanceof EntityLivingBase
                 && !this.cloudFog) {
@@ -78,13 +68,13 @@ public abstract class MixinEntityRenderer_BlackNightFog {
                     this.fogColorRed = fogTint[0];
                     this.fogColorGreen = fogTint[1];
                     this.fogColorBlue = fogTint[2];
-                    riftflux$storeDistanceGradientFogColor(world, partialTicks);
-                    return;
+                    baseResolved = true;
                 }
             }
         }
 
-        if (SunriseSkyTintHelper.shouldUseBetaStyleBiomeFog(world)
+        if (!baseResolved
+                && SunriseSkyTintHelper.shouldUseBetaStyleBiomeFog(world)
                 && this.mc != null
                 && this.mc.renderViewEntity instanceof EntityLivingBase
                 && !this.cloudFog) {
@@ -101,11 +91,11 @@ public abstract class MixinEntityRenderer_BlackNightFog {
                     this.fogColorBlue = fogTint[2];
                 }
             }
-            riftflux$storeDistanceGradientFogColor(world, partialTicks);
-            return;
+            baseResolved = true;
         }
 
-        if (SunriseSkyTintHelper.shouldMatchFogToSky(world)
+        if (!baseResolved
+                && SunriseSkyTintHelper.shouldMatchFogToSky(world)
                 && this.mc != null
                 && this.mc.renderViewEntity instanceof EntityLivingBase
                 && !this.cloudFog) {
@@ -122,11 +112,10 @@ public abstract class MixinEntityRenderer_BlackNightFog {
                     this.fogColorBlue = skyTint[2];
                 }
             }
-            riftflux$storeDistanceGradientFogColor(world, partialTicks);
-            return;
+            baseResolved = true;
         }
 
-        if (SunriseSkyTintHelper.shouldUseBlackNightFog(world, partialTicks)) {
+        if (!baseResolved && SunriseSkyTintHelper.shouldUseBlackNightFog(world, partialTicks)) {
             float[] blackNightFog = SunriseSkyTintHelper.resolveBlackNightFogColor(world, this.mc, partialTicks);
             if (blackNightFog != null && blackNightFog.length >= 3) {
                 blackNightFog = SunriseSkyTintHelper.applyNightFogFloor(world, partialTicks, blackNightFog);
@@ -138,8 +127,18 @@ public abstract class MixinEntityRenderer_BlackNightFog {
                 this.fogColorGreen = 0.0F;
                 this.fogColorBlue = 0.0F;
             }
-            riftflux$storeDistanceGradientFogColor(world, partialTicks);
-            return;
+        }
+
+        // Apply Mist after the active Overworld sky/biome fog colour is resolved so the
+        // upper ceiling blend starts from the true displayed fog colour without a depth=0 snap.
+        if (this.mc != null && !this.cloudFog) {
+            float[] mistColor = com.voidsrift.riftflux.mist.MistRenderer.fogColor(world, this.mc.renderViewEntity,
+                    partialTicks, this.fogColorRed, this.fogColorGreen, this.fogColorBlue);
+            if (mistColor != null) {
+                this.fogColorRed = mistColor[0];
+                this.fogColorGreen = mistColor[1];
+                this.fogColorBlue = mistColor[2];
+            }
         }
 
         riftflux$storeDistanceGradientFogColor(world, partialTicks);
@@ -221,6 +220,16 @@ public abstract class MixinEntityRenderer_BlackNightFog {
                 finalRed = skyTint[0];
                 finalGreen = skyTint[1];
                 finalBlue = skyTint[2];
+            }
+        }
+
+        if (this.mc != null && !this.cloudFog) {
+            float[] mistClear = com.voidsrift.riftflux.mist.MistRenderer.blendEntryFogColor(
+                    world, this.mc.renderViewEntity, partialTicks, finalRed, finalGreen, finalBlue);
+            if (mistClear != null) {
+                finalRed = mistClear[0];
+                finalGreen = mistClear[1];
+                finalBlue = mistClear[2];
             }
         }
 

@@ -15,6 +15,12 @@ import net.minecraftforge.oredict.ShapedOreRecipe;
 
 /** One recipe per grave shape; block material is captured dynamically in output NBT. */
 public class GraveStoneMaterialRecipe extends ShapedOreRecipe {
+    // Register with Forge's recipe sorter so the class gets a sort position (no "Unknown recipe class" log).
+    static {
+        net.minecraftforge.oredict.RecipeSorter.register("riftflux:grave_stone_material_recipe", GraveStoneMaterialRecipe.class,
+                net.minecraftforge.oredict.RecipeSorter.Category.SHAPED, "after:minecraft:shaped before:minecraft:shapeless");
+    }
+
    /** Kept as the recipe-local marker passed by the existing recipe definitions. */
    public static final String MATERIAL_ORE_NAME = "craftingGravestoneMaterial";
    private static final int MAX_CRAFT_GRID_WIDTH = 3;

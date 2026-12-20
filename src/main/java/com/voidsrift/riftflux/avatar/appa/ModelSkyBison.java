@@ -1,5 +1,7 @@
 package com.voidsrift.riftflux.avatar.appa;
 
+import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
+
 import com.google.gson.Gson;
 import com.google.gson.annotations.SerializedName;
 import net.minecraft.client.model.ModelBase;
@@ -17,7 +19,6 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.WeakHashMap;
@@ -237,7 +238,7 @@ public class ModelSkyBison extends ModelBase {
             int texWidth = cem.textureSize != null && cem.textureSize.length > 0 ? cem.textureSize[0] : 64;
             int texHeight = cem.textureSize != null && cem.textureSize.length > 1 ? cem.textureSize[1] : 64;
             CemBuildResult result = new CemBuildResult();
-            result.parts = new HashMap<String, ModelRenderer>();
+            result.parts = new Object2ObjectOpenHashMap<String, ModelRenderer>();
             result.root = buildPart(this, bisonPart, texWidth, texHeight, result.parts);
             return result;
         } finally {
@@ -459,7 +460,7 @@ public class ModelSkyBison extends ModelBase {
         static CemBuildResult empty() {
             CemBuildResult result = new CemBuildResult();
             result.root = null;
-            result.parts = new HashMap<String, ModelRenderer>();
+            result.parts = new Object2ObjectOpenHashMap<String, ModelRenderer>();
             return result;
         }
     }

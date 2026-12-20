@@ -47,8 +47,6 @@ import diversity.world.WorldGenBlueMushroom;
 import diversity.world.WorldGenBlueVine;
 import diversity.world.WorldGenFungus;
 import diversity.world.WorldGenPhosMushroom;
-import java.util.HashMap;
-import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 import java.util.WeakHashMap;

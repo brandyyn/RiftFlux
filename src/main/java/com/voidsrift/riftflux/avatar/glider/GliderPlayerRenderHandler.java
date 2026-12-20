@@ -23,12 +23,15 @@ public class GliderPlayerRenderHandler {
         if (event.isCanceled()) {
             return;
         }
+        if (!GliderState.anyGliding()) {
+            return;
+        }
         EntityPlayer player = event.entityPlayer;
         boolean holdingGlider = GliderItemHelper.isHoldingGlider(player);
         if (!holdingGlider) {
             return;
         }
-        String playerName = player.getDisplayName();
+        String playerName = player.getCommandSenderName();
         boolean shouldGlide = !player.onGround && !player.isInWater()
                 && GliderState.isPlayerGliding(playerName);
         if (!shouldGlide) {

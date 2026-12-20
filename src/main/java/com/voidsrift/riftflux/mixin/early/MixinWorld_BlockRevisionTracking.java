@@ -50,6 +50,10 @@ public abstract class MixinWorld_BlockRevisionTracking implements BlockRevisionA
 
     @Override
     public void riftflux$incrementBlockRevision(long key) {
+        // Most block changes (world generation, farms, liquids) happen while no path request watches any chunk.
+        if (riftflux$blockRevisionInterest.isEmpty()) {
+            return;
+        }
         int interest = riftflux$blockRevisionInterest.get(key);
         if (interest <= 0) {
             return;

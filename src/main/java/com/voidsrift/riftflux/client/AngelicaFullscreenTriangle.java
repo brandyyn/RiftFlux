@@ -30,6 +30,11 @@ final class AngelicaFullscreenTriangle {
     }
 
     static void draw() {
+        // The extraction/filter chain already owns the VAO until its finally block.
+        if (batchDepth != 0) {
+            GLStateManager.glDrawArrays(GL11.GL_TRIANGLES, 0, 3);
+            return;
+        }
         beginBatch();
         try {
             GLStateManager.glDrawArrays(GL11.GL_TRIANGLES, 0, 3);

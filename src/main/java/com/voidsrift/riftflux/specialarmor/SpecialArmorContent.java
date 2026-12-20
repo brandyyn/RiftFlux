@@ -29,6 +29,9 @@ public final class SpecialArmorContent {
             return;
         }
         preInited = true;
+        if (!ModConfig.enableSpecialArmorModule) {
+            return;
+        }
 
         if (ModConfig.slimeyEnchantmentEnabled) {
             int id = ModConfig.slimeyEnchantmentId;
@@ -52,6 +55,9 @@ public final class SpecialArmorContent {
             return;
         }
         initialized = true;
+        if (!ModConfig.enableSpecialArmorModule) {
+            return;
+        }
         if (ModConfig.slimeyEnchantmentEnabled) {
             MinecraftForge.EVENT_BUS.register(new SlimeyBootsEvents());
         }
@@ -62,6 +68,9 @@ public final class SpecialArmorContent {
             return;
         }
         clientInited = true;
+        if (!ModConfig.enableSpecialArmorModule) {
+            return;
+        }
         FMLCommonHandler.instance().bus().register(new SpecialArmorClientEvents());
     }
 

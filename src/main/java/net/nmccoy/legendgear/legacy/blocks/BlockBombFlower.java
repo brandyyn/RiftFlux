@@ -3,7 +3,6 @@ package net.nmccoy.legendgear.legacy.blocks;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.Random;
 import java.util.Set;
 import net.minecraft.block.BlockBush;

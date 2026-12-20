@@ -43,7 +43,18 @@ public abstract class MixinEntityRenderer_BetaStyleFogDistance {
             long finishTimeNano,
             CallbackInfo ci
     ) {
+        com.voidsrift.riftflux.client.ActiveRenderInfoViewpointCache.beginFrame();
         com.voidsrift.riftflux.mist.MistRenderer.beginWorldRender();
+    }
+
+    @Inject(method = "renderWorld(FJ)V", at = @At("RETURN"))
+    private void riftflux$endMistRenderFrame(
+            float partialTicks,
+            long finishTimeNano,
+            CallbackInfo ci
+    ) {
+        com.voidsrift.riftflux.mist.MistRenderer.endRenderFrame();
+        com.voidsrift.riftflux.client.ActiveRenderInfoViewpointCache.endFrame();
     }
 
     @Inject(method = "renderHand(FI)V", at = @At("HEAD"))
@@ -132,6 +143,15 @@ public abstract class MixinEntityRenderer_BetaStyleFogDistance {
         }
         if (fogDistance == null || fogDistance.length < 2) {
             FogDistanceGradientState.invalidate(world);
+            return;
+        }
+
+        float mistEntryShrink = com.voidsrift.riftflux.mist.MistRenderer.entryLinearFogShrink(world, view, partialTicks);
+        if (mistEntryShrink > 0.0F) {
+            float start = fogDistance[0] * (1.0F - mistEntryShrink);
+            float targetEnd = Math.min(fogDistance[1], 14.0F);
+            float end = fogDistance[1] + (targetEnd - fogDistance[1]) * mistEntryShrink;
+            riftflux$applyFogDistance(world, start, end);
             return;
         }
 

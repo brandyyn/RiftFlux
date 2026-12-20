@@ -92,24 +92,12 @@ public class WyrmMusicTicker {
         }
 
         this.headScanCooldown = HEAD_SCAN_INTERVAL_TICKS;
-        AxisAlignedBB bounds = this.mc.thePlayer.boundingBox.expand(
+        EntityWormSegment closest = EntityWormSegment.findClosestClientHead(
+                this.mc.theWorld,
+                this.mc.thePlayer,
                 BOSS_MUSIC_RANGE,
-                8.0D,
-                BOSS_MUSIC_RANGE
+                8.0D
         );
-        List<EntityWormSegment> candidates = this.mc.theWorld.getEntitiesWithinAABB(EntityWormSegment.class, bounds);
-        EntityWormSegment closest = null;
-        double closestDistance = Double.MAX_VALUE;
-        for (EntityWormSegment candidate : candidates) {
-            if (!this.isActiveHead(candidate)) {
-                continue;
-            }
-            double distance = candidate.getDistanceSqToEntity(this.mc.thePlayer);
-            if (distance < closestDistance) {
-                closestDistance = distance;
-                closest = candidate;
-            }
-        }
         this.cachedActiveHead = closest;
         return closest;
     }

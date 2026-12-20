@@ -1,6 +1,7 @@
 package net.mcft.copy.betterstorage.api;
 
-import java.util.HashMap;
+import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
+
 import java.util.Map;
 
 import net.minecraft.enchantment.Enchantment;
@@ -10,8 +11,8 @@ import net.minecraft.item.ItemStack;
 
 public final class BetterStorageEnchantment {
 	
-	public static Map<String, EnumEnchantmentType> enchantmentTypes = new HashMap<String, EnumEnchantmentType>();
-	public static Map<String, Enchantment> enchantments = new HashMap<String, Enchantment>();
+	public static Map<String, EnumEnchantmentType> enchantmentTypes = new Object2ObjectOpenHashMap<String, EnumEnchantmentType>();
+	public static Map<String, Enchantment> enchantments = new Object2ObjectOpenHashMap<String, Enchantment>();
 	
 	private BetterStorageEnchantment() {  }
 	

@@ -1,29 +1,25 @@
 package com.voidsrift.riftflux.mixin.early;
 
-import com.voidsrift.riftflux.ModConfig;
+import com.llamalad7.mixinextras.injector.ModifyReturnValue;
+import com.llamalad7.mixinextras.sugar.Local;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockDynamicLiquid;
 import net.minecraft.block.material.Material;
 import net.minecraft.init.Blocks;
-import net.minecraft.world.World;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
+/**
+ * Water treats redstone parts as blocking, so it flows around them instead of washing them away. Reads the block
+ * vanilla func_149807_p (is-flow-blocked) already fetched instead of a second world lookup, and only for answers
+ * vanilla left unblocked. Registered only when ProtectCircuitryFromWater is enabled.
+ */
 @Mixin(BlockDynamicLiquid.class)
 public abstract class MixinBlockDynamicLiquid_ProtectCircuitryFromWater {
-    @Inject(method = "func_149807_p", at = @At("HEAD"), cancellable = true)
-    private void riftflux$protectCircuitryFromWater(World world, int x, int y, int z, CallbackInfoReturnable<Boolean> cir) {
-        BlockDynamicLiquid self = (BlockDynamicLiquid) (Object) this;
-        if (!ModConfig.protectCircuitryFromWater || self.getMaterial() != Material.water) {
-            return;
-        }
-
-        Block block = world.getBlock(x, y, z);
-        if (riftflux$isProtectedCircuit(block)) {
-            cir.setReturnValue(true);
-        }
+    @ModifyReturnValue(method = "func_149807_p", at = @At("RETURN"))
+    private boolean riftflux$protectCircuitryFromWater(boolean blocked, @Local Block block) {
+        if (blocked || block == Blocks.air) return blocked;
+        return riftflux$isProtectedCircuit(block) && ((Block) (Object) this).getMaterial() == Material.water;
     }
 
     private static boolean riftflux$isProtectedCircuit(Block block) {

@@ -1,7 +1,8 @@
 package com.voidsrift.riftflux.vortex.lib.helper;
 
+import it.unimi.dsi.fastutil.objects.Reference2ObjectOpenHashMap;
+
 import cpw.mods.fml.common.registry.GameRegistry;
-import java.util.HashMap;
 import java.util.WeakHashMap;
 import java.lang.ref.WeakReference;
 import net.minecraft.item.Item;
@@ -17,7 +18,7 @@ public class ContainerHelper {
    private static Item toolbelt;
    private static Item rucksack;
    private static Item focusPouch;
-   private static HashMap<Item, String> containers = new HashMap();
+   private static Reference2ObjectOpenHashMap<Item, String> containers = new Reference2ObjectOpenHashMap();
    // ItemStack uses identity equality. Weak values prevent inventory -> carrier references
    // from retaining the weak keys after every GUI/helper releases its inventory.
    private static final WeakHashMap<ItemStack, WeakReference<InventoryRucksack>> rucksackInventories =

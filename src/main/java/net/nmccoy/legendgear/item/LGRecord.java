@@ -16,7 +16,8 @@
  */
 package net.nmccoy.legendgear.item;
 
-import java.util.HashMap;
+import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
+
 import java.util.List;
 import java.util.Map;
 import net.minecraft.block.BlockJukebox;
@@ -34,7 +35,7 @@ import net.nmccoy.legendgear.LegendGear2;
 
 public class LGRecord
 extends ItemRecord {
-    private static final Map<String, LGRecord> records = new HashMap<String, LGRecord>();
+    private static final Map<String, LGRecord> records = new Object2ObjectOpenHashMap<String, LGRecord>();
     public final String recordName;
 
     public LGRecord(String name) {

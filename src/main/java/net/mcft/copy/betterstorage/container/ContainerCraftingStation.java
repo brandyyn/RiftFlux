@@ -1,10 +1,11 @@
 package net.mcft.copy.betterstorage.container;
 
+import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
+
 import invtweaks.api.container.ContainerSection;
 import invtweaks.api.container.ContainerSectionCallback;
 import invtweaks.api.container.InventoryContainer;
 
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -33,7 +34,7 @@ public class ContainerCraftingStation extends ContainerBetterStorage {
 	@ContainerSectionCallback
 	@SideOnly(Side.CLIENT)
 	public Map<ContainerSection, List<Slot>> getContainerSections() {
-		HashMap<ContainerSection, List<Slot>> map = new HashMap<ContainerSection, List<Slot>>();
+		Object2ObjectOpenHashMap<ContainerSection, List<Slot>> map = new Object2ObjectOpenHashMap<ContainerSection, List<Slot>>();
 		map.put(ContainerSection.CHEST, inventorySlots.subList(17, 17 + getRows() * getColumns()));
 		return map;
 	}

@@ -46,7 +46,7 @@ public class MsgGliderToggle implements IMessage {
             ServerPacketScheduler.enqueue(new Runnable() {
                 @Override
                 public void run() {
-                    String name = player.getDisplayName();
+                    String name = player.getCommandSenderName();
                     if (gliding) {
                         GliderState.addGlidingPlayerName(name, true);
                     } else {

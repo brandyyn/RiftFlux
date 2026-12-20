@@ -22,9 +22,7 @@ import net.minecraft.util.ResourceLocation;
  * each per particle. The 12 smoke textures are copied into one vertical strip on every resource reload; if a resource
  * pack gives them different sizes, the strip is not built and every particle keeps the per-particle path.
  * <p>
- * Draw order is unchanged: before the lit particle layer renders, each smoke particle is told whether the particle
- * after it is also batchable smoke ({@link EntityBigSmokeFX#batchFlushAfter}), so a run is drawn before whatever follows
- * it, and the GL state set for the run is the state each particle used to set for itself.
+ * Flush at colour changes, before other lit particles, and at the end of the lit layer.
  */
 public class BigSmokeBatch implements IResourceManagerReloadListener
 {
@@ -37,6 +35,7 @@ public class BigSmokeBatch implements IResourceManagerReloadListener
     private static final int STRIDE = 24;
 
     private static boolean available;
+    private static boolean active;
     private static float[] data = new float[STRIDE * 64];
     private static int count;
     /** Secondary colour of the current run (coloured smoke), or none. A run never mixes colours. */
@@ -47,9 +46,28 @@ public class BigSmokeBatch implements IResourceManagerReloadListener
     {
     }
 
-    public static boolean available()
+    public static boolean active()
     {
-        return available;
+        return active;
+    }
+
+    public static void begin()
+    {
+        count = 0;
+        active = available;
+    }
+
+    public static void end()
+    {
+        try
+        {
+            flush();
+        }
+        finally
+        {
+            active = false;
+            count = 0;
+        }
     }
 
     public static void add(int texIndex, float[] vertices, float red, float green, float blue, float alpha, boolean colored)
@@ -128,6 +146,7 @@ public class BigSmokeBatch implements IResourceManagerReloadListener
     public void onResourceManagerReload(IResourceManager manager)
     {
         available = false;
+        active = false;
         count = 0;
         BufferedImage[] images = new BufferedImage[EntityBigSmokeFX.TEXTURE_COUNT];
         try
@@ -144,11 +163,13 @@ public class BigSmokeBatch implements IResourceManagerReloadListener
         {
             return;
         }
+        if (images[0] == null)
+            return;
         int width = images[0].getWidth();
         int height = images[0].getHeight();
         for (BufferedImage image : images)
         {
-            if (image.getWidth() != width || image.getHeight() != height)
+            if (image == null || image.getWidth() != width || image.getHeight() != height)
                 return;
         }
         DynamicTexture strip = new DynamicTexture(width, height * images.length);

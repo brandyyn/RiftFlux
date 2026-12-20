@@ -1,5 +1,8 @@
 package com.voidsrift.riftflux.jukebox;
 
+import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
+import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet;
+
 import com.voidsrift.riftflux.ModConfig;
 import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
@@ -14,8 +17,6 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.world.World;
 
-import java.util.HashSet;
-import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
@@ -254,7 +255,7 @@ public final class JukeboxLoopHelper {
             return;
         }
 
-        Map<String, TrackTiming> configured = new HashMap<String, TrackTiming>();
+        Map<String, TrackTiming> configured = new Object2ObjectOpenHashMap<String, TrackTiming>();
         if (entries != null) {
             for (int i = 0; i < entries.length; i++) {
                 TrackTimingEntry entry = parseTrackTimingEntry(entries[i]);
@@ -264,7 +265,7 @@ public final class JukeboxLoopHelper {
             }
         }
 
-        Set<String> blacklist = new HashSet<String>();
+        Set<String> blacklist = new ObjectOpenHashSet<String>();
         if (blacklistEntries != null) {
             for (int i = 0; i < blacklistEntries.length; i++) {
                 String entry = normalize(blacklistEntries[i]);

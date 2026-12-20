@@ -399,35 +399,42 @@ public final class TerrariaContent {
         return Math.max(1, Math.round(ModConfig.caneOfSomariaBlockLifetimeSeconds * 20.0F));
     }
 
+    // Parsed on first drop (other mods' items are registered by then) and re-parsed only when the
+    // config array instance changes, so a config reload is still picked up.
+    private static String[] eyeDropSource;
+    private static EyeDrop[] eyeDrops;
+    private static String[] destroyerDropSource;
+    private static EyeDrop[] destroyerDrops;
+
     public static void dropConfiguredEyeLoot(Entity source, Random rand) {
         if (source == null || source.worldObj == null || source.worldObj.isRemote) {
             return;
         }
-        List<EyeDrop> drops = parseEyeDrops(ModConfig.eyeOfCthulhuDrops);
-        for (EyeDrop drop : drops) {
-            if (drop == null) {
-                continue;
-            }
-            if (rand.nextFloat() > drop.chance) {
-                continue;
-            }
-            dropStack(source, drop.stack.copy());
+        String[] config = ModConfig.eyeOfCthulhuDrops;
+        if (eyeDrops == null || eyeDropSource != config) {
+            eyeDrops = parseEyeDrops(config);
+            eyeDropSource = config;
         }
+        dropAll(source, rand, eyeDrops);
     }
 
     public static void dropConfiguredDestroyerLoot(Entity source, Random rand) {
         if (source == null || source.worldObj == null || source.worldObj.isRemote) {
             return;
         }
-        List<EyeDrop> drops = parseEyeDrops(ModConfig.destroyerDrops);
+        String[] config = ModConfig.destroyerDrops;
+        if (destroyerDrops == null || destroyerDropSource != config) {
+            destroyerDrops = parseEyeDrops(config);
+            destroyerDropSource = config;
+        }
+        dropAll(source, rand, destroyerDrops);
+    }
+
+    private static void dropAll(Entity source, Random rand, EyeDrop[] drops) {
         for (EyeDrop drop : drops) {
-            if (drop == null) {
-                continue;
+            if (rand.nextFloat() <= drop.chance) {
+                dropStack(source, drop.stack.copy());
             }
-            if (rand.nextFloat() > drop.chance) {
-                continue;
-            }
-            dropStack(source, drop.stack.copy());
         }
     }
 
@@ -444,10 +451,10 @@ public final class TerrariaContent {
         }
     }
 
-    private static List<EyeDrop> parseEyeDrops(String[] entries) {
+    private static EyeDrop[] parseEyeDrops(String[] entries) {
         List<EyeDrop> out = new ArrayList<EyeDrop>();
         if (entries == null || entries.length == 0) {
-            return out;
+            return new EyeDrop[0];
         }
 
         for (String rawEntry : entries) {
@@ -482,7 +489,7 @@ public final class TerrariaContent {
                 itemPart = itemPart.substring(0, star).trim();
             }
 
-            int at = itemPart.indexOf('@');
+            int at = com.voidsrift.riftflux.util.ConfigItemId.metadataSeparator(itemPart);
             if (at >= 0) {
                 meta = parseInt(itemPart.substring(at + 1), 0);
                 itemPart = itemPart.substring(0, at).trim();
@@ -510,7 +517,7 @@ public final class TerrariaContent {
             out.add(new EyeDrop(stack, chance));
         }
 
-        return out;
+        return out.toArray(new EyeDrop[0]);
     }
 
     private static float parseChance(String value, float fallback) {

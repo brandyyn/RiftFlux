@@ -17,6 +17,12 @@ public final class HangingLadderShape {
             new HangingLadderShape(EDGE_INSET, EDGE_INSET, THICKNESS, 1.0D - EDGE_INSET, true)
     };
 
+    /** Whole-block trunk face for log climbing with full-size logs. */
+    public static final HangingLadderShape FULL_TRUNK = new HangingLadderShape(0.0D, 0.0D, 1.0D, 1.0D, false);
+    /** Trunk face for ThinTrunks logs, inset 1/32 on each side to match their player collision box. */
+    public static final HangingLadderShape THIN_TRUNK =
+            new HangingLadderShape(0.03125D, 0.03125D, 0.96875D, 0.96875D, false);
+
     public final double minX;
     public final double minZ;
     public final double maxX;

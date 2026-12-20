@@ -41,7 +41,7 @@ public class MsgGliderHover implements IMessage {
             ServerPacketScheduler.enqueue(new Runnable() {
                 @Override
                 public void run() {
-                    GliderState.setPlayerHovering(player.getDisplayName(), hovering);
+                    GliderState.setPlayerHovering(player.getCommandSenderName(), hovering);
                 }
             });
             return null;

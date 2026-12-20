@@ -82,9 +82,10 @@ public class CampfireBackportCompat
         {
             Class.forName(Reference.MOD_PACKAGE + ".common.compat." + classnamepart).getDeclaredMethod("load").invoke(null);
         }
-        catch (Exception excep)
+        catch (ReflectiveOperationException | LinkageError excep)
         {
-            logError(modid);
+            // Log the cause: a bare message hid a missing load() method (issue #144).
+            CommonProxy.modlog.error(StatCollector.translateToLocalFormatted(Reference.MODID + ".compat.error", modid), excep);
         }
     }
 

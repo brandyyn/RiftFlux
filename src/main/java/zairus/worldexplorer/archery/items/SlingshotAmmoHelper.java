@@ -1,12 +1,13 @@
 package zairus.worldexplorer.archery.items;
 
+import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet;
+
 import com.voidsrift.riftflux.util.CaseInsensitiveString;
 
 import com.voidsrift.riftflux.ModConfig;
 import cpw.mods.fml.common.registry.GameData;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Random;
@@ -290,7 +291,7 @@ public final class SlingshotAmmoHelper {
 
     private static List<ItemStack> rollConfiguredMobAmmoCandidates(Random random) {
         List<ItemStack> rolled = new ArrayList<ItemStack>();
-        Set<String> keys = new HashSet<String>();
+        Set<String> keys = new ObjectOpenHashSet<String>();
         List<MobAmmoEntry> entries = getConfiguredMobAmmoEntries();
         for (int i = 0; i < entries.size(); i++) {
             MobAmmoEntry entry = entries.get(i);
@@ -304,7 +305,7 @@ public final class SlingshotAmmoHelper {
 
     private static List<ItemStack> getConfiguredMobAmmoCandidates() {
         List<ItemStack> candidates = new ArrayList<ItemStack>();
-        Set<String> keys = new HashSet<String>();
+        Set<String> keys = new ObjectOpenHashSet<String>();
         List<MobAmmoEntry> entries = getConfiguredMobAmmoEntries();
         for (int i = 0; i < entries.size(); i++) {
             MobAmmoEntry entry = entries.get(i);
@@ -317,7 +318,7 @@ public final class SlingshotAmmoHelper {
 
     private static List<ItemStack> getFallbackMobAmmoCandidates() {
         List<ItemStack> candidates = new ArrayList<ItemStack>();
-        Set<String> keys = new HashSet<String>();
+        Set<String> keys = new ObjectOpenHashSet<String>();
 
         List<AmmoEntry> exactEntries = getExactAmmoEntries();
         for (int i = 0; i < exactEntries.size(); i++) {
@@ -491,7 +492,7 @@ public final class SlingshotAmmoHelper {
         if (oreNameCacheInitialized && configured == oreNameConfig) {
             return acceptedOreNames;
         }
-        Set<String> names = new HashSet<String>();
+        Set<String> names = new ObjectOpenHashSet<String>();
         if (configured == null || configured.length == 0) {
             configured = new String[]{"cobblestone", "stone"};
         }

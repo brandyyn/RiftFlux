@@ -26,13 +26,14 @@
  */
 package net.nmccoy.legendgear.entity;
 
+import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet;
+
 import com.voidsrift.riftflux.ModConfig;
 import com.voidsrift.riftflux.legendgear.LegendGearAdditionsContent;
 import com.voidsrift.riftflux.pets.PetRosterService;
 import cpw.mods.fml.common.registry.IEntityAdditionalSpawnData;
 import io.netty.buffer.ByteBuf;
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
 import net.minecraft.block.Block;
 import net.minecraft.entity.Entity;
@@ -74,7 +75,7 @@ implements IEntityAdditionalSpawnData {
     public SpellType spellType;
     public int lifeTicks;
     public int maxLife = 10;
-    public HashSet hits;
+    public ObjectOpenHashSet hits;
     public ArrayList<ChunkPosition> blocksAffected;
     private int overrideFireSeconds = -1;
     private static float blockRadiusFudge = 0.25f;
@@ -83,7 +84,7 @@ implements IEntityAdditionalSpawnData {
         super(world);
         this.noClip = true;
         this.isImmuneToFire = true;
-        this.hits = new HashSet();
+        this.hits = new ObjectOpenHashSet();
         this.height = 0.0f;
         this.width = 0.0f;
     }

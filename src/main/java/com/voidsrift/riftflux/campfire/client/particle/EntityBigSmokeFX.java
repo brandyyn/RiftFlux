@@ -39,8 +39,6 @@ public class EntityBigSmokeFX extends EntityFX
     protected final boolean atmosphericCombustion;
     protected boolean localizedCombustion = true;
     protected final boolean isColored;
-    /** Set before the lit layer renders: whether the batch must be drawn after this particle (see {@link BigSmokeBatch}). */
-    public boolean batchFlushAfter = true;
 
     private static final float[] BATCH_VERTICES = new float[20];
 
@@ -51,13 +49,6 @@ public class EntityBigSmokeFX extends EntityFX
         v[offset + 2] = z;
         v[offset + 3] = u;
         v[offset + 4] = tv;
-    }
-
-    /** Whether {@code next} can be drawn in the same batch run: same colour mode and, for coloured smoke, same colour. */
-    public boolean sameBatch(EntityBigSmokeFX next)
-    {
-        return this.isColored == next.isColored && (!this.isColored
-                || this.particleRed == next.particleRed && this.particleGreen == next.particleGreen && this.particleBlue == next.particleBlue);
     }
 
     /**
@@ -126,7 +117,7 @@ public class EntityBigSmokeFX extends EntityFX
 
         float scale = 0.1F * particleScale;
 
-        if (BigSmokeBatch.available())
+        if (BigSmokeBatch.active() && getClass() == EntityBigSmokeFX.class)
         {
             float[] v = BATCH_VERTICES;
             put(v, 0, partialPosX - rotX * scale - rotYZ * scale, partialPosY - rotXZ * scale, partialPosZ - rotZ * scale - rotXY * scale, 1, 1);
@@ -134,11 +125,8 @@ public class EntityBigSmokeFX extends EntityFX
             put(v, 10, partialPosX + rotX * scale + rotYZ * scale, partialPosY + rotXZ * scale, partialPosZ + rotZ * scale + rotXY * scale, 0, 0);
             put(v, 15, partialPosX + rotX * scale - rotYZ * scale, partialPosY - rotXZ * scale, partialPosZ + rotZ * scale - rotXY * scale, 0, 1);
             BigSmokeBatch.add(this.texIndex, v, particleRed, particleGreen, particleBlue, particleAlpha, this.isColored);
-            if (this.batchFlushAfter)
-                BigSmokeBatch.flush();
             return;
         }
-        BigSmokeBatch.flush();
 
         GL11.glEnable(GL11.GL_BLEND);
         OpenGlHelper.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA, GL11.GL_ONE, GL11.GL_ZERO);

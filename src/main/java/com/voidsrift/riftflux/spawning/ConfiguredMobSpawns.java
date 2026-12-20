@@ -1,5 +1,7 @@
 package com.voidsrift.riftflux.spawning;
 
+import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
+
 import com.voidsrift.riftflux.ModConfig;
 import com.voidsrift.riftflux.mixin.accessor.EntityCustomDataAccessor;
 import com.voidsrift.riftflux.avatar.appa.EntityFamiliar;
@@ -19,19 +21,21 @@ import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
 import it.unimi.dsi.fastutil.ints.IntIterator;
 import it.unimi.dsi.fastutil.ints.IntLinkedOpenHashSet;
 import it.unimi.dsi.fastutil.ints.IntSet;
+import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.common.gameevent.TickEvent;
 import net.minecraft.server.MinecraftServer;
 import it.unimi.dsi.fastutil.objects.Reference2ObjectOpenHashMap;
+import it.unimi.dsi.fastutil.objects.Reference2ObjectMap;
+import it.unimi.dsi.fastutil.objects.ObjectArrayList;
+import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
+import it.unimi.dsi.fastutil.objects.ObjectLinkedOpenHashSet;
 import java.util.ArrayList;
 import java.util.BitSet;
 import java.util.Collections;
-import java.util.HashMap;
-import java.util.LinkedHashMap;
 import java.util.Iterator;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -68,18 +72,26 @@ public final class ConfiguredMobSpawns {
     private static final String EVENT_DESPAWN_RULES = "RiftFluxEventDespawnRules";
     /** Event despawn checks run on this interval instead of every entity tick. */
     private static final int EVENT_DESPAWN_CHECK_INTERVAL = 20;
-    private static final Set<EntityLivingBase> EVENT_DESPAWN_ENTITIES =
-            Collections.newSetFromMap(new WeakHashMap<EntityLivingBase, Boolean>());
+    /**
+     * Marked mobs and the row ids they spawned under, mirrored from NBT once when they join so the sweep never reads
+     * NBT. Weak keys: an unloaded mob must not be kept alive; no FastUtil map holds keys weakly.
+     */
+    private static final WeakHashMap<EntityLivingBase, int[]> EVENT_DESPAWN_ENTITIES =
+            new WeakHashMap<EntityLivingBase, int[]>();
     /** Event conditions of every despawn-after-event whitelist row, by row id. */
     private static final Int2ObjectOpenHashMap<SpawnConditions> DESPAWN_RULE_CONDITIONS =
             new Int2ObjectOpenHashMap<SpawnConditions>();
+    /** Per-sweep scratch: active despawn row ids per world, cleared after each sweep so no world is kept. */
+    private static final Reference2ObjectOpenHashMap<World, IntOpenHashSet> SWEEP_ACTIVE_RULES =
+            new Reference2ObjectOpenHashMap<World, IntOpenHashSet>();
     /** Blacklist rows for mobs that have no whitelist row, by entity class. */
-    private static final Reference2ObjectOpenHashMap<Class<?>, List<SpawnRule>> BLACKLIST_ONLY =
-            new Reference2ObjectOpenHashMap<Class<?>, List<SpawnRule>>();
+    private static final Reference2ObjectOpenHashMap<Class<?>, SpawnRule[]> BLACKLIST_ONLY =
+            new Reference2ObjectOpenHashMap<Class<?>, SpawnRule[]>();
     /** Rows naming biomes that were not registered at startup; resolved as worlds load. */
     private static final List<SpawnRule> PENDING_BIOME_RULES = new ArrayList<SpawnRule>();
     /** Whitelist mob names that build their mobs through a factory instead of a registered entity. */
-    private static final Map<String, NamedFactory> NAMED_FACTORIES = new HashMap<String, NamedFactory>();
+    private static final Object2ObjectOpenHashMap<String, NamedFactory> NAMED_FACTORIES =
+            new Object2ObjectOpenHashMap<String, NamedFactory>();
     private static final Reference2ObjectOpenHashMap<Class<? extends EntityLiving>, RuleSet> DEFAULT_RULES =
             new Reference2ObjectOpenHashMap<>();
     private static final Reference2ObjectOpenHashMap<Class<?>, RuleSet> ACTIVE_RULES =
@@ -92,6 +104,9 @@ public final class ConfiguredMobSpawns {
     private static int[][] MISSING_LIST_SIZE = new int[0][];
     /** Scratch candidate weights for {@link #selectSpawn}; spawning runs only on the server thread. */
     private static long[] selectWeights = new long[16];
+    /** Scratch rule set per candidate, parallel to selectWeights; rule sets live for the whole run. */
+    private static RuleSet[] selectRuleSets = new RuleSet[16];
+    private static final SpawnRule[] NO_RULES = new SpawnRule[0];
     /** Incremented per selectSpawn call; see RuleSet.pickStamp. */
     private static int selectStamp;
     /** Scratch list for addConfiguredCandidates; server thread only, valid for one spawnRandomCreature call. */
@@ -99,12 +114,19 @@ public final class ConfiguredMobSpawns {
     private static final int[] EMPTY_IDS = new int[0];
     private static final BitSet WHITELIST_ONLY_BIOME_IDS = new BitSet();
     private static final Int2IntMap REALM_SPAWN_BIOMES = new Int2IntLinkedOpenHashMap();
+    /** Biome ids in REALM_SPAWN_BIOMES, so the common non-realm case is one bit test instead of a hash lookup. */
+    private static final BitSet REALM_BIOME_IDS = new BitSet();
 
     /** Dedicated realm biomes accept only spawn rows that explicitly target them. */
     public static void registerDedicatedSpawnBiome(int biomeId, int dimensionId) {
         REALM_SPAWN_BIOMES.put(biomeId, dimensionId);
+        if (biomeId >= 0) REALM_BIOME_IDS.set(biomeId);
     }
     private static boolean initialized;
+    /** Biome spawn lists before RiftFlux edited them, by biome id and creature type; see reload. */
+    private static SpawnSnapshot[][] ORIGINAL_SPAWNS = new SpawnSnapshot[0][];
+    /** Module default rows' biomes before WhitelistOnlyBiomes clipped them, so a reload can clip again from the start. */
+    private static final Reference2ObjectOpenHashMap<SpawnRule, BitSet> DEFAULT_BIOMES = new Reference2ObjectOpenHashMap<SpawnRule, BitSet>();
 
     private ConfiguredMobSpawns() {
     }
@@ -114,15 +136,142 @@ public final class ConfiguredMobSpawns {
             return;
         }
         initialized = true;
+        snapshotSpawnLists();
+        build();
+        MinecraftForge.EVENT_BUS.register(new ConfiguredMobSpawns());
+        FMLCommonHandler.instance().bus().register(new DespawnSweep());
+    }
 
+    /**
+     * Re-reads the Whitelist, Blacklist, WhitelistOnlyBiomes and spawn tier keys from the config file and rebuilds
+     * every rule, without a restart. Biome spawn lists go back to how they were before RiftFlux first edited them, then
+     * the new rows are applied the same way as at startup. Runs once per command on the server thread, between spawn
+     * passes; spawning itself reads the same frozen arrays as before, so a reload adds no per-tick cost.
+     *
+     * @return the number of biome spawn lists that could not be restored (add-only lists from some mods)
+     */
+    public static int reload() {
+        if (!initialized) {
+            throw new IllegalStateException("Mob spawn rules are not initialized yet.");
+        }
+        int unrestored = restoreSpawnLists();
+        ACTIVE_RULES.clear();
+        BLACKLIST_ONLY.clear();
+        PENDING_BIOME_RULES.clear();
+        DESPAWN_RULE_CONDITIONS.clear();
+        SWEEP_ACTIVE_RULES.clear();
+        for (RuleSet defaults : DEFAULT_RULES.values()) {
+            // Blacklist rows of the previous config were attached to module defaults; whitelist defaults stay.
+            defaults.blacklist.clear();
+        }
+        KillUnlockSpawns.prepareReload();
+        build();
+        // Biomes that appeared after startup (dimensions already loaded) resolve now instead of on the next world load.
+        if (!PENDING_BIOME_RULES.isEmpty()) {
+            resolvePendingBiomes();
+        }
+        KillUnlockSpawns.finishReload();
+        return unrestored;
+    }
+
+    /** Each biome's spawn entries and their weights before RiftFlux edited them; the starting point of a reload. */
+    private static void snapshotSpawnLists() {
+        BiomeGenBase[] biomes = BiomeGenBase.getBiomeGenArray();
+        EnumCreatureType[] types = EnumCreatureType.values();
+        ORIGINAL_SPAWNS = new SpawnSnapshot[biomes.length][];
+        for (BiomeGenBase biome : biomes) {
+            if (biome == null || biome.biomeID < 0 || biome.biomeID >= biomes.length) {
+                continue;
+            }
+            SpawnSnapshot[] lists = new SpawnSnapshot[types.length];
+            for (EnumCreatureType type : types) {
+                List<BiomeGenBase.SpawnListEntry> list = biome.getSpawnableList(type);
+                if (list != null) {
+                    lists[type.ordinal()] = new SpawnSnapshot(list);
+                }
+            }
+            ORIGINAL_SPAWNS[biome.biomeID] = lists;
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private static int restoreSpawnLists() {
+        BiomeGenBase[] biomes = BiomeGenBase.getBiomeGenArray();
+        EnumCreatureType[] types = EnumCreatureType.values();
+        int unrestored = 0;
+        for (BiomeGenBase biome : biomes) {
+            if (biome == null || biome.biomeID < 0 || biome.biomeID >= biomes.length) {
+                continue;
+            }
+            SpawnSnapshot[] lists = biome.biomeID < ORIGINAL_SPAWNS.length ? ORIGINAL_SPAWNS[biome.biomeID] : null;
+            for (EnumCreatureType type : types) {
+                List<BiomeGenBase.SpawnListEntry> list = biome.getSpawnableList(type);
+                SpawnSnapshot snapshot = lists == null ? null : lists[type.ordinal()];
+                if (list == null) {
+                    continue;
+                }
+                if (snapshot == null) {
+                    // Biome or list created after startup (a dimension's biome): no snapshot, so remove the entries of
+                    // configured mobs, which the rebuild re-adds. Spawns old rows removed from it cannot come back.
+                    Iterator<BiomeGenBase.SpawnListEntry> iterator = list.iterator();
+                    while (iterator.hasNext()) {
+                        if (ACTIVE_RULES.containsKey(iterator.next().entityClass) && !tryRemove(iterator)) {
+                            unrestored++;
+                            break;
+                        }
+                    }
+                    continue;
+                }
+                if (!snapshot.restore(list)) {
+                    unrestored++;
+                }
+            }
+        }
+        return unrestored;
+    }
+
+    /** One biome spawn list as it was at startup, including each entry's weight and group size (addSpawn edits those in place). */
+    private static final class SpawnSnapshot {
+        private final BiomeGenBase.SpawnListEntry[] entries;
+        private final int[] values;
+
+        private SpawnSnapshot(List<BiomeGenBase.SpawnListEntry> list) {
+            entries = list.toArray(new BiomeGenBase.SpawnListEntry[list.size()]);
+            values = new int[entries.length * 3];
+            for (int i = 0; i < entries.length; i++) {
+                values[i * 3] = entries[i].itemWeight;
+                values[i * 3 + 1] = entries[i].minGroupCount;
+                values[i * 3 + 2] = entries[i].maxGroupCount;
+            }
+        }
+
+        /** @return false for add-only lists (DragonAPI), which keep their current entries; see tryRemove. */
+        private boolean restore(List<BiomeGenBase.SpawnListEntry> list) {
+            for (int i = 0; i < entries.length; i++) {
+                entries[i].itemWeight = values[i * 3];
+                entries[i].minGroupCount = values[i * 3 + 1];
+                entries[i].maxGroupCount = values[i * 3 + 2];
+            }
+            try {
+                list.clear();
+            } catch (UnsupportedOperationException addOnlyList) {
+                return false;
+            }
+            Collections.addAll(list, entries);
+            return true;
+        }
+    }
+
+    /** Parses the configured rows and applies them to the biome spawn lists; startup and /riftflux spawns reload. */
+    private static void build() {
         List<SpawnRule> whitelist = parseRules(ModConfig.mobSpawnWhitelist, true);
         List<SpawnRule> blacklist = parseRules(ModConfig.mobSpawnBlacklist, false);
         setWhitelistOnlyBiomes(parseWhitelistOnlyBiomes(ModConfig.mobSpawnWhitelistOnlyBiomes));
 
         for (SpawnRule rule : whitelist) {
             NamedFactory namedFactory = NAMED_FACTORIES.get(rule.mobName.toLowerCase(Locale.ROOT));
-            Class<? extends EntityLiving> entityClass = namedFactory != null
-                    ? namedFactory.representativeClass : resolveLivingClass(rule.mobName);
+            Class<? extends EntityLiving> entityClass = namedFactory != null ? namedFactory.representativeClass
+                    : rule.resolvedClass != null ? rule.resolvedClass : resolveLivingClass(rule.mobName);
             if (entityClass == null) {
                 FMLLog.warning("[RiftFlux] Ignoring mob spawn whitelist entry with unknown living entity '%s'.", rule.mobName);
                 continue;
@@ -140,6 +289,7 @@ public final class ConfiguredMobSpawns {
             }
             ruleSet.whitelist.add(rule);
             rule.ruleSet = ruleSet;
+            KillUnlockSpawns.track(rule.conditions);
             if (!rule.pendingBiomeNames.isEmpty()) {
                 PENDING_BIOME_RULES.add(rule);
             }
@@ -154,28 +304,39 @@ public final class ConfiguredMobSpawns {
         for (RuleSet defaults : DEFAULT_RULES.values()) {
             if (defaults.whitelist.isEmpty() || ACTIVE_RULES.containsKey(defaults.entityClass)) continue;
             for (SpawnRule rule : defaults.whitelist) {
+                // Kept unclipped so a reload with different WhitelistOnlyBiomes starts from the module's own biomes.
+                BitSet original = DEFAULT_BIOMES.get(rule);
+                if (original == null) {
+                    DEFAULT_BIOMES.put(rule, (BitSet) rule.matchingBiomeIds.clone());
+                } else {
+                    rule.matchingBiomeIds.clear();
+                    rule.matchingBiomeIds.or(original);
+                }
                 rule.matchingBiomeIds.andNot(WHITELIST_ONLY_BIOME_IDS);
             }
             ACTIVE_RULES.put(defaults.entityClass, defaults);
         }
-        DEFAULT_RULES.clear();
 
+        Reference2ObjectOpenHashMap<Class<?>, ObjectArrayList<SpawnRule>> blacklistOnly =
+                new Reference2ObjectOpenHashMap<Class<?>, ObjectArrayList<SpawnRule>>();
         for (SpawnRule rule : blacklist) {
-            Class<? extends EntityLiving> entityClass = resolveLivingClass(rule.mobName);
+            Class<? extends EntityLiving> entityClass = rule.resolvedClass != null
+                    ? rule.resolvedClass : resolveLivingClass(rule.mobName);
             if (entityClass == null) {
                 FMLLog.warning("[RiftFlux] Ignoring mob spawn blacklist entry with unknown living entity '%s'.", rule.mobName);
                 continue;
             }
+            KillUnlockSpawns.track(rule.conditions);
 
             RuleSet ruleSet = ACTIVE_RULES.get(entityClass);
             if (ruleSet != null) {
                 ruleSet.blacklist.add(rule);
             } else {
                 // Mobs without whitelist rows keep their own natural spawns, minus what their blacklist rows exclude.
-                List<SpawnRule> rules = BLACKLIST_ONLY.get(entityClass);
+                ObjectArrayList<SpawnRule> rules = blacklistOnly.get(entityClass);
                 if (rules == null) {
-                    rules = new ArrayList<SpawnRule>(1);
-                    BLACKLIST_ONLY.put(entityClass, rules);
+                    rules = new ObjectArrayList<SpawnRule>(1);
+                    blacklistOnly.put(entityClass, rules);
                 }
                 rules.add(rule);
             }
@@ -184,15 +345,21 @@ public final class ConfiguredMobSpawns {
             }
         }
 
+        // Spawn checks read frozen arrays from here on.
+        for (Reference2ObjectMap.Entry<Class<?>, ObjectArrayList<SpawnRule>> entry : blacklistOnly.reference2ObjectEntrySet()) {
+            BLACKLIST_ONLY.put(entry.getKey(), entry.getValue().toArray(NO_RULES));
+        }
+        for (RuleSet ruleSet : ACTIVE_RULES.values()) {
+            ruleSet.freeze();
+        }
+
         for (RuleSet ruleSet : ACTIVE_RULES.values()) {
             removeExistingSpawns(ruleSet.entityClass);
             registerWhitelistSpawns(ruleSet);
         }
         removeUnwhitelistedSpawnsFromWhitelistOnlyBiomes();
         indexRulesByType();
-
-        MinecraftForge.EVENT_BUS.register(new ConfiguredMobSpawns());
-        FMLCommonHandler.instance().bus().register(new DespawnSweep());
+        KillUnlockSpawns.activate();
     }
 
     /**
@@ -205,6 +372,10 @@ public final class ConfiguredMobSpawns {
         if (PENDING_BIOME_RULES.isEmpty() || event.world == null || event.world.isRemote) {
             return;
         }
+        resolvePendingBiomes();
+    }
+
+    private static void resolvePendingBiomes() {
         BiomeGenBase[] biomes = BiomeGenBase.getBiomeGenArray();
         boolean registered = false;
         for (int i = PENDING_BIOME_RULES.size() - 1; i >= 0; i--) {
@@ -233,19 +404,9 @@ public final class ConfiguredMobSpawns {
     }
 
     /** True when a mob without whitelist rows is excluded here by one of its blacklist rows. */
-    private static boolean isBlacklistedOnly(Class<?> entityClass, World world, int y, BiomeGenBase biome) {
-        List<SpawnRule> rules = BLACKLIST_ONLY.get(entityClass);
-        if (rules == null) {
-            return false;
-        }
-        int dimension = world.provider.dimensionId;
-        for (int i = 0, n = rules.size(); i < n; i++) {
-            SpawnRule rule = rules.get(i);
-            if (rule.matches(dimension, biome) && rule.conditions.matches(world, y)) {
-                return true;
-            }
-        }
-        return false;
+    private static boolean isBlacklistedOnly(Class<?> entityClass, World world, int x, int y, int z, BiomeGenBase biome) {
+        SpawnRule[] rules = BLACKLIST_ONLY.get(entityClass);
+        return rules != null && anyBlacklistMatches(rules, world, world.provider.dimensionId, x, y, z, biome);
     }
 
     /**
@@ -368,7 +529,7 @@ public final class ConfiguredMobSpawns {
             return;
         }
 
-        if (ruleSet == null && isBlacklistedOnly(event.entityLiving.getClass(), world, y, biome)) {
+        if (ruleSet == null && isBlacklistedOnly(event.entityLiving.getClass(), world, x, y, z, biome)) {
             event.setResult(Event.Result.DENY);
             return;
         }
@@ -383,7 +544,7 @@ public final class ConfiguredMobSpawns {
             }
             return;
         }
-        if (!ruleSet.allows(world, y, biome)) {
+        if (!ruleSet.allows(world, x, y, z, biome)) {
             event.setResult(Event.Result.DENY);
             return;
         }
@@ -395,7 +556,7 @@ public final class ConfiguredMobSpawns {
             event.setResult(Event.Result.ALLOW);
         }
 
-        markEventSpawn(event.entityLiving, ruleSet, world, y, biome);
+        markEventSpawn(event.entityLiving, ruleSet, world, x, y, z, biome);
     }
 
     /**
@@ -450,7 +611,7 @@ public final class ConfiguredMobSpawns {
         // Read without getEntityData(), which would create (and save) an empty compound on every mob.
         NBTTagCompound data = ((EntityCustomDataAccessor) entity).riftflux$getCustomEntityDataOrNull();
         if (data != null && data.getBoolean(EVENT_DESPAWN_MARKER)) {
-            EVENT_DESPAWN_ENTITIES.add(entity);
+            EVENT_DESPAWN_ENTITIES.put(entity, data.getIntArray(EVENT_DESPAWN_RULES));
         }
     }
 
@@ -462,12 +623,16 @@ public final class ConfiguredMobSpawns {
                     || MinecraftServer.getServer().getTickCounter() % EVENT_DESPAWN_CHECK_INTERVAL != 0) {
                 return;
             }
-            Iterator<EntityLivingBase> iterator = EVENT_DESPAWN_ENTITIES.iterator();
+            // Each world's event state is evaluated once per sweep for every despawn row, then each mob is only a few set
+            // lookups. Evaluating per mob would rebuild WorldEventSnapshot whenever consecutive mobs are in different worlds.
+            Iterator<Map.Entry<EntityLivingBase, int[]>> iterator = EVENT_DESPAWN_ENTITIES.entrySet().iterator();
             while (iterator.hasNext()) {
-                EntityLivingBase entity = iterator.next();
+                Map.Entry<EntityLivingBase, int[]> entry = iterator.next();
+                // The iterator holds the key strongly while visiting it; cleared keys are skipped.
+                EntityLivingBase entity = entry.getKey();
                 if (entity.isDead || entity.worldObj == null) {
                     iterator.remove();
-                } else if (!isEventStillActive(entity)) {
+                } else if (!isEventStillActive(entry.getValue(), activeRuleIds(entity.worldObj))) {
                     iterator.remove();
                     if (isTamed(entity)) {
                         clearEventDespawnMarker(entity.getEntityData());
@@ -476,34 +641,42 @@ public final class ConfiguredMobSpawns {
                     }
                 }
             }
+            SWEEP_ACTIVE_RULES.clear();
         }
     }
 
-    /** True while any whitelist row the mob spawned under still has its events active. */
-    private static boolean isEventStillActive(EntityLivingBase entity) {
-        int[] ruleIds = entity.getEntityData().getIntArray(EVENT_DESPAWN_RULES);
-        if (ruleIds.length == 0) {
-            return true;
+    /** Ids of the despawn rows whose events hold in this world now; built at most once per world per sweep. */
+    private static IntOpenHashSet activeRuleIds(World world) {
+        IntOpenHashSet active = SWEEP_ACTIVE_RULES.get(world);
+        if (active == null) {
+            active = new IntOpenHashSet();
+            WorldEventSnapshot snapshot = WorldEventSnapshot.of(world);
+            for (Int2ObjectMap.Entry<SpawnConditions> rule : DESPAWN_RULE_CONDITIONS.int2ObjectEntrySet()) {
+                if (rule.getValue().matchesEvents(snapshot)) {
+                    active.add(rule.getIntKey());
+                }
+            }
+            SWEEP_ACTIVE_RULES.put(world, active);
         }
-        WorldEventSnapshot snapshot = WorldEventSnapshot.of(entity.worldObj);
+        return active;
+    }
+
+    /** True while any whitelist row the mob spawned under still has its events active. */
+    private static boolean isEventStillActive(int[] ruleIds, IntOpenHashSet activeIds) {
         boolean anyKnown = false;
         for (int id : ruleIds) {
-            SpawnConditions conditions = DESPAWN_RULE_CONDITIONS.get(id);
-            if (conditions == null) {
-                continue;
-            }
-            anyKnown = true;
-            if (conditions.matchesEvents(snapshot)) {
+            if (activeIds.contains(id)) {
                 return true;
             }
+            anyKnown |= DESPAWN_RULE_CONDITIONS.containsKey(id);
         }
         // Rows edited or removed since the mob spawned no longer define an event; keep the mob.
         return !anyKnown;
     }
 
     private static void markEventSpawn(EntityLivingBase entity, RuleSet ruleSet,
-            World world, int y, BiomeGenBase biome) {
-        int[] ruleIds = ruleSet.getEventDespawnRuleIds(world, y, biome);
+            World world, int x, int y, int z, BiomeGenBase biome) {
+        int[] ruleIds = ruleSet.getEventDespawnRuleIds(world, x, y, z, biome);
         if (ruleIds.length == 0) {
             return;
         }
@@ -567,56 +740,55 @@ public final class ConfiguredMobSpawns {
 
         BiomeGenBase biome = world.getBiomeGenForCoords(x, z);
         boolean hostileAllowed = HostileSpawnRules.allowsNaturalHostileSpawning(world);
+        int dimension = world.provider.dimensionId;
         int size = candidates.size();
         if (selectWeights.length < size) {
-            selectWeights = new long[Math.max(size, selectWeights.length * 2)];
+            int capacity = Math.max(size, selectWeights.length * 2);
+            selectWeights = new long[capacity];
+            selectRuleSets = new RuleSet[capacity];
         }
         long[] weights = selectWeights;
+        // Each candidate's rule set is looked up once per roll and reused by the weighting and the final pick.
+        RuleSet[] ruleSets = selectRuleSets;
         int pickStamp = ++selectStamp;
         long total = 0;
-        int index = 0;
         for (int i = 0; i < size; i++) {
             BiomeGenBase.SpawnListEntry candidate = candidates.get(i);
-            // A mob with configured rules is weighted by its rules, not by the entry, so only its first entry in the
-            // list may count. Further entries (several rule rows in one biome, or another mod's entry that could not
-            // be removed from an add-only list) would otherwise multiply its share.
-            long weight = isRepeatedRuledClass(candidate, pickStamp) ? 0 : activeWeight(candidate, world, biome, y, hostileAllowed);
-            weights[index++] = weight;
+            RuleSet rules = ACTIVE_RULES.get(candidate.entityClass);
+            ruleSets[i] = rules;
+            long weight;
+            if (rules != null && rules.pickStamp == pickStamp) {
+                // A mob with configured rules is weighted by its rules, not by the entry, so only its first entry in
+                // the list may count. Further entries (several rule rows in one biome, or another mod's entry that
+                // could not be removed from an add-only list) would otherwise multiply its share. O(1) per entry:
+                // each rule set remembers the last pick it was counted in.
+                weight = 0;
+            } else {
+                if (rules != null) rules.pickStamp = pickStamp;
+                weight = activeWeight(candidate, rules, world, dimension, biome, x, y, z, hostileAllowed);
+            }
+            weights[i] = weight;
             total += weight;
         }
         if (total == 0) return null;
         long roll = (long) (world.rand.nextDouble() * total);
-        index = 0;
-        for (BiomeGenBase.SpawnListEntry candidate : candidates) {
-            long weight = weights[index++];
+        BiomeGenBase.SpawnListEntry picked = null;
+        for (int i = 0; i < size; i++) {
+            long weight = weights[i];
             if (roll >= weight) { roll -= weight; continue; }
-            RuleSet rules = ACTIVE_RULES.get(candidate.entityClass);
-            if (rules == null) return candidate;
-            int dimension = world.provider.dimensionId;
-            for (SpawnRule rule : rules.whitelist) {
-                if (!rule.matchesWhitelist(dimension, biome) || !rule.conditions.matches(world, y)) continue;
+            RuleSet rules = ruleSets[i];
+            if (rules == null) { picked = candidates.get(i); break; }
+            SpawnRule[] whitelist = rules.whitelistRules;
+            for (int r = 0; r < whitelist.length; r++) {
+                SpawnRule rule = whitelist[r];
+                if (!rule.matchesWhitelist(dimension, biome) || !rule.conditions.matches(world, x, y, z)) continue;
                 int ruleWeight = rule.getRegistrationWeight(biome);
-                if (roll < ruleWeight) return rule.spawnEntry;
+                if (roll < ruleWeight) { picked = rule.spawnEntry; break; }
                 roll -= ruleWeight;
             }
+            if (picked != null) break;
         }
-        return null;
-    }
-
-    /**
-     * True when an earlier candidate of this pick already stood for the same rule set. O(1): each rule set remembers
-     * the last pick it was counted in, so long spawn lists (hundreds of modded mobs) cost nothing extra.
-     */
-    private static boolean isRepeatedRuledClass(BiomeGenBase.SpawnListEntry candidate, int pickStamp) {
-        RuleSet rules = ACTIVE_RULES.get(candidate.entityClass);
-        if (rules == null) {
-            return false;
-        }
-        if (rules.pickStamp == pickStamp) {
-            return true;
-        }
-        rules.pickStamp = pickStamp;
-        return false;
+        return picked;
     }
 
     /** Add active configured mobs before potential-spawn event handlers run. */
@@ -645,7 +817,7 @@ public final class ConfiguredMobSpawns {
         }
         for (RuleSet ruleSet : ruleSets) {
             if (containsEntityClass(candidates, ruleSet.entityClass)
-                    || !ruleSet.allows(world, y, biome)) {
+                    || !ruleSet.allows(world, x, y, z, biome)) {
                 continue;
             }
 
@@ -675,26 +847,43 @@ public final class ConfiguredMobSpawns {
         return false;
     }
 
-    /** Natural spawn rules for one candidate, with the biome and hostile window resolved once per roll. */
-    private static long activeWeight(BiomeGenBase.SpawnListEntry candidate, World world,
-            BiomeGenBase biome, int y, boolean hostileAllowed) {
+    /** Natural spawn rules for one candidate, with its rule set, the biome and hostile window resolved once per roll. */
+    private static long activeWeight(BiomeGenBase.SpawnListEntry candidate, RuleSet rules, World world, int dimension,
+            BiomeGenBase biome, int x, int y, int z, boolean hostileAllowed) {
         if (!hostileAllowed && HostileSpawnRules.isHostileClass(candidate.entityClass)) return 0;
-        RuleSet rules = ACTIVE_RULES.get(candidate.entityClass);
         if (rules == null) {
-            return biome != null && isWhitelistOnlyBiome(biome.biomeID) || isBlacklistedOnly(candidate.entityClass, world, y, biome)
+            return biome != null && isWhitelistOnlyBiome(biome.biomeID) || isBlacklistedOnly(candidate.entityClass, world, x, y, z, biome)
                     ? 0 : Math.max(0, candidate.itemWeight);
         }
-        int dimension = world.provider.dimensionId;
-        for (SpawnRule rule : rules.blacklist) {
-            if (rule.matches(dimension, biome) && rule.conditions.matches(world, y)) return 0;
-        }
+        if (anyBlacklistMatches(rules.blacklistRules, world, dimension, x, y, z, biome)) return 0;
+        SpawnRule[] whitelist = rules.whitelistRules;
         long weight = 0;
-        for (SpawnRule rule : rules.whitelist) {
-            if (rule.matchesWhitelist(dimension, biome) && rule.conditions.matches(world, y)) {
+        for (int i = 0; i < whitelist.length; i++) {
+            SpawnRule rule = whitelist[i];
+            if (rule.matchesWhitelist(dimension, biome) && rule.conditions.matches(world, x, y, z)) {
                 weight += rule.getRegistrationWeight(biome);
             }
         }
         return weight;
+    }
+
+    /** Biome and dimension first (bit tests), conditions last; blacklist rows match by biome alone. */
+    private static boolean anyBlacklistMatches(SpawnRule[] rules, World world, int dimension, int x, int y, int z,
+            BiomeGenBase biome) {
+        for (int i = 0; i < rules.length; i++) {
+            SpawnRule rule = rules[i];
+            if (rule.matches(dimension, biome) && rule.conditions.matches(world, x, y, z)) return true;
+        }
+        return false;
+    }
+
+    private static boolean anyWhitelistMatches(SpawnRule[] rules, World world, int dimension, int x, int y, int z,
+            BiomeGenBase biome) {
+        for (int i = 0; i < rules.length; i++) {
+            SpawnRule rule = rules[i];
+            if (rule.matchesWhitelist(dimension, biome) && rule.conditions.matches(world, x, y, z)) return true;
+        }
+        return false;
     }
 
     private static Int2ObjectLinkedOpenHashMap<List<BiomeGenBase>> collectRegistrationBiomesByWeight(SpawnRule rule) {
@@ -813,6 +1002,28 @@ public final class ConfiguredMobSpawns {
 
         for (String raw : entries) {
             try {
+                String trimmed = raw == null ? "" : raw.trim();
+                int bar = trimmed.indexOf('|');
+                String mobName = (bar < 0 ? trimmed : trimmed.substring(0, bar)).trim();
+                if (mobName.endsWith(":*") && !trimmed.startsWith("#")) {
+                    // modid:* stands for one row per living entity that mod registered, all sharing the other fields.
+                    List<Class<? extends EntityLiving>> mobs = livingClassesOfMod(mobName.substring(0, mobName.length() - 2).trim());
+                    if (mobs.isEmpty()) {
+                        FMLLog.warning("[RiftFlux] Spawn rule '%s' matches no living entity of mod '%s'.", raw, mobName);
+                    } else {
+                        FMLLog.info("[RiftFlux] Spawn rule '%s' expands to %d living entities of mod '%s'.", raw, mobs.size(), mobName);
+                    }
+                    String rest = bar < 0 ? "" : trimmed.substring(bar);
+                    // Fields are parsed once and shared; each class keeps its own biome sets (pending biomes resolve per row).
+                    SpawnConditions shared = null;
+                    for (Class<? extends EntityLiving> mob : mobs) {
+                        SpawnRule rule = SpawnRule.parse(EntityList.classToStringMapping.get(mob) + rest, whitelist, mob, shared);
+                        if (rule == null) break;
+                        shared = rule.conditions;
+                        rules.add(rule);
+                    }
+                    continue;
+                }
                 SpawnRule rule = SpawnRule.parse(raw, whitelist);
                 if (rule != null) rules.add(rule);
             } catch (IllegalArgumentException error) {
@@ -821,6 +1032,27 @@ public final class ConfiguredMobSpawns {
             }
         }
         return rules;
+    }
+
+    /** Every registered living entity of the mod; minecraft = entities no mod registered. */
+    @SuppressWarnings("unchecked")
+    static List<Class<? extends EntityLiving>> livingClassesOfMod(String modId) {
+        List<Class<? extends EntityLiving>> out = new ArrayList<Class<? extends EntityLiving>>();
+        for (Object entryObj : EntityList.classToStringMapping.entrySet()) {
+            Map.Entry<?, ?> entry = (Map.Entry<?, ?>) entryObj;
+            if (!(entry.getKey() instanceof Class) || !(entry.getValue() instanceof String)
+                    || !EntityLiving.class.isAssignableFrom((Class<?>) entry.getKey())) {
+                continue;
+            }
+            Class<? extends EntityLiving> type = (Class<? extends EntityLiving>) entry.getKey();
+            EntityRegistry.EntityRegistration registration = EntityRegistry.instance().lookupModSpawn(type, false);
+            String owner = registration == null || registration.getContainer() == null
+                    ? "minecraft" : registration.getContainer().getModId();
+            if (owner.equalsIgnoreCase(modId)) {
+                out.add(type);
+            }
+        }
+        return out;
     }
 
     private static IntSet parseWhitelistOnlyBiomes(String[] entries) {
@@ -869,7 +1101,7 @@ public final class ConfiguredMobSpawns {
     }
 
     private static boolean rejectsHostile(RuleSet ruleSet, World world, int x, int y, int z, BiomeGenBase biome) {
-        boolean ownTime = ruleSet != null && ruleSet.overridesTime(world, y, biome);
+        boolean ownTime = ruleSet != null && ruleSet.overridesTime(world, x, y, z, biome);
         return !HostileSpawnRules.allowsNaturalHostileSpawnAt(world, x, y, z, ownTime)
                 || !ownTime && isBrightDaylightSurface(world, x, y, z);
     }
@@ -886,7 +1118,7 @@ public final class ConfiguredMobSpawns {
     }
 
     @SuppressWarnings("unchecked")
-    private static Class<? extends EntityLiving> resolveLivingClass(String mobName) {
+    static Class<? extends EntityLiving> resolveLivingClass(String mobName) {
         if (mobName == null || mobName.trim().isEmpty()) {
             return null;
         }
@@ -1049,10 +1281,30 @@ public final class ConfiguredMobSpawns {
         private final FactorySpawnListEntry.Factory factory;
         /** Entry added to dimension-provided candidate lists; its weight is replaced by the rule weights. */
         private final BiomeGenBase.SpawnListEntry candidateEntry;
-        private final List<SpawnRule> whitelist = new ArrayList<SpawnRule>();
-        private final List<SpawnRule> blacklist = new ArrayList<SpawnRule>();
+        /** Rows while rules are being collected at startup; spawn checks read the frozen arrays below. */
+        private final ObjectArrayList<SpawnRule> whitelist = new ObjectArrayList<SpawnRule>();
+        private final ObjectArrayList<SpawnRule> blacklist = new ObjectArrayList<SpawnRule>();
+        /** Frozen copies read by every spawn check: indexed loops, no iterator per call. */
+        private SpawnRule[] whitelistRules = NO_RULES;
+        private SpawnRule[] blacklistRules = NO_RULES;
+        /** Whether any whitelist row has its own time window; otherwise overridesTime is always false. */
+        private boolean anyTimeWindow;
+        /** Whether any whitelist row despawns after its events; otherwise no mob of this set is marked. */
+        private boolean anyEventDespawn;
         /** Last selectSpawn call this rule set was counted in; server thread only. */
         private int pickStamp;
+
+        /** Called once every row is attached, before any spawn check. */
+        private void freeze() {
+            whitelistRules = whitelist.toArray(NO_RULES);
+            blacklistRules = blacklist.toArray(NO_RULES);
+            anyTimeWindow = false;
+            anyEventDespawn = false;
+            for (SpawnRule rule : whitelistRules) {
+                anyTimeWindow |= rule.conditions.hasTimeWindow();
+                anyEventDespawn |= rule.despawnAfterEvent && rule.conditions.hasEventTrigger();
+            }
+        }
 
         private RuleSet(Class<? extends EntityLiving> entityClass, EnumCreatureType creatureType,
                 FactorySpawnListEntry.Factory factory) {
@@ -1072,39 +1324,40 @@ public final class ConfiguredMobSpawns {
                     : new FactorySpawnListEntry(entityClass, 1, 1, 1, factory);
         }
 
-        private boolean overridesTime(World world, int y, BiomeGenBase biome) {
+        private boolean overridesTime(World world, int x, int y, int z, BiomeGenBase biome) {
+            if (!anyTimeWindow) {
+                return false;
+            }
             int dimension = world.provider.dimensionId;
-            for (SpawnRule rule : whitelist) {
-                if (rule.matchesWhitelist(dimension, biome) && rule.conditions.hasTimeWindow()
-                        && rule.conditions.matches(world, y)) return true;
+            SpawnRule[] rules = whitelistRules;
+            for (int i = 0; i < rules.length; i++) {
+                SpawnRule rule = rules[i];
+                if (rule.conditions.hasTimeWindow() && rule.matchesWhitelist(dimension, biome)
+                        && rule.conditions.matches(world, x, y, z)) return true;
             }
             return false;
         }
 
-        private boolean allows(World world, int y, BiomeGenBase biome) {
+        private boolean allows(World world, int x, int y, int z, BiomeGenBase biome) {
             int dimension = world.provider.dimensionId;
-            for (SpawnRule rule : blacklist) {
-                if (rule.matches(dimension, biome) && rule.conditions.matches(world, y)) {
-                    return false;
-                }
-            }
-            for (SpawnRule rule : whitelist) {
-                if (rule.matchesWhitelist(dimension, biome) && rule.conditions.matches(world, y)) {
-                    return true;
-                }
-            }
-            return false;
+            return !anyBlacklistMatches(blacklistRules, world, dimension, x, y, z, biome)
+                    && anyWhitelistMatches(whitelistRules, world, dimension, x, y, z, biome);
         }
 
         /** Ids of the matching despawn-after-event rows; the mob stays while any of their events holds. */
-        private int[] getEventDespawnRuleIds(World world, int y, BiomeGenBase biome) {
+        private int[] getEventDespawnRuleIds(World world, int x, int y, int z, BiomeGenBase biome) {
+            if (!anyEventDespawn) {
+                return EMPTY_IDS;
+            }
             int dimension = world.provider.dimensionId;
             IntArrayList ids = null;
-            for (SpawnRule rule : whitelist) {
+            SpawnRule[] rules = whitelistRules;
+            for (int i = 0; i < rules.length; i++) {
+                SpawnRule rule = rules[i];
                 if (rule.despawnAfterEvent
                         && rule.conditions.hasEventTrigger()
                         && rule.matchesWhitelist(dimension, biome)
-                        && rule.conditions.matches(world, y)) {
+                        && rule.conditions.matches(world, x, y, z)) {
                     if (ids == null) {
                         ids = new IntArrayList(2);
                     }
@@ -1134,6 +1387,8 @@ public final class ConfiguredMobSpawns {
         /** Stable id of this row (hash of its text), stored on event-spawned mobs to find their row again. */
         private int id;
         private final String mobName;
+        /** Entity class known at parse time (modid:* rows); null when mobName is resolved at init. */
+        private Class<? extends EntityLiving> resolvedClass;
         private final int weight;
         private final int minGroup;
         private final int maxGroup;
@@ -1184,6 +1439,15 @@ public final class ConfiguredMobSpawns {
         }
 
         private static SpawnRule parse(String raw, boolean whitelist) {
+            return parse(raw, whitelist, null, null);
+        }
+
+        /**
+         * @param resolved the entity class when the caller already knows it (modid:* rows), or null to resolve the name
+         * @param shared conditions already parsed from identical fields (modid:* rows), or null to parse them
+         */
+        private static SpawnRule parse(String raw, boolean whitelist, Class<? extends EntityLiving> resolved,
+                SpawnConditions shared) {
             if (raw == null) {
                 return null;
             }
@@ -1206,7 +1470,7 @@ public final class ConfiguredMobSpawns {
 
             int[] group = parseGroupSize(getPart(parts, 2));
             BiomeSelectorParse biomeSelectors = parseBiomeSelectors(getPart(parts, 5), mobName);
-            SpawnConditions conditions = SpawnConditions.parse(parts);
+            SpawnConditions conditions = shared != null ? shared : SpawnConditions.parse(parts);
             SpawnRule rule = new SpawnRule(
                     mobName,
                     weight,
@@ -1222,6 +1486,7 @@ public final class ConfiguredMobSpawns {
                     conditions
             );
             rule.id = trimmed.hashCode();
+            rule.resolvedClass = resolved;
             return rule;
         }
 
@@ -1235,7 +1500,7 @@ public final class ConfiguredMobSpawns {
 
         private boolean matchesRegistrationBiome(BiomeGenBase biome) {
             if (!matchesBiome(biome)) return false;
-            if (!REALM_SPAWN_BIOMES.containsKey(biome.biomeID)) return true;
+            if (biome.biomeID < 0 || !REALM_BIOME_IDS.get(biome.biomeID)) return true;
             int realm = REALM_SPAWN_BIOMES.get(biome.biomeID);
             return dimensions.contains(realm) || (dimensions.isEmpty() && biomeIds.contains(biome.biomeID));
         }
@@ -1326,7 +1591,7 @@ public final class ConfiguredMobSpawns {
         }
 
         private static Set<BiomeDictionary.Type> parseBiomeTypeSet(String value) {
-            Set<BiomeDictionary.Type> out = new LinkedHashSet<BiomeDictionary.Type>();
+            Set<BiomeDictionary.Type> out = new ObjectLinkedOpenHashSet<BiomeDictionary.Type>();
             if (value == null || value.trim().isEmpty()) {
                 return out;
             }

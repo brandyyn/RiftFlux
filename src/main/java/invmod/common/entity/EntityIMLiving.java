@@ -1,5 +1,7 @@
 package invmod.common.entity;
 
+import it.unimi.dsi.fastutil.objects.Reference2ObjectOpenHashMap;
+
 import invmod.common.IBlockAccessExtended;
 import invmod.common.INotifyTask;
 import invmod.common.IPathfindable;
@@ -17,7 +19,6 @@ import invmod.common.util.MathUtil;
 
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import it.unimi.dsi.fastutil.objects.Reference2IntOpenHashMap;
@@ -120,7 +121,7 @@ public abstract class EntityIMLiving extends EntityCreature implements IMob, IPa
 	protected static final float AIR_BASE_COST = 1.0F;
 	protected static final Reference2FloatOpenHashMap<Block> blockCosts = new Reference2FloatOpenHashMap<Block>();
 	private static final Reference2FloatOpenHashMap<Block> blockStrength = new Reference2FloatOpenHashMap<Block>();
-	private static final Map<Block, BlockSpecial> blockSpecials = new HashMap();
+	private static final Map<Block, BlockSpecial> blockSpecials = new Reference2ObjectOpenHashMap();
 	private static final Reference2IntOpenHashMap<Block> blockType = new Reference2IntOpenHashMap<Block>();
     // Identity set: checked for every block a pathing invasion mob considers breaking.
     protected static final java.util.Set<Block> unDestructableBlocks = new it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet<Block>(

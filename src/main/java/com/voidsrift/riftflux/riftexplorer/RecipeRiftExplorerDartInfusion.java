@@ -9,6 +9,12 @@ import zairus.worldexplorer.archery.items.DartEffectHelper;
 import zairus.worldexplorer.archery.items.WEArcheryItems;
 
 public class RecipeRiftExplorerDartInfusion implements IRecipe {
+    // Register with Forge's recipe sorter so the class gets a sort position (no "Unknown recipe class" log).
+    static {
+        net.minecraftforge.oredict.RecipeSorter.register("riftflux:recipe_rift_explorer_dart_infusion", RecipeRiftExplorerDartInfusion.class,
+                net.minecraftforge.oredict.RecipeSorter.Category.SHAPELESS, "after:minecraft:shapeless");
+    }
+
     @Override
     public boolean matches(InventoryCrafting inventory, World world) {
         return this.getCraftingResult(inventory) != null;

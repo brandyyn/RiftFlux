@@ -30,7 +30,7 @@ public final class PostProcessDimensionSettings {
     public final float celestialBloomThreshold;
     public final float celestialBloomRadiusPixels;
     // Derived once per immutable settings object; consumed by all passes/programs.
-    final boolean colorGradeActive;
+    public final boolean colorGradeActive;
     final float bloomResolutionScale;
     final float uploadGamma;
     final float gradeGain;

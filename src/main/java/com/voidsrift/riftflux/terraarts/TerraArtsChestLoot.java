@@ -1,13 +1,14 @@
 package com.voidsrift.riftflux.terraarts;
 
+import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
+import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet;
+
 import com.voidsrift.riftflux.ModConfig;
 import com.voidsrift.riftflux.loot.RiftFluxLootPools;
 import cpw.mods.fml.common.FMLLog;
 import cpw.mods.fml.common.registry.GameRegistry;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -167,7 +168,7 @@ public final class TerraArtsChestLoot {
         }
 
         Map<String, List<WeightedRandomChestContent>> parsedEntries =
-                new HashMap<String, List<WeightedRandomChestContent>>();
+                new Object2ObjectOpenHashMap<String, List<WeightedRandomChestContent>>();
         if (entryDefinitions != null) {
             for (String definition : entryDefinitions) {
                 parsePoolEntry(definition, parsedEntries);
@@ -175,7 +176,7 @@ public final class TerraArtsChestLoot {
         }
         appendUniversalCustomEntries(poolChoices, parsedEntries);
         Map<String, WeightedRandomChestContent[]> customEntries =
-                new HashMap<String, WeightedRandomChestContent[]>();
+                new Object2ObjectOpenHashMap<String, WeightedRandomChestContent[]>();
         for (Map.Entry<String, List<WeightedRandomChestContent>> entry : parsedEntries.entrySet()) {
             List<WeightedRandomChestContent> values = entry.getValue();
             customEntries.put(
@@ -190,7 +191,7 @@ public final class TerraArtsChestLoot {
     private static void appendUniversalCustomEntries(
             PoolChoice[][] poolChoices,
             Map<String, List<WeightedRandomChestContent>> target) {
-        Set<String> appendedPools = new HashSet<String>();
+        Set<String> appendedPools = new ObjectOpenHashSet<String>();
         for (PoolChoice[] choices : poolChoices) {
             if (choices == null) {
                 continue;

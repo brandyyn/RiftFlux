@@ -1,5 +1,6 @@
 package com.voidsrift.riftflux.mixin.early;
 
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.voidsrift.riftflux.client.sky.FogStateCompat;
 import com.voidsrift.riftflux.client.sky.SunriseSkyTintHelper;
 import com.voidsrift.riftflux.client.thaumcraft.ThaumcraftBiomeAtmosphere;
@@ -24,6 +25,15 @@ public abstract class MixinRenderGlobal_SunriseTint {
 
     @Shadow
     private WorldClient theWorld;
+
+    // The sky and terrain already share the provider tint. A second directional
+    // fan would tint only the sky, exposing the silhouette of fully fogged terrain.
+    @ModifyExpressionValue(method = "renderSky(F)V", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/world/WorldProvider;calcSunriseSunsetColors(FF)[F"), require = 0)
+    private float[] riftflux$avoidDoubleSunrise(float[] colors) {
+        return colors != null && colors.length >= 4 && colors[3] > 0.0F
+                && SunriseSkyTintHelper.ownsSunriseHorizon(theWorld) ? null : colors;
+    }
 
     @Redirect(
             method = "renderSky(F)V",
@@ -141,18 +151,28 @@ public abstract class MixinRenderGlobal_SunriseTint {
         float[] skyTint = this.riftflux$resolveSkyPassTint(partialTicks);
         float[] fogTint = this.riftflux$resolveActiveFogColor(partialTicks);
         if (skyTint != null && fogTint != null) {
-            GL11.glPushAttrib(GL11.GL_FOG_BIT);
-            try {
-                Minecraft mc = Minecraft.getMinecraft();
-                // Ordinary sky matching uses the sky tint as its fog destination.
-                // During mist that would fog blue sky toward the same blue sky,
-                // leaving an unfogged strip between the roof and lower horizon.
-                if (!MistRenderer.applyFog(this.theWorld, mc.renderViewEntity, partialTicks)) {
-                    riftflux$setFogColor(skyTint);
+            Minecraft mc = Minecraft.getMinecraft();
+            boolean mistActive = com.voidsrift.riftflux.client.sky.CelestialFogEventClientState.isMistActive(this.theWorld);
+            if (mistActive) {
+                GL11.glPushAttrib(GL11.GL_FOG_BIT);
+                try {
+                    // Ordinary sky matching uses the sky tint as its fog destination.
+                    // During mist that would fog blue sky toward the same blue sky,
+                    // leaving an unfogged strip between the roof and lower horizon.
+                    if (!MistRenderer.applyFog(this.theWorld, mc.renderViewEntity, partialTicks)) {
+                        riftflux$setFogColor(skyTint);
+                    }
+                    GL11.glCallList(list);
+                } finally {
+                    GL11.glPopAttrib();
                 }
+                return;
+            }
+            riftflux$setFogColor(skyTint);
+            try {
                 GL11.glCallList(list);
             } finally {
-                GL11.glPopAttrib();
+                riftflux$setFogColor(fogTint);
             }
             return;
         }
@@ -175,17 +195,19 @@ public abstract class MixinRenderGlobal_SunriseTint {
         }
         float[] tint = this.riftflux$resolveSkyPassTint(partialTicks);
         float[] fogTint = this.riftflux$resolveActiveFogColor(partialTicks);
-        GL11.glPushAttrib(GL11.GL_CURRENT_BIT | GL11.GL_FOG_BIT);
+        boolean changedFog = tint != null && fogTint != null;
+        if (tint != null && tint.length >= 3) {
+            GL11.glColor3f(tint[0], tint[1], tint[2]);
+        }
+        if (changedFog) {
+            riftflux$setFogColor(tint);
+        }
         try {
-            if (tint != null && tint.length >= 3) {
-                GL11.glColor3f(tint[0], tint[1], tint[2]);
-            }
-            if (tint != null && fogTint != null) {
-                riftflux$setFogColor(tint);
-            }
             GL11.glCallList(list);
         } finally {
-            GL11.glPopAttrib();
+            if (changedFog) {
+                riftflux$setFogColor(fogTint);
+            }
             // renderSky leaves the lower-sky color active; entity/item renders need white.
             GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
         }

@@ -90,10 +90,15 @@ public class Satchels
     }
 
     public static void onGameTypeChanged(WorldSettings.GameType gameType, EntityPlayer player) {
-        if(gameType.isCreative()) {
-            ((ContainerSatchels)player.inventoryContainer).redoSlots(false);
-        } else {
-            ((ContainerSatchels)player.inventoryContainer).redoSlots(true);
-        }
+        ((ContainerSatchels)player.inventoryContainer).redoSlots(extraSlotsEnabled(gameType.isCreative()));
+    }
+
+    /**
+     * Satchel, pouch and rucksack slots exist outside creative, and in creative too when RiftFlux's
+     * CreativeUsesSurvivalInventory gives creative players the survival inventory screen. Server and client must agree,
+     * because the slot list defines the container's slot indices.
+     */
+    public static boolean extraSlotsEnabled(boolean creative) {
+        return !creative || com.voidsrift.riftflux.ModConfig.creativeUsesSurvivalInventory;
     }
 }

@@ -2,9 +2,12 @@ package com.voidsrift.riftflux.client.sky;
 
 import com.voidsrift.riftflux.ModConfig;
 import java.awt.Color;
+import java.lang.ref.WeakReference;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.WorldClient;
+import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLivingBase;
+import net.minecraft.util.MathHelper;
 import net.minecraft.util.Vec3;
 
 public final class SunriseSkyTintHelper {
@@ -44,17 +47,17 @@ public final class SunriseSkyTintHelper {
                 // skybox. Keep the other event's direct sky redirects from whitening the
                 // sky above/beyond the Mist ceiling.
                 || CelestialFogEventClientState.isMistActive(world)) {
-            return applyWeatherSkyColor(world, partialTicks, nightSky[0], nightSky[1], nightSky[2]);
+            return applyWeatherSkyColor(world, partialTicks, nightSky);
         }
 
         float[] sunrise = getSunriseSunsetColors(world, partialTicks);
         if (sunrise == null || sunrise.length < 4) {
-            return applyWeatherSkyColor(world, partialTicks, nightSky[0], nightSky[1], nightSky[2]);
+            return applyWeatherSkyColor(world, partialTicks, nightSky);
         }
 
         float blend = clamp01(sunrise[3]);
         if (blend <= 0.0F) {
-            return applyWeatherSkyColor(world, partialTicks, nightSky[0], nightSky[1], nightSky[2]);
+            return applyWeatherSkyColor(world, partialTicks, nightSky);
         }
 
         float tintRed = sunrise[0];
@@ -72,7 +75,10 @@ public final class SunriseSkyTintHelper {
         float sunsetRed = nightSky[0] * (1.0F - blend) + tintRed * blend;
         float sunsetGreen = nightSky[1] * (1.0F - blend) + tintGreen * blend;
         float sunsetBlue = nightSky[2] * (1.0F - blend) + tintBlue * blend;
-        return applyWeatherSkyColor(world, partialTicks, sunsetRed, sunsetGreen, sunsetBlue);
+        nightSky[0] = sunsetRed;
+        nightSky[1] = sunsetGreen;
+        nightSky[2] = sunsetBlue;
+        return applyWeatherSkyColor(world, partialTicks, nightSky);
     }
 
     private static float[] applyNightSkyColor(WorldClient world, float partialTicks,
@@ -93,6 +99,12 @@ public final class SunriseSkyTintHelper {
         };
     }
 
+
+    /** Called with the provider's existing sunrise result, avoiding a second colour query. */
+    public static boolean ownsSunriseHorizon(WorldClient world) {
+        return ModConfig.celestialFullSunriseSunsetTint && isFogHorizonDimensionAllowed(world)
+                && !CelestialFogEventClientState.isMistActive(world) && shouldMatchFogToSky(world);
+    }
 
     public static boolean shouldForceFullSunriseTint(WorldClient world, float partialTicks) {
         return ModConfig.celestialFullSunriseSunsetTint
@@ -194,11 +206,7 @@ public final class SunriseSkyTintHelper {
     }
 
     public static float[] resolveRawSkyColor(WorldClient world, Minecraft mc, float partialTicks) {
-        if (world == null || mc == null || mc.renderViewEntity == null) {
-            return null;
-        }
-
-        Vec3 sky = world.getSkyColor(mc.renderViewEntity, partialTicks);
+        Vec3 sky = rawSkyVector(world, mc, partialTicks);
         if (sky == null) {
             return null;
         }
@@ -206,13 +214,68 @@ public final class SunriseSkyTintHelper {
         return new float[] { (float) sky.xCoord, (float) sky.yCoord, (float) sky.zCoord };
     }
 
-    public static float[] resolveSkyTintedColor(WorldClient world, Minecraft mc, float partialTicks) {
-        float[] rawSky = resolveRawSkyColor(world, mc, partialTicks);
-        if (rawSky == null) {
+    private static WeakReference<WorldClient> cachedSkyWorld;
+    private static WeakReference<Entity> cachedSkyView;
+    private static long cachedSkyTotalTime = Long.MIN_VALUE;
+    private static long cachedSkyWorldTime = Long.MIN_VALUE;
+    private static float cachedSkyPartial = Float.NaN;
+    private static int cachedSkyBx = Integer.MIN_VALUE;
+    private static int cachedSkyBy = Integer.MIN_VALUE;
+    private static int cachedSkyBz = Integer.MIN_VALUE;
+    private static float cachedSkyRain = Float.NaN;
+    private static float cachedSkyThunder = Float.NaN;
+    private static final Vec3 CACHED_RAW_SKY = Vec3.createVectorHelper(0.0D, 0.0D, 0.0D);
+
+    private static Vec3 rawSkyVector(WorldClient world, Minecraft mc, float partialTicks) {
+        if (world == null || mc == null || mc.renderViewEntity == null) {
             return null;
         }
+        Entity view = mc.renderViewEntity;
+        long totalTime = world.getTotalWorldTime();
+        long worldTime = world.getWorldTime();
+        int bx = MathHelper.floor_double(view.posX);
+        int by = MathHelper.floor_double(view.posY);
+        int bz = MathHelper.floor_double(view.posZ);
+        float rain = world.getRainStrength(partialTicks);
+        float thunder = world.getWeightedThunderStrength(partialTicks);
+        WorldClient prevWorld = cachedSkyWorld == null ? null : cachedSkyWorld.get();
+        Entity prevView = cachedSkyView == null ? null : cachedSkyView.get();
+        if (prevWorld == world && prevView == view
+                && cachedSkyTotalTime == totalTime && cachedSkyWorldTime == worldTime
+                && Float.floatToRawIntBits(cachedSkyPartial) == Float.floatToRawIntBits(partialTicks)
+                && cachedSkyBx == bx && cachedSkyBy == by && cachedSkyBz == bz
+                && Float.floatToRawIntBits(cachedSkyRain) == Float.floatToRawIntBits(rain)
+                && Float.floatToRawIntBits(cachedSkyThunder) == Float.floatToRawIntBits(thunder)) {
+            return CACHED_RAW_SKY;
+        }
+        Vec3 sky = world.getSkyColor(view, partialTicks);
+        if (sky == null) {
+            return null;
+        }
+        if (prevWorld != world) {
+            cachedSkyWorld = new WeakReference<WorldClient>(world);
+        }
+        if (prevView != view) {
+            cachedSkyView = new WeakReference<Entity>(view);
+        }
+        cachedSkyTotalTime = totalTime;
+        cachedSkyWorldTime = worldTime;
+        cachedSkyPartial = partialTicks;
+        cachedSkyBx = bx;
+        cachedSkyBy = by;
+        cachedSkyBz = bz;
+        cachedSkyRain = rain;
+        cachedSkyThunder = thunder;
+        CACHED_RAW_SKY.xCoord = sky.xCoord;
+        CACHED_RAW_SKY.yCoord = sky.yCoord;
+        CACHED_RAW_SKY.zCoord = sky.zCoord;
+        return CACHED_RAW_SKY;
+    }
 
-        return blendCanonicalSkyTint(world, mc, partialTicks, rawSky[0], rawSky[1], rawSky[2]);
+    public static float[] resolveSkyTintedColor(WorldClient world, Minecraft mc, float partialTicks) {
+        Vec3 sky = rawSkyVector(world, mc, partialTicks);
+        return sky == null ? null : blendCanonicalSkyTint(world, mc, partialTicks,
+                (float) sky.xCoord, (float) sky.yCoord, (float) sky.zCoord);
     }
 
     public static float[] resolveFogSkyColor(WorldClient world, Minecraft mc, float partialTicks) {
@@ -226,12 +289,11 @@ public final class SunriseSkyTintHelper {
         }
         // Outside sunrise/sunset, fog stays close to sky fog while sharing the
         // configured nighttime sky colour when the world is in the night period.
-        float[] rawSky = resolveRawSkyColor(world, mc, partialTicks);
-        if (rawSky == null || rawSky.length < 3) {
-            return rawSky;
-        }
-        float[] skyBase = applyNightSkyColor(world, partialTicks, rawSky[0], rawSky[1], rawSky[2]);
-        return applyWeatherSkyColor(world, partialTicks, skyBase[0], skyBase[1], skyBase[2]);
+        Vec3 sky = rawSkyVector(world, mc, partialTicks);
+        if (sky == null) return null;
+        float[] skyBase = applyNightSkyColor(world, partialTicks,
+                (float) sky.xCoord, (float) sky.yCoord, (float) sky.zCoord);
+        return applyWeatherSkyColor(world, partialTicks, skyBase);
     }
 
     private static float[] resolveConfiguredWeatherFogColor(WorldClient world, Minecraft mc,
@@ -274,24 +336,25 @@ public final class SunriseSkyTintHelper {
         };
     }
 
+    // Only receives the fresh RGB triple owned by applyNightSkyColor.
     private static float[] applyWeatherSkyColor(WorldClient world, float partialTicks,
-            float red, float green, float blue) {
+            float[] color) {
         if (world == null
                 || world.provider == null
                 || !isFogHorizonDimensionAllowed(world)) {
-            return new float[] { red, green, blue };
+            return color;
         }
 
         float strength = clamp01(ModConfig.celestialWeatherSkyColorStrengthPercent / 100.0F);
         if (strength <= 0.0F) {
-            return new float[] { red, green, blue };
+            return color;
         }
 
         float rain = clamp01(world.getRainStrength(partialTicks));
         float thunder = clamp01(world.getWeightedThunderStrength(partialTicks));
         float weatherStrength = Math.max(rain, thunder);
         if (weatherStrength <= 0.0F) {
-            return new float[] { red, green, blue };
+            return color;
         }
 
         float rainRed = ((ModConfig.celestialRainSkyColor >> 16) & 255) / 255.0F;
@@ -304,11 +367,10 @@ public final class SunriseSkyTintHelper {
         float targetGreen = rainGreen * (1.0F - thunder) + thunderGreen * thunder;
         float targetBlue = rainBlue * (1.0F - thunder) + thunderBlue * thunder;
         float blend = weatherStrength * strength;
-        return new float[] {
-                red * (1.0F - blend) + targetRed * blend,
-                green * (1.0F - blend) + targetGreen * blend,
-                blue * (1.0F - blend) + targetBlue * blend
-        };
+        color[0] = color[0] * (1.0F - blend) + targetRed * blend;
+        color[1] = color[1] * (1.0F - blend) + targetGreen * blend;
+        color[2] = color[2] * (1.0F - blend) + targetBlue * blend;
+        return color;
     }
 
     public static float[] resolveBetaStyleBiomeFogColor(WorldClient world, Minecraft mc, float partialTicks) {
@@ -547,10 +609,9 @@ public final class SunriseSkyTintHelper {
         }
 
         float[] vanilla = resolveVanillaFogDistance(world, view, farPlaneDistance, negativeFogMode);
-        return new float[] {
-                vanilla[0] * (1.0F - strength) + dense[0] * strength,
-                vanilla[1] * (1.0F - strength) + dense[1] * strength
-        };
+        SCRATCH_BLENDED_FOG_DISTANCE[0] = vanilla[0] * (1.0F - strength) + dense[0] * strength;
+        SCRATCH_BLENDED_FOG_DISTANCE[1] = vanilla[1] * (1.0F - strength) + dense[1] * strength;
+        return SCRATCH_BLENDED_FOG_DISTANCE;
     }
 
     public static boolean shouldUseFogDistanceGradient(WorldClient world) {
@@ -748,26 +809,28 @@ public final class SunriseSkyTintHelper {
                 && ModConfig.isCelestialFogChanceEventDimensionAllowed(world.provider.dimensionId);
     }
 
+    private static final float[] SCRATCH_VANILLA_FOG_DISTANCE = new float[2];
+    private static final float[] SCRATCH_BLENDED_FOG_DISTANCE = new float[2];
+
     public static float[] resolveVanillaFogDistance(WorldClient world, EntityLivingBase view, float farPlaneDistance, boolean negativeFogMode) {
-        float[] vanilla = resolveVanillaFogDistance(farPlaneDistance, negativeFogMode);
         if (world != null && world.provider != null && view != null
                 && world.provider.doesXZShowFog((int) view.posX, (int) view.posZ)) {
-            return new float[] {
-                    Math.max(0.0F, farPlaneDistance * 0.05F),
-                    Math.max(1.0F, Math.min(farPlaneDistance, 192.0F) * 0.5F)
-            };
+            SCRATCH_VANILLA_FOG_DISTANCE[0] = Math.max(0.0F, farPlaneDistance * 0.05F);
+            SCRATCH_VANILLA_FOG_DISTANCE[1] = Math.max(1.0F, Math.min(farPlaneDistance, 192.0F) * 0.5F);
+            return SCRATCH_VANILLA_FOG_DISTANCE;
         }
-        return vanilla;
+        return resolveVanillaFogDistance(farPlaneDistance, negativeFogMode);
     }
 
     public static float[] resolveVanillaFogDistance(float farPlaneDistance, boolean negativeFogMode) {
         if (negativeFogMode) {
-            return new float[] { 0.0F, Math.max(1.0F, farPlaneDistance * 0.8F) };
+            SCRATCH_VANILLA_FOG_DISTANCE[0] = 0.0F;
+            SCRATCH_VANILLA_FOG_DISTANCE[1] = Math.max(1.0F, farPlaneDistance * 0.8F);
+            return SCRATCH_VANILLA_FOG_DISTANCE;
         }
-        return new float[] {
-                Math.max(0.0F, farPlaneDistance * 0.75F),
-                Math.max(1.0F, farPlaneDistance)
-        };
+        SCRATCH_VANILLA_FOG_DISTANCE[0] = Math.max(0.0F, farPlaneDistance * 0.75F);
+        SCRATCH_VANILLA_FOG_DISTANCE[1] = Math.max(1.0F, farPlaneDistance);
+        return SCRATCH_VANILLA_FOG_DISTANCE;
     }
 
     private static float getSyncedTimeFogEventStrength(WorldClient world, float partialTicks, int startTick, int endTick, boolean enabled) {

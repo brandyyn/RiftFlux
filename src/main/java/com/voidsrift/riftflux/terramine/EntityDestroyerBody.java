@@ -135,6 +135,18 @@ public class EntityDestroyerBody extends EntityDestroyerBase {
         this.motionZ *= drag;
     }
 
+    /**
+     * Staggers each segment's first shot across one cooldown window. Every segment acquires the head's target on
+     * the same tick, so without a phase offset all of them fire together and spawn one laser per segment at once
+     * (issue #80). The offset only shifts the first shot; the per-segment rate stays one shot per cooldown.
+     */
+    @Override
+    public void setPartId(int partId) {
+        super.setPartId(partId);
+        int cooldown = Math.max(1, ModConfig.destroyerBodyLaserCooldownTicks);
+        this.laserAttackCounter = -((partId * 7) % cooldown);
+    }
+
     private boolean shouldShootBodyLaser() {
         int every = Math.max(1, ModConfig.destroyerBodyLaserEverySegments);
         return this.partId % every == 0;

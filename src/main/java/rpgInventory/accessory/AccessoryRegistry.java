@@ -1,10 +1,11 @@
 package rpgInventory.accessory;
 
+import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
+
 import com.voidsrift.riftflux.ModConfig;
 import cpw.mods.fml.common.FMLLog;
 import cpw.mods.fml.common.registry.GameRegistry;
 import java.util.IdentityHashMap;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -128,7 +129,7 @@ public final class AccessoryRegistry {
      *  config predates that accessory's config entries.  Explicit config lines
      *  still take precedence through EFFECTS. */
     private static final Map<Item, Effects> DEFAULT_EFFECTS = new IdentityHashMap<Item, Effects>();
-    private static final Map<String, Item> ITEM_BY_ALIAS = new HashMap<String, Item>();
+    private static final Map<String, Item> ITEM_BY_ALIAS = new Object2ObjectOpenHashMap<String, Item>();
     private static boolean initialized;
     /** Whether any accessory repairs tools; when none does, wearers are never scanned for it. */
     private static boolean anyToolRepair;

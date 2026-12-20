@@ -20,21 +20,25 @@ import terraWorld.terraArts.Utils.TAUtils;
 public abstract class MixinEntityLivingBase_TerraArtsAnkh {
     @Inject(
             method = "isPotionActive(Lnet/minecraft/potion/Potion;)Z",
-            at = @At("HEAD"),
+            at = @At("RETURN"),
             cancellable = true
     )
     private void riftflux$hideAnkhBlockedPotion(Potion potion, CallbackInfoReturnable<Boolean> cir) {
-        if (TAUtils.shouldSuppressPotionAttributes((EntityLivingBase) (Object) this, potion)) {
+        if (cir.getReturnValueZ()
+                && TAUtils.shouldSuppressPotionAttributes((EntityLivingBase) (Object) this, potion)) {
             cir.setReturnValue(false);
         }
     }
 
     @Inject(
             method = "isPotionActive(I)Z",
-            at = @At("HEAD"),
+            at = @At("RETURN"),
             cancellable = true
     )
     private void riftflux$hideAnkhBlockedPotionId(int potionId, CallbackInfoReturnable<Boolean> cir) {
+        if (!cir.getReturnValueZ()) {
+            return;
+        }
         Potion potion = potionId >= 0 && potionId < Potion.potionTypes.length
                 ? Potion.potionTypes[potionId] : null;
         if (TAUtils.shouldSuppressPotionAttributes((EntityLivingBase) (Object) this, potion)) {

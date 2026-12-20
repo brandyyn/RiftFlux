@@ -59,6 +59,9 @@ public class WitchHouseWorldGenerator implements IWorldGenerator {
     private static final int[] CARDINAL_X = new int[]{1, -1, 0, 0};
     private static final int[] CARDINAL_Z = new int[]{0, 0, 1, -1};
     private static final TemplateData TEMPLATE = loadTemplate();
+    // Chest loot parsed on first placement; re-parsed only when a config reload swaps the array.
+    private static String[] chestLootSource;
+    private static List<ChestLootEntry> chestLootCache;
 
     @Override
     public void generate(Random random, int chunkX, int chunkZ, World world, IChunkProvider chunkGenerator, IChunkProvider chunkProvider) {
@@ -300,9 +303,14 @@ public class WitchHouseWorldGenerator implements IWorldGenerator {
     }
 
     private void placeTemplate(World world, Random random, int centerX, int originY, int centerZ) {
-        List<ChestLootEntry> chestLoot = parseChestLootEntries(ModConfig.witchHouseChestLootEntries);
+        String[] lootConfig = ModConfig.witchHouseChestLootEntries;
+        if (chestLootCache == null || chestLootSource != lootConfig) {
+            chestLootCache = parseChestLootEntries(lootConfig);
+            chestLootSource = lootConfig;
+        }
+        List<ChestLootEntry> chestLoot = chestLootCache;
         for (TemplateEntry entry : TEMPLATE.blocks) {
-            Block block = resolveBlock(entry.blockKey);
+            Block block = entry.block;
             if (block == null) {
                 continue;
             }
@@ -1215,6 +1223,8 @@ public class WitchHouseWorldGenerator implements IWorldGenerator {
         final int localY;
         final int localZ;
         final String blockKey;
+        // Resolved once when the template loads; every key maps to a vanilla block constant.
+        final Block block;
         final int meta;
         final int extra;
 
@@ -1224,6 +1234,7 @@ public class WitchHouseWorldGenerator implements IWorldGenerator {
             this.localY = localY;
             this.localZ = localZ;
             this.blockKey = blockKey;
+            this.block = resolveBlock(blockKey);
             this.meta = meta;
             this.extra = extra;
         }

@@ -29,7 +29,7 @@ public class ItemGlider extends Item {
         if (shouldIgnoreOffhandActivation(stack, player)) {
             return stack;
         }
-        String playerName = player.getDisplayName();
+        String playerName = player.getCommandSenderName();
         if (playerName == null) {
             return stack;
         }

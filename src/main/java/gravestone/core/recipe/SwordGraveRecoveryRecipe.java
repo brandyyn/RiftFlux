@@ -14,6 +14,12 @@ import net.minecraft.world.World;
 
 /** Recovers the exact sword stored in a Sword of a Fallen Warrior grave. */
 public final class SwordGraveRecoveryRecipe implements IRecipe {
+    // Register with Forge's recipe sorter so the class gets a sort position (no "Unknown recipe class" log).
+    static {
+        net.minecraftforge.oredict.RecipeSorter.register("riftflux:sword_grave_recovery_recipe", SwordGraveRecoveryRecipe.class,
+                net.minecraftforge.oredict.RecipeSorter.Category.SHAPELESS, "after:minecraft:shapeless");
+    }
+
    private static final Item GRAVESTONE_ITEM = Item.getItemFromBlock(GSBlock.graveStone);
 
    @Override

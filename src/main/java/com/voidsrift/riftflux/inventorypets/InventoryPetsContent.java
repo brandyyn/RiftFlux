@@ -1,5 +1,7 @@
 package com.voidsrift.riftflux.inventorypets;
 
+import it.unimi.dsi.fastutil.objects.Object2ObjectLinkedOpenHashMap;
+
 import com.voidsrift.riftflux.ModConfig;
 import com.voidsrift.riftflux.entity.RiftFluxEntityRegistry;
 import com.voidsrift.riftflux.riftflux;
@@ -13,7 +15,6 @@ import cpw.mods.fml.client.registry.RenderingRegistry;
 
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.Locale;
 import java.util.Map;
@@ -148,7 +149,7 @@ public final class InventoryPetsContent {
             variant("april_fool_variant", "petAprilFoolVariant", "april_fool_new")
     };
 
-    private static final Map<String, PetDefinition> PETS_BY_KEY = new LinkedHashMap<String, PetDefinition>();
+    private static final Map<String, PetDefinition> PETS_BY_KEY = new Object2ObjectLinkedOpenHashMap<String, PetDefinition>();
 
     private static boolean preInited;
     private static boolean initialized;

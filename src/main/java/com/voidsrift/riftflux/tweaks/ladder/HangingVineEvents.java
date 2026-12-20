@@ -7,6 +7,7 @@ import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockVine;
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.item.ItemBlock;
 import net.minecraft.item.ItemStack;
 import net.minecraft.world.World;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
@@ -34,19 +35,22 @@ public final class HangingVineEvents {
 
     @SubscribeEvent
     public static void onPlayerInteract(PlayerInteractEvent event) {
+        // Fires for every interaction: reject anything not a right-click with a vine item before touching the world.
         if (event.action != Action.RIGHT_CLICK_BLOCK || event.useItem == Result.DENY) return;
+        EntityPlayer player = event.entityPlayer;
+        ItemStack stack = player == null ? null : player.getHeldItem();
+        if (stack == null || !(stack.getItem() instanceof ItemBlock)) return;
+        Block held = ((ItemBlock) stack.getItem()).field_150939_a;
+        if (!(held instanceof BlockVine)) return;
         World world = event.world;
         if (world == null || world.isRemote) return;
-        EntityPlayer player = event.entityPlayer;
-        if (player == null || (ModConfig.hangingVinesRequireSneak && !player.isSneaking())) return;
+        if (ModConfig.hangingVinesRequireSneak && !player.isSneaking()) return;
 
-        ItemStack stack = player.getHeldItem();
-        if (stack == null) return;
         int x = event.x;
         int y = event.y;
         int z = event.z;
         Block vine = world.getBlock(x, y, z);
-        if (!isMatchingVine(vine, Block.getBlockFromItem(stack.getItem()))) return;
+        if (!isMatchingVine(vine, held)) return;
         if (!player.canPlayerEdit(x, y, z, event.face, stack)) return;
 
         int scan = 0;

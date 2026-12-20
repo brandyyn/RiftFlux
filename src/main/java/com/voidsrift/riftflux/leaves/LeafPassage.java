@@ -28,20 +28,42 @@ public final class LeafPassage {
     }
 
     /** Tree Climbing getLeafAABB: no collision box for an affected entity below the top of a natural leaf block. */
+    /** Leaves made solid with Magic Powder (MagicPowderSolidLeaves); checked last, after the cheaper leaf tests. */
+    public static boolean isPowderSolid(IBlockAccess world, int x, int y, int z) {
+        return LeafPassageConfig.magicPowderSolidLeaves && SolidLeaves.isSolid(world, x, y, z);
+    }
+
     public static boolean passesLeaf(Block leaf, IBlockAccess world, int x, int y, int z, Entity entity) {
         return entityPasses(entity)
-                && entity.posY < y + TOP_MARGIN
+                && passesHeight(entity, y)
                 && leaf.isLeaves(world, x, y, z)
-                && isNaturalLeaf(leaf, world, x, y, z);
+                && isNaturalLeaf(leaf, world, x, y, z)
+                && !isPowderSolid(world, x, y, z);
+    }
+
+    /**
+     * Height rule: entities pass leaves they are inside, not ones they stand on. Players may opt into the sneak rules:
+     * SneakOnlyPassage requires sneaking to pass at all, and SneakDropsThroughLeaves lets a sneaking player drop
+     * through leaves they stand on. Both are off by default, so most calls cost one flag read and one compare.
+     */
+    private static boolean passesHeight(Entity entity, int y) {
+        if (LeafPassageConfig.sneakRules && entity instanceof EntityPlayer) {
+            boolean sneaking = entity.isSneaking();
+            if (LeafPassageConfig.sneakOnlyPassage && !sneaking) return false;
+            if (LeafPassageConfig.sneakDropsThroughLeaves && sneaking) return true;
+        }
+        return entity.posY < y + TOP_MARGIN;
     }
 
     /** Tree Climbing getSnowAABB: a snow layer resting on natural leaves lets the same entities through. */
     public static boolean passesSnow(IBlockAccess world, int x, int y, int z, Entity entity) {
-        if (!entityPasses(entity) || entity.posY >= y + TOP_MARGIN) {
+        // Height first: every entity standing on snow is above it, so most calls end on one compare.
+        if (entity == null || !passesHeight(entity, y) || !entityPasses(entity)) {
             return false;
         }
         Block below = world.getBlock(x, y - 1, z);
-        return below.isLeaves(world, x, y - 1, z) && isNaturalLeaf(below, world, x, y - 1, z);
+        return below.isLeaves(world, x, y - 1, z) && isNaturalLeaf(below, world, x, y - 1, z)
+                && !isPowderSolid(world, x, y - 1, z);
     }
 
     /**
@@ -49,7 +71,8 @@ public final class LeafPassage {
      * tick, so the per-tick work runs once via the entity's leaf tick.
      */
     public static void onLeafContact(Block leaf, World world, Entity entity) {
-        if (!entityPasses(entity)) {
+        // Riders move with their mount, which handles the slowdown and rustle; a second sound from the rider would double up.
+        if (entity.ridingEntity != null || !entityPasses(entity)) {
             return;
         }
         LeafContact contact = (LeafContact) entity;
@@ -61,10 +84,12 @@ public final class LeafPassage {
         if (!entity.onGround) {
             contact.riftflux$setFallingThroughLeaves(true);
         }
-        double slowdown = LeafPassageConfig.leafSlowdown;
-        if (slowdown < 1.0D) {
-            entity.motionX *= slowdown;
-            entity.motionZ *= slowdown;
+        // Creative or ability flight is not slowed: those players are building or moving deliberately.
+        if (LeafPassageConfig.leafSlowdown > 0.0D
+                && !(entity instanceof EntityPlayer && ((EntityPlayer) entity).capabilities.isFlying)) {
+            double m = entity.onGround ? LeafPassageConfig.groundSpeedFactor : LeafPassageConfig.airSpeedFactor;
+            entity.motionX *= m;
+            entity.motionZ *= m;
         }
         // Server only: it broadcasts to nearby players, including the mover, so clients must not play it too. Position
         // deltas instead of motion, because server-side player motion does not reflect client movement.
@@ -127,6 +152,9 @@ public final class LeafPassage {
     public static void postInit() {
         if (LeafPassageConfig.enableModule && LeafPassageConfig.fallDamageReduction > 0.0D) {
             MinecraftForge.EVENT_BUS.register(new FallHandler());
+        }
+        if (LeafPassageConfig.enableModule && LeafPassageConfig.magicPowderSolidLeaves) {
+            SolidLeaves.register();
         }
         if (!LeafPassageConfig.enableModule || !LeafPassageConfig.seeThroughLeaves) {
             return;

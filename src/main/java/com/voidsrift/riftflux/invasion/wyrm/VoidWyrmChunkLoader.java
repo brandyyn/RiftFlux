@@ -1,11 +1,12 @@
 package com.voidsrift.riftflux.invasion.wyrm;
 
+import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
+
 import com.voidsrift.riftflux.riftflux;
 import com.voidsrift.riftflux.world.RiftFluxChunkTickets;
 import it.unimi.dsi.fastutil.longs.LongIterator;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -150,7 +151,7 @@ public final class VoidWyrmChunkLoader implements ForgeChunkManager.LoadingCallb
 
     @Override
     public void ticketsLoaded(List<ForgeChunkManager.Ticket> tickets, World world) {
-        Map<UUID, EntityWormSegment> restoredBosses = new HashMap<UUID, EntityWormSegment>();
+        Map<UUID, EntityWormSegment> restoredBosses = new Object2ObjectOpenHashMap<UUID, EntityWormSegment>();
         for (ForgeChunkManager.Ticket ticket : tickets) {
             if (!isVoidWyrmTicket(ticket)) {
                 continue;

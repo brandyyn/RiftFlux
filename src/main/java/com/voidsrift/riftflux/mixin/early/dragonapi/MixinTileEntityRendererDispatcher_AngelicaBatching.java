@@ -1,10 +1,10 @@
 package com.voidsrift.riftflux.mixin.early.dragonapi;
 
 import com.gtnewhorizons.angelica.config.AngelicaConfig;
-import com.gtnewhorizons.angelica.glsm.GLStateManager;
 import com.gtnewhorizons.angelica.mixins.interfaces.IBatchEligibility;
 import com.gtnewhorizons.angelica.rendering.tesr.BatchEligibility;
 import com.gtnewhorizons.angelica.rendering.tesr.TesrBatchRenderer;
+import com.voidsrift.riftflux.client.AngelicaDragonApiBatchBridge;
 import com.voidsrift.riftflux.compat.angelica.AngelicaTesrScopes;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
@@ -30,13 +30,13 @@ public abstract class MixinTileEntityRendererDispatcher_AngelicaBatching {
             }
             IBatchEligibility holder = (IBatchEligibility) renderer;
             byte state = holder.angelica$batchState();
-            BatchEligibility.begin(state, GLStateManager.drawCalls);
+            BatchEligibility.begin(state, AngelicaDragonApiBatchBridge.drawCalls());
             try {
                 // Keep event listeners, cancellation and the original renderer together.
                 // A provider shortcut here would bypass DragonAPI's callbacks.
                 original.call(renderer, tile, x, y, z, partialTicks);
             } finally {
-                byte next = BatchEligibility.end(state, GLStateManager.drawCalls);
+                byte next = BatchEligibility.end(state, AngelicaDragonApiBatchBridge.drawCalls());
                 if (next != state) {
                     holder.angelica$setBatchState(next);
                     BatchEligibility.onStateChange(renderer, next);

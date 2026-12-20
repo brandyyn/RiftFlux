@@ -10,11 +10,71 @@ import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
 
 /** Original GLSL 1.20 Mist fog shader. Uniform locations are resolved once per program. */
 final class MistShader {
+    private static final String[] UNIFORM_NAMES = {
+            "DiffuseSampler", "fog_mode", "fog_density", "fog_color", "tex_size",
+            "center", "main_color", "fog_smooth", "offset", "alpha", "deep", "LightmapSampler",
+            "viewport_origin", "viewport_size", "roof_matrix", "SceneDepthSampler", "roof_size",
+            "RoofSampler", "RoofDepthSampler", "RoofAlphaSampler", "SceneSampler", "scene_size",
+            "inverse_roof_matrix", "planes[0]", "plane_count", "roof_origin", "roof_span",
+            "TileMaskSampler", "target_size", "inv_roof_span", "inv_tex_size", "step_count",
+            "y_start", "dy", "deep_start", "ddeep", "co_start", "dco", "plane_alpha",
+            "is_lower", "volume_strength", "total_planes", "box_min", "box_size",
+            "cam_pos", "proj_params", "slab_y", "densities", "top_color", "mid_color",
+            "bot_color", "upper_fog_color", "include_below", "far_dist"
+    };
+
+    static final int U_DIFFUSE_SAMPLER = 0;
+    static final int U_FOG_MODE = 1;
+    static final int U_FOG_DENSITY = 2;
+    static final int U_FOG_COLOR = 3;
+    static final int U_TEX_SIZE = 4;
+    static final int U_CENTER = 5;
+    static final int U_MAIN_COLOR = 6;
+    static final int U_VIEWPORT_ORIGIN = 12;
+    static final int U_ROOF_MATRIX = 14;
+    static final int U_SCENE_DEPTH_SAMPLER = 15;
+    static final int U_ROOF_SIZE = 16;
+    static final int U_ROOF_SAMPLER = 17;
+    static final int U_ROOF_DEPTH_SAMPLER = 18;
+    static final int U_SCENE_SIZE = 21;
+    static final int U_INVERSE_ROOF_MATRIX = 22;
+    static final int U_PLANES = 23;
+    static final int U_PLANE_COUNT = 24;
+    static final int U_ROOF_ORIGIN = 25;
+    static final int U_TILE_MASK_SAMPLER = 27;
+    static final int U_TARGET_SIZE = 28;
+    static final int U_INV_ROOF_SPAN = 29;
+    static final int U_INV_TEX_SIZE = 30;
+    static final int U_STEP_COUNT = 31;
+    static final int U_Y_START = 32;
+    static final int U_DY = 33;
+    static final int U_DEEP_START = 34;
+    static final int U_DDEEP = 35;
+    static final int U_CO_START = 36;
+    static final int U_DCO = 37;
+    static final int U_PLANE_ALPHA = 38;
+    static final int U_IS_LOWER = 39;
+    static final int U_VOLUME_STRENGTH = 40;
+    static final int U_TOTAL_PLANES = 41;
+    static final int U_BOX_MIN = 42;
+    static final int U_BOX_SIZE = 43;
+    static final int U_CAM_POS = 44;
+    static final int U_PROJ_PARAMS = 45;
+    static final int U_SLAB_Y = 46;
+    static final int U_DENSITIES = 47;
+    static final int U_TOP_COLOR = 48;
+    static final int U_MID_COLOR = 49;
+    static final int U_BOT_COLOR = 50;
+    static final int U_UPPER_FOG_COLOR = 51;
+    static final int U_INCLUDE_BELOW = 52;
+    static final int U_FAR_DIST = 53;
+
     private final String name;
     private final boolean emptyLight;
     private final boolean halfResolution;
     private int program;
     private final Object2ObjectOpenHashMap<String, UniformValue> values = new Object2ObjectOpenHashMap<String, UniformValue>();
+    private UniformValue[] slots;
 
     private static final class UniformValue {
         final int location;
@@ -46,16 +106,15 @@ final class MistShader {
             GL20.glDeleteShader(fragment);
             if (GL20.glGetProgrami(program, GL20.GL_LINK_STATUS) == 0)
                 throw new IllegalStateException("Mist shader link failed: " + GL20.glGetProgramInfoLog(program, 8192));
-            for (String name : new String[]{"DiffuseSampler", "fog_mode", "fog_density", "fog_color", "tex_size",
-                    "center", "main_color", "fog_smooth", "offset", "alpha", "deep", "LightmapSampler",
-                    "viewport_origin", "viewport_size", "roof_matrix", "SceneDepthSampler", "roof_size",
-                    "RoofSampler", "RoofDepthSampler", "RoofAlphaSampler", "SceneSampler", "scene_size",
-                    "inverse_roof_matrix", "planes[0]", "plane_count", "roof_origin", "roof_span"}) {
-                int location = GL20.glGetUniformLocation(program, name);
-                values.put(name, new UniformValue(location));
+            slots = new UniformValue[UNIFORM_NAMES.length];
+            for (int i = 0; i < UNIFORM_NAMES.length; i++) {
+                String uName = UNIFORM_NAMES[i];
+                UniformValue uv = new UniformValue(GL20.glGetUniformLocation(program, uName));
+                slots[i] = uv;
+                values.put(uName, uv);
             }
             GL20.glUseProgram(program);
-            integer("DiffuseSampler", 0);
+            integer(U_DIFFUSE_SAMPLER, 0);
             integer("LightmapSampler", 1);
         }
         GL20.glUseProgram(program);
@@ -63,27 +122,55 @@ final class MistShader {
 
     // Uniform storage belongs to this private linked program, not its current binding.
     // Rebinding preserves values; release/relink invalidates every cached upload.
+    void integer(int slot, int value) {
+        setInt(slots[slot], value);
+    }
     void integer(String name, int value) {
-        UniformValue v = values.get(name);
+        setInt(values.get(name), value);
+    }
+    private static void setInt(UniformValue v, int value) {
         if (v.location < 0 || v.kind == 1 && v.integer == value) return;
         GL20.glUniform1i(v.location, value);
         v.kind = 1; v.integer = value;
     }
+
+    void value(int slot, float value) {
+        setFloat(slots[slot], value);
+    }
     void value(String name, float value) {
-        UniformValue v = values.get(name);
+        setFloat(values.get(name), value);
+    }
+    private static void setFloat(UniformValue v, float value) {
         if (v.location < 0 || v.kind == 2 && same(v.x, value)) return;
         GL20.glUniform1f(v.location, value);
         v.kind = 2; v.x = value;
     }
+
+    void pair(int slot, float x, float y) {
+        setPair(slots[slot], x, y);
+    }
     void pair(String name, float x, float y) {
-        UniformValue v = values.get(name);
+        setPair(values.get(name), x, y);
+    }
+    private static void setPair(UniformValue v, float x, float y) {
         if (v.location < 0 || v.kind == 3 && same(v.x, x) && same(v.y, y)) return;
         GL20.glUniform2f(v.location, x, y);
         v.kind = 3; v.x = x; v.y = y;
     }
+
+    void color(int slot, net.minecraft.util.Vec3 value) {
+        setTriple(slots[slot], (float)value.xCoord, (float)value.yCoord, (float)value.zCoord);
+    }
     void color(String name, net.minecraft.util.Vec3 value) {
-        UniformValue v = values.get(name);
-        float x = (float)value.xCoord, y = (float)value.yCoord, z = (float)value.zCoord;
+        setTriple(values.get(name), (float)value.xCoord, (float)value.yCoord, (float)value.zCoord);
+    }
+    void triple(int slot, float x, float y, float z) {
+        setTriple(slots[slot], x, y, z);
+    }
+    void triple(String name, float x, float y, float z) {
+        setTriple(values.get(name), x, y, z);
+    }
+    private static void setTriple(UniformValue v, float x, float y, float z) {
         if (v.location < 0 || v.kind == 4 && same(v.x, x) && same(v.y, y) && same(v.z, z)) return;
         GL20.glUniform3f(v.location, x, y, z);
         v.kind = 4; v.x = x; v.y = y; v.z = z;
@@ -94,21 +181,21 @@ final class MistShader {
     }
 
     void matrix(java.nio.FloatBuffer matrix) {
-        GL20.glUniformMatrix4(values.get("roof_matrix").location, false, matrix);
+        GL20.glUniformMatrix4(slots[U_ROOF_MATRIX].location, false, matrix);
     }
 
     void inverseMatrix(java.nio.FloatBuffer matrix) {
-        GL20.glUniformMatrix4(values.get("inverse_roof_matrix").location, false, matrix);
+        GL20.glUniformMatrix4(slots[U_INVERSE_ROOF_MATRIX].location, false, matrix);
     }
 
     void planes(java.nio.FloatBuffer planes, int count) {
-        integer("plane_count", count);
-        GL20.glUniform4(values.get("planes[0]").location, planes);
+        integer(U_PLANE_COUNT, count);
+        GL20.glUniform4(slots[U_PLANES].location, planes);
     }
 
     void release() {
         if (program != 0) GL20.glDeleteProgram(program);
-        program = 0; values.clear();
+        program = 0; values.clear(); slots = null;
     }
 
     private int compile(String name, int type) {

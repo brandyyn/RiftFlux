@@ -13,7 +13,10 @@ final class MistRoofGeometry {
     private static final float[] projection = new float[16], modelView = new float[16];
     private static final double[] clip = new double[16];
 
+    private static boolean clipReady;
+
     static void prepare(int radius, double x, double z) {
+        clipReady = false;
         minU = minV = 0; maxU = maxV = 1;
         if (MistConfig.trimTransparentRoofGeometry) {
             // Alpha is zero at squared UV distance >= 1/5. Round outward and leave
@@ -30,6 +33,11 @@ final class MistRoofGeometry {
     }
 
     static boolean outside(double bottom, double top) {
+        return outsideBounds(left, right, bottom, top, back, front);
+    }
+
+    static boolean outsideBounds(double minX, double maxX, double bottom, double top,
+            double minZ, double maxZ) {
         if (!MistConfig.cullInvisibleRoof || shaderPackInUse()) return false;
         readMatrices();
         for (int plane = 0; plane < 6; plane++) {
@@ -37,9 +45,9 @@ final class MistRoofGeometry {
             int axis = plane / 2;
             double sign = (plane & 1) == 0 ? 1 : -1;
             for (int corner = 0; corner < 8; corner++) {
-                double x = (float)((corner & 1) == 0 ? left : right);
+                double x = (float)((corner & 1) == 0 ? minX : maxX);
                 double y = (float)((corner & 2) == 0 ? bottom : top);
-                double z = (float)((corner & 4) == 0 ? back : front);
+                double z = (float)((corner & 4) == 0 ? minZ : maxZ);
                 double w = clip[3]*x + clip[7]*y + clip[11]*z + clip[15];
                 double a = clip[axis]*x + clip[4+axis]*y + clip[8+axis]*z + clip[12+axis];
                 if (!(w + sign*a < -0.001 * (1 + Math.abs(w) + Math.abs(a)))) {
@@ -49,6 +57,51 @@ final class MistRoofGeometry {
             if (allOutside) return true;
         }
         return false;
+    }
+
+    static boolean cameraOrigin(float[] out) {
+        if (!clipReady) readMatrices();
+        double c00 = modelView[0], c01 = modelView[1], c02 = modelView[2];
+        double c10 = modelView[4], c11 = modelView[5], c12 = modelView[6];
+        double c20 = modelView[8], c21 = modelView[9], c22 = modelView[10];
+        double tx = modelView[12], ty = modelView[13], tz = modelView[14];
+        double r00 = c11 * c22 - c12 * c21;
+        double r01 = c12 * c20 - c10 * c22;
+        double r02 = c10 * c21 - c11 * c20;
+        double r10 = c21 * c02 - c22 * c01;
+        double r11 = c22 * c00 - c20 * c02;
+        double r12 = c20 * c01 - c21 * c00;
+        double r20 = c01 * c12 - c02 * c11;
+        double r21 = c02 * c10 - c00 * c12;
+        double r22 = c00 * c11 - c01 * c10;
+        double det = c00 * r00 + c01 * r01 + c02 * r02;
+        if (!(Math.abs(det) > 1e-12)) return false;
+        double invDet = -1.0 / det;
+        out[0] = (float)((r00 * tx + r01 * ty + r02 * tz) * invDet);
+        out[1] = (float)((r10 * tx + r11 * ty + r12 * tz) * invDet);
+        out[2] = (float)((r20 * tx + r21 * ty + r22 * tz) * invDet);
+        return true;
+    }
+
+    /** Returns true for standard perspective projection and writes (p[10], p[14], p[14]/p[10]). */
+    static boolean projectionDepthParams(float[] out) {
+        if (!clipReady) readMatrices();
+        float p10 = projection[10];
+        float p11 = projection[11];
+        float p14 = projection[14];
+        float p15 = projection[15];
+        if (Math.abs(p11 + 1.0F) > 1e-4F || Math.abs(p15) > 1e-4F
+                || Math.abs(p10) < 1e-5F || Math.abs(p14) < 1e-6F) {
+            return false;
+        }
+        out[0] = p10;
+        out[1] = p14;
+        out[2] = p14 / p10;
+        return true;
+    }
+
+    static void invalidateMatrices() {
+        clipReady = false;
     }
 
     private static void readMatrices() {
@@ -62,12 +115,13 @@ final class MistRoofGeometry {
             for (int k = 0; k < 4; k++) value += (double)projection[k * 4 + row] * modelView[col * 4 + k];
             clip[col * 4 + row] = value;
         }
+        clipReady = true;
     }
 
     // Caller owns reusable output/scratch buffers. Only the experimental roof needs
     // an inverse; ordinary culling retains its original double-precision product.
     static boolean matrices(FloatBuffer forward, FloatBuffer inverse, double[] scratch) {
-        readMatrices();
+        if (!clipReady) readMatrices();
         forward.clear(); inverse.clear();
         for (int i=0;i<16;i++) forward.put((float)clip[i]);
         forward.flip();

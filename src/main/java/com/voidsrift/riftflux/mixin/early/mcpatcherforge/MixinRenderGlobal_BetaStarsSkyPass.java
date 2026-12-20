@@ -23,7 +23,7 @@ public abstract class MixinRenderGlobal_BetaStarsSkyPass {
     @Inject(method = "renderSky(F)V", at = @At("HEAD"))
     private void riftflux$beginBetaStarsSkyPass(float partialTicks, CallbackInfo ci) {
         riftflux$currentSkyPartialTicks = partialTicks;
-        BetaStarsRenderHelper.beginSkyRenderPass();
+        BetaStarsRenderHelper.beginSkyRenderPass(Minecraft.getMinecraft(), partialTicks);
     }
 
     @Redirect(
@@ -96,6 +96,9 @@ public abstract class MixinRenderGlobal_BetaStarsSkyPass {
             GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
             if (!ModConfig.betaStarsSpinWithSunMoon) {
                 BetaStarsRenderHelper.undoSunMoonRotation(partialTicks);
+            } else if (BetaStarsRenderHelper.isSkyClockFrozen(mc)) {
+                BetaStarsRenderHelper.undoSunMoonRotation(partialTicks);
+                BetaStarsRenderHelper.applySunMoonRotation(0.0F);
             }
             BetaStarsRenderHelper.applyStarHorizonClip();
             BetaStarsRenderHelper.renderBetaStars(starCount, starBrightness, partialTicks);
@@ -143,7 +146,8 @@ public abstract class MixinRenderGlobal_BetaStarsSkyPass {
             GL11.glDepthMask(false);
             GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
             if (ModConfig.betaStarsSpinWithSunMoon) {
-                BetaStarsRenderHelper.applySunMoonRotation(partialTicks);
+                BetaStarsRenderHelper.applySunMoonRotation(
+                        BetaStarsRenderHelper.isSkyClockFrozen(mc) ? 0.0F : partialTicks);
             }
             BetaStarsRenderHelper.applyStarHorizonClip();
             BetaStarsRenderHelper.renderBetaStars(starCount, starBrightness, partialTicks);

@@ -3,8 +3,8 @@ package com.voidsrift.riftflux.mixin.late.smartmoving;
 import com.voidsrift.riftflux.ModConfig;
 import com.voidsrift.riftflux.tweaks.ladder.HangingVines;
 import net.minecraft.block.Block;
+import net.minecraft.block.BlockLadder;
 import net.minecraft.block.BlockVine;
-import net.minecraft.init.Blocks;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Pseudo;
 import org.spongepowered.asm.mixin.injection.At;
@@ -18,7 +18,7 @@ public abstract class MixinOrientation_RiftFluxLadderContact {
     private static void riftflux$skipManagedLadder(Block block, CallbackInfoReturnable<Boolean> result) {
         // Smart Moving's identity check bypasses Block.isLadder. RiftFlux owns
         // player movement for these blocks when contact climbing is enabled.
-        if ((block == Blocks.ladder && ModConfig.enableHangingLadders && ModConfig.useVanillaHangingLadders
+        if ((block instanceof BlockLadder && ModConfig.enableHangingLadders && ModConfig.useVanillaHangingLadders
                 && ModConfig.ladderContactClimbing)
                 || (block instanceof BlockVine && HangingVines.usesContactClimbing())) {
             result.setReturnValue(false);

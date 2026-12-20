@@ -32,7 +32,7 @@ public class CommonProxy {
         return false;
     }
 
-    public void onHangingLadderContact(EntityPlayer player, int x, int y, int z, int metadata) {
+    public void onHangingLadderContact(EntityPlayer player, net.minecraft.block.Block block, int x, int y, int z, int metadata) {
     }
 
     /** @param ladderMeta ladder metadata (2..5) whose shape matches the touched vine face */
@@ -138,6 +138,11 @@ public class CommonProxy {
             int[] coordinates,
             int[] tintCoordinates
     ) {
+        // no-op on server
+    }
+
+    public void applySolidLeavesSync(boolean fullChunk, boolean solid, int dimensionId, int chunkX, int chunkZ,
+            int[] coordinates) {
         // no-op on server
     }
 

@@ -1,7 +1,8 @@
 package net.mcft.copy.betterstorage.item;
 
+import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
+
 import java.util.Collection;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -37,7 +38,7 @@ import cpw.mods.fml.relauncher.SideOnly;
 
 public class ItemBucketSlime extends ItemBetterStorage {
 	
-	private static Map<String, Handler> handlers = new HashMap<String, Handler>();
+	private static Map<String, Handler> handlers = new Object2ObjectOpenHashMap<String, Handler>();
 	
 	private IIcon empty;
 	

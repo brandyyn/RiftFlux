@@ -78,7 +78,10 @@ public final class ConditionalDrops {
 
     private final ClassValue<VictimRules> rulesByVictim;
     // LivingDropsEvent only fires on the logical server thread, so one scratch buffer is safe.
-    private boolean[] filterConditionScratch = new boolean[4];
+    private byte[] filterConditionScratch = new byte[4];
+    private static final byte COND_UNKNOWN = 0;
+    private static final byte COND_YES = 1;
+    private static final byte COND_NO = 2;
 
     private final boolean hasFilterRules;
 
@@ -189,21 +192,21 @@ public final class ConditionalDrops {
             EntityLivingBase victim = dyingVictims[top];
             DamageSource source = dyingSources[top];
             boolean recentlyHit = dyingRecentlyHit[top];
-            boolean[] conditions = instance.conditionScratch(filters.length);
+            byte[] conditions = instance.conditionScratch(filters.length);
             Entity killer = source == null ? null : source.getEntity();
-            for (int i = 0; i < filters.length; ++i) {
-                conditions[i] = filters[i].conditionMatches(victim, source, killer, recentlyHit);
-            }
-            if (!filterDrop(drop, stack, filters, conditions, victim.getRNG())) {
+            if (!filterDrop(drop, stack, filters, conditions, victim, source, killer, recentlyHit, victim.getRNG())) {
                 event.setCanceled(true);
             }
         }
     }
 
-    private boolean[] conditionScratch(int size) {
-        boolean[] conditions = this.filterConditionScratch;
+    /** Cleared per-rule condition states for one filtering pass: COND_UNKNOWN until a drop needs the rule. */
+    private byte[] conditionScratch(int size) {
+        byte[] conditions = this.filterConditionScratch;
         if (conditions.length < size) {
-            conditions = this.filterConditionScratch = new boolean[size];
+            conditions = this.filterConditionScratch = new byte[size];
+        } else {
+            java.util.Arrays.fill(conditions, 0, size, COND_UNKNOWN);
         }
         return conditions;
     }
@@ -288,14 +291,12 @@ public final class ConditionalDrops {
             dyingFilteredDrops[top] = event.drops;
         }
         if (filters.length > 0 && !event.drops.isEmpty()) {
-            boolean[] conditions = this.conditionScratch(filters.length);
-            for (int i = 0; i < filters.length; ++i) {
-                conditions[i] = filters[i].conditionMatches(victim, event.source, killer, event.recentlyHit);
-            }
+            byte[] conditions = this.conditionScratch(filters.length);
             for (Iterator<EntityItem> it = event.drops.iterator(); it.hasNext(); ) {
                 EntityItem drop = it.next();
                 ItemStack stack = drop.getEntityItem();
-                if (stack != null && !filterDrop(drop, stack, filters, conditions, random)) {
+                if (stack != null && !filterDrop(drop, stack, filters, conditions,
+                        victim, event.source, killer, event.recentlyHit, random)) {
                     it.remove();
                 }
             }
@@ -327,27 +328,38 @@ public final class ConditionalDrops {
     /**
      * Returns false to remove the drop. Chance is rolled per drop stack: deny removes it at chance%,
      * only lets it through at chance%, and the first matching replace swaps it at chance%.
+     * A rule's conditions are evaluated only when a drop matches its item and the outcome can still
+     * change, then cached in {@code conditions} for the rest of the pass. Conditions never consume
+     * random numbers, so evaluation order does not change chance rolls.
      */
     private static boolean filterDrop(EntityItem drop, ItemStack stack, ConditionalDropRule[] filters,
-                                      boolean[] conditions, Random random) {
+                                      byte[] conditions, EntityLivingBase victim, DamageSource source,
+                                      Entity killer, boolean recentlyHit, Random random) {
         boolean restricted = false;
         boolean allowed = false;
         ConditionalDropRule replacement = null;
         for (int i = 0; i < filters.length; ++i) {
             ConditionalDropRule rule = filters[i];
-            if (!conditions[i] && rule.mode != ConditionalDropRule.MODE_ONLY || !rule.itemMatches(stack)) {
+            int mode = rule.mode;
+            if (mode == ConditionalDropRule.MODE_REPLACE && replacement != null || !rule.itemMatches(stack)) {
                 continue;
             }
-            if (rule.mode == ConditionalDropRule.MODE_DENY) {
+            if (mode == ConditionalDropRule.MODE_ONLY) {
+                restricted = true;
+                if (!allowed && conditionHolds(rule, i, conditions, victim, source, killer, recentlyHit)
+                        && rule.rollChance(random)) {
+                    allowed = true;
+                }
+                continue;
+            }
+            if (!conditionHolds(rule, i, conditions, victim, source, killer, recentlyHit)) {
+                continue;
+            }
+            if (mode == ConditionalDropRule.MODE_DENY) {
                 if (rule.rollChance(random)) {
                     return false;
                 }
-            } else if (rule.mode == ConditionalDropRule.MODE_ONLY) {
-                restricted = true;
-                if (!allowed && conditions[i] && rule.rollChance(random)) {
-                    allowed = true;
-                }
-            } else if (replacement == null && rule.rollChance(random)) {
+            } else if (rule.rollChance(random)) {
                 replacement = rule;
             }
         }
@@ -359,6 +371,17 @@ public final class ConditionalDrops {
                     replacement.replaceItem, stack.stackSize, replacement.replaceMeta));
         }
         return true;
+    }
+
+    private static boolean conditionHolds(ConditionalDropRule rule, int index, byte[] conditions,
+                                          EntityLivingBase victim, DamageSource source, Entity killer,
+                                          boolean recentlyHit) {
+        byte state = conditions[index];
+        if (state == COND_UNKNOWN) {
+            state = rule.conditionMatches(victim, source, killer, recentlyHit) ? COND_YES : COND_NO;
+            conditions[index] = state;
+        }
+        return state == COND_YES;
     }
 
     private static ConditionalDropRule parse(String entry) {
@@ -486,6 +509,110 @@ public final class ConditionalDrops {
                 }
             } else if ("into".equals(key)) {
                 replaceToken = value;
+            } else if ("weapon".equals(key)) {
+                List<Item> items = new ArrayList<Item>();
+                List<ItemStack> metas = new ArrayList<ItemStack>();
+                for (String weapon : splitList(value)) {
+                    if ("none".equalsIgnoreCase(weapon)) {
+                        rule.weaponEmpty = true;
+                    } else if (weapon.regionMatches(true, 0, "ore:", 0, 4)) {
+                        boolean found = false;
+                        for (ItemStack ore : OreDictionary.getOres(weapon.substring(4).trim())) {
+                            if (ore != null && ore.getItem() != null) {
+                                items.add(ore.getItem());
+                                metas.add(ore);
+                                found = true;
+                            }
+                        }
+                        if (!found) {
+                            return invalid(entry, "weapon ore name '" + weapon + "' matches no items");
+                        }
+                    } else {
+                        String id = weapon;
+                        int meta = -1;
+                        int at = com.voidsrift.riftflux.util.ConfigItemId.metadataSeparator(id);
+                        if (at >= 0) {
+                            meta = parseInt(id.substring(at + 1), -1);
+                            if (meta < 0 || meta > 32767) {
+                                return invalid(entry, "bad metadata in weapon '" + weapon + "'");
+                            }
+                            id = id.substring(0, at).trim();
+                        }
+                        Item item = resolveItem(id);
+                        if (item == null) {
+                            return invalid(entry, "unknown weapon '" + id + "'");
+                        }
+                        items.add(item);
+                        metas.add(meta < 0 ? null : new ItemStack(item, 1, meta));
+                    }
+                }
+                if (!items.isEmpty()) {
+                    rule.weaponItems = items.toArray(new Item[0]);
+                    rule.weaponMetas = new int[items.size()];
+                    for (int w = 0; w < rule.weaponMetas.length; ++w) {
+                        ItemStack stack = metas.get(w);
+                        int meta = stack == null ? -1 : stack.getItemDamage();
+                        rule.weaponMetas[w] = meta == OreDictionary.WILDCARD_VALUE ? -1 : meta;
+                    }
+                }
+            } else if ("time".equals(key)) {
+                if ("day".equals(lowered)) {
+                    rule.timeStart = 0;
+                    rule.timeEnd = 12999;
+                } else if ("night".equals(lowered)) {
+                    rule.timeStart = 13000;
+                    rule.timeEnd = 23999;
+                } else {
+                    int dash = value.indexOf('-');
+                    rule.timeStart = dash < 0 ? -1 : parseInt(value.substring(0, dash), -1);
+                    rule.timeEnd = dash < 0 ? -1 : parseInt(value.substring(dash + 1), -1);
+                    if (rule.timeStart < 0 || rule.timeStart > 23999 || rule.timeEnd < 0 || rule.timeEnd > 23999) {
+                        return invalid(entry, "time must be day, night or <start>-<end> in ticks 0-23999");
+                    }
+                }
+            } else if ("moon".equals(key)) {
+                for (String phase : splitList(value)) {
+                    int index = "full".equalsIgnoreCase(phase) ? 0 : "new".equalsIgnoreCase(phase) ? 4 : parseInt(phase, -1);
+                    if (index < 0 || index > 7) {
+                        return invalid(entry, "moon must be full, new or phase numbers 0-7");
+                    }
+                    rule.moonMask |= 1 << index;
+                }
+            } else if ("nbt".equals(key)) {
+                String[] pairs = splitList(value);
+                rule.nbtPaths = new String[pairs.length][];
+                rule.nbtStrings = new String[pairs.length];
+                rule.nbtNumbers = new double[pairs.length];
+                rule.nbtNumeric = new boolean[pairs.length];
+                for (int n = 0; n < pairs.length; ++n) {
+                    int colon = pairs[n].indexOf(':');
+                    if (colon <= 0) {
+                        return invalid(entry, "nbt needs <path>:<value>, got '" + pairs[n] + "'");
+                    }
+                    String[] path = pairs[n].substring(0, colon).trim().split("\\.");
+                    for (String segment : path) {
+                        if (segment.isEmpty()) {
+                            return invalid(entry, "empty nbt path segment in '" + pairs[n] + "'");
+                        }
+                    }
+                    String nbtValue = pairs[n].substring(colon + 1).trim();
+                    rule.nbtPaths[n] = path;
+                    rule.nbtStrings[n] = nbtValue;
+                    if ("true".equalsIgnoreCase(nbtValue) || "false".equalsIgnoreCase(nbtValue)) {
+                        rule.nbtNumeric[n] = true;
+                        rule.nbtNumbers[n] = "true".equalsIgnoreCase(nbtValue) ? 1.0D : 0.0D;
+                    } else {
+                        try {
+                            rule.nbtNumbers[n] = Double.parseDouble(nbtValue);
+                            rule.nbtNumeric[n] = true;
+                        } catch (NumberFormatException e) {
+                            // Not a number: the value only matches string tags.
+                        }
+                    }
+                }
+                if (pairs.length == 0) {
+                    return invalid(entry, "nbt needs <path>:<value>");
+                }
             } else if ("chance".equals(key)) {
                 try {
                     rule.chancePercent = Math.max(0.0D, Math.min(100.0D, Double.parseDouble(value)));
@@ -526,7 +653,7 @@ public final class ConditionalDrops {
                 return invalid(entry, "mode=replace needs into=<item>");
             }
             String id = replaceToken;
-            int at = id.lastIndexOf('@');
+            int at = com.voidsrift.riftflux.util.ConfigItemId.metadataSeparator(id);
             if (at >= 0) {
                 rule.replaceMeta = parseInt(id.substring(at + 1), -1);
                 if (rule.replaceMeta < 0 || rule.replaceMeta > 32767) {
@@ -566,7 +693,18 @@ public final class ConditionalDrops {
             rule.oreStacks = valid.toArray(new ItemStack[0]);
         } else {
             String id = itemToken;
-            int at = id.lastIndexOf('@');
+            // Pull "*count" out first so both mod:item*2@1 and mod:item:1*2 leave a plain ID for the metadata lookup.
+            String range = null;
+            int star = id.indexOf('*');
+            if (star >= 0) {
+                int end = id.indexOf('@', star);
+                if (end < 0) {
+                    end = id.length();
+                }
+                range = id.substring(star + 1, end).trim();
+                id = id.substring(0, star) + id.substring(end);
+            }
+            int at = com.voidsrift.riftflux.util.ConfigItemId.metadataSeparator(id);
             if (at >= 0) {
                 rule.meta = parseInt(id.substring(at + 1), -1);
                 if (rule.meta < 0 || rule.meta > 32767) {
@@ -574,19 +712,16 @@ public final class ConditionalDrops {
                 }
                 id = id.substring(0, at).trim();
             }
-            int star = id.lastIndexOf('*');
-            if (star >= 0) {
+            if (range != null) {
                 if (rule.mode != ConditionalDropRule.MODE_ADD) {
                     return invalid(entry, "counts only apply to mode=add");
                 }
-                String range = id.substring(star + 1).trim();
                 int dash = range.indexOf('-');
                 rule.minCount = parseInt(dash < 0 ? range : range.substring(0, dash), -1);
                 rule.maxCount = dash < 0 ? rule.minCount : parseInt(range.substring(dash + 1), -1);
                 if (rule.minCount < 0 || rule.maxCount < rule.minCount) {
                     return invalid(entry, "bad count in '" + itemToken + "'");
                 }
-                id = id.substring(0, star).trim();
             }
             rule.item = resolveItem(id);
             if (rule.item == null) {

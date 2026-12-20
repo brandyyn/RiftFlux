@@ -13,6 +13,11 @@ public final class GlTextureStateCompat {
     private GlTextureStateCompat() {
     }
 
+    /** Only trust Angelica's tracked state when caching is enabled. */
+    static boolean canClearFullDepth() {
+        return ANGELICA_LOADED && AngelicaTextureState.caching() && AngelicaTextureState.canClearFullDepth();
+    }
+
     /** Only the immediate preceding owned draw can prove a neutral additive operation redundant. */
     static boolean neutralAdditivePreservesColor() {
         return ANGELICA_LOADED && AngelicaTextureState.neutralAdditivePreservesColor();
@@ -161,6 +166,13 @@ public final class GlTextureStateCompat {
 
     /** Loaded only when FML confirms Angelica is installed. */
     private static final class AngelicaTextureState {
+        static boolean canClearFullDepth() {
+            com.gtnewhorizons.angelica.glsm.states.DepthState depth =
+                    com.gtnewhorizons.angelica.glsm.GLStateManager.getDepthState();
+            return depth.isEnabled() && depth.getClearValue() == 1.0
+                    && !com.gtnewhorizons.angelica.glsm.GLStateManager.getScissorTest().isEnabled();
+        }
+
         static boolean neutralAdditivePreservesColor() {
             return !com.gtnewhorizons.angelica.glsm.GLStateManager.getColorLogicOpState().isEnabled();
         }

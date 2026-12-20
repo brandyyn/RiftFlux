@@ -1,8 +1,9 @@
 package net.mcft.copy.betterstorage.api.stand;
 
+import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
+
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -19,7 +20,7 @@ public final class BetterStorageArmorStand {
 	static {
 		for (EnumArmorStandRegion region : EnumArmorStandRegion.values()) {
 			handlersByPriority.put(region, new ArrayList<ArmorStandEquipHandler>());
-			handlersById.put(region, new HashMap<String, ArmorStandEquipHandler>());
+			handlersById.put(region, new Object2ObjectOpenHashMap<String, ArmorStandEquipHandler>());
 		}
 	}
 	

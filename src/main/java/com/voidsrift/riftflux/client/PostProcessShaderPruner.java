@@ -29,11 +29,6 @@ final class PostProcessShaderPruner {
             // Linear grading uses uGradeShadow, which already includes this protection.
             source = source.replace("    float protect = clamp(uColorGradeShadowProtection, 0.0, 1.0);\n", "");
         }
-        // Perspective radial distance is at least view Z, so the sky lies above the
-        // mask's upper depth edge. Unsupported projections return step(edge, 1),
-        // which is also one. Keep all scene-depth arithmetic and its rounding intact.
-        source = source.replace("    float skyMask = celestialDepthMask(1.0, uv);\n",
-                "    float skyMask = 1.0;\n");
         if ((key & (PostProcessShaderSource.BLOOM | PostProcessShaderSource.EXTRACT
                 | PostProcessShaderSource.ENTITY_MASK)) == 0) {
             source = replaceMain(source, "void main() {\n    gl_FragColor = vec4(clamp(graded(vTexCoord), 0.0, 1.0), 1.0);\n}\n");
@@ -68,7 +63,9 @@ final class PostProcessShaderPruner {
             source = replaceFunction(source, "vec3 bloomSampleAt(vec2 uv) {", emitter);
             source = replaceMain(source, "void main() {\n    gl_FragColor = vec4("
                     + ((key & PostProcessShaderSource.PIXEL_CENTER) != 0
-                        ? "bloomSampleAt(gl_FragCoord.xy * uSceneTexelSize)" : "bloomSample(vTexCoord)")
+                        ? "bloomSampleAt(gl_FragCoord.xy * uSceneTexelSize)"
+                        : (key & PostProcessShaderSource.SINGLE_CELESTIAL_SAMPLE) != 0
+                            ? "bloomSampleAt(vTexCoord)" : "bloomSample(vTexCoord)")
                     + ", 1.0);\n}\n");
         } else if (ordinary && extraction) {
             source = removeBlock(source, "if (uCelestialAtmosphereOnly > 0.5) {");
@@ -80,9 +77,14 @@ final class PostProcessShaderPruner {
                 // Vulkan reflects declarations even under this constant-disabled conditional.
                 // An unmasked extraction must not bind or transition the world depth image.
                 source = source.replace("    if (uMasksDisabled < 0.5) depth = texture2D(uDepth, clamp(uv, vec2(0.0), vec2(1.0))).r;\n", "");
+                // Owned scene targets use CLAMP_TO_EDGE; omit redundant UV clamp ALU in unmasked extraction.
+                source = source.replace("vec4 sceneSample = texture2D(uScene, clamp(uv, vec2(0.0), vec2(1.0)));",
+                        "vec4 sceneSample = texture2D(uScene, uv);");
+                source = source.replace("vec2 pixel = clamp(uv, vec2(0.0), vec2(1.0)) / uSceneTexelSize - vec2(0.5);",
+                        "vec2 pixel = uv / uSceneTexelSize - vec2(0.5);");
             }
             if ((key & (PostProcessShaderSource.NO_MIST | PostProcessShaderSource.MASKS_DISABLED)) != 0) {
-                source = removeBlock(source, "if (uMasksDisabled < 0.5 && uMistFog.a > 0.0 && uProjectionValid > 0.5) {");
+                source = removeBlock(source, "if (uMasksDisabled < 0.5 && uMistFog.a != 0.0 && uProjectionValid > 0.5) {");
             }
             source = replaceMain(source, "void main() {\n    gl_FragColor = vec4("
                     + ((key & PostProcessShaderSource.PIXEL_CENTER) != 0
@@ -153,7 +155,7 @@ final class PostProcessShaderPruner {
             // unused local keeps a numeric uniform visible to Vulkan's explicit interface.
             source = source.replace("        float outputBloomStrength = mix(uBloomStrength * 0.22, 1.15, uCelestialOnly);\n", "");
         }
-        if (ordinary) {
+        if (ordinary || (key & PostProcessShaderSource.FILTER_ONLY) != 0) {
             // Every cached bloom texture is owned here and uses CLAMP_TO_EDGE. Let
             // the sampler clamp offset taps instead of repeating it in the fragment ALU.
             source = source.replaceAll("texture2D\\(uBloomTexture, clamp\\(([^\\n]*?), vec2\\(0\\.0\\), vec2\\(1\\.0\\)\\)\\)",

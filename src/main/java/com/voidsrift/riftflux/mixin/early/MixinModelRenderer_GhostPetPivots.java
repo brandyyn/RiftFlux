@@ -6,40 +6,45 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(ModelRenderer.class)
 public abstract class MixinModelRenderer_GhostPetPivots {
-    @Unique private boolean riftflux$ghostPivotAdjusted;
-    @Unique private float riftflux$ghostRotationPointX;
-    @Unique private float riftflux$ghostRotationPointY;
-    @Unique private float riftflux$ghostRotationPointZ;
+    @Unique
+    private boolean riftflux$ghostPivotSaved;
+    @Unique
+    private float riftflux$ghostPrevX;
+    @Unique
+    private float riftflux$ghostPrevY;
+    @Unique
+    private float riftflux$ghostPrevZ;
 
-    @Inject(method = "render(F)V", at = @At("HEAD"))
-    private void riftflux$keepGhostPartPivotCentered(float scale, CallbackInfo ci) {
-        ModelRenderer self = (ModelRenderer)(Object)this;
+    @ModifyVariable(method = "render(F)V", at = @At("HEAD"), argsOnly = true)
+    private float riftflux$beginGhostPartPivot(float scale) {
         if (!GhostPetRenderer.beginShellModelPart()) {
-            return;
+            return scale;
         }
-        this.riftflux$ghostPivotAdjusted = true;
-        this.riftflux$ghostRotationPointX = self.rotationPointX;
-        this.riftflux$ghostRotationPointY = self.rotationPointY;
-        this.riftflux$ghostRotationPointZ = self.rotationPointZ;
-        self.rotationPointX = GhostPetRenderer.compensateRotationPoint(self.rotationPointX, false, scale);
-        self.rotationPointY = GhostPetRenderer.compensateRotationPoint(self.rotationPointY, true, scale);
-        self.rotationPointZ = GhostPetRenderer.compensateRotationPoint(self.rotationPointZ, false, scale);
+        ModelRenderer self = (ModelRenderer) (Object) this;
+        this.riftflux$ghostPrevX = self.rotationPointX;
+        this.riftflux$ghostPrevY = self.rotationPointY;
+        this.riftflux$ghostPrevZ = self.rotationPointZ;
+        this.riftflux$ghostPivotSaved = true;
+        self.rotationPointX = GhostPetRenderer.compensateRotationPoint(this.riftflux$ghostPrevX, false, scale);
+        self.rotationPointY = GhostPetRenderer.compensateRotationPoint(this.riftflux$ghostPrevY, true, scale);
+        self.rotationPointZ = GhostPetRenderer.compensateRotationPoint(this.riftflux$ghostPrevZ, false, scale);
+        return scale;
     }
 
     @Inject(method = "render(F)V", at = @At("RETURN"))
-    private void riftflux$restoreGhostPartPivot(float scale, CallbackInfo ci) {
-        if (!this.riftflux$ghostPivotAdjusted) {
-            return;
+    private void riftflux$endGhostPartPivot(float scale, CallbackInfo ci) {
+        if (this.riftflux$ghostPivotSaved) {
+            this.riftflux$ghostPivotSaved = false;
+            ModelRenderer self = (ModelRenderer) (Object) this;
+            self.rotationPointX = this.riftflux$ghostPrevX;
+            self.rotationPointY = this.riftflux$ghostPrevY;
+            self.rotationPointZ = this.riftflux$ghostPrevZ;
+            GhostPetRenderer.endShellModelPart();
         }
-        ModelRenderer self = (ModelRenderer)(Object)this;
-        self.rotationPointX = this.riftflux$ghostRotationPointX;
-        self.rotationPointY = this.riftflux$ghostRotationPointY;
-        self.rotationPointZ = this.riftflux$ghostRotationPointZ;
-        this.riftflux$ghostPivotAdjusted = false;
-        GhostPetRenderer.endShellModelPart();
     }
 }

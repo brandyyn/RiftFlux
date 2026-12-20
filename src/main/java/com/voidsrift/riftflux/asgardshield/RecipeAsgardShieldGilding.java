@@ -9,6 +9,12 @@ import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.world.World;
 
 public class RecipeAsgardShieldGilding implements IRecipe {
+    // Register with Forge's recipe sorter so the class gets a sort position (no "Unknown recipe class" log).
+    static {
+        net.minecraftforge.oredict.RecipeSorter.register("riftflux:recipe_asgard_shield_gilding", RecipeAsgardShieldGilding.class,
+                net.minecraftforge.oredict.RecipeSorter.Category.SHAPED, "after:minecraft:shaped before:minecraft:shapeless");
+    }
+
     private static final int[] GOLD_SLOTS = new int[]{0, 1, 2, 3, 5, 7};
 
     @Override

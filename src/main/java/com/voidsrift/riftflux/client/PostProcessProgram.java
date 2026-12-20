@@ -11,9 +11,10 @@ final class PostProcessProgram {
     int cachedSourceWidth = -1;
     int cachedSourceHeight = -1;
     int uniformScene = -1;
-    int uniformCelestialSky = -1;
+    int uniformCelestialSky = -1, uniformHandDepth = -1;
     int uniformDiffuseSky = -1, uniformSourceFog = -1, uniformFogTreatment = -1;
     int uniformCelestialBackground = -1;
+    int uniformCloudPlane = -1;
     int uniformCloudBeforeDepth = -1;
     int uniformCloudAfterDepth = -1;
     int uniformCloudStarsVisible = -1;
@@ -29,6 +30,8 @@ final class PostProcessProgram {
     int uniformFogStart = -1;
     int uniformFogEnd = -1;
     int uniformFogValid = -1;
+    int uniformFogDepthBounds = -1;
+    int uniformProjInv = -1;
     int uniformMistFog = -1;
     int uniformMistFogSquared = -1;
     int uniformMistBloomHaloFix = -1;
@@ -81,12 +84,16 @@ final class PostProcessProgram {
     private float cachedCelestialBackgroundBlue = Float.NaN;
     float cachedApplyColorGrade = Float.NaN;
     float cachedApplyBloom = Float.NaN;
+    // Per linked program. Negative values force the first upload, even for all-zero masks.
+    int cachedAtmosphereFlags = -1;
+    int cachedEntityFlags = -1;
     float cachedCelestialOnly = Float.NaN;
     float cachedUseBloomTexture = Float.NaN;
     float cachedBloomPass = Float.NaN;
     float cachedFiveTapBloom = Float.NaN;
     float cachedPixelCenterBloomPass = Float.NaN;
     float cachedNearPlane = Float.NaN;
+    long projectionRevision = -1L;
     float cachedFarPlane = Float.NaN;
     float cachedProjectionScaleX = Float.NaN;
     float cachedProjectionScaleY = Float.NaN;
@@ -101,6 +108,27 @@ final class PostProcessProgram {
 
     private float lastFogRed = Float.NaN, lastFogGreen = Float.NaN, lastFogBlue = Float.NaN;
     private float lastFogDesaturation = Float.NaN, lastFogDarkness = Float.NaN;
+    private float lastCloudX = Float.NaN, lastCloudY = Float.NaN, lastCloudZ = Float.NaN, lastCloudW = Float.NaN;
+    private float lastFogBoundX = Float.NaN, lastFogBoundY = Float.NaN, lastFogBoundZ = Float.NaN, lastFogBoundW = Float.NaN;
+    private float lastProjInvX = Float.NaN, lastProjInvY = Float.NaN, lastProjInvZ = Float.NaN, lastProjInvW = Float.NaN;
+
+    void uploadCloudPlane(float x, float y, float z, float w) {
+        if (uniformCloudPlane < 0 || (x == lastCloudX && y == lastCloudY && z == lastCloudZ && w == lastCloudW)) return;
+        GL20.glUniform4f(uniformCloudPlane, x, y, z, w);
+        lastCloudX = x; lastCloudY = y; lastCloudZ = z; lastCloudW = w;
+    }
+
+    void uploadFogDepthBounds(float x, float y, float z, float w) {
+        if (uniformFogDepthBounds < 0 || (x == lastFogBoundX && y == lastFogBoundY && z == lastFogBoundZ && w == lastFogBoundW)) return;
+        GL20.glUniform4f(uniformFogDepthBounds, x, y, z, w);
+        lastFogBoundX = x; lastFogBoundY = y; lastFogBoundZ = z; lastFogBoundW = w;
+    }
+
+    void uploadProjInv(float x, float y, float z, float w) {
+        if (uniformProjInv < 0 || (x == lastProjInvX && y == lastProjInvY && z == lastProjInvZ && w == lastProjInvW)) return;
+        GL20.glUniform4f(uniformProjInv, x, y, z, w);
+        lastProjInvX = x; lastProjInvY = y; lastProjInvZ = z; lastProjInvW = w;
+    }
 
     void uploadFogInputs(float red, float green, float blue, float desaturation, float darkness) {
         if (uniformSourceFog >= 0 && (red != lastFogRed || green != lastFogGreen || blue != lastFogBlue)) {
@@ -169,10 +197,12 @@ final class PostProcessProgram {
 
         uniformScene = GL20.glGetUniformLocation(program, "uScene");
         uniformCelestialSky = GL20.glGetUniformLocation(program, "uCelestialSky");
+        uniformHandDepth = GL20.glGetUniformLocation(program, "uHandDepth");
         uniformDiffuseSky = GL20.glGetUniformLocation(program, "uDiffuseSky");
         uniformSourceFog = GL20.glGetUniformLocation(program, "uSourceFog");
         uniformFogTreatment = GL20.glGetUniformLocation(program, "uFogTreatment");
         uniformCelestialBackground = GL20.glGetUniformLocation(program, "uCelestialBackground");
+        uniformCloudPlane = GL20.glGetUniformLocation(program, "uCloudPlane");
         uniformCloudBeforeDepth = GL20.glGetUniformLocation(program, "uCloudBeforeDepth");
         uniformCloudAfterDepth = GL20.glGetUniformLocation(program, "uCloudAfterDepth");
         uniformCloudStarsVisible = GL20.glGetUniformLocation(program, "uCloudStarsVisible");
@@ -188,6 +218,8 @@ final class PostProcessProgram {
         uniformFogStart = GL20.glGetUniformLocation(program, "uFogStart");
         uniformFogEnd = GL20.glGetUniformLocation(program, "uFogEnd");
         uniformFogValid = GL20.glGetUniformLocation(program, "uFogValid");
+        uniformFogDepthBounds = GL20.glGetUniformLocation(program, "uFogDepthBounds");
+        uniformProjInv = GL20.glGetUniformLocation(program, "uProjInv");
         uniformMistFog = GL20.glGetUniformLocation(program, "uMistFog");
         uniformMistFogSquared = GL20.glGetUniformLocation(program, "uMistFogSquared");
         uniformMistBloomHaloFix = GL20.glGetUniformLocation(program, "uMistBloomHaloFix");
@@ -233,7 +265,7 @@ final class PostProcessProgram {
         textureUnits = (uniformScene >= 0 ? 1 : 0)
                 | (uniformBloomTexture >= 0 ? 2 : 0)
                 | (uniformDepth >= 0 ? 4 : 0)
-                | (uniformCelestialSky >= 0 ? 8 : 0)
+                | (uniformCelestialSky >= 0 || uniformHandDepth >= 0 ? 8 : 0)
                 | (uniformCloudBeforeDepth >= 0 || uniformEntityBefore0 >= 0 ? 16 : 0)
                 | (uniformCloudAfterDepth >= 0 || uniformEntityAfter0 >= 0 ? 32 : 0)
                 | (uniformEntityBefore1 >= 0 || uniformDiffuseSky >= 0 ? 64 : 0)

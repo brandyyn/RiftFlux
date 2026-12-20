@@ -12,6 +12,9 @@ import net.minecraftforge.event.world.WorldEvent;
 public final class CelestialFogEventClientState {
     private static volatile Int2ObjectOpenHashMap<State> states = new Int2ObjectOpenHashMap<State>();
     private static volatile int syncRevision;
+    private static int cachedDimId = Integer.MIN_VALUE;
+    private static int cachedRevision = -1;
+    private static State cachedState;
     private static boolean registered;
 
     private CelestialFogEventClientState() {
@@ -110,7 +113,16 @@ public final class CelestialFogEventClientState {
         if (world == null || world.provider == null) {
             return null;
         }
-        return states.get(world.provider.dimensionId);
+        int dimId = world.provider.dimensionId;
+        int rev = syncRevision;
+        if (dimId == cachedDimId && rev == cachedRevision) {
+            return cachedState;
+        }
+        State state = states.get(dimId);
+        cachedDimId = dimId;
+        cachedRevision = rev;
+        cachedState = state;
+        return state;
     }
 
     public static final class ClientEvents {

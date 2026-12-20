@@ -164,5 +164,8 @@ public final class RFNetwork {
         CH.registerMessage(com.voidsrift.riftflux.notenoughpets.MsgShoulderBirds.Handler.class, com.voidsrift.riftflux.notenoughpets.MsgShoulderBirds.class, 62, Side.CLIENT);
         CH.registerMessage(com.voidsrift.riftflux.notenoughpets.MsgPetAppearance.Handler.class, com.voidsrift.riftflux.notenoughpets.MsgPetAppearance.class, 63, Side.CLIENT);
 
+        // Magic Powder solid leaves (ID 64)
+        CH.registerMessage(MsgSyncSolidLeaves.Handler.class, MsgSyncSolidLeaves.class, 64, Side.CLIENT);
+
     }
 }

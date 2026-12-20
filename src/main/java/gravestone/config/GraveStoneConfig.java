@@ -14,6 +14,24 @@ import net.minecraftforge.common.config.Property;
 public class GraveStoneConfig {
    public static final String CATEGORY_GRAVESTONE = "gravestone";
    private static Configuration config;
+
+   // Catacombs placement keys, shared with ModConfig.registerGravestoneConfigSchema so both passes write the same
+   // defaults and comments: a pass that registers a key without its comment drops that comment from the file.
+   public static final String CATACOMBS_CHANCE_KEY = CatacombsDefaults.CATACOMBS_CHANCE_KEY;
+   public static final double CATACOMBS_CHANCE_DEFAULT = CatacombsDefaults.CATACOMBS_CHANCE_DEFAULT;
+   public static final String CATACOMBS_CHANCE_COMMENT = CatacombsDefaults.CATACOMBS_CHANCE_COMMENT;
+   public static final String CATACOMBS_DIM_WHITELIST_KEY = CatacombsDefaults.CATACOMBS_DIM_WHITELIST_KEY;
+   public static final String[] CATACOMBS_DIM_WHITELIST_DEFAULT = CatacombsDefaults.CATACOMBS_DIM_WHITELIST_DEFAULT;
+   public static final String CATACOMBS_DIM_WHITELIST_COMMENT = CatacombsDefaults.CATACOMBS_DIM_WHITELIST_COMMENT;
+   public static final String CATACOMBS_DIM_BLACKLIST_KEY = CatacombsDefaults.CATACOMBS_DIM_BLACKLIST_KEY;
+   public static final String[] CATACOMBS_DIM_BLACKLIST_DEFAULT = CatacombsDefaults.CATACOMBS_DIM_BLACKLIST_DEFAULT;
+   public static final String CATACOMBS_DIM_BLACKLIST_COMMENT = CatacombsDefaults.CATACOMBS_DIM_BLACKLIST_COMMENT;
+   public static final String CATACOMBS_BIOME_WHITELIST_KEY = CatacombsDefaults.CATACOMBS_BIOME_WHITELIST_KEY;
+   public static final String[] CATACOMBS_BIOME_WHITELIST_DEFAULT = CatacombsDefaults.CATACOMBS_BIOME_WHITELIST_DEFAULT;
+   public static final String CATACOMBS_BIOME_WHITELIST_COMMENT = CatacombsDefaults.CATACOMBS_BIOME_WHITELIST_COMMENT;
+   public static final String CATACOMBS_BIOME_BLACKLIST_KEY = CatacombsDefaults.CATACOMBS_BIOME_BLACKLIST_KEY;
+   public static final String[] CATACOMBS_BIOME_BLACKLIST_DEFAULT = CatacombsDefaults.CATACOMBS_BIOME_BLACKLIST_DEFAULT;
+   public static final String CATACOMBS_BIOME_BLACKLIST_COMMENT = CatacombsDefaults.CATACOMBS_BIOME_BLACKLIST_COMMENT;
    private static GraveStoneConfig instance;
    private static String path;
    public static final String CATEGORY_COMPATIBILITY = CATEGORY_GRAVESTONE;
@@ -175,11 +193,11 @@ public class GraveStoneConfig {
    private static void structures() {
       generateCatacombs = config.get(CATEGORY_GRAVESTONE, "GenerateCatacombs", true, "Enable or disable catacombs generation.").getBoolean(true);
       maxCatacombsHeight = config.get(CATEGORY_GRAVESTONE, "MaximumCatacombsGenerationHeight", 75, "Maximum ground height at which catacombs are allowed to generate.").getInt();
-      double catacombsChance = config.get(CATEGORY_GRAVESTONE, "CatacombsGenerationChance", 0.033D, "Default percent chance per newly generated chunk to try generating catacombs, for dimensions whose whitelist entry has no percent. 0.033 is about 1 roll per 3,030 chunks. Range 0 to 100.", 0.0D, 100.0D).getDouble(0.033D);
-      String[] catacombsDimensionWhitelist = config.get(CATEGORY_GRAVESTONE, "CatacombsDimensionWhitelist", new String[]{"0|0.033"}, "Dimensions where catacombs may generate. Entries are dimensionId or dimensionId|percent; a percent overrides CatacombsGenerationChance for that dimension (0|0.033 is about 1 roll per 3,030 chunks). Empty allows every dimension at CatacombsGenerationChance. The dimension blacklist takes precedence.").getStringList();
-      String[] catacombsDimensionBlacklist = config.get(CATEGORY_GRAVESTONE, "CatacombsDimensionBlacklist", new String[0], "Dimension IDs where catacombs must never generate. Takes precedence over the dimension whitelist.").getStringList();
-      String[] catacombsBiomeWhitelist = config.get(CATEGORY_GRAVESTONE, "CatacombsBiomeWhitelist", new String[0], "Biomes where catacombs may generate. Empty allows every biome. Entries may be biome IDs, exact names, name:<name>, or dictionary types such as type:FOREST. The biome blacklist takes precedence.").getStringList();
-      String[] catacombsBiomeBlacklist = config.get(CATEGORY_GRAVESTONE, "CatacombsBiomeBlacklist", new String[]{"type:WATER", "type:BEACH"}, "Biomes where catacombs must never generate. Same format as CatacombsBiomeWhitelist; takes precedence over it. Catacombs also never generate where any surface block of the chunk is liquid.").getStringList();
+      double catacombsChance = config.get(CATEGORY_GRAVESTONE, CATACOMBS_CHANCE_KEY, CATACOMBS_CHANCE_DEFAULT, CATACOMBS_CHANCE_COMMENT, 0.0D, 100.0D).getDouble(CATACOMBS_CHANCE_DEFAULT);
+      String[] catacombsDimensionWhitelist = config.get(CATEGORY_GRAVESTONE, CATACOMBS_DIM_WHITELIST_KEY, CATACOMBS_DIM_WHITELIST_DEFAULT, CATACOMBS_DIM_WHITELIST_COMMENT).getStringList();
+      String[] catacombsDimensionBlacklist = config.get(CATEGORY_GRAVESTONE, CATACOMBS_DIM_BLACKLIST_KEY, CATACOMBS_DIM_BLACKLIST_DEFAULT, CATACOMBS_DIM_BLACKLIST_COMMENT).getStringList();
+      String[] catacombsBiomeWhitelist = config.get(CATEGORY_GRAVESTONE, CATACOMBS_BIOME_WHITELIST_KEY, CATACOMBS_BIOME_WHITELIST_DEFAULT, CATACOMBS_BIOME_WHITELIST_COMMENT).getStringList();
+      String[] catacombsBiomeBlacklist = config.get(CATEGORY_GRAVESTONE, CATACOMBS_BIOME_BLACKLIST_KEY, CATACOMBS_BIOME_BLACKLIST_DEFAULT, CATACOMBS_BIOME_BLACKLIST_COMMENT).getStringList();
       CatacombsGenerationConfig.configure(catacombsChance, catacombsDimensionWhitelist, catacombsDimensionBlacklist, catacombsBiomeWhitelist, catacombsBiomeBlacklist);
       generateCatacombsGraveyard = config.get(CATEGORY_GRAVESTONE, "GenerateCatacombsGraveyard", true, "Enable or disable catacombs graveyard generation.").getBoolean(true);
       generateEyeboneInGraveyards = config.get(CATEGORY_GRAVESTONE, "GenerateEyeboneInGraveyards", true, "Add exactly one Chester Eyebone to a random courtyard grave outside each generated catacombs. Requires the Chester module.").getBoolean(true);

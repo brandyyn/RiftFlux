@@ -29,7 +29,7 @@ public final class HangingVines {
     }
 
     public static boolean usesThinCollision() {
-        return ModConfig.enableHangingVines && (ModConfig.thinVineCollision || ModConfig.vineContactClimbing);
+        return ModConfig.enableHangingVines && ModConfig.thinVineCollision;
     }
 
     public static boolean usesContactClimbing() {

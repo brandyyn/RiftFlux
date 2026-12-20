@@ -47,7 +47,7 @@ public class SatchelsProxyCommon {
             Satchels.onEquipmentChanged(player);
             NBTTagCompound tag = new NBTTagCompound();
             satchelsProps.saveNBTData(tag);
-            ((ContainerSatchels)player.inventoryContainer).redoSlots(!player.capabilities.isCreativeMode);
+            ((ContainerSatchels)player.inventoryContainer).redoSlots(Satchels.extraSlotsEnabled(player.capabilities.isCreativeMode));
             
             Satchels.networkWrapper.sendTo(new MessageSyncEquipment(tag), player);
         }

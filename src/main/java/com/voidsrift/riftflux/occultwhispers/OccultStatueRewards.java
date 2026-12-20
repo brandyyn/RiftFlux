@@ -1,10 +1,11 @@
 package com.voidsrift.riftflux.occultwhispers;
 
+import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
+
 import com.voidsrift.riftflux.util.ConfigItemRules;
 import cpw.mods.fml.common.registry.GameRegistry;
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import net.minecraft.block.Block;
@@ -26,7 +27,7 @@ final class OccultStatueRewards {
     private OccultStatueRewards() {}
 
     static void load() {
-        Map<String, OccultStatueRewards> parsed = new HashMap<>();
+        Map<String, OccultStatueRewards> parsed = new Object2ObjectOpenHashMap<>();
         for (String raw : OccultWhispersConfig.statueRewardRules) {
             String text = raw.trim();
             if (text.isEmpty() || text.startsWith("#")) continue;

@@ -24,6 +24,10 @@ public final class BaubleSlotRegistry {
     /** Type -> index in REGISTERED_TYPES (-1 when absent): one hash lookup for contains/indexOf. */
     private static final it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap<String> REGISTERED_INDEX = indexOf(REGISTERED_TYPES);
     private static final List<String> ASSIGNED_SLOTS = new ArrayList<String>();
+    private static final int[] EMPTY_INT_ARRAY = new int[0];
+    private static volatile String[] assignedSlotsSnapshot = new String[0];
+    private static volatile it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap<String, int[]> assignedSlotIndexesSnapshot =
+            new it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap<String, int[]>(0);
 
     static {
         // Preserve only Baubles Expanded's built-in assignments. Custom
@@ -32,6 +36,7 @@ public final class BaubleSlotRegistry {
         ASSIGNED_SLOTS.add("ring");
         ASSIGNED_SLOTS.add("ring");
         ASSIGNED_SLOTS.add("belt");
+        rebuildSlotSnapshotsLocked();
     }
 
     private BaubleSlotRegistry() {
@@ -65,6 +70,7 @@ public final class BaubleSlotRegistry {
         while (count(type) < minimum) {
             ASSIGNED_SLOTS.add(type);
         }
+        rebuildSlotSnapshotsLocked();
         return true;
     }
 
@@ -81,6 +87,7 @@ public final class BaubleSlotRegistry {
             }
         }
         trimUnknownTail();
+        rebuildSlotSnapshotsLocked();
         return true;
     }
 
@@ -89,6 +96,7 @@ public final class BaubleSlotRegistry {
             return false;
         }
         ASSIGNED_SLOTS.add(type);
+        rebuildSlotSnapshotsLocked();
         return true;
     }
 
@@ -100,26 +108,29 @@ public final class BaubleSlotRegistry {
             if (type.equals(ASSIGNED_SLOTS.get(i))) {
                 ASSIGNED_SLOTS.set(i, UNKNOWN);
                 trimUnknownTail();
+                rebuildSlotSnapshotsLocked();
                 return true;
             }
         }
         return false;
     }
 
-    public static synchronized int totalCurrentlyAssignedSlotsOfType(String type) {
-        return count(type);
-    }
-
-    public static synchronized int[] getIndexesOfAssignedSlotsOfType(String type) {
-        int matches = count(type);
-        int[] indexes = new int[matches];
-        int out = 0;
-        for (int i = 0; i < ASSIGNED_SLOTS.size(); ++i) {
-            if (type.equals(ASSIGNED_SLOTS.get(i))) {
-                indexes[out++] = i;
+    public static int totalCurrentlyAssignedSlotsOfType(String type) {
+        if (type == null) {
+            synchronized (BaubleSlotRegistry.class) {
+                return count(null);
             }
         }
-        return indexes;
+        int[] indexes = assignedSlotIndexesSnapshot.get(type);
+        return indexes != null ? indexes.length : 0;
+    }
+
+    public static int[] getIndexesOfAssignedSlotsOfType(String type) {
+        if (type == null) {
+            return EMPTY_INT_ARRAY;
+        }
+        int[] indexes = assignedSlotIndexesSnapshot.get(type);
+        return indexes != null ? indexes : EMPTY_INT_ARRAY;
     }
 
     public static synchronized boolean isTypeRegistered(String type) {
@@ -140,8 +151,9 @@ public final class BaubleSlotRegistry {
         return ASSIGNED_SLOTS.size() - slotsCurrentlyUsed();
     }
 
-    public static synchronized String getSlotType(int index) {
-        return index >= 0 && index < ASSIGNED_SLOTS.size() ? ASSIGNED_SLOTS.get(index) : UNKNOWN;
+    public static String getSlotType(int index) {
+        String[] snapshot = assignedSlotsSnapshot;
+        return index >= 0 && index < snapshot.length ? snapshot[index] : UNKNOWN;
     }
 
     public static synchronized int getIndexOfTypeInRegisteredTypes(String type) {
@@ -170,10 +182,11 @@ public final class BaubleSlotRegistry {
         if (ASSIGNED_SLOTS.isEmpty()) {
             ASSIGNED_SLOTS.add(UNKNOWN);
         }
+        rebuildSlotSnapshotsLocked();
     }
 
-    public static synchronized int capacity() {
-        return ASSIGNED_SLOTS.size();
+    public static int capacity() {
+        return assignedSlotsSnapshot.length;
     }
 
     /** Expands inventories created before the final slot list was available. */
@@ -199,5 +212,38 @@ public final class BaubleSlotRegistry {
                 && UNKNOWN.equals(ASSIGNED_SLOTS.get(ASSIGNED_SLOTS.size() - 1))) {
             ASSIGNED_SLOTS.remove(ASSIGNED_SLOTS.size() - 1);
         }
+    }
+
+    private static void rebuildSlotSnapshotsLocked() {
+        int size = ASSIGNED_SLOTS.size();
+        String[] slots = ASSIGNED_SLOTS.toArray(new String[size]);
+        it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap<String> counts =
+                new it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap<String>(Math.max(8, size));
+        for (int i = 0; i < size; i++) {
+            String t = slots[i];
+            if (t != null) {
+                counts.addTo(t, 1);
+            }
+        }
+        it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap<String, int[]> byType =
+                new it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap<String, int[]>(counts.size() * 2 + 1);
+        it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap<String> cursors =
+                new it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap<String>(counts.size() * 2 + 1);
+        for (int i = 0; i < size; i++) {
+            String t = slots[i];
+            if (t == null) {
+                continue;
+            }
+            int[] arr = byType.get(t);
+            if (arr == null) {
+                arr = new int[counts.getInt(t)];
+                byType.put(t, arr);
+            }
+            int pos = cursors.getInt(t);
+            arr[pos] = i;
+            cursors.put(t, pos + 1);
+        }
+        assignedSlotsSnapshot = slots;
+        assignedSlotIndexesSnapshot = byType;
     }
 }

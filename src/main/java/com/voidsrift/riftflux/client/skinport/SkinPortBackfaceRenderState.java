@@ -1,11 +1,10 @@
 package com.voidsrift.riftflux.client.skinport;
 
+import com.voidsrift.riftflux.mixinhooks.SkinPortArmPartFlag;
 import net.minecraft.client.model.ModelRenderer;
 import org.lwjgl.opengl.GL11;
 
 import it.unimi.dsi.fastutil.booleans.BooleanArrayList;
-import java.util.Map;
-import java.util.WeakHashMap;
 
 /**
  * Marks the synchronous SkinPort arm-render window. Only registered arm
@@ -33,18 +32,20 @@ public final class SkinPortBackfaceRenderState {
     // a nonzero value; others that observe one still check their own ThreadLocal.
     private static int openCullScopes;
     private static int openLeftArmScopes;
-    // Weak keys let discarded player models be collected; FastUtil strong-key maps cannot replace this.
-    private static final Map<ModelRenderer, Boolean> ARM_PARTS =
-            new WeakHashMap<ModelRenderer, Boolean>();
 
     private SkinPortBackfaceRenderState() {
     }
 
     /** Registers an arm root and all of its sleeve/custom child parts. */
     public static void registerArmPartTree(ModelRenderer part) {
-        if (part == null || ARM_PARTS.put(part, Boolean.TRUE) != null) {
+        if (part == null || !(part instanceof SkinPortArmPartFlag)) {
             return;
         }
+        SkinPortArmPartFlag flag = (SkinPortArmPartFlag) part;
+        if (flag.riftflux$isSkinPortArmPart()) {
+            return;
+        }
+        flag.riftflux$setSkinPortArmPart(true);
         if (part.childModels != null) {
             for (Object child : part.childModels) {
                 if (child instanceof ModelRenderer) {
@@ -107,11 +108,16 @@ public final class SkinPortBackfaceRenderState {
     }
 
     public static boolean isActiveFor(ModelRenderer part) {
-        if (openCullScopes == 0) {
+        if (openCullScopes == 0 || !(part instanceof SkinPortArmPartFlag)
+                || !((SkinPortArmPartFlag) part).riftflux$isSkinPortArmPart()) {
             return false;
         }
         BooleanArrayList scopes = CULL_SCOPES.get();
-        return !scopes.isEmpty() && ARM_PARTS.containsKey(part);
+        return !scopes.isEmpty();
+    }
+
+    public static boolean hasOpenCullScope() {
+        return openCullScopes != 0;
     }
 
     public static boolean isCullEnabled() {

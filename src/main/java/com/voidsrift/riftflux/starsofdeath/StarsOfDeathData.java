@@ -1,10 +1,11 @@
 package com.voidsrift.riftflux.starsofdeath;
 
+import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
+
 import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.objects.ObjectIterator;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 import net.minecraft.nbt.NBTTagCompound;
@@ -28,7 +29,7 @@ public final class StarsOfDeathData extends WorldSavedData {
     private static final String STARS = "Stars";
 
     private final Map<UUID, Int2ObjectOpenHashMap<ArrayList<DeathStar>>> histories =
-            new HashMap<UUID, Int2ObjectOpenHashMap<ArrayList<DeathStar>>>();
+            new Object2ObjectOpenHashMap<UUID, Int2ObjectOpenHashMap<ArrayList<DeathStar>>>();
 
     public StarsOfDeathData() {
         super(DATA_ID);

@@ -30,6 +30,8 @@ public class EntityGlider extends Entity {
         this.special = this.worldObj.rand.nextInt(10000);
         this.color = color;
         this.ignoreFrustumCheck = true;
+        // Set once here instead of on every rendered frame.
+        this.renderDistanceWeight = 300.0;
     }
 
     public void initOnSpawn() {

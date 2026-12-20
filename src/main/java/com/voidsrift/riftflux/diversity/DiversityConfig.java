@@ -1,5 +1,7 @@
 package com.voidsrift.riftflux.diversity;
 
+import it.unimi.dsi.fastutil.objects.Object2ObjectLinkedOpenHashMap;
+
 import diversity.utils.Economy;
 import com.voidsrift.riftflux.util.RiftFluxConfigSafety;
 import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
@@ -7,7 +9,6 @@ import it.unimi.dsi.fastutil.ints.IntSet;
 import it.unimi.dsi.fastutil.objects.Object2IntLinkedOpenHashMap;
 import net.minecraftforge.common.config.Configuration;
 
-import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
 
@@ -36,16 +37,16 @@ public final class DiversityConfig {
             new Object2IntLinkedOpenHashMap<String>();
     private static final Object2IntLinkedOpenHashMap<String> GENERATION_RATE_DEFAULTS =
             new Object2IntLinkedOpenHashMap<String>();
-    private static final Map<String, String> BIOME_GROUPS = new LinkedHashMap<String, String>();
-    private static final Map<String, String> BIOME_GROUP_DEFAULTS = new LinkedHashMap<String, String>();
-    private static final Map<String, String> BIOME_BLACKLISTS = new LinkedHashMap<String, String>();
-    private static final Map<String, String> BIOME_BLACKLIST_DEFAULTS = new LinkedHashMap<String, String>();
+    private static final Map<String, String> BIOME_GROUPS = new Object2ObjectLinkedOpenHashMap<String, String>();
+    private static final Map<String, String> BIOME_GROUP_DEFAULTS = new Object2ObjectLinkedOpenHashMap<String, String>();
+    private static final Map<String, String> BIOME_BLACKLISTS = new Object2ObjectLinkedOpenHashMap<String, String>();
+    private static final Map<String, String> BIOME_BLACKLIST_DEFAULTS = new Object2ObjectLinkedOpenHashMap<String, String>();
     private static final Object2IntLinkedOpenHashMap<String> BIOME_DEFAULT_WEIGHTS =
             new Object2IntLinkedOpenHashMap<String>();
     private static final Object2IntLinkedOpenHashMap<String> BIOME_DEFAULT_WEIGHT_DEFAULTS =
             new Object2IntLinkedOpenHashMap<String>();
-    private static final Map<String, String> BIOME_WEIGHT_RULES = new LinkedHashMap<String, String>();
-    private static final Map<String, String> BIOME_WEIGHT_RULE_DEFAULTS = new LinkedHashMap<String, String>();
+    private static final Map<String, String> BIOME_WEIGHT_RULES = new Object2ObjectLinkedOpenHashMap<String, String>();
+    private static final Map<String, String> BIOME_WEIGHT_RULE_DEFAULTS = new Object2ObjectLinkedOpenHashMap<String, String>();
     private static final IntSet STRUCTURE_DIMENSION_WHITELIST = new IntOpenHashSet();
     private static final IntSet STRUCTURE_DIMENSION_BLACKLIST = new IntOpenHashSet();
     private static boolean allStructureDimensions;

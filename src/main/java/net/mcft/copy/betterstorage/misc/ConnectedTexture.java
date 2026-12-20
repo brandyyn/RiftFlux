@@ -1,6 +1,7 @@
 package net.mcft.copy.betterstorage.misc;
 
-import java.util.HashMap;
+import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
+
 import java.util.Map;
 
 import net.minecraft.client.renderer.texture.IIconRegister;
@@ -27,7 +28,7 @@ public abstract class ConnectedTexture {
 		{ 1, 0, 3, 2 },
 	};
 	
-	private Map<String, IIcon> icons = new HashMap<String, IIcon>();
+	private Map<String, IIcon> icons = new Object2ObjectOpenHashMap<String, IIcon>();
 	
 	public void registerIcons(IIconRegister iconRegister, String format) {
 		for (String name : iconNames)

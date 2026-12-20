@@ -1,12 +1,13 @@
 package invmod.common.nexus;
 
+import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
+
 import invmod.common.mod_Invasion;
 import invmod.common.util.FiniteSelectionPool;
 import invmod.common.util.ISelect;
 import invmod.common.util.RandomSelectionPool;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.Map;
 import java.util.Random;
 
@@ -17,7 +18,7 @@ public class IMWaveBuilder
   private static final float ZOMBIE_T2_WEIGHT = 2.0F;
   private static final float SPIDER_T1_WEIGHT = 1.0F;
   private static final float SPIDER_T2_WEIGHT = 2.0F;
-  private static Map<String, IEntityIMPattern> commonPatterns = new HashMap();
+  private static Map<String, IEntityIMPattern> commonPatterns = new Object2ObjectOpenHashMap();
   private Random rand;
 
   public IMWaveBuilder()

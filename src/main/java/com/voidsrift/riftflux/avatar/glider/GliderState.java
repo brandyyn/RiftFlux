@@ -6,8 +6,9 @@ import com.voidsrift.riftflux.net.MsgGliderToggle;
 import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.relauncher.Side;
 
+import it.unimi.dsi.fastutil.objects.ObjectArrayList;
+
 import java.util.Collections;
-import java.util.HashSet;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -78,8 +79,9 @@ public final class GliderState {
         HOVERING_PLAYERS.clear();
     }
 
-    public static Set<String> getGlidingPlayerNamesSnapshot() {
-        return new HashSet<String>(GLIDING_PLAYERS);
+    /** Login-time copy; only iterated, so a list avoids rehashing names that are already unique. */
+    public static ObjectArrayList<String> getGlidingPlayerNamesSnapshot() {
+        return new ObjectArrayList<String>(GLIDING_PLAYERS);
     }
 
     private static void syncGliding(boolean gliding, String name) {

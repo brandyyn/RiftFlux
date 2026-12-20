@@ -6,24 +6,25 @@
  */
 package net.nmccoy.legendgear.ritual;
 
+import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet;
+
 import java.util.ArrayList;
-import java.util.HashSet;
 import net.minecraft.block.Block;
 import net.nmccoy.legendgear.ritual.RecipeElement;
 
 public class RecipeComponent {
-    public HashSet<RecipeElement> blocks;
+    public ObjectOpenHashSet<RecipeElement> blocks;
     public ComponentType type;
-    public HashSet<RecipeComponent> alternatives;
+    public ObjectOpenHashSet<RecipeComponent> alternatives;
 
     private RecipeComponent() {
-        this.blocks = new HashSet();
-        this.alternatives = new HashSet();
+        this.blocks = new ObjectOpenHashSet();
+        this.alternatives = new ObjectOpenHashSet();
     }
 
     public RecipeComponent or(RecipeComponent alt) {
         if (this.alternatives == null) {
-            this.alternatives = new HashSet();
+            this.alternatives = new ObjectOpenHashSet();
         }
         this.alternatives.add(alt);
         return this;
@@ -68,7 +69,7 @@ public class RecipeComponent {
     public RecipeComponent(Block bfirst, Block bsecond) {
         RecipeElement first = new RecipeElement(bfirst);
         RecipeElement second = new RecipeElement(bsecond);
-        this.blocks = new HashSet();
+        this.blocks = new ObjectOpenHashSet();
         if (first.equals(second)) {
             this.blocks.add(first);
             this.type = ComponentType.MATCH;
@@ -82,7 +83,7 @@ public class RecipeComponent {
     public RecipeComponent(Block bfirst, int mfirst, Block bsecond, int msecond) {
         RecipeElement first = new RecipeElement(bfirst, mfirst);
         RecipeElement second = new RecipeElement(bsecond, msecond);
-        this.blocks = new HashSet();
+        this.blocks = new ObjectOpenHashSet();
         if (first.equals(second)) {
             this.blocks.add(first);
             this.type = ComponentType.MATCH;
@@ -95,14 +96,14 @@ public class RecipeComponent {
 
     public RecipeComponent(Block bsingle) {
         RecipeElement single = new RecipeElement(bsingle);
-        this.blocks = new HashSet();
+        this.blocks = new ObjectOpenHashSet();
         this.blocks.add(single);
         this.type = ComponentType.SINGLETON;
     }
 
     public RecipeComponent(Block bsingle, int meta) {
         RecipeElement single = new RecipeElement(bsingle, meta);
-        this.blocks = new HashSet();
+        this.blocks = new ObjectOpenHashSet();
         this.blocks.add(single);
         this.type = ComponentType.SINGLETON;
     }

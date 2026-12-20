@@ -1,13 +1,11 @@
 package com.voidsrift.riftflux.mixin.early;
 
 import com.voidsrift.riftflux.ModConfig;
-import com.voidsrift.riftflux.tweaks.ladder.FloatingLadderEvents;
 import com.voidsrift.riftflux.tweaks.ladder.HangingVineEvents;
 import com.voidsrift.riftflux.tweaks.ladder.RiftFluxLadderContent;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockLadder;
 import net.minecraft.entity.player.EntityPlayer;
-import net.minecraft.init.Blocks;
 import net.minecraft.item.ItemBlock;
 import net.minecraft.item.ItemStack;
 import net.minecraft.world.World;
@@ -24,9 +22,10 @@ public abstract class MixinItemBlock_NoLadderStackPlacement {
     @Inject(method = "func_150936_a", at = @At("HEAD"), cancellable = true)
     private void riftflux$sendExtensionInteraction(World world, int x, int y, int z, int side,
             EntityPlayer player, ItemStack stack, CallbackInfoReturnable<Boolean> result) {
-        if (ModConfig.extendLaddersDownward && field_150939_a == RiftFluxLadderContent.extensionBlock()
+        // Ladder type check before the world read: this runs for every block item placement.
+        if (ModConfig.extendLaddersDownward && field_150939_a instanceof BlockLadder
                 && (!ModConfig.floatingLaddersRequireSneak || player.isSneaking())
-                && FloatingLadderEvents.isColumnLadder(world.getBlock(x, y, z))) {
+                && RiftFluxLadderContent.extensionFor(field_150939_a, world.getBlock(x, y, z)) != null) {
             // The client checks item placement before sending the block interaction.
             // The server extension handler validates and places at the column bottom.
             result.setReturnValue(true);
@@ -44,7 +43,7 @@ public abstract class MixinItemBlock_NoLadderStackPlacement {
     @Inject(method = "onItemUse", at = @At("HEAD"), cancellable = true)
     private void riftflux$preventDirectLadderStack(ItemStack stack, EntityPlayer player, World world,
             int x, int y, int z, int side, float hitX, float hitY, float hitZ, CallbackInfoReturnable<Boolean> result) {
-        if (((field_150939_a == Blocks.ladder && ModConfig.useVanillaHangingLadders)
+        if (((field_150939_a instanceof BlockLadder && ModConfig.useVanillaHangingLadders)
                 || field_150939_a == RiftFluxLadderContent.floatingLadderBlock)
                 && world.getBlock(x, y, z) instanceof BlockLadder) {
             result.setReturnValue(false);

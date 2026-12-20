@@ -1,9 +1,10 @@
 package com.voidsrift.riftflux.fishing;
 
+import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
+
 import com.voidsrift.riftflux.ModConfig;
 import cpw.mods.fml.common.FMLLog;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Random;
@@ -39,7 +40,7 @@ public final class FishingLootPools {
     private static final RollResult NO_MATCH = new RollResult(false, null);
     private static final RollResult HANDLED_EMPTY = new RollResult(true, null);
     private static Entry[] entries = new Entry[0];
-    private static Map<String, String> poolDisplayKeys = new HashMap<String, String>();
+    private static Map<String, String> poolDisplayKeys = new Object2ObjectOpenHashMap<String, String>();
 
     private FishingLootPools() {
     }
@@ -49,7 +50,7 @@ public final class FishingLootPools {
     }
 
     public static void configure(String[] definitions, String[] poolNames) {
-        HashMap<String, String> parsedPoolNames = new HashMap<String, String>();
+        Object2ObjectOpenHashMap<String, String> parsedPoolNames = new Object2ObjectOpenHashMap<String, String>();
         parsedPoolNames.put(STANDARD_POOL_ID, "riftflux.fishing.pool.standard");
         if (poolNames != null) {
             for (String definition : poolNames) {
@@ -98,26 +99,29 @@ public final class FishingLootPools {
     }
 
     /**
+     * Weight given to the rod's normal catches (RiftFlux fish and/or Forge
+     * loot, per its loot mode) when add rows join them. Fixed at 100 so an add
+     * row's weight reads directly against it: weight 100 is as likely as every
+     * normal catch together, 150 is 60% of catches, 11 is about 10%.
+     */
+    public static final int NORMAL_CATCH_WEIGHT = 100;
+
+    /**
      * Rolls a configured pool. A handled result means the caller must not fall back to the
-     * global vanilla chance or base fish pool, even when the selected reward is null.
+     * rod's normal catches, even when the selected reward is null.
+     *
+     * Strict rows: every strict row matching this pool, dimension and liquid is
+     * rolled together by weight, and nothing else can be caught. Add rows: each
+     * matching add row is rolled against {@link #NORMAL_CATCH_WEIGHT}.
      */
     public static RollResult roll(
             World world,
             EntityPlayer player,
             FishingSpot spot,
             Random random,
-            int excludedFishIndex
-    ) {
-        return roll(world, player, spot, random, excludedFishIndex, STANDARD_POOL_ID);
-    }
-
-    public static RollResult roll(
-            World world,
-            EntityPlayer player,
-            FishingSpot spot,
-            Random random,
             int excludedFishIndex,
-            String poolId
+            String poolId,
+            FishingRodCompatibility.RodProfile.LootMode lootMode
     ) {
         if (world == null || player == null || spot == null || random == null || entries.length == 0) {
             return NO_MATCH;
@@ -133,7 +137,6 @@ public final class FishingLootPools {
         int liquidMetadata = world.getBlockMetadata(liquidX, liquidY, liquidZ);
         Fluid fluid = FishingWaterRules.getFluid(world, liquidX, liquidY, liquidZ);
         int dimensionId = world.provider.dimensionId;
-        int bestStrictSpecificity = -1;
         int strictWeight = 0;
         int additiveWeight = 0;
         for (Entry entry : entries) {
@@ -142,62 +145,41 @@ public final class FishingLootPools {
                 continue;
             }
             if (entry.mode == STRICT) {
-                if (entry.specificity < bestStrictSpecificity) {
-                    continue;
-                }
-                if (entry.specificity > bestStrictSpecificity) {
-                    bestStrictSpecificity = entry.specificity;
-                    strictWeight = 0;
-                }
                 strictWeight = addWeight(strictWeight, entry.weight);
             } else {
                 additiveWeight = addWeight(additiveWeight, entry.weight);
             }
         }
 
-        if (bestStrictSpecificity >= 0 && strictWeight > 0) {
-            return chooseStrict(world, player, random, dimensionId, liquid, liquidMetadata, fluid, selectedPool, bestStrictSpecificity, strictWeight);
+        if (strictWeight > 0) {
+            return chooseEntry(player, random, STRICT, dimensionId, liquid, liquidMetadata, fluid,
+                    selectedPool, random.nextInt(strictWeight));
         }
         if (additiveWeight <= 0) {
             return NO_MATCH;
         }
 
-        return chooseAdditive(
-                world,
-                player,
-                random,
-                excludedFishIndex,
-                dimensionId,
-                liquid,
-                liquidMetadata,
-                fluid,
-                selectedPool,
-                additiveWeight
-        );
+        int roll = random.nextInt(addWeight(NORMAL_CATCH_WEIGHT, additiveWeight));
+        if (roll < NORMAL_CATCH_WEIGHT) {
+            return new RollResult(true, createNormalCatch(player, random, excludedFishIndex, lootMode));
+        }
+        return chooseEntry(player, random, ADD, dimensionId, liquid, liquidMetadata, fluid,
+                selectedPool, roll - NORMAL_CATCH_WEIGHT);
     }
 
-    /** Compatibility helper for callers that do not need the handled/no-reward distinction. */
-    public static ItemStack choose(World world, EntityPlayer player, FishingSpot spot, Random random) {
-        RollResult result = roll(world, player, spot, random, -1);
-        return result.isHandled() ? result.getReward() : null;
-    }
-
-    private static RollResult chooseStrict(
-            World world,
+    private static RollResult chooseEntry(
             EntityPlayer player,
             Random random,
+            int mode,
             int dimensionId,
             Block liquid,
             int liquidMetadata,
             Fluid fluid,
             String poolId,
-            int specificity,
-            int totalWeight
+            int roll
     ) {
-        int roll = random.nextInt(totalWeight);
         for (Entry entry : entries) {
-            if (entry.mode != STRICT || entry.specificity != specificity
-                    || !entry.poolId.equals(poolId)
+            if (entry.mode != mode || !entry.poolId.equals(poolId)
                     || !entry.matches(dimensionId, liquid, liquidMetadata, fluid)) {
                 continue;
             }
@@ -209,49 +191,21 @@ public final class FishingLootPools {
         return HANDLED_EMPTY;
     }
 
-    private static RollResult chooseAdditive(
-            World world,
+    /** The rod's normal catch under its loot mode, used when add rows lose their roll. */
+    private static ItemStack createNormalCatch(
             EntityPlayer player,
             Random random,
             int excludedFishIndex,
-            int dimensionId,
-            Block liquid,
-            int liquidMetadata,
-            Fluid fluid,
-            String poolId,
-            int additiveWeight
+            FishingRodCompatibility.RodProfile.LootMode lootMode
     ) {
-        int catalogWeight = FishingCatalog.getTotalWeight();
-        if (excludedFishIndex >= 0 && FishingCatalog.size() > 1) {
-            catalogWeight = Math.max(0, catalogWeight - FishingCatalog.getWeight(excludedFishIndex));
+        if (lootMode == FishingRodCompatibility.RodProfile.LootMode.CATALOG) {
+            return createCatalogReward(random, excludedFishIndex);
         }
-        int vanillaWeight = getVanillaWeight(catalogWeight);
-        int totalWeight = addWeight(addWeight(catalogWeight, vanillaWeight), additiveWeight);
-        if (totalWeight <= 0) {
-            return HANDLED_EMPTY;
+        if (lootMode == FishingRodCompatibility.RodProfile.LootMode.FORGE
+                || random.nextFloat() * 100.0F < ModConfig.fishingVanillaLootChancePercent) {
+            return createVanillaReward(player, random);
         }
-
-        int roll = random.nextInt(totalWeight);
-        if (roll < catalogWeight) {
-            return new RollResult(true, createCatalogReward(random, excludedFishIndex));
-        }
-        roll -= catalogWeight;
-        if (roll < vanillaWeight) {
-            return new RollResult(true, createVanillaReward(player, random));
-        }
-        roll -= vanillaWeight;
-
-        for (Entry entry : entries) {
-            if (entry.mode != ADD || !entry.poolId.equals(poolId)
-                    || !entry.matches(dimensionId, liquid, liquidMetadata, fluid)) {
-                continue;
-            }
-            if (roll < entry.weight) {
-                return entry.createResult(player, random);
-            }
-            roll -= entry.weight;
-        }
-        return HANDLED_EMPTY;
+        return createCatalogReward(random, excludedFishIndex);
     }
 
     private static ItemStack createCatalogReward(Random random, int excludedFishIndex) {
@@ -272,25 +226,6 @@ public final class FishingLootPools {
                 EnchantmentHelper.func_151386_g(player),
                 EnchantmentHelper.func_151387_h(player)
         );
-    }
-
-    private static int getVanillaWeight(int catalogWeight) {
-        float chance = ModConfig.fishingVanillaLootChancePercent;
-        if (Float.isNaN(chance) || Float.isInfinite(chance)) {
-            chance = 0.0F;
-        }
-        chance = Math.max(0.0F, Math.min(100.0F, chance));
-        if (chance <= 0.0F) {
-            return 0;
-        }
-        if (chance >= 100.0F) {
-            return Math.max(1, catalogWeight);
-        }
-        if (catalogWeight <= 0) {
-            return 1;
-        }
-        long weight = Math.round(catalogWeight * (double) chance / (100.0D - chance));
-        return (int) Math.min(Integer.MAX_VALUE, Math.max(1L, weight));
     }
 
     private static int addWeight(int first, int second) {
@@ -393,7 +328,6 @@ public final class FishingLootPools {
         private final int weight;
         private final int minimumCount;
         private final int maximumCount;
-        private final int specificity;
 
         private Entry(
                 String poolId,
@@ -427,9 +361,6 @@ public final class FishingLootPools {
             this.weight = weight;
             this.minimumCount = minimumCount;
             this.maximumCount = maximumCount;
-            this.specificity = (dimensionId == ANY_DIMENSION ? 0 : 2)
-                    + (liquid == null && fluid == null ? 0 : 1)
-                    + (liquid != null && liquidMetadata >= 0 ? 1 : 0);
         }
 
         private static Entry parse(String definition) {
@@ -652,7 +583,7 @@ public final class FishingLootPools {
         private static ItemSelector parseItem(String value, String definition) {
             String itemValue = value == null ? "" : value.trim();
             int metadata = 0;
-            int separator = itemValue.lastIndexOf('@');
+            int separator = com.voidsrift.riftflux.util.ConfigItemId.metadataSeparator(itemValue);
             if (separator > 0 && separator < itemValue.length() - 1) {
                 try {
                     metadata = Integer.parseInt(itemValue.substring(separator + 1).trim());
@@ -669,6 +600,7 @@ public final class FishingLootPools {
             }
             return new ItemSelector((Item) resolved, metadata);
         }
+
 
         private boolean matches(int dimension, Block block, int metadata, Fluid fluid) {
             return (this.dimensionId == ANY_DIMENSION || this.dimensionId == dimension)
@@ -694,7 +626,9 @@ public final class FishingLootPools {
             }
             if (this.type == ITEM) {
                 return new RollResult(true, com.voidsrift.riftflux.util.ConfigItemNbt.apply(
-                        new ItemStack(this.item, Math.min(count, this.item.getItemStackLimit()), this.itemMetadata),
+                        // Counts above the stack limit are split into separate
+                        // stacks when the catch is spawned.
+                        new ItemStack(this.item, count, this.itemMetadata),
                         this.itemTag));
             }
             return new RollResult(true, createVanillaReward(player, random));

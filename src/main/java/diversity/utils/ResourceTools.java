@@ -6,7 +6,6 @@
  */
 package diversity.utils;
 
-import java.util.HashMap;
 import java.util.Map;
 import net.minecraft.util.ResourceLocation;
 

@@ -1,7 +1,8 @@
 package com.voidsrift.riftflux.campfire.common.compat.crafttweaker;
 
+import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
+
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Stack;
@@ -633,7 +634,7 @@ public class TagFunction extends AbstractItemFunction
             if (tempmap == null)
                 return data;
 
-            Map<String, IData> map = new HashMap<>(tempmap);
+            Map<String, IData> map = new Object2ObjectOpenHashMap<>(tempmap);
 
             for (CompareDataBase cdata : cdatas)
                 if (map.containsKey(cdata.key) && cdata.matches(map.get(cdata.key)))
@@ -645,7 +646,7 @@ public class TagFunction extends AbstractItemFunction
         @Override
         IData asIData()
         {
-            Map<String, IData> map = new HashMap<String, IData>();
+            Map<String, IData> map = new Object2ObjectOpenHashMap<String, IData>();
 
             for (CompareDataBase cdata : cdatas)
                 map.put(cdata.key, cdata.asIData());

@@ -16,6 +16,13 @@ public abstract class MixinRenderGlobal_MistSkyFog {
     @Unique
     private boolean riftflux$translucentMistShader;
 
+    @Inject(method = "renderSky(F)V", at = @At("HEAD"), cancellable = true)
+    private void riftflux$skipSkyDeepInsideMist(float partialTicks, CallbackInfo ci) {
+        if (MistRenderer.shouldSkipSkyPass(partialTicks)) {
+            ci.cancel();
+        }
+    }
+
     @Inject(method = "renderAllRenderLists(ID)V", at = @At("HEAD"))
     private void riftflux$beginTranslucentMist(int renderPass, double partialTicks, CallbackInfo ci) {
         this.riftflux$translucentMistShader = renderPass == 1

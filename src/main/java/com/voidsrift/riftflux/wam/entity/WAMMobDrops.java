@@ -9,19 +9,33 @@ import net.minecraft.init.Items;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.WeakHashMap;
 
 final class WAMMobDrops {
     private WAMMobDrops() {
     }
 
+    // Parsed once per config array; keyed weakly by array identity so a config reload (new array) re-parses.
+    private static final Map<String[], DropEntry[]> PARSED = new WeakHashMap<String[], DropEntry[]>();
+
     static void dropConfigured(EntityLivingBase entity, String[] entries) {
         if (entity == null || entries == null) {
             return;
         }
-        for (int i = 0; i < entries.length; i++) {
-            DropEntry parsed = parse(entity, entries[i]);
-            if (parsed == null || parsed.stack == null || parsed.stack.getItem() == null) {
+        DropEntry[] parsedEntries = PARSED.get(entries);
+        if (parsedEntries == null) {
+            parsedEntries = parseAll(entries);
+            PARSED.put(entries, parsedEntries);
+        }
+        for (DropEntry parsed : parsedEntries) {
+            ItemStack base = parsed.lifeFlower
+                    ? (entity instanceof EntityFlowerMan ? ((EntityFlowerMan) entity).createLifeDropStack() : null)
+                    : parsed.stack;
+            if (base == null) {
                 continue;
             }
             if (entity.getRNG().nextFloat() > parsed.chance) {
@@ -36,13 +50,24 @@ final class WAMMobDrops {
                 continue;
             }
 
-            ItemStack drop = parsed.stack.copy();
+            ItemStack drop = parsed.lifeFlower ? base : base.copy();
             drop.stackSize = count;
             entity.entityDropItem(drop, 0.0F);
         }
     }
 
-    private static DropEntry parse(EntityLivingBase entity, String raw) {
+    private static DropEntry[] parseAll(String[] entries) {
+        List<DropEntry> out = new ArrayList<DropEntry>(entries.length);
+        for (String raw : entries) {
+            DropEntry parsed = parse(raw);
+            if (parsed != null) {
+                out.add(parsed);
+            }
+        }
+        return out.toArray(new DropEntry[0]);
+    }
+
+    private static DropEntry parse(String raw) {
         if (raw == null) {
             return null;
         }
@@ -69,27 +94,31 @@ final class WAMMobDrops {
             max = range[1];
         }
 
-        ItemStack stack = resolveStack(entity, itemPart);
-        return stack == null ? null : new DropEntry(stack, chance, min, max);
+        if (isLifeFlower(itemPart)) {
+            return new DropEntry(null, true, chance, min, max);
+        }
+        ItemStack stack = resolveStack(itemPart);
+        return stack == null || stack.getItem() == null ? null : new DropEntry(stack, false, chance, min, max);
     }
 
-    private static ItemStack resolveStack(EntityLivingBase entity, String raw) {
+    private static boolean isLifeFlower(String raw) {
+        String alias = normalize(raw.trim());
+        return "flowermanflower".equals(alias) || "flowermanlife".equals(alias) || "lifeflower".equals(alias);
+    }
+
+    private static ItemStack resolveStack(String raw) {
         if (raw == null) {
             return null;
         }
         String itemName = raw.trim();
         int meta = 0;
-        int at = itemName.lastIndexOf('@');
+        int at = com.voidsrift.riftflux.util.ConfigItemId.metadataSeparator(itemName);
         if (at >= 0) {
             meta = parseInt(itemName.substring(at + 1), 0);
             itemName = itemName.substring(0, at).trim();
         }
 
         String alias = normalize(itemName);
-        if (("flowermanflower".equals(alias) || "flowermanlife".equals(alias) || "lifeflower".equals(alias))
-                && entity instanceof EntityFlowerMan) {
-            return ((EntityFlowerMan)entity).createLifeDropStack();
-        }
         if ("beef".equals(alias) || "rawbeef".equals(alias)) return new ItemStack(Items.beef);
         if ("blazepowder".equals(alias)) return new ItemStack(Items.blaze_powder);
         if ("enderpearl".equals(alias) || "enderpearls".equals(alias)) return new ItemStack(Items.ender_pearl);
@@ -180,12 +209,14 @@ final class WAMMobDrops {
 
     private static final class DropEntry {
         private final ItemStack stack;
+        private final boolean lifeFlower;
         private final float chance;
         private final int minCount;
         private final int maxCount;
 
-        private DropEntry(ItemStack stack, float chance, int minCount, int maxCount) {
+        private DropEntry(ItemStack stack, boolean lifeFlower, float chance, int minCount, int maxCount) {
             this.stack = stack;
+            this.lifeFlower = lifeFlower;
             this.chance = chance;
             this.minCount = minCount;
             this.maxCount = maxCount;

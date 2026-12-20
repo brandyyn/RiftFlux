@@ -10,9 +10,10 @@
  */
 package addonMasters.entity;
 
+import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
+
 import addonMasters.entity.BeastMasterPet;
 import cpw.mods.fml.common.FMLLog;
-import java.util.HashMap;
 import net.minecraft.entity.Entity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.server.MinecraftServer;
@@ -24,7 +25,7 @@ public interface IPet {
     public static final int SADDLE = 23;
     public static final int TOTALXP = 24;
     public static final int NEXTLEVEL = 25;
-    public static final HashMap<String, PetID> playersWithActivePets = new HashMap();
+    public static final Object2ObjectOpenHashMap<String, PetID> playersWithActivePets = new Object2ObjectOpenHashMap();
 
     public void addExperienceLevel(int var1);
 

@@ -13,6 +13,7 @@ public final class MistConfig {
     public static int roofLayerCount = 64;
     public static boolean batchRoof;
     public static boolean singlePassRoof;
+    public static boolean fastVolumetricRoof = true;
     public static boolean halfResolutionRoof = true;
     public static boolean trimTransparentRoofGeometry = true;
     public static boolean cullInvisibleRoof = true;
@@ -46,6 +47,11 @@ public final class MistConfig {
                 + "Overrides HalfResolutionRoof and ExperimentalBatchRoof while enabled. Requires GL 3, "
                 + "a non-MSAA target and no shader pack; otherwise uses the configured layered renderer. "
                 + "Speed and appearance must be compared in game; disabled by default.");
+        fastVolumetricRoof = config.getBoolean("FastVolumetricRoof", category, true,
+                "Render the mist roof in a single 3D-slab front-to-back volumetric pass with early opacity "
+                + "termination, chunk empty-light skipping, and zero-copy depth reuse when available. "
+                + "Honors HalfResolutionRoof and RoofLayerCount. Requires GL 3, a non-MSAA target and no shader pack; "
+                + "disable to revert to the multi-layer geometry renderer.");
         halfResolutionRoof = config.getBoolean("HalfResolutionRoof", category, true,
                 "Render all roof layers at half width/height with depth-aware upscaling. Experimental visual tradeoff: "
                 + "fine roof detail and edges can change. Requires GL 3, multiple colour targets and a non-MSAA target; "

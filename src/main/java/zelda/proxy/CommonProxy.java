@@ -6,12 +6,13 @@
  */
 package zelda.proxy;
 
-import java.util.HashMap;
+import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
+
 import java.util.Map;
 import net.minecraft.nbt.NBTTagCompound;
 
 public class CommonProxy {
-    private static final Map<String, NBTTagCompound> extendedPlayerData = new HashMap<String, NBTTagCompound>();
+    private static final Map<String, NBTTagCompound> extendedPlayerData = new Object2ObjectOpenHashMap<String, NBTTagCompound>();
 
     public void registerClientStuff() {
     }

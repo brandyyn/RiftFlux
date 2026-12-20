@@ -86,7 +86,7 @@ public final class BetaStarsRenderHelper {
         float starBlue = (float) (starColor & 255) / 255.0F;
 
         if (ModConfig.enableAngelicaStarBuffers && ANGELICA_LOADED
-                && AngelicaStarBufferRenderer.render(geometry, baseBrightness, time, starRed, starGreen, starBlue)) {
+                && AngelicaStarBufferRenderer.render(geometry, baseBrightness, time, starRed, starGreen, starBlue, partialTicks)) {
             return;
         }
         Tessellator tessellator = Tessellator.instance;
@@ -128,6 +128,25 @@ public final class BetaStarsRenderHelper {
         return rebuilt;
     }
 
+    private static int skyWorldId;
+    private static long skyTick = Long.MIN_VALUE, skyDay;
+    private static boolean skyFrozen;
+
+    // The client clock still interpolates 0..1 every tick with daylight cycling disabled.
+    // Stabilize only orbital motion. Twinkle uses the independent animation clock.
+    public static boolean isSkyClockFrozen(Minecraft mc) {
+        int worldId = System.identityHashCode(mc.theWorld);
+        long tick = mc.theWorld.getTotalWorldTime();
+        if (tick != skyTick || worldId != skyWorldId) {
+            long day = mc.theWorld.getWorldTime();
+            skyFrozen = worldId == skyWorldId && tick > skyTick && day == skyDay;
+            skyTick = tick;
+            skyDay = day;
+            skyWorldId = worldId;
+        }
+        return skyFrozen;
+    }
+
     public static void applySunMoonRotation(float partialTicks) {
         Minecraft mc = Minecraft.getMinecraft();
         if (mc == null || mc.theWorld == null) {
@@ -147,9 +166,27 @@ public final class BetaStarsRenderHelper {
     }
 
     public static void beginSkyRenderPass() {
+        beginSkyRenderPass(null, 0.0F);
+    }
+
+    public static void beginSkyRenderPass(Minecraft mc, float partialTicks) {
         renderedThisSkyPass = false;
         if (!ModConfig.clipStarsBelowHorizon) {
             return;
+        }
+        if (mc != null && mc.theWorld != null) {
+            // Skip glPushAttrib/glClipPlane/glGetClipPlane/glPopAttrib entirely when stars are invisible (daytime).
+            if (ModConfig.betaStarsEnabled) {
+                if (resolvePreferredStarCount() <= 0 || computeStarBrightness(mc, partialTicks) <= 0.0F) {
+                    return;
+                }
+            } else {
+                float vanillaBrightness = mc.theWorld.getStarBrightness(partialTicks)
+                        * (1.0F - mc.theWorld.getRainStrength(partialTicks));
+                if (vanillaBrightness <= 0.0F) {
+                    return;
+                }
+            }
         }
         // Capture world up before the sky's celestial rotations. Discard translation so
         // the plane passes through the eye and represents the angular world horizon.
@@ -158,7 +195,9 @@ public final class BetaStarsRenderHelper {
             STAR_HORIZON_PLANE.put(0, 0.0D).put(1, 1.0D).put(2, 0.0D).put(3, 0.0D);
             GL11.glClipPlane(GL11.GL_CLIP_PLANE0, STAR_HORIZON_PLANE);
             GL11.glGetClipPlane(GL11.GL_CLIP_PLANE0, STAR_HORIZON_PLANE);
-            STAR_HORIZON_PLANE.put(3, 0.0D);
+            // Stars sit on a radius-100 sphere; offsetting the plane by 100 * sin(angle)
+            // moves the cutoff that many degrees below the horizon.
+            STAR_HORIZON_PLANE.put(3, 100.0D * Math.sin(Math.toRadians(ModConfig.starHorizonClipDegreesBelow)));
         } finally {
             GL11.glPopAttrib();
         }
@@ -381,14 +420,17 @@ public final class BetaStarsRenderHelper {
         private final int starCount;
         private final long starSeed;
         private final double sizeMultiplier;
-        private final boolean randomBlink;
+        final boolean randomBlink;
         final double[] vertices;
         private final float[] blinkPhase;
         private final float[] blinkBaseSpeed;
-        private final float[] blinkFloor;
         private final float[] blinkShimmerMultiplier;
         private final boolean[] blinkAccent;
         final int visibleStars;
+        private final float minSpeed = ModConfig.betaStarsTwinkleMinSpeed;
+        private final float maxSpeed = ModConfig.betaStarsTwinkleMaxSpeed;
+        private final float floor = Math.min(ModConfig.betaStarsTwinkleMinBrightness, ModConfig.betaStarsTwinkleMaxBrightness);
+        private final float span = Math.abs(ModConfig.betaStarsTwinkleMaxBrightness - ModConfig.betaStarsTwinkleMinBrightness);
 
         private StarGeometryCache(
                 int starCount,
@@ -398,7 +440,6 @@ public final class BetaStarsRenderHelper {
                 double[] vertices,
                 float[] blinkPhase,
                 float[] blinkBaseSpeed,
-                float[] blinkFloor,
                 float[] blinkShimmerMultiplier,
                 boolean[] blinkAccent,
                 int visibleStars
@@ -410,7 +451,6 @@ public final class BetaStarsRenderHelper {
             this.vertices = vertices;
             this.blinkPhase = blinkPhase;
             this.blinkBaseSpeed = blinkBaseSpeed;
-            this.blinkFloor = blinkFloor;
             this.blinkShimmerMultiplier = blinkShimmerMultiplier;
             this.blinkAccent = blinkAccent;
             this.visibleStars = visibleStars;
@@ -425,9 +465,10 @@ public final class BetaStarsRenderHelper {
             double[] vertices = new double[starCount * 12];
             float[] blinkPhase = new float[starCount];
             float[] blinkBaseSpeed = new float[starCount];
-            float[] blinkFloor = new float[starCount];
             float[] blinkShimmerMultiplier = new float[starCount];
             boolean[] blinkAccent = new boolean[starCount];
+            float lower = Math.min(ModConfig.betaStarsTwinkleMinSpeed, ModConfig.betaStarsTwinkleMaxSpeed);
+            float spread = Math.abs(ModConfig.betaStarsTwinkleMaxSpeed - ModConfig.betaStarsTwinkleMinSpeed);
             long randomSeed = initialRandomSeed(starSeed);
             int visibleStars = 0;
 
@@ -487,15 +528,13 @@ public final class BetaStarsRenderHelper {
                     randomSeed = nextRandomSeed(randomSeed);
                     blinkPhase[visibleStars] = nextRandomFloat(randomSeed) * ((float) Math.PI * 2.0F);
                     randomSeed = nextRandomSeed(randomSeed);
-                    blinkBaseSpeed[visibleStars] = 0.055F + nextRandomFloat(randomSeed) * 0.115F;
+                    blinkBaseSpeed[visibleStars] = 0.1125F * (lower + nextRandomFloat(randomSeed) * spread);
                     randomSeed = nextRandomSeed(randomSeed);
-                    blinkFloor[visibleStars] = 0.38F + nextRandomFloat(randomSeed) * 0.28F;
+                    // Retain the old floor draw in the seed sequence so positions stay unchanged.
                     randomSeed = nextRandomSeed(randomSeed);
                     blinkShimmerMultiplier[visibleStars] = 2.1F + nextRandomFloat(randomSeed) * 1.7F;
                     randomSeed = nextRandomSeed(randomSeed);
                     blinkAccent[visibleStars] = nextRandomFloat(randomSeed) < 0.08F;
-                } else {
-                    blinkFloor[visibleStars] = 1.0F;
                 }
                 ++visibleStars;
             }
@@ -508,7 +547,6 @@ public final class BetaStarsRenderHelper {
                     vertices,
                     blinkPhase,
                     blinkBaseSpeed,
-                    blinkFloor,
                     blinkShimmerMultiplier,
                     blinkAccent,
                     visibleStars
@@ -519,26 +557,53 @@ public final class BetaStarsRenderHelper {
             return this.starCount == starCount
                     && this.starSeed == starSeed
                     && this.sizeMultiplier == sizeMultiplier
-                    && this.randomBlink == randomBlink;
+                    && this.randomBlink == randomBlink
+                    && (!randomBlink || (minSpeed == ModConfig.betaStarsTwinkleMinSpeed
+                        && maxSpeed == ModConfig.betaStarsTwinkleMaxSpeed
+                        && floor == Math.min(ModConfig.betaStarsTwinkleMinBrightness, ModConfig.betaStarsTwinkleMaxBrightness)
+                        && span == Math.abs(ModConfig.betaStarsTwinkleMaxBrightness - ModConfig.betaStarsTwinkleMinBrightness)));
+        }
+
+        // Keep range reduction in double so a long-running world retains fractional phase.
+        private static final int WAVE_SIZE = 2048;
+        private static final float[] WAVE = createWave();
+
+        private static float[] createWave() {
+            float[] values = new float[WAVE_SIZE + 1];
+            for (int i = 0; i < WAVE_SIZE; i++) {
+                values[i] = (float) Math.sin(i * (2.0 * Math.PI / WAVE_SIZE));
+            }
+            values[WAVE_SIZE] = values[0];
+            return values;
+        }
+
+        private static float wave(float angle) {
+            double position = angle * (WAVE_SIZE / (2.0 * Math.PI));
+            long whole = (long) position;
+            if (position < whole) whole--;
+            int i = (int) whole & (WAVE_SIZE - 1);
+            return WAVE[i] + (WAVE[i + 1] - WAVE[i]) * (float) (position - whole);
         }
 
         float getBlinkFactor(int index, float time) {
             if (!this.randomBlink) {
                 return 1.0F;
             }
+            if (span == 0.0F) return floor;
             float speed = this.blinkBaseSpeed[index]
                     * Math.max(0.05F, ModConfig.betaStarsTwinkleSpeedMultiplier);
             float phase = this.blinkPhase[index];
-            float slowWave = 0.5F + 0.5F * (float) Math.sin(time * speed + phase);
-            float shimmerWave = 0.5F + 0.5F * (float) Math.sin(
+            float slowWave = 0.5F + 0.5F * wave(time * speed + phase);
+            float shimmerWave = 0.5F + 0.5F * wave(
                     time * speed * this.blinkShimmerMultiplier[index] + phase * 1.73F
             );
-            float shimmer = slowWave * shimmerWave;
+            // A trough in either wave used to silence the other one.
+            float shimmer = 0.55F * slowWave + 0.45F * shimmerWave;
             if (this.blinkAccent[index]) {
-                float accent = 0.5F + 0.5F * (float) Math.sin(time * speed * 2.4F + phase * 2.9F);
+                float accent = 0.5F + 0.5F * wave(time * speed * 2.4F + phase * 2.9F);
                 shimmer = Math.max(shimmer, accent * accent);
             }
-            return clamp01(this.blinkFloor[index] + (1.0F - this.blinkFloor[index]) * shimmer);
+            return floor + span * clamp01(shimmer);
         }
     }
 

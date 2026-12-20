@@ -198,6 +198,7 @@ public class riftflux {
         com.voidsrift.riftflux.cardinal.CardinalBiomes.preInit();
         com.voidsrift.riftflux.campfire.CampfiresContent.preInit();
         com.voidsrift.riftflux.drawncarts.DrawnCartsContent.preInit();
+        com.voidsrift.riftflux.fairylights.FairyLightsContent.preInit();
     }
 
     @EventHandler
@@ -208,6 +209,7 @@ public class riftflux {
         com.voidsrift.riftflux.campfire.CampfiresContent.init();
         com.voidsrift.riftflux.wetbeds.WetBeds.init();
         com.voidsrift.riftflux.drawncarts.DrawnCartsContent.init();
+        com.voidsrift.riftflux.fairylights.FairyLightsContent.init();
         if (ModConfig.lowTpsTimerCompensationEnabled
                 || ModConfig.multithreadedMobPathfindingEnabled
                 || ModConfig.multithreadedMobDecisionPlanningEnabled
@@ -390,6 +392,7 @@ public class riftflux {
         com.voidsrift.riftflux.campfire.CampfiresContent.postInit();
         com.voidsrift.riftflux.wetbeds.WetBeds.postInit();
         com.voidsrift.riftflux.drawncarts.DrawnCartsContent.postInit();
+        com.voidsrift.riftflux.fairylights.FairyLightsContent.postInit();
         com.voidsrift.riftflux.leaves.LeafPassage.postInit();
     }
 
@@ -408,6 +411,7 @@ public class riftflux {
         DimensionTransitionContent.serverStopping();
         FishingContent.serverStopping();
         RPGInventoryContent.serverStopping(event);
+        com.voidsrift.riftflux.fairylights.FairyLightsContent.serverStopping();
     }
 
     @EventHandler

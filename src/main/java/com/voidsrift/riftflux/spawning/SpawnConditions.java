@@ -17,6 +17,9 @@ import net.minecraft.world.World;
  * <p>Events: comma-separated alternatives; within one alternative, + requires every part at once
  * (mist+sunspiked). Weather, star colours, and moon phases are each comma-separated alternatives. Every
  * non-empty field must match.
+ *
+ * <p>Kills (field 14): comma-separated alternatives; within one, + joins parts and !name means not killed. Matched
+ * against the unlocks of players near the spawn position, see {@link KillUnlockSpawns}.
  */
 final class SpawnConditions {
     private static final int WEATHER_CLEAR = 1;
@@ -30,9 +33,14 @@ final class SpawnConditions {
     private final int moonPhaseMask;
     private final int start, end, minY, maxY;
     private final boolean timed;
+    /** Kill alternatives: each holds when every required bit and no forbidden bit is in the nearby unlocks. */
+    private final long[] killRequired;
+    private final long[] killForbidden;
+    /** Precomputed: any of events, weather, star colours, or moon phases is set. */
+    private final boolean eventTrigger;
 
     private SpawnConditions(EventTerm[] eventTerms, int weatherMask, int[] starColors, int moonPhaseMask,
-            int start, int end, int minY, int maxY, boolean timed) {
+            int start, int end, int minY, int maxY, boolean timed, long[][] kills) {
         this.eventTerms = eventTerms;
         this.weatherMask = weatherMask;
         this.starColors = starColors;
@@ -42,6 +50,9 @@ final class SpawnConditions {
         this.minY = minY;
         this.maxY = maxY;
         this.timed = timed;
+        this.killRequired = kills[0];
+        this.killForbidden = kills[1];
+        this.eventTrigger = eventTerms.length > 0 || weatherMask != 0 || starColors.length > 0 || moonPhaseMask != 0;
     }
 
     static SpawnConditions parse(String[] fields) {
@@ -59,18 +70,32 @@ final class SpawnConditions {
         int min = field(fields, 8).isEmpty() ? 0 : integer(field(fields, 8), 0, 255);
         int max = field(fields, 9).isEmpty() ? 255 : integer(field(fields, 9), 0, 255);
         if (min > max) throw new IllegalArgumentException("Minimum spawn Y exceeds maximum Y");
-        return new SpawnConditions(terms, parseWeather(field(fields, 11)), parseStarColors(field(fields, 12)),
-                parseMoonPhases(field(fields, 13)), start, end, min, max, !time.isEmpty());
+        SpawnConditions conditions = new SpawnConditions(terms, parseWeather(field(fields, 11)), parseStarColors(field(fields, 12)),
+                parseMoonPhases(field(fields, 13)), start, end, min, max, !time.isEmpty(),
+                KillUnlockSpawns.parseKills(field(fields, 14)));
+        return conditions;
     }
 
-    boolean matches(World world, int y) {
+    boolean matches(World world, int x, int y, int z) {
         if (y < minY || y > maxY) return false;
         if (timed) {
             long tick = Math.floorMod(world.getWorldTime(), 24000L);
             if (!(start < end ? tick >= start && tick < end : start > end && (tick >= start || tick < end))) return false;
         }
-        return !hasEventTrigger() || matchesEvents(WorldEventSnapshot.of(world));
+        if (eventTrigger && !matchesEvents(WorldEventSnapshot.of(world))) return false;
+        // Last: one cached chunk lookup, and only for rows with a kill field.
+        return killRequired.length == 0 || matchesKills(KillUnlockSpawns.unlockedAt(world, x >> 4, z >> 4));
     }
+
+    /** Whether the kill field holds for these merged nearby unlocks; true when the row has none. */
+    boolean matchesKills(long unlocked) {
+        for (int i = 0; i < killRequired.length; i++) {
+            if ((killRequired[i] & ~unlocked) == 0L && (killForbidden[i] & unlocked) == 0L) return true;
+        }
+        return killRequired.length == 0;
+    }
+
+    boolean hasKills() { return killRequired.length > 0; }
 
     /** Event, weather, star colour, and moon phase fields only; used to decide event despawning. */
     boolean matchesEvents(WorldEventSnapshot snapshot) {
@@ -97,11 +122,9 @@ final class SpawnConditions {
         return moonPhaseMask == 0 || (moonPhaseMask & (1 << snapshot.moonPhase)) != 0;
     }
 
-    boolean isUnconditional() { return !hasEventTrigger() && !timed && minY == 0 && maxY == 255; }
+    boolean isUnconditional() { return !hasEventTrigger() && !hasKills() && !timed && minY == 0 && maxY == 255; }
     boolean hasTimeWindow() { return timed; }
-    boolean hasEventTrigger() {
-        return eventTerms.length > 0 || weatherMask != 0 || starColors.length > 0 || moonPhaseMask != 0;
-    }
+    boolean hasEventTrigger() { return eventTrigger; }
 
     private static EventTerm[] parseEvents(String value) {
         if (value.isEmpty()) return new EventTerm[0];

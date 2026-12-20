@@ -1,5 +1,7 @@
 package com.voidsrift.riftflux.nei;
 
+import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet;
+
 import codechicken.nei.api.API;
 import codechicken.nei.api.IConfigureNEI;
 import codechicken.nei.api.IRecipeFilter;
@@ -36,7 +38,6 @@ import de.sanandrew.mods.claysoldiers.util.RegistryItems;
 import terraWorld.terraArts.Common.Registry.BlockRegistry;
 
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
@@ -298,6 +299,33 @@ public class NEIRiftFluxConfig implements IConfigureNEI {
         if (com.voidsrift.riftflux.ModConfig.enableGravestoneModule) {
             hideRedundantGravestoneVariants();
         }
+        if (com.voidsrift.riftflux.fairylights.FairyLightsContent.isActive()) {
+            try {
+                FairyLightsRecipeHandler handler = new FairyLightsRecipeHandler();
+                API.registerRecipeHandler(handler);
+                API.registerUsageHandler(handler);
+                if (com.voidsrift.riftflux.fairylights.FairyLights.fairyLights != null) {
+                    API.addItemListEntry(new ItemStack(com.voidsrift.riftflux.fairylights.FairyLights.fairyLights));
+                }
+                if (com.voidsrift.riftflux.fairylights.FairyLights.light != null) {
+                    ItemStack luxoBall = new ItemStack(
+                            com.voidsrift.riftflux.fairylights.FairyLights.light,
+                            1,
+                            com.voidsrift.riftflux.fairylights.item.LightVariant.LUXO_BALL.ordinal());
+                    luxoBall.setTagInfo("color", new net.minecraft.nbt.NBTTagInt(11));
+                    API.addItemListEntry(luxoBall);
+                }
+                if (com.voidsrift.riftflux.fairylights.FairyLights.connectionFastener != null) {
+                    API.hideItem(new ItemStack(com.voidsrift.riftflux.fairylights.FairyLights.connectionFastener));
+                }
+                if (com.voidsrift.riftflux.fairylights.FairyLights.fastenerFence != null) {
+                    API.hideItem(new ItemStack(com.voidsrift.riftflux.fairylights.FairyLights.fastenerFence));
+                }
+                FMLLog.info("[RiftFlux] NEI plugin loaded: Fairy Lights handler and item entries registered.");
+            } catch (Throwable t) {
+                FMLLog.severe("[RiftFlux] Failed to register Fairy Lights NEI handler: %s", t);
+            }
+        }
     }
 
     private static boolean isInventoryPetWhitelisted(Item item) {
@@ -336,7 +364,7 @@ public class NEIRiftFluxConfig implements IConfigureNEI {
         Item item = Item.getItemFromBlock(block);
         List variants = new ArrayList();
         block.getSubBlocks(item, block.getCreativeTabToDisplayOn(), variants);
-        Set<String> visibleFamilies = new HashSet<String>();
+        Set<String> visibleFamilies = new ObjectOpenHashSet<String>();
         List<ItemStack> visibleVariants = new ArrayList<ItemStack>();
         for (Object value : variants) {
             if (!(value instanceof ItemStack)) {

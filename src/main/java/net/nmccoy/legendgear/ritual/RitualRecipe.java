@@ -6,8 +6,9 @@
  */
 package net.nmccoy.legendgear.ritual;
 
+import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet;
+
 import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
-import java.util.HashSet;
 import net.minecraft.init.Blocks;
 import net.nmccoy.legendgear.ritual.RecipeComponent;
 
@@ -15,9 +16,9 @@ public class RitualRecipe {
     public Object2IntOpenHashMap<RecipeComponent> ingredients = new Object2IntOpenHashMap<RecipeComponent>();
 
     public boolean accepts(RitualRecipe other) {
-        HashSet<RecipeComponent> requirements = new HashSet<RecipeComponent>();
+        ObjectOpenHashSet<RecipeComponent> requirements = new ObjectOpenHashSet<RecipeComponent>();
         requirements.addAll(this.ingredients.keySet());
-        HashSet<RecipeComponent> supply = new HashSet<RecipeComponent>();
+        ObjectOpenHashSet<RecipeComponent> supply = new ObjectOpenHashSet<RecipeComponent>();
         supply.addAll(other.ingredients.keySet());
         if (requirements.size() != supply.size()) {
             return false;

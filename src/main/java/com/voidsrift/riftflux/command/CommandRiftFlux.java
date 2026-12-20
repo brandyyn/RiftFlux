@@ -62,6 +62,8 @@ public class CommandRiftFlux extends CommandBase {
             "deathstars",
             "deepresonance",
             "campfire",
+            "killunlocks",
+            "spawns",
             "help"
     };
     private static final String ROOT_USAGE = "commands.riftflux.usage";
@@ -284,6 +286,12 @@ public class CommandRiftFlux extends CommandBase {
         if (com.voidsrift.riftflux.starsofdeath.StarsOfDeathCommand.isSubCommand(subCommand)) {
             return com.voidsrift.riftflux.starsofdeath.StarsOfDeathCommand.complete(args, 1);
         }
+        if (com.voidsrift.riftflux.spawning.KillUnlockCommand.isSubCommand(subCommand)) {
+            return com.voidsrift.riftflux.spawning.KillUnlockCommand.complete(args, 1);
+        }
+        if (com.voidsrift.riftflux.spawning.SpawnRulesCommand.isSubCommand(subCommand)) {
+            return com.voidsrift.riftflux.spawning.SpawnRulesCommand.complete(args, 1);
+        }
         if (com.voidsrift.riftflux.campfire.CampfiresContent.isEnabled()
                 && com.voidsrift.riftflux.campfire.util.CommandCampfireBackport.isSubCommand(subCommand)) {
             return com.voidsrift.riftflux.campfire.util.CommandCampfireBackport.complete(sender, args, 1);
@@ -328,6 +336,10 @@ public class CommandRiftFlux extends CommandBase {
             com.voidsrift.riftflux.cardinal.CardinalCommand.process(sender, remaining);
         } else if (com.voidsrift.riftflux.starsofdeath.StarsOfDeathCommand.isSubCommand(subCommand)) {
             com.voidsrift.riftflux.starsofdeath.StarsOfDeathCommand.process(sender, remaining);
+        } else if (com.voidsrift.riftflux.spawning.KillUnlockCommand.isSubCommand(subCommand)) {
+            com.voidsrift.riftflux.spawning.KillUnlockCommand.process(sender, remaining);
+        } else if (com.voidsrift.riftflux.spawning.SpawnRulesCommand.isSubCommand(subCommand)) {
+            com.voidsrift.riftflux.spawning.SpawnRulesCommand.process(sender, remaining);
         } else if (com.voidsrift.riftflux.campfire.CampfiresContent.isEnabled()
                 && com.voidsrift.riftflux.campfire.util.CommandCampfireBackport.isSubCommand(subCommand)) {
             com.voidsrift.riftflux.campfire.util.CommandCampfireBackport.process(sender, remaining);

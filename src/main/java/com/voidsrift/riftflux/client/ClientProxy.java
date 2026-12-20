@@ -102,8 +102,8 @@ public class ClientProxy extends CommonProxy {
     }
 
     @Override
-    public void onHangingLadderContact(EntityPlayer player, int x, int y, int z, int metadata) {
-        com.voidsrift.riftflux.tweaks.ladder.client.HangingLadderMovement.onContact(player, x, y, z, metadata);
+    public void onHangingLadderContact(EntityPlayer player, net.minecraft.block.Block block, int x, int y, int z, int metadata) {
+        com.voidsrift.riftflux.tweaks.ladder.client.HangingLadderMovement.onContact(player, block, x, y, z, metadata);
     }
 
     @Override
@@ -312,6 +312,20 @@ public class ClientProxy extends CommonProxy {
         ClientStarryBlockState.applySync(
                 fullChunk, dimensionId, chunkX, chunkZ, enabled, coordinates, tintCoordinates
         );
+    }
+
+    @Override
+    public void applySolidLeavesSync(final boolean fullChunk, final boolean solid, final int dimensionId,
+            final int chunkX, final int chunkZ, final int[] coordinates) {
+        final Minecraft minecraft = Minecraft.getMinecraft();
+        minecraft.func_152344_a(new Runnable() {
+            @Override public void run() {
+                // Drop packets for a dimension the client has already left.
+                if (minecraft.theWorld != null && minecraft.theWorld.provider.dimensionId == dimensionId) {
+                    com.voidsrift.riftflux.leaves.SolidLeaves.applySync(fullChunk, solid, chunkX, chunkZ, coordinates);
+                }
+            }
+        });
     }
 
     @Override

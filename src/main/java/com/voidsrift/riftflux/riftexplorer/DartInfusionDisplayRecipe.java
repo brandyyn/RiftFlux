@@ -11,6 +11,12 @@ import zairus.worldexplorer.archery.items.DartEffectHelper;
 import zairus.worldexplorer.archery.items.WEArcheryItems;
 
 public class DartInfusionDisplayRecipe extends ShapedOreRecipe {
+    // Register with Forge's recipe sorter so the class gets a sort position (no "Unknown recipe class" log).
+    static {
+        net.minecraftforge.oredict.RecipeSorter.register("riftflux:dart_infusion_display_recipe", DartInfusionDisplayRecipe.class,
+                net.minecraftforge.oredict.RecipeSorter.Category.SHAPED, "after:minecraft:shaped before:minecraft:shapeless");
+    }
+
     private final Object[] displayInput;
     private final ArrayList<ItemStack> displayOutputs;
 

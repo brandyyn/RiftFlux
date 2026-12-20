@@ -2,7 +2,6 @@ package com.voidsrift.riftflux.mist;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.WorldClient;
-import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.potion.Potion;
@@ -19,9 +18,19 @@ final class MistAppearance {
     private WorldClient lastWorld;
     private long roofTick = Long.MIN_VALUE;
     private float roof = 1.0F;
-    float height, depth, density;
+    float height, depth, density, upperDensity;
     boolean exponentialSquared;
-    Vec3 fog, layer;
+    Vec3 fog, layer, border;
+    Vec3 analyticTop, analyticMid, analyticBot;
+    private final Vec3 scratchUp = Vec3.createVectorHelper(0.0D, 0.0D, 0.0D);
+    private final Vec3 scratchBorder = Vec3.createVectorHelper(0.0D, 0.0D, 0.0D);
+    private final Vec3 scratchDown = Vec3.createVectorHelper(0.0D, 0.0D, 0.0D);
+    private final Vec3 scratchLayer = Vec3.createVectorHelper(0.0D, 0.0D, 0.0D);
+    private final Vec3 scratchMix = Vec3.createVectorHelper(0.0D, 0.0D, 0.0D);
+    private final Vec3 scratchSun = Vec3.createVectorHelper(0.0D, 0.0D, 0.0D);
+    private final Vec3 scratchAnalyticTop = Vec3.createVectorHelper(0.0D, 0.0D, 0.0D);
+    private final Vec3 scratchAnalyticMid = Vec3.createVectorHelper(0.0D, 0.0D, 0.0D);
+    private final Vec3 scratchAnalyticBot = Vec3.createVectorHelper(0.0D, 0.0D, 0.0D);
     private boolean frameActive;
     private WorldClient frameWorld;
     private EntityLivingBase frameView;
@@ -58,7 +67,13 @@ final class MistAppearance {
         height = MistRenderer.getMistHeightForRender(world) + 4
                 + MathHelper.clamp_float(MathHelper.cos(angle - 0.35F) * 16 + 4, 0, 8)
                 - world.getRainStrength(partial);
-        depth = (float)(height - (view.lastTickPosY + (view.posY-view.lastTickPosY)*partial + view.getEyeHeight()));
+        // Align depth with Minecraft 1.7.10's camera eye coordinate (EntityPlayer.posY is already
+        // at standing eye height, shifting -0.08 when sneaking) so depth == 0 and depth == 8
+        // coincide exactly with the world-pinned [y_bot, y_top] slab planes.
+        double eyeOffset = (view instanceof EntityPlayer)
+                ? (view.isSneaking() ? -0.08D : 0.0D)
+                : view.getEyeHeight();
+        depth = (float)(height - (view.lastTickPosY + (view.posY-view.lastTickPosY)*partial + eyeOffset));
         if (lastWorld != world) { lastWorld=world; roofTick=Long.MIN_VALUE; roof=1.0F; }
         if (roofTick != world.getTotalWorldTime()) {
             roofTick=world.getTotalWorldTime();
@@ -76,17 +91,48 @@ final class MistAppearance {
         morning=(3000-MathHelper.clamp_float(Math.abs(21000-morning),0,3000))/600000;
         float upper=Math.max(0.004F,0.064F/Math.max(1,mc.gameSettings.renderDistanceChunks))
                 +world.getRainStrength(partial)*0.005F+morning;
+        upperDensity = upper;
         exponentialSquared=depth<0;
         density=depth<0 ? upper : depth<4 ? upper+(0.15F-upper)*depth/4
                 : depth<8 ? 0.15F+(0.08F-0.15F)*(depth-4)/4 : 0.08F;
-        // Only evaluate palette branches that contribute at this height. Deep
-        // mist never uses the upper palette's sky and sunrise calculations.
-        Vec3 down = depth >= 4 ? getFogDownColor(world,partial,cel) : null;
-        fog=depth<0 ? getFogUpColor(world,partial,cel)
-                : depth<4 ? mix(getFogUpColor(world,partial,cel),getFogBorderColor(world,partial,cel),depth/4)
-                : depth<8 ? mix(getFogBorderColor(world,partial,cel),down,(depth-4)/4) : down;
+        Vec3 down = getFogDownColor(world, partial, cel);
+        Vec3 rawLayer = getFogLayerColor(world, partial, cel);
+        Vec3 rawBorder = getFogBorderColor(world, partial, cel);
+        scratchAnalyticBot.xCoord = down.xCoord;
+        scratchAnalyticBot.yCoord = down.yCoord;
+        scratchAnalyticBot.zCoord = down.zCoord;
+        analyticBot = scratchAnalyticBot;
+        analyticTop = mix(scratchAnalyticTop, down, rawLayer, 0.48F);
+        analyticMid = mix(scratchAnalyticMid, down, rawBorder, 0.08F);
+        if (mc.gameSettings.anaglyph) {
+            analyticBot = applyAnaglyphAdjustment(analyticBot);
+            analyticTop = applyAnaglyphAdjustment(analyticTop);
+            analyticMid = applyAnaglyphAdjustment(analyticMid);
+        }
+        if (depth >= 0 && depth < 8) {
+            // Keep the ceiling core just gently brighter than the interior mist so daytime
+            // post-processing (positive exposure + world bloom) peaks as a soft luminous veil
+            // instead of clipping solid #FFFFFF across multiple blocks.
+            border = mix(scratchBorder, down, rawBorder, 0.14F);
+        } else {
+            border = null;
+        }
+        float lowerMix = 0.0F;
+        if (depth >= 4 && depth < 8) {
+            float u = (depth - 4.0F) * 0.25F;
+            float inv = 1.0F - u;
+            lowerMix = 1.0F - inv * inv;
+        }
+        fog=depth<=0 ? getFogUpColor(world,partial,cel)
+                : depth<4 ? mix(scratchMix, getFogUpColor(world,partial,cel), border, depth/4)
+                : depth<8 ? mix(scratchMix, border, down, lowerMix) : down;
         fog=applyAnaglyphAdjustment(fog);
-        layer=depth<4 ? getFogLayerColor(world,partial,cel) : down;
+        if (border != null && mc.gameSettings.anaglyph) {
+            border = applyAnaglyphAdjustment(border);
+        }
+        // Keep layer continuous with fog across the [4, 8] lower roof transition so the
+        // underside planes meet the horizon fog seamlessly without a sudden jump at depth 4.
+        layer=depth<4 ? rawLayer : depth<8 ? fog : down;
         if (frameActive) {
             frameWorld = world;
             frameView = view;
@@ -102,17 +148,18 @@ final class MistAppearance {
             float red = (float) color.xCoord;
             float green = (float) color.yCoord;
             float blue = (float) color.zCoord;
-            float anaglyphRed = (red * 30.0F + green * 59.0F + blue * 11.0F) / 100.0F;
-            float anaglyphGreen = (red * 30.0F + green * 70.0F) / 100.0F;
-            float anaglyphBlue = (red * 30.0F + blue * 70.0F) / 100.0F;
-            color = Vec3.createVectorHelper(anaglyphRed, anaglyphGreen, anaglyphBlue);
+            color.xCoord = (red * 30.0F + green * 59.0F + blue * 11.0F) / 100.0F;
+            color.yCoord = (red * 30.0F + green * 70.0F) / 100.0F;
+            color.zCoord = (red * 30.0F + blue * 70.0F) / 100.0F;
         }
         return color;
     }
 
-    private static Vec3 mix(Vec3 a,Vec3 b,float t) {
-        return Vec3.createVectorHelper(a.xCoord+(b.xCoord-a.xCoord)*t,
-                a.yCoord+(b.yCoord-a.yCoord)*t,a.zCoord+(b.zCoord-a.zCoord)*t);
+    private static Vec3 mix(Vec3 out, Vec3 a, Vec3 b, float t) {
+        out.xCoord = a.xCoord + (b.xCoord - a.xCoord) * t;
+        out.yCoord = a.yCoord + (b.yCoord - a.yCoord) * t;
+        out.zCoord = a.zCoord + (b.zCoord - a.zCoord) * t;
+        return out;
     }
 
     private float getNightVisionBrightness(EntityLivingBase entity, float partial) {
@@ -127,6 +174,7 @@ final class MistAppearance {
                 || entity instanceof EntityPlayer
                 && TAUtils.hasInnateNightVision((EntityPlayer) entity);
     }
+
     private Vec3 getFogUpColor(World world, float partialTicks, float cel) {
         float thunder;
         EntityLivingBase entity = mc.renderViewEntity;
@@ -145,8 +193,10 @@ final class MistAppearance {
         if (mc.gameSettings.renderDistanceChunks >= 4) {
             float[] afloat;
             double d0 = MathHelper.sin((float)world.getCelestialAngleRadians(partialTicks)) > 0.0f ? -1.0 : 1.0;
-            Vec3 vec3d2 = Vec3.createVectorHelper(d0, 0.0, 0.0);
-            float f = (float)entity.getLook(partialTicks).dotProduct(vec3d2);
+            scratchSun.xCoord = d0;
+            scratchSun.yCoord = 0.0;
+            scratchSun.zCoord = 0.0;
+            float f = (float)entity.getLook(partialTicks).dotProduct(scratchSun);
             if (f < 0.0f) {
                 f = 0.0f;
             }
@@ -190,7 +240,10 @@ final class MistAppearance {
             g = g * (1.0f - f8 * 0.4f) + g * f9 * f8 * 0.4f;
             b = b * (1.0f - f8 * 0.65f) + b * f9 * f8 * 0.65f;
         }
-        return Vec3.createVectorHelper((double)r, (double)g, (double)b);
+        scratchUp.xCoord = r;
+        scratchUp.yCoord = g;
+        scratchUp.zCoord = b;
+        return scratchUp;
     }
 
     private Vec3 getFogBorderColor(World world, float partialTicks, float cel) {
@@ -234,7 +287,10 @@ final class MistAppearance {
             g = g * (1.0f - f8 * 0.95f) + g * f9 * f8 * 0.95f;
             b = b * (1.0f - f8) + b * f9 * f8;
         }
-        return Vec3.createVectorHelper((double)r, (double)g, (double)b);
+        scratchBorder.xCoord = r;
+        scratchBorder.yCoord = g;
+        scratchBorder.zCoord = b;
+        return scratchBorder;
     }
 
     private Vec3 getFogDownColor(World world, float partialTicks, float cel) {
@@ -287,7 +343,10 @@ final class MistAppearance {
             g = g * (1.0f - f8 * 0.85f) + g * f9 * f8 * 0.85f;
             b = b * (1.0f - f8 * (1.0f - 0.1f * this.roof)) + b * f9 * f8 * (1.0f - 0.1f * this.roof);
         }
-        return Vec3.createVectorHelper((double)r, (double)g, (double)b);
+        scratchDown.xCoord = r;
+        scratchDown.yCoord = g;
+        scratchDown.zCoord = b;
+        return scratchDown;
     }
 
     private Vec3 getFogLayerColor(World world, float partialTicks, float cel) {
@@ -334,7 +393,10 @@ final class MistAppearance {
             g = g * (1.0f - f8) + g * f9 * f8;
             b = b * (1.0f - f8) + b * f9 * f8;
         }
-        return Vec3.createVectorHelper((double)r, (double)g, (double)b);
+        scratchLayer.xCoord = r;
+        scratchLayer.yCoord = g;
+        scratchLayer.zCoord = b;
+        return scratchLayer;
     }
 
 }

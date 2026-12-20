@@ -18,7 +18,6 @@
 package net.nmccoy.legendgear.block;
 
 import java.util.ArrayList;
-import java.util.HashSet;
 import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 import java.util.List;
 import net.minecraft.block.Block;

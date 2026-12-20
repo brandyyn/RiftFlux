@@ -6,6 +6,12 @@ import net.minecraft.item.crafting.IRecipe;
 import net.minecraft.world.World;
 
 public final class RecipeBubbleBlowerRefill implements IRecipe {
+    // Register with Forge's recipe sorter so the class gets a sort position (no "Unknown recipe class" log).
+    static {
+        net.minecraftforge.oredict.RecipeSorter.register("riftflux:recipe_bubble_blower_refill", RecipeBubbleBlowerRefill.class,
+                net.minecraftforge.oredict.RecipeSorter.Category.SHAPELESS, "after:minecraft:shapeless");
+    }
+
     @Override
     public boolean matches(InventoryCrafting inventory, World world) {
         ItemStack blower = null;

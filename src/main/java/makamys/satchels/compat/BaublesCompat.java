@@ -1,5 +1,8 @@
 package makamys.satchels.compat;
 
+import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
+import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet;
+
 import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 import baubles.api.BaublesApi;
 import baubles.api.expanded.BaubleExpandedSlots;
@@ -11,8 +14,6 @@ import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 
 import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -200,7 +201,7 @@ public final class BaublesCompat {
     }
 
     private static void parseItemSlotMappings() {
-        Map<String, String[]> parsed = new HashMap<String, String[]>();
+        Map<String, String[]> parsed = new Object2ObjectOpenHashMap<String, String[]>();
         if (ModConfig.baubleItemSlotMappings != null) {
             for (String entry : ModConfig.baubleItemSlotMappings) {
                 if (entry == null) continue;
@@ -212,7 +213,7 @@ public final class BaublesCompat {
                 String itemId = normalizeItemId(entry.substring(0, equals));
                 String value = entry.substring(equals + 1);
                 List<String> types = new ArrayList<String>();
-                Set<String> unique = new HashSet<String>();
+                Set<String> unique = new ObjectOpenHashSet<String>();
                 for (String rawType : value.split(",")) {
                     String type = normalizeType(rawType);
                     if (!type.isEmpty() && unique.add(type)) {

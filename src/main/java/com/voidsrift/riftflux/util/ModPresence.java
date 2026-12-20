@@ -37,10 +37,12 @@ public final class ModPresence {
             currentCache = cache;
             cachedState = currentCache.getByte(modId);
             if (cachedState == 0) {
-                Object2ByteOpenHashMap<String> updatedCache = new Object2ByteOpenHashMap<String>(currentCache);
-                updatedCache.put(modId, Loader.isModLoaded(modId) ? (byte) 2 : (byte) 1);
+                // FastUtil clones the backing arrays without iterating and reinserting every key.
+                // Never mutate a published snapshot. Readers need only one volatile map read.
+                Object2ByteOpenHashMap<String> updatedCache = currentCache.clone();
+                cachedState = Loader.isModLoaded(modId) ? (byte) 2 : (byte) 1;
+                updatedCache.put(modId, cachedState);
                 cache = updatedCache;
-                return updatedCache.getByte(modId) == 2;
             }
             return cachedState == 2;
         }

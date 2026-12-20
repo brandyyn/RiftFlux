@@ -1,10 +1,11 @@
 package com.voidsrift.riftflux.respawnhistory;
 
+import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
+
 import com.gtnewhorizon.gtnhlib.datastructs.space.HashMap3D;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 import net.minecraft.nbt.NBTTagCompound;
@@ -26,7 +27,7 @@ public final class RespawnHistoryData extends WorldSavedData {
     private static final String UUID_LEAST = "UUIDLeast";
     private static final String POINTS = "Points";
 
-    private final Map<UUID, ArrayList<RespawnPoint>> histories = new HashMap<UUID, ArrayList<RespawnPoint>>();
+    private final Map<UUID, ArrayList<RespawnPoint>> histories = new Object2ObjectOpenHashMap<UUID, ArrayList<RespawnPoint>>();
     private final Int2ObjectOpenHashMap<HashMap3D<IndexedPoint>> pointsByDimension =
             new Int2ObjectOpenHashMap<HashMap3D<IndexedPoint>>();
     /** Indexed positions per chunk, so a chunk load can be rejected with one lookup. */

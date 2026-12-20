@@ -1,10 +1,12 @@
 package com.voidsrift.riftflux.client.photomode;
 
 import com.gtnewhorizon.gtnhlib.datastructs.space.HashSet2D;
+import java.util.concurrent.atomic.AtomicInteger;
 
 public final class PhotoModeBlockRenderContext {
 
     private static final ThreadLocal<State> STATE = new ThreadLocal<State>();
+    private static final AtomicInteger ACTIVE_THREADS = new AtomicInteger(0);
 
     private PhotoModeBlockRenderContext() {
     }
@@ -85,23 +87,36 @@ public final class PhotoModeBlockRenderContext {
     }
 
     public static void end() {
+        if (ACTIVE_THREADS.get() == 0) {
+            return;
+        }
         State state = STATE.get();
-        if (state != null) {
+        if (state != null && state.active) {
             state.active = false;
+            ACTIVE_THREADS.decrementAndGet();
         }
     }
 
     public static boolean isActive() {
+        if (ACTIVE_THREADS.get() == 0) {
+            return false;
+        }
         State state = STATE.get();
         return state != null && state.active;
     }
 
     public static boolean isOwnBlock(int x, int y, int z) {
+        if (ACTIVE_THREADS.get() == 0) {
+            return false;
+        }
         State state = STATE.get();
         return state != null && state.active && state.x == x && state.y == y && state.z == z;
     }
 
     public static boolean isHorizontalNeighbor(int x, int y, int z) {
+        if (ACTIVE_THREADS.get() == 0) {
+            return false;
+        }
         State state = STATE.get();
         if (state == null || !state.active || state.y != y) {
             return false;
@@ -112,6 +127,9 @@ public final class PhotoModeBlockRenderContext {
     }
 
     public static boolean isOutsideHorizontalRenderGrid(int x, int z) {
+        if (ACTIVE_THREADS.get() == 0) {
+            return false;
+        }
         State state = STATE.get();
         return state != null
                 && state.active
@@ -125,18 +143,27 @@ public final class PhotoModeBlockRenderContext {
     }
 
     public static boolean shouldForceHorizontalSide(int side) {
+        if (ACTIVE_THREADS.get() == 0) {
+            return false;
+        }
         State state = STATE.get();
         return state != null && state.active && side >= 2 && side <= 5
                 && (state.horizontalSideMask & (1 << side)) != 0;
     }
 
     public static boolean shouldForceHorizontalLiquidSide(int side) {
+        if (ACTIVE_THREADS.get() == 0) {
+            return false;
+        }
         State state = STATE.get();
         return state != null && state.active && side >= 2 && side <= 5
                 && (state.liquidSideMask & (1 << side)) != 0;
     }
 
     public static boolean shouldUseSourceBrightness(int x, int y, int z) {
+        if (ACTIVE_THREADS.get() == 0) {
+            return false;
+        }
         State state = STATE.get();
         if (state == null || !state.active) {
             return false;
@@ -150,6 +177,9 @@ public final class PhotoModeBlockRenderContext {
     }
 
     public static boolean shouldForceHorizontalNeighbor(int x, int y, int z) {
+        if (ACTIVE_THREADS.get() == 0) {
+            return false;
+        }
         State state = STATE.get();
         return shouldForceHorizontalNeighbor(state, x, y, z);
     }
@@ -170,6 +200,9 @@ public final class PhotoModeBlockRenderContext {
     }
 
     public static boolean shouldForceHorizontalLiquidEdge(int x, int y, int z) {
+        if (ACTIVE_THREADS.get() == 0) {
+            return false;
+        }
         State state = STATE.get();
         if (state == null || !state.active || state.y != y) {
             return false;
@@ -233,7 +266,10 @@ public final class PhotoModeBlockRenderContext {
         state.horizontalSideMask = horizontalSideMask;
         state.liquidSideMask = liquidSideMask;
         state.columns = columns;
-        state.active = true;
+        if (!state.active) {
+            state.active = true;
+            ACTIVE_THREADS.incrementAndGet();
+        }
     }
 
     private static final class State {

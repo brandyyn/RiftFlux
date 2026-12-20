@@ -1,7 +1,5 @@
 package com.voidsrift.riftflux.mixin.early.chromaticraft;
 
-import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
-import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.voidsrift.riftflux.client.ChromaticraftLightningBoundary;
 import net.minecraft.client.renderer.RenderGlobal;
 import net.minecraft.client.renderer.culling.ICamera;
@@ -13,15 +11,14 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(RenderGlobal.class)
 public abstract class MixinRenderGlobal_LightningBoundary {
-    @WrapMethod(method = "renderEntities")
-    private void riftflux$ownLightningSubmissions(EntityLivingBase view, ICamera camera, float partialTicks,
-            Operation<Void> original) {
+    @Inject(method = "renderEntities", at = @At("HEAD"))
+    private void riftflux$beginLightningSubmissions(EntityLivingBase view, ICamera camera, float partialTicks, CallbackInfo ci) {
         ChromaticraftLightningBoundary.begin();
-        try {
-            original.call(view, camera, partialTicks);
-        } finally {
-            ChromaticraftLightningBoundary.clear();
-        }
+    }
+
+    @Inject(method = "renderEntities", at = @At("RETURN"))
+    private void riftflux$endLightningSubmissions(EntityLivingBase view, ICamera camera, float partialTicks, CallbackInfo ci) {
+        ChromaticraftLightningBoundary.clear();
     }
 
     @Inject(method = "renderEntities", at = @At(value = "INVOKE_STRING",

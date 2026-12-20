@@ -11,6 +11,12 @@ import net.nmccoy.legendgear.legacy.items.Quiver;
 
 /** Crafts a quiver bound to an arrow stack without placing that arrow in reserve. */
 public final class QuiverArrowLockRecipe implements IRecipe {
+    // Register with Forge's recipe sorter so the class gets a sort position (no "Unknown recipe class" log).
+    static {
+        net.minecraftforge.oredict.RecipeSorter.register("riftflux:quiver_arrow_lock_recipe", QuiverArrowLockRecipe.class,
+                net.minecraftforge.oredict.RecipeSorter.Category.SHAPED, "after:minecraft:shaped before:minecraft:shapeless");
+    }
+
     private static final int ARROW_SLOT = 4;
     private static final int[] LEATHER_SLOTS = {0, 2, 3, 5, 7};
 

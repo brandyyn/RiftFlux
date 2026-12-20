@@ -1,6 +1,8 @@
 package com.voidsrift.riftflux.mixin.early;
 
+import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import com.voidsrift.riftflux.ModConfig;
+import net.minecraft.block.Block;
 import net.minecraft.block.material.Material;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLivingBase;
@@ -10,8 +12,6 @@ import net.minecraft.world.World;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
  * Lights submerged living entities from the water surface above them instead of from their own block, where
@@ -32,49 +32,50 @@ public abstract class MixinEntity_RiftFluxUnderwaterBrightness {
     @Shadow public float height;
     @Shadow protected boolean inWater;
 
-    @Inject(method = "getBrightnessForRender", at = @At("HEAD"), cancellable = true)
-    private void riftflux$removeUnderwaterPackedDarkening(float partialTicks, CallbackInfoReturnable<Integer> cir) {
-        if (!this.riftflux$shouldUseSurfaceLight()) {
-            return;
+    @ModifyReturnValue(method = "getBrightnessForRender", at = @At("RETURN"))
+    private int riftflux$removeUnderwaterPackedDarkening(int original, float partialTicks) {
+        if (!this.inWater || !this.riftflux$shouldUseSurfaceLight()) {
+            return original;
         }
         int x = MathHelper.floor_double(this.posX);
         int z = MathHelper.floor_double(this.posZ);
         int y = this.riftflux$getVanillaBrightnessSampleY();
         int depth = this.riftflux$getLitWaterDepth(x, y, z);
         if (depth < 0) {
-            return;
+            return original;
         }
         int surfaceY = y + depth;
-        int sky = Math.max(this.worldObj.getSkyBlockTypeBrightness(EnumSkyBlock.Sky, x, surfaceY, z) - riftflux$attenuation(depth),
+        int atten = riftflux$attenuation(depth);
+        int sky = Math.max(this.worldObj.getSkyBlockTypeBrightness(EnumSkyBlock.Sky, x, surfaceY, z) - atten,
                 this.worldObj.getSkyBlockTypeBrightness(EnumSkyBlock.Sky, x, y, z));
-        int block = Math.max(this.worldObj.getSkyBlockTypeBrightness(EnumSkyBlock.Block, x, surfaceY, z) - riftflux$attenuation(depth),
+        int block = Math.max(this.worldObj.getSkyBlockTypeBrightness(EnumSkyBlock.Block, x, surfaceY, z) - atten,
                 this.worldObj.getSkyBlockTypeBrightness(EnumSkyBlock.Block, x, y, z));
-        cir.setReturnValue(Integer.valueOf(sky << 20 | block << 4));
+        return sky << 20 | block << 4;
     }
 
-    @Inject(method = "getBrightness", at = @At("HEAD"), cancellable = true)
-    private void riftflux$removeUnderwaterFloatDarkening(float partialTicks, CallbackInfoReturnable<Float> cir) {
-        if (!this.riftflux$shouldUseSurfaceLight()) {
-            return;
+    @ModifyReturnValue(method = "getBrightness", at = @At("RETURN"))
+    private float riftflux$removeUnderwaterFloatDarkening(float original, float partialTicks) {
+        if (!this.inWater || !this.riftflux$shouldUseSurfaceLight()) {
+            return original;
         }
         int x = MathHelper.floor_double(this.posX);
         int z = MathHelper.floor_double(this.posZ);
         int y = this.riftflux$getVanillaBrightnessSampleY();
         int depth = this.riftflux$getLitWaterDepth(x, y, z);
         if (depth < 0) {
-            return;
+            return original;
         }
-        int level = Math.max(this.worldObj.getBlockLightValue(x, y + depth, z) - riftflux$attenuation(depth), this.worldObj.getBlockLightValue(x, y, z));
-        cir.setReturnValue(Float.valueOf(this.worldObj.provider.lightBrightnessTable[level]));
+        int level = Math.max(this.worldObj.getBlockLightValue(x, y + depth, z) - riftflux$attenuation(depth),
+                this.worldObj.getBlockLightValue(x, y, z));
+        return this.worldObj.provider.lightBrightnessTable[level];
     }
 
     private boolean riftflux$shouldUseSurfaceLight() {
-        Entity entity = (Entity)(Object)this;
+        Entity entity = (Entity) (Object) this;
         return ModConfig.fixUnderwaterMobDarkening
                 && entity instanceof EntityLivingBase
                 && this.worldObj != null
-                && this.worldObj.blockExists(MathHelper.floor_double(this.posX), 0, MathHelper.floor_double(this.posZ))
-                && this.inWater;
+                && this.worldObj.blockExists(MathHelper.floor_double(this.posX), 0, MathHelper.floor_double(this.posZ));
     }
 
     /**
@@ -88,8 +89,9 @@ public abstract class MixinEntity_RiftFluxUnderwaterBrightness {
         }
         for (int depth = 0; depth <= MAX_LIT_DEPTH && y + depth <= maxY; depth++) {
             int sampleY = y + depth;
-            if (this.worldObj.getBlock(x, sampleY, z).getMaterial() != Material.water) {
-                return this.worldObj.getBlock(x, sampleY, z).getLightOpacity(this.worldObj, x, sampleY, z) >= 15 ? -1 : depth;
+            Block sample = this.worldObj.getBlock(x, sampleY, z);
+            if (sample.getMaterial() != Material.water) {
+                return sample.getLightOpacity(this.worldObj, x, sampleY, z) >= 15 ? -1 : depth;
             }
         }
         return -1;
@@ -104,7 +106,7 @@ public abstract class MixinEntity_RiftFluxUnderwaterBrightness {
     }
 
     private int riftflux$getVanillaBrightnessSampleY() {
-        double sampleHeight = (double)this.height * 0.66D;
-        return MathHelper.floor_double(this.posY - (double)this.yOffset + sampleHeight);
+        double sampleHeight = (double) this.height * 0.66D;
+        return MathHelper.floor_double(this.posY - (double) this.yOffset + sampleHeight);
     }
 }

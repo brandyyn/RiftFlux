@@ -16,23 +16,40 @@ final class PostProcessShaderSource {
     static final int EMPTY_CELESTIAL = 16777216;
     static final int PRUNED_RESOURCES = 33554432;
     static final int NO_MIST = 67108864;
+    // This specialization bit is shared by disjoint world and celestial extractors.
+    static final int SINGLE_CELESTIAL_SAMPLE = NO_MIST;
+    // Extraction and the combined final draw cannot overlap.
+    static final int DIRECT_STARS = NO_MIST;
     static final int DISCARD_NEUTRAL = 134217728;
     static final int FUSION = 268435456;
     static final int FOG_REPAIR = 536870912, DIFFUSE_SKY = 1073741824;
+    // Extraction and compact presentation are mutually exclusive.
+    static final int COMBINED_SKY_MIST = DIFFUSE_SKY;
     static final int ZERO_BLOOM_THRESHOLD = Integer.MIN_VALUE;
+    // Extraction and compact presentation are mutually exclusive.
+    static final int COMBINED_SKY = ZERO_BLOOM_THRESHOLD;
+    // Pixel-centre extraction never runs in the combined final pass.
+    static final int HAND_MASK = PIXEL_CENTER;
 
     private PostProcessShaderSource() {}
 
     /** Removes flags in unreachable branches so equivalent passes share one linked program. */
     static int canonicalKey(int key) {
-        if ((key & EXTRACT) == 0) key &= ~ZERO_BLOOM_THRESHOLD;
+        int combined = COMPACT_GRADE | GRADE | BLOOM | CACHED | PREFILTERED;
+        if ((key & EXTRACT) == 0 && (key & combined) != combined) key &= ~ZERO_BLOOM_THRESHOLD;
         if ((key & FOG_REPAIR) != 0) return key & (FOG_REPAIR | TRIANGLE);
         if ((key & (CELESTIAL | EXTRACT | ATMOSPHERE | FOG_MASK)) != (CELESTIAL | EXTRACT | ATMOSPHERE | FOG_MASK)
-                && (key & (CELESTIAL | EXTRACT | MASKS_DISABLED | ENTITY_MASK | FILTER_ONLY)) != EXTRACT) key &= ~DIFFUSE_SKY;
+                && (key & (CELESTIAL | EXTRACT | MASKS_DISABLED | ENTITY_MASK | FILTER_ONLY)) != EXTRACT
+                && (key & (combined | COMBINED_SKY | EXTRACT)) != (combined | COMBINED_SKY)) key &= ~DIFFUSE_SKY;
         if ((key & FUSION) != 0) return FUSION | TRIANGLE;
         if ((key & EMPTY_CELESTIAL) != 0) return key & (TRIANGLE | EMPTY_CELESTIAL);
+        int singleCelestial = CELESTIAL | ATMOSPHERE | FOG_MASK;
         if ((key & (PRUNED_RESOURCES | EXTRACT)) != (PRUNED_RESOURCES | EXTRACT)
-                || (key & (CELESTIAL | ENTITY_MASK | ATMOSPHERE)) != 0) key &= ~NO_MIST;
+                || (key & ENTITY_MASK) != 0
+                || ((key & (CELESTIAL | ATMOSPHERE)) != 0 && (key & singleCelestial) != singleCelestial)) {
+            int direct = combined | COMBINED_SKY | FIVE_TAP;
+            if ((key & (direct | EXTRACT | ENTITY_MASK | FILTER_ONLY)) != direct) key &= ~NO_MIST;
+        }
         if ((key & (BLOOM | CACHED)) != (BLOOM | CACHED)
                 || (key & (GRADE | EXTRACT | FILTER_ONLY | ENTITY_MASK)) != 0) key &= ~ADDITIVE;
         if ((key & GRADE) == 0 || (key & (EXTRACT | FILTER_ONLY | ENTITY_MASK)) != 0) key &= ~LINEAR_GRADE;
@@ -49,20 +66,27 @@ final class PostProcessShaderSource {
         if ((key & (OPTIMIZED_TRANSFERS | FAST_GAMMA)) != (OPTIMIZED_TRANSFERS | FAST_GAMMA)) key &= ~CUBIC_GAMMA;
         if ((key & FILTER_ONLY) != 0) return key & (TRIANGLE | FIVE_TAP | FILTER_ONLY | CELESTIAL | PRUNED_RESOURCES) | BLOOM | CACHED;
         if ((key & MASKS_DISABLED) != 0) {
-            key &= ~(ATMOSPHERE | FOG_MASK | CLOUD_STARS | ENTITY_0 | ENTITY_1 | COMPACT_DEPTH);
+            // Compact grading disables world extraction masks. Its independent sky
+            // receiver still needs the fog range and the cloud alpha test.
+            key &= ~(ATMOSPHERE | CLOUD_STARS | ENTITY_0 | ENTITY_1 | COMPACT_DEPTH);
+            if ((key & (combined | COMBINED_SKY | EXTRACT)) != (combined | COMBINED_SKY)) key &= ~FOG_MASK;
+            if ((key & CELESTIAL) != 0) key &= ~SINGLE_CELESTIAL_SAMPLE;
         }
         if ((key & ENTITY_MASK) != 0) return key & (ENTITY_MASK | TRIANGLE);
         if ((key & EXTRACT) == 0 && (key & BLOOM) == 0) return key & (GRADE | TRIANGLE | LINEAR_GRADE | PRUNED_RESOURCES | FAST_GAMMA);
         if ((key & EXTRACT) != 0) {
             key &= ~(GRADE | BLOOM | CACHED | FIVE_TAP);
         } else {
-            key &= ~PIXEL_CENTER;
+            if ((key & combined) != combined) key &= ~PIXEL_CENTER;
             if ((key & CACHED) != 0) {
                 key &= ~(CLOUD_STARS | ENTITY_0 | ENTITY_1 | COMPACT_DEPTH | MASKS_DISABLED);
             }
         }
         if ((key & CELESTIAL) != 0) key &= ~(ENTITY_0 | ENTITY_1 | COMPACT_DEPTH);
-        if ((key & ATMOSPHERE) == 0) key &= ~(FOG_MASK | CLOUD_STARS);
+        if ((key & ATMOSPHERE) == 0) {
+            key &= ~CLOUD_STARS;
+            if ((key & (COMPACT_GRADE | COMBINED_SKY)) != (COMPACT_GRADE | COMBINED_SKY)) key &= ~FOG_MASK;
+        }
         if ((key & (ENTITY_0 | ENTITY_1)) == 0) key &= ~COMPACT_DEPTH;
         int discardPass = CELESTIAL | BLOOM | CACHED | ADDITIVE | ATMOSPHERE;
         if ((key & discardPass) != discardPass || (key & (GRADE | EXTRACT | FILTER_ONLY)) != 0) {
@@ -128,10 +152,37 @@ final class PostProcessShaderSource {
         source = constant(source, "uCelestialFogMask", key, FOG_MASK);
         // Zero threshold still emits light. Specialize only the threshold arithmetic;
         // retain strength, coverage, filtering and the complete star/surface paths.
-        if ((key & ZERO_BLOOM_THRESHOLD) != 0) {
+        if ((key & (ZERO_BLOOM_THRESHOLD | EXTRACT)) == (ZERO_BLOOM_THRESHOLD | EXTRACT)) {
             String threshold = (key & CELESTIAL) != 0 ? "uCelestialBloomThreshold" : "uBloomThreshold";
             source = source.replace("uniform float " + threshold + ";",
                     "const float " + threshold + " = 0.0;");
+            if ((key & CELESTIAL) != 0) {
+                // At zero only stars contribute. Omit the broad mask entirely: its
+                // smoothstep would have reversed edges (1.05, 1.0) before multiplying by zero.
+                int blue = source.indexOf("        float blueLead =");
+                int warm = source.indexOf("        float warmOrWhite =", blue);
+                int mask = source.indexOf("        float starMask =", warm);
+                int test = source.indexOf("        if (celestialMask <=", mask);
+                source = source.substring(0, blue) + source.substring(warm, mask)
+                        + "        float celestialMask = smoothstep(0.006, 0.09, bright) * mix(warmOrWhite, 1.0, starVisibility) * starVisibility;\n"
+                        + source.substring(test);
+            } else {
+                // At zero threshold, surfaceExcess equals surfaceLight (non-negative scene color)
+                // and scalar-first multiplication avoids redundant vec3 multiplies per sample.
+                source = source.replace(
+                        "    float surfaceGate = smoothstep(uBloomThreshold, 1.0, surfaceBright);\n"
+                        + "    vec3 surfaceExcess = max(surfaceLight - vec3(uBloomThreshold), vec3(0.0)) / max(1.0 - uBloomThreshold, 0.001);\n"
+                        + "    vec3 normalBloom = surfaceExcess * surfaceExcess * surfaceGate * surfaceGate * depthBoost;",
+                        "    float surfaceGate = clamp(surfaceBright, 0.0, 1.0);\n"
+                        + "    surfaceGate = surfaceGate * surfaceGate * (3.0 - 2.0 * surfaceGate);\n"
+                        + "    vec3 normalBloom = surfaceLight * surfaceLight * (surfaceGate * surfaceGate * depthBoost);");
+            }
+        }
+        if ((key & (EXTRACT | MASKS_DISABLED)) == (EXTRACT | MASKS_DISABLED)) {
+            // Unmasked extraction reads only the owned CLAMP_TO_EDGE scene attachment.
+            source = source.replace("texture2D(uScene, clamp(uv, vec2(0.0), vec2(1.0)))", "texture2D(uScene, uv)")
+                    .replace("vec2 pixel = clamp(uv, vec2(0.0), vec2(1.0)) / uSceneTexelSize - vec2(0.5);",
+                            "vec2 pixel = uv / uSceneTexelSize - vec2(0.5);");
         }
         source = constant(source, "uCloudStarsVisible", key, CLOUD_STARS);
         source = constant(source, "uEntityDepthCompact", key, COMPACT_DEPTH);
@@ -159,6 +210,8 @@ final class PostProcessShaderSource {
             source = source.replace("bloom = pow(max(bloom, vec3(0.0)), vec3(1.0 / 2.2));", "");
             source = source.substring(0, source.indexOf("        vec3 color = graded(uv);"))
                     + "        gl_FragColor = vec4(bloom, 1.0); return;\n}\ngl_FragColor=vec4(0.0);\n}\n";
+            // Owned bloom-cache extraction textures use CLAMP_TO_EDGE; omit redundant vector clamps.
+            source = stripBloomTextureClamps(source);
         } else if ((key & PREFILTERED) != 0) {
             int start = source.indexOf("        float activeBloomRadius");
             int end = source.indexOf("        vec3 color = graded(uv);");
@@ -195,14 +248,7 @@ final class PostProcessShaderSource {
             source = source.replace("graded(uv)", "vec3(0.0)");
             // Both owned bloom-cache implementations use CLAMP_TO_EDGE. Let the sampler perform
             // the same clamping, including offset taps, instead of repeating vector min/max ALU.
-            for (String coordinate : new String[] { "uv", "uv + vec2(step1.x, 0.0)",
-                    "uv - vec2(step1.x, 0.0)", "uv + vec2(0.0, step1.y)", "uv - vec2(0.0, step1.y)",
-                    "uv + step1", "uv - step1", "uv + vec2(step1.x, -step1.y)",
-                    "uv + vec2(-step1.x, step1.y)", "uv + vec2(step2.x, 0.0)",
-                    "uv - vec2(step2.x, 0.0)", "uv + vec2(0.0, step2.y)", "uv - vec2(0.0, step2.y)" }) {
-                source = source.replace("texture2D(uBloomTexture, clamp(" + coordinate + ", vec2(0.0), vec2(1.0)))",
-                        "texture2D(uBloomTexture, " + coordinate + ")");
-            }
+            source = stripBloomTextureClamps(source);
         }
         if ((key & DISCARD_NEUTRAL) != 0) {
             // The caller proves that the preceding world draw established alpha for exactly
@@ -217,12 +263,162 @@ final class PostProcessShaderSource {
             if (!source.contains(output)) throw new IllegalStateException("Missing celestial bloom output");
             source = source.replace(output, "        if (all(equal(color, vec3(0.0)))) discard;\n" + output);
         }
+        if ((key & (COMBINED_SKY | COMPACT_GRADE)) == (COMBINED_SKY | COMPACT_GRADE)) {
+            // Reuse the scene centre for the fine core and reconstruct the wider
+            // contribution at the configured pixel radius before the shared grade.
+            int scene = source.indexOf("        vec3 color = texture2D(uScene,");
+            if (scene < 0) throw new IllegalStateException("Missing combined scene sample");
+            int insert = source.indexOf('\n', scene) + 1;
+            source = source.substring(0, insert)
+                    + "        float skyDepth = texture2D(uDepth, uv).r;\n"
+                    + ((key & FOG_MASK) != 0
+                        // Animated water also writes 204/255 on individual texels. Only let
+                        // the alpha shortcut bypass fog where depth places the surface in clouds.
+                        ? "        bool fullSky = skyDepth == 1.0;\n"
+                        + "        if (" + ((key & HAND_MASK) != 0 ? "worldMask > 0.0 && " : "")
+                        + "!fullSky && skyDepth > 0.998 && abs(rfScene.a - 0.8) < 0.002) {\n"
+                        + "            float layerY = dot(uCloudPlane.xyz, vec3(uv, 1.0)) * linearViewZ(skyDepth) + uCloudPlane.w;\n"
+                        + "            fullSky = layerY >= -2.0 && layerY <= 18.0;\n"
+                        + "        }\n"
+                        // Hand pixels cannot receive celestial light. Skip distance reconstruction
+                        // there, keeping bloom sampling and the shared grade outside the branch.
+                        + ((key & HAND_MASK) != 0
+                            ? "        float skyCoverage = 1.0;\n"
+                            + "        if (!fullSky && worldMask > 0.0) skyCoverage = fogAwareCelestialMask(skyDepth, uv);\n"
+                            : "        float skyCoverage = fullSky ? 1.0 : fogAwareCelestialMask(skyDepth, uv);\n")
+                        : "        float skyCoverage = step(1.0, skyDepth);\n")
+                    + "        if (skyCoverage > 0.0 && uSkyStarOnlyGate > 0.0) {\n"
+                    + "            float visibility = uSkyStarOnlyGate;\n"
+                    // Without a fog receiver only exact sky pixels enter this block.
+                    // Keep the background colour uniform out of that shader interface.
+                    + ((key & FOG_MASK) != 0
+                        ? "            vec3 sky = min(color, uCelestialBackground);\n            if (skyDepth == 1.0) {\n"
+                        : "            vec3 sky;\n")
+                    + ((key & DIRECT_STARS) != 0 ? "            sky = color;\n"
+                        : skyKernel((key & FIVE_TAP) != 0, (key & HAND_MASK) != 0))
+                    + ((key & FOG_MASK) != 0 ? "            }\n" : "")
+                    + ((key & COMBINED_SKY_MIST) != 0 ? "            sky = max(sky - uMistFog.rgb, vec3(0.0));\n" : "")
+                    + "            float light = max(sky.r, max(sky.g, sky.b));\n"
+                    // Below 0.006, smoothstep(0.006, 0.09, light) is identically zero; skip warm and emission work.
+                    + "            if (light > 0.006) {\n"
+                    // Visibility is uniform across the draw. At full night the mix selects
+                    // 1.0 for every pixel, so neither chroma ramp contributes.
+                    + "                float warm = 1.0;\n"
+                    + "                if (visibility < 1.0) warm = smoothstep(-0.12, 0.18, sky.r - sky.b) * smoothstep(-0.12, 0.18, sky.g - sky.b);\n"
+                    + "                float emission = smoothstep(0.006, 0.09, light) * mix(warm, 1.0, visibility) * visibility;\n"
+                    // Limit bright-core amplification before the grade clips away the blink waveform.
+                    + "                if (emission > 0.0) {\n"
+                    + "                    float gain = " + ((key & FIVE_TAP) != 0 ? "(1.15 + 0.48 * smoothstep(0.04, 0.16, color.g))" : "1.15")
+                    + " * inversesqrt(max(1.0, light * 11.0));\n"
+                    + "                    color += (gain * skyCoverage * skyCoverage) * pow(clamp(sky * (emission * uCelestialBloomStrength), 0.0, 1.0), vec3(1.0 / 2.2));\n"
+                    + "                }\n"
+                    + "            }\n"
+                    + "        }\n"
+                    + source.substring(insert);
+        }
+        if ((key & (COMPACT_GRADE | HAND_MASK)) == (COMPACT_GRADE | HAND_MASK)) {
+            source = source.replace("uniform sampler2D uDepth;", "uniform sampler2D uHandDepth;\nuniform sampler2D uDepth;");
+            int scene = source.indexOf("        vec3 color = texture2D(uScene,");
+            if (scene < 0) throw new IllegalStateException("Missing hand composition sample");
+            int insert = source.indexOf('\n', scene) + 1;
+            // Both hand and world use the same grade. Mask the additive light instead
+            // of duplicating the entire grade and exit path at the hand silhouette.
+            source = source.substring(0, insert)
+                    + "        float worldMask = step(1.0, texture2D(uHandDepth, uv).r);\n"
+                    + source.substring(insert);
+            source = source.replace("        color += bloom", "        color += worldMask * bloom")
+                    .replace("if (skyCoverage > 0.0 &&", "if (worldMask > 0.0 && skyCoverage > 0.0 &&");
+        }
+        boolean combinedSky = (key & (COMBINED_SKY | COMPACT_GRADE)) == (COMBINED_SKY | COMPACT_GRADE);
+        if (combinedSky && (key & FOG_MASK) != 0) {
+            int sample = source.indexOf("vec3 color = texture2D(uScene,");
+            int end = source.indexOf(".rgb;", sample);
+            if (sample < 0 || end < 0 || end > source.indexOf('\n', sample))
+                throw new IllegalStateException("Missing combined scene RGBA");
+            source = source.substring(0, sample) + "vec4 rfScene = "
+                    + source.substring(sample + "vec3 color = ".length(), end)
+                    + ";\n        vec3 color = rfScene.rgb;" + source.substring(end + 5);
+            source = source.replace("uniform vec3 uCelestialBackground;",
+                    "uniform vec3 uCelestialBackground;\nuniform vec4 uCloudPlane;");
+        }
         if ((key & PRUNED_RESOURCES) != 0) source = PostProcessShaderPruner.prune(source, key);
+        if (combinedSky && (key & (TRIANGLE | HAND_MASK)) == (TRIANGLE | HAND_MASK)) {
+            // Gather reads the four depths under one bilinear color footprint.
+            source = source.replace("#version 120", "#version 120\n#ifdef GL_ARB_texture_gather\n"
+                    + "#extension GL_ARB_texture_gather : enable\n#define RF_HAND_GATHER\n#endif");
+        }
         if ((key & TRIANGLE) != 0) {
             // Shader conversion below also applies to the compact composition variant.
             source = source.replace("#version 120", "#version 330 core")
                     .replace("varying vec2 vTexCoord;", "in vec2 vTexCoord;\nout vec4 rf_FragColor;")
                     .replace("texture2D(", "texture(").replace("gl_FragColor", "rf_FragColor");
+        }
+        return source;
+    }
+
+    // The short kernel uses bilinear sampling to avoid offset copies of the
+    // star. Suppress low-contrast spill from partially covered cloud edges.
+    private static String skyKernel(boolean five, boolean hand) {
+        StringBuilder code = new StringBuilder(1800);
+        code.append("            vec2 d = uTexelSize * (uCelestialBloomRadius * " + (five ? "1.0" : "0.60") + ");\n");
+        if (!five) code.append("            vec2 w = uTexelSize * (uCelestialBloomRadius * 1.40);\n");
+        code.append("            vec2 p;\n            sky = color;\n");
+        // Bilinear scene taps can straddle a hand edge even when the nearest depth is sky.
+        if (hand) code.append("            vec2 h = 0.5 * uTexelSize;\n");
+        // Stagger the four bilinear footprints across two axis distances. Reuse the
+        // same offsets for scene, hand and depth to keep silhouettes aligned.
+        String[] diagonal = five ? new String[] {
+                "vec2(d.x*0.6,d.y*1.4)", "vec2(-d.x*0.6,-d.y*1.4)",
+                "vec2(d.x*1.4,-d.y*0.6)", "vec2(-d.x*1.4,d.y*0.6)"
+        } : new String[] {"d", "-d", "vec2(d.x,-d.y)", "vec2(-d.x,d.y)"};
+        if (five) {
+            // The weighted result is a convex combination of the centre and surviving taps.
+            // Below the smoothstep edge, no choice of depths can affect the result.
+            for (int i = 0; i < diagonal.length; i++) {
+                code.append("            vec3 tap").append(i).append(" = texture2D(uScene, uv + ")
+                        .append(diagonal[i]).append(").rgb;\n");
+            }
+            code.append("            vec2 bound = max(color.rg, max(max(tap0.rg, tap1.rg), max(tap2.rg, tap3.rg)));\n")
+                    .append("            if (max(bound.x, bound.y) > 0.010) {\n");
+            for (int i = 0; i < diagonal.length; i++) skyTap(code, diagonal[i], "0.105", hand, "tap" + i);
+            code.append("            }\n");
+        } else {
+            for (String offset : diagonal) skyTap(code, offset, "0.13", hand, "texture2D(uScene, p).rgb");
+            for (String offset : new String[]{"vec2(w.x,0.0)", "vec2(-w.x,0.0)", "vec2(0.0,w.y)", "vec2(0.0,-w.y)"}) {
+                skyTap(code, offset, "0.08", hand, "texture2D(uScene, p).rgb");
+            }
+        }
+        code.append("            float signal = max(max(color.r, color.g), max(sky.r, sky.g));\n")
+                .append("            sky = mix(color, sky, smoothstep(" + (five ? "0.010, 0.085" : "0.014, 0.042") + ", signal));\n");
+        return code.toString();
+    }
+
+    private static void skyTap(StringBuilder code, String offset, String weight, boolean hand, String sample) {
+        code.append("            p = uv + ").append(offset).append(";\n")
+                .append("            sky += (").append(sample).append(" - color) * (").append(weight)
+                .append(" * step(1.0, ");
+        if (hand) code.append("min(texture2D(uDepth, p).r,\n")
+                .append("#ifdef RF_HAND_GATHER\nfloat(all(equal(textureGather(uHandDepth,p),vec4(1.0))))\n#else\n")
+                .append("min(min(texture2D(uHandDepth,p+h).r,texture2D(uHandDepth,p-h).r),")
+                .append("min(texture2D(uHandDepth,p+vec2(h.x,-h.y)).r,texture2D(uHandDepth,p+vec2(-h.x,h.y)).r))\n#endif\n)");
+        else code.append("texture2D(uDepth, p).r");
+        code.append("));\n");
+    }
+
+    private static final String[] BLOOM_CLAMP_COORDS = {
+            "uv", "uv + vec2(step1.x, 0.0)", "uv - vec2(step1.x, 0.0)",
+            "uv + vec2(0.0, step1.y)", "uv - vec2(0.0, step1.y)",
+            "uv + step1", "uv - step1",
+            "uv + vec2(step1.x, -step1.y)", "uv + vec2(-step1.x, step1.y)",
+            "uv + vec2(step2.x, 0.0)", "uv - vec2(step2.x, 0.0)",
+            "uv + vec2(0.0, step2.y)", "uv - vec2(0.0, step2.y)"
+    };
+
+    private static String stripBloomTextureClamps(String source) {
+        for (int i = 0; i < BLOOM_CLAMP_COORDS.length; i++) {
+            String coordinate = BLOOM_CLAMP_COORDS[i];
+            source = source.replace("texture2D(uBloomTexture, clamp(" + coordinate + ", vec2(0.0), vec2(1.0)))",
+                    "texture2D(uBloomTexture, " + coordinate + ")");
         }
         return source;
     }
@@ -253,6 +449,8 @@ final class PostProcessShaderSource {
                         "uniform float uFogStart;\n" +
                         "uniform float uFogEnd;\n" +
                         "uniform float uFogValid;\n" +
+                        "uniform vec4 uFogDepthBounds;\n" +
+                        "uniform vec4 uProjInv;\n" +
                         "uniform vec4 uMistFog;\n" +
                         "uniform float uMistFogSquared;\n" +
                         "uniform float uMistBloomHaloFix;\n" +
@@ -303,34 +501,26 @@ final class PostProcessShaderSource {
                         "}\n" +
                         "float linearViewZ(float depth) {\n" +
                         "    float z = depth * 2.0 - 1.0;\n" +
-                        "    return (2.0 * uNearPlane * uFarPlane) / max(uFarPlane + uNearPlane - z * (uFarPlane - uNearPlane), 0.000001);\n" +
+                        "    return uProjInv.z / max(uFarPlane + uNearPlane - z * uProjInv.w, 0.000001);\n" +
                         "}\n" +
                         "float radialDistance(float depth, vec2 uv) {\n" +
                         "    vec2 ndc = uv * 2.0 - 1.0;\n" +
-                        "    float x = (ndc.x + uProjectionOffsetX) / max(uProjectionScaleX, 0.001);\n" +
-                        "    float y = (ndc.y + uProjectionOffsetY) / max(uProjectionScaleY, 0.001);\n" +
+                        "    float x = (ndc.x + uProjectionOffsetX) * uProjInv.x;\n" +
+                        "    float y = (ndc.y + uProjectionOffsetY) * uProjInv.y;\n" +
                         "    float rayScale = sqrt(1.0 + x * x + y * y);\n" +
                         "    return linearViewZ(depth) * rayScale;\n" +
                         "}\n" +
-                        "float celestialDepthMask(float depth, vec2 uv) {\n" +
-                        "    if (uProjectionValid < 0.5) return step(0.999999, depth);\n" +
-                        "    return smoothstep(linearViewZ(0.9994), linearViewZ(0.99995), radialDistance(depth, uv));\n" +
-                        "}\n" +
-                        "float fogAmount(float depth, vec2 uv) {\n" +
-                        "    if (uFogValid < 0.5 || uProjectionValid < 0.5) return 0.0;\n" +
-                        "    float distance = radialDistance(depth, uv);\n" +
-                        "    float amount = clamp((distance - uFogStart) / max(uFogEnd - uFogStart, 0.001), 0.0, 1.0);\n" +
-                        "    return amount * amount * (3.0 - 2.0 * amount);\n" +
-                        "}\n" +
-                        // Valid perspective depth is monotonic and radial distance is at least
-                        // view Z. At the upper depth edge both scene and sky masks are already
-                        // one, so their fog blend needs no reconstruction. Keep the original
-                        // arithmetic below the edge and for unsupported projections.
+                        // Reconstruct distance once for both masks. Near depths below the conservative
+                        // corner bound cannot reach either mask edge; far depths are already saturated.
                         "float fogAwareCelestialMask(float depth, vec2 uv) {\n" +
-                        "    if (depth >= 0.99995 && uProjectionValid >= 0.5) return 1.0;\n" +
-                        "    float sceneMask = celestialDepthMask(depth, uv);\n" +
-                        "    float skyMask = celestialDepthMask(1.0, uv);\n" +
-                        "    return mix(sceneMask, skyMask, fogAmount(depth, uv));\n" +
+                        "    if (uProjectionValid < 0.5) return step(0.999999, depth);\n" +
+                        "    if (depth <= uFogDepthBounds.w) return 0.0;\n" +
+                        "    if (depth >= 0.99995) return 1.0;\n" +
+                        "    float distance = radialDistance(depth, uv);\n" +
+                        "    float sceneMask = smoothstep(uFogDepthBounds.x, uFogDepthBounds.y, distance);\n" +
+                        "    if (uFogValid < 0.5) return sceneMask;\n" +
+                        "    float amount = clamp((distance - uFogStart) * uFogDepthBounds.z, 0.0, 1.0);\n" +
+                        "    return mix(sceneMask, 1.0, amount * amount * (3.0 - 2.0 * amount));\n" +
                         "}\n" +
                         "vec3 gammaTransform(vec3 original) {\n" +
                         "    vec3 x = max(original, vec3(0.0));\n" +
@@ -429,14 +619,18 @@ final class PostProcessShaderSource {
                         "    closeAmount = closeAmount * closeAmount * (3.0 - 2.0 * closeAmount);\n" +
                         "    float depthBoost = mix(1.0, 7.0, closeAmount);\n" +
                         "    vec3 surfaceLight = raw;\n" +
-                        "    if (uMasksDisabled < 0.5 && uMistFog.a > 0.0 && uProjectionValid > 0.5) {\n" +
+                        "    if (uMasksDisabled < 0.5 && uMistFog.a != 0.0 && uProjectionValid > 0.5) {\n" +
+                        // Negative uMistFog.a encodes the upper-entry screen cover alpha so sky bloom
+                        // fades in proportion to the cover without dipping dark blue on entry/exit.
+                        "        if (uMistFog.a < 0.0) {\n" +
+                        "            surfaceLight = max(raw - uMistFog.rgb * (-uMistFog.a), vec3(0.0));\n" +
                         // Bloom through mist is excess radiance over the atmosphere.
                         // Subtracting only scattered fog leaves ordinary lit surfaces
                         // as bright-pass sources, even when they are darker than the
                         // surrounding daytime mist. The proximity boost then gives
                         // those silhouettes a white halo. Positive contrast retains
                         // lights brighter than the mist without blooming its albedo.
-                        "        if (uMistBloomHaloFix > 0.5) {\n" +
+                        "        } else if (uMistBloomHaloFix > 0.5) {\n" +
                         "            surfaceLight = max(raw - uMistFog.rgb, vec3(0.0));\n" +
                         "        } else {\n" +
                         "            float opticalDepth = radialDistance(depth, uv) * uMistFog.a;\n" +
@@ -451,10 +645,10 @@ final class PostProcessShaderSource {
                         "    vec3 surfaceExcess = max(surfaceLight - vec3(uBloomThreshold), vec3(0.0)) / max(1.0 - uBloomThreshold, 0.001);\n" +
                         "    vec3 normalBloom = surfaceExcess * surfaceExcess * surfaceGate * surfaceGate * depthBoost;\n" +
                         "    vec3 normalLinear = pow(clamp(normalBloom, vec3(0.0), vec3(1.0)), vec3(2.2));\n" +
-                        "    float highlightMarker = step(0.015, sceneSample.a) * (1.0 - step(0.125, sceneSample.a));\n" +
-                        "    float highlightBloomScale = clamp((sceneSample.a - 0.02) / 0.10, 0.0, 1.0);\n" +
-                        "    float sourceBloomScale = mix(1.0, highlightBloomScale, highlightMarker);\n" +
-                        "    return clamp(normalLinear * sourceBloomScale, vec3(0.0), vec3(1.0));\n" +
+                        "    if (sceneSample.a >= 0.015 && sceneSample.a < 0.125) {\n" +
+                        "        normalLinear *= clamp((sceneSample.a - 0.02) / 0.10, 0.0, 1.0);\n" +
+                        "    }\n" +
+                        "    return clamp(normalLinear, vec3(0.0), vec3(1.0));\n" +
                         "}\n" +
                         // Interpolate bloom after extracting it at matching color/depth pixel centers.
                         // Sampling filtered color against nearest depth mixes fog/sky colour

@@ -1,7 +1,8 @@
 package net.mcft.copy.betterstorage.tile.crate;
 
+import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
+
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
@@ -20,7 +21,7 @@ import net.minecraft.item.ItemStack;
 
 public class CrateItems {
 	
-	private final Map<ItemIdentifier, ItemStack> itemsMap = new HashMap<ItemIdentifier, ItemStack>();
+	private final Map<ItemIdentifier, ItemStack> itemsMap = new Object2ObjectOpenHashMap<ItemIdentifier, ItemStack>();
 	
 	private int totalStacks = 0;
 	private final Int2ObjectSortedMap<ItemStack> weightedMap = new Int2ObjectRBTreeMap<ItemStack>();

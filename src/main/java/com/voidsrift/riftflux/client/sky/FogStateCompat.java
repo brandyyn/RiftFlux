@@ -96,12 +96,23 @@ public final class FogStateCompat {
 
         private static boolean unchangedInt(int pname, int value) {
             if (mustIssueCommand()) return false;
+            if (pname == GL_FOG_DISTANCE_MODE_NV) {
+                // Angelica's GLSMFog.glFogi ignores GL_FOG_DISTANCE_MODE_NV after calling
+                // rejectExitCapture(), and MixinAngelicaFogState_RadialDistance supplies
+                // radial fog mode directly. Skip the redundant call on hot entity/TESR draws.
+                return true;
+            }
             com.gtnewhorizons.angelica.glsm.states.FogState state =
                     com.gtnewhorizons.angelica.glsm.GLStateManager.getFogState();
             switch (pname) {
                 case GL11.GL_FOG_MODE: return state.getFogMode() == value;
                 default: return false;
             }
+        }
+
+        private static boolean unchangedEnabled(boolean enabled) {
+            if (mustIssueCommand()) return false;
+            return com.gtnewhorizons.angelica.glsm.GLStateManager.getFogMode().isEnabled() == enabled;
         }
     }
 
@@ -136,6 +147,7 @@ public final class FogStateCompat {
     }
 
     public static void enableFog() {
+        if (ANGELICA_LOADED && AngelicaFog.unchangedEnabled(true)) return;
         if (BEDDIUM_GL_ENABLE != null) {
             invokeBeddiumEnable(GL11.GL_FOG);
             invokeBeddiumEnabledSetter(true);
@@ -144,6 +156,7 @@ public final class FogStateCompat {
     }
 
     public static void disableFog() {
+        if (ANGELICA_LOADED && AngelicaFog.unchangedEnabled(false)) return;
         if (BEDDIUM_GL_DISABLE != null) {
             invokeBeddiumDisable(GL11.GL_FOG);
             invokeBeddiumEnabledSetter(false);

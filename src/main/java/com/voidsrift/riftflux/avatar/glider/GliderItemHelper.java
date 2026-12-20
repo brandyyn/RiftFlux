@@ -39,7 +39,7 @@ public final class GliderItemHelper {
         if (player == null || !isHoldingGlider(player)) {
             return false;
         }
-        String playerName = player.getDisplayName();
+        String playerName = player.getCommandSenderName();
         return playerName != null && GliderState.isPlayerGliding(playerName);
     }
 

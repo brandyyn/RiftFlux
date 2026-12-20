@@ -11,7 +11,6 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.util.EnumChatFormatting;
 
 import java.util.Arrays;
-import java.util.HashSet;
 import java.util.Set;
 
 public class ItemEnderflameShax extends ItemAxe {

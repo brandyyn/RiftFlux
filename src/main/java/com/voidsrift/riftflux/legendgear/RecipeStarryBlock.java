@@ -10,6 +10,12 @@ import net.minecraft.world.World;
 import net.nmccoy.legendgear.LegendGear2;
 
 public final class RecipeStarryBlock implements IRecipe {
+    // Register with Forge's recipe sorter so the class gets a sort position (no "Unknown recipe class" log).
+    static {
+        net.minecraftforge.oredict.RecipeSorter.register("riftflux:recipe_starry_block", RecipeStarryBlock.class,
+                net.minecraftforge.oredict.RecipeSorter.Category.SHAPELESS, "after:minecraft:shapeless");
+    }
+
     @Override
     public boolean matches(InventoryCrafting inventory, World world) {
         return this.getCraftingResult(inventory) != null;

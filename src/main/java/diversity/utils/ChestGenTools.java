@@ -8,10 +8,11 @@
  */
 package diversity.utils;
 
+import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
+
 import diversity.structure.Catacomb;
 import diversity.structure.Inn;
 import diversity.structure.WitchHutt;
-import java.util.HashMap;
 import java.util.Random;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.WeightedRandomChestContent;
@@ -22,7 +23,7 @@ extends ChestGenHooks {
     public static final String SWAMPHUT_CHEST = "swampHutChest";
     public static final String CATACOMB_CHEST = "catacombChest";
     public static final String INN_CHEST = "underInnChest";
-    private static final HashMap<String, ChestGenHooks> chestInfo = new HashMap();
+    private static final Object2ObjectOpenHashMap<String, ChestGenHooks> chestInfo = new Object2ObjectOpenHashMap();
     private static boolean hasInit = false;
 
     private static void init() {

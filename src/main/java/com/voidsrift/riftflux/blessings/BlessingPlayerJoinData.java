@@ -1,5 +1,7 @@
 package com.voidsrift.riftflux.blessings;
 
+import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet;
+
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
 import net.minecraft.nbt.NBTTagString;
@@ -7,14 +9,13 @@ import net.minecraft.world.World;
 import net.minecraft.world.WorldSavedData;
 import net.minecraft.world.storage.MapStorage;
 
-import java.util.HashSet;
 import java.util.Set;
 
 public class BlessingPlayerJoinData extends WorldSavedData {
     private static final String NAME = "riftflux_blessing_player_joins";
     private static final String TAG_SEEN = "SeenPlayers";
 
-    private final Set<String> seenPlayers = new HashSet<String>();
+    private final Set<String> seenPlayers = new ObjectOpenHashSet<String>();
 
     public BlessingPlayerJoinData(String name) {
         super(name);

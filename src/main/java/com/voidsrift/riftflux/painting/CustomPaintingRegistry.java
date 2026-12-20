@@ -1,21 +1,22 @@
 package com.voidsrift.riftflux.painting;
 
+import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
+import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet;
+
 import com.voidsrift.riftflux.ModConfig;
 import cpw.mods.fml.common.FMLLog;
 import net.minecraft.entity.item.EntityPainting;
 import net.minecraft.util.ResourceLocation;
 import net.minecraftforge.common.util.EnumHelper;
 
-import java.util.HashMap;
-import java.util.HashSet;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
 public final class CustomPaintingRegistry {
 
-    private static final Map<String, ResourceLocation> CUSTOM_TEXTURES_BY_TITLE = new HashMap<String, ResourceLocation>();
-    private static final Set<String> CUSTOM_FULL_TEXTURES = new HashSet<String>();
+    private static final Map<String, ResourceLocation> CUSTOM_TEXTURES_BY_TITLE = new Object2ObjectOpenHashMap<String, ResourceLocation>();
+    private static final Set<String> CUSTOM_FULL_TEXTURES = new ObjectOpenHashSet<String>();
     private static final String FALLBACK_TEXTURE = "riftflux:textures/painting/custom_paintings.png";
 
     private static boolean registered;
@@ -90,8 +91,8 @@ public final class CustomPaintingRegistry {
             return;
         }
 
-        Set<String> knownTitles = new HashSet<String>();
-        Set<String> knownEnumNames = new HashSet<String>();
+        Set<String> knownTitles = new ObjectOpenHashSet<String>();
+        Set<String> knownEnumNames = new ObjectOpenHashSet<String>();
         for (EntityPainting.EnumArt art : EntityPainting.EnumArt.values()) {
             knownTitles.add(art.title);
             knownEnumNames.add(art.name());

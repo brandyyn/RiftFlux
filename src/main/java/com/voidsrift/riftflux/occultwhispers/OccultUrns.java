@@ -139,6 +139,12 @@ final class OccultUrns {
     }
 
     private static final class UpgradeRecipe implements IRecipe {
+        // Register with Forge's recipe sorter so the class gets a sort position (no "Unknown recipe class" log).
+        static {
+            net.minecraftforge.oredict.RecipeSorter.register("riftflux:occult_urn_upgrade", UpgradeRecipe.class,
+                    net.minecraftforge.oredict.RecipeSorter.Category.SHAPED, "after:minecraft:shaped before:minecraft:shapeless");
+        }
+
         private final Item[] reagents;
         private final Item[] power = {Item.getItemFromBlock(Blocks.tallgrass), Items.gold_nugget, Items.emerald};
         private final Item[] duration = {Item.getItemFromBlock(Blocks.brown_mushroom),

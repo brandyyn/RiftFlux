@@ -1,8 +1,9 @@
 package net.mcft.copy.betterstorage.proxy;
 
+import it.unimi.dsi.fastutil.objects.Reference2ObjectOpenHashMap;
+
 import com.voidsrift.riftflux.client.GlTextureStateCompat;
 import com.voidsrift.riftflux.ModConfig;
-import java.util.HashMap;
 import java.util.Map;
 
 import net.mcft.copy.betterstorage.addon.Addon;
@@ -88,7 +89,7 @@ public class ClientProxy extends CommonProxy {
 	public static int presentRenderId;
 	
 	public static final Map<Class<? extends TileEntity>, BetterStorageRenderingHandler> renderingHandlers =
-			new HashMap<Class<? extends TileEntity>, BetterStorageRenderingHandler>();
+			new Reference2ObjectOpenHashMap<Class<? extends TileEntity>, BetterStorageRenderingHandler>();
 	
 	@Override
 	public void initialize() {
@@ -159,8 +160,20 @@ public class ClientProxy extends CommonProxy {
 	@SubscribeEvent
 	public void drawBlockHighlight(DrawBlockHighlightEvent event) {
 		
+		MovingObjectPosition eventTarget = event.target;
+		if ((eventTarget == null) || (eventTarget.typeOfHit != MovingObjectType.BLOCK)) return;
 		EntityPlayer player = event.player;
 		World world = player.worldObj;
+		int ex = eventTarget.blockX;
+		int ey = eventTarget.blockY;
+		int ez = eventTarget.blockZ;
+		Block eventBlock = world.getBlock(ex, ey, ez);
+		boolean mayMatch = (eventBlock instanceof TileArmorStand) || (eventBlock == Blocks.iron_door);
+		if (!mayMatch) {
+			if (!eventBlock.hasTileEntity(world.getBlockMetadata(ex, ey, ez))) return;
+			if (!(world.getTileEntity(ex, ey, ez) instanceof IHasAttachments)) return;
+		}
+		
 		MovingObjectPosition target = WorldUtils.rayTrace(player, event.partialTicks);
 		
 		if ((target == null) || (target.typeOfHit != MovingObjectType.BLOCK)) return;
@@ -169,15 +182,18 @@ public class ClientProxy extends CommonProxy {
 		int z = target.blockZ;
 		
 		AxisAlignedBB box = null;
-		Block block = world.getBlock(x, y, z);
-		TileEntity tileEntity = world.getTileEntity(x, y, z);
+		Block block = (x == ex && y == ey && z == ez) ? eventBlock : world.getBlock(x, y, z);
+		TileEntity tileEntity = null;
 		
 		if (block instanceof TileArmorStand)
 			box = getArmorStandHighlightBox(player, world, x, y, z, target.hitVec);
 		else if (block == Blocks.iron_door)
 			box = getIronDoorHightlightBox(player, world, x, y, z, target.hitVec, block);
-		else if (tileEntity instanceof IHasAttachments)
-			box = getAttachmentPointsHighlightBox(player, tileEntity, target);
+		else {
+			tileEntity = world.getTileEntity(x, y, z);
+			if (tileEntity instanceof IHasAttachments)
+				box = getAttachmentPointsHighlightBox(player, tileEntity, target);
+		}
 		
 		if (box == null) return;
 		

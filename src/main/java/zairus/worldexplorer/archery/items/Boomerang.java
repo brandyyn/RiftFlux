@@ -1,12 +1,13 @@
 package zairus.worldexplorer.archery.items;
 
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
+
 import com.voidsrift.riftflux.ModConfig;
 import cpw.mods.fml.common.registry.GameRegistry;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import net.minecraft.client.renderer.texture.IIconRegister;
@@ -86,7 +87,7 @@ public class Boomerang extends WEItem {
         if (entries == null || type == null) {
             return;
         }
-        Set<Item> seen = new HashSet<Item>();
+        Set<Item> seen = new ReferenceOpenHashSet<Item>();
         for (int i = 0; i < entries.length; i++) {
             ConfiguredImprovementEntry entry = this.parseConfiguredImprovementEntry(entries[i], type);
             if (entry == null || entry.item == null || entry.value <= 0.0f || !seen.add(entry.item)) {

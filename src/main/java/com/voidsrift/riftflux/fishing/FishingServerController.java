@@ -1660,17 +1660,29 @@ public final class FishingServerController {
             return;
         }
 
-        EntityItem item = new EntityItem(player.worldObj, catchX, catchY, catchZ, reward);
         double distanceX = player.posX - catchX;
         double distanceY = player.posY - catchY;
         double distanceZ = player.posZ - catchZ;
         double distance = MathHelper.sqrt_double(
                 distanceX * distanceX + distanceY * distanceY + distanceZ * distanceZ
         );
-        item.motionX = distanceX * 0.1D;
-        item.motionY = distanceY * 0.1D + MathHelper.sqrt_double(distance) * 0.08D;
-        item.motionZ = distanceZ * 0.1D;
-        player.worldObj.spawnEntityInWorld(item);
+        double motionX = distanceX * 0.1D;
+        double motionY = distanceY * 0.1D + MathHelper.sqrt_double(distance) * 0.08D;
+        double motionZ = distanceZ * 0.1D;
+        // A configured count can exceed the item's stack limit (5 hearts that
+        // stack to 1); spawn it as several valid stacks on the same arc.
+        int maxStack = Math.max(1, reward.getMaxStackSize());
+        while (reward.stackSize > 0) {
+            ItemStack piece = reward.stackSize > maxStack ? reward.splitStack(maxStack) : reward;
+            EntityItem item = new EntityItem(player.worldObj, catchX, catchY, catchZ, piece);
+            item.motionX = motionX;
+            item.motionY = motionY;
+            item.motionZ = motionZ;
+            player.worldObj.spawnEntityInWorld(item);
+            if (piece == reward) {
+                break;
+            }
+        }
     }
 
     private static FishingLootPools.RollResult rollReward(
@@ -1685,7 +1697,8 @@ public final class FishingServerController {
                 caughtSpot,
                 random,
                 session.lastFishIndex,
-                session.profile.getLootPoolId()
+                session.profile.getLootPoolId(),
+                session.profile.getLootMode()
         );
         if (poolResult.isHandled()) {
             updateLastFishIndex(session, poolResult.getReward());

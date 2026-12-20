@@ -9,6 +9,12 @@ import net.minecraft.world.World;
 import tk.nukeduck.hearts.HeartColorData;
 
 public final class RecipeHeartLantern extends ShapedRecipes {
+    // Register with Forge's recipe sorter so the class gets a sort position (no "Unknown recipe class" log).
+    static {
+        net.minecraftforge.oredict.RecipeSorter.register("riftflux:recipe_heart_lantern", RecipeHeartLantern.class,
+                net.minecraftforge.oredict.RecipeSorter.Category.SHAPED, "after:minecraft:shaped before:minecraft:shapeless");
+    }
+
     private final int expectedColor;
     private final ItemStack recipeOutput;
 

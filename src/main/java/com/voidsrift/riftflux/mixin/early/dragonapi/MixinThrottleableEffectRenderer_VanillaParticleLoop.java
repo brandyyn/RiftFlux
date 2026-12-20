@@ -1,14 +1,18 @@
 package com.voidsrift.riftflux.mixin.early.dragonapi;
 
 import com.voidsrift.riftflux.ModConfig;
+import com.voidsrift.riftflux.optimization.ParticleLayer;
 import com.voidsrift.riftflux.mixin.accessor.MinecraftAccessor;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.RandomAccess;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.particle.EffectRenderer;
 import net.minecraft.client.particle.EntityFX;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.Mixin;
@@ -19,7 +23,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Keeps DragonAPI's custom renderer inside Minecraft's render distance without the duplicate frustum test. */
+/** Reject distant particles before the optional DragonAPI frustum test and lighting lookup. */
 @Pseudo
 @Mixin(targets = "Reika.DragonAPI.Extras.ThrottleableEffectRenderer", remap = false)
 public abstract class MixinThrottleableEffectRenderer_VanillaParticleLoop {
@@ -40,6 +44,75 @@ public abstract class MixinThrottleableEffectRenderer_VanillaParticleLoop {
 
     @Unique
     private static boolean riftflux$particleRenderContextCached;
+
+    @Unique
+    private EffectRenderer[] riftflux$cachedDelegates;
+
+    @Unique
+    private int riftflux$cachedDelegateCount = -1;
+
+    @Unique
+    private final RiftFluxDelegateIterator riftflux$delegateIterator = new RiftFluxDelegateIterator();
+
+    @Redirect(
+            method = {"func_78874_a", "func_78872_b", "renderParticles", "renderLitParticles"},
+            at = @At(
+                    value = "INVOKE",
+                    target = "Ljava/util/HashSet;iterator()Ljava/util/Iterator;",
+                    remap = false
+            ),
+            require = 0
+    )
+    private Iterator<EffectRenderer> riftflux$iterateDelegatesAllocationFree(HashSet<EffectRenderer> delegates) {
+        int size = delegates == null ? 0 : delegates.size();
+        if (size == 0) {
+            return Collections.emptyIterator();
+        }
+        if (this.riftflux$delegateIterator.active) {
+            return delegates.iterator();
+        }
+        EffectRenderer[] snap = this.riftflux$cachedDelegates;
+        if (snap == null || this.riftflux$cachedDelegateCount != size) {
+            snap = delegates.toArray(new EffectRenderer[size]);
+            this.riftflux$cachedDelegates = snap;
+            this.riftflux$cachedDelegateCount = size;
+        }
+        this.riftflux$delegateIterator.reset(snap, size);
+        return this.riftflux$delegateIterator;
+    }
+
+    @Unique
+    private static final class RiftFluxDelegateIterator implements Iterator<EffectRenderer> {
+        private EffectRenderer[] items;
+        private int length;
+        private int index;
+        boolean active;
+
+        void reset(EffectRenderer[] items, int length) {
+            this.items = items;
+            this.length = length;
+            this.index = 0;
+            this.active = true;
+        }
+
+        @Override
+        public boolean hasNext() {
+            if (this.index < this.length) {
+                return true;
+            }
+            this.active = false;
+            return false;
+        }
+
+        @Override
+        public EffectRenderer next() {
+            if (this.index >= this.length) {
+                this.active = false;
+                throw new NoSuchElementException();
+            }
+            return this.items[this.index++];
+        }
+    }
 
     @Inject(method = "doRenderParticles", at = @At("HEAD"), require = 0)
     private void riftflux$cacheParticleRenderContext(
@@ -76,6 +149,9 @@ public abstract class MixinThrottleableEffectRenderer_VanillaParticleLoop {
             require = 0
     )
     private Iterator<EntityFX> riftflux$iterateParticleList(Collection<EntityFX> particles) {
+        if (ModConfig.optimizeDragonAPIParticleRenderLoop && particles instanceof ParticleLayer) {
+            return ((ParticleLayer<EntityFX>) particles).renderIterator();
+        }
         if (ModConfig.optimizeDragonAPIParticleRenderLoop
                 && particles instanceof List
                 && particles instanceof RandomAccess) {
@@ -137,7 +213,7 @@ public abstract class MixinThrottleableEffectRenderer_VanillaParticleLoop {
             }
         }
 
-        if (ModConfig.optimizeDragonAPIParticleRenderFastPaths) {
+        if (ModConfig.optimizeDragonAPIParticleRenderFastPaths && !ModConfig.cullDragonParticles) {
             return true;
         }
         return isParticleVisible(particle);

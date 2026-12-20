@@ -50,6 +50,12 @@ public abstract class MixinEntityRenderer_CloudRendering {
     @Shadow public abstract void disableLightmap(double partialTicks);
 
     @Unique
+    private static final int RIFTFLUX_MIST_ATMOSPHERE_ATTRIB_BITS =
+            GL11.GL_ENABLE_BIT | GL11.GL_COLOR_BUFFER_BIT | GL11.GL_DEPTH_BUFFER_BIT
+                    | GL11.GL_POLYGON_BIT | GL11.GL_LIGHTING_BIT | GL11.GL_TEXTURE_BIT
+                    | GL11.GL_CURRENT_BIT | GL11.GL_FOG_BIT;
+
+    @Unique
     private boolean riftflux$mistAtmosphereRendered;
 
     @Unique
@@ -257,30 +263,44 @@ public abstract class MixinEntityRenderer_CloudRendering {
         // Finish the atmosphere first, retaining the existing volume/cloud order.
         this.riftflux$mistAtmosphereRendered = true;
         this.riftflux$deferredCloudRender = false;
-        int previousActiveTexture = GL11.glGetInteger(34016);
+        int previousActiveTexture = com.voidsrift.riftflux.client.GlTextureStateCompat.activeTexture();
         int previousClientActiveTexture = com.voidsrift.riftflux.client.GlTextureStateCompat.clientActiveTexture();
         float previousBrightnessX = OpenGlHelper.lastBrightnessX;
         float previousBrightnessY = OpenGlHelper.lastBrightnessY;
-        GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
-        GL11.glPushClientAttrib(-1);
+        boolean previousFog = GL11.glIsEnabled(GL11.GL_FOG);
+        // MistRenderer.renderVolume manages and restores its own narrow GL state directly;
+        // running it outside the outer glPushAttrib avoids nested CowStateStack cloning.
+        MistRenderer.renderVolume(partialTicks);
+        GL11.glPushAttrib(RIFTFLUX_MIST_ATMOSPHERE_ATTRIB_BITS);
         try {
-            MistRenderer.renderVolume(partialTicks);
             // This boundary inherits water's depthMask(false). Fancy clouds use
             // a depth-only prepass to reject their hidden and overlapping faces.
             // Restore their normal depth writes; the outer state restore returns
             // to depthMask(false) before translucent terrain is drawn.
             GL11.glDepthMask(true);
-            this.renderCloudsCheck(this.mc.renderGlobal, partialTicks);
+            if (!MistRenderer.shouldSuppressCloudsBelowRoof(partialTicks)) {
+                this.renderCloudsCheck(this.mc.renderGlobal, partialTicks);
+            }
             MistRenderer.renderSkyFogWall(partialTicks);
         } finally {
-            GL11.glPopClientAttrib();
             GL11.glPopAttrib();
             OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit,
                     previousBrightnessX, previousBrightnessY);
             com.voidsrift.riftflux.client.GlTextureStateCompat.activate(previousActiveTexture);
             com.voidsrift.riftflux.client.GlTextureStateCompat.activateClient(previousClientActiveTexture);
-            // setupFog synchronizes both the vanilla and optional renderer fog state.
-            this.setupFog(0, partialTicks);
+            // Above the Mist ceiling, Mist does not override terrain fog parameters; restore
+            // the caller's GL_FOG enable directly to avoid a redundant FogDensity bus dispatch.
+            if (this.mc.theWorld != null && this.mc.renderViewEntity != null
+                    && MistRenderer.density(this.mc.theWorld, this.mc.renderViewEntity, partialTicks) <= 0.0F) {
+                if (previousFog) {
+                    com.voidsrift.riftflux.client.sky.FogStateCompat.enableFog();
+                } else {
+                    com.voidsrift.riftflux.client.sky.FogStateCompat.disableFog();
+                }
+            } else {
+                // setupFog synchronizes both the vanilla and optional renderer fog state.
+                this.setupFog(0, partialTicks);
+            }
         }
         DeferredFallingStarRenderer.finishClouds();
     }
@@ -370,22 +390,31 @@ public abstract class MixinEntityRenderer_CloudRendering {
         int clientTexture = com.voidsrift.riftflux.client.GlTextureStateCompat.clientActiveTexture();
         float brightnessX = OpenGlHelper.lastBrightnessX;
         float brightnessY = OpenGlHelper.lastBrightnessY;
-        GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
+        GL11.glPushAttrib(RIFTFLUX_MIST_ATMOSPHERE_ATTRIB_BITS);
         try {
             GL11.glEnable(GL11.GL_DEPTH_TEST);
             GL11.glDepthFunc(GL11.GL_LEQUAL);
             GL11.glDepthMask(false);
             this.enableLightmap(partialTicks);
+            boolean fogSetupDone = false;
             if (this.riftflux$litParticleDraw != null) {
                 this.setupFog(0, this.riftflux$litParticlePartialTicks);
+                fogSetupDone = true;
                 RenderHelper.enableStandardItemLighting();
                 this.riftflux$litParticleDraw.call(this.riftflux$litParticleRenderer,
                         this.riftflux$litParticleCamera, this.riftflux$litParticlePartialTicks);
             }
             RenderHelper.disableStandardItemLighting();
             if (this.riftflux$particleDraw != null) {
-                if (this.riftflux$particlesWithoutFog) GL11.glDisable(GL11.GL_FOG);
-                else this.setupFog(0, this.riftflux$particlePartialTicks);
+                if (this.riftflux$particlesWithoutFog) {
+                    GL11.glDisable(GL11.GL_FOG);
+                } else if (!fogSetupDone
+                        || Float.floatToRawIntBits(this.riftflux$particlePartialTicks)
+                                != Float.floatToRawIntBits(this.riftflux$litParticlePartialTicks)) {
+                    this.setupFog(0, this.riftflux$particlePartialTicks);
+                } else {
+                    GL11.glEnable(GL11.GL_FOG);
+                }
                 this.riftflux$particleDraw.call(this.riftflux$particleRenderer,
                         this.riftflux$particleCamera, this.riftflux$particlePartialTicks);
             }

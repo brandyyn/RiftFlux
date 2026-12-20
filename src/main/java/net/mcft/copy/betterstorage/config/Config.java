@@ -1,8 +1,9 @@
 package net.mcft.copy.betterstorage.config;
 
+import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
+
 import java.io.File;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Map.Entry;
@@ -20,7 +21,7 @@ public class Config {
 	public final Configuration forgeConfig;
 	private final String categoryPrefix;
 	
-	private final Map<String, Setting> settings = new HashMap<String, Setting>();
+	private final Map<String, Setting> settings = new Object2ObjectOpenHashMap<String, Setting>();
 	private final List<Setting> syncedSettings = new ArrayList<Setting>();
 	
 	public Config(File file) {
@@ -42,7 +43,7 @@ public class Config {
 	}
 	
 	public Map<String, Setting> getSettings(String category) {
-		HashMap<String, Setting> tmp = new HashMap<String, Setting>();
+		Object2ObjectOpenHashMap<String, Setting> tmp = new Object2ObjectOpenHashMap<String, Setting>();
 		for(Entry<String, Setting> entry : getSettings().entrySet()) {
 			if(entry.getValue().category.equals(category)) tmp.put(entry.getKey(), entry.getValue());
 		}

@@ -7,6 +7,12 @@ import net.minecraft.world.World;
 import zairus.worldexplorer.archery.items.Boomerang;
 
 public class RecipeRiftExplorerBoomerangNetherStar implements IRecipe {
+    // Register with Forge's recipe sorter so the class gets a sort position (no "Unknown recipe class" log).
+    static {
+        net.minecraftforge.oredict.RecipeSorter.register("riftflux:recipe_rift_explorer_boomerang_nether_star", RecipeRiftExplorerBoomerangNetherStar.class,
+                net.minecraftforge.oredict.RecipeSorter.Category.SHAPELESS, "after:minecraft:shapeless");
+    }
+
     private final Boomerang boomerang;
 
     public RecipeRiftExplorerBoomerangNetherStar(Boomerang boomerang) {

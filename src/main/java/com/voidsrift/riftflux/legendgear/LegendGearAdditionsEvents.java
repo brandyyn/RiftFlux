@@ -293,21 +293,29 @@ public class LegendGearAdditionsEvents {
         return false;
     }
 
+    // Resolved on first use and again only when a config reload replaces the string; runs on every block right-click.
+    private static String stardustRemovalSource;
+    private static Item stardustRemovalItem;
+
     private static boolean isStardustRemovalItem(ItemStack stack) {
         String configured = ModConfig.legendGearStardustRemovalItem;
         if (stack == null || configured == null) {
             return false;
         }
+        if (stardustRemovalSource != configured) {
+            stardustRemovalItem = resolveStardustRemovalItem(configured);
+            stardustRemovalSource = configured;
+        }
+        return stardustRemovalItem != null && stack.getItem() == stardustRemovalItem;
+    }
+
+    private static Item resolveStardustRemovalItem(String configured) {
         String value = configured.trim();
         int separator = value.indexOf(':');
         if (separator <= 0 || separator >= value.length() - 1) {
-            return false;
+            return null;
         }
-        Item configuredItem = GameRegistry.findItem(
-                value.substring(0, separator),
-                value.substring(separator + 1)
-        );
-        return configuredItem != null && stack.getItem() == configuredItem;
+        return GameRegistry.findItem(value.substring(0, separator), value.substring(separator + 1));
     }
 
     private static boolean removeStardustFromBlock(PlayerInteractEvent event, Block block) {

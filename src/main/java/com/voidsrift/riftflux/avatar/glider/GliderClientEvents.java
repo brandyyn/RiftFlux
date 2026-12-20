@@ -22,11 +22,16 @@ public class GliderClientEvents {
             return;
         }
 
+        // Runs for every rendered player each frame. With nobody gliding there is no glider to
+        // attach, and only an existing glider rider still needs detaching.
+        if (!GliderState.anyGliding() && !(evt.entityPlayer.riddenByEntity instanceof EntityGlider)) {
+            return;
+        }
         EntityPlayer player = evt.entityPlayer;
         ItemStack gliderStack = GliderItemHelper.getGliderStack(player);
         boolean holdingGlider = gliderStack != null;
         boolean isLocal = player == Minecraft.getMinecraft().thePlayer;
-        String playerName = player.getDisplayName();
+        String playerName = player.getCommandSenderName();
         if (playerName == null) {
             return;
         }
@@ -72,7 +77,7 @@ public class GliderClientEvents {
         EntityPlayer player = mc.thePlayer;
         ItemStack gliderStack = GliderItemHelper.getGliderStack(player);
         boolean holdingGlider = gliderStack != null;
-        String playerName = player.getDisplayName();
+        String playerName = player.getCommandSenderName();
         if (playerName == null) {
             return;
         }

@@ -1,12 +1,13 @@
 package com.voidsrift.riftflux.earthworks;
 
+import it.unimi.dsi.fastutil.objects.Object2ObjectLinkedOpenHashMap;
+
 import com.voidsrift.riftflux.ModConfig;
 import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.common.event.FMLPreInitializationEvent;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.common.gameevent.PlayerEvent;
 import cpw.mods.fml.common.registry.GameRegistry;
-import java.util.LinkedHashMap;
 import java.util.Map;
 import net.minecraft.block.Block;
 import net.minecraft.block.material.Material;
@@ -66,8 +67,8 @@ public final class EarthworksContent {
         };
     }
 
-    private static final Map<String, Block> BLOCKS = new LinkedHashMap<String, Block>();
-    private static final Map<String, Item> ITEMS = new LinkedHashMap<String, Item>();
+    private static final Map<String, Block> BLOCKS = new Object2ObjectLinkedOpenHashMap<String, Block>();
+    private static final Map<String, Item> ITEMS = new Object2ObjectLinkedOpenHashMap<String, Item>();
     private static boolean preInited;
     private static boolean initialized;
     private static boolean clientInitialized;

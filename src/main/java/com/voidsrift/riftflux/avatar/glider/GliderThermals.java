@@ -30,7 +30,9 @@ public final class GliderThermals {
      * the player, stopping at the first solid block, so cost is bounded by the configured height.
      */
     static void applyFireUpdraft(EntityPlayer player) {
-        if (!ModConfig.gliderFireUpdraft || player.isSneaking()) {
+        // Player movement is client-authoritative: the server copy of motionY is never used
+        // to move the player, so scanning there would be wasted work.
+        if (!ModConfig.gliderFireUpdraft || !player.worldObj.isRemote || player.isSneaking()) {
             return;
         }
         double maxRise = ModConfig.gliderUpdraftMaxRise;
@@ -65,7 +67,7 @@ public final class GliderThermals {
     public static final class ExplosionHandler {
         @SubscribeEvent
         public void onDetonate(ExplosionEvent.Detonate event) {
-            if (event.world.isRemote) {
+            if (event.world.isRemote || !GliderState.anyGliding()) {
                 return;
             }
             Explosion explosion = event.explosion;
@@ -80,7 +82,7 @@ public final class GliderThermals {
                     continue;
                 }
                 EntityPlayer player = (EntityPlayer) entity;
-                String name = player.getDisplayName();
+                String name = player.getCommandSenderName();
                 if (name == null || !GliderState.isPlayerGliding(name)) {
                     continue;
                 }

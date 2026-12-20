@@ -24,7 +24,7 @@ public final class PetKnockdownCarryEvents {
 
     @SubscribeEvent
     public static void onEntityInteract(EntityInteractEvent event) {
-        if (event == null || event.entityPlayer == null || event.entityPlayer.worldObj.isRemote) {
+        if (event == null || event.entityPlayer == null) {
             return;
         }
 
@@ -33,6 +33,14 @@ public final class PetKnockdownCarryEvents {
                 && ItemFerret.isPickupInteraction((EntityFerret) event.target, player)) {
             // Ferret's empty-hand interaction stores it as an item; generic knockdown
             // carry must not consume that same interaction first.
+            return;
+        }
+        if (player.worldObj.isRemote) {
+            // The client sends the interaction packet before posting this event, so cancelling here only stops
+            // client-side interaction results (GUIs opened locally) on a downed pet; the server still decides pickup.
+            if (blocksDownedInteraction(event.target, player)) {
+                event.setCanceled(true);
+            }
             return;
         }
         EntityLivingBase carried = getCarriedKnockedDownMob(player);
@@ -50,6 +58,9 @@ public final class PetKnockdownCarryEvents {
                 || player.riddenByEntity != null
                 || !PetKnockdownCarry.handAllowsCarry(player)
                 || !(event.target instanceof EntityLivingBase)) {
+            if (blocksDownedInteraction(event.target, player)) {
+                event.setCanceled(true);
+            }
             return;
         }
 
@@ -58,6 +69,9 @@ public final class PetKnockdownCarryEvents {
         // the repeating clicks of a held right-click picked it straight back up.
         if (!PetKnockdown.isKnockedDown(target) || target.ridingEntity != null || target.isDead
                 || PetKnockdownCarry.isThrown(target)) {
+            if (blocksDownedInteraction(target, player)) {
+                event.setCanceled(true);
+            }
             return;
         }
 
@@ -68,6 +82,17 @@ public final class PetKnockdownCarryEvents {
         player.swingItem();
         syncAttachment(player, target, player);
         event.setCanceled(true);
+    }
+
+    /**
+     * A downed pet ignores empty-hand interactions it was not picked up by: no sit toggle, no pet GUI, no mounting
+     * (issue #115). Interactions with a held item still pass, because feeding is how a downed pet is healed and
+     * revived, and modded healing items use the same interaction.
+     */
+    private static boolean blocksDownedInteraction(Entity target, EntityPlayer player) {
+        return player.getCurrentEquippedItem() == null
+                && target instanceof EntityLivingBase
+                && PetKnockdown.isKnockedDown((EntityLivingBase) target);
     }
 
     @SubscribeEvent

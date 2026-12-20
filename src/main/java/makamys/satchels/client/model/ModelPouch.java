@@ -32,7 +32,7 @@ public class ModelPouch extends ModelAccessory {
             
             pouchLeft.addBox(0, 0, 0, dx, dy, dz);
             pouchLeft.setRotationPoint(x0, y0, z0);
-            rp.modelBipedMain.bipedBody.addChild(pouchLeft);
+            attach(rp.modelBipedMain.bipedBody, pouchLeft);
             pouchLeft.rotateAngleY = -(float)(Math.PI / 2f);
         }
         {
@@ -47,7 +47,7 @@ public class ModelPouch extends ModelAccessory {
             
             pouchRight.addBox(0, 0, 0, dx, dy, dz);
             pouchRight.setRotationPoint(x0, y0, z0);
-            rp.modelBipedMain.bipedBody.addChild(pouchRight);
+            attach(rp.modelBipedMain.bipedBody, pouchRight);
             pouchRight.rotateAngleY = (float)(Math.PI);
         }
     }
@@ -61,6 +61,7 @@ public class ModelPouch extends ModelAccessory {
         pouchRight.setColor(right != null ? right.getItem().getColorFromItemStack(right, 0) : 0xFFFFFF);
         pouchLeft.isHidden = !props.hasLeftPouch() || !ConfigSatchels.drawLeftPouch;
         pouchRight.isHidden = !props.hasRightPouch() || !ConfigSatchels.drawRightPouch;
+        renderDetached();
     }
     
 }

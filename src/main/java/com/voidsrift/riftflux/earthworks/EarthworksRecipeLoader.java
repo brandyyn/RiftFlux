@@ -1,5 +1,7 @@
 package com.voidsrift.riftflux.earthworks;
 
+import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet;
+
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -19,7 +21,6 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.Enumeration;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.jar.JarEntry;
@@ -49,7 +50,7 @@ final class EarthworksRecipeLoader {
 
     private static List<RecipeResource> findRecipeResources() {
         List<RecipeResource> resources = new ArrayList<RecipeResource>();
-        Set<String> names = new HashSet<String>();
+        Set<String> names = new ObjectOpenHashSet<String>();
         ClassLoader loader = EarthworksRecipeLoader.class.getClassLoader();
         try {
             Enumeration<URL> roots = loader.getResources(RECIPE_ROOT);

@@ -1,5 +1,7 @@
 package com.voidsrift.riftflux.morecreeps.world;
 
+import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
+
 import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.objects.ObjectIterator;
@@ -8,7 +10,6 @@ import net.minecraft.nbt.NBTTagList;
 import net.minecraft.world.World;
 import net.minecraft.world.WorldSavedData;
 
-import java.util.HashMap;
 import java.util.Map;
 import java.util.Random;
 
@@ -291,7 +292,7 @@ public abstract class SlicedStructure {
     public static final class SlicedStructureData extends WorldSavedData {
         private static final String NAME = "riftflux_morecreeps_structures";
 
-        private final Map<String, Long2ObjectOpenHashMap<Plan>> plans = new HashMap<String, Long2ObjectOpenHashMap<Plan>>();
+        private final Map<String, Long2ObjectOpenHashMap<Plan>> plans = new Object2ObjectOpenHashMap<String, Long2ObjectOpenHashMap<Plan>>();
 
         public SlicedStructureData(String name) {
             super(name);

@@ -56,8 +56,11 @@ public class ClientProxy extends CommonProxy
 
         // registerReloadListener invokes the listener immediately, and the TextureManager
         // is only created after mod preInit, so registration must wait until init.
-        ((net.minecraft.client.resources.IReloadableResourceManager) net.minecraft.client.Minecraft.getMinecraft().getResourceManager())
-                .registerReloadListener(com.voidsrift.riftflux.campfire.client.particle.BigSmokeBatch.INSTANCE);
+        if (com.voidsrift.riftflux.campfire.CampfiresConfig.vanillaMixin(4))
+        {
+            ((net.minecraft.client.resources.IReloadableResourceManager) net.minecraft.client.Minecraft.getMinecraft().getResourceManager())
+                    .registerReloadListener(com.voidsrift.riftflux.campfire.client.particle.BigSmokeBatch.INSTANCE);
+        }
 
         ClientRegistry.bindTileEntitySpecialRenderer(TileEntityCampfire.class, RenderTileEntityCampfire.INSTANCE);
 

@@ -12,21 +12,39 @@ import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.nmccoy.legendgear.LegendGear2;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.WeakHashMap;
 
 public final class PalariaMobDrops {
     private PalariaMobDrops() {
     }
 
+    // Parsed once per config array, keyed weakly by array identity: a config reload (new array) re-parses.
+    // matchesConfiguredItem runs from tempt/beg AI every tick, so it must not resolve names per call.
+    private static final Map<String[], DropEntry[]> PARSED_DROPS = new WeakHashMap<String[], DropEntry[]>();
+    private static final Map<String[], ItemStack[]> PARSED_ITEMS = 
+            java.util.Collections.synchronizedMap(new WeakHashMap<String[], ItemStack[]>()); // interact() also runs on the client thread
+
     public static void dropConfigured(EntityLivingBase entity, String[] entries) {
         if (entity == null || entries == null) {
             return;
         }
-        for (String entry : entries) {
-            DropEntry parsed = parse(entry);
-            if (parsed == null || parsed.stack == null || parsed.stack.getItem() == null) {
-                continue;
+        DropEntry[] parsedEntries = PARSED_DROPS.get(entries);
+        if (parsedEntries == null) {
+            List<DropEntry> out = new ArrayList<DropEntry>(entries.length);
+            for (String entry : entries) {
+                DropEntry parsed = parse(entry);
+                if (parsed != null && parsed.stack != null && parsed.stack.getItem() != null) {
+                    out.add(parsed);
+                }
             }
+            parsedEntries = out.toArray(new DropEntry[0]);
+            PARSED_DROPS.put(entries, parsedEntries);
+        }
+        for (DropEntry parsed : parsedEntries) {
             if (entity.getRNG().nextFloat() > parsed.chance) {
                 continue;
             }
@@ -71,11 +89,19 @@ public final class PalariaMobDrops {
         if (stack == null || stack.getItem() == null || entries == null) {
             return false;
         }
-        for (String raw : entries) {
-            ItemStack configured = resolveStack(stripDropDecorators(raw));
-            if (configured == null || configured.getItem() == null) {
-                continue;
+        ItemStack[] items = PARSED_ITEMS.get(entries);
+        if (items == null) {
+            List<ItemStack> out = new ArrayList<ItemStack>(entries.length);
+            for (String raw : entries) {
+                ItemStack configured = resolveStack(stripDropDecorators(raw));
+                if (configured != null && configured.getItem() != null) {
+                    out.add(configured);
+                }
             }
+            items = out.toArray(new ItemStack[0]);
+            PARSED_ITEMS.put(entries, items);
+        }
+        for (ItemStack configured : items) {
             if (configured.getItem() != stack.getItem()) {
                 continue;
             }
@@ -161,7 +187,7 @@ public final class PalariaMobDrops {
         }
         String itemName = raw.trim();
         int meta = 0;
-        int at = itemName.lastIndexOf('@');
+        int at = com.voidsrift.riftflux.util.ConfigItemId.metadataSeparator(itemName);
         if (at >= 0) {
             meta = parseInt(itemName.substring(at + 1), 0);
             itemName = itemName.substring(0, at).trim();

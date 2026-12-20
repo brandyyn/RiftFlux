@@ -11,6 +11,12 @@ import zairus.worldexplorer.archery.items.Boomerang;
 import java.util.Arrays;
 
 public class RecipeRiftExplorerUpgrade extends ShapelessRecipes {
+    // Register with Forge's recipe sorter so the class gets a sort position (no "Unknown recipe class" log).
+    static {
+        net.minecraftforge.oredict.RecipeSorter.register("riftflux:recipe_rift_explorer_upgrade", RecipeRiftExplorerUpgrade.class,
+                net.minecraftforge.oredict.RecipeSorter.Category.SHAPELESS, "after:minecraft:shapeless");
+    }
+
     private final Item subjectItem;
     private final Item materialItem;
     private final String nbtKey;

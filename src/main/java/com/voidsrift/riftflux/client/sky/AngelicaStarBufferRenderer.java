@@ -9,6 +9,8 @@ import java.nio.FloatBuffer;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.world.WorldEvent;
 import org.lwjgl.BufferUtils;
+import com.voidsrift.riftflux.client.PostProcessRenderer;
+import com.voidsrift.riftflux.client.GlTextureStateCompat;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL15;
 import org.lwjgl.opengl.GL13;
@@ -20,20 +22,33 @@ public final class AngelicaStarBufferRenderer {
     private static final AngelicaStarBufferRenderer INSTANCE = new AngelicaStarBufferRenderer();
     private BetaStarsRenderHelper.StarGeometryCache geometry;
     private ByteBuffer colours;
-    private int vao, positions, colourBuffer;
+    private int vao, positions, colourBuffer, haloTexture;
+    private boolean texturedPositions;
     private boolean registered;
     private boolean coloursDirty;
+    private boolean coloursValid;
+    private float lastBrightness, lastTime, lastRed, lastGreen, lastBlue, lastTwinkleSpeed;
 
     private AngelicaStarBufferRenderer() {}
 
     static boolean render(BetaStarsRenderHelper.StarGeometryCache geometry, float brightness, float time,
-            float red, float green, float blue) {
+            float red, float green, float blue, float partialTicks) {
         // Static buffers cannot be recorded into a display list or take ownership of a shader pack's layout.
         if (!GLContext.getCapabilities().OpenGL33 || DisplayListManager.isRecording()
                 || GLStateManager.glGetInteger(GL20.GL_CURRENT_PROGRAM) != 0) return false;
         if (geometry.visibleStars == 0) return true;
-        // The reference omits these quads completely, even if alpha testing or blending is disabled.
-        // Retain its draw for dawn/dusk frames requiring omission instead of drawing transparent geometry.
+        // World time is a float in the animation model. In older worlds multiple
+        // frames share an identical sample. Reuse its bytes without rounding time.
+        float speed = com.voidsrift.riftflux.ModConfig.betaStarsTwinkleSpeedMultiplier;
+        if (INSTANCE.coloursValid && INSTANCE.geometry == geometry
+                && INSTANCE.lastBrightness == brightness && INSTANCE.lastRed == red
+                && INSTANCE.lastGreen == green && INSTANCE.lastBlue == blue
+                && (!geometry.randomBlink || (INSTANCE.lastTime == time && INSTANCE.lastTwinkleSpeed == speed))) {
+            INSTANCE.draw(geometry, partialTicks);
+            return true;
+        }
+        // A fallback can leave a partially updated buffer. Never reuse it.
+        INSTANCE.coloursValid = false;
         int size = geometry.visibleStars * 16;
         if (INSTANCE.colours == null || INSTANCE.colours.capacity() < size) {
             INSTANCE.colours = BufferUtils.createByteBuffer(size);
@@ -42,12 +57,20 @@ public final class AngelicaStarBufferRenderer {
         INSTANCE.colours.limit(size);
         int colourChanges = updateColours(geometry, INSTANCE.colours, brightness, time, red, green, blue);
         INSTANCE.coloursDirty |= (colourChanges & 1) != 0;
+        // Use the reference draw when dawn or dusk requires omitting transparent stars.
         if ((colourChanges & 2) != 0) return false;
-        INSTANCE.draw(geometry);
+        INSTANCE.draw(geometry, partialTicks);
+        INSTANCE.lastBrightness = brightness;
+        INSTANCE.lastTime = time;
+        INSTANCE.lastRed = red;
+        INSTANCE.lastGreen = green;
+        INSTANCE.lastBlue = blue;
+        INSTANCE.lastTwinkleSpeed = speed;
+        INSTANCE.coloursValid = true;
         return true;
     }
 
-    private void draw(BetaStarsRenderHelper.StarGeometryCache nextGeometry) {
+    private void draw(BetaStarsRenderHelper.StarGeometryCache nextGeometry, float partialTicks) {
         if (!registered) {
             registered = true;
             MinecraftForge.EVENT_BUS.register(this);
@@ -60,8 +83,11 @@ public final class AngelicaStarBufferRenderer {
             boolean replacement = geometry != nextGeometry;
             if (vao == 0) vao = GLStateManager.glGenVertexArrays();
             GLStateManager.glBindVertexArray(vao);
-            if (replacement) {
-                uploadPositions(nextGeometry);
+            boolean direct = PostProcessRenderer.canDrawDirectStarHalos(partialTicks)
+                    && GlTextureStateCompat.activeTexture() == GL13.GL_TEXTURE0;
+            if (replacement || texturedPositions != direct) {
+                uploadPositions(nextGeometry, direct);
+                texturedPositions = direct;
                 geometry = nextGeometry;
             }
             if (colourBuffer == 0) colourBuffer = GLStateManager.glGenBuffers();
@@ -72,16 +98,21 @@ public final class AngelicaStarBufferRenderer {
                 coloursDirty = false;
             }
             GLStateManager.glBindBuffer(GL15.GL_ARRAY_BUFFER, positions);
-            GLStateManager.glVertexPointer(3, GL11.GL_FLOAT, 0, 0L);
+            GLStateManager.glVertexPointer(3, GL11.GL_FLOAT, direct ? 20 : 0, 0L);
+            GlTextureStateCompat.activateClient(GL13.GL_TEXTURE0);
+            if (direct) {
+                GLStateManager.glTexCoordPointer(2, GL11.GL_FLOAT, 20, 12L);
+                GLStateManager.glEnableClientState(GL11.GL_TEXTURE_COORD_ARRAY);
+            } else {
+                GLStateManager.glDisableClientState(GL11.GL_TEXTURE_COORD_ARRAY);
+            }
             GLStateManager.glBindBuffer(GL15.GL_ARRAY_BUFFER, colourBuffer);
             GLStateManager.glColorPointer(4, GL11.GL_UNSIGNED_BYTE, 0, 0L);
             GLStateManager.glEnableClientState(GL11.GL_VERTEX_ARRAY);
             GLStateManager.glEnableClientState(GL11.GL_COLOR_ARRAY);
             GLStateManager.glDisableClientState(GL11.GL_NORMAL_ARRAY);
-            // Tessellator's sky batch has positions and packed colours, but no texture coordinates.
-            com.voidsrift.riftflux.client.GlTextureStateCompat.activateClient(GL13.GL_TEXTURE0);
-            GLStateManager.glDisableClientState(GL11.GL_TEXTURE_COORD_ARRAY);
-            GLStateManager.glDrawArrays(GL11.GL_QUADS, 0, geometry.visibleStars * 4);
+            if (direct) drawHalos(geometry.visibleStars * 4);
+            else GLStateManager.glDrawArrays(GL11.GL_QUADS, 0, geometry.visibleStars * 4);
         } finally {
             GLStateManager.glPopClientAttrib();
             GLStateManager.glBindVertexArray(previousVao);
@@ -89,10 +120,58 @@ public final class AngelicaStarBufferRenderer {
         }
     }
 
-    private void uploadPositions(BetaStarsRenderHelper.StarGeometryCache nextGeometry) {
+    private void drawHalos(int count) {
+        int previous = GlTextureStateCompat.bindingForUnit(GL13.GL_TEXTURE0);
+        boolean enabled = GLStateManager.glIsEnabled(GL11.GL_TEXTURE_2D);
+        try {
+            if (haloTexture == 0) createHaloTexture();
+            else GlTextureStateCompat.bind(haloTexture);
+            if (!enabled) GLStateManager.glEnable(GL11.GL_TEXTURE_2D);
+            GLStateManager.glDrawArrays(GL11.GL_QUADS, 0, count);
+            PostProcessRenderer.markDirectStarsDrawn();
+        } finally {
+            if (!enabled) GLStateManager.glDisable(GL11.GL_TEXTURE_2D);
+            // This draw never changes the active server unit, so restore the binding directly.
+            GlTextureStateCompat.bind(previous);
+        }
+    }
+
+    private void createHaloTexture() {
+        ByteBuffer pixels = BufferUtils.createByteBuffer(128 * 128 * 4);
+        for (int y = 0; y < 128; y++) {
+            for (int x = 0; x < 128; x++) {
+                double dx = Math.max(0, Math.abs(x - 63.5) - 32);
+                double dy = Math.max(0, Math.abs(y - 63.5) - 32);
+                double distanceSquared = dx * dx + dy * dy;
+                double edge = Math.min(1, (31.5 - Math.max(dx, dy)) / 6);
+                int alpha = distanceSquared == 0 ? 255 : (int) Math.round(48 * Math.exp(-distanceSquared / 290) * edge);
+                pixels.put((byte) 255).put((byte) 255).put((byte) 255).put((byte) alpha);
+            }
+        }
+        pixels.flip();
+        haloTexture = GLStateManager.glGenTextures();
+        GlTextureStateCompat.bind(haloTexture);
+        GLStateManager.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_LINEAR);
+        GLStateManager.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_LINEAR);
+        GLStateManager.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S, 33071);
+        GLStateManager.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, 33071);
+        GLStateManager.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL11.GL_RGBA8, 128, 128, 0, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, pixels);
+    }
+
+    private void uploadPositions(BetaStarsRenderHelper.StarGeometryCache nextGeometry, boolean direct) {
         if (positions == 0) positions = GLStateManager.glGenBuffers();
-        FloatBuffer vertices = BufferUtils.createFloatBuffer(nextGeometry.visibleStars * 12);
-        for (int i = 0; i < nextGeometry.visibleStars * 12; i++) vertices.put((float) nextGeometry.vertices[i]);
+        FloatBuffer vertices = BufferUtils.createFloatBuffer(nextGeometry.visibleStars * (direct ? 20 : 12));
+        double[] xyz = nextGeometry.vertices;
+        for (int i = 0; i < nextGeometry.visibleStars * 4; i++) {
+            // Double each quad about its centre. The opaque middle half keeps the original star size.
+            int base = (i & ~3) * 3;
+            for (int axis = 0; axis < 3; axis++) {
+                double v = xyz[3 * i + axis];
+                if (direct) v = 2 * v - 0.5 * (xyz[base + axis] + xyz[base + axis + 6]);
+                vertices.put((float) v);
+            }
+            if (direct) vertices.put((i & 3) == 1 || (i & 3) == 2 ? 1F : 0F).put((i & 2) == 0 ? 0F : 1F);
+        }
         vertices.flip();
         GLStateManager.glBindBuffer(GL15.GL_ARRAY_BUFFER, positions);
         GLStateManager.glBufferData(GL15.GL_ARRAY_BUFFER, vertices, GL15.GL_STATIC_DRAW);
@@ -138,9 +217,11 @@ public final class AngelicaStarBufferRenderer {
         if (vao != 0) GLStateManager.glDeleteVertexArrays(vao);
         if (positions != 0) GLStateManager.glDeleteBuffers(positions);
         if (colourBuffer != 0) GLStateManager.glDeleteBuffers(colourBuffer);
-        vao = positions = colourBuffer = 0;
+        if (haloTexture != 0) GLStateManager.glDeleteTextures(haloTexture);
+        vao = positions = colourBuffer = haloTexture = 0;
         geometry = null;
         colours = null;
         coloursDirty = false;
+        coloursValid = false;
     }
 }

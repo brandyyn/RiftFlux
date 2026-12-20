@@ -18,6 +18,7 @@ public abstract class MixinEntity_LowTpsPortalTimers {
     @Inject(method = "onEntityUpdate()V", at = @At("HEAD"))
     private void riftflux$compensatePortalTimers(CallbackInfo ci) {
         Entity entity = (Entity) (Object) this;
+        if (!inPortal && entity.timeUntilPortal <= 0) return;
         if (!ModConfig.lowTpsPortalTimers || entity.worldObj.isRemote) return;
         int extra = LowTpsCompensator.extraTicks();
         if (extra <= 0) return;

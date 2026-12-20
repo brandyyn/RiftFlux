@@ -10,6 +10,12 @@ import net.minecraftforge.oredict.OreDictionary;
 import net.minecraftforge.oredict.ShapelessOreRecipe;
 
 public class SwordGravestoneRecipe extends ShapelessOreRecipe {
+    // Register with Forge's recipe sorter so the class gets a sort position (no "Unknown recipe class" log).
+    static {
+        net.minecraftforge.oredict.RecipeSorter.register("riftflux:sword_gravestone_recipe", SwordGravestoneRecipe.class,
+                net.minecraftforge.oredict.RecipeSorter.Category.SHAPELESS, "after:minecraft:shapeless");
+    }
+
    private final Item sword;
 
    public SwordGravestoneRecipe(Item sword) {

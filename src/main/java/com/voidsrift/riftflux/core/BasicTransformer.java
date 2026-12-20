@@ -7,11 +7,8 @@ import net.minecraft.launchwrapper.IClassTransformer;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.objectweb.asm.ClassReader;
-import org.objectweb.asm.ClassVisitor;
 import org.objectweb.asm.ClassWriter;
-import org.objectweb.asm.Handle;
-import org.objectweb.asm.Label;
-import org.objectweb.asm.MethodVisitor;
+
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.Type;
 import org.objectweb.asm.tree.*;
@@ -78,7 +75,7 @@ public class BasicTransformer implements IClassTransformer {
             return classBytes;
         }
 
-        if (!containsLiteralIsModLoadedCall(classBytes)) {
+        if (!containsModLoadedName(classBytes)) {
             return classBytes;
         }
 
@@ -106,94 +103,25 @@ public class BasicTransformer implements IClassTransformer {
                 modified = true;
             }
         }
-        return modified ? writeClass(classNode) : classBytes;
+        if (!modified) return classBytes;
+        // Only the static owner and method name change. Preserve frames and max stack
+        // without resolving unrelated optional mod classes during transformation.
+        ClassWriter writer = new ClassWriter(0);
+        classNode.accept(writer);
+        return writer.toByteArray();
     }
 
-    private static boolean containsLiteralIsModLoadedCall(byte[] classBytes) {
-        final boolean[] found = new boolean[1];
-        new ClassReader(classBytes).accept(new ClassVisitor(Opcodes.ASM5) {
-            @Override
-            public MethodVisitor visitMethod(int access, String name, String descriptor,
-                                             String signature, String[] exceptions) {
-                return new MethodVisitor(Opcodes.ASM5) {
-                    private boolean previousInstructionWasStringLiteral;
-
-                    @Override
-                    public void visitLdcInsn(Object value) {
-                        previousInstructionWasStringLiteral = value instanceof String;
-                    }
-
-                    @Override
-                    public void visitMethodInsn(int opcode, String owner, String name, String descriptor) {
-                        if (previousInstructionWasStringLiteral
-                                && opcode == Opcodes.INVOKESTATIC
-                                && "cpw/mods/fml/common/Loader".equals(owner)
-                                && "isModLoaded".equals(name)
-                                && "(Ljava/lang/String;)Z".equals(descriptor)) {
-                            found[0] = true;
-                        }
-                        previousInstructionWasStringLiteral = false;
-                    }
-
-                    @Override
-                    public void visitInsn(int opcode) {
-                        previousInstructionWasStringLiteral = false;
-                    }
-
-                    @Override
-                    public void visitIntInsn(int opcode, int operand) {
-                        previousInstructionWasStringLiteral = false;
-                    }
-
-                    @Override
-                    public void visitVarInsn(int opcode, int var) {
-                        previousInstructionWasStringLiteral = false;
-                    }
-
-                    @Override
-                    public void visitTypeInsn(int opcode, String type) {
-                        previousInstructionWasStringLiteral = false;
-                    }
-
-                    @Override
-                    public void visitFieldInsn(int opcode, String owner, String name, String descriptor) {
-                        previousInstructionWasStringLiteral = false;
-                    }
-
-                    @Override
-                    public void visitInvokeDynamicInsn(String name, String descriptor, Handle bootstrapMethodHandle,
-                                                        Object... bootstrapMethodArguments) {
-                        previousInstructionWasStringLiteral = false;
-                    }
-
-                    @Override
-                    public void visitJumpInsn(int opcode, Label label) {
-                        previousInstructionWasStringLiteral = false;
-                    }
-
-                    @Override
-                    public void visitIincInsn(int var, int increment) {
-                        previousInstructionWasStringLiteral = false;
-                    }
-
-                    @Override
-                    public void visitTableSwitchInsn(int min, int max, Label dflt, Label... labels) {
-                        previousInstructionWasStringLiteral = false;
-                    }
-
-                    @Override
-                    public void visitLookupSwitchInsn(Label dflt, int[] keys, Label... labels) {
-                        previousInstructionWasStringLiteral = false;
-                    }
-
-                    @Override
-                    public void visitMultiANewArrayInsn(String descriptor, int dims) {
-                        previousInstructionWasStringLiteral = false;
-                    }
-                };
-            }
-        }, ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
-        return found[0];
+    // An invokestatic must reference this exact CONSTANT_Utf8 name. A byte match is
+    // only a prefilter. ASM still checks owner, descriptor, opcode and literal argument.
+    private static boolean containsModLoadedName(byte[] bytes) {
+        for (int i = 10; i <= bytes.length - 14; i++) {
+            if (bytes[i] == 1 && bytes[i + 1] == 0 && bytes[i + 2] == 11
+                    && bytes[i + 3] == 'i' && bytes[i + 4] == 's' && bytes[i + 5] == 'M'
+                    && bytes[i + 6] == 'o' && bytes[i + 7] == 'd' && bytes[i + 8] == 'L'
+                    && bytes[i + 9] == 'o' && bytes[i + 10] == 'a' && bytes[i + 11] == 'd'
+                    && bytes[i + 12] == 'e' && bytes[i + 13] == 'd') return true;
+        }
+        return false;
     }
 
     private static byte[] transformRuntimeDisableInvalidation(byte[] classBytes) {

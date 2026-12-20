@@ -6,14 +6,15 @@
  */
 package zairus.worldexplorer.core.helpers;
 
+import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
+
 import it.unimi.dsi.fastutil.ints.Int2IntMap;
 import it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap;
-import java.util.HashMap;
 import java.util.Map;
 import org.lwjgl.opengl.GL11;
 
 public class ColorHelper {
-    private static final Map<String, Int2IntMap> cachedStartEndBitMaps = new HashMap<String, Int2IntMap>();
+    private static final Map<String, Int2IntMap> cachedStartEndBitMaps = new Object2ObjectOpenHashMap<String, Int2IntMap>();
 
     public static void glSetColor(int color) {
         ColorHelper.glSetColor(color, 1.0f);

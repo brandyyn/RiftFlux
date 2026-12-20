@@ -1,5 +1,8 @@
 package com.voidsrift.riftflux.baubles;
 
+import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
+import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet;
+
 import baubles.api.BaubleType;
 import baubles.api.IBauble;
 import baubles.api.expanded.BaubleExpandedSlots;
@@ -12,8 +15,6 @@ import net.minecraft.item.ItemStack;
 import net.nmccoy.legendgear.legacy.LegendGear;
 import net.nmccoy.legendgear.legacy.items.Quiver;
 
-import java.util.HashMap;
-import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.Locale;
 import java.util.Map;
@@ -26,7 +27,7 @@ import java.util.Set;
  */
 public final class BaubleSlotCompatibility {
     private static final String[] NO_TYPES = new String[0];
-    private static Map<String, Set<String>> compatibleTypes = new HashMap<String, Set<String>>();
+    private static Map<String, Set<String>> compatibleTypes = new Object2ObjectOpenHashMap<String, Set<String>>();
     private static String[] loadedConfig;
     private static boolean mappingsLoaded;
 
@@ -182,7 +183,7 @@ public final class BaubleSlotCompatibility {
             return;
         }
 
-        Map<String, Set<String>> parsed = new HashMap<String, Set<String>>();
+        Map<String, Set<String>> parsed = new Object2ObjectOpenHashMap<String, Set<String>>();
         if (config != null) {
             for (String entry : config) {
                 if (entry == null) {
@@ -215,7 +216,7 @@ public final class BaubleSlotCompatibility {
     private static void addMapping(Map<String, Set<String>> mappings, String from, String to) {
         Set<String> aliases = mappings.get(from);
         if (aliases == null) {
-            aliases = new HashSet<String>();
+            aliases = new ObjectOpenHashSet<String>();
             mappings.put(from, aliases);
         }
         aliases.add(to);

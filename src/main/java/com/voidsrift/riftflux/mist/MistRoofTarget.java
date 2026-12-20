@@ -71,7 +71,7 @@ final class MistRoofTarget {
         shader.pair("roof_size",halfWidth,halfHeight);
     }
 
-    void compose() {
+    void compose(boolean writeDepth) {
         if (!active) return;
         GlTextureStateCompat.restoreFramebuffers(draw,read);
         GL11.glViewport(originX,originY,width,height);
@@ -88,7 +88,7 @@ final class MistRoofTarget {
         // writes the last layer's alpha separately, matching the caller's alpha contract.
         GL11.glDisable(GL11.GL_BLEND); GL11.glDisable(GL11.GL_ALPHA_TEST);
         GL11.glDisable(GL11.GL_CULL_FACE); GL11.glEnable(GL11.GL_DEPTH_TEST);
-        GL11.glDepthFunc(GL11.GL_LEQUAL); GL11.glDepthMask(true);
+        GL11.glDepthFunc(GL11.GL_LEQUAL); GL11.glDepthMask(writeDepth);
         Tessellator t=Tessellator.instance;
         t.startDrawingQuads();
         t.addVertex(-1,-1,0); t.addVertex(1,-1,0); t.addVertex(1,1,0); t.addVertex(-1,1,0);

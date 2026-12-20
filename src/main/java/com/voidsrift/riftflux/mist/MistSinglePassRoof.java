@@ -65,7 +65,7 @@ final class MistSinglePassRoof {
         planes.put((float)y).put(deep).put(offset).put(alpha); count++;
     }
 
-    void draw(MistShader shader,int radius,double x,double z) {
+    void draw(MistShader shader,int radius,double x,double z,boolean writeDepth) {
         if (count==0) return;
         planes.flip(); shader.planes(planes,count);
         shader.matrix(matrix); shader.inverseMatrix(inverse);
@@ -77,7 +77,7 @@ final class MistSinglePassRoof {
         bind(1,scene); bind(2,depth); GlTextureStateCompat.activate(GL13.GL_TEXTURE0);
         GL11.glDisable(GL11.GL_BLEND); GL11.glDisable(GL11.GL_ALPHA_TEST);
         GL11.glDisable(GL11.GL_CULL_FACE); GL11.glEnable(GL11.GL_DEPTH_TEST);
-        GL11.glDepthFunc(GL11.GL_LEQUAL); GL11.glDepthMask(true);
+        GL11.glDepthFunc(GL11.GL_LEQUAL); GL11.glDepthMask(writeDepth);
         Tessellator t=Tessellator.instance;
         t.startDrawingQuads();
         t.addVertex(-1,-1,0); t.addVertex(1,-1,0); t.addVertex(1,1,0); t.addVertex(-1,1,0);

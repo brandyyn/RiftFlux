@@ -1,9 +1,10 @@
 package com.voidsrift.riftflux.chester;
 
+import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet;
+
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.common.gameevent.TickEvent;
 import java.lang.ref.WeakReference;
-import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -82,7 +83,7 @@ public final class ChesterEvents {
             return;
         }
         Set<UUID> previous = satchelBindings.get(player);
-        Set<UUID> current = new HashSet<UUID>();
+        Set<UUID> current = new ObjectOpenHashSet<UUID>();
         for (int slot : satchels.getEnabledSlots()) {
             ItemStack stack = satchels.aggregate.getStackInSlot(slot);
             EntityChester chester = ChesterBinding.ensureChester(stack, player);

@@ -6,6 +6,7 @@ import io.netty.buffer.ByteBuf;
 import it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap;
 import invmod.common.mod_Invasion;
 import invmod.common.nexus.TileEntityNexus;
+import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.entity.Entity;
@@ -119,7 +120,74 @@ implements IBossDisplayData, IEntityAdditionalSpawnData {
     private int invasionNexusY;
     private int invasionNexusZ;
     private static String voidGodBossBarName;
+    private static WeakReference<World> clientHeadsWorld;
+    private static final ArrayList<EntityWormSegment> CLIENT_ACTIVE_HEADS = new ArrayList<EntityWormSegment>(2);
     private final List<ForgeChunkManager.Ticket> voidWyrmChunkTickets = new ArrayList<ForgeChunkManager.Ticket>();
+
+    private static void syncClientHeadWorld(World world) {
+        World tracked = clientHeadsWorld == null ? null : clientHeadsWorld.get();
+        if (tracked != world) {
+            CLIENT_ACTIVE_HEADS.clear();
+            clientHeadsWorld = world == null ? null : new WeakReference<World>(world);
+        }
+    }
+
+    private void registerClientHeadIfNeeded() {
+        if (this.worldObj == null || !this.worldObj.isRemote || this.segNumber != 0 || this.isDead) {
+            return;
+        }
+        syncClientHeadWorld(this.worldObj);
+        for (int i = 0, n = CLIENT_ACTIVE_HEADS.size(); i < n; i++) {
+            if (CLIENT_ACTIVE_HEADS.get(i) == this) {
+                return;
+            }
+        }
+        CLIENT_ACTIVE_HEADS.add(this);
+    }
+
+    private void unregisterClientHead() {
+        for (int i = CLIENT_ACTIVE_HEADS.size() - 1; i >= 0; i--) {
+            if (CLIENT_ACTIVE_HEADS.get(i) == this) {
+                CLIENT_ACTIVE_HEADS.remove(i);
+            }
+        }
+    }
+
+    public static EntityWormSegment findClosestClientHead(World world, Entity player, double maxRange, double maxYDelta) {
+        if (world == null || player == null || !world.isRemote) {
+            return null;
+        }
+        World tracked = clientHeadsWorld == null ? null : clientHeadsWorld.get();
+        if (tracked != world) {
+            if (tracked != null) {
+                CLIENT_ACTIVE_HEADS.clear();
+                clientHeadsWorld = null;
+            }
+            return null;
+        }
+        if (CLIENT_ACTIVE_HEADS.isEmpty()) {
+            return null;
+        }
+        double maxDistSq = maxRange * maxRange;
+        EntityWormSegment closest = null;
+        double closestDist = Double.MAX_VALUE;
+        for (int i = CLIENT_ACTIVE_HEADS.size() - 1; i >= 0; i--) {
+            EntityWormSegment seg = CLIENT_ACTIVE_HEADS.get(i);
+            if (seg == null || seg.isDead || seg.worldObj != world || seg.segNumber != 0) {
+                CLIENT_ACTIVE_HEADS.remove(i);
+                continue;
+            }
+            if (seg.getHealth() <= 0.0F || Math.abs(seg.posY - player.posY) > maxYDelta) {
+                continue;
+            }
+            double distSq = seg.getDistanceSqToEntity(player);
+            if (distSq <= maxDistSq && distSq < closestDist) {
+                closestDist = distSq;
+                closest = seg;
+            }
+        }
+        return closest;
+    }
 
     private boolean isMouthSegment() {
         return this.segNumber > 0 && this.segNumber % 2 == 1;
@@ -684,6 +752,9 @@ implements IBossDisplayData, IEntityAdditionalSpawnData {
                 }
             }
         }
+        if (this.worldObj.isRemote && this.segNumber == 0) {
+            this.registerClientHeadIfNeeded();
+        }
         if (this.worldObj.isRemote && (this.segNumber == 0 || this.isEyeSegment())) {
             if (this.blinkHoldTimer > 0) {
                 --this.blinkHoldTimer;
@@ -925,7 +996,9 @@ implements IBossDisplayData, IEntityAdditionalSpawnData {
 
     @Override
     public void setDead() {
-        if (!this.worldObj.isRemote && this.segNumber == 0) {
+        if (this.worldObj != null && this.worldObj.isRemote) {
+            this.unregisterClientHead();
+        } else if (this.worldObj != null && !this.worldObj.isRemote && this.segNumber == 0) {
             VoidWyrmChunkLoader.release(this);
         }
         super.setDead();
@@ -979,6 +1052,9 @@ implements IBossDisplayData, IEntityAdditionalSpawnData {
     @Override
     public void readSpawnData(ByteBuf buffer) {
         this.segNumber = buffer.readUnsignedByte();
+        if (this.segNumber == 0) {
+            this.registerClientHeadIfNeeded();
+        }
     }
 
     private static enum HopState {

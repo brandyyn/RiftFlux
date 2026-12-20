@@ -9,7 +9,6 @@
  */
 package rpgInventory.utils;
 
-import java.util.HashMap;
 import java.util.Map;
 import net.minecraft.block.Block;
 import net.minecraft.entity.player.EntityPlayer;

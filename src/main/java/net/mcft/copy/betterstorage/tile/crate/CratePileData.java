@@ -1,6 +1,7 @@
 package net.mcft.copy.betterstorage.tile.crate;
 
-import java.util.HashSet;
+import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet;
+
 import java.util.Set;
 
 import net.mcft.copy.betterstorage.BetterStorage;
@@ -32,7 +33,7 @@ public class CratePileData {
 	private boolean dirty = false;
 	private CratePileMap map;
 	
-	private Set<ICrateWatcher> watchers = new HashSet<ICrateWatcher>();
+	private Set<ICrateWatcher> watchers = new ObjectOpenHashSet<ICrateWatcher>();
 	
 	/** An inventory interface built for machines accessing the crate pile. */
 	public final InventoryCrateBlockView blockView = new InventoryCrateBlockView(this);

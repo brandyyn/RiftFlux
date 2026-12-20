@@ -42,7 +42,7 @@ public class ModelSatchel extends ModelAccessory {
             
             amr.addBox(0, 0, 0, dx, dy, dz);
             amr.setRotationPoint(x0, y0, z0);
-            (amr == satchelChestplate ? rp.modelArmorChestplate : rp.modelBipedMain).bipedBody.addChild(amr);
+            attach((amr == satchelChestplate ? rp.modelArmorChestplate : rp.modelBipedMain).bipedBody, amr);
             amr.rotateAngleZ = 0.05f;
             amr.rotateAngleY = (float)(Math.PI / 2f);
         }
@@ -63,7 +63,7 @@ public class ModelSatchel extends ModelAccessory {
             
             amr.addBox(0, 0, 0, dx, dy, dz);
             amr.setRotationPoint(x0-0.2f, y0+0.4f, z0);
-            (amr == strapChestplate ? rp.modelArmorChestplate : rp.modelBipedMain).bipedBody.addChild(amr);
+            attach((amr == strapChestplate ? rp.modelArmorChestplate : rp.modelBipedMain).bipedBody, amr);
             amr.rotateAngleY = -(float)(Math.PI / 2f);
             amr.rotateAngleZ = 0.75f;
         }
@@ -82,6 +82,7 @@ public class ModelSatchel extends ModelAccessory {
             amr.showModel = draw && sizeOk && (amr == satchel ? ConfigSatchels.drawSatchel : (ConfigSatchels.drawSatchel && ConfigSatchels.drawSatchelStrap));
             amr.offsetY = hasChestplate ? -0.08f : 0f;
         }
+        renderDetached();
     }
     
 }

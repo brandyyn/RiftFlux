@@ -34,6 +34,8 @@
  */
 package assets.levelup;
 
+import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet;
+
 import assets.levelup.ClassBonus;
 import assets.levelup.LevelUp;
 import assets.levelup.PlayerEventHandler;
@@ -45,7 +47,6 @@ import cpw.mods.fml.common.gameevent.PlayerEvent;
 import cpw.mods.fml.common.gameevent.TickEvent;
 import cpw.mods.fml.common.registry.GameData;
 import cpw.mods.fml.relauncher.Side;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
@@ -75,7 +76,7 @@ public final class FMLEventHandler {
     private static final UUID sneakID = UUID.fromString("a4dc0b04-f78a-43f6-8805-5ebfbab10b18");
     private static final int maxFurnaceCookTime = 200;
     public static final FMLEventHandler INSTANCE = new FMLEventHandler();
-    private HashSet<IPlantable> blackListedCrops;
+    private ObjectOpenHashSet<IPlantable> blackListedCrops;
     private final Map<EntityPlayer, MovementSkillState> movementSkillStates =
             new WeakHashMap<EntityPlayer, MovementSkillState>();
 
@@ -272,7 +273,7 @@ public final class FMLEventHandler {
 
     public void addCropsToBlackList(List<String> blackList) {
         if (this.blackListedCrops == null) {
-            this.blackListedCrops = new HashSet<IPlantable>(blackList.size());
+            this.blackListedCrops = new ObjectOpenHashSet<IPlantable>(blackList.size());
         }
         for (String txt : blackList) {
             Object crop = GameData.getBlockRegistry().getObject(txt);
